@@ -32,9 +32,11 @@
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMouseEvent>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSpinBox>
@@ -50,6 +52,7 @@
 #include <Gui/ElideLabel.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Gui/WidgetBlinker.h>
+#include <Mod/Part/App/BodyBase.h>
 #include <Mod/Part/App/PartFeature.h>
 #include <Mod/PMI/App/AnnotationSet.h>
 #include <Mod/PMI/App/Api.h>
@@ -315,6 +318,11 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
     fill();
 }
 
+TaskCallout::~TaskCallout()
+{
+    lightOff();
+}
+
 PMI::Callout* TaskCallout::object() const
 {
     return freecad_cast<PMI::Callout*>(_obj.getObject());
@@ -472,6 +480,8 @@ void TaskCallout::addSides(QFormLayout* form)
             });
         }
         row.name = new QLabel(tr("Reference"), this);
+        row.name->installEventFilter(this);
+        row.label->installEventFilter(this);
         form->addRow(row.name, row.row);
         if (i == 0) {
             addElements(form);
@@ -563,6 +573,9 @@ void TaskCallout::addElements(QFormLayout* form)
     _elements->setToolTip(tr("What it is on. With a line selected, Pick puts another in its "
                              "place."));
     _elements->setTextElideMode(Qt::ElideRight);
+    _elements->setMouseTracking(true);
+    _elements->installEventFilter(this);
+    _elements->viewport()->installEventFilter(this);
     _remove = new QToolButton(this);
     _remove->setObjectName(QStringLiteral("removeElement"));
     _remove->setText(QStringLiteral("-"));
@@ -668,6 +681,7 @@ void TaskCallout::showElements()
     const auto& sides = obj->referenceSides();
     const bool between = sides.size() > 1 && sides[1]->active();
     const auto names = present();
+    lightOff();
     _elements->clear();
     for (auto& name : names) {
         _elements->addItem(elementText(name));
@@ -702,6 +716,111 @@ void TaskCallout::showElements()
     _kind->setCurrentIndex(now);
     PanelWidth::say(_kind, tr("What is measured"));
     PanelWidth::fitList(_kind);
+}
+
+void TaskCallout::light(std::size_t side, const std::string& name)
+{
+    auto obj = object();
+    const auto element = Data::oldElementName(name.c_str());
+    auto solid = obj && side < obj->referenceSides().size()
+        ? obj->referenceSides()[side]->reference.part()
+        : nullptr;
+    // Nothing to light of the whole part, nor of one that is missing
+    if (!solid || element.empty() || Data::hasMissingElement(name.c_str())) {
+        lightOff();
+        return;
+    }
+    // Through the Body that shows the solid, and through what that stands in
+    App::DocumentObject* top = solid;
+    std::string sub = element;
+    if (auto body = Part::BodyBase::findBodyOf(solid)) {
+        top = body;
+        sub = std::string(solid->getNameInDocument()) + "." + element;
+    }
+    const auto parents = top->getParents();
+    if (!parents.empty()) {
+        top = parents.front().first;
+        sub = parents.front().second + sub;
+    }
+    const App::SubObjectT to(top, sub.c_str());
+    if (to == _lit) {
+        return;
+    }
+    Gui::Selection().setPreselect(to.getDocumentName().c_str(),
+                                  to.getObjectName().c_str(),
+                                  sub.c_str(),
+                                  0,
+                                  0,
+                                  0,
+                                  Gui::SelectionChanges::MsgSource::TreeView);
+    _lit = to;
+}
+
+void TaskCallout::lightOff()
+{
+    if (_lit.getObjectName().empty()) {
+        return;
+    }
+    // What the pointer has lit elsewhere since is not this panel's to take off
+    if (Gui::Selection().getPreselection().Object == _lit) {
+        Gui::Selection().rmvPreselect();
+    }
+    _lit = App::SubObjectT();
+}
+
+bool TaskCallout::eventFilter(QObject* watched, QEvent* event)
+{
+    if (_elements && watched == _elements
+        && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
+        auto key = static_cast<QKeyEvent*>(event);
+        if (key->key() == Qt::Key_Delete && key->modifiers() == Qt::NoModifier) {
+            // The list's while it has the focus: the program's Delete would
+            // delete the annotation, which is what is selected
+            key->accept();
+            if (event->type() == QEvent::KeyPress) {
+                removeElement();
+            }
+            return true;
+        }
+    }
+    if (_elements && watched == _elements->viewport()) {
+        if (event->type() == QEvent::MouseMove) {
+            const auto names = present();
+            auto item = _elements->itemAt(static_cast<QMouseEvent*>(event)->pos());
+            const int row = item ? _elements->row(item) : -1;
+            light(0, row >= 0 && row < int(names.size()) ? names[row] : std::string());
+        }
+        else if (event->type() == QEvent::Leave) {
+            lightOff();
+        }
+    }
+    for (std::size_t i = 0; i < _sides.size(); ++i) {
+        if (watched != _sides[i].label && watched != _sides[i].name) {
+            continue;
+        }
+        if (event->type() == QEvent::Leave) {
+            lightOff();
+        }
+        else if (event->type() == QEvent::Enter || event->type() == QEvent::MouseMove) {
+            // Of several the list below has a line for each
+            std::vector<std::string> subs;
+            if (auto obj = object(); obj && i < obj->referenceSides().size()) {
+                auto side = obj->referenceSides()[i];
+                if (side->active()) {
+                    subs = side->References.getSubValues();
+                }
+            }
+            light(i, subs.size() == 1 ? subs[0] : std::string());
+        }
+        break;
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void TaskCallout::hideEvent(QHideEvent* event)
+{
+    lightOff();
+    QWidget::hideEvent(event);
 }
 
 void TaskCallout::showSides()

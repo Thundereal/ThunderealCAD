@@ -94,6 +94,7 @@ class TaskCallout: public QWidget, public Gui::SelectionObserver
 
 public:
     explicit TaskCallout(PMI::Callout* obj, QWidget* parent = nullptr);
+    ~TaskCallout() override;
 
     PMI::Callout* object() const;
     /// The fields from the annotation: after something else changed it
@@ -187,6 +188,13 @@ private:
     /// dimension they have, where there is a choice
     void showElements();
     void removeElement();
+    /// An element of \a side lit in the 3D view, as the tree lights what the
+    /// pointer is on; none with \a name empty. A name alone says nothing
+    void light(std::size_t side, const std::string& name);
+    void lightOff();
+    /// The pointer on a line or a side's row, and Delete in the list
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     void refuse(const QString& why);
     /// An annotation of a side's list ticked or unticked
     void moveOther(std::size_t side, int row);
@@ -211,6 +219,8 @@ private:
     QToolButton* _add = nullptr;
     QToolButton* _remove = nullptr;
     QListWidget* _elements = nullptr;
+    /// What light() has lit
+    App::SubObjectT _lit;
     QComboBox* _kind = nullptr;
     /// While a button waits: what the selection is taken with, and where in
     /// it; how many were selected

@@ -2760,6 +2760,11 @@ that, and so has the panel now.
   the side whose button waits; with Ctrl it is added or taken out; with the plus
   pressed each click is added. The last one stays. A first click that alone
   makes nothing stays selected, so the second, with Ctrl, makes the pair.
+- **Which is which.** A line pointed at lights its element in the 3D view, as the
+  tree does, and so does the row of a side that is one element. It goes off as the
+  pointer leaves, and when the panel goes on or closes. Delete takes the selected
+  line out as "-" does: with the list in hand the key is the panel's, for the
+  program's Delete would delete the annotation, which is what is selected.
 - **The kinds** are a box of their own, there only where the elements have more
   than one.
 - **A length made an angle** loses its deviations and its fit, since 0.1 mm is no

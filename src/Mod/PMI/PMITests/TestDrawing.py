@@ -637,6 +637,137 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.assertFalse(page.PMIOutOfSync)
         self.assertEqual(TechDrawPMI.markOutOfSync(self.doc), [])
 
+    def test_a_page_follows_what_its_pmi_view_holds(self):
+        """An annotation put into a PMI view, or taken out of it, after its page
+        was made: the page is marked, and a sync brings it or takes it off, all
+        else left where it is (register 1162: a sync said that nothing had
+        changed). One the user deleted from the page stays away, and the page is
+        not marked for it; Import Model Annotations brings it back"""
+        doc = self.doc
+        doc.UndoMode = 1
+        pset = doc.getObject("PMI")
+        top = doc.addObject("PMI::View", "TopView")
+        pset.addObject(top)
+        top.Standard = "Top"
+        flat, pos, size = (doc.getObject(n) for n in ("Flatness", "Position", "HoleSize"))
+        flat.Views = [top]
+        doc.recompute()
+        page, (dt,) = TechDrawPMI.pageFromViews([top])
+        doc.recompute()
+
+        def on():
+            return sorted(o.Source.Name for o in page.Views if getattr(o, "Source", None)
+                          in (flat, pos, size))
+
+        def mark(source):
+            return [o for o in page.Views if getattr(o, "Source", None) == source][0]
+
+        def marked():
+            return bool(getattr(page, "PMIOutOfSync", False))
+
+        self.assertEqual((on(), marked()), (["Flatness"], False))
+        # moved by hand: it is to stay there
+        mark(flat).X = mark(flat).X.Value + 7
+        doc.recompute()
+        stood = (mark(flat).X.Value, mark(flat).Y.Value)
+
+        pos.Views, size.Views = [top], [top]
+        doc.recompute()
+        self.assertTrue(marked())
+        self.assertEqual(on(), ["Flatness"])
+        steps = doc.UndoCount
+        doc.openTransaction("Sync")
+        self.assertEqual(TechDrawPMI.syncViews([page]), ([dt], []))
+        doc.commitTransaction()
+        self.assertEqual((on(), marked()), (["Flatness", "HoleSize", "Position"], False))
+        self.assertEqual((mark(flat).X.Value, mark(flat).Y.Value), stood)
+        self.assertEqual(TechDrawPMI.syncViews([page]), ([], []))
+        self.assertEqual(doc.UndoCount, steps + 1)
+        doc.undo()
+        doc.recompute()
+        self.assertEqual(on(), ["Flatness"])
+        self.assertEqual(TechDrawPMI.markOutOfSync(doc), [page])
+        doc.redo()
+        doc.recompute()
+        self.assertEqual((on(), TechDrawPMI.markOutOfSync(doc)),
+                         (["Flatness", "HoleSize", "Position"], []))
+
+        # deleted from the page by hand: it stays away, whatever else comes or
+        # goes and however the view turns
+        doc.removeObject(mark(pos).Name)
+        doc.recompute()
+        self.assertEqual((on(), marked()), (["Flatness", "HoleSize"], False))
+        size.Views = []
+        doc.recompute()
+        self.assertTrue(marked())
+        TechDrawPMI.syncViews([page])
+        self.assertEqual((on(), marked()), (["Flatness"], False))
+        top.Camera = App.Placement(top.Camera.Base,
+                                   top.Camera.Rotation.multiply(App.Rotation(V(0, 0, 1), 90)))
+        doc.recompute()
+        TechDrawPMI.syncViews([page])
+        self.assertEqual((on(), marked()), (["Flatness"], False))
+        # out of the PMI view and in again it is a new one there
+        pos.Views = []
+        doc.recompute()
+        TechDrawPMI.syncViews([page])
+        pos.Views = [top]
+        doc.recompute()
+        TechDrawPMI.syncViews([page])
+        self.assertEqual((on(), marked()), (["Flatness", "Position"], False))
+        doc.removeObject(mark(pos).Name)
+        TechDrawPMI.importAnnotations(dt)
+        doc.recompute()
+        self.assertEqual((on(), marked()), (["Flatness", "Position"], False))
+
+        # one moved by hand goes too, once it is taken out of the PMI view
+        mark(flat).X = mark(flat).X.Value + 7
+        flat.Views = []
+        doc.recompute()
+        TechDrawPMI.syncViews([page])
+        self.assertEqual((on(), marked()), (["Position"], False))
+
+    def test_what_its_pmi_view_held_is_saved(self):
+        """Opened again a page knows what was on it: one deleted by hand stays
+        away, one new in the PMI view marks it. A page from before that says
+        what it lacks, once (register 1162)"""
+        import os
+        import tempfile
+
+        doc = self.doc
+        pset = doc.getObject("PMI")
+        top = doc.addObject("PMI::View", "TopView")
+        pset.addObject(top)
+        top.Standard = "Top"
+        for name in ("Flatness", "Position"):
+            doc.getObject(name).Views = [top]
+        doc.recompute()
+        page, (dt,) = TechDrawPMI.pageFromViews([top])
+        gone = [o for o in page.Views if getattr(o, "Source", None)
+                == doc.getObject("Position")][0]
+        doc.removeObject(gone.Name)
+        doc.recompute()
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "held.FCStd")
+            doc.saveCopy(path)
+            back = App.openDocument(path)
+            try:
+                page, dt = back.getObject(page.Name), back.getObject(dt.Name)
+                self.assertEqual(TechDrawPMI.outOfSync(dt), [])
+                back.getObject("HoleSize").Views = [back.getObject("TopView")]
+                back.recompute()
+                self.assertEqual([p for _o, p, _v in TechDrawPMI.outOfSync(dt)], ["PMIHeld"])
+                # one of before
+                back.getObject("HoleSize").Views = []
+                back.recompute()
+                self.assertEqual(TechDrawPMI.outOfSync(dt), [])
+                dt.removeProperty("PMIHeld")
+                self.assertEqual([p for _o, p, _v in TechDrawPMI.outOfSync(dt)], ["PMIHeld"])
+                TechDrawPMI.syncViews([page])
+                self.assertEqual(TechDrawPMI.outOfSync(dt), [])
+            finally:
+                App.closeDocument(back.Name)
+
     def test_a_view_of_a_part_that_stands_turned(self):
         """The camera and the clipping plane are the document's, as the 3D view
         shows them: a part turned by 30 deg, looked at square to its front, is

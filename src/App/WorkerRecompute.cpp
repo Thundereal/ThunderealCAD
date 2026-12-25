@@ -617,6 +617,12 @@ public:
         // saved, is read by the whole model (docs/WorkerProcess.md sec 44)
         for (auto reader : obj.getInList()) {
             if (reader && reader != &obj && reader->getDocument() == &doc) {
+                // Known only here to be executed (executing()): not said, a
+                // crash in it was put down to the object before it, or to
+                // none, and this one executed in the asking process next
+                if (at) {
+                    at(obj.getNameInDocument());
+                }
                 return false;
             }
         }
@@ -635,7 +641,8 @@ public:
         entry.here = madeHere(obj);
         entry.outer = running.empty() ? 0 : running.back() + 1;
         // Where it is, should this process die in it (docs/WorkerProcess.md
-        // sec 34)
+        // sec 34). One to be made in the asking process may not be executed
+        // here at all: make() says it
         if (at && !entry.here) {
             at(obj.getNameInDocument());
         }

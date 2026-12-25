@@ -8204,6 +8204,15 @@ does by name for the user. PMI says it of `PMI::Annotation`. The worker makes
 them too, for what reads them there, and does not send them; here each is
 executed in its place in the order of the recompute, on the values put in.
 
+A crash stays the worker's. What the asking process makes itself, for what
+reads it, the worker executes first, and it did not say so (`at`, sec 34):
+its death there was put down to no object, or to the one before, and the
+crashing one was executed here next. It says so now, for whatever is made
+here: an annotation, a TechDraw view whose projection is not stored, a type
+of `RecomputeHereTypes`. An annotation that crashes a worker is left in an
+error and not executed here. One in no annotation set, which nothing reads,
+is not executed in the worker: it is made here alone, untried.
+
 Not taken: sending the drawing with `Prop_WorkerResult` (sec 114). The
 write that changes nothing and the plane taken for the user's would each
 have wanted a rule of their own, for objects that take a millisecond.

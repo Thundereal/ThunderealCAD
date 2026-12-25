@@ -5225,6 +5225,10 @@ fc_add_gui_test(GuiTreeErrorTooltipWraps_tests_run tree-error-tooltip-wraps.py
                 --timeout 180)
 set_property(TEST GuiTreeErrorTooltipWraps_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/tree-error-tooltip-wraps.user.cfg")
+# And as well once the pointer was on something in the 3D view, from where on
+# the program's own label shows every tip; in the three themes (register 1138).
+fc_add_gui_test(GuiTooltipWrapsAfterViewHover_tests_run
+                tooltip-wraps-after-view-hover.py --timeout 200)
 # Every plain-text tooltip is wrapped some 70 characters wide, whatever
 # shows it: the save dialog's, a tool bar action's, a tree item's; rich
 # text is laid out by Qt as before (register 471).

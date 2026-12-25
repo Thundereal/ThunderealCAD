@@ -39,7 +39,9 @@ shape (a copy of an object with no shape comes whole and waits for nothing):
     copies, both made, a step each;
   - a copy of one that crashed a worker: not executed in this process, the
     paste stands and the program with it; nor with a worker busy, when no
-    worker takes it: it stays marked;
+    worker takes it: it stays marked; nor by the Refresh after that, nor
+    with RecomputeEdits off: the copy takes with it what is kept of the
+    crash (register 1089);
   - a slow one duplicated: a worker's;
   - pasted with a group selected: under the group, made;
   - a body copied and pasted: the body and its feature are made.
@@ -384,6 +386,31 @@ def crashed_before():
               (here, TestWorkerPool._executions.get("crashed here", 0), said(new)))
     worker_done(pool, 120)
     pump(1.0)
+
+    # the copies carry what is kept of the crash (register 1089): left
+    # marked, the user's own Refresh does not execute them here either
+    copies = [o for o in doc.Objects if o.Name.startswith("Crash") and o.Name != "Crash"]
+    here = TestWorkerPool._executions.get("crashed here", 0)
+    FreeCADGui.runCommand("Std_Refresh")
+    pump(0.5)
+    worker_done(pool, 120)
+    pump(0.5)
+    check("the copies left marked, then Refresh: none executed in this process",
+          len(copies) >= 2 and TestWorkerPool._executions.get("crashed here", 0) == here
+          and all(ran_here(o) == 0 for o in copies),
+          (here, TestWorkerPool._executions.get("crashed here", 0), said(copies)))
+    WORKERS.SetBool("RecomputeEdits", False)
+    try:
+        new, took = by_command(doc, ["Crash"])
+        pump(0.5)
+        check("RecomputeEdits off, a copy of one that crashed a worker: not executed in this "
+              "process", len(new) == 1
+              and TestWorkerPool._executions.get("crashed here", 0) == here
+              and all(ran_here(o) == 0 for o in new),
+              (here, TestWorkerPool._executions.get("crashed here", 0), said(new)))
+    finally:
+        WORKERS.RemBool("RecomputeEdits")
+    worker_done(pool, 120)
     FreeCAD.closeDocument(doc.Name)
 
 

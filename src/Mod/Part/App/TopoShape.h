@@ -3198,6 +3198,21 @@ struct PartExport ShapeMapper: TopoShape::Mapper {
 struct PartExport GenericShapeMapper: ShapeMapper {
     /// Populate the map with a given source shape to an output shape
     void init(const TopoShape &src, const TopoDS_Shape &dst);
+
+    /** The order in which init() tries the faces of the source that share
+     * an edge with a face of the output and may be what it was made of
+     */
+    enum class Walk {
+        /// As a map keyed by the faces' addresses hands them out
+        Map,
+        /// As they are met: the output face's edges in their order, the
+        /// faces of the source at each edge in the source's order
+        Met,
+        /// The same order from its end, for tests: a source that is right
+        /// is right whichever face is tried first
+        MetBackward,
+    };
+    Walk walk = Walk::Map;
 };
 
 /// Parameters for TopoShape::makEFilledFace()

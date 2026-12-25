@@ -184,6 +184,80 @@ struct EditSession
     std::shared_ptr<char> token = std::make_shared<char>();
 };
 
+namespace {
+
+/** A view provider whose edit mode is being left.
+ *
+ * It is on the stack for as long, so one deleted by its own unsetEdit() is
+ * freed only once that has returned (register 1157).
+ */
+class LeavingEdit
+{
+public:
+    explicit LeavingEdit(ViewProvider* vp)
+        : vp(vp), outer(innermost)
+    {
+        innermost = this;
+    }
+    ~LeavingEdit()
+    {
+        innermost = outer;
+        if (gone)
+            dispose(vp);
+    }
+    LeavingEdit(const LeavingEdit&) = delete;
+    LeavingEdit& operator=(const LeavingEdit&) = delete;
+
+    /// Delete \a vp, now or as soon as it is off the stack
+    static void dispose(ViewProvider* vp)
+    {
+        if (!keep(vp))
+            delete vp;
+    }
+
+    /// Whether \a vp is on the stack: it is deleted as it comes off, then
+    static bool keep(ViewProvider* vp)
+    {
+        for (auto l = innermost; l; l = l->outer) {
+            if (l->vp == vp) {
+                l->gone = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
+private:
+    ViewProvider* vp;
+    LeavingEdit* outer;
+    bool gone = false;
+    static LeavingEdit* innermost;
+};
+
+LeavingEdit* LeavingEdit::innermost = nullptr;
+
+/** Every open document, \a own first.
+ *
+ * What an edit holds is let go of in all of them and not in
+ * Application::editDocuments() alone: a document is off that list by the
+ * time its edit mode is left, which is when an edit mode deletes what it
+ * was editing (register 1157).
+ */
+std::vector<Document*> documentsFrom(Document* own)
+{
+    std::vector<Document*> docs {own};
+    if (!Application::Instance)
+        return docs;
+    for (auto appDoc : App::GetApplication().getDocuments()) {
+        auto doc = Application::Instance->getDocument(appDoc);
+        if (doc && doc != own)
+            docs.push_back(doc);
+    }
+    return docs;
+}
+
+} // namespace
+
 // Pimpl class
 struct DocumentP
 {
@@ -842,7 +916,7 @@ Document::~Document()
 
     std::map<const App::DocumentObject*,ViewProviderDocumentObject*>::iterator jt;
     for (jt = d->_ViewProviderMap.begin();jt != d->_ViewProviderMap.end(); ++jt)
-        delete jt->second;
+        LeavingEdit::dispose(jt->second);
     std::map<std::string,ViewProvider*>::iterator it2;
     for (it2 = d->_ViewProviderMapAnnotation.begin();it2 != d->_ViewProviderMapAnnotation.end(); ++it2)
         delete it2->second;
@@ -1565,6 +1639,10 @@ void Document::_endEdit(EditSession *s)
     int modeToRestore = d->_editModePrevious;
     Gui::ViewProvider* vpToRestore = d->_editViewProviderPrevious;
     bool shouldRestorePrevious = d->_editWantsRestorePrevious;
+    // The edit that ends may delete the object to go back to
+    App::DocumentObjectT objToRestore;
+    if (auto vpd = dynamic_cast<ViewProviderDocumentObject*>(vpToRestore))
+        objToRestore = App::DocumentObjectT(vpd->getObject());
 
     // In the view the session was running in, for as long as leaving it
     // takes. What an edit mode does to selection on its way out -- the
@@ -1591,7 +1669,9 @@ void Document::_endEdit(EditSession *s)
     // ended, if it asked for that with setEditRestore(true) -- e.g. an
     // assembly whose edit was suspended to edit a sketch.
     if (vpIsNotNull && vpHasChanged && shouldRestorePrevious && vpToRestore) {
-        setEdit(vpToRestore, modeToRestore);
+        auto obj = objToRestore.getObject();
+        if (obj && Application::Instance->getViewProvider(obj) == vpToRestore)
+            setEdit(vpToRestore, modeToRestore);
     }
 }
 
@@ -1633,13 +1713,14 @@ void Document::_resetEditSession(EditSession *s)
 
         if (s->object)
             s->object->setStatus(App::ObjEditing, false);
-        {
+        if (s->viewProvider) {
             // In the view the edit runs in: another view's edit may be what
             // ends it, and an unsetEdit() that closes "the" dialog means its
             // own (register 1123)
             std::optional<ViewerScope> scope;
             if (s->viewer)
                 scope.emplace(s->viewer);
+            LeavingEdit leaving(s->viewProvider);
             s->viewProvider->finishEditing();
         }
         // An edit in a view of its own, a page's, has no such scope to name it
@@ -2352,27 +2433,37 @@ void Document::slotDeletedObject(const App::DocumentObject& Obj)
     if(!viewProvider)
         return;
 
-    if (d->_editViewProviderPrevious == viewProvider) {
-        // never re-enter edit on a deleted object
-        d->_editViewProviderPrevious = nullptr;
-        d->_editWantsRestorePrevious = false;
-    }
-    // The sessions editing it, this document's and any other's -- one
-    // ending already only lets go of it
-    for (auto editDoc : Application::Instance->editDocuments()) {
+    // The sessions editing it, this document's and any other's. One ending
+    // already only lets go of it: what its edit mode does on the way out may
+    // be this very deletion, and the rest of the ending goes by what the
+    // session still holds.
+    for (auto editDoc : documentsFrom(this)) {
+        if (editDoc->d->_editViewProviderPrevious == viewProvider) {
+            // never re-enter edit on a deleted object
+            editDoc->d->_editViewProviderPrevious = nullptr;
+            editDoc->d->_editWantsRestorePrevious = false;
+        }
         std::vector<EditSession*> ending;
         for (auto &s : editDoc->d->_editSessions) {
-            if (s->viewProvider != viewProvider && s->parent != viewProvider)
+            s->objs.erase(&Obj);
+            if (s->viewProvider != viewProvider && s->parent != viewProvider
+                    && s->object != &Obj)
                 continue;
             if (s->ending) {
                 if (s->viewProvider == viewProvider)
                     s->viewProvider = nullptr;
+                if (s->parent == viewProvider)
+                    s->parent = nullptr;
+                if (s->object == &Obj)
+                    s->object = nullptr;
                 continue;
             }
             ending.push_back(s.get());
         }
         for (EditSession *s : ending) {
-            if (editDoc->d->_editSessions.size() == 1)
+            if (!editDoc->hasEditSession(s))
+                continue;
+            if (editDoc->d->_editSessions.size() == 1 && Application::Instance->isInEdit(editDoc))
                 Application::Instance->unsetEditDocument(editDoc);
             else
                 editDoc->_resetEditSession(s);
@@ -2438,6 +2529,26 @@ void Document::beforeDelete() {
         }
         return false;
     });
+    // One of another document's that is ending now -- its edit mode closes
+    // this document on the way out -- lets go of what goes with it, as in
+    // slotDeletedObject()
+    std::set<const ViewProvider*> gone;
+    for (auto &v : d->_ViewProviderMap)
+        gone.insert(v.second);
+    for (auto editDoc : documentsFrom(this)) {
+        if (gone.count(editDoc->d->_editViewProviderPrevious)) {
+            editDoc->d->_editViewProviderPrevious = nullptr;
+            editDoc->d->_editWantsRestorePrevious = false;
+        }
+        for (auto &s : editDoc->d->_editSessions) {
+            if (gone.count(s->viewProvider))
+                s->viewProvider = nullptr;
+            if (gone.count(s->parent))
+                s->parent = nullptr;
+            if (s->object && d->_ViewProviderMap.count(s->object))
+                s->object = nullptr;
+        }
+    }
     for(auto &v : d->_ViewProviderMap) {
         v.second->childSet.clear();
         v.second->parentSet.clear();
@@ -2601,6 +2712,8 @@ void Document::slotTransactionRemove(const App::DocumentObject& obj, App::Transa
         // can be safely deleted
         if (transaction)
             transaction->addObjectNew(viewProvider);
+        else if (LeavingEdit::keep(viewProvider))
+            viewProvider->detachFromDocument();
         else if (!App::TransactionGuard::addPendingRemove(viewProvider))
             delete viewProvider;
     }

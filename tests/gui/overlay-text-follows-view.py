@@ -14,8 +14,10 @@ buttons, a list, a table, tabs. Claims:
   - each is 4.3 to 1 or more against its ground; 2.9 over the grey, on which
     the user chose the Dark theme's look as it is, and there not asked of a tab
     that is not the chosen one;
-  - a button that is off is told from one that is on: its text stands out from
-    its ground by 7 tenths of the other's or less;
+  - a button, a check box, a radio button, a label or a tool button that is off
+    is told from one that is on: its text stands out from its ground by 7 tenths
+    of the other's or less; and it is still there to be seen, 1.4 to 1 or more
+    (macOS's own docked one is 1.6);
   - with a sheet of the user's own the texts keep its colour over white;
   - a grey near the bound does not turn the Dark theme's panels over and back:
     turned at #909090 they stay so at #8c8c8c and #808080, till #7c7c7c.
@@ -36,7 +38,7 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 WINDOW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/MainWindow")
-READS, GREY = 4.3, 2.9
+READS, GREY, OFF = 4.3, 2.9, 1.4
 
 
 def note(msg):
@@ -138,6 +140,14 @@ def item(view, index):
     return view.visualRect(index).adjusted(1, 2, -1, -2)
 
 
+SINGLE = ("label", "check box", "radio button", "button", "tool button")
+
+
+def written(what, widget):
+    """The place of the text of one of those, past a box to check"""
+    return widget.rect().adjusted(24 if "box" in what or "radio" in what else 5, 4, -5, -4)
+
+
 def panel():
     """A panel as an addon makes one: plain widgets, no style of its own"""
     dock = QtWidgets.QDockWidget("Plain", mw())
@@ -159,7 +169,6 @@ def panel():
         "check box": QtWidgets.QCheckBox("Check box"),
         "radio button": QtWidgets.QRadioButton("Radio button"),
         "button": QtWidgets.QPushButton("Button"),
-        "button that is off": QtWidgets.QPushButton("Button"),
         "tool button": QtWidgets.QToolButton(),
         "group box": box,
         "list": names,
@@ -167,9 +176,14 @@ def panel():
         "tabs": tabs,
     }
     parts["tool button"].setText("Tool")
-    parts["button that is off"].setEnabled(False)
     for part in parts.values():
         layout.addWidget(part)
+    for what in SINGLE:
+        off = type(parts[what])()
+        off.setText(parts[what].text())
+        off.setEnabled(False)
+        layout.addWidget(off)
+        parts[what + " that is off"] = off
     dock.setWidget(page)
     mw().addDockWidget(QtCore.Qt.RightDockWidgetArea, dock)
     dock.show()
@@ -183,9 +197,8 @@ def texts(parts):
     def add(what, widget, rect):
         found.append((what,) + read(widget, rect))
 
-    for what in ("label", "check box", "radio button", "button", "tool button"):
-        w = parts[what]
-        add(what, w, w.rect().adjusted(24 if "box" in what or "radio" in what else 5, 4, -5, -4))
+    for what in SINGLE:
+        add(what, parts[what], written(what, parts[what]))
     box = parts["group box"]
     option = QtWidgets.QStyleOptionGroupBox()
     option.initFrom(box)
@@ -228,10 +241,9 @@ def texts(parts):
     return found
 
 
-def off_and_on(parts):
-    """The contrast of the text of the button that is off, and of the one that is on"""
-    return [read(w, w.rect().adjusted(5, 4, -5, -4))[0]
-            for w in (parts["button that is off"], parts["button"])]
+def off_and_on(parts, what):
+    """The contrast of the text of the one that is off, and of the one that is on"""
+    return [read(w, written(what, w))[0] for w in (parts[what + " that is off"], parts[what])]
 
 
 def over(ground, kept={}):
@@ -295,9 +307,10 @@ def run():
                         continue  # dimmer than the chosen one, on purpose
                     check("%s over %s: %s reads" % (theme, ground, what), ratio >= floor,
                           "%.2f to 1, #%06x on #%06x" % (ratio, ink, below))
-                off, on = off_and_on(parts)
-                check("%s over %s: a button that is off looks it" % (theme, ground),
-                      off <= 0.7 * on, "%.2f to 1, one that is on %.2f" % (off, on))
+                for what in SINGLE:
+                    off, on = off_and_on(parts, what)
+                    check("%s over %s: a %s that is off looks it" % (theme, ground, what),
+                          OFF <= off <= 0.7 * on, "%.2f to 1, one that is on %.2f" % (off, on))
             if theme == "Dark":
                 seen = []
                 for grey in ("7c", "8c", "90", "8c", "90", "80", "7c", "8c"):

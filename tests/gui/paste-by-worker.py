@@ -9,17 +9,37 @@ is expected to take what its originals took, and is risky where one of them
 crashed a worker; long or risky, the step of the paste is committed and the
 pasted objects alone are handed to a worker; short, they are made here.
 
+Long is: one original alone took RecomputeEditSeconds (0.5 s), or all of them
+together four times that. Many short ones between the two are made here: a
+hand-over costs the window a copy of the document, more than their making.
+
+The hand-over waits for the step of the paste to be closed, which the command
+that pasted holds open to its own end: a copy for the workers taken with a
+step open is the document saved whole, in the window's process, and opened
+whole by each worker (measured: 3.8 s of a paste of 200 boxes that took 4.5 s).
+
 Claims, Part objects whose execute() says which process ran it and makes a
 shape (a copy of an object with no shape comes whole and waits for nothing):
   - one that took 1 s when last made, copied and pasted: the paste is back at
     once, a recompute is with a worker, the copy is there and marked; then it
     is made, by a worker's process; one undo step; undone, it is gone;
+  - the copy of the document its worker was given is a version of the log,
+    not the document saved whole;
+  - three that took 0.25 s each, past the bar together and none alone: made
+    here, no job;
+  - six that took 0.36 s each, past four times the bar together and none
+    alone: a worker's, none executed here;
   - pasted again and undone while the worker makes it: the copy is gone, the
     job dropped, and nothing comes of it later;
   - one that took no time: made here at once, no job;
   - RecomputeEdits off: the slow one's copy is made here;
+  - undone before the event loop ran, and the document closed before it
+    ran: nothing is handed over, and the program stands;
+  - pasted twice in a row with no event between, as a macro does: two
+    copies, both made, a step each;
   - a copy of one that crashed a worker: not executed in this process, the
-    paste stands and the program with it;
+    paste stands and the program with it; nor with a worker busy, when no
+    worker takes it: it stays marked;
   - a slow one duplicated: a worker's;
   - pasted with a group selected: under the group, made;
   - a body copied and pasted: the body and its feature are made.
@@ -108,7 +128,7 @@ def select(doc, picked):
     pump(0.3)
 
 
-def by_command(doc, picked, command="Std_Paste", onto=None):
+def by_command(doc, picked, command="Std_Paste", onto=None, wait=True):
     """What the command adds, and the seconds it took to come back"""
     select(doc, picked)
     had = set(o.Name for o in doc.Objects)
@@ -120,6 +140,10 @@ def by_command(doc, picked, command="Std_Paste", onto=None):
     began = time.time()
     FreeCADGui.runCommand(command)
     took = time.time() - began
+    # what is for a worker is handed over once the command is back and its
+    # step closed
+    if wait:
+        pump(0.2)
     return [o for o in doc.Objects if o.Name not in had], took
 
 
@@ -147,6 +171,10 @@ def slow_and_quick():
         copy = new[0]
         check("... the paste came back at once", took < 0.5, took)
         check("... its recompute is with a worker", pool.recomputing(), pool.recomputeInfo())
+        copies = pool.info()
+        check("... the workers' copy is a version of the log, not the document saved whole",
+              copies["Version"] > 0,
+              (copies["Version"], copies["CopyPhases"][-1:] if copies["CopyPhases"] else None))
         check("... the copy is there, marked, not made here", waits(copy)
               and ran_here(copy) == 0, (said([copy]), ran_here(copy)))
         check("the worker's result comes", worker_done(pool), pool.recomputeInfo())
@@ -156,7 +184,8 @@ def slow_and_quick():
         check("... the original was not made again", ran_here(slow) == 1 and not waits(slow),
               (said([slow]), ran_here(slow)))
         steps = [n for n in doc.UndoNames if n not in undos]
-        check("... one undo step for the paste", len(doc.UndoNames) == len(undos) + 1,
+        check("... the worker's result went into the step of the paste: one undo step, "
+              "none of its own", len(doc.UndoNames) == len(undos) + 1,
               (undos, doc.UndoNames, steps))
         name = copy.Name
         doc.undo()
@@ -208,9 +237,112 @@ def slow_and_quick():
     FreeCAD.closeDocument(doc.Name)
 
 
+def before_the_hand_over():
+    doc = FreeCAD.newDocument("PasteThenGone")
+    doc.UndoMode = 1
+    # executions are counted by name, over all documents: a name of its own
+    slow = counted(doc, "Late", 1.0)
+    doc.recompute()
+    pool = FreeCAD.workerPool(doc)
+
+    started = pool.recomputeInfo()["Started"]
+    new, took = by_command(doc, ["Late"], wait=False)
+    if check("precondition: a slow one pasted, no event since", len(new) == 1, said(new)):
+        name = new[0].Name
+        doc.undo()
+        pump(1.5)
+        check("undone before the event loop ran: the copy is gone, nothing is handed over",
+              doc.getObject(name) is None and pool.recomputeInfo()["Started"] == started
+              and not pool.recomputing() and ran_here(slow) == 1,
+              ([o.Name for o in doc.Objects], started, pool.recomputeInfo()["Started"],
+               ran_here(slow)))
+    worker_done(pool)
+
+    # as a macro does: the second command runs before any event
+    undos = list(doc.UndoNames)
+    select(doc, ["Late"])
+    FreeCADGui.runCommand("Std_Copy")
+    pump(0.3)
+    had = set(o.Name for o in doc.Objects)
+    FreeCADGui.runCommand("Std_Paste")
+    FreeCADGui.runCommand("Std_Paste")
+    new = [o for o in doc.Objects if o.Name not in had]
+    pump(0.3)
+    worker_done(pool)
+    check("pasted twice in a row with no event between: two copies, both made",
+          len(new) == 2 and not [o for o in new if waits(o)]
+          and all(o.Result == 2 for o in new), said(new))
+    check("... a step each", len(doc.UndoNames) == len(undos) + 2, (undos, doc.UndoNames))
+    note("INFO pasted twice in a row: made by %s (this process is %d), executed here %s" % (
+        [o.MadeBy for o in new], ME, [ran_here(o) for o in new]))
+    if len(new) == 2:
+        doc.undo()
+        pump(0.5)
+        note("INFO ... the second paste undone: %s" % (said(doc.Objects),))
+        doc.redo()
+        pump(0.5)
+    worker_done(pool)
+
+    started = pool.recomputeInfo()["Started"]
+    name = doc.Name
+    new, took = by_command(doc, ["Late"], wait=False)
+    FreeCAD.closeDocument(name)
+    pump(1.5)
+    check("the document closed before the event loop ran: closed, and the program stands",
+          len(new) == 1 and name not in FreeCAD.listDocuments(),
+          list(FreeCAD.listDocuments()))
+
+
+def by_the_sum():
+    bar = WORKERS.GetFloat("RecomputeEditSeconds", 0.5)
+    doc = FreeCAD.newDocument("PasteBySum")
+    doc.UndoMode = 1
+    pool = FreeCAD.workerPool(doc)
+    pool.expectedRecompute()   # what each takes is kept from here on
+    few = [counted(doc, "Few%d" % i, 0.25) for i in range(3)]
+    more = [counted(doc, "Sum%d" % i, 0.36) for i in range(6)]
+    doc.recompute()
+
+    def took(objs):
+        return [round(pool.expectedRecompute([o])[0], 3) for o in objs]
+
+    if not check("precondition: three past the bar together, six past four times it, none "
+                 "alone", max(took(few) + took(more)) < bar
+                 and bar <= sum(took(few)) < 4 * bar and sum(took(more)) >= 4 * bar,
+                 (bar, took(few), took(more))):
+        FreeCAD.closeDocument(doc.Name)
+        return
+
+    started = pool.recomputeInfo()["Started"]
+    new, back = by_command(doc, [o.Name for o in few])
+    check("three past the bar together, none alone: made here, no job",
+          len(new) == 3 and all(ran_here(o) == 1 for o in new) and not [o for o in new if waits(o)]
+          and pool.recomputeInfo()["Started"] == started and not pool.recomputing(),
+          (said(new), [ran_here(o) for o in new], back, started,
+           pool.recomputeInfo()["Started"]))
+    worker_done(pool)
+
+    started = pool.recomputeInfo()["Started"]
+    new, back = by_command(doc, [o.Name for o in more])
+    if check("six past four times the bar together, none alone: a worker's job, none made here",
+             len(new) == 6 and all(ran_here(o) == 0 for o in new)
+             and pool.recomputeInfo()["Started"] == started + 1,
+             (said(new), [ran_here(o) for o in new], back, started,
+              pool.recomputeInfo()["Started"])):
+        check("... the paste came back at once", back < 0.5, back)
+        worker_done(pool)
+        check("... made by a worker's process", all(o.MadeBy not in (0, ME) for o in new)
+              and not [o for o in new if waits(o)] and all(ran_here(o) == 0 for o in new),
+              (said(new), [ran_here(o) for o in new]))
+    worker_done(pool)
+    FreeCAD.closeDocument(doc.Name)
+
+
 def crashed_before():
     doc = FreeCAD.newDocument("PasteOfCrashed")
     doc.UndoMode = 1
+    counted(doc, "Busy", 2.0)
+    doc.recompute()
     crash = doc.addObject("App::FeaturePython", "Crash")
     TestWorkerPool._Crashing(crash)
     pool = FreeCAD.workerPool(doc)
@@ -235,6 +367,23 @@ def crashed_before():
           (here, TestWorkerPool._executions.get("crashed here", 0), said(new)))
     note("INFO a copy of one that crashed a worker: %s; the recompute %s" % (
         said(new), pool.recomputeInfo()))
+
+    # a worker busy with the slow one's copy: no worker takes the crashing
+    # one's now, and it is not made here for that
+    worker_done(pool, 120)
+    here = TestWorkerPool._executions.get("crashed here", 0)
+    busy, took = by_command(doc, ["Busy"])
+    if check("precondition: a worker is busy with a slow one's copy", len(busy) == 1
+             and pool.recomputing(), (said(busy), pool.recomputeInfo())):
+        new, took = by_command(doc, ["Crash"])
+        pump(0.5)
+        check("a copy of one that crashed a worker, pasted with a worker busy: not executed "
+              "in this process, it stays marked", len(new) == 1
+              and TestWorkerPool._executions.get("crashed here", 0) == here
+              and all(ran_here(o) == 0 for o in new) and all(waits(o) for o in new),
+              (here, TestWorkerPool._executions.get("crashed here", 0), said(new)))
+    worker_done(pool, 120)
+    pump(1.0)
     FreeCAD.closeDocument(doc.Name)
 
 
@@ -299,7 +448,8 @@ def run():
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
             "AutoSaveTimeout", 0)
         WORKERS.RemBool("RecomputeEdits")
-        for case in (slow_and_quick, crashed_before, into_a_group, a_body):
+        for case in (slow_and_quick, before_the_hand_over, by_the_sum, crashed_before,
+                     into_a_group, a_body):
             try:
                 case()
             except Exception:

@@ -282,7 +282,9 @@ def many():
     start = time.perf_counter()
     FreeCADGui.runCommand("Std_Paste")
     took = time.perf_counter() - start
-    # together they may be long enough for a worker: then they come later
+    # together they may be long enough for a worker (four times the bar of
+    # one): then they are handed over once the command is back, and come later
+    settle(0.3)
     pool = FreeCAD.workerPool(doc)
     jobs = pool.recomputeInfo()["Started"]
     end = time.perf_counter() + 180

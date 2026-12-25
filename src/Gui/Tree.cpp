@@ -438,6 +438,7 @@ static TreeWidget *_LastSelectedTreeWidget;
 const int TreeWidget::DocumentType = 1000;
 const int TreeWidget::ObjectType = 1001;
 static bool _DraggingActive;
+static std::vector<TreeWidget::SelInfo> _DroppedLines;
 // The mouse drag's registration with Gui::DragAbort (docs/DragAbort.md): Esc
 // or another button aborts it, and the rest of the gesture does nothing.
 // 0 when no mouse drag is registered (a drag started by Std_TreeDrag is a
@@ -2337,6 +2338,11 @@ void TreeWidget::onColumnResized(int idx, int, int newsize)
         TreeParams::setColumnSize1(newsize);
 }
 
+const std::vector<TreeWidget::SelInfo> &TreeWidget::getDroppedLines()
+{
+    return _DroppedLines;
+}
+
 std::vector<TreeWidget::SelInfo> TreeWidget::getSelection(App::Document *doc)
 {
     std::vector<SelInfo> ret;
@@ -4106,6 +4112,27 @@ void TreeWidget::dropEvent(QDropEvent *event)
         App::DocumentObject *targetParent = nullptr;
         targetItemObj->getSubName(targetSubname,targetParent);
         auto sels = Selection().getSelectionT(nullptr, ResolveMode::NoResolve);
+        // Not by getSelection(): that brings the tree up to date first, and
+        // the lines in itemInfo could go with it
+        struct DroppedLines {
+            ~DroppedLines() { _DroppedLines.clear(); }
+        } droppedLines;
+        _DroppedLines.clear();
+        for (auto &v : itemInfo) {
+            TreeWidget::SelInfo info;
+            info.topParent = nullptr;
+            std::ostringstream str;
+            v.first->getSubName(str, info.topParent);
+            info.vp = v.first->object();
+            if (!info.topParent)
+                info.topParent = info.vp->getObject();
+            else
+                str << info.vp->getObject()->getNameInDocument() << '.';
+            info.subname = str.str();
+            auto parentItem = v.first->getParentItem();
+            info.parentVp = parentItem ? parentItem->object() : nullptr;
+            _DroppedLines.push_back(std::move(info));
+        }
         Selection().selStackPush();
         Selection().clearCompleteSelection();
 

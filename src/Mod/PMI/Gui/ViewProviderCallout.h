@@ -311,8 +311,14 @@ public:
     std::vector<App::DocumentObject*> claimChildren() const override;
     bool canDropObject(App::DocumentObject* obj) const override;
     bool canDragAndDropObject(App::DocumentObject* obj) const override;
-    void dropObject(App::DocumentObject* obj) override;
+    std::string dropObjectEx(App::DocumentObject* obj, App::DocumentObject* owner,
+                             const char* subname,
+                             const std::vector<std::string>& elements) override;
     QIcon getIcon() const override;
+
+private:
+    /// Taken out of the PMI views its dropped lines stood under
+    void leaveViews(App::DocumentObject* obj);
 };
 
 }  // namespace PMIGui

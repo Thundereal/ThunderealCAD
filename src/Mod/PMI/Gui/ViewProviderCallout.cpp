@@ -1481,17 +1481,29 @@ bool ViewProviderAnnotationSet::canDragAndDropObject(App::DocumentObject* obj) c
         && ViewProviderDocumentObjectGroup::canDragAndDropObject(obj);
 }
 
-void ViewProviderAnnotationSet::dropObject(App::DocumentObject* obj)
+std::string ViewProviderAnnotationSet::dropObjectEx(App::DocumentObject* obj,
+                                                    App::DocumentObject* owner,
+                                                    const char* subname,
+                                                    const std::vector<std::string>& elements)
 {
-    if (!inSomeView(obj, getObject())) {
-        ViewProviderDocumentObjectGroup::dropObject(obj);
-        return;
+    auto callout = freecad_cast<PMI::Callout*>(obj);
+    if (!callout || callout->getSet() != getObject()) {
+        return ViewProviderDocumentObjectGroup::dropObjectEx(obj, owner, subname, elements);
     }
+    // Two lines of one dragged: with the first it left both views
+    if (inSomeView(obj, getObject())) {
+        leaveViews(obj);
+    }
+    return {};
+}
+
+void ViewProviderAnnotationSet::leaveViews(App::DocumentObject* obj)
+{
     Gui::Command::doCommand(Gui::Command::Doc, "import PMI");
-    // Which lines are dragged is the tree's selection: with those under two
+    // Which lines are dragged the tree says: with those under two
     // views selected it leaves both, so what was done is said
     QStringList left;
-    for (auto view : ViewProviderView::selectedUnder(obj)) {
+    for (auto view : ViewProviderView::draggedFrom(obj)) {
         Gui::Command::doCommand(Gui::Command::Doc, "PMI.hide(%s, [%s])",
                                 view->getFullName(true).c_str(), obj->getFullName(true).c_str());
         left << QString::fromUtf8(view->Label.getValue());

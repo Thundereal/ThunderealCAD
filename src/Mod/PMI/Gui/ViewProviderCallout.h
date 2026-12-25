@@ -27,6 +27,9 @@
 
 #include <memory>
 #include <vector>
+#include <Inventor/SbVec2s.h>
+#include <App/DocumentObserver.h>
+#include <Base/Placement.h>
 #include <Gui/ViewProviderDocumentObject.h>
 #include <Gui/ViewProviderDocumentObjectGroup.h>
 
@@ -117,8 +120,20 @@ public:
     /// The next setEdit() is of an annotation its command has just made and
     /// whose step is still open: the panel goes on in that step
     static void editAsMade(bool made);
+    /// While its panel is up (register 974): pressed on its strokes with the
+    /// left button and dragged, it moves in its own plane, the stroke staying
+    /// under the pointer. What it is stacked with goes along, its automatic
+    /// position is off from then on, and all of it is part of the panel's
+    /// undo step. A click without a drag moves nothing
+    bool mouseButtonPressed(int button, bool pressed, const SbVec2s& cursorPos,
+                            const Gui::ViewerContext* viewer) override;
+    bool mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext* viewer) override;
     /// The icon of an annotation's kind, by its name in the resources
     static const char* iconName(const App::DocumentObject* obj);
+    /// \a obj, an annotation, drawn again after a change of it, and with it
+    /// the annotations stacked under it, which take their plane and place
+    /// from it. Nothing else of the document is recomputed
+    static void redraw(App::DocumentObject* obj);
 
     /// Taken into or out of a PMI view, or made: what each view a PMI view
     /// is active in hides is made again (sec 6.3)
@@ -152,6 +167,20 @@ private:
     SoGroup* _body = nullptr;
     SoSwitch* _cross = nullptr;
     bool _lit = false;
+
+    /// The drag, from the press on its strokes to the release
+    struct Drag
+    {
+        bool pressed = false;        ///< the button is down on its strokes
+        bool moving = false;         ///< and the pointer went far enough for a drag
+        SbVec2s at;                  ///< where it was pressed, in the view
+        App::DocumentObjectT moved;  ///< the annotation whose Plane is moved
+        Base::Placement plane;       ///< its Plane at the press
+        Base::Placement world;       ///< the same plane as the view has it
+        Base::Rotation toObject;     ///< a direction of the view in its own space
+        Base::Vector3d from;         ///< the pointer on that plane at the press
+    };
+    Drag _drag;
 };
 
 /** A toleranced feature as an object of its own, which files from before

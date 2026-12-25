@@ -3604,8 +3604,34 @@ void MainWindow::childEvent(QChildEvent *e)
         // there is no point using qobject_cast to check for QToolBar here.
         ToolBarManager::checkToolBar();
     }
+    // A dock widget made with this window for its parent is not one yet when it
+    // is added, but is when it is polished. Any dock widget, an addon's too
+    if (e->type() == QEvent::ChildAdded || e->type() == QEvent::ChildPolished) {
+        if (auto dock = qobject_cast<QDockWidget*>(e->child())) {
+            connect(dock, &QDockWidget::topLevelChanged,
+                    this, &MainWindow::onDockPlaced, Qt::UniqueConnection);
+            connect(dock, &QDockWidget::dockLocationChanged,
+                    this, &MainWindow::onDockPlaced, Qt::UniqueConnection);
+        }
+    }
 
     CustomTitleBarWindow::childEvent(e);
+}
+
+void MainWindow::onDockPlaced()
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+    // Qt marks a widget that becomes a window as one that keeps clear of the
+    // unsafe area, a title bar the program draws itself, and leaves the mark
+    // when it is docked again. As a tab that is not the chosen one a dock is
+    // parked outside of this window, by its size and 500 px up and left, and
+    // had a margin of as much there, which the window's layout adds to its
+    // least height: the 3D view was left with 74 of 971 px (register 1122).
+    // Docked, it is this window's layout that keeps clear of that area
+    auto dock = qobject_cast<QDockWidget*>(sender());
+    if (dock && !dock->isWindow())
+        dock->setAttribute(Qt::WA_ContentsMarginsRespectsSafeArea, false);
+#endif
 }
 
 QString MainWindow::overrideIcons() const

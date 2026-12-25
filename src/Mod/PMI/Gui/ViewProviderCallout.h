@@ -102,6 +102,8 @@ public:
     void attach(App::DocumentObject* obj) override;
     void updateData(const App::Property* prop) override;
     void onChanged(const App::Property* prop) override;
+    /// A colour stored as the default of before is the default of now
+    void finishRestoring() override;
     std::vector<std::string> getDisplayModes() const override;
     void setDisplayMode(const char* mode) override;
     QIcon getIcon() const override;

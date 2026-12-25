@@ -108,6 +108,24 @@
 
 using namespace PMIGui;
 
+namespace
+{
+/** The colour of a new annotation, and the one it was until stage 33.
+ *
+ * Until then the strokes carried their colour twice (diffuse and emissive),
+ * and the render engine, which adds the two, drew the default
+ * (0.1, 0.25, 0.6) as (39, 90, 209) of 255: that is what annotations have
+ * looked like in the 3D view. Drawn in the colour set (register 1112) they
+ * would all have turned darker, a change nobody asked for. So the default
+ * is what was seen, and a document that stored the default of before is
+ * read as having the default of now (finishRestoring()). The module was in
+ * no release, and nobody chose that dark blue by hand; a colour that was
+ * set is drawn as set.
+ */
+const Base::Color defaultColor(39 / 255.0f, 90 / 255.0f, 209 / 255.0f);
+const Base::Color formerDefaultColor(0.1f, 0.25f, 0.6f);
+}  // namespace
+
 // ---- ShapeLines ----
 
 ShapeLines::ShapeLines()
@@ -146,7 +164,7 @@ ShapeLines::ShapeLines()
     _rims = new SoIndexedLineSet;
     rims->addChild(_rims);
     _root->addChild(rims);
-    setColor(0.1f, 0.25f, 0.6f);
+    setColor(defaultColor.r, defaultColor.g, defaultColor.b);
 }
 
 ShapeLines::~ShapeLines()
@@ -591,13 +609,21 @@ TopoDS_Shape constructionOf(const PMI::ElementReference& ref)
 
 ViewProviderCallout::ViewProviderCallout()
 {
-    ADD_PROPERTY_TYPE(Color, (Base::Color(0.1f, 0.25f, 0.6f)), "PMI", App::Prop_None,
+    ADD_PROPERTY_TYPE(Color, (defaultColor), "PMI", App::Prop_None,
                       "Its colour while all is well");
     ADD_PROPERTY_TYPE(LineWidth, (1.5), "PMI", App::Prop_None, "The width of its strokes");
     LineWidth.setConstraints(&lineWidthRange);
 }
 
 ViewProviderCallout::~ViewProviderCallout() = default;
+
+void ViewProviderCallout::finishRestoring()
+{
+    ViewProviderDocumentObject::finishRestoring();
+    if (Color.getValue().getPackedValue() == formerDefaultColor.getPackedValue()) {
+        Color.setValue(defaultColor);
+    }
+}
 
 void ViewProviderCallout::attach(App::DocumentObject* obj)
 {

@@ -39,7 +39,7 @@ import traceback
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
-from PySide6 import QtOpenGLWidgets
+from PySide6 import QtOpenGLWidgets, QtTest
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -215,6 +215,12 @@ def menu_of(item, choose=None):
     return got
 
 
+def status():
+    """What the status bar says: its labels' texts"""
+    return " | ".join(w.text() for w in Gui.getMainWindow().statusBar().findChildren(
+        QtWidgets.QLabel) if w.text())
+
+
 def space(*objs):
     """Space on the objects, selected in the tree"""
     select(*[items(o)[0][1] for o in objs])
@@ -364,14 +370,14 @@ def run():
               under(width))
         # one that stands under two views, dragged out by one line, then by both
         drop([line(width, "Plan")], items(pmi)[0][1])
-        said = main.statusBar().currentMessage()
+        said = status()
         check("dragged out by one of its two lines it leaves that view alone, and that is said",
               width.Views == [front] and under(width) == ["Elevation"] and "Plan" in said
               and "Elevation" not in said, (width.Views, under(width), said))
         doc.undo()
         settle(0.3)
         drop([line(width, "Plan"), line(width, "Elevation")], items(pmi)[0][1])
-        said = main.statusBar().currentMessage()
+        said = status()
         check("by both it leaves both, and that is said", width.Views == []
               and under(width) == [pmi.Label] and "Plan" in said and "Elevation" in said,
               (width.Views, under(width), said))
@@ -486,13 +492,15 @@ def run():
                                ("a view's line", items(top)[0][1], "Tolerance")):
             full = drawn()[lit]
             t.scrollTo(QtCore.QModelIndex(obj))
-            at = t.visualRect(QtCore.QModelIndex(obj)).center()
-            for d in (4, 0):
-                QtWidgets.QApplication.sendEvent(t.viewport(), QtGui.QMouseEvent(
-                    QtCore.QEvent.MouseMove, QtCore.QPointF(at.x() + d, at.y()),
-                    QtCore.QPointF(t.viewport().mapToGlobal(QtCore.QPoint(at.x() + d, at.y()))),
-                    Qt.NoButton, Qt.NoButton, Qt.NoModifier))
-                settle(0.5)
+            rect = t.visualRect(QtCore.QModelIndex(obj))
+            for d in (6, 3, 0):
+                # on its text: on the eye and the icon the tree lights nothing
+                at = t.viewport().mapToGlobal(QtCore.QPoint(rect.left() + 75 + d,
+                                                            rect.center().y()))
+                QtGui.QCursor.setPos(at)
+                QtTest.QTest.mouseMove(main.windowHandle(), main.mapFromGlobal(at))
+                settle(0.3)
+            settle(0.7)
             port = [w for w in main.findChildren(QtWidgets.QWidget)
                     if "View3DInventorViewer" in w.metaObject().className() and w.isVisible()][0]
             gl = port.findChildren(QtOpenGLWidgets.QOpenGLWidget)[0]
@@ -540,7 +548,7 @@ def run():
         settle(0.5)
         doc = App.openDocument(path)
         settle(1.0)
-        folded = [i.isExpanded() for v in ("Plan", "Elevation")
+        folded = [tree().isExpanded(QtCore.QModelIndex(i)) for v in ("Plan", "Elevation")
                   for _a, i in items(doc.getObject(v))]
         width, flat = doc.getObject("Dimension"), doc.getObject("Tolerance")
         check("opened again, the views are folded", not any(folded), folded)

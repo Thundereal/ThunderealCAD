@@ -24,8 +24,6 @@
 
 #include "PreCompiled.h"
 
-#include <cmath>
-
 #include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -42,6 +40,7 @@
 #include <Mod/PMI/App/GeometricTolerance.h>
 #include <Mod/PMI/App/Note.h>
 
+#include "PropertyExactUnitItem.h"
 #include "TaskCallout.h"
 #include "TaskGeometricTolerance.h"
 #include "ViewProviderCallout.h"
@@ -50,22 +49,39 @@ using namespace PMIGui;
 
 namespace
 {
-QDoubleSpinBox* deviation(QWidget* parent, const char* name, const QString& unit)
+/// A number's field: shown whole, as the drawing gives it (register 724)
+QDoubleSpinBox* number(QWidget* parent, const char* name, double low, double high, double step,
+                       const QString& unit)
 {
-    auto box = new QDoubleSpinBox(parent);
+    auto box = new ExactSpinBox(parent);
     box->setObjectName(QString::fromLatin1(name));
-    box->setRange(-1e6, 1e6);
-    box->setDecimals(4);
-    box->setSingleStep(0.01);
+    box->setRange(low, high);
+    box->setSingleStep(step);
     if (!unit.isEmpty()) {
         box->setSuffix(QStringLiteral(" ") + unit);
     }
     return box;
 }
 
-bool differs(double a, double b)
+/// Why a dimension shows no deviations, for their fields; empty when it does
+QString noDeviations(const PMI::Dimension* dim)
 {
-    return std::fabs(a - b) > 1e-12;
+    if (dim->Reference.getValue()) {
+        return TaskCallout::tr("A reference dimension is shown in parentheses, without a "
+                           "tolerance. Switch Reference off in its properties to give it "
+                           "deviations.");
+    }
+    if (dim->Basic.getValue()) {
+        return TaskCallout::tr("A basic dimension is theoretically exact and shown in a box, "
+                           "without a tolerance. Switch Basic off in its properties to give "
+                           "it deviations.");
+    }
+    if (!dim->Fit.getStrValue().empty()) {
+        return TaskCallout::tr("This dimension shows its fit, %1, in place of deviations. Empty "
+                           "Fit in its properties to give it deviations.")
+            .arg(QString::fromUtf8(dim->Fit.getValue()));
+    }
+    return {};
 }
 
 QStringList lines(const std::vector<std::string>& text)
@@ -89,14 +105,24 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
 
     if (auto dim = freecad_cast<PMI::Dimension*>(obj)) {
         const QString unit = QString::fromUtf8(dim->Upper.getUnit().getString().c_str());
-        _upper = deviation(this, "upper", unit);
-        _upper->setToolTip(tr("How much larger than the value shown the size may be. With the "
-                              "lower deviation at 0 as well, no tolerance is shown."));
+        _upper = number(this, "upper", -1e6, 1e6, 0.01, unit);
         form->addRow(tr("Upper deviation"), _upper);
-        _lower = deviation(this, "lower", unit);
-        _lower->setToolTip(tr("How much smaller than the value shown the size may be, as a "
-                              "negative number: -0.1 for 0.1 below."));
+        connect(_upper, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double v) {
+            auto dim = freecad_cast<PMI::Dimension*>(object());
+            if (!_filling && dim) {
+                dim->Upper.setValue(v);
+                changed();
+            }
+        });
+        _lower = number(this, "lower", -1e6, 1e6, 0.01, unit);
         form->addRow(tr("Lower deviation"), _lower);
+        connect(_lower, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double v) {
+            auto dim = freecad_cast<PMI::Dimension*>(object());
+            if (!_filling && dim) {
+                dim->Lower.setValue(v);
+                changed();
+            }
+        });
         _decimals = new QSpinBox(this);
         _decimals->setObjectName(QStringLiteral("decimals"));
         _decimals->setRange(-1, 8);
@@ -104,6 +130,13 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
         _decimals->setToolTip(tr("Decimal places of the value shown. At the lowest setting the "
                                  "dimension follows the part's annotation set."));
         form->addRow(tr("Decimals"), _decimals);
+        connect(_decimals, qOverload<int>(&QSpinBox::valueChanged), this, [this](int v) {
+            auto dim = freecad_cast<PMI::Dimension*>(object());
+            if (!_filling && dim) {
+                dim->DecimalPlaces.setValue(v);
+                changed();
+            }
+        });
     }
     if (freecad_cast<PMI::Note*>(obj)) {
         _text = new QPlainTextEdit(this);
@@ -112,39 +145,48 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
         _text->setFixedHeight(_text->fontMetrics().lineSpacing() * 5 + 12);
         _text->setToolTip(tr("The note's text, one line of the note per line here."));
         form->addRow(tr("Text"), _text);
+        connect(_text, &QPlainTextEdit::textChanged, this, [this]() {
+            auto note = freecad_cast<PMI::Note*>(object());
+            if (_filling || !note) {
+                return;
+            }
+            std::vector<std::string> text;
+            for (auto& line : _text->toPlainText().split(QLatin1Char('\n'))) {
+                text.emplace_back(line.toUtf8().constData());
+            }
+            if (text != note->Text.getValues()) {
+                note->Text.setValues(text);
+                changed();
+            }
+        });
     }
 
-    _textHeight = new QDoubleSpinBox(this);
-    _textHeight->setObjectName(QStringLiteral("textHeight"));
-    _textHeight->setRange(0.1, 1000.0);
-    _textHeight->setDecimals(2);
-    _textHeight->setSingleStep(0.5);
-    _textHeight->setSuffix(QStringLiteral(" mm"));
+    _textHeight = number(this, "textHeight", 0.001, 1000.0, 0.5, QStringLiteral("mm"));
     _textHeight->setToolTip(tr("The height of a capital letter of this annotation, in the "
                                "model's own size."));
     form->addRow(tr("Text height"), _textHeight);
+    connect(_textHeight, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double v) {
+        auto obj = object();
+        if (!_filling && obj) {
+            obj->TextHeight.setValue(v);
+            changed();
+        }
+    });
     _autoPlace = new QCheckBox(tr("Automatic position"), this);
     _autoPlace->setObjectName(QStringLiteral("autoPlace"));
     _autoPlace->setToolTip(tr("Placed from what it is on, clear of the other annotations. "
                               "Switched off once you move it; switch it on to have it placed "
                               "again."));
     form->addRow(QString(), _autoPlace);
+    connect(_autoPlace, &QCheckBox::toggled, this, [this](bool on) {
+        auto obj = object();
+        if (!_filling && obj) {
+            obj->AutoPlace.setValue(on);
+            changed();
+        }
+    });
 
     fill();
-
-    auto changed = [this]() { apply(); };
-    for (auto box : {_upper, _lower, _textHeight}) {
-        if (box) {
-            connect(box, qOverload<double>(&QDoubleSpinBox::valueChanged), this, changed);
-        }
-    }
-    if (_decimals) {
-        connect(_decimals, qOverload<int>(&QSpinBox::valueChanged), this, changed);
-    }
-    if (_text) {
-        connect(_text, &QPlainTextEdit::textChanged, this, changed);
-    }
-    connect(_autoPlace, &QCheckBox::toggled, this, changed);
 }
 
 PMI::Callout* TaskCallout::object() const
@@ -163,6 +205,20 @@ void TaskCallout::fill()
         _upper->setValue(dim->Upper.getValue());
         _lower->setValue(dim->Lower.getValue());
         _decimals->setValue(static_cast<int>(dim->DecimalPlaces.getValue()));
+        // Not shown by a dimension with a fit, a basic or a reference one:
+        // typing them would be without effect
+        const QString why = noDeviations(dim);
+        _upper->setEnabled(why.isEmpty());
+        _lower->setEnabled(why.isEmpty());
+        _upper->setToolTip(why.isEmpty()
+                               ? tr("How much larger than the value shown the size may be. "
+                                    "With the lower deviation at 0 as well, no tolerance is "
+                                    "shown.")
+                               : why);
+        _lower->setToolTip(why.isEmpty()
+                               ? tr("How much smaller than the value shown the size may be, "
+                                    "as a negative number: -0.1 for 0.1 below.")
+                               : why);
     }
     if (auto note = freecad_cast<PMI::Note*>(obj)) {
         const QString text = lines(note->Text.getValues()).join(QLatin1Char('\n'));
@@ -186,48 +242,9 @@ void TaskCallout::typeText()
     }
 }
 
-void TaskCallout::apply()
+void TaskCallout::changed()
 {
-    auto obj = object();
-    if (_filling || !obj) {
-        return;
-    }
-    // Only what differs is written: a property set to what it has would
-    // still count as changed
-    bool any = false;
-    if (auto dim = freecad_cast<PMI::Dimension*>(obj)) {
-        if (differs(dim->Upper.getValue(), _upper->value())) {
-            dim->Upper.setValue(_upper->value());
-            any = true;
-        }
-        if (differs(dim->Lower.getValue(), _lower->value())) {
-            dim->Lower.setValue(_lower->value());
-            any = true;
-        }
-        if (dim->DecimalPlaces.getValue() != _decimals->value()) {
-            dim->DecimalPlaces.setValue(_decimals->value());
-            any = true;
-        }
-    }
-    if (auto note = freecad_cast<PMI::Note*>(obj)) {
-        std::vector<std::string> text;
-        for (auto& line : _text->toPlainText().split(QLatin1Char('\n'))) {
-            text.emplace_back(line.toUtf8().constData());
-        }
-        if (text != note->Text.getValues()) {
-            note->Text.setValues(text);
-            any = true;
-        }
-    }
-    if (differs(obj->TextHeight.getValue(), _textHeight->value())) {
-        obj->TextHeight.setValue(_textHeight->value());
-        any = true;
-    }
-    if (obj->AutoPlace.getValue() != _autoPlace->isChecked()) {
-        obj->AutoPlace.setValue(_autoPlace->isChecked());
-        any = true;
-    }
-    if (any) {
+    if (auto obj = object()) {
         // With what is stacked on it, which follows its size
         obj->recomputeFeature(true);
     }

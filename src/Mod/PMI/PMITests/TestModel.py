@@ -1371,6 +1371,85 @@ class TestPresentation(Base):
         on(*upright)
         self.assertTrue(self.between_lines(dim, (0, 0, 0), (0, 0, 10)), dim.Plane)
 
+    def test_a_length_is_picked_along_an_edge_only(self):
+        # Put on a point or a face it was taken, with the number of the edge
+        # it had been on (register 1142)
+        dim = self.add("Dimension", "Length", Type="CurveLength",
+                       References=[(self.solid, [self.edge(20, 0, 10)])])
+        self.recompute()
+        was = dim.References
+        for name in ("Vertex1", face_at(self.solid.Shape, TOP)):
+            got, why = PMI.reattach(dim, self.solid, [name])
+            self.assertFalse(got, name)
+            self.assertIn("edge", why)
+            self.assertEqual(dim.References, was)
+            self.assertAlmostEqual(dim.Nominal.Value, 40, places=6)
+        self.assertTrue(PMI.reattach(dim, self.solid, [self.edge(0, 10, 10)])[0])
+        self.assertAlmostEqual(dim.Nominal.Value, 20, places=6)
+
+    def test_picked_onto_anything_it_fits_or_is_refused(self):
+        # Every kind of dimension onto every kind of element: either it is on
+        # it, as one made there, or it is refused with a reason and is as it
+        # was. A number that is of nothing it is on is neither (register 1149)
+        shape = self.solid.Shape
+        arc = edge_at(shape, V(23, 10, 10), V(17, 10, 10))
+        things = {"face": [face_at(shape, TOP)], "edge": [self.edge(20, 0, 10)], "arc": [arc],
+                  "point": ["Vertex1"], "hole": [face_at(shape, HOLE)],
+                  "two faces": [face_at(shape, LEFT), face_at(shape, RIGHT)],
+                  "right": [face_at(shape, RIGHT)]}
+        left = [(self.solid, [face_at(shape, LEFT)])]
+        kinds = (("Diameter", "hole", None, {"arc", "hole"}),
+                 ("Radius", "hole", None, {"arc", "hole"}),
+                 ("Width", "two faces", None, {"two faces"}),
+                 ("CurveLength", "edge", None, {"edge", "arc"}),
+                 ("Distance", "right", left, {"arc", "hole", "right"}),
+                 ("Angle", "right", [(self.solid, [face_at(shape, FRONT)])],
+                  {"face", "edge", "arc", "hole", "two faces", "right"}))
+
+        def make(kind, thing, second):
+            props = {"SecondReferences": second} if second else {}
+            dim = self.add("Dimension", "Dim", Type=kind,
+                           References=[(self.solid, things[thing])], **props)
+            self.doc.recompute()
+            return dim
+
+        for kind, home, second, fits in kinds:
+            for thing in things:
+                with self.subTest(kind=kind, thing=thing):
+                    dim, there = make(kind, home, second), make(kind, thing, second)
+                    was = (dim.References, dim.Nominal.Value, dim.Condition)
+                    got, why = PMI.reattach(dim, self.solid, things[thing])
+                    now = (dim.References, dim.Nominal.Value, dim.Condition)
+                    self.assertEqual(got, thing in fits, why)
+                    if got:
+                        self.assertEqual(now, (there.References, there.Nominal.Value, "Ok"))
+                    else:
+                        self.assertTrue(why)
+                        self.assertEqual(now, was)
+                    for dim in (dim, there):
+                        self.doc.removeObject(dim.Name)
+
+    def test_a_length_whose_edge_is_gone_is_broken(self):
+        # What it says then is no more a length of anything: said, and right
+        # again with the edge (register 1149)
+        notch = self.doc.addObject("PartDesign::SubtractiveBox", "Notch")
+        self.body.addObject(notch)
+        notch.Length, notch.Width, notch.Height = 5, 5, 10
+        self.recompute()
+        self.solid = self.body.SolidBodies[0]
+        dim = self.add("Dimension", "Length", Type="CurveLength",
+                       References=[(self.solid, [self.edge(5, 2.5, 10)])])
+        self.recompute()
+        self.assertEqual((dim.Nominal.Value, dim.Condition), (5, "Ok"))
+        notch.Suppress = True
+        self.doc.recompute()
+        self.assertEqual(dim.Condition, "Broken")
+        self.assertIn("missing", dim.ConditionMessage)
+        notch.Suppress = False
+        notch.Width = 8
+        self.doc.recompute()
+        self.assertEqual((round(dim.Nominal.Value, 6), dim.Condition), (8, "Ok"))
+
     def test_a_length_stands_under_no_other(self):
         # A second length on one edge was stacked under the first, in its
         # plane: put on another edge it stayed there, a text on a leader

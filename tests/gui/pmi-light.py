@@ -18,7 +18,12 @@ defaults, and the annotation's own colour for both. What is checked
   - lit by one of its faces, it has the colour of how the face is lit:
     under the pointer or selected;
   - with its panel up, the pointer over its strokes lights it the same way,
-    and it is as at rest again when the pointer leaves.
+    and it is as at rest again when the pointer leaves;
+  - a new annotation has the colour annotations had in the 3D view until
+    stage 33, (39, 90, 209): the default of then, (26, 64, 153), drawn with
+    its colour twice. A document that stored the default of then is drawn
+    in the default of now when opened, and is not changed by that; a colour
+    that was set is drawn as set, before and after.
 
   scripts/gui-test.sh tests/gui/pmi-light.py /tmp/pmi-light
 """
@@ -192,7 +197,8 @@ def strokes(obj):
 
 
 RENDER = VIEW.GetGroup("Render")
-OWN = (26, 64, 153)  # an annotation's colour: (0.1, 0.25, 0.6)
+OWN = (39, 90, 209)  # the colour a new annotation has
+FORMER = (26, 64, 153)  # the one it had until stage 33, (0.1, 0.25, 0.6): drawn as OWN then
 
 
 def packed(rgb):
@@ -252,6 +258,19 @@ def away():
     settle(0.3)
 
 
+def look():
+    """The part from the top, with room around it for what stands beside it"""
+    pump(30)
+    view = Gui.ActiveDocument.ActiveView
+    view.viewTop()
+    view.setCameraType("Orthographic")
+    Gui.SendMsgToActiveView("ViewFit")
+    pump(20)
+    cam = view.getCameraNode()
+    cam.height.setValue(cam.height.getValue() * 1.8)
+    settle(0.6)
+
+
 def run():
     saved = (RENDER.GetString("Type", "Default"), VIEW.GetInt("AntiAliasing", 3))
     try:
@@ -276,14 +295,7 @@ def run():
             doc.recompute()
             Gui.activateWorkbench("PMIWorkbench")
             pump(30)
-            view = Gui.ActiveDocument.ActiveView
-            view.viewTop()
-            view.setCameraType("Orthographic")
-            Gui.SendMsgToActiveView("ViewFit")
-            pump(20)
-            cam = view.getCameraNode()
-            cam.height.setValue(cam.height.getValue() * 1.8)
-            settle(0.6)
+            look()
             pick(doc, body, box, V(0, 10, 5), V(40, 10, 5))
             Gui.runCommand("PMI_Dimension")
             pump(20)
@@ -312,29 +324,26 @@ def run():
                 rest = colour(label)
                 check("%s: at rest it is drawn in its own colour" % where, same(rest, OWN), rest)
 
-                # what an edge of its colour does
-                hovered_edge = None
-                if lit == OWN:
-                    move_to(pixel(V(20, 0, 10)))
-                    pre = Gui.Selection.getPreselection()
-                    hovered_edge = colour(edge)
-                    check("%s: an edge of that colour under the pointer is not left as it was"
-                          % where, bool(pre.SubElementNames) and far(hovered_edge, OWN) > 60,
-                          (pre.SubElementNames, hovered_edge))
+                # what an edge of its colour does: the highlight's colour, or
+                # another where the view finds the two too close
+                move_to(pixel(V(20, 0, 10)))
+                pre = Gui.Selection.getPreselection()
+                hovered_edge = colour(edge)
+                check("%s: an edge of its colour under the pointer is not left as it was"
+                      % where, bool(pre.SubElementNames) and far(hovered_edge, OWN) > 60,
+                      (pre.SubElementNames, hovered_edge))
 
                 # under the pointer
                 grip = label[len(label) // 2]
                 lit_object = hover(grip)
                 got, outline = colour(label), colour(sides)
-                if lit == OWN:
-                    check("%s: under the pointer it is drawn in another colour than its own, "
-                          "the one an edge of that colour is lit in" % where,
-                          lit_object == width.Name and far(got, OWN) > 60
-                          and same(got, hovered_edge), (lit_object, got, hovered_edge))
-                else:
-                    check("%s: under the pointer it is drawn in the colour of what the pointer "
-                          "is over" % where, lit_object == width.Name and same(got, lit),
-                          (lit_object, got, lit))
+                check("%s: under the pointer it is drawn as an edge of its colour is, and not "
+                      "as at rest" % where,
+                      lit_object == width.Name and far(got, rest) > 60
+                      and same(got, hovered_edge), (lit_object, got, hovered_edge, lit))
+                if far(lit, OWN) > 150:
+                    check("%s: which is the colour of what the pointer is over" % where,
+                          same(got, lit), (got, lit))
                 check("%s: and so is the outline of its faces" % where, same(outline, got),
                       (outline, got))
                 hovered = got
@@ -362,8 +371,8 @@ def run():
                                                                               V(0, 10, 5))))
                 settle(0.4)
                 got = colour(label)
-                check("%s: a face of it under the pointer lights it in that colour" % where,
-                      far(got, OWN) > 60 if lit == OWN else same(got, lit), (got, lit))
+                check("%s: a face of it under the pointer lights it as the pointer on it does"
+                      % where, same(got, hovered), (got, hovered))
                 Gui.Selection.clearPreselection()
                 pick(doc, body, box, V(0, 10, 5))
                 settle(0.4)
@@ -389,6 +398,39 @@ def run():
                       got)
                 press(QtWidgets.QDialogButtonBox.Cancel)
                 settle(0.3)
+            # a document of before: what it stored as its colour was the
+            # default of then, which the 3D view drew as the default of now
+            VIEW.RemUnsigned("HighlightColor")
+            VIEW.RemUnsigned("SelectionColor")
+            name = width.Name
+            for said, stored, drawn in (
+                ("the default of before", FORMER, OWN),
+                ("a colour that was set", (128, 51, 51), (128, 51, 51)),
+            ):
+                where = "%s, %s" % (kind, said)
+                width = doc.getObject(name)
+                width.ViewObject.Color = tuple(v / 255.0 for v in stored)
+                settle(0.3)
+                away()
+                got = colour(value_strokes(width))
+                check("%s: set by hand it is drawn as set" % where, same(got, stored),
+                      (got, stored))
+                path = os.path.join(OUT, "light-%s-%d.FCStd" % (kind, stored[0]))
+                doc.saveAs(path)
+                App.closeDocument(doc.Name)
+                settle(0.5)
+                doc = App.openDocument(path)
+                settle(1.0)
+                look()
+                away()
+                width = doc.getObject(name)
+                got = colour(value_strokes(width))
+                check("%s: a document that stored it is drawn in %s when opened"
+                      % (where, "the colour annotations had in the 3D view" if drawn == OWN
+                         else "that colour"),
+                      same(got, drawn) and far(got, FORMER) > 12, (got, drawn))
+                check("%s: and opening it leaves the document unchanged" % where,
+                      not Gui.getDocument(doc.Name).Modified)
             App.closeDocument(doc.Name)
             settle(0.5)
         VIEW.RemUnsigned("HighlightColor")

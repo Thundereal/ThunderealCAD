@@ -27682,7 +27682,13 @@ before at the fortieth (12.0 MB, 11.8 before).
 **Left.**
 
 - "Flush before", 1.5 s with one second between two edits and near 0 with
-  four: the rows of the last result, still being written. Not touched here.
+  four: the rows of the last result, still being written. A hand-over that did
+  not wait for them would have to give the worker its copy from memory: it reads
+  the version, and moves along the rows, from this process's store, and what is
+  not committed there it cannot see. Should the program die between the
+  hand-over and the writing, the log would end before the state the worker was
+  given, and a recovery would lack edits a result had been made from. On a quiet
+  Linux box the wait is 0 to 0.02 s, so that is not worth meeting for it now.
 - Two edits of the forty, the 26th and the 33rd, take 2 s longer, before and
   now: by the count of values written, the look at the cache tier's budget
   (37.13), which reads the graph too, every 1250 values. Not shown by a stack

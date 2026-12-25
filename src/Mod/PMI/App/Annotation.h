@@ -99,6 +99,17 @@ public:
     {
         return nullptr;
     }
+    /** Its side \a side put on the elements \a subs of \a part: the
+     * user's own act, which a recompute never is -- that keeps a lost
+     * reference where it was (docs/GDandT.md sec 7). Of \a kinds, in order,
+     * the first is taken that can be made of the elements and does not
+     * leave the annotation invalid; it is then recomputed. False with
+     * \a why if none can, and then every property of the annotation is as it
+     * was before the call.
+     */
+    bool reattach(std::size_t side, App::DocumentObject* part,
+                  const std::vector<std::string>& subs, const std::vector<long>& kinds,
+                  std::string& why);
     /// The objects that link holds, in the order of the sides
     std::vector<App::DocumentObject*> legacyFeatures() const;
     /// What the old link's objects hold taken over, and the link emptied;

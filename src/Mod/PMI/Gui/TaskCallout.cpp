@@ -24,20 +24,32 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
+
 #include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTimer>
 
 #include <App/Document.h>
+#include <App/ElementNamingUtils.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/TaskView/TaskView.h>
+#include <Gui/WidgetBlinker.h>
+#include <Mod/Part/App/PartFeature.h>
 #include <Mod/PMI/App/AnnotationSet.h>
+#include <Mod/PMI/App/Api.h>
 #include <Mod/PMI/App/Callout.h>
+#include <Mod/PMI/App/Datum.h>
+#include <Mod/PMI/App/ElementReference.h>
+#include <Mod/PMI/App/Geometry.h>
 #include <Mod/PMI/App/Dimension.h>
 #include <Mod/PMI/App/GeometricTolerance.h>
 #include <Mod/PMI/App/Note.h>
@@ -88,6 +100,81 @@ QString noDeviations(const PMI::Dimension* dim)
     return {};
 }
 
+/// What is taken of the elements, as the row says it after their names;
+/// nothing for the elements themselves
+QString taken(long kind)
+{
+    switch (kind) {
+        case PMI::ElementReference::Axis:
+            return TaskCallout::tr("axis");
+        case PMI::ElementReference::CentrePlane:
+            return TaskCallout::tr("centre plane");
+        case PMI::ElementReference::CentrePoint:
+            return TaskCallout::tr("centre point");
+        case PMI::ElementReference::Apex:
+            return TaskCallout::tr("apex");
+        case PMI::ElementReference::Group:
+            return TaskCallout::tr("as a group");
+        case PMI::ElementReference::AllAround:
+            return TaskCallout::tr("all around");
+        case PMI::ElementReference::Between:
+            return TaskCallout::tr("between");
+        case PMI::ElementReference::WholePart:
+            return TaskCallout::tr("the whole part");
+        default:
+            return {};
+    }
+}
+
+/// What a side is on, as the row says it
+QString placeText(const PMI::ReferenceSide* side)
+{
+    if (!side->active()) {
+        return TaskCallout::tr("Nothing");
+    }
+    QStringList names;
+    const std::string& missing = Data::missingPrefix();
+    for (auto& sub : side->References.getSubValues()) {
+        // Without the mark of a missing one: the row says that in words
+        names << QString::fromUtf8(sub.compare(0, missing.size(), missing) == 0
+                                       ? sub.c_str() + missing.size()
+                                       : sub.c_str());
+    }
+    QString text = names.join(QStringLiteral(", "));
+    const QString of = taken(side->Kind.getValue());
+    if (!of.isEmpty()) {
+        text = text.isEmpty() ? of : TaskCallout::tr("%1 (%2)").arg(text, of);
+    }
+    return text;
+}
+
+/// What a side may take of newly picked elements, in the order tried: as
+/// the commands choose for a new annotation -- of holes the axis, for a
+/// datum, a tolerance and a side of a distance -- then what it took so far,
+/// then the elements themselves
+std::vector<long> kindsFor(const PMI::Callout* obj, const PMI::ReferenceSide* side, bool holes)
+{
+    std::vector<long> kinds;
+    auto add = [&kinds](long kind) {
+        if (kind != PMI::ElementReference::WholePart
+            && std::find(kinds.begin(), kinds.end(), kind) == kinds.end()) {
+            kinds.push_back(kind);
+        }
+    };
+    const auto& sides = obj->referenceSides();
+    const bool between = sides.size() > 1 && sides[1]->active();
+    const long now = side->Kind.getValue();
+    if (holes
+        && (now == PMI::ElementReference::Axis || between
+            || obj->isDerivedFrom<PMI::Datum>()
+            || obj->isDerivedFrom<PMI::GeometricTolerance>())) {
+        add(PMI::ElementReference::Axis);
+    }
+    add(now);
+    add(PMI::ElementReference::Integral);
+    return kinds;
+}
+
 QStringList lines(const std::vector<std::string>& text)
 {
     QStringList res;
@@ -100,12 +187,14 @@ QStringList lines(const std::vector<std::string>& text)
 
 TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
     : QWidget(parent)
+    , Gui::SelectionObserver(false, Gui::ResolveMode::NoResolve)
     , _obj(obj)
 {
     setObjectName(QStringLiteral("PMITaskCallout"));
     // Which annotation the panel is for: its name in the document
     setProperty("annotation", QString::fromUtf8(obj->getNameInDocument()));
     auto form = new QFormLayout(this);
+    addSides(form);
 
     if (auto dim = freecad_cast<PMI::Dimension*>(obj)) {
         const QString unit = QString::fromUtf8(dim->Upper.getUnit().getString().c_str());
@@ -239,7 +328,378 @@ void TaskCallout::fill()
     }
     _textHeight->setValue(obj->TextHeight.getValue());
     _autoPlace->setChecked(obj->AutoPlace.getValue());
+    showSides();
     _filling = false;
+}
+
+void TaskCallout::addSides(QFormLayout* form)
+{
+    auto obj = object();
+    const auto& sides = obj->referenceSides();
+    const bool between = sides.size() > 1 && sides[1]->active();
+    auto set = obj->getSet();
+    for (std::size_t i = 0; i < sides.size(); ++i) {
+        if (i > 0 && !sides[i]->active()) {
+            // A size has one side: the other of a distance is not offered
+            break;
+        }
+        Side row;
+        row.label = new QLabel(this);
+        row.label->setObjectName(QStringLiteral("reference%1").arg(i));
+        row.label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        row.pick = new QPushButton(tr("Pick"), this);
+        row.pick->setObjectName(QStringLiteral("pick%1").arg(i));
+        row.pick->setCheckable(true);
+        row.pick->setToolTip(tr("Press, then pick in the 3D view the face, edge or point this "
+                                "is to be on; with Ctrl several. The value and the place "
+                                "follow at once. Press again or Esc to end picking."));
+        auto line = new QHBoxLayout;
+        line->addWidget(row.label, 1);
+        line->addWidget(row.pick);
+        form->addRow(between ? (i == 0 ? tr("From") : tr("To")) : tr("On"), line);
+        connect(row.pick, &QPushButton::toggled, this, [this, i](bool on) { arm(i, on); });
+
+        // The others on the same place, as they are now
+        if (set && sides[i]->active()) {
+            for (auto member : set->Group.getValues()) {
+                auto other = freecad_cast<PMI::Callout*>(member);
+                if (!other || other == obj) {
+                    continue;
+                }
+                const auto& theirs = other->referenceSides();
+                for (std::size_t j = 0; j < theirs.size(); ++j) {
+                    if (!theirs[j]->active()
+                        || !PMI::ElementReference::samePlace(theirs[j]->get(),
+                                                             sides[i]->get())) {
+                        continue;
+                    }
+                    Other same;
+                    same.obj = App::DocumentObjectT(other);
+                    same.side = j;
+                    same.part = App::DocumentObjectT(theirs[j]->reference.part());
+                    same.subs = theirs[j]->References.getSubValues();
+                    same.kind = theirs[j]->Kind.getValue();
+                    row.same.push_back(same);
+                }
+            }
+        }
+        if (!row.same.empty()) {
+            row.others = new QListWidget(this);
+            row.others->setObjectName(QStringLiteral("others%1").arg(i));
+            row.others->setToolTip(tr("The annotations on the same place. A ticked one moves "
+                                      "along when you pick; untick one to leave it where it "
+                                      "is."));
+            for (auto& same : row.same) {
+                auto there = same.obj.getObject();
+                auto item = new QListWidgetItem(
+                    Gui::BitmapFactory().pixmap(ViewProviderCallout::iconName(there)),
+                    QString::fromUtf8(there->Label.getValue()),
+                    row.others);
+                item->setData(Qt::UserRole, QString::fromUtf8(same.obj.getObjectName().c_str()));
+                item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+                item->setCheckState(Qt::Checked);
+            }
+            row.others->setFixedHeight(
+                row.others->sizeHintForRow(0) * std::min<int>(4, int(row.same.size())) + 8);
+            form->addRow(tr("Also there"), row.others);
+            connect(row.others, &QListWidget::itemChanged, this,
+                    [this, i](QListWidgetItem* item) {
+                        if (!_filling && !_picking) {
+                            moveOther(i, _sides[i].others->row(item));
+                            restack();
+                            fill();
+                        }
+                    });
+        }
+        _sides.push_back(row);
+    }
+    auto stood = [this](PMI::Callout* c) {
+        for (auto& known : _stack) {
+            if (known.first.getObject() == c) {
+                return;
+            }
+        }
+        _stack.emplace_back(App::DocumentObjectT(c),
+                            App::DocumentObjectT(c->AttachedTo.getValue()));
+    };
+    stood(obj);
+    for (auto& row : _sides) {
+        for (auto& same : row.same) {
+            if (auto other = freecad_cast<PMI::Callout*>(same.obj.getObject())) {
+                stood(other);
+            }
+        }
+    }
+    if (!_sides.empty()) {
+        _pickNote = new QLabel(this);
+        _pickNote->setObjectName(QStringLiteral("pickNote"));
+        _pickNote->setWordWrap(true);
+        _pickNote->setStyleSheet(QStringLiteral("color: #d9363e;"));
+        _pickNote->hide();
+        form->addRow(QString(), _pickNote);
+    }
+}
+
+void TaskCallout::showSides()
+{
+    auto obj = object();
+    if (!obj) {
+        return;
+    }
+    const auto& sides = obj->referenceSides();
+    for (std::size_t i = 0; i < _sides.size() && i < sides.size(); ++i) {
+        const long state = sides[i]->Condition.getValue();
+        const bool lost = sides[i]->active()
+            && (state == PMI::Annotation::Broken || state == PMI::Annotation::Invalid);
+        QString text = placeText(sides[i]);
+        if (lost) {
+            text = tr("%1 -- missing").arg(text);
+        }
+        auto label = _sides[i].label;
+        label->setText(text);
+        // In red while it is lost, with what is missing
+        label->setProperty("lost", lost);
+        label->setStyleSheet(lost ? QStringLiteral("color: #d9363e;") : QString());
+        label->setToolTip(QString::fromUtf8(sides[i]->Message.getValue()));
+    }
+}
+
+void TaskCallout::startPick()
+{
+    auto obj = object();
+    if (!obj || _sides.empty()) {
+        return;
+    }
+    const auto& sides = obj->referenceSides();
+    std::size_t first = 0;
+    for (std::size_t i = 0; i < _sides.size() && i < sides.size(); ++i) {
+        if (sides[i]->Condition.getValue() != PMI::Annotation::Ok) {
+            first = i;
+            break;
+        }
+    }
+    _sides[first].pick->setChecked(true);
+}
+
+void TaskCallout::endPick()
+{
+    for (auto& row : _sides) {
+        if (row.pick->isChecked()) {
+            row.pick->setChecked(false);
+        }
+    }
+    _armed = -1;
+    detachSelection();
+}
+
+void TaskCallout::arm(std::size_t side, bool on)
+{
+    auto button = _sides[side].pick;
+    if (!on) {
+        if (_blinker) {
+            _blinker->remove(button);
+        }
+        if (_armed == int(side)) {
+            _armed = -1;
+            detachSelection();
+        }
+        return;
+    }
+    // One at a time
+    for (std::size_t i = 0; i < _sides.size(); ++i) {
+        if (i != side && _sides[i].pick->isChecked()) {
+            _sides[i].pick->setChecked(false);
+        }
+    }
+    _armed = int(side);
+    {
+        // Emptied, so that the first pick is the first element
+        Base::StateLocker guard(_picking);
+        Gui::Selection().clearSelection();
+    }
+    attachSelection();
+    if (!_blinker) {
+        _blinker = new Gui::WidgetBlinker(this);
+    }
+    // Esc ends the picking; the panel stays
+    _blinker->add(button, tr("Picking"), [button]() { button->setChecked(false); });
+}
+
+void TaskCallout::onSelectionChanged(const Gui::SelectionChanges& msg)
+{
+    if (_armed < 0 || _picking) {
+        return;
+    }
+    if (msg.Type == Gui::SelectionChanges::AddSelection
+        || msg.Type == Gui::SelectionChanges::SetSelection) {
+        picked();
+    }
+}
+
+void TaskCallout::picked()
+{
+    auto obj = object();
+    if (!obj || _armed < 0) {
+        return;
+    }
+    const auto& sides = obj->referenceSides();
+    const std::size_t at = std::size_t(_armed);
+    if (at >= sides.size()) {
+        return;
+    }
+    auto refuse = [this](const QString& why) {
+        _pickNote->setText(tr("Not taken: %1").arg(why));
+        _pickNote->show();
+    };
+    // What is selected, as elements of the part's solid
+    App::DocumentObject* part = nullptr;
+    std::vector<std::string> subs;
+    bool holes = true;
+    std::string why;
+    for (auto& sel : Gui::Selection().getSelectionEx(nullptr,
+                                                    App::DocumentObject::getClassTypeId(),
+                                                    Gui::ResolveMode::NoResolve)) {
+        for (auto& sub : sel.getSubNames()) {
+            App::DocumentObject* solid = nullptr;
+            std::string element;
+            if (!PMI::Api::solidReference(sel.getObject(), sub, solid, element, why)) {
+                refuse(QString::fromUtf8(why.c_str()));
+                return;
+            }
+            if (part && part != solid) {
+                refuse(tr("pick elements of one part"));
+                return;
+            }
+            part = solid;
+            subs.push_back(element);
+            auto shape = Part::Feature::getTopoShape(solid, element.c_str(), true);
+            if (PMI::Geom::ofElement(shape.getShape()).type != PMI::Primitive::Cylinder) {
+                holes = false;
+            }
+        }
+    }
+    if (!part || subs.empty()) {
+        return;
+    }
+    // An annotation is of one part: the one this side or the other is on
+    for (auto side : sides) {
+        auto on = side->active() ? side->reference.part() : nullptr;
+        if (on && on != part) {
+            refuse(tr("that is another part than the one the annotation is on"));
+            return;
+        }
+    }
+
+    Base::StateLocker guard(_picking);
+    if (!obj->reattach(at, part, subs, kindsFor(obj, sides[at], holes), why)) {
+        refuse(QString::fromUtf8(why.c_str()));
+        return;
+    }
+    _pickNote->hide();
+    // The ticked ones of the same place go along
+    if (auto list = _sides[at].others) {
+        for (int row = 0; row < list->count(); ++row) {
+            if (list->item(row)->checkState() == Qt::Checked) {
+                moveOther(at, row);
+            }
+        }
+    }
+    restack();
+    fill();
+}
+
+void TaskCallout::restack()
+{
+    auto stoodUnder = [this](const PMI::Callout* c, bool& known) -> PMI::Callout* {
+        for (auto& each : _stack) {
+            if (each.first.getObject() == c) {
+                known = true;
+                return freecad_cast<PMI::Callout*>(each.second.getObject());
+            }
+        }
+        known = false;
+        return nullptr;
+    };
+    for (auto& each : _stack) {
+        auto c = freecad_cast<PMI::Callout*>(each.first.getObject());
+        if (!c) {
+            continue;
+        }
+        // Up the stack as it was, to the first that is on this one's place
+        // now; one that is not of the panel's is taken as it is
+        bool known = true;
+        auto under = stoodUnder(c, known);
+        for (int steps = 0; under && steps < 64; ++steps) {
+            bool listed = false;
+            auto above = stoodUnder(under, listed);
+            if (!listed
+                || PMI::ElementReference::samePlace(c->calloutReference(),
+                                                    under->calloutReference())) {
+                break;
+            }
+            under = above;
+        }
+        if (c->AttachedTo.getValue() != under) {
+            c->AttachedTo.setValue(under);
+        }
+    }
+    // Each after the one it stands under
+    auto depth = [](const PMI::Callout* c) {
+        int steps = 0;
+        for (auto above = c->attachedParent(); above && steps < 64;
+             above = above->attachedParent()) {
+            ++steps;
+        }
+        return steps;
+    };
+    std::vector<std::pair<int, PMI::Callout*>> all;
+    for (auto& each : _stack) {
+        if (auto c = freecad_cast<PMI::Callout*>(each.first.getObject())) {
+            all.emplace_back(depth(c), c);
+        }
+    }
+    std::stable_sort(all.begin(), all.end(), [](const auto& a, const auto& b) {
+        return a.first < b.first;
+    });
+    for (auto& [steps, c] : all) {
+        (void)steps;
+        ViewProviderCallout::redraw(c);
+    }
+}
+
+void TaskCallout::moveOther(std::size_t side, int row)
+{
+    auto obj = object();
+    if (!obj || side >= _sides.size() || row < 0 || row >= int(_sides[side].same.size())) {
+        return;
+    }
+    const Other& same = _sides[side].same[std::size_t(row)];
+    auto other = freecad_cast<PMI::Callout*>(same.obj.getObject());
+    const auto& sides = obj->referenceSides();
+    if (!other || side >= sides.size() || same.side >= other->referenceSides().size()) {
+        return;
+    }
+    Base::StateLocker guard(_picking);
+    std::string why;
+    bool moved = false;
+    if (_sides[side].others->item(row)->checkState() == Qt::Checked) {
+        // Along with this one: on what it is on now
+        if (sides[side]->active()) {
+            moved = other->reattach(same.side, sides[side]->reference.part(),
+                                    sides[side]->References.getSubValues(),
+                                    {sides[side]->Kind.getValue()}, why);
+        }
+    }
+    else {
+        // Left where it was when the panel opened
+        moved = other->reattach(same.side, same.part.getObject(), same.subs, {same.kind}, why);
+    }
+    if (!moved && !why.empty()) {
+        _pickNote->setText(tr("%1 stays where it is: %2")
+                               .arg(QString::fromUtf8(other->Label.getValue()),
+                                    QString::fromUtf8(why.c_str())));
+        _pickNote->show();
+    }
 }
 
 void TaskCallout::typeText()
@@ -323,12 +783,18 @@ void TaskDlgCallout::refill()
     _widget->fill();
 }
 
+void TaskDlgCallout::startPick()
+{
+    _widget->startPick();
+}
+
 void TaskDlgCallout::keep()
 {
     if (_ended) {
         return;
     }
     _ended = true;
+    _widget->endPick();
     if (auto obj = _obj.getObject()) {
         obj->getDocument()->recompute();
     }
@@ -350,6 +816,7 @@ bool TaskDlgCallout::accept()
 bool TaskDlgCallout::reject()
 {
     _ended = true;
+    _widget->endPick();
     Gui::Command::abortCommand();
     Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
     if (auto obj = _obj.getObject()) {

@@ -24,6 +24,10 @@
 
 #include "PreCompiled.h"
 
+#include <memory>
+
+#include <TopoDS_Shape.hxx>
+
 #include <App/Document.h>
 #include <App/PropertyLinks.h>
 #include <Base/Tools.h>
@@ -265,6 +269,65 @@ void Annotation::onChanged(const App::Property* prop)
         }
     }
     App::DocumentObject::onChanged(prop);
+}
+
+bool Annotation::reattach(std::size_t side, App::DocumentObject* part,
+                          const std::vector<std::string>& subs, const std::vector<long>& kinds,
+                          std::string& why)
+{
+    if (side >= _sides.size() || !part || subs.empty() || kinds.empty()) {
+        why = "nothing to put it on";
+        return false;
+    }
+    ReferenceSide& s = *_sides[side];
+    // All it has, to put back: what follows from a change of its references
+    // is more than its side's own properties (a dimension's value, the
+    // angle taken, its plane)
+    std::vector<App::Property*> props;
+    getPropertyList(props);
+    std::vector<std::unique_ptr<App::Property>> was;
+    was.reserve(props.size());
+    for (auto prop : props) {
+        was.emplace_back(prop->Copy());
+    }
+    const bool touched = isTouched();
+    const bool invalid = getState() == Invalid;
+
+    for (long kind : kinds) {
+        s.Kind.setValue(kind);
+        s.References.setValue(part, subs);
+        // Picked anew: there is nothing these were found as before, which
+        // a name other than the one kept would be taken for
+        if (!s.SavedNames.getValues().empty()) {
+            s.SavedNames.setValues(std::vector<std::string>());
+        }
+        if (!s.SavedGeometry.getShape().isNull()) {
+            s.SavedGeometry.setValue(TopoDS_Shape());
+        }
+        recomputeFeature();
+        if (s.Condition.getValue() == Ok && (invalid || getState() != Invalid)) {
+            return true;
+        }
+        why = s.Condition.getValue() != Ok ? s.Message.getStrValue()
+                                           : ConditionMessage.getStrValue();
+    }
+
+    // None suits: as it was, and nothing of that an edit
+    {
+        Base::StateLocker guard(_resolving);
+        for (std::size_t i = 0; i < props.size(); ++i) {
+            if (was[i] && !props[i]->isSame(*was[i])) {
+                props[i]->Paste(*was[i]);
+            }
+        }
+        for (auto each : _sides) {
+            each->reference.deriveFromSaved(true);
+        }
+    }
+    if (!touched) {
+        purgeTouched();
+    }
+    return false;
 }
 
 void Annotation::onUndoRedoFinished()

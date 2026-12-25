@@ -175,7 +175,8 @@ void Callout::onChanged(const App::Property* prop)
         }
     }
     // Moved by the user: from now on where it was put
-    if (prop == &Plane && !_placing && !isRestoring() && !replayed && AutoPlace.getValue()) {
+    if (prop == &Plane && !_placing && !isRestoring() && !replayed && !resolvingReferences()
+        && AutoPlace.getValue()) {
         AutoPlace.setValue(false);
     }
     // Only under another callout, and never in a loop

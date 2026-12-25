@@ -120,6 +120,10 @@ public:
     /// The next setEdit() is of an annotation its command has just made and
     /// whose step is still open: the panel goes on in that step
     static void editAsMade(bool made);
+    /// Reattach (register 975), from the menu: the panel opened as by a
+    /// double click, waiting at once for the pick of what the annotation is
+    /// to be on -- of its missing side first
+    bool reattach();
     /// While its panel is up (register 974): pressed on its strokes with the
     /// left button and dragged, it moves in its own plane, the stroke staying
     /// under the pointer. What it is stacked with goes along, its automatic

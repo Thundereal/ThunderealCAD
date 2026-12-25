@@ -772,6 +772,39 @@ bool CmdPMINote::isActive()
     return haveDocument(this);
 }
 
+// ---- PMI_Reattach ----
+
+DEF_STD_CMD_A(CmdPMIReattach)
+
+CmdPMIReattach::CmdPMIReattach()
+    : Command("PMI_Reattach")
+{
+    sAppModule = "PMI";
+    sGroup = QT_TR_NOOP("PMI");
+    sMenuText = QT_TR_NOOP("Reattach");
+    sToolTipText = QT_TR_NOOP("Pick anew the face, edge or point of the part the selected "
+                              "annotation is on; its panel opens and waits for the pick");
+    sWhatsThis = "PMI_Reattach";
+    sStatusTip = sToolTipText;
+}
+
+void CmdPMIReattach::activated(int)
+{
+    auto picked = Gui::Selection().getObjectsOfType<PMI::Callout>();
+    auto vp = picked.size() == 1
+        ? freecad_cast<PMIGui::ViewProviderCallout*>(
+              Gui::Application::Instance->getViewProvider(picked[0]))
+        : nullptr;
+    if (vp) {
+        vp->reattach();
+    }
+}
+
+bool CmdPMIReattach::isActive()
+{
+    return haveDocument(this) && Gui::Selection().countObjectsOfType<PMI::Callout>() == 1;
+}
+
 // ---- PMI_Check ----
 
 DEF_STD_CMD_A(CmdPMICheck)
@@ -1011,6 +1044,7 @@ void CreatePMICommands()
     mgr.addCommand(new CmdPMIGeometricTolerance());
     mgr.addCommand(new CmdPMIDimension());
     mgr.addCommand(new CmdPMINote());
+    mgr.addCommand(new CmdPMIReattach());
     mgr.addCommand(new CmdPMIView());
     mgr.addCommand(new CmdPMIViewNewWindow());
     mgr.addCommand(new CmdPMICheck());

@@ -90,7 +90,9 @@
 #include <Mod/PMI/App/Note.h>
 #include <Mod/PMI/App/TolerancedFeature.h>
 
+#include <QAction>
 #include <QApplication>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QTimer>
 
@@ -668,6 +670,23 @@ void ViewProviderCallout::refilter()
 
 void ViewProviderCallout::setupContextMenu(QMenu* menu, QObject* receiver, const char* member)
 {
+    if (auto callout = freecad_cast<PMI::Callout*>(getObject());
+        callout && !callout->referenceSides().empty()) {
+        auto act = menu->addAction(
+            QCoreApplication::translate("PMIGui::ViewProviderCallout", "Reattach"));
+        act->setObjectName(QStringLiteral("PMIReattach"));
+        act->setToolTip(QCoreApplication::translate(
+            "PMIGui::ViewProviderCallout",
+            "Pick anew the face, edge or point of the part this annotation is on"));
+        App::DocumentObjectT which(callout);
+        QObject::connect(act, &QAction::triggered, act, [which]() {
+            auto vp = freecad_cast<ViewProviderCallout*>(
+                Gui::Application::Instance->getViewProvider(which.getObject()));
+            if (vp) {
+                vp->reattach();
+            }
+        });
+    }
     ViewProviderView::addViewsMenu(menu, freecad_cast<PMI::Callout*>(getObject()));
     ViewProviderDocumentObject::setupContextMenu(menu, receiver, member);
 }
@@ -819,6 +838,8 @@ QIcon ViewProviderCallout::getIcon() const
 namespace
 {
 bool madeNext = false;
+/// The next panel opened waits for a pick at once (reattach())
+bool pickNext = false;
 }
 
 bool ViewProviderCallout::setEdit(int ModNum)
@@ -833,12 +854,33 @@ bool ViewProviderCallout::setEdit(int ModNum)
         auto mine = qobject_cast<TaskDlgCallout*>(dlg);
         if (mine && mine->object() == callout) {
             Gui::Control().showDialog(dlg);
+            if (pickNext) {
+                mine->startPick();
+            }
             return true;
         }
         return false;
     }
-    Gui::Control().showDialog(new TaskDlgCallout(callout, std::exchange(madeNext, false)));
+    auto dlg = new TaskDlgCallout(callout, std::exchange(madeNext, false));
+    Gui::Control().showDialog(dlg);
+    if (pickNext) {
+        dlg->startPick();
+    }
     return true;
+}
+
+bool ViewProviderCallout::reattach()
+{
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    if (mine && mine->object() == getObject()) {
+        // Its panel is up already
+        mine->startPick();
+        return true;
+    }
+    pickNext = true;
+    const bool opened = doubleClicked();
+    pickNext = false;
+    return opened;
 }
 
 void ViewProviderCallout::redraw(App::DocumentObject* obj)
@@ -896,11 +938,12 @@ bool ViewProviderCallout::doubleClicked()
             // as with OK, and this one opens once its panel is gone
             Gui::Control().accept(dlg->owner());
             App::DocumentObjectT next(callout);
-            QTimer::singleShot(0, qApp, [next]() {
+            const bool pick = pickNext;
+            QTimer::singleShot(0, qApp, [next, pick]() {
                 auto vp = freecad_cast<ViewProviderCallout*>(
                     Gui::Application::Instance->getViewProvider(next.getObject()));
                 if (vp && !Gui::Control().activeDialog()) {
-                    vp->doubleClicked();
+                    pick ? vp->reattach() : vp->doubleClicked();
                 }
             });
             return true;

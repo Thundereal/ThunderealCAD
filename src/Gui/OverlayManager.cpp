@@ -262,6 +262,10 @@ public:
      * buttons, 1.2 to 1, in the transaction log and in any panel of an addon.
      * The title of a dock widget the same. In a task panel panelTextRules()
      * says it, for all that is there.
+     *
+     * The text of a button that is off is said in any case: the sheet's one
+     * colour for "*" is for both, and where it reads one that is off looked
+     * as one that is on.
      */
     QString buttonTextRules(const QColor &sheetText) const {
         const QPalette palette = qApp ? qApp->palette() : QPalette();
@@ -273,25 +277,27 @@ public:
             return {};
         }
         const double read = OverlayManager::contrast(sheetText, button);
-        if (read >= Readable || OverlayManager::contrast(text, button) <= read) {
-            return {};
-        }
+        const bool own = read >= Readable || OverlayManager::contrast(text, button) <= read;
         const QColor disabled = themeColour(
             "TextDisabledColor",
             seenOn(button, palette.color(QPalette::Disabled, QPalette::ButtonText)));
-        QString rules = QStringLiteral(
-                   "\n"
-                   "QPushButton, QDockWidget { color: %1; }\n"
-                   "QPushButton:disabled { color: %2; }\n");
+        QString rules = QStringLiteral("\n");
+        if (!own) {
+            rules += QStringLiteral("QPushButton, QDockWidget { color: %1; }\n");
+        }
+        rules += QStringLiteral("QPushButton:disabled { color: %2; }\n");
         // Every tool button has a ground by a theme's sheet. By the style alone
         // one that raises itself has none until the pointer is on it, and the
         // sheet's text is right for it
         const QString tool = handle->GetASCII("StyleSheet").empty()
             ? QStringLiteral("QToolButton[autoRaise=\"false\"]")
             : QStringLiteral("QToolButton");
-        rules += tool + QStringLiteral(" { color: %1; }\n")
-            + tool + QStringLiteral(":disabled { color: %2; }\n");
-        return rules.arg(text.name(), disabled.name());
+        if (!own) {
+            rules += tool + QStringLiteral(" { color: %1; }\n");
+        }
+        rules += tool + QStringLiteral(":disabled { color: %2; }\n");
+        return rules.replace(QLatin1String("%1"), text.name())
+            .replace(QLatin1String("%2"), disabled.name());
     }
 
     /// The colour a sheet gives every text, its rule for "*", or none

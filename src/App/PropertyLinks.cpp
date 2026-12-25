@@ -5028,6 +5028,38 @@ public:
                 } CATCH_ON_BREAK_LINK(link);
             }
         }
+        breakUntracked(obj, clear);
+    }
+
+    /// breakLinks() for the links no DocInfo holds: one made before either
+    /// document had a file kept the deleted object (register 1166)
+    static void breakUntracked(App::DocumentObject *obj, bool clear) {
+        std::vector<PropertyXLink*> going;
+        // each with one of its links, to know it is still there by
+        std::map<PropertyLinkBase*, PropertyXLink*> parentLinks;
+        for (auto link : untrackedLinks()) {
+            if (link->_pcLink != obj && !(clear && link->getContainer() == obj))
+                continue;
+            if (link->parentProp)
+                parentLinks.emplace(link->parentProp, link);
+            else
+                going.push_back(link);
+        }
+        for (auto link : going) {
+            // breaking one may have taken another with it
+            if (!untrackedLinks().count(link))
+                continue;
+            try {
+                link->breakLink(obj, clear);
+            } CATCH_ON_BREAK_LINK(link);
+        }
+        for (auto& [link, child] : parentLinks) {
+            if (!untrackedLinks().count(child))
+                continue;
+            try {
+                link->breakLink(obj, clear);
+            } CATCH_ON_BREAK_LINK(link);
+        }
     }
 };
 

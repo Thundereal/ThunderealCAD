@@ -14,6 +14,11 @@ each width:
     than it has;
   - a wider panel cuts no text that a narrower one shows whole;
   - every cut text ends in "..." and has the whole of it in its hint.
+What each text takes is found by asking the page's layouts once or twice for
+each, so it must not be done over and over. By the panel's own log line, for the
+Pad and the Hole at their least width: ten steps of the wheel over a number, and
+six seconds of a box blinking "Selecting" while it waits for a pick, measure the
+texts no more than once each; and the dock dragged wider and back, not at all.
 """
 import os
 
@@ -63,6 +68,62 @@ def would_need(w, takes, has):
     return need
 
 
+measured = []
+
+
+class MeasureLines:
+    """The console's lines of Gui's TaskTextFit, one for each measuring"""
+
+    def __call__(self, notifier, message, level):
+        if "task texts: least" in message:
+            measured.append(message.strip())
+
+
+def times(tag, most):
+    settle(1)
+    note("INFO %s: measured %s" % (tag, measured))
+    check("%s: the texts are measured %s" % (tag, "once at most" if most else "not at all"),
+          len(measured) <= most, len(measured))
+    del measured[:]
+
+
+def wheel(box, steps):
+    at = QtCore.QPointF(box.rect().center())
+    for _ in range(steps):
+        QtWidgets.QApplication.sendEvent(box, QtGui.QWheelEvent(
+            at, QtCore.QPointF(box.mapToGlobal(at.toPoint())), QtCore.QPoint(),
+            QtCore.QPoint(0, 120), Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False))
+        settle(0.2)
+
+
+def how_often(kind, f):
+    show_tasks()
+    edit(f)
+    check("%s: precondition, the panel says when it measures its texts" % kind, measured)
+    d = combo_dock()
+    least = task_view().minimumSizeHint().width() + d.width() - task_view().width()
+    drag_edge(d, least - d.width() - 60)
+    settle(1)
+    box = next((w for w in page().findChildren(QtWidgets.QAbstractSpinBox)
+                if w.isVisible() and w.isEnabled()), None)
+    if check("%s: precondition, it has a number" % kind, box is not None):
+        box.setFocus()
+        settle(0.5)
+        del measured[:]
+        was = box.text()
+        wheel(box, 10)
+        check("%s: precondition, the wheel changes the number" % kind, box.text() != was,
+              (was, box.text()))
+        times("%s, ten steps of the wheel" % kind, 1)
+    drag_edge(d, 60)
+    drag_edge(d, -60)
+    times("%s, the dock dragged wider and back" % kind, 0)
+    if kind == "Pad":
+        wait_for_pick("%s at its least width" % kind)
+        times("%s, six seconds of blinking" % kind, 1)
+    end()
+
+
 def look(kind, f):
     show_tasks()
     edit(f)
@@ -106,8 +167,16 @@ def run():
         FreeCADGui.activateWorkbench("PartDesignWorkbench")
         settle(2)
         doc, body, box, sk = make()
-        for kind in ("Pad", "Pocket", "Hole", "Fillet"):
-            look(kind, feature(doc, body, box, sk, kind))
+        features = {kind: feature(doc, body, box, sk, kind)
+                    for kind in ("Pad", "Pocket", "Hole", "Fillet")}
+        for kind, f in features.items():
+            look(kind, f)
+        FreeCAD.setLogLevel("TaskView", "Log")
+        lines = MeasureLines()
+        FreeCAD.Console.AttachObserver(lines)
+        for kind in ("Pad", "Hole"):
+            how_often(kind, features[kind])
+        FreeCAD.Console.DetachObserver(lines)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

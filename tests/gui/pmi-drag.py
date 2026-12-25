@@ -11,8 +11,6 @@ width, a dimension with a line from side to side. What is checked:
     under the pointer; its line and the lines to the sides stay;
   - dragged past an arrow, the value stands beside the sides and the line
     is drawn on to under it;
-  - let go over the part, the drag ends there: the annotation does not go
-    on following the pointer and the face under it is not selected;
   - its automatic position ticked again, the value is back in the middle;
     Cancel puts all back;
   - let go over a face, an edge, another annotation or the view's border,

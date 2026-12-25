@@ -410,9 +410,9 @@ void TaskTextFit::measure()
     constexpr int None = -1;
     give(None);
     least = need();
-    // What each takes of the page by itself, then all of them in that order:
-    // the first of a column pays for it, the shorter ones are whole with it
-    std::vector<std::pair<int, std::size_t>> order;
+    // The width the page needs with each of them whole by itself. With others
+    // whole as well it needs that much at least
+    std::set<std::pair<int, std::size_t>> cut;
     std::vector<std::size_t> unseen;
     for (std::size_t i = 0; i < texts.size(); ++i) {
         Text& text = texts[i];
@@ -429,18 +429,27 @@ void TaskTextFit::measure()
             continue;
         }
         text.widget->setMinimumWidth(text.whole);
-        order.emplace_back(need() - least, i);
+        cut.emplace(need(), i);
         text.widget->setMinimumWidth(text.few);
     }
-    std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) {
-        return a.first < b.first;
-    });
+    // Then one after the other, each time the one the page needs the least
+    // width for beside those whole already: the first of a column pays for it,
+    // the shorter ones are whole with it, and one that does not fit yet keeps
+    // none waiting that does (register 1173). A wider page only adds to them.
+    // What a text was last found to need is its least: only one that now needs
+    // more than another's least is put back
     wholeNow = least;
-    for (const auto& [cost, i] : order) {
+    while (!cut.empty()) {
+        const std::size_t i = cut.begin()->second;
+        cut.erase(cut.begin());
         texts[i].widget->setMinimumWidth(texts[i].whole);
-        if (cost > 0) {
-            wholeNow = std::max(wholeNow, need());
+        const int asks = need();
+        if (asks > wholeNow && !cut.empty() && cut.begin()->first < asks) {
+            texts[i].widget->setMinimumWidth(texts[i].few);
+            cut.emplace(asks, i);
+            continue;
         }
+        wholeNow = std::max(wholeNow, asks);
         texts[i].from = wholeNow;
     }
     for (std::size_t i : unseen) {

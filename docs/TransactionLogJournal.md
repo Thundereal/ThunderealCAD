@@ -8072,6 +8072,20 @@ would read as edits and touch it.
 **Gates.** Python 2944 OK (52 skipped, 6 expected failures), ctest 844/844,
 the GUI checks RC 15, BC 27, VC 18, PC 28, FC 16.
 
+**What a step read of other files (register 1088, 2026-12-25).** The rows
+put back the touched state of what the step's own file holds; an object of
+another file is not put back with it, and a reader restored clean was made
+of that object as it stood then. So a document keeps, by its state token
+(30.10) and in memory only, the revision of every object of another file
+that it read when the state was made, and which readers waited. An object
+a step sets is left clean only if what it reads there, itself or through
+others of its document, stands at that state's revision; a file read that
+has moved, or of which nothing is known, makes those readers wait. They run
+once for each undo into a state older than the move, not once in all: a
+recompute after an undo leaves a state of its own, and the next undo of the
+same step puts the step's values back again, made of the file as it was.
+The redo between runs nothing. Rows: `ReadersAcrossFiles`
+(`TestReadersAcrossFilesPutBack`), Assembly's `TestUndoAcrossFiles`.
 
 ### 27.64 The slow hot undo of 27.63, chased (user, 2026-09-28)
 

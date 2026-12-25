@@ -1292,6 +1292,101 @@ class TestPresentation(Base):
         # Stacked: the second is further out than the first
         self.assertGreater(dist.Plane.Base.y, width.Plane.Base.y)
 
+    def edge(self, *middle):
+        """The name of the box's edge with its middle there"""
+        for i, e in enumerate(self.solid.Shape.Edges, 1):
+            at = e.valueAt((e.FirstParameter + e.LastParameter) / 2)
+            if (at - V(*middle)).Length < 1e-6:
+                return "Edge%d" % i
+        raise AssertionError("no edge at %s" % (middle,))
+
+    def between_lines(self, dim, a, b):
+        """Whether a dimension is drawn between lines from a to b: its plane runs
+        along them and holds its line, as long as they are apart"""
+        way = (V(*b) - V(*a)).normalize()
+        x = dim.Plane.Rotation.multVec(V(1, 0, 0))
+        if abs(abs(x.dot(way)) - 1) > 1e-6:
+            return False
+        size = (V(*b) - V(*a)).Length
+        return any(len(e.Vertexes) == 2 and abs(e.Length - size) < 1e-6
+                   and abs(abs((e.Vertexes[1].Point - e.Vertexes[0].Point).dot(way)) - size) < 1e-6
+                   for e in dim.Presentation.childShapes()[0].Edges)
+
+    def test_put_on_what_goes_another_way_it_is_placed_anew(self):
+        # The user on stage 33: a length picked anew on an edge square to the
+        # one it was on kept its plane, and was drawn as a text on a leader
+        # (register 1142)
+        along_x, across = (20, 0, 10), (0, 10, 10)
+        upright, other_x = (0, 0, 5), (20, 20, 10)
+        dim = self.add("Dimension", "Length", Type="CurveLength", Upper=0.2, Lower=-0.1,
+                       DecimalPlaces=3, TextHeight=2.5,
+                       References=[(self.solid, [self.edge(*along_x)])])
+        self.recompute()
+        self.assertTrue(self.between_lines(dim, (0, 0, 10), (40, 0, 10)))
+        # moved by hand
+        dim.Plane = App.Placement(V(5, -4, 0), App.Rotation()).multiply(dim.Plane)
+        self.recompute()
+        self.assertFalse(dim.AutoPlace)
+        put = dim.Plane
+
+        def on(*middle):
+            self.assertEqual(PMI.reattach(dim, self.solid, [self.edge(*middle)]), (True, ""))
+
+        # On one that goes the same way it stays where it was put
+        on(*other_x)
+        self.assertFalse(dim.AutoPlace)
+        self.assertTrue(dim.Plane.isSame(put, 1e-9), dim.Plane)
+        # On one square to it, and on one square to both: placed anew, between
+        # its lines, automatic from then on
+        for middle, a, b, size in ((across, (0, 0, 10), (0, 20, 10), 20),
+                                   (upright, (0, 0, 0), (0, 0, 10), 10)):
+            dim.Plane = put
+            self.recompute()
+            on(*middle)
+            self.assertTrue(dim.AutoPlace, middle)
+            self.assertAlmostEqual(dim.Nominal.Value, size, places=6)
+            self.assertTrue(self.between_lines(dim, a, b), (middle, dim.Plane))
+        # What it says beside its size stays
+        self.assertEqual((dim.Upper.Value, dim.Lower.Value, dim.DecimalPlaces,
+                          dim.TextHeight.Value), (0.2, -0.1, 3, 2.5))
+        # What does not suit leaves it as it was, its place too
+        dim.Plane = put
+        self.recompute()
+        got, why = PMI.reattach(dim, self.solid, ["Vertex1"])
+        self.assertFalse(got)
+        self.assertTrue(why)
+        self.assertFalse(dim.AutoPlace)
+        self.assertTrue(dim.Plane.isSame(put, 1e-9), dim.Plane)
+
+        # In a PMI view: in its plane where that holds the edge, else in the
+        # standard one, never on a leader
+        top = self.add("View", "Top", Standard="Top")
+        dim.AutoPlace = True
+        dim.Views = [top]
+        self.recompute()
+        on(*along_x)
+        on(*across)
+        self.assertTrue(self.between_lines(dim, (0, 0, 10), (0, 20, 10)), dim.Plane)
+        self.assertAlmostEqual(dim.Plane.Rotation.multVec(V(0, 0, 1)).z, 1, places=9)
+        on(*upright)
+        self.assertTrue(self.between_lines(dim, (0, 0, 0), (0, 0, 10)), dim.Plane)
+
+    def test_a_tolerance_put_on_what_faces_another_way_is_placed_anew(self):
+        flat = self.add("GeometricTolerance", "Flat", Characteristic="Flatness", Value=0.05,
+                        References=[(self.solid, [face_at(self.solid.Shape, TOP)])])
+        self.recompute()
+        flat.Plane = App.Placement(V(3, 4, 0), App.Rotation()).multiply(flat.Plane)
+        self.recompute()
+        put = flat.Plane
+        # Another face that looks up or down: where it was put
+        self.assertTrue(PMI.reattach(flat, self.solid, [face_at(self.solid.Shape, BOTTOM)])[0])
+        self.assertFalse(flat.AutoPlace)
+        self.assertTrue(flat.Plane.isSame(put, 1e-9), flat.Plane)
+        # One that looks another way
+        self.assertTrue(PMI.reattach(flat, self.solid, [face_at(self.solid.Shape, FRONT)])[0])
+        self.assertTrue(flat.AutoPlace)
+        self.assertAlmostEqual(flat.Plane.Rotation.multVec(V(0, 0, 1)).y, -1, places=9)
+
     def test_the_planes_an_annotation_can_be_put_in(self):
         # What the panel's list offers beside the automatic plane (1114)
         def normal(plane):

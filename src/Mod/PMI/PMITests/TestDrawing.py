@@ -245,6 +245,19 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.assertEqual([o for o in self.doc.Objects
                           if o.isDerivedFrom("TechDraw::DrawPMICallout") and not o.Source], [])
 
+    def test_a_width_taken_along_its_line_comes_where_it_is(self):
+        """Its value taken along its line in 3D, the width comes into the drawing
+        with its text there, not in the middle of its line"""
+        TechDrawPMI.importAnnotations(self.view)
+        middle = self.dimensions()["Width"].X.Value
+        width = self.doc.getObject("Width")
+        width.Plane = App.Placement(V(8, 0, 0), App.Rotation()).multiply(width.Plane)
+        self.doc.recompute()
+        TechDrawPMI.importAnnotations(self.view, replace=True)
+        d = self.dimensions()["Width"]
+        self.assertAlmostEqual(d.X.Value - middle, 8 * self.view.getScale(), delta=0.01)
+        self.assertAlmostEqual(d.getRawValue(), 40.0, places=6)
+
     def test_dimensions_linked_one_value(self):
         """The hole's diameter seen end-on and the width between the left and
         right faces seen edge-on come in as TechDraw dimensions on those

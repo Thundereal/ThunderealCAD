@@ -5651,6 +5651,11 @@ fc_add_gui_test(GuiEscOneEndEdit_tests_run
 fc_add_gui_test(GuiTwoDocumentsTwoEdits_tests_run
                 two-documents-two-edits.py --timeout 300)
 
+# One edit per view: an assembly's edit ends that of another 3D view, whose
+# panel goes, its change kept and one undo (register 1123).
+fc_add_gui_test(GuiEditEndedByAnotherView_tests_run
+                edit-ended-by-another-view.py --timeout 200)
+
 # Delete while an edit is open, in whichever window it runs (register 405).
 fc_add_gui_test(GuiDeleteWhileEditing_tests_run
                 delete-while-editing.py --timeout 300)

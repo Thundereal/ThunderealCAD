@@ -176,6 +176,9 @@ struct EditSession
     /// on the way out -- deleting the edited object -- does not end it
     /// again
     bool ending = false;
+    /// The panel its edit mode opened as it started, null for an edit
+    /// without one
+    QPointer<Gui::TaskView::TaskDialog> panel;
 };
 
 // Pimpl class
@@ -1279,6 +1282,13 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
             editSelection.emplace(*sel);
     }
 
+    // Open in the view already, it is not this edit's
+    const auto ownPanel = [&]() -> Gui::TaskView::TaskDialog* {
+        const TaskOwner owner = editViewer ? TaskOwner(editViewer) : TaskOwner(editView);
+        auto dlg = owner.isNull() ? nullptr : Gui::Control().activeDialog(owner);
+        return dlg && dlg->owner() == owner ? dlg : nullptr;
+    };
+    const auto panelBefore = ownPanel();
     session->viewProvider = svp->startEditing(ModNum);
     if(!session->viewProvider) {
         if (MDIView *selView = session->selectionView) {
@@ -1335,6 +1345,8 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog(DocumentP::ownerOf(session));
     if (dlg)
         dlg->setDocumentName(this->getDocument()->getName());
+    if (auto panel = ownPanel(); panel != panelBefore)
+        session->panel = panel;
     if (session->viewProvider->isDerivedFrom(ViewProviderDocumentObject::getClassTypeId())) {
         auto vpd = static_cast<ViewProviderDocumentObject*>(session->viewProvider);
         vpd->getDocument()->signalInEdit(*vpd);
@@ -1604,7 +1616,18 @@ void Document::_resetEditSession(EditSession *s)
 
         if (s->object)
             s->object->setStatus(App::ObjEditing, false);
-        s->viewProvider->finishEditing();
+        {
+            // In the view the edit runs in: another view's edit may be what
+            // ends it, and an unsetEdit() that closes "the" dialog means its
+            // own (register 1123)
+            std::optional<ViewerScope> scope;
+            if (s->viewer)
+                scope.emplace(s->viewer);
+            s->viewProvider->finishEditing();
+        }
+        // An edit in a view of its own, a page's, has no such scope to name it
+        if (!s->viewer)
+            Gui::Control().closeDialogLater(s->panel);
 
         // Have to check s->viewProvider below, because there is a chance
         // the editing object gets deleted inside the above call to

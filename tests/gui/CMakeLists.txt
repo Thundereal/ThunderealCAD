@@ -7313,6 +7313,11 @@ fc_add_gui_test(GuiCamPostsWriteTheirFile_tests_run cam-posts-write-their-file.p
 fc_add_gui_test(GuiDressUpPicksBesidePreview_tests_run dressup-picks-beside-preview.py
                 --timeout 900)
 
+# An object deleted as its own edit ends -- a CAM operation just made, ended by
+# Shift+Esc -- is let go of by the edit that is ending (register 1157)
+fc_add_gui_test(GuiEditDeletedAsItEnds_tests_run edit-deleted-as-it-ends.py
+                --timeout 300)
+
 # The rows that claim a time, or read frames as they go by: on a box that other
 # work keeps busy they go red by themselves. A round runs them apart from the
 # rest: "ctest -LE timed" first, "ctest -L timed -j2" with nothing beside it.

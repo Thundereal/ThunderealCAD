@@ -1579,6 +1579,17 @@ static bool checkLinkVisibility(VisibilityMarks &hiddens,
     return true;
 }
 
+// The objects whose whole shape is being put together, on this thread
+static thread_local std::vector<const App::DocumentObject*> shapesUnderWay;
+
+struct ShapeUnderWay
+{
+    explicit ShapeUnderWay(const App::DocumentObject *obj) { shapesUnderWay.push_back(obj); }
+    ~ShapeUnderWay() { shapesUnderWay.pop_back(); }
+    ShapeUnderWay(const ShapeUnderWay &) = delete;
+    ShapeUnderWay &operator=(const ShapeUnderWay &) = delete;
+};
+
 static TopoShape _getTopoShape(const App::DocumentObject *obj, const char *subname, 
         bool needSubElement, Base::Matrix4D *pmat, App::DocumentObject **powner, 
         bool resolveLink, bool noElementMap, const VisibilityMarks hiddens,
@@ -1749,6 +1760,15 @@ static TopoShape _getTopoShape(const App::DocumentObject *obj, const char *subna
             return shape;
         }
     }
+
+    // The shape of an object that needs its own is no shape. Such a cycle is
+    // refused as it is made (App::LinkBaseExtension::refuseCycle()); one that
+    // came about all the same would end the program here.
+    if (std::find(shapesUnderWay.begin(), shapesUnderWay.end(), owner) != shapesUnderWay.end()) {
+        FC_ERR("Cyclic reference in " << owner->getFullName() << ", it has no shape there");
+        return shape;
+    }
+    ShapeUnderWay underWay(owner);
 
     bool cacheable = true;
 

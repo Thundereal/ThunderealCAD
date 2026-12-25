@@ -8,6 +8,7 @@ from PMITests.TestModel import (  # noqa: F401
     TestCheck,
     TestDatumLetter,
     TestDatumTarget,
+    TestDimensionOn,
     TestEdges,
     TestFormedAngle,
     TestModel,

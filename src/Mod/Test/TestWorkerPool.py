@@ -5367,6 +5367,126 @@ class TestWorkerRecompute(unittest.TestCase):
                 self.assertEqual(here[1], (30, 31, []))
                 self.assertEqual(there[1], here[1])
 
+    def crashedOnce(self):
+        """Crash, an object whose recompute crashed a worker: refused here
+        since"""
+        crash = self.doc.addObject("App::FeaturePython", "Crash")
+        _Crashing(crash)
+        _executions.pop("crashed here", None)
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], ["Crash"])
+        return crash
+
+    def testACopyOfWhatCrashedAWorkerIsRefusedAsItIs(self):
+        """A copy of an object that crashed a worker reads what it read: it
+        takes what is kept of the crash with it, and is not executed in this
+        process either (register 1089, docs/WorkerProcess.md sec 121). The
+        record was by the original's name alone, and a script's recompute
+        after Document.copyObject ran the copy here"""
+        crash = self.crashedOnce()
+        copy = self.doc.copyObject(crash)
+        handed = self.pool.recomputeInfo()["HandedOver"]
+        self.doc.recompute()
+        self.assertNotIn("crashed here", _executions, "the copy was executed in this process")
+        self.assertEqual(self.pool.recomputeInfo()["HandedOver"], handed, "refused: no worker")
+        self.assertEqual(sorted(self.pool.recomputeInfo()["Crashed"]),
+                         sorted(["Crash", copy.Name]))
+        self.assertIn("Invalid", copy.State)
+        self.assertIn("copy of an object whose recompute crashed a worker",
+                      copy.getStatusString())
+        # changed by hand it is tried again, as its original is: by a worker
+        # first, which makes it
+        copy.Crash = False
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], ["Crash"])
+        self.assertIn(copy.Name, self.pool.recomputeInfo()["Risky"])
+        self.doc.recompute()
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["HandedOver"], handed + 1, info)
+        self.assertNotIn(copy.MadeBy, (0, os.getpid()), "made here")
+        self.assertNotIn("Invalid", copy.State)
+        self.assertNotIn("crashed here", _executions)
+
+    def testACopyOfWhatIsTriedAgainIsAWorkersFirstUntilMadeWell(self):
+        """A copy of an object that crashed a worker and was changed since:
+        a recompute reaching the copy is a worker's first, as one reaching
+        the original is, until a worker has made the copy
+        Workers/RiskyClearAfter times with no crash (register 1089; sec 37,
+        56)"""
+        crash = self.crashedOnce()
+        crash.Crash = False
+        self.byWorker()
+        self.assertEqual(self.pool.recomputeInfo()["Risky"], ["Crash"])
+        copy = self.doc.copyObject(crash)
+        handed = self.pool.recomputeInfo()["HandedOver"]
+        for k in range(3):
+            copy.Input = 10 + k
+            self.doc.recompute()
+            self.assertEqual(copy.Result, 2 * (10 + k))
+            self.assertNotEqual(copy.MadeBy, os.getpid(), "the copy was made in this process")
+            info = self.pool.recomputeInfo()
+            self.assertEqual(info["HandedOver"], handed + k + 1, info)
+            if k < 2:
+                self.assertEqual(sorted(info["Risky"]), sorted(["Crash", copy.Name]), k)
+            self.assertEqual(info["Crashed"], [])
+        self.assertNotIn(copy.Name, self.pool.recomputeInfo()["Risky"])
+        copy.Input = 20
+        self.doc.recompute()
+        self.assertEqual(self.pool.recomputeInfo()["HandedOver"], handed + 3)
+        self.assertEqual(copy.MadeBy, os.getpid())
+        self.assertNotIn("crashed here", _executions)
+
+    def testACopyInAnotherDocumentTakesTheCrashWithIt(self):
+        """Copied into another document, the copy is refused there (register
+        1089): what is kept of a crash is kept by document"""
+        crash = self.crashedOnce()
+        other = App.newDocument("WorkerRecomputeOther")
+        self.addCleanup(App.closeDocument, other.Name)
+        copy = other.copyObject(crash)
+        pool = App.workerPool(other)
+        other.recompute()
+        self.assertNotIn("crashed here", _executions, "the copy was executed in this process")
+        self.assertEqual(pool.recomputeInfo()["Crashed"], [copy.Name])
+        self.assertIn("Invalid", copy.State)
+        # the original's is its own
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], ["Crash"])
+
+    def testWhatCrashedComesBackFromADeleteAsItWas(self):
+        """An object that crashed a worker, deleted, and brought back by an
+        undo: it is the same object under its own id, and what is kept of
+        its crash is kept with it (register 1089). The record was dropped
+        with the delete, and the next recompute executed it here"""
+        self.doc.UndoMode = 1
+        crash = self.crashedOnce()
+        self.doc.openTransaction("Delete")
+        self.doc.removeObject("Crash")
+        self.doc.commitTransaction()
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], [])
+        self.doc.undo()
+        crash = self.doc.getObject("Crash")
+        self.assertIsNotNone(crash)
+        if "Touched" not in crash.State:
+            crash.touch()
+        self.doc.recompute()
+        self.assertNotIn("crashed here", _executions, "executed in this process")
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], ["Crash"])
+        self.assertIn("Invalid", crash.State)
+        # and gone again by the redo, with what was kept
+        self.doc.redo()
+        self.assertIsNone(self.doc.getObject("Crash"))
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], [])
+
+    def testWhatNeverCrashedIsCopiedWithNoRecord(self):
+        """A copy of an object nothing is kept of is one nothing is kept of"""
+        crash = self.crashedOnce()
+        plain = self.counted("Plain", Input=3)
+        copy = self.doc.copyObject(plain)
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["Crashed"], info["Risky"]), (["Crash"], ["Crash"]), info)
+        copy.Input = 4
+        self.doc.recompute()
+        self.assertEqual((copy.Result, copy.MadeBy), (8, os.getpid()))
+
     def testWhatTheSkipRuleWouldPassOverHereIsNotMadeByTheWorker(self):
         """A worker recomputes what the asking process would have, no more:
         an object only marked because what it depends on changed -- none of

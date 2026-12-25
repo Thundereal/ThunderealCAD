@@ -25,14 +25,28 @@
 #ifndef PMIGUI_TASKCALLOUT_H
 #define PMIGUI_TASKCALLOUT_H
 
+#include <string>
+#include <utility>
+#include <vector>
+
 #include <App/DocumentObserver.h>
+#include <Gui/Selection/Selection.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 
 class QCheckBox;
 class QDoubleSpinBox;
+class QFormLayout;
+class QLabel;
+class QListWidget;
 class QPlainTextEdit;
+class QPushButton;
 class QSpinBox;
+
+namespace Gui
+{
+class WidgetBlinker;
+}
 
 namespace PMI
 {
@@ -55,8 +69,16 @@ namespace PMIGui
  *
  * A row is there only for the kinds that have its property: to add one, make
  * the field in the constructor with what writes it, and read it in fill().
+ *
+ * Reattach (register 975): each side the annotation is on is a row -- what
+ * it is on, in red with what is missing when that is lost, and a Pick
+ * button. While the button is down, the faces, edges or points selected in
+ * the 3D view are what the side is on, at once, so the value and the place
+ * are seen; a pick that does not suit the annotation is refused, named, and
+ * changes nothing. The annotations on the same place are listed under the
+ * side, ticked: a ticked one moves along.
  */
-class TaskCallout: public QWidget
+class TaskCallout: public QWidget, public Gui::SelectionObserver
 {
     Q_OBJECT
 
@@ -71,6 +93,13 @@ public:
     /// The text height the user gave in this panel, typed or applied to all;
     /// 0 when it was left as it was
     double givenTextHeight() const;
+    /// Reattach: the Pick button of the first side that is missing, else of
+    /// the first side, pressed
+    void startPick();
+    /// No button waits any more, and a selection is no pick: the panel is
+    /// about to go -- what is still selected then is not taken once more,
+    /// after the step it would belong to is over
+    void endPick();
 
 private:
     /// After a field wrote its property: the annotation drawn again, with
@@ -80,9 +109,50 @@ private:
     /// Every annotation of the part at this one's text height
     void applyToAll();
 
+    /// An annotation on the same place as a side, when the panel opened
+    struct Other
+    {
+        App::DocumentObjectT obj;
+        std::size_t side = 0;
+        /// What it was on then: put back when its tick is taken away
+        App::DocumentObjectT part;
+        std::vector<std::string> subs;
+        long kind = 0;
+    };
+    /// A side's row
+    struct Side
+    {
+        QLabel* label = nullptr;
+        QPushButton* pick = nullptr;
+        QListWidget* others = nullptr;
+        std::vector<Other> same;
+    };
+    void addSides(QFormLayout* form);
+    /// Each side's label: what it is on now
+    void showSides();
+    void arm(std::size_t side, bool on);
+    /// What is selected, taken as what the side being picked is on
+    void picked();
+    /// An annotation of a side's list ticked or unticked
+    void moveOther(std::size_t side, int row);
+    /// The stacks of this annotation and the listed ones as their places are
+    /// now: one that left the place of the annotation it stood under stands
+    /// under the next above that is still on its place, or by itself; one
+    /// that is back stands where it stood. Drawn anew
+    void restack();
+    void onSelectionChanged(const Gui::SelectionChanges& msg) override;
+
     App::DocumentObjectT _obj;
     bool _filling = false;
     bool _heightGiven = false;
+    std::vector<Side> _sides;
+    /// This annotation and the listed ones, each with what it stood under
+    /// when the panel opened
+    std::vector<std::pair<App::DocumentObjectT, App::DocumentObjectT>> _stack;
+    int _armed = -1;
+    bool _picking = false;
+    QLabel* _pickNote = nullptr;
+    Gui::WidgetBlinker* _blinker = nullptr;
 
     QDoubleSpinBox* _upper = nullptr;
     QDoubleSpinBox* _lower = nullptr;
@@ -124,6 +194,8 @@ public:
     /// The annotation was changed from outside the panel (dragged in the
     /// view): the fields show what it has now
     void refill();
+    /// Reattach from the menu: the panel waits for a pick at once
+    void startPick();
     QDialogButtonBox::StandardButtons getStandardButtons() const override
     {
         return QDialogButtonBox::Ok | QDialogButtonBox::Cancel;

@@ -4999,6 +4999,10 @@ fc_add_gui_test(GuiPMISelectAttached_tests_run pmi-select-attached.py --timeout 
 fc_add_gui_test(GuiPdEditOfAOneLetterName_tests_run pd-edit-of-a-one-letter-name.py
                 --timeout 200)
 
+# OK on a feature that cannot be made says where to find it, as its panel goes
+# (register 1165)
+fc_add_gui_test(GuiPdInputErrorSaysWhere_tests_run pd-input-error-says-where.py --timeout 120)
+
 # A drawing value reads in the Property View and its panel as the drawing
 # gives it (register 724): 0.254 read "0.25 mm" at the user's 2 decimals.
 fc_add_gui_test(GuiPMIValuesShownExact_tests_run pmi-values-shown-exact.py --timeout 240)

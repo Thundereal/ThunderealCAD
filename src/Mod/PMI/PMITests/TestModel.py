@@ -1290,6 +1290,65 @@ class TestPresentation(Base):
         # Stacked: the second is further out than the first
         self.assertGreater(dist.Plane.Base.y, width.Plane.Base.y)
 
+    def test_a_linear_dimension_has_its_value_where_its_plane_is(self):
+        # Along its line the value stands at its plane's origin: in the middle
+        # when placed automatically, and where the plane is taken by hand --
+        # a drag along the line shows
+        width = self.add("Dimension", "Width", Type="Width",
+                         Features=[self.feature(LEFT, RIGHT)])
+        self.recompute()
+
+        def value(dim):
+            # The middle of its value's strokes, along x
+            pts = [v.Point for v in dim.Presentation.childShapes()[1].Vertexes]
+            return (min(p.x for p in pts) + max(p.x for p in pts)) / 2
+
+        def line(dim):
+            # From where to where its dimension line goes: its longest stroke along x
+            best = None
+            for e in dim.Presentation.childShapes()[0].Edges:
+                if len(e.Vertexes) != 2:
+                    continue
+                a, b = e.Vertexes[0].Point, e.Vertexes[-1].Point
+                if abs(a.y - b.y) > 1e-6 or abs(a.z - b.z) > 1e-6:
+                    continue
+                if best is None or abs(a.x - b.x) > best[1] - best[0]:
+                    best = (round(min(a.x, b.x), 6), round(max(a.x, b.x), 6))
+            return best
+
+        def take(dim, by):
+            dim.Plane = App.Placement(V(by, 0, 0), App.Rotation()).multiply(dim.Plane)
+            self.recompute()
+
+        middle = value(width)
+        self.assertAlmostEqual(middle, 20, delta=0.5)
+        self.assertEqual(line(width), (0.0, 40.0))
+        self.assertTrue(width.AutoPlace)
+        # Between its arrows: the value goes along, the lines stay
+        take(width, 8)
+        self.assertFalse(width.AutoPlace)
+        self.assertAlmostEqual(value(width), middle + 8, delta=1e-6)
+        self.assertEqual(line(width), (0.0, 40.0))
+        # Past an arrow: the line is drawn on to under the value
+        take(width, 30)
+        self.assertAlmostEqual(value(width), middle + 38, delta=1e-6)
+        x0, x1 = line(width)
+        self.assertEqual(x0, 0.0)
+        self.assertGreater(x1, middle + 38)
+        # and past the other
+        take(width, -70)
+        self.assertAlmostEqual(value(width), middle - 32, delta=1e-6)
+        x0, x1 = line(width)
+        self.assertLess(x0, middle - 32)
+        self.assertEqual(x1, 40.0)
+        self.assertEqual(width.Condition, "Ok")
+        self.assertEqual(width.EquivalentText, "40.00")
+        # Placed automatically again: in the middle
+        width.AutoPlace = True
+        self.recompute()
+        self.assertAlmostEqual(value(width), middle, delta=1e-6)
+        self.assertEqual(line(width), (0.0, 40.0))
+
     def test_a_frame_stacked_under_a_size(self):
         # A hole's diameter and its position: one stack on one leader
         hole = self.feature(HOLE)

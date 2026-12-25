@@ -41,7 +41,11 @@ And:
     pattern's, whose button or box blinks between two texts while it waits:
     the panel does not grow at each blink, and nothing in it changes its width
     (register 982: fourteen of its names and boxes stood wide for a moment at
-    every blink), docked, overlaid, and with the dock
+    every blink), and a label that blinks is held from the start at what the
+    longer of its two texts takes: measured by the texts seen so far, the
+    panel took its place a second time when the other one first showed
+    (register 982 again, on the Mac: "Axis:" and "Selecting", 304 px and then
+    306), docked, overlaid, and with the dock
     dragged narrow, where it does not move at all; and it can be dragged
     narrower than its texts take whole, the pattern's form in a splitter too;
   - the Pad's direction fields, hidden until a direction is asked for: not
@@ -506,6 +510,10 @@ def wait_for_pick(tag, dragged_narrow=False):
     # that moves says by these who moved it (the macOS run: 130 and 163 by
     # turns in a panel that stood still)
     held = []
+    # each label that blinks: the least width it is held at, from a moment
+    # after the choice on -- the panel is measured at the next turn of the
+    # event loop -- past the first showing of its other text
+    labels = {}
 
     def box_now():
         return (says(box), box.width(), box.minimumWidth(), box.sizeHint().width(),
@@ -524,6 +532,12 @@ def wait_for_pick(tag, dragged_narrow=False):
                 had[i] = now
             if not held or held[-1] != box_now():
                 held.append(box_now())
+            if time.time() > begun + 0.25:
+                for w in task_area().widget().findChildren(QtWidgets.QLabel):
+                    if w.isVisible() and w.property("widgetBlinks"):
+                        seen = labels.setdefault(w.objectName() or says(w), [])
+                        if not seen or seen[-1] != (says(w), w.minimumWidth()):
+                            seen.append((says(w), w.minimumWidth()))
             time.sleep(0.005)
         blinked.add("Selecting" in [says(w) for w in
                                     task_area().widget().findChildren(QtWidgets.QWidget)
@@ -540,6 +554,11 @@ def wait_for_pick(tag, dragged_narrow=False):
              % (tag, box.property("fitMinWidth"), task_area().viewport().width(), held[:16]))
     check("%s: waiting for the pick, nothing in the panel changes its width at a blink" % tag,
           not moved, (len(moved), {k: v[:4] for k, v in list(moved.items())[:4]}))
+    for name, seen in labels.items():
+        check("%s: waiting for the pick, the label %r is held at one width for both its texts"
+              % (tag, name), len(set(least for _, least in seen)) == 1, seen[:6])
+    if not labels:
+        note("INFO %s: no label blinks here" % tag)
     if dragged_narrow:
         check("%s: waiting for the pick, the dock stays as dragged" % tag,
               all(abs(w[0] - before) <= 2 for w in widths), (before, widths))

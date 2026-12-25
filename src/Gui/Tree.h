@@ -155,6 +155,15 @@ public:
      */
     static std::vector<SelInfo> getSelection(App::Document *doc=nullptr);
 
+    /** The lines being dropped, while a drop is carried out; none otherwise.
+     *
+     * The selection is the target's by then. What a drop takes an object out
+     * of can depend on the line it was dragged by, where one object has a line
+     * under several others that it is no child of (a 3D annotation under the
+     * PMI views it is in).
+     */
+    static const std::vector<SelInfo> &getDroppedLines();
+
     static TreeWidget *instance();
 
     static const int DocumentType;

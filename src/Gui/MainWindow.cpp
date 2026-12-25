@@ -115,6 +115,7 @@
 #include "DlgDocumentPermissions.h"
 #include "WorkerIndicator.h"
 #include "NotificationArea.h"
+#include "OpenEdits.h"
 #include "OverlayManager.h"
 #include "ProgressBar.h"
 #include "PropertyView.h"
@@ -581,6 +582,7 @@ MainWindow::MainWindow(QWidget * parent, Qt::WindowFlags f)
 
     // Create the layout containing the workspace and a tab bar
     d->mdiArea = new QMdiArea();
+    new OpenEditMarks(this);
     // Movable tabs
     d->mdiArea->setTabsMovable(true);
     d->mdiArea->setTabPosition(QTabWidget::South);

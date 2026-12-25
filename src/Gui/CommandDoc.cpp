@@ -65,6 +65,7 @@
 #include "TaskView/TaskDialog.h"
 #include "FileDialog.h"
 #include "MainWindow.h"
+#include "OpenEdits.h"
 #include "Selection.h"
 #include "ExpressionEditorView.h"
 #include "DlgObjectSelection.h"
@@ -1611,26 +1612,6 @@ StdCmdDelete::StdCmdDelete()
 }
 
 namespace {
-/// Every edit open in \a gdoc, in whichever view it runs: the edits of
-/// its objects, and the one it describes (which may be of an object of
-/// another document, edited through a link)
-std::vector<ViewProviderDocumentObject*> openEdits(Gui::Document* gdoc)
-{
-    std::vector<ViewProviderDocumentObject*> vps;
-    auto add = [&vps](ViewProvider* vp) {
-        auto vpd = dynamic_cast<ViewProviderDocumentObject*>(vp);
-        if (vpd && std::find(vps.begin(), vps.end(), vpd) == vps.end())
-            vps.push_back(vpd);
-    };
-    add(gdoc->getEditViewProvider());
-    for (auto obj : gdoc->getDocument()->getObjects()) {
-        auto vp = gdoc->getViewProvider(obj);
-        if (gdoc->isEditViewProvider(vp))
-            add(vp);
-    }
-    return vps;
-}
-
 /// Whether the edit of \a vp, open in \a gdoc, stands on \a obj: it is in the
 /// same document, what is in edit reads it, or it reads that. An edit in one
 /// document is none of another one's business otherwise (register 1123)
@@ -1701,7 +1682,7 @@ void StdCmdDelete::activated(int iMsg)
         bool intercepted = false;
         const auto selected = Selection().getSelectionEx("*");
         for (auto editDoc : Application::Instance->editDocuments()) {
-            for (auto vp : openEdits(editDoc)) {
+            for (auto vp : OpenEdits::of(editDoc)) {
                 if (std::none_of(selected.begin(), selected.end(), [&](const auto &sel) {
                         return editHolds(editDoc, vp, sel.getObject());
                     }))
@@ -1770,6 +1751,9 @@ void StdCmdDelete::activated(int iMsg)
                         "Finish the edit first.").arg(label);
                 getMainWindow()->showMessage(said, 5000);
                 Base::Console().warning("%s\n", said.toUtf8().constData());
+                // and where the edit is out of sight, with a way to it
+                OpenEdits::sayInTheWay(qApp->translate("Std_Delete", "Delete"), said, refusedIn,
+                                       refusedBy);
             }
         } else {
             std::set<QString> affectedLabels;

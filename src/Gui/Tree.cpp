@@ -93,6 +93,7 @@
 #include "OverlayWidgets.h"
 #include "OverlayManager.h"
 #include "OmniSearchBox.h"
+#include "OpenEdits.h"
 #include "OverlayParams.h"
 #include "TreeParams.h"
 #include "DlgImportClash.h"
@@ -225,6 +226,10 @@ protected:
 
     void populateParents(const ViewProviderDocumentObject *vp);
     void setDocumentLabel();
+    void markInEdit();
+    void markInEditLater();
+    /// The document's icon while it is marked, else null
+    QIcon plainIcon;
 
     void removeItemOnTop(DocumentObjectItem *item);
 
@@ -3402,6 +3407,23 @@ void TreeWidget::mousePressEvent(QMouseEvent *event) {
     if (_DraggingActive)
         return;
 
+    // The pencil of a document in edit
+    if (event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier) {
+        auto titem = itemAt(event->pos());
+        if (titem && titem->type() == DocumentType) {
+            QRect rect = visualItemRect(titem);
+            rect.setWidth(QAbstractItemView::iconSize().width() + 4);
+            auto doc = const_cast<Gui::Document*>(static_cast<DocumentItem*>(titem)->document());
+            const auto edits = rect.contains(event->pos()) ? OpenEdits::of(doc)
+                                    : std::vector<ViewProviderDocumentObject*>();
+            if (!edits.empty()) {
+                event->accept();
+                OpenEdits::goTo(doc, edits.front());
+                return;
+            }
+        }
+    }
+
     Base::StateLocker flag(pimpl->mousePressed);
     QByteArray tag;
     auto oitem = pimpl->itemHitTest(event->pos(), &tag);
@@ -4746,6 +4768,7 @@ void TreeWidget::slotNewDocument(const Gui::Document& Doc, bool isMainDoc)
         item->setIcon(0, pimpl->documentTempPixmap);
     else
         item->setIcon(0, pimpl->documentPixmap);
+    item->markInEdit();
     item->setDocumentLabel();
     DocumentMap[ &Doc ] = item;
 }
@@ -6429,6 +6452,35 @@ const char *DocumentItem::getTreeName() const {
     return treeName;
 }
 
+/// A pencil in the document's icon while anything of it is in edit, which a
+/// click on brings to the front (TreeWidget::mousePressEvent): the row in edit
+/// may be folded away, and its window behind another (register 1123)
+void DocumentItem::markInEdit() {
+    const auto edits = OpenEdits::of(const_cast<Gui::Document*>(document()));
+    if (edits.empty() == plainIcon.isNull())
+        return;
+    if (edits.empty()) {
+        setIcon(0, plainIcon);
+        plainIcon = QIcon();
+        setToolTip(0, QString());
+        return;
+    }
+    plainIcon = icon(0);
+    setIcon(0, OpenEdits::marked(plainIcon));
+    setToolTip(0, QObject::tr("In edit: %1. Click the icon to go there.")
+        .arg(QString::fromUtf8(edits.front()->getObject()->Label.getValue())));
+}
+
+void DocumentItem::markInEditLater() {
+    // Once the event is done: a session is still on record as it ends
+    QTimer::singleShot(0, getTree(), [tree = getTree(),
+            name = std::string(document()->getDocument()->getName())]() {
+        auto doc = Application::Instance->getDocument(name.c_str());
+        if (auto item = doc ? tree->getDocumentItem(doc) : nullptr)
+            item->markInEdit();
+    });
+}
+
 void DocumentItem::setDocumentLabel() {
     auto doc = document()->getDocument();
     if(!doc)
@@ -6486,7 +6538,7 @@ void DocumentItem::setDocumentLabel() {
 
 void DocumentItem::slotInEdit(const Gui::ViewProviderDocumentObject& v)
 {
-    (void)v;
+    markInEditLater();
 
     unsigned long col = TreeParams::getTreeEditColor();
     QColor color(App::Color::fromPackedRGB<QColor>(col));
@@ -6600,6 +6652,7 @@ void DocumentItem::sortObjectItems()
 
 void DocumentItem::slotResetEdit(const Gui::ViewProviderDocumentObject& v)
 {
+    markInEditLater();
     // This edit's item only: another may be in edit still (entry 232)
     auto tree = getTree();
     auto found = tree->editingItems.find(&v);

@@ -850,9 +850,18 @@ bool Dimension::holds(const gp_Dir& z) const
     return along(x, p1, p2, s1, s2) && std::fabs(gp_Vec(z).Dot(x)) < 1e-6;
 }
 
-bool Dimension::planeIn(const gp_Ax3& view, double h, gp_Ax3& plane, bool& down) const
+bool Dimension::standsBelow(const gp_Ax3& plane) const
 {
-    down = false;
+    // Between its own lines it stands beside the part
+    gp_Vec x;
+    gp_Pnt p1, p2;
+    TopoDS_Shape s1, s2;
+    Wedge w;
+    return !angular(w) && !linear(x, p1, p2, s1, s2) && Callout::standsBelow(plane);
+}
+
+bool Dimension::planeIn(const gp_Ax3& view, double h, gp_Ax3& plane) const
+{
     gp_Vec x;
     gp_Pnt p1, p2;
     TopoDS_Shape s1, s2;

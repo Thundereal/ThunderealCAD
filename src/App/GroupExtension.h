@@ -65,6 +65,9 @@ public:
     /* Adds the objects \a objs to this group. Returns all objects that have been added.
      */
     virtual std::vector<DocumentObject*> addObjects(std::vector<DocumentObject*> obj);
+    /** Throws, naming both, if one of the objects not in the group yet holds,
+     * links to or depends on the group: see LinkBaseExtension::refuseCycle() */
+    void refuseCycle(const std::vector<DocumentObject*> &objs) const;
     
     /* Sets the objects in this group. Everything contained already will be removed first
      */

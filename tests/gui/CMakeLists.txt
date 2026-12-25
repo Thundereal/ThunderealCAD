@@ -7355,6 +7355,14 @@ fc_add_gui_test(GuiDressUpPicksBesidePreview_tests_run dressup-picks-beside-prev
 fc_add_gui_test(GuiEditDeletedAsItEnds_tests_run edit-deleted-as-it-ends.py
                 --timeout 300)
 
+# The range of a property (a path's Start Index, a FEM filter's clip value) dies
+# with its object, and the undo's copy of the property outlives that (register
+# 1172). Freed memory is written over, for a read of it to be seen on Linux too
+fc_add_gui_test(GuiUndoOutlivesARange_tests_run undo-outlives-a-range.py --timeout 180)
+foreach(_row IN ITEMS GuiUndoOutlivesARange_tests_run GuiEditDeletedAsItEnds_tests_run)
+    set_property(TEST ${_row} APPEND PROPERTY ENVIRONMENT "MALLOC_PERTURB_=165")
+endforeach()
+
 # The rows that claim a time, or read frames as they go by: on a box that other
 # work keeps busy they go red by themselves. A round runs them apart from the
 # rest: "ctest -LE timed" first, "ctest -L timed -j2" with nothing beside it.

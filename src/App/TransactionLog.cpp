@@ -1308,13 +1308,37 @@ void TransactionLogCore::collectLeavings()
     std::function<bool()> giveWay;
     if (waiting < CollectAtLatest)
         giveWay = [this]() { return _flushWaiting.load() > 0; };
-    if ((giveWay && giveWay()) || !_store->collect(giveWay)) {
-        _collectAt = waiting + CollectStep;
+    // Set before it is tried: one that fails -- a full disk, a broken page --
+    // leaves here by its exception, and would be queued again, read the
+    // store whole and say its error, behind every write
+    _collectAt = waiting + CollectStep;
+    if ((giveWay && giveWay()) || !_store->collect(giveWay))
         return;
-    }
     _uncollected = 0;
     _collectAt = CollectAfter;
     releaseBlobs();
+}
+
+void TransactionLogCore::collectAtOnce()
+{
+    if (_uncollected.load() <= 0)
+        return;
+    const auto failed = [](const char* what) {
+        FC_ERR("transaction log: what evicted versions left is not collected, " << what);
+    };
+    try {
+        if (_store->collect()) {
+            _uncollected = 0;
+            _collectAt = CollectAfter;
+            releaseBlobs();
+        }
+    }
+    catch (const Base::Exception& e) {
+        failed(e.what());
+    }
+    catch (const std::exception& e) {
+        failed(e.what());
+    }
 }
 
 bool TransactionLogCore::postReader(Reader job)
@@ -1640,6 +1664,13 @@ void TransactionLogCore::writeVersion(LogVersion& v, LogTransaction& t,
             _store->rollbackBatch();
             throw;
         }
+        // The user's own Save and history version: what evicted versions left
+        // is collected at once. Any other -- a worker's copy, the cadence's, a
+        // recovery's -- leaves it for later (register 1103). After the commit,
+        // and in a transaction of its own: a collection that fails on a full
+        // disk has SQLite undo all that is open, and the version went with it
+        if (t.kind == "save" || t.kind == "history")
+            collectAtOnce();
 }
 
 void TransactionLogCore::writeVersionBody(LogVersion& v, LogTransaction& t,
@@ -1727,11 +1758,7 @@ void TransactionLogCore::writeVersionBody(LogVersion& v, LogTransaction& t,
             // this one, a line or two where a save changed that many.
             if (!pv.manifest.empty() && pv.manifest != v.manifest)
                 supersede(pv.manifest, v.manifest);
-            // The user's own Save and history version: collected at once,
-            // the file is to hold only what is kept. Any other -- a
-            // worker's copy, the cadence's, a recovery's -- leaves it for
-            // later (register 1103)
-            evictVersions(keep, t.kind == "save" || t.kind == "history");
+            evictVersions(keep);
 
             t.script = "{\"version\":" + std::to_string(v.num) + ",\"docxml\":\"" + docHash
                      + "\",\"blobs\":" + std::to_string(nblobs) + ",\"schema\":"
@@ -3664,23 +3691,14 @@ void TransactionLogCore::holdVersion(int64_t num, bool hold)
     }
 }
 
-void TransactionLogCore::evictVersions(long keep, bool collectNow)
+void TransactionLogCore::evictVersions(long keep)
 {
     // Sec 16.3: unnamed versions over the limit go, oldest first; named
     // ones never, and never the newest, which is what the cadence and a
     // cold undo anchor on. Worker thread, after an addVersion; the limit
     // was read on the main thread when the job was posted.
-    // What versions dropped before left is collected with this one's
-    const auto collectLeft = [this, collectNow]() {
-        if (collectNow && _uncollected.load() > 0 && _store->collect()) {
-            _uncollected = 0;
-            releaseBlobs();
-        }
-    };
-    if (keep <= 0) {
-        collectLeft();
+    if (keep <= 0)
         return;
-    }
     auto versions = _store->versions();
     // The newest of each branch stays whatever the limit (sec 26): what a
     // switch to it checks out, so a switch never replays more than the
@@ -3707,20 +3725,13 @@ void TransactionLogCore::evictVersions(long keep, bool collectNow)
     // them so that, with the newest, `keep` unnamed versions remain.
     size_t excess = unnamed.size() + 1 > static_cast<size_t>(keep)
                         ? unnamed.size() + 1 - static_cast<size_t>(keep) : 0;
-    if (!excess) {
-        collectLeft();
+    if (!excess)
         return;
-    }
     unnamed.resize(excess);
     FC_LOG("transaction log: evict versions " << unnamed.front() << ".." << unnamed.back());
-    if (collectNow) {
-        _store->evictVersions(unnamed);
-        _uncollected = 0;
-        releaseBlobs();
-        return;
-    }
     // Gone at once, none of them listed or got again; what only they held
-    // is collected later, for several of them together (post())
+    // is collected later: behind a save's own version (collectAtOnce()), or
+    // for several of them together (post())
     _store->dropVersions(unnamed);
     _uncollected += static_cast<long>(unnamed.size());
 }

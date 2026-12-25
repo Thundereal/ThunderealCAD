@@ -2699,8 +2699,13 @@ public:
                         gone[n] = 1;
                 }
                 std::vector<char> kept;
-                if (walk(g, roots, &gone, kept))
+                if (walk(g, roots, &gone, kept)) {
                     sweep(g, kept);
+                    // what dropVersions() left went with it: a file's copy
+                    // is taken before the save collects, and does not say
+                    // that something waits
+                    clearUncollected();
+                }
             }
             commit();
         }

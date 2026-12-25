@@ -5176,6 +5176,21 @@ fc_add_gui_test(GuiTreeColouredRowTextReads_tests_run
                 tree-coloured-row-text-reads.py
                 --timeout 300)
 
+# In edit, active and selected are three colours in the tree, and a row that is
+# more than one of them shows it; the blue an earlier version stored for the row
+# in edit goes at the first start, one chosen since stays (register 1117).
+fc_add_gui_test(GuiTreeEditRowToldApart_tests_run
+                tree-edit-row-told-apart.py
+                --timeout 420)
+set_property(TEST GuiTreeEditRowToldApart_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/tree-edit-row-unchecked.user.cfg")
+fc_add_gui_test(GuiTreeEditRowToldApart_kept_tests_run
+                tree-edit-row-told-apart.py
+                --timeout 180)
+set_property(TEST GuiTreeEditRowToldApart_kept_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_CHECKED=1"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/tree-edit-row-checked.user.cfg")
+
 # The Light themes' active object is not magenta, and a magenta an earlier
 # version stored goes at the first start; one chosen since stays (register
 # 917). The runs start from a user.cfg with it (GT_SEED_CFG).

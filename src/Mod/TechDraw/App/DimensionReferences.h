@@ -67,6 +67,9 @@ public:
     std::string getSubName(bool longForm = false) const;
     void setSubName(std::string subName) { m_subName = subName; }
     TopoDS_Shape getGeometry() const;
+    /// getGeometry(), the model's where \a view draws it, to be projected and
+    /// measured there (DrawViewPart::getDrawnPlacement)
+    TopoDS_Shape getGeometry(const DrawViewPart* view) const;
     std::string geomType() const;
     bool isWholeObject() const;
 

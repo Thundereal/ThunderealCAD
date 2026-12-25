@@ -2636,11 +2636,22 @@ A page made before from a part in a turned container is said to be out of
 date, and Sync PMI Views draws it again. Left as it is: sources in
 containers of their own in one view, which TechDraw draws each where it
 stands in its own, not where they stand to each other; the annotations
-follow each (not covered by a test). And a TechDraw dimension of the user's
-measured on the 3D model (`References3D`) of such a part, which
-`DrawViewDimension` places by the document: read, not run.
+follow each (not covered by a test).
 
-Tests: `PMITests.TestDrawing.TestImportModelAnnotations.test_a_part_in_a_moved_container`.
+A dimension of the user's that measures the model (`References3D`) had the
+same fault, in its number (register 1140): of an edge 40 long, drawn 40
+long, it said 34.64 with the container turned by 30 deg, 20 with it tilted
+by 60, and 0 with it turned by 90. Projected ones only: one measured True
+had the right number, and its lines beside the drawing.
+`DrawViewPart::getDrawnPlacement(obj)` says what takes an object's geometry
+from the document to where the view draws it, by a Link too, and
+`ReferenceEntry::getGeometry(view)` applies it to what is projected and
+measured. The geometry a dimension keeps to find its element again
+(`SavedGeometry`) stays the document's, as files have it. A file saved with
+the wrong number has the right one as it is opened.
+
+Tests: `PMITests.TestDrawing.TestImportModelAnnotations.test_a_part_in_a_moved_container`,
+`TDTest.DimensionInContainerTest`.
 
 ## 11. Decisions (made 2026-11-19)
 

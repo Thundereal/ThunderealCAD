@@ -300,7 +300,7 @@ DrawDimHelper::minMax3d(DrawViewPart* dvp, ReferenceVector references, int direc
     for (auto& ref : references) {
         // a reference whose element is gone has no geometry (port of upstream
         // 6b84b65841)
-        TopoDS_Shape tempGeom = ref.getGeometry();
+        TopoDS_Shape tempGeom = ref.getGeometry(dvp);
         if (tempGeom.IsNull()) {
             continue;
         }

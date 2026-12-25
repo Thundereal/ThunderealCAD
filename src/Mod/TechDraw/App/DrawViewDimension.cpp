@@ -1582,7 +1582,7 @@ pointPair DrawViewDimension::getPointsOneEdge(ReferenceVector references)
     //this is a 3d object
     //get the endpoints of the edge in the DVP's coordinates
     Base::Vector3d edgeEnd0, edgeEnd1;
-    TopoDS_Shape geometry = references.front().getGeometry();
+    TopoDS_Shape geometry = references.front().getGeometry(getViewPart());
     if (geometry.IsNull() || geometry.ShapeType() != TopAbs_EDGE) {
         THROWM(Base::RuntimeError, not3d(references.front(), TopAbs_EDGE))
     }
@@ -1614,8 +1614,8 @@ pointPair DrawViewDimension::getPointsTwoEdges(ReferenceVector references)
     }
 
     //this is a 3d object
-    TopoDS_Shape geometry0 = references.at(0).getGeometry();
-    TopoDS_Shape geometry1 = references.at(1).getGeometry();
+    TopoDS_Shape geometry0 = references.at(0).getGeometry(getViewPart());
+    TopoDS_Shape geometry1 = references.at(1).getGeometry(getViewPart());
     if (geometry0.IsNull() || geometry0.ShapeType() != TopAbs_EDGE) {
         THROWM(Base::RuntimeError, not3d(references.at(0), TopAbs_EDGE))
     }
@@ -1648,8 +1648,8 @@ pointPair DrawViewDimension::getPointsTwoVerts(ReferenceVector references)
     }
 
     //this is a 3d object
-    TopoDS_Shape geometry0 = references.at(0).getGeometry();
-    TopoDS_Shape geometry1 = references.at(1).getGeometry();
+    TopoDS_Shape geometry0 = references.at(0).getGeometry(getViewPart());
+    TopoDS_Shape geometry1 = references.at(1).getGeometry(getViewPart());
     if (geometry0.IsNull() || geometry0.ShapeType() != TopAbs_VERTEX) {
         THROWM(Base::RuntimeError, not3d(references.at(0), TopAbs_VERTEX))
     }
@@ -1722,8 +1722,8 @@ pointPair DrawViewDimension::getPointsEdgeVert(ReferenceVector references)
 
     //this is a 3d object: a vertex and an edge, in either order (register 604:
     //this took two vertexes, so a model vertex and edge measured nothing)
-    TopoDS_Shape geometry0 = references.at(0).getGeometry();
-    TopoDS_Shape geometry1 = references.at(1).getGeometry();
+    TopoDS_Shape geometry0 = references.at(0).getGeometry(getViewPart());
+    TopoDS_Shape geometry1 = references.at(1).getGeometry(getViewPart());
     if (geometry0.IsNull()
         || (geometry0.ShapeType() != TopAbs_VERTEX && geometry0.ShapeType() != TopAbs_EDGE)) {
         THROWM(Base::RuntimeError, not3d(references.at(0), TopAbs_VERTEX))
@@ -1756,7 +1756,7 @@ arcPoints DrawViewDimension::getArcParameters(ReferenceVector references)
     }
 
     //this is a 3d reference
-    TopoDS_Shape geometry = references.front().getGeometry();
+    TopoDS_Shape geometry = references.front().getGeometry(getViewPart());
     if (geometry.IsNull() || geometry.ShapeType() != TopAbs_EDGE) {
         THROWM(Base::RuntimeError, not3d(references.front(), TopAbs_EDGE))
     }
@@ -2069,8 +2069,8 @@ anglePoints DrawViewDimension::getAnglePointsTwoEdges(ReferenceVector references
     }
 
     //this is a 3d object
-    TopoDS_Shape geometry0 = references.at(0).getGeometry();
-    TopoDS_Shape geometry1 = references.at(1).getGeometry();
+    TopoDS_Shape geometry0 = references.at(0).getGeometry(getViewPart());
+    TopoDS_Shape geometry1 = references.at(1).getGeometry(getViewPart());
     if (geometry0.IsNull() || geometry0.ShapeType() != TopAbs_EDGE) {
         THROWM(Base::RuntimeError, not3d(references.at(0), TopAbs_EDGE))
     }
@@ -2234,7 +2234,7 @@ areaPoint DrawViewDimension::getAreaParameters(ReferenceVector references)
     DrawViewPart* view = getViewPart();
     if (reference.is3d()) {
         // the model's own face, unscaled; its centre projected as a point is
-        TopoDS_Shape geometry = reference.getGeometry();
+        TopoDS_Shape geometry = reference.getGeometry(view);
         if (geometry.IsNull() || geometry.ShapeType() != TopAbs_FACE) {
             THROWM(Base::RuntimeError,
                    translated(QT_TRANSLATE_NOOP("TechDraw", "an area needs one face")))
@@ -2292,9 +2292,9 @@ anglePoints DrawViewDimension::getAnglePointsThreeVerts(ReferenceVector referenc
     }
 
     //this is a 3d object
-    TopoDS_Shape geometry0 = references.at(0).getGeometry();
-    TopoDS_Shape geometry1 = references.at(1).getGeometry();
-    TopoDS_Shape geometry2 = references.at(2).getGeometry();
+    TopoDS_Shape geometry0 = references.at(0).getGeometry(getViewPart());
+    TopoDS_Shape geometry1 = references.at(1).getGeometry(getViewPart());
+    TopoDS_Shape geometry2 = references.at(2).getGeometry(getViewPart());
     if (geometry0.IsNull() || geometry1.IsNull() || geometry2.IsNull()
         || geometry0.ShapeType() != TopAbs_VERTEX || geometry1.ShapeType() != TopAbs_VERTEX
         || geometry2.ShapeType() != TopAbs_VERTEX) {

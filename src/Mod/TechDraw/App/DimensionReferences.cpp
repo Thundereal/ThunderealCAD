@@ -94,6 +94,22 @@ TopoDS_Shape ReferenceEntry::getGeometry() const
     return shape.getSubShape(getSubName().c_str());
 }
 
+TopoDS_Shape ReferenceEntry::getGeometry(const DrawViewPart* view) const
+{
+    TopoDS_Shape shape = getGeometry();
+    App::DocumentObject* obj = getObject();
+    // Only a GeoFeature's is placed by the document in getGeometry()
+    if (shape.IsNull() || !view || !obj || !is3d()
+        || !obj->isDerivedFrom(App::GeoFeature::getClassTypeId())) {
+        return shape;
+    }
+    const Base::Placement drawn = view->getDrawnPlacement(*obj);
+    if (drawn.isIdentity()) {
+        return shape;
+    }
+    return shape.Moved(TopLoc_Location(Part::TopoShape::convert(drawn.toMatrix())));
+}
+
 std::string ReferenceEntry::getSubName(bool longForm) const
 {
     if (longForm) {

@@ -94,6 +94,8 @@
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObserver.h>
+#include <App/GeoFeature.h>
+#include <App/GeoFeatureGroupExtension.h>
 #include <App/RecomputeHook.h>
 #include <App/WorkerRecompute.h>
 #include <App/ShuttingDown.h>
@@ -318,6 +320,42 @@ std::vector<App::DocumentObject*> DrawViewPart::getAllSources() const
         result.insert(result.end(), xLinks.begin(), xLinks.end());
     }
     return result;
+}
+
+namespace
+{
+/// Where the container of \a obj stands in the document, all of them
+Base::Placement containerPlacement(const App::DocumentObject* obj)
+{
+    auto group = App::GeoFeatureGroupExtension::getGroupOfObject(obj);
+    auto ext = group ? group->getExtensionByType<App::GeoFeatureGroupExtension>(true) : nullptr;
+    return ext ? ext->globalGroupPlacement() : Base::Placement();
+}
+}  // namespace
+
+Base::Placement DrawViewPart::getDrawnPlacement(const App::DocumentObject& obj) const
+{
+    for (auto source : getAllSources()) {
+        if (!source) {
+            continue;
+        }
+        App::DocumentObject* base = source->getLinkedObject(true);
+        if (!base) {
+            continue;
+        }
+        if (&obj != source && &obj != base && !obj.isInInListRecursive(base)) {
+            continue;
+        }
+        const Base::Placement container = containerPlacement(base).inverse();
+        if (base == source) {
+            return container;
+        }
+        // By a Link: from where its object's own shape is put to where the
+        // Link puts it
+        return Part::Feature::getTopoShape(source).getPlacement()
+            * Part::Feature::getTopoShape(base).getPlacement().inverse() * container;
+    }
+    return {};
 }
 
 //! pick vertex objects out of the Source properties and

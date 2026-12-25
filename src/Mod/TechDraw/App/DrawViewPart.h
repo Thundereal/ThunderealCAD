@@ -419,6 +419,13 @@ public:
     //! the frame is not known yet.
     virtual bool getShapeForDetailFrame(gp_Trsf& frame) const;
     std::vector<App::DocumentObject*> getAllSources() const;
+    /** What takes the model's geometry of \a obj from where it stands in the
+     * document to where this view draws it: a source is drawn by its own
+     * Placement alone (ShapeExtractor), whatever container it is in, and one
+     * drawn by a Link where the Link has it. Identity for what is in no
+     * source (docs/GDandT.md sec 10.34, register 1140)
+     */
+    Base::Placement getDrawnPlacement(const App::DocumentObject& obj) const;
 
     // debug routines
     void dumpVerts(const std::string text);

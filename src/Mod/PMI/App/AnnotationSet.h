@@ -74,6 +74,20 @@ public:
     App::PropertyInteger DecimalPlaces;
 
     bool allowObject(App::DocumentObject* obj) override;
+    /// Not the set's to say, though a plain group answers for its members:
+    /// whether an annotation or a view shows is asked of itself, which
+    /// knows the 3D view a PMI view is active in (PMIGui::ViewProviderView)
+    int isElementVisible(const char* element) const override
+    {
+        (void)element;
+        return -1;
+    }
+    int setElementVisible(const char* element, bool visible) override
+    {
+        (void)element;
+        (void)visible;
+        return -1;
+    }
     App::DocumentObjectExecReturn* execute() override;
 
     /// What it annotates: Part, or the Body it is in

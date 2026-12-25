@@ -78,6 +78,7 @@
 #include <Gui/Inventor/DistinctColor.h>
 #include <Gui/Inventor/So3DAnnotation.h>
 #include <Gui/MDIView.h>
+#include <Gui/Tree.h>
 #include <Gui/Utilities.h>
 #include <Gui/ViewParams.h>
 #include <Gui/ViewerContext.h>
@@ -91,6 +92,7 @@
 #include <Mod/PMI/App/GeometricTolerance.h>
 #include <Mod/PMI/App/Note.h>
 #include <Mod/PMI/App/TolerancedFeature.h>
+#include <Mod/PMI/App/View.h>
 
 #include <QAction>
 #include <QApplication>
@@ -494,6 +496,13 @@ private:
             outlined.insert(callout);
             return;
         }
+        if (auto view = freecad_cast<PMI::View*>(leaf)) {
+            // Picked in the tree: which annotations are in it (1127)
+            for (auto obj : view->members()) {
+                lit.insert(obj);
+            }
+            return;
+        }
         const char* element = sub ? Data::findElementName(sub) : nullptr;
         if (!leaf || !element || !*element) {
             return;
@@ -775,6 +784,7 @@ void ViewProviderCallout::setupContextMenu(QMenu* menu, QObject* receiver, const
             }
         });
     }
+    ViewProviderView::addRemoveFromView(menu, freecad_cast<PMI::Callout*>(getObject()));
     ViewProviderView::addViewsMenu(menu, freecad_cast<PMI::Callout*>(getObject()));
     ViewProviderDocumentObject::setupContextMenu(menu, receiver, member);
 }
@@ -881,6 +891,7 @@ void ViewProviderCallout::updateData(const App::Property* prop)
     }
     else if (callout && prop == &callout->Views) {
         refilter();
+        ViewProviderView::regroup(callout->getSet());
     }
     ViewProviderDocumentObject::updateData(prop);
 }
@@ -891,6 +902,55 @@ void ViewProviderCallout::onChanged(const App::Property* prop)
         refresh();
     }
     ViewProviderDocumentObject::onChanged(prop);
+    if (prop == &Visibility) {
+        // Where a PMI view is active its layer says what shows
+        refilter();
+    }
+}
+
+bool ViewProviderCallout::isShow() const
+{
+    const int seen = ViewProviderView::seen(getObject());
+    return seen < 0 ? ViewProviderDocumentObject::isShow() : seen > 0;
+}
+
+void ViewProviderCallout::show()
+{
+    // User2: called because Visibility changed, which is the document's
+    if (Visibility.testStatus(App::Property::User2) || !ViewProviderView::see(getObject(), true)) {
+        ViewProviderDocumentObject::show();
+    }
+}
+
+void ViewProviderCallout::hide()
+{
+    if (Visibility.testStatus(App::Property::User2) || !ViewProviderView::see(getObject(), false)) {
+        ViewProviderDocumentObject::hide();
+    }
+}
+
+bool ViewProviderCallout::iconMouseEvent(QMouseEvent* event, const QByteArray& tag)
+{
+    // The tree would set Visibility by itself
+    if (tag == Gui::treeVisibilityIconTag() && event->button() == Qt::LeftButton
+        && !(event->modifiers() & Qt::AltModifier) && ViewProviderView::seen(getObject()) >= 0) {
+        ViewProviderView::see(getObject(), !isShow());
+        return true;
+    }
+    return ViewProviderDocumentObject::iconMouseEvent(event, tag);
+}
+
+void ViewProviderCallout::beforeDelete()
+{
+    // The views it stands under list it no more. None of their properties
+    // says so: told once it is gone
+    if (auto callout = freecad_cast<PMI::Callout*>(getObject())) {
+        App::DocumentObjectT set(callout->getSet());
+        QTimer::singleShot(0, qApp, [set]() {
+            ViewProviderView::regroup(freecad_cast<PMI::AnnotationSet*>(set.getObject()));
+        });
+    }
+    ViewProviderDocumentObject::beforeDelete();
 }
 
 const char* ViewProviderCallout::iconName(const App::DocumentObject* obj)
@@ -1355,6 +1415,61 @@ QIcon ViewProviderFeature::getIcon() const
 PROPERTY_SOURCE(PMIGui::ViewProviderAnnotationSet, Gui::ViewProviderDocumentObjectGroup)
 
 ViewProviderAnnotationSet::ViewProviderAnnotationSet() = default;
+
+namespace
+{
+/// Whether \a obj is an annotation of \a set that a PMI view of it shows
+bool inSomeView(const App::DocumentObject* obj, const App::DocumentObject* set)
+{
+    auto callout = freecad_cast<const PMI::Callout*>(obj);
+    if (!callout || callout->getSet() != set) {
+        return false;
+    }
+    for (auto view : callout->Views.getValues()) {
+        auto pmi = freecad_cast<PMI::View*>(view);
+        if (pmi && pmi->getSet() == set) {
+            return true;
+        }
+    }
+    return false;
+}
+}  // namespace
+
+std::vector<App::DocumentObject*> ViewProviderAnnotationSet::claimChildren() const
+{
+    auto children = ViewProviderDocumentObjectGroup::claimChildren();
+    auto set = getObject();
+    children.erase(std::remove_if(children.begin(), children.end(),
+                                  [set](const App::DocumentObject* obj) {
+                                      return inSomeView(obj, set);
+                                  }),
+                   children.end());
+    return children;
+}
+
+bool ViewProviderAnnotationSet::canDropObject(App::DocumentObject* obj) const
+{
+    return inSomeView(obj, getObject()) || ViewProviderDocumentObjectGroup::canDropObject(obj);
+}
+
+bool ViewProviderAnnotationSet::canDragAndDropObject(App::DocumentObject* obj) const
+{
+    return !inSomeView(obj, getObject())
+        && ViewProviderDocumentObjectGroup::canDragAndDropObject(obj);
+}
+
+void ViewProviderAnnotationSet::dropObject(App::DocumentObject* obj)
+{
+    if (!inSomeView(obj, getObject())) {
+        ViewProviderDocumentObjectGroup::dropObject(obj);
+        return;
+    }
+    Gui::Command::doCommand(Gui::Command::Doc, "import PMI");
+    for (auto view : ViewProviderView::selectedUnder(obj)) {
+        Gui::Command::doCommand(Gui::Command::Doc, "PMI.hide(%s, [%s])",
+                                view->getFullName(true).c_str(), obj->getFullName(true).c_str());
+    }
+}
 
 bool ViewProviderAnnotationSet::doubleClicked()
 {

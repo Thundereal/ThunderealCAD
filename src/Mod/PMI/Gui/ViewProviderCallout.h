@@ -108,6 +108,16 @@ public:
     void attach(App::DocumentObject* obj) override;
     void updateData(const App::Property* prop) override;
     void onChanged(const App::Property* prop) override;
+    /** Its eye in the tree, and Space. While a PMI view is active in the 3D
+     * view in front these are of that 3D view alone, by its layer: nothing
+     * of the document changes, and letting go forgets them. With none
+     * active they are the document's Visibility. That itself changed, by a
+     * script or an undo, is the document's in either case.
+     */
+    bool isShow() const override;
+    void show() override;
+    void hide() override;
+    bool iconMouseEvent(QMouseEvent* event, const QByteArray& tag) override;
     /// A colour stored as the default of before is the default of now
     void finishRestoring() override;
     std::vector<std::string> getDisplayModes() const override;
@@ -155,6 +165,7 @@ public:
     /// from it. Nothing else of the document is recomputed
     static void redraw(App::DocumentObject* obj);
 
+    void beforeDelete() override;
     /// Taken into or out of a PMI view, or made: what each view a PMI view
     /// is active in hides is made again (sec 6.3)
     void refilter();
@@ -292,6 +303,15 @@ class PMIGuiExport ViewProviderAnnotationSet: public Gui::ViewProviderDocumentOb
 
 public:
     ViewProviderAnnotationSet();
+    /** Its members but the annotations that are in a PMI view, which stand
+     * under that (register 1127): one straight under the set is in none.
+     * They are members all the same. Dropped here from a view one is taken
+     * out of that view.
+     */
+    std::vector<App::DocumentObject*> claimChildren() const override;
+    bool canDropObject(App::DocumentObject* obj) const override;
+    bool canDragAndDropObject(App::DocumentObject* obj) const override;
+    void dropObject(App::DocumentObject* obj) override;
     bool doubleClicked() override;
     QIcon getIcon() const override;
 };

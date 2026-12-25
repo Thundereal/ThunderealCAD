@@ -137,7 +137,7 @@ def hover(at):
     QtTest.QTest.mouseMove(*window(p))
     settle(0.3)
     pre = Gui.Selection.getPreselection()
-    if not pre or not pre.Object:
+    if not pre or not pre.ObjectName:
         return ""
     # the object itself, or the last object of the way to it through its part
     subs = pre.SubElementNames
@@ -250,6 +250,35 @@ def tap(at, by=0, modifier=Qt.NoModifier):
         settle(0.1)
     QtTest.QTest.mouseRelease(w, Qt.LeftButton, modifier, p)
     settle(0.5)
+
+
+def camera_now():
+    """Where the view looks from: without its clipping, which follows the scene"""
+    node = Gui.ActiveDocument.ActiveView.getCameraNode()
+    return (node.position.getValue().getValue(), node.orientation.getValue().getValue(),
+            node.height.getValue())
+
+
+def creep(obj, at, modifier=Qt.NoModifier):
+    """Pressed on the point and taken along by single pixels: for each the way
+    of the pointer and that of the annotation on the screen; and whether the
+    view stood still. Quick enough for no long press, which the Gesture style
+    has for its own"""
+    start, was = pixel(at), pixel(obj.Plane.Base)
+    camera = camera_now()
+    w, p = window(start)
+    QtTest.QTest.mousePress(w, Qt.LeftButton, modifier, p)
+    settle(0.02)
+    way = []
+    for i in range(1, 2 * QtWidgets.QApplication.startDragDistance() + 1):
+        w, p = window(start + QtCore.QPoint(i, 0))
+        QtTest.QTest.mouseMove(w, p)
+        settle(0.015)
+        now = pixel(obj.Plane.Base)
+        way.append((i, now.x() - was.x(), now.y() - was.y()))
+    QtTest.QTest.mouseRelease(w, Qt.LeftButton, modifier, p)
+    settle(0.4)
+    return way, camera == camera_now()
 
 
 def run():
@@ -378,6 +407,37 @@ def run():
         check("Cancel takes back everything since it opened",
               near(width.Upper.Value, 0.0) and near(deep.Upper.Value, 0.2)
               and doc.UndoCount == 0, (width.Upper, deep.Upper, doc.UndoNames))
+
+        # ---- how a drag begins ----
+        doc.recompute()
+        Gui.Selection.clearSelection()
+        far = QtWidgets.QApplication.startDragDistance()
+        for style in ("Gui::CADNavigationStyle", "Gui::GestureNavigationStyle"):
+            view.setNavigationType(style)
+            for obj, first, how in ((text, text, "the one shown"),
+                                    (text, deep, "another one"),
+                                    (width, width, "the one shown, a width")):
+                double_click_object(first)
+                Gui.Selection.clearSelection()
+                settle(0.2)
+                at = None
+                for at in strokes(obj):
+                    lit = hover(at)
+                    if first is obj or lit == obj.Name:
+                        break
+                way, still = creep(obj, at)
+                stood = [w for w in way if (w[1], w[2]) == (0, 0)]
+                went = [w for w in way if (w[1], w[2]) != (0, 0)]
+                name = "%s: %s" % (style[5:-15], how)
+                # Gesture has a number of its own before it lets a press go on
+                check(name + ": it stands for the first pixels, the platform's number",
+                      far - 1 <= len(stood) <= far + 1, (far, way))
+                check(name + ": then it is under the pointer at once, and stays there",
+                      went and all(abs(x - i) <= 1 and abs(y) <= 1 for i, x, y in went),
+                      went[:3])
+                check(name + ": the view stands still", still)
+                press(QtWidgets.QDialogButtonBox.Cancel)
+                settle(0.3)
         check("nothing was reported as an error", not reported, reported[:3])
     except Exception:
         note("FAIL exception | " + traceback.format_exc())

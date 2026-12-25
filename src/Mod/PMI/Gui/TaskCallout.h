@@ -110,6 +110,11 @@ public:
     /// about to go -- what is still selected then is not taken once more,
     /// after the step it would belong to is over
     void endPick();
+    /// Whether a Pick button waits: what is selected is for it
+    bool isPicking() const
+    {
+        return _armed >= 0;
+    }
 
 private:
     /// After a field wrote its property: the annotation drawn again, with
@@ -251,7 +256,7 @@ private:
  * of that command's step: OK ends the step, Cancel takes the annotation
  * away again.
  */
-class TaskDlgCallout: public Gui::TaskView::TaskDialog
+class TaskDlgCallout: public Gui::TaskView::TaskDialog, public Gui::SelectionObserver
 {
     Q_OBJECT
 
@@ -272,6 +277,11 @@ public:
     /// On to another annotation of the same document: the present one's
     /// step ends, and the panel shows this one
     void setObject(PMI::Callout* next);
+    /// Whether it waits for a pick: a press or a selection is for that then
+    bool isPicking() const
+    {
+        return _widget->isPicking();
+    }
 
     bool accept() override;
     bool reject() override;
@@ -289,6 +299,9 @@ public:
     }
 
 private:
+    void onSelectionChanged(const Gui::SelectionChanges& msg) override;
+    /// On to the annotation that is selected, where one is and nothing else
+    void follow();
     /// The boxes for \a obj: the frame builder for a tolerance alone
     void show(PMI::Callout* obj);
     void openStep();
@@ -310,6 +323,7 @@ private:
     double _height = 0.0;
     fastsignals::scoped_connection _deleted;
     bool _ended = false;
+    bool _following = false;
 };
 
 }  // namespace PMIGui

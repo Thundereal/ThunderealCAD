@@ -226,6 +226,14 @@ private:
     /// This one in edit and the panel gone on to another: that one, which
     /// the pointer is about; else null
     ViewProviderCallout* shown() const;
+    /// This one in edit, the panel up: the annotation pressed on that is not
+    /// the one shown. The one lit there, or this one, which the view does not
+    /// light; null where the one shown has the press, or a pick waits, or a
+    /// key says that more than one is being selected
+    ViewProviderCallout* pressedOther(const SbVec2s& cursorPos,
+                                      const Gui::ViewerContext* viewer) const;
+    /// Whether the pointer at \a cursorPos is on its strokes
+    bool isUnder(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const;
     /// Whether the pointer at \a cursorPos is on its strokes with its panel
     /// up: where a press takes it for a drag
     bool grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const;

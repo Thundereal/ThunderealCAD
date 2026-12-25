@@ -153,6 +153,10 @@ def run():
         z = datum.Plane.Rotation.multVec(V(0, 0, 1))
         check("a datum made in it joins it, in its plane",
               datum.Views == [front] and z.isEqual(V(0, -1, 0), 1e-9), (datum.Views, z))
+        picked = [(s.Object.Name, s.SubElementNames)
+                  for s in Gui.Selection.getSelectionEx(doc.Name, 0)]
+        check("just made, it is selected, by its place in the Body",
+              picked == [(body.Name, (datum.Name + ".",))], picked)
 
         # Clipping
         front.ClipPlane = App.Placement(V(0, 10, 0), front.Camera.Rotation)
@@ -167,8 +171,13 @@ def run():
         check("let go, the camera comes back", same(view.getCameraOrientation(), iso),
               (view.getCameraOrientation(), iso))
         check("and the clipping goes", not view.hasClippingPlane())
+        # Selected, the datum is drawn in the selection's colour, not its own
+        lit = blue(view, "iso-lit.png")
+        Gui.Selection.clearSelection()
+        pump(20)
         again = blue(view, "iso-again.png")
-        check("and every callout shows", again >= shown, "before %d, after %d" % (shown, again))
+        check("and every callout shows, the new one in its own colour once let go",
+              again > shown and again > lit, "before %d, after %d, selected %d" % (shown, again, lit))
 
         # Its objects: what it does not list hidden while it is active, in
         # this view only, and back when it is let go

@@ -627,8 +627,16 @@ always shown. It holds:
 
 The same toggles are in **Part Design > Extensions**.
 - A toggle is checked whenever its tool bars are offered, for any reason.
-- Clicking it pins the tool bars on, beside the active key and the edit; clicking again takes the
-  pin away. While a key or an edit still asks, they stay.
+- Clicking it pins the tool bars on, beside the active key and the edit. Clicking it while it is
+  checked takes them away, whatever asks for them: the pin goes, and the key or the edit that
+  asks now does no more (register 1118; the user, 2026-12-25: "can only activate when pressed,
+  but cannot be deactivated when pressed again". Until then they stayed while a key or an edit
+  asked). What is active stays active. They come back when something new asks: the toggle
+  clicked, another object made active, an edit begun. A recompute, an undo, another workbench or
+  another document and back are not new; hidden during an edit, they stay hidden for that edit.
+- An edit asks only in its own document: one left open in another document, behind the one in
+  front, held the PMI tool bar there and nothing in sight said why (the same day).
+- The toggle follows its tool bars at once, whichever way they came or went.
 - A click makes nothing. The context's first command makes what it needs.
 - The pin is kept per workbench in the user's preferences
   (`BaseApp/Preferences/ToolContext/Pinned/<workbench>`), so it lasts across sessions.

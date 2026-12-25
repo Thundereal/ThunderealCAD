@@ -52,8 +52,9 @@ class ToolBarItem;
  * already, and they are offered while
  * - the active view has an object under the context's active-object key (a
  *   group or a solid made active by a double-click), or
- * - an object the context applies to is in edit.
- * Leaving the edit takes them away again, unless the key still holds.
+ * - an object the context applies to is in edit in that view's document.
+ * Leaving the edit takes them away again, unless the key still holds; and so
+ * does the user (dismiss()), until something new asks for them.
  */
 class GuiExport ToolContext
 {
@@ -107,6 +108,17 @@ public:
      */
     static bool isPinned(const std::string& name);
     static void setPinned(const std::string& name, bool pinned);
+    /** The user takes a context's tool bars away: a click on its checked
+     * toggle. The pin goes, and a key or an edit that asks for them now does
+     * no more; what is active stays active. They come back when something new
+     * asks: the toggle clicked, an object made active under the key, an
+     * object it applies to put in edit -- not a recompute, an undo, another
+     * workbench or another document and back.
+     */
+    static void dismiss(const std::string& name);
+    /// An object was made active in a view under \a key, or one is no more
+    /// (\a key empty): what the tool bars are offered for has changed
+    static void activated(const std::string& key);
     /// The checkable command that shows and hides a context's tool bars,
     /// checked whenever they are offered: "Std_ToolContext_" and its name.
     /// Made when the context is registered.

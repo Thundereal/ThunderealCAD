@@ -2615,6 +2615,33 @@ Tests: `TestView.test_the_camera_is_the_documents`, `test_a_recompute_turns_no_a
 `test_a_clipped_view_is_a_section` and `test_a_section_follows_its_cut` were in the Body's
 coordinates on a moved Body, as the drawing read them; they are the document's now.
 
+### 10.34 A drawing of a part in a moved container (register 1134, 2026-12-25)
+
+A drawing view draws its source by the source's own Placement: where it
+stands in its container, not where the container puts it in the document
+(`ShapeExtractor::getShapes`). A Body in an `App::Part` moved or turned is
+drawn as if the `App::Part` were not. The annotations, and what a page takes
+of a PMI view (its direction, a section's plane), were in the document's
+coordinates: in a container turned by 90 deg the frames stood where nothing
+of theirs was drawn, a view from the front drew the part from a side, and a
+section in a container only moved was cut beside the part.
+
+`TechDrawPMI` now takes both to the coordinates the view draws in:
+`_container(source)` is what its drawing leaves out, `_Drawn` applies its
+inverse to every face, edge and plane while a view's annotations are
+imported, `_plan` to the camera and the clipping plane. The drawing itself
+is as it was.
+
+A page made before from a part in a turned container is said to be out of
+date, and Sync PMI Views draws it again. Left as it is: sources in
+containers of their own in one view, which TechDraw draws each where it
+stands in its own, not where they stand to each other; the annotations
+follow each (not covered by a test). And a TechDraw dimension of the user's
+measured on the 3D model (`References3D`) of such a part, which
+`DrawViewDimension` places by the document: read, not run.
+
+Tests: `PMITests.TestDrawing.TestImportModelAnnotations.test_a_part_in_a_moved_container`.
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

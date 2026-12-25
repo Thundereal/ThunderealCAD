@@ -1043,11 +1043,57 @@ def _set_of(callout):
     return None
 
 
+def _container(obj):
+    """The placement of what \a obj is in, which a drawing view of it leaves out:
+    it draws its source by the source's own Placement alone (ShapeExtractor)"""
+    try:
+        return obj.getGlobalPlacement() * obj.Placement.inverse()
+    except AttributeError:
+        return App.Placement()  # a group, whose members are drawn where they stand
+
+
+class _Drawn:
+    """Whatever is said "in the document's coordinates" here, while a view's
+    annotations are imported, is in those its sources are drawn in: the
+    document's, but for sources in a moved container (register 1134)"""
+
+    now = None
+
+    def __init__(self, sources):
+        self.sources = [(s, _container(s).inverse()) for s in sources]
+        first = self.sources[0][1] if self.sources else App.Placement()
+        self.one = first if all(p.isSame(first, 1e-9) for _s, p in self.sources) else None
+
+    def __enter__(self):
+        self.before, _Drawn.now = _Drawn.now, self
+        return self
+
+    def __exit__(self, *args):
+        _Drawn.now = self.before
+
+    def of(self, obj):
+        """What takes \a obj from where it stands to where it is drawn"""
+        if self.one is not None:
+            return self.one
+        for s, to_drawn in self.sources:
+            if obj is s or s in obj.InListRecursive or obj in s.OutListRecursive:
+                return to_drawn
+        return App.Placement()
+
+
+def _placement(obj):
+    """Where \a obj stands in the document's coordinates (_Drawn)"""
+    if obj is None:
+        return App.Placement()
+    at = obj.getGlobalPlacement()
+    return _Drawn.now.of(obj) * at if _Drawn.now is not None else at
+
+
 def _global(obj, sub=""):
-    """\a obj's shape, or its element \a sub, in the document's coordinates:
+    """\a obj's shape, or its element \a sub, in the document's coordinates (_Drawn):
     a Body's solid is placed by the Body, which its own Placement is not"""
     shape = Part.getShape(obj, sub, needSubElement=bool(sub), transform=False).copy()
-    shape.transformShape(obj.getGlobalPlacement().toMatrix())
+    shape.transformShape(_placement(obj).toMatrix())
     return shape
 
 
@@ -1684,6 +1730,12 @@ def importAnnotations(view, every=False, replace=False):
     left out with why -- or None when the
     view has no projection yet (nothing changes then: run it once the view
     is computed)"""
+    with _Drawn(_sources(view)):
+        return _import(view, every, replace)
+
+
+def _import(view, every, replace):
+    """importAnnotations, in the coordinates the view's sources are drawn in"""
     page = _page(view)
     sources = _sources(view)
     # Where it could not be seen nothing is made. A detail's lines do not tell
@@ -1722,7 +1774,7 @@ def importAnnotations(view, every=False, replace=False):
         pset = _set_of(callout)
         if pset is None:
             continue
-        to_doc = pset.Part.getGlobalPlacement() if pset.Part else App.Placement()
+        to_doc = _placement(pset.Part)
         normal = to_doc.Rotation.multVec(callout.Plane.Rotation.multVec(App.Vector(0, 0, 1)))
         square = abs(normal.dot(direction)) >= PARALLEL
         if only is not None:
@@ -1888,7 +1940,7 @@ def importAnnotations(view, every=False, replace=False):
         pset = _set_of(dim)
         if pset is None:
             continue
-        to_doc = pset.Part.getGlobalPlacement() if pset.Part else App.Placement()
+        to_doc = _placement(pset.Part)
         normal = to_doc.Rotation.multVec(dim.Plane.Rotation.multVec(App.Vector(0, 0, 1)))
         if only is not None:
             if dim not in only:
@@ -2254,17 +2306,20 @@ def _plan(pv):
     if not objs:
         return None
     rot, to_doc = _camera(pv)
-    z = rot.multVec(App.Vector(0, 0, 1))
-    x = rot.multVec(App.Vector(1, 0, 0))
+    # The camera is the document's, the drawing its sources' container's
+    drawn = _container(objs[0]).inverse()
+    to_doc = drawn * to_doc
+    z = (drawn.Rotation * rot).multVec(App.Vector(0, 0, 1))
+    x = (drawn.Rotation * rot).multVec(App.Vector(1, 0, 0))
     plan = {"pview": pv, "objs": objs, "dir": z, "x": x, "size": _extent(objs, rot)}
     if pv.Clip:
-        normal = pv.ClipPlane.Rotation.multVec(App.Vector(0, 0, 1))
+        normal = (drawn.Rotation * pv.ClipPlane.Rotation).multVec(App.Vector(0, 0, 1))
         if abs(normal.dot(z)) >= PARALLEL:
             bd, bx = _base_direction(normal, to_doc)
-            brot = App.Rotation(bx, bd.cross(bx), bd, "ZXY")
+            brot = drawn.Rotation.inverted() * App.Rotation(bx, bd.cross(bx), bd, "ZXY")
             base = {"pview": None, "objs": objs, "dir": bd, "x": bx,
                     "size": _extent(objs, brot), "label": pv.Label + " base"}
-            plan["section"] = (base, normal, pv.ClipPlane.Base)
+            plan["section"] = (base, normal, drawn.multVec(pv.ClipPlane.Base))
         else:
             plan["askew"] = True
     return plan

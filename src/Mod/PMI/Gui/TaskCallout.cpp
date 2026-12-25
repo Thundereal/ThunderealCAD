@@ -31,6 +31,7 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -193,6 +194,9 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
     // Which annotation the panel is for: its name in the document
     setProperty("annotation", QString::fromUtf8(obj->getNameInDocument()));
     auto form = new QFormLayout(this);
+    if (obj->isDerivedFrom<PMI::Datum>()) {
+        addLetter(form);
+    }
     addSides(form);
 
     if (auto dim = freecad_cast<PMI::Dimension*>(obj)) {
@@ -311,6 +315,12 @@ void TaskCallout::fill()
         return;
     }
     _filling = true;
+    if (auto datum = freecad_cast<PMI::Datum*>(obj)) {
+        const QString letter = QString::fromUtf8(datum->Letter.getValue());
+        if (_letter->text() != letter && !_letter->hasFocus()) {
+            _letter->setText(letter);
+        }
+    }
     if (auto dim = freecad_cast<PMI::Dimension*>(obj)) {
         _upper->setValue(dim->Upper.getValue());
         _lower->setValue(dim->Lower.getValue());
@@ -343,6 +353,69 @@ void TaskCallout::fill()
     showPlanes();
     showSides();
     _filling = false;
+}
+
+void TaskCallout::addLetter(QFormLayout* form)
+{
+    _letter = new QLineEdit(this);
+    _letter->setObjectName(QStringLiteral("letter"));
+    // AA to ZZ once A to Z are used up
+    _letter->setMaxLength(2);
+    form->addRow(tr("Letter"), _letter);
+    PanelWidth::fullWords(form, _letter,
+                          tr("The datum's letter. The tolerances that refer to this datum "
+                             "change with it."));
+    _letterNote = new QLabel(this);
+    _letterNote->setObjectName(QStringLiteral("letterNote"));
+    _letterNote->setWordWrap(true);
+    _letterNote->setStyleSheet(QStringLiteral("color: #d9363e;"));
+    _letterNote->hide();
+    form->addRow(QString(), _letterNote);
+    connect(_letter, &QLineEdit::textEdited, this, [this](const QString& text) {
+        typedLetter(text);
+    });
+    // Left with a letter it can not have: the one it has again. Why stays
+    // said until something else is typed
+    connect(_letter, &QLineEdit::editingFinished, this, [this]() {
+        if (auto datum = freecad_cast<PMI::Datum*>(object())) {
+            _letter->setText(QString::fromUtf8(datum->Letter.getValue()));
+        }
+    });
+}
+
+void TaskCallout::typedLetter(const QString& text)
+{
+    auto datum = freecad_cast<PMI::Datum*>(object());
+    if (_filling || !datum) {
+        return;
+    }
+    const QString capital = text.toUpper();
+    if (capital != text) {
+        const int at = _letter->cursorPosition();
+        _letter->setText(capital);
+        _letter->setCursorPosition(at);
+    }
+    const std::string letter = capital.toUtf8().constData();
+    std::string why;
+    // Emptied to type another: nothing to say yet
+    const bool refused = !letter.empty() && !datum->canHaveLetter(letter, why);
+    _letterNote->setText(QString::fromUtf8(why.c_str()));
+    _letterNote->setVisible(refused);
+    if (refused || letter.empty() || letter == datum->Letter.getStrValue()) {
+        return;
+    }
+    datum->Letter.setValue(letter);
+    changed();
+    // Its targets draw the letter, and the tolerances' frames
+    for (auto target : datum->getTargets()) {
+        ViewProviderCallout::redraw(target);
+    }
+    for (auto gt : datum->citedBy()) {
+        if (auto frame = gt->getDatumSystem()) {
+            frame->recomputeFeature();
+        }
+        ViewProviderCallout::redraw(gt);
+    }
 }
 
 void TaskCallout::addSides(QFormLayout* form)

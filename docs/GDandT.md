@@ -2695,6 +2695,37 @@ stay as they stand from a slant.
 
 Test: `tests/gui/pmi-views-tree.py`.
 
+### 10.36 A datum's letter, and what cites it (register 1161, 2026-12-25)
+
+A tolerance cites a datum by its letter: the text in its reference frame's
+compartments. There is no link to the datum, as in a drawing, and that stays:
+a frame may cite a letter whose datum is made later. So a letter changed has to
+be carried to them. `Datum::Letter` changed, by whichever road, does it in
+`onChanged`: the tolerances that cited this datum cite it by the new letter, in
+the same undo step. An undo or an opened file carries nothing, since the frames
+have their own letters there.
+
+- **Whose A.** Letters are a solid's own (sec 3): a tolerance means the datum of
+  its own solid, or the only one of the set where its solid has none. Two datums
+  of one letter on one solid are a mistake the check names; nobody can tell which
+  one a tolerance meant, and it stays as it is.
+- **A frame shared by two solids' tolerances** (`Api::frame` shares equal ones) is
+  parted: those that follow get a frame of their own.
+- **A letter that can not stand** -- a small one, another datum's -- takes nothing
+  along: following it, the tolerances of two datums would be one. The datum
+  remembers what it is cited by (`_cited`, not in the file) until it has a letter
+  that can stand, and two letters changed over in two steps go together at the
+  second.
+- **A datum just added** is called A before it is given its own; it is on
+  nothing yet, and takes nothing along.
+- **A STEP file's own drawing** of a tolerance shows the old letter: the tolerance
+  is drawn by the program from then on.
+
+The panel has the letter in its first row. It takes what the datum can have
+(`Datum::canHaveLetter`: a legal letter that no other datum of the solid has)
+and says why not otherwise. The check names the tolerance that cites a letter
+of no datum; the frame, an object nobody sees, only where no tolerance has it.
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

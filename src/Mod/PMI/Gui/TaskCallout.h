@@ -41,6 +41,7 @@ class QCheckBox;
 class QDoubleSpinBox;
 class QFormLayout;
 class QLabel;
+class QLineEdit;
 class QListWidget;
 class QPlainTextEdit;
 class QPushButton;
@@ -112,6 +113,12 @@ private:
     /// Every annotation of the part at this one's text height
     void applyToAll();
 
+    /// A datum's letter, the first row (register 1161)
+    void addLetter(QFormLayout* form);
+    /// A letter typed: the datum's at once, with the tolerances citing it;
+    /// one it can not have is not taken, and why is said
+    void typedLetter(const QString& text);
+
     /// The planes it can be put in, and the one it is in; no row where its
     /// kind leaves no choice
     void showPlanes();
@@ -163,6 +170,8 @@ private:
     QLabel* _pickNote = nullptr;
     Gui::WidgetBlinker* _blinker = nullptr;
 
+    QLineEdit* _letter = nullptr;
+    QLabel* _letterNote = nullptr;
     QDoubleSpinBox* _upper = nullptr;
     QDoubleSpinBox* _lower = nullptr;
     QSpinBox* _decimals = nullptr;

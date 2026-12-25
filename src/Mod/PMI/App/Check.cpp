@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 
 #include "AnnotationSet.h"
 #include "Check.h"
@@ -345,10 +346,18 @@ std::vector<Issue> Check::set(const AnnotationSet* set)
             }
         }
     }
+    // Said on the tolerance: its frame is an object nobody sees, and speaks
+    // for itself only where no tolerance has it
+    std::set<const App::DocumentObject*> had;
+    for (auto obj : set->Group.getValues()) {
+        if (auto gt = freecad_cast<GT*>(obj)) {
+            had.insert(gt->getDatumSystem());
+        }
+    }
     for (auto obj : set->Group.getValues()) {
         auto gt = freecad_cast<GT*>(obj);
         auto drf = gt ? gt->getDatumSystem() : freecad_cast<DatumReferenceFrame*>(obj);
-        if (!drf) {
+        if (!drf || had.count(obj)) {
             continue;
         }
         std::vector<DatumReferenceFrame::Compartment> comps;
@@ -360,9 +369,7 @@ std::vector<Issue> Check::set(const AnnotationSet* set)
         for (auto& comp : comps) {
             for (auto& d : comp.datums) {
                 if (!anywhere.count(d)) {
-                    if (!gt) {
-                        out.push_back({obj, Error, "datum " + d + " is not defined"});
-                    }
+                    out.push_back({obj, Error, "datum " + d + " is not defined"});
                 }
                 else if (gt && solid && !letters[solid].count(d)) {
                     out.push_back({obj, Warning, "datum " + d + " is on another solid"});

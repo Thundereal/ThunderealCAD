@@ -1406,6 +1406,33 @@ class TestPresentation(Base):
         self.assertIsNone(second.AttachedTo)
         self.assertTrue(self.between_lines(second, (0, 0, 10), (0, 20, 10)), second.Plane)
 
+    def test_put_elsewhere_it_leaves_the_one_it_stood_under(self):
+        # A tolerance under a diameter that was moved by hand, both on a hole,
+        # put on a hole that goes another way: no more under it, nor in its
+        # plane -- also where its own automatic position was off
+        cross = self.doc.addObject("PartDesign::SubtractiveCylinder", "Cross")
+        self.body.addObject(cross)
+        cross.Radius, cross.Height = 2, 20
+        cross.Placement = App.Placement(V(33, 0, 5), App.Rotation(V(1, 0, 0), -90))
+        self.recompute()
+        self.solid = self.body.SolidBodies[0]
+        dia = self.add("Dimension", "Dia", Type="Diameter", Features=[self.feature(HOLE)])
+        frame = self.add("GeometricTolerance", "Round", Characteristic="Cylindricity",
+                         Feature=self.feature(HOLE), Value=0.05, AttachedTo=dia)
+        self.recompute()
+        dia.Plane = App.Placement(V(4, 3, 0), App.Rotation()).multiply(dia.Plane)
+        frame.AutoPlace = False
+        self.recompute()
+        put = dia.Plane
+        self.assertEqual(PMI.reattach(frame, self.solid,
+                                      [face_at(self.solid.Shape, V(35, 10, 5))]), (True, ""))
+        self.assertIsNone(frame.AttachedTo)
+        self.assertTrue(frame.AutoPlace)
+        self.assertAlmostEqual(abs(frame.Plane.Rotation.multVec(V(0, 0, 1)).y), 1, places=9)
+        # The one it stood under is where it was put
+        self.assertFalse(dia.AutoPlace)
+        self.assertTrue(dia.Plane.isSame(put, 1e-9), dia.Plane)
+
     def test_a_tolerance_put_on_what_faces_another_way_is_placed_anew(self):
         flat = self.add("GeometricTolerance", "Flat", Characteristic="Flatness", Value=0.05,
                         References=[(self.solid, [face_at(self.solid.Shape, TOP)])])

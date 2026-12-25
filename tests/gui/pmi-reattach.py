@@ -208,12 +208,17 @@ def on(obj, prop="References"):
     return [(o.Name, tuple(subs)) for o, subs in getattr(obj, prop)]
 
 
+def seen(widget):
+    """A row that does not apply is there and hidden"""
+    return widget if widget is not None and widget.isVisible() else None
+
+
 def label(side):
-    return field(QtWidgets.QLabel, "reference%d" % side)
+    return seen(field(QtWidgets.QLabel, "reference%d" % side))
 
 
 def pick_button(side):
-    return field(QtWidgets.QPushButton, "pick%d" % side)
+    return seen(field(QtWidgets.QPushButton, "pick%d" % side))
 
 
 def others(side):

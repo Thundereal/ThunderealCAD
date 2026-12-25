@@ -63,6 +63,7 @@ public:
     std::atomic<unsigned long> TreeActiveColor;
     std::atomic<bool> TreeActiveColorChecked;
     std::atomic<unsigned long> TreeEditColor;
+    std::atomic<bool> TreeEditColorChecked;
     std::atomic<unsigned long> SelectingGroupColor;
     std::atomic<bool> TreeActiveBold;
     std::atomic<bool> TreeActiveItalic;
@@ -124,6 +125,8 @@ public:
         funcs["TreeActiveColorChecked"] = &TreeParamsP::updateTreeActiveColorChecked;
         TreeEditColor = this->handle->GetUnsigned("TreeEditColor", 2459042047);
         funcs["TreeEditColor"] = &TreeParamsP::updateTreeEditColor;
+        TreeEditColorChecked = this->handle->GetBool("TreeEditColorChecked", false);
+        funcs["TreeEditColorChecked"] = &TreeParamsP::updateTreeEditColorChecked;
         SelectingGroupColor = this->handle->GetUnsigned("SelectingGroupColor", 1082163711);
         funcs["SelectingGroupColor"] = &TreeParamsP::updateSelectingGroupColor;
         TreeActiveBold = this->handle->GetBool("TreeActiveBold", true);
@@ -264,6 +267,10 @@ public:
         if (self->TreeEditColor.exchange(v) != v) {
             TreeParams::onTreeEditColorChanged();
         }
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateTreeEditColorChecked(TreeParamsP *self) {
+        self->TreeEditColorChecked = self->handle->GetBool("TreeEditColorChecked", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectingGroupColor(TreeParamsP *self) {
@@ -475,6 +482,9 @@ static const App::ParamRegistry::Registrar _TreeParamsRegistrar({
         .setTitle("Tree Edit Color")
         .setDoc("Background colour of the tree view item of the object being edited.")
         .setOnChange(),
+    App::ParamInfo("Gui", "TreeParams", "User parameter:BaseApp/Preferences/TreeView", "TreeEditColorChecked", "TreeEditColorChecked", App::ParamInfo::Bool, false)
+        .setTitle("Tree Edit Color Checked")
+        .setDoc("Set by the program once it has looked at the stored background colour of the object being edited. The Dark and Light themes used to store the blue of their selection; one found on that first look is replaced by the green they have now. A blue chosen afterwards stays."),
     App::ParamInfo("Gui", "TreeParams", "User parameter:BaseApp/Preferences/TreeView", "SelectingGroupColor", "SelectingGroupColor", App::ParamInfo::UInt, 1082163711)
         .setTitle("Selecting Group Color")
         .setDoc("Background colour of the tree view item marked with 'Toggle\n"
@@ -1104,6 +1114,34 @@ void TreeParams::removeTreeEditColor() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const char *TreeParams::docTreeEditColorChecked() {
+    return QT_TRANSLATE_NOOP("TreeParams",
+"Set by the program once it has looked at the stored background colour of the object being edited. The Dark and Light themes used to store the blue of their selection; one found on that first look is replaced by the green they have now. A blue chosen afterwards stays.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool TreeParams::getTreeEditColorChecked() {
+    return instance()->TreeEditColorChecked.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & TreeParams::defaultTreeEditColorChecked() {
+    const static bool def = false;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TreeParams::setTreeEditColorChecked(const bool &v) {
+    instance()->handle->SetBool("TreeEditColorChecked",v);
+    instance()->TreeEditColorChecked = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TreeParams::removeTreeEditColorChecked() {
+    instance()->handle->RemoveBool("TreeEditColorChecked");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docSelectingGroupColor() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Background colour of the tree view item marked with 'Toggle\n"
@@ -1716,11 +1754,25 @@ void TreeParams::migrate()
     // be taken away at the next start
     constexpr unsigned long OldLight = 0xdd00ffff;
     constexpr unsigned long Light = 0xf3c99fff;
-    if (getTreeActiveColorChecked())
-        return;
-    if (getTreeActiveColor() == OldLight)
-        setTreeActiveColor(Light);
-    setTreeActiveColorChecked(true);
+    if (!getTreeActiveColorChecked()) {
+        if (getTreeActiveColor() == OldLight)
+            setTreeActiveColor(Light);
+        setTreeActiveColorChecked(true);
+    }
+
+    // And the blue of their selection behind the name of the object in edit,
+    // which looked like a selected one (register 1117)
+    constexpr unsigned long OldDarkEdit = 0x557bb6ff;
+    constexpr unsigned long DarkEdit = 0x3b7647ff;
+    constexpr unsigned long OldLightEdit = 0x8ab6e9ff;
+    constexpr unsigned long LightEdit = 0xa6d3abff;
+    if (!getTreeEditColorChecked()) {
+        if (getTreeEditColor() == OldDarkEdit)
+            setTreeEditColor(DarkEdit);
+        else if (getTreeEditColor() == OldLightEdit)
+            setTreeEditColor(LightEdit);
+        setTreeEditColorChecked(true);
+    }
 }
 
 void TreeParams::onTreeEditColorChanged()

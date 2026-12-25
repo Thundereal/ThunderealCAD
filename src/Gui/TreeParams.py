@@ -109,6 +109,12 @@ Params = [
     ParamUInt('TreeEditColor',  0x929200ff, on_change=True,
         title = 'Tree Edit Color',
         doc = "Background colour of the tree view item of the object being edited."),
+    ParamBool('TreeEditColorChecked', False,
+        title = 'Tree Edit Color Checked',
+        doc = "Set by the program once it has looked at the stored background colour "
+              "of the object being edited. The Dark and Light themes used to store the "
+              "blue of their selection; one found on that first look is replaced by the "
+              "green they have now. A blue chosen afterwards stays."),
     ParamUInt('SelectingGroupColor',  0x408081ff, on_change=True,
         doc = "Background colour of the tree view item marked with 'Toggle\n"
               "selecting group'. A pick in the 3D view inside that group selects\n"

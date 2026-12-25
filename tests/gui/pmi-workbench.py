@@ -427,13 +427,18 @@ def run():
         pump(40)
         check("in PartDesign the PMI tool bar is not offered", not offered(),
               toolbar() and toolbar().isVisible())
-        pmi.ViewObject.doubleClicked()
+        took = pmi.ViewObject.doubleClicked()
         pump(30)
-        check("the set made active offers it",
-              view.getActiveObject("pmi") == pmi and offered())
-        pmi.ViewObject.doubleClicked()
+        check("the group is not something to activate: a double click on it does nothing of its own",
+              not took and view.getActiveObject("pmi") is None and not offered(),
+              (took, view.getActiveObject("pmi")))
+        toggle = Gui.Command.get("Std_ToolContext_PMI").getAction()[0]
+        toggle.trigger()
         pump(30)
-        check("let go, it goes", view.getActiveObject("pmi") is None and not offered())
+        check("the toggle offers it", offered() and toggle.isChecked())
+        toggle.trigger()
+        pump(30)
+        check("and takes it away", not offered() and not toggle.isChecked())
 
         # Undo
         kinds = ("PMI::Dimension", "PMI::GeometricTolerance")
@@ -463,16 +468,19 @@ def run():
         datum = newest(doc2, "PMI::Datum")
         check("a datum from it gives the Body its set", len(sets) == 1 and datum is not None
               and datum.Letter == "A" and sets[0] in body2.Group, [o.Name for o in sets])
-        check("the set is made active and the tool bar comes",
-              sets and view2.getActiveObject("pmi") == sets[0] and offered(),
-              view2.getActiveObject("pmi"))
-        sets[0].ViewObject.doubleClicked()
+        check("the first annotation switches the toggle on, and the tool bar comes",
+              offered() and toggle.isChecked() and view2.getActiveObject("pmi") is None,
+              (offered(), toggle.isChecked(), view2.getActiveObject("pmi")))
+        toggle.trigger()
         pump(30)
         pick(doc2, body2, box2, V(5, 5, 10))
-        Gui.runCommand("PMI_Note")
+        Gui.runCommand("PMI_Datum")
         pump(30)
-        check("let go, the next annotation made here makes it active again",
-              view2.getActiveObject("pmi") == sets[0], view2.getActiveObject("pmi"))
+        Gui.ActiveDocument.resetEdit()
+        pump(30)
+        check("switched off, it stays so with the next annotation of that Body",
+              len([o for o in doc2.Objects if o.TypeId == "PMI::Datum"]) == 2
+              and not offered() and not toggle.isChecked(), (offered(), toggle.isChecked()))
     except Exception:
         note("ABORT:\n" + traceback.format_exc())
     finish()

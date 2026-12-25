@@ -1352,8 +1352,15 @@ void TipLabel::refreshIcons()
 
 void TipLabel::set(const QString &text)
 {
-    textLabel->setWordWrap(Qt::mightBeRichText(text));
-    textLabel->setText(text);
+    // This label takes every widget's tip over once a first one of its own was
+    // shown -- the pointer on something in the 3D view is enough -- and its
+    // text is in a label inside it, where installToolTipWrapping() does not
+    // look. Plain text came out as one line from there on. Not a tip laid over
+    // a view, which has its lines and its font from whoever shows it.
+    const bool rich = Qt::mightBeRichText(text);
+    textLabel->setTextFormat(rich ? Qt::AutoText : Qt::PlainText);
+    textLabel->setWordWrap(rich);
+    textLabel->setText(rich || _OverlayTipLabel == this ? text : wrapToolTip(text, true));
     if (_OverlayTipLabel == this
             && fontSize != ViewParams::getPreselectionToolTipFontSize()) {
         fontSize = ViewParams::getPreselectionToolTipFontSize();
@@ -1494,12 +1501,14 @@ void TipLabel::resizeEvent(QResizeEvent *e)
 
 // ----------------------------------------------------------------------
 
+// The widest line of a tooltip, in characters of its font: wrapToolTip()'s
+// measure and ToolTipWrapping's
+static constexpr int TipLineChars = 70;
+
 QString Gui::wrapToolTip(const QString &text, bool plain)
 {
     if (!plain && Qt::mightBeRichText(text))
         return text;
-    // the widest line, in characters of the tooltip's font
-    constexpr int TipLineChars = 70;
     const QFontMetrics fm(QToolTip::font());
     const int limit = TipLineChars * fm.horizontalAdvance(QLatin1Char('x'));
     QStringList out;
@@ -1531,10 +1540,6 @@ QString Gui::wrapToolTip(const QString &text, bool plain)
 // ----------------------------------------------------------------------
 
 namespace {
-
-// The widest line of a tooltip, in characters of its font: wrapToolTip()'s
-// measure
-constexpr int TipLineChars = 70;
 
 /**
  * Wraps every plain-text tooltip at show time, whatever asked for it: a

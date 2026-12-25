@@ -45,6 +45,8 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 MORE, FEWER = "TechDraw_ExtensionIncreaseDecimal", "TechDraw_ExtensionDecreaseDecimal"
 LOCK, DELETE = "TechDraw_ExtensionLockUnlockView", "Std_Delete"
+# first where a face is under the pointer (1109)
+DIMENSION = "TechDraw_Dimension"
 PAGE_ENTRIES = 6
 S = {"done": False, "boxes": [], "held": False}
 FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General").SetBool(
@@ -306,7 +308,7 @@ def views(doc, a, b, group):
     spot = lambda v: (v.X.Value - 22, v.Y.Value - 12)   # on its face, off its lines
     select()
     menu = right_click("P1", *spot(a))
-    check("a view: its menu", entries(menu) == [LOCK, DELETE, "Page"], entries(menu))
+    check("a view: its menu", entries(menu) == [DIMENSION, LOCK, DELETE, "Page"], entries(menu))
     step("Lock Position", doc, lambda: take(menu, LOCK), locks, (True, False))
     select(a, b)
     menu = right_click("P1", *spot(b))
@@ -324,10 +326,10 @@ def views(doc, a, b, group):
     select()
     got = entries(right_click("P1", x + front.X.Value - 8, y + front.Y.Value - 3))
     close_menus()
-    check("a projection group's front view: no Lock Position", got == [DELETE, "Page"], got)
+    check("a projection group's front view: no Lock Position", got == [DIMENSION, DELETE, "Page"], got)
     got = entries(right_click("P1", x + right.X.Value - 4, y + right.Y.Value - 3))
     close_menus()
-    check("... its other views have it", got == [LOCK, DELETE, "Page"], got)
+    check("... its other views have it", got == [DIMENSION, LOCK, DELETE, "Page"], got)
 
 
 def lines(doc, a, cosmetic):
@@ -354,7 +356,7 @@ def lines(doc, a, cosmetic):
     check("... and nothing is left selected", selected() == [], selected())
     menu = right_click("P1", a.X.Value - 22, a.Y.Value - 12)
     check("its view then has Unhide All Lines",
-          entries(menu) == [LOCK, "UnhideAllLines", DELETE, "Page"], entries(menu))
+          entries(menu) == [DIMENSION, LOCK, "UnhideAllLines", DELETE, "Page"], entries(menu))
     step("Unhide All Lines", doc, lambda: take(menu, "UnhideAllLines"), shown, everything)
 
     # a cosmetic line, an edge of the part selected with it

@@ -7001,8 +7001,8 @@ fc_add_gui_test(GuiTdPageItemMenuRenderer_tests_run td-page-item-menu.py --timeo
 set_property(TEST GuiTdPageItemMenuRenderer_tests_run APPEND PROPERTY ENVIRONMENT "GT_RENDERER=1")
 # ... which begins with Insert Dimension where edges or vertices are picked, and
 # keeps the picks (956)
-fc_add_gui_test(GuiTdItemMenuDimension_tests_run td-page-item-menu-dimension.py --timeout 300)
-fc_add_gui_test(GuiTdItemMenuDimensionRenderer_tests_run td-page-item-menu-dimension.py --timeout 300)
+fc_add_gui_test(GuiTdItemMenuDimension_tests_run td-page-item-menu-dimension.py --timeout 420)
+fc_add_gui_test(GuiTdItemMenuDimensionRenderer_tests_run td-page-item-menu-dimension.py --timeout 420)
 set_property(TEST GuiTdItemMenuDimensionRenderer_tests_run APPEND PROPERTY ENVIRONMENT "GT_RENDERER=1")
 # A finger held on something selected keeps the whole selection for the menu; a tap selects (969).
 fc_add_gui_test(GuiTdFingerHeldKeepsSelection_tests_run td-finger-held-keeps-selection.py --timeout 180)

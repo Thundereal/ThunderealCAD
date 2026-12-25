@@ -315,6 +315,18 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter TreeEditColorChecked
+    ///
+    /// Set by the program once it has looked at the stored background colour of the object being edited. The Dark and Light themes used to store the blue of their selection; one found on that first look is replaced by the green they have now. A blue chosen afterwards stays.
+    static bool getTreeEditColorChecked();
+    static const bool & defaultTreeEditColorChecked();
+    static void removeTreeEditColorChecked();
+    static void setTreeEditColorChecked(const bool &v);
+    static const char *docTreeEditColorChecked();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter SelectingGroupColor
     ///
     /// Background colour of the tree view item marked with 'Toggle

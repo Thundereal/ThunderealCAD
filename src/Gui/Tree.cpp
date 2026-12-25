@@ -415,6 +415,8 @@ private:
     bool selGroup = false;
     App::SubObjectT showOnTop;
     Gui::HighlightMode highlightMode = Gui::HighlightMode::None;
+    /// The object is in edit under this item: DocumentItem::slotInEdit()
+    bool inEdit = false;
 
     friend class TreeWidget;
     friend class TreeWidgetItemDelegate;
@@ -1013,6 +1015,9 @@ public:
     virtual void initStyleOption(QStyleOptionViewItem *option, const QModelIndex &index) const;
 
     virtual void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const;
+
+private:
+    void drawStateBar(QPainter *painter, const QStyleOptionViewItem &opt, const QModelIndex &index) const;
 };
 
 } // namespace Gui
@@ -1113,6 +1118,9 @@ void TreeWidgetItemDelegate::paint(QPainter *painter,
 
     style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, tree);
 
+    if (index.column() == 0)
+        drawStateBar(painter, opt, index);
+
     if (tree->pimpl->reorderingIndex == index) {
         painter->save();
         painter->setCompositionMode(QPainter::CompositionMode_Difference);
@@ -1124,6 +1132,50 @@ void TreeWidgetItemDelegate::paint(QPainter *painter,
             painter->drawLine(QPoint(opt.rect.left(), y), QPoint(opt.rect.right(), y));
         }
         painter->restore();
+    }
+}
+
+/** What a row's ground does not say of its object: that it is in edit, or
+ * active (register 1117). A row has one ground, the selection's before the
+ * edit's before the active object's; for each state it hides, a bar at the
+ * row's left edge in that state's colour, one over the other where there are
+ * two.
+ */
+void TreeWidgetItemDelegate::drawStateBar(QPainter *painter,
+                                          const QStyleOptionViewItem &opt,
+                                          const QModelIndex &index) const
+{
+    auto tree = static_cast<TreeWidget*>(parent());
+    auto titem = tree->itemFromIndex(index);
+    if (!titem || titem->type() != TreeWidget::ObjectType)
+        return;
+    auto item = static_cast<DocumentObjectItem*>(titem);
+    const bool selected = opt.state.testFlag(QStyle::State_Selected);
+    const bool active = item->highlightMode == HighlightMode::UserDefined;
+
+    QVector<QColor> bars;
+    if (item->inEdit && selected)
+        bars << App::Color::fromPackedRGB<QColor>(TreeParams::getTreeEditColor());
+    if (active && (selected || item->inEdit))
+        bars << App::Color::fromPackedRGB<QColor>(TreeParams::getTreeActiveColor());
+    if (bars.isEmpty())
+        return;
+
+    // The colours are made to be written on, as the selection's is: where the
+    // text is light the bar is no darker than this, where it is dark no
+    // lighter, its hue as it is
+    const bool light = opt.palette.color(QPalette::Active,
+            selected ? QPalette::HighlightedText : QPalette::Text).lightness() > 127;
+    constexpr int Width = 4;
+    QRect bar(opt.rect.left(), opt.rect.top(), Width, opt.rect.height());
+    const int each = bar.height() / int(bars.size());
+    for (int i = 0; i < bars.size(); ++i) {
+        const QColor &colour = bars[i];
+        const int top = bar.top() + i * each;
+        const int bottom = i + 1 < bars.size() ? top + each : bar.top() + bar.height();
+        const int value = light ? std::max(colour.value(), 200) : std::min(colour.value(), 130);
+        painter->fillRect(QRect(bar.left(), top, Width, bottom - top),
+                          QColor::fromHsv(colour.hsvHue(), colour.hsvSaturation(), value));
     }
 }
 
@@ -6470,11 +6522,13 @@ void DocumentItem::slotInEdit(const Gui::ViewProviderDocumentObject& v)
         getTree()->editingItems.erase(&v);
 
     if(editingItem) {
+        editingItem->inEdit = true;
         editingItem->setBackground(0,color);
         docitem->showItem(editingItem, false, true);
         getTree()->scrollToItem(editingItem);
     } else{
         FOREACH_ITEM(item,v)
+            item->inEdit = true;
             item->setBackground(0,color);
         END_FOREACH_ITEM
     }
@@ -6554,11 +6608,14 @@ void DocumentItem::slotResetEdit(const Gui::ViewProviderDocumentObject& v)
     FOREACH_ITEM_ALL(item)
         if(editingItem) {
             if(item == editingItem) {
+                item->inEdit = false;
                 item->setHighlight(true, item->highlightMode);
                 break;
             }
-        }else if(item->object() == &v)
+        }else if(item->object() == &v) {
+            item->inEdit = false;
             item->setHighlight(true, item->highlightMode);
+        }
     END_FOREACH_ITEM
     if (found != tree->editingItems.end())
         tree->editingItems.erase(found);

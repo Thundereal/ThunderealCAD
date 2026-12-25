@@ -4229,7 +4229,273 @@ std::string makeSettledStore(const char* name)
            "INSERT INTO branch VALUES(1,'main',0,0,1,0,0,1.0,0);");
     return path;
 }
+
+/// What a history in a file holds that a collection would free, and whether
+/// it says that something waits for one: read off a copy, the file stays
+void expectNothingLeftIn(const std::string& db, const char* where)
+{
+    const std::string copy = Base::FileInfo::getTempFileName("txnlog-left") + ".db";
+    ASSERT_TRUE(Base::FileInfo(db).copyTo(copy.c_str())) << where << ": " << db;
+    Base::FileInfo(copy).setPermissions(Base::FileInfo::ReadWrite);
+    EXPECT_EQ(rawInt(copy, "SELECT COUNT(*) FROM meta WHERE key='uncollected'"), 0) << where;
+    const int before = rawInt(copy, "SELECT COUNT(*) FROM entity");
+    EXPECT_GT(before, 0) << where;
+    App::TransactionStore::openSQLite(copy)->collect();
+    EXPECT_EQ(rawInt(copy, "SELECT COUNT(*) FROM entity"), before) << where;
+    Base::FileInfo(copy).deleteFile();
+}
+
+/// The history the archive at `path` carries, as whoever opens it gets it
+void expectNothingLeftInFile(const std::string& path, const char* where)
+{
+    App::Document* opened = App::GetApplication().openDocument(path.c_str(), false);
+    ASSERT_TRUE(opened) << where;
+    auto history =
+        Base::freecad_dynamic_cast<App::PropertyHistory>(opened->getPropertyByName("History"));
+    ASSERT_TRUE(history) << where;
+    expectNothingLeftIn(history->databasePath(), where);
+    App::GetApplication().closeDocument(opened->getName());
+}
 }  // namespace
+
+// Register 1103. A save takes its copy of the store before its own version
+// collects what dropped ones left. No file carries any of it, nor the word
+// that some waits, which had whoever opened the file read it whole for
+// nothing: an archive, a copy, a folder made whole and one brought up to
+// date, and a second save with nothing changed.
+TEST_F(TransactionLogTest, whatVersionsLeftDoesNotTravelInAFile)
+{
+    App::DocumentParams::setTransactionLog(2);   // embedded
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    doc()->commitTransaction();
+    KeepVersions keep(2);
+    int value = 0;
+    auto leaveSome = [&]() {
+        for (int i = 0; i < 6; ++i)
+            editAndVersion(doc(), obj, ++value);
+        ASSERT_TRUE(log().store().uncollected());
+    };
+    const std::string file = tmp() + "txnlog-left.FCStd";
+    const std::string copy = tmp() + "txnlog-left-copy.FCStd";
+    const std::string again = tmp() + "txnlog-left-again.FCStd";
+    const std::string folder = tmp() + "txnlog-left.d";
+    for (const auto& path : {file, copy, again, folder})
+        removeAtEnd(path);
+
+    leaveSome();
+    // with no value of the cache tier for the copy to leave out: it is swept
+    // all the same
+    EXPECT_EQ(rawInt(log().path(), "SELECT COUNT(*) FROM entity WHERE tier='cache'"), 0);
+    ASSERT_TRUE(doc()->saveAs(file.c_str()));
+    ASSERT_TRUE(Base::FileInfo(file).copyTo(again.c_str()));
+    expectNothingLeftInFile(again, "an archive");
+    leaveSome();
+    ASSERT_TRUE(doc()->saveCopy(copy.c_str()));
+    expectNothingLeftInFile(copy, "a copy");
+
+    std::filesystem::create_directories(std::filesystem::u8path(folder));
+    leaveSome();
+    ASSERT_TRUE(doc()->saveAs(folder.c_str()));
+    expectNothingLeftIn(folder + "/History.db", "a folder, made whole");
+    leaveSome();
+    ASSERT_TRUE(doc()->save());
+    expectNothingLeftIn(folder + "/History.db", "a folder, brought up to date");
+    for (int i = 0; i < 4; ++i)
+        doc()->snapshotToLog();
+    ASSERT_TRUE(doc()->save());
+    expectNothingLeftIn(folder + "/History.db", "a folder, nothing changed");
+}
+
+namespace
+{
+/// From here on a collection of the store at `path` fails, as on a full disk:
+/// SQLite undoes the whole transaction by itself, not the innermost step of
+/// it. What a version's writing deletes is let through (its deltas' refs)
+void refuseCollections(const std::string& path)
+{
+    rawSql(path, "CREATE TRIGGER refuse BEFORE DELETE ON ref WHEN OLD.role<>'base'"
+                 " BEGIN SELECT RAISE(ROLLBACK, 'refused by the test'); END;");
+}
+
+void allowCollections(const std::string& path)
+{
+    rawSql(path, "DROP TRIGGER refuse;");
+}
+
+/// The last save of the log: its version is there, and its row says which
+void expectSaveKeptItsVersion(App::TransactionLog& log)
+{
+    std::string said;
+    for (const auto& row : log.store().transactions()) {
+        if (row.kind == "save")
+            said = row.script;
+    }
+    EXPECT_EQ(said.find("\"error\""), std::string::npos) << said;
+    const auto versions = log.store().versions();
+    ASSERT_FALSE(versions.empty());
+    EXPECT_NE(said.find("\"version\":" + std::to_string(versions.back().num) + ","),
+              std::string::npos)
+        << said << ", the last version " << versions.back().num;
+}
+}  // namespace
+
+// Register 1103. A collection that fails -- a full disk, a broken page -- is
+// not tried again behind every write: each try reads the store whole and says
+// an error. It is tried again when some more versions' leavings wait, and
+// goes through once it can.
+TEST_F(TransactionLogTest, aCollectionThatFailsIsNotTriedAtEveryEdit)
+{
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    doc()->commitTransaction();
+    KeepVersions keep(5);
+    log().flush();
+    const std::string path = log().path();
+    refuseCollections(path);
+    App::TransactionStore::collections(true);
+    // past the count at which one gives way to nobody, so that it is the
+    // failing alone that is counted
+    int value = 0;
+    for (; value < 72; ++value)
+        editAndVersion(doc(), obj, value);
+    log().flush();
+    ASSERT_EQ(log().store().versions().size(), 5u);
+    ASSERT_TRUE(log().store().uncollected());
+    ASSERT_EQ(App::TransactionStore::collections(), 0);
+    App::TransactionStore::graphWalks(true);
+    for (int i = 0; i < 16; ++i, ++value) {
+        editAndVersion(doc(), obj, value);
+        log().flush();
+    }
+    const auto walks = App::TransactionStore::graphWalks();
+    EXPECT_LE(walks, 3) << "in 16 edits";
+    EXPECT_GE(walks, 1) << "never tried again";
+    EXPECT_EQ(App::TransactionStore::collections(), 0);
+    EXPECT_EQ(log().store().versions().size(), 5u);
+
+    allowCollections(path);
+    for (int i = 0; i < 16; ++i, ++value)
+        editAndVersion(doc(), obj, value);
+    log().flush();
+    EXPECT_GE(App::TransactionStore::collections(), 1);
+}
+
+// Register 1103. Tidying up never costs what was to be written: a save that
+// cannot collect what versions left keeps its own version. In the version's
+// transaction the failing took it along, and the row said an error.
+TEST_F(TransactionLogTest, aSaveThatCannotCollectKeepsItsVersion)
+{
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    doc()->commitTransaction();
+    {
+        KeepVersions keep(2);
+        for (int i = 0; i < 6; ++i)
+            editAndVersion(doc(), obj, i);
+        log().flush();
+    }
+    ASSERT_TRUE(log().store().uncollected());
+    // none for the save itself to evict: what others left is all there is
+    KeepVersions keep(50);
+    const size_t before = log().store().versions().size();
+    refuseCollections(log().path());
+    const std::string path = tmp() + "txnlog-save-cannot-collect.FCStd";
+    removeAtEnd(path);
+    ASSERT_TRUE(doc()->saveAs(path.c_str()));
+    log().flush();
+    expectSaveKeptItsVersion(log());
+    EXPECT_EQ(log().store().versions().size(), before + 1);
+    EXPECT_TRUE(log().store().uncollected());
+
+    // What is left waits for the next that can
+    allowCollections(log().path());
+    editAndVersion(doc(), obj, 10);
+    ASSERT_TRUE(doc()->save());
+    log().flush();
+    expectSaveKeptItsVersion(log());
+    EXPECT_FALSE(log().store().uncollected());
+}
+
+// ... and so does one that has versions of its own to evict, as it did from
+// before 1103 on.
+TEST_F(TransactionLogTest, aSaveThatEvictsAndCannotCollectKeepsItsVersion)
+{
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    doc()->commitTransaction();
+    {
+        KeepVersions keep(50);
+        for (int i = 0; i < 6; ++i)
+            editAndVersion(doc(), obj, i);
+        log().flush();
+    }
+    ASSERT_FALSE(log().store().uncollected());
+    KeepVersions keep(2);
+    refuseCollections(log().path());
+    const std::string path = tmp() + "txnlog-save-cannot-evict.FCStd";
+    removeAtEnd(path);
+    ASSERT_TRUE(doc()->saveAs(path.c_str()));
+    log().flush();
+    expectSaveKeptItsVersion(log());
+    EXPECT_EQ(log().store().versions().size(), 2u);
+    EXPECT_TRUE(log().store().uncollected());
+    allowCollections(log().path());
+}
+
+// ... and the file it wrote is whole: it opens with what was saved, with the
+// history, and as the version the log has of it.
+TEST_F(TransactionLogTest, aSaveThatCannotCollectWritesItsFileWhole)
+{
+    App::DocumentParams::setTransactionLog(2);   // embedded
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    doc()->commitTransaction();
+    KeepVersions keep(2);
+    for (int i = 0; i < 6; ++i)
+        editAndVersion(doc(), obj, i);
+    ASSERT_TRUE(log().store().uncollected());
+    // From after the file's copy of the history is made on: the copy would
+    // have the refusal in it too, which no full disk does
+    bool refused = false;
+    auto connection = doc()->signalSaveDocument.connect([&](Base::Writer&) {
+        if (refused)
+            return;
+        log().flush();
+        refuseCollections(log().path());
+        refused = true;
+    });
+    const std::string path = tmp() + "txnlog-save-file-whole.FCStd";
+    const std::string copy = tmp() + "txnlog-save-file-whole-copy.FCStd";
+    removeAtEnd(path);
+    removeAtEnd(copy);
+    ASSERT_TRUE(doc()->saveAs(path.c_str()));
+    connection.disconnect();
+    ASSERT_TRUE(refused);
+    log().flush();
+    EXPECT_TRUE(log().store().uncollected()) << "not refused";
+    allowCollections(log().path());
+    expectSaveKeptItsVersion(log());
+    const int64_t saved = log().store().versions().back().num;
+
+    ASSERT_TRUE(Base::FileInfo(path).copyTo(copy.c_str()));
+    App::Document* opened = App::GetApplication().openDocument(copy.c_str(), false);
+    ASSERT_TRUE(opened);
+    auto theirs = static_cast<App::FeatureTest*>(opened->getObject("Obj"));
+    ASSERT_TRUE(theirs);
+    EXPECT_EQ(theirs->Integer.getValue(), 5);
+    auto olog = opened->getTransactionLog();
+    ASSERT_TRUE(olog);
+    long edits = 0;
+    for (const auto& row : olog->store().transactions())
+        edits += row.name == "edit" ? 1 : 0;
+    // from the oldest version that travels on
+    EXPECT_GE(edits, 1);
+    const auto versions = olog->store().versions();
+    ASSERT_FALSE(versions.empty());
+    EXPECT_EQ(versions.back().num, saved);
+    App::GetApplication().closeDocument(opened->getName());
+}
 
 TEST_F(TransactionLogTest, aStoreOfTheSettledLayoutIsMigrated)
 {

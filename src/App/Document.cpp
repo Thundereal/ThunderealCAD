@@ -552,6 +552,293 @@ bool namesAnotherFile(const Property& prop)
     return false;
 }
 
+/** What a document read of other files, by its states (register 1088).
+ *
+ * An undo, a redo puts a file's values back to a state it was in, and the
+ * touched state with them as the rows recorded it (sec 27.63): a reader
+ * clean then is clean again. That is right for what it reads in its own
+ * file, which the same step puts back. An object it reads in ANOTHER file is
+ * not put back: the part changed, the assembly updated, and then an older
+ * step of the assembly undone -- the readers come back as they were made of
+ * the part as it was, clean, and the link sees nothing, since it has seen the
+ * part as it is now (it remembers one revision, the last). They were entered
+ * at the next recompute and passed over, old and "Up-to-date".
+ *
+ * So for each state of a document that reads other files (its state token,
+ * sec 30.10) this keeps the revision of every object of another file that
+ * something of the document read when the state was made, and which of the
+ * readers waited then. Where a step puts the document back into a state, an
+ * object it sets is clean only if the rows say so AND what it reads of other
+ * files is at the same revisions now AND its reader did not wait then. It
+ * "reads" what it names there and equally what it reads through any number
+ * of others in its own file: an offset of a link, a joint on two of them are
+ * put back as made of the part as it was, and name nothing of it. Anything
+ * else -- an object moved since, a state with nothing kept (made by a version
+ * restored, by a step read back from the log, before the file was opened), a
+ * file read that was closed, reverted or replaced since -- and the reader
+ * waits, once more than needed at worst. Between "moved" and "not known"
+ * nothing is told apart: both wait, as touched.
+ *
+ * In memory only, nothing in the link and nothing in a row. It is bounded by
+ * the steps: a state no undo or redo step leads to is forgotten, and all of
+ * a document's with the document. The revisions are one record for all the
+ * states in which the files read stood still.
+ * Taken from what each object reads as the document knows it already (the
+ * out-lists), at a commit: no property is looked at. That a reader waited is
+ * its touched and enforce bits, which the mark of 1078 sets the moment a
+ * file read moves. A worker's walk along the log (Document::_moveAlongLog)
+ * keeps nothing and asks nothing: its document reads no open file.
+ */
+/// An object of another file -- its file, the file's epoch (another once it
+/// was closed or read again), its id -- and its revision
+using SeenRead = std::map<std::tuple<const Document*, long, long>, int>;
+
+struct SeenState
+{
+    /// Never null. One record for all the states in which the objects read
+    /// stood at the same revisions: it changes when a file read moves, not
+    /// with the document's own steps.
+    std::shared_ptr<const SeenRead> read;
+    std::set<long> waiting;   ///< the readers of those that waited
+};
+
+struct SeenStore
+{
+    std::map<int64_t, std::shared_ptr<const SeenState>> states;
+    std::shared_ptr<const SeenRead> last;
+    std::size_t lookAt {16};   ///< that many states, and the steps are looked through
+};
+
+std::map<const Document*, SeenStore>& seenStores()
+{
+    static std::map<const Document*, SeenStore> stores;
+    return stores;
+}
+
+std::map<const Document*, long>& seenEpochs()
+{
+    static std::map<const Document*, long> epochs;
+    return epochs;
+}
+
+long seenEpochOf(const Document* doc)
+{
+    static long counter = 0;
+    long& epoch = seenEpochs()[doc];
+    if (!epoch)
+        epoch = ++counter;
+    return epoch;
+}
+
+/// `doc` is closed, emptied or read again: what was kept for it goes, and
+/// what other documents kept of it reads as not known from here on
+void seenForget(const Document* doc)
+{
+    seenEpochs().erase(doc);
+    seenStores().erase(doc);
+}
+
+/// Calls `each(reader, object)` for every object of another file that an
+/// object of `doc` reads. Nothing is looked at while it is the only
+/// document open. (Not asked of PropertyXLink::hasXLink(): a document never
+/// saved reads other files and has no link registered there.)
+template<typename Each>
+void seenEach(const Document& doc, Each each)
+{
+    if (GetApplication().getDocuments().size() < 2)
+        return;
+    for (auto obj : doc.getObjects()) {
+        for (auto out : obj->getOutList()) {
+            if (out && out->getDocument() && out->getDocument() != &doc)
+                each(obj, out);
+        }
+    }
+}
+
+/// What `doc` reads of other files now, at the cost of a look along each
+/// object's list of what it reads; empty for a document that reads none
+std::shared_ptr<SeenState> seenNow(const Document& doc)
+{
+    auto state = std::make_shared<SeenState>();
+    auto read = std::make_shared<SeenRead>();
+    const Document* file = nullptr;
+    long epoch = 0;
+    const DocumentObject* last = nullptr;
+    seenEach(doc, [&](const DocumentObject* reader, const DocumentObject* object) {
+        if (object->getDocument() != file) {
+            file = object->getDocument();
+            epoch = seenEpochOf(file);
+        }
+        read->emplace(std::make_tuple(file, epoch, object->getID()), object->getRevision());
+        if (reader != last) {
+            last = reader;
+            if (reader->isTouched() || reader->testStatus(ObjectStatus::Enforce))
+                state->waiting.insert(reader->getID());
+        }
+    });
+    state->read = std::move(read);
+    return state;
+}
+
+long seenRecordsMade = 0;
+
+/// The state `token` of `doc` is made, or found to be the one it was in: what
+/// it reads of other files now is kept for it. `steps` are the undo and the
+/// redo steps: a state none of them leads to, and that is not this one, is
+/// forgotten -- a step undone and another made in its place leaves one.
+void seenRemember(const Document& doc, int64_t token,
+                  std::initializer_list<const std::list<Transaction*>*> steps)
+{
+    auto now = seenNow(doc);
+    auto found = seenStores().find(&doc);
+    if (now->read->empty() && found == seenStores().end())
+        return;   // reads no other file, and never did
+    auto& store = found == seenStores().end() ? seenStores()[&doc] : found->second;
+    if (store.last && *store.last == *now->read)
+        now->read = store.last;
+    else {
+        store.last = now->read;
+        ++seenRecordsMade;
+    }
+    store.states[token] = now;
+    // Forgotten at most 16 states behind, at one look through the steps for
+    // every 16 states made
+    if (store.states.size() <= store.lookAt)
+        return;
+    std::set<int64_t> led {token};
+    for (auto list : steps) {
+        for (auto step : *list) {
+            led.insert(step->StateBefore);
+            led.insert(step->StateAfter);
+        }
+    }
+    for (auto it = store.states.begin(); it != store.states.end();) {
+        if (led.count(it->first))
+            ++it;
+        else
+            it = store.states.erase(it);
+    }
+    store.lookAt = store.states.size() + 16;
+}
+
+/// What was kept for the state `token` of `doc`, null for nothing
+std::shared_ptr<const SeenState> seenAt(const Document& doc, int64_t token)
+{
+    auto found = seenStores().find(&doc);
+    if (found == seenStores().end())
+        return nullptr;
+    auto it = found->second.states.find(token);
+    return it == found->second.states.end() ? nullptr : it->second;
+}
+
+/// What of a document reads another file otherwise than in a state
+struct SeenMoved
+{
+    /// The objects of other files that are not at that state's revision, or
+    /// that nothing is known of
+    std::set<const DocumentObject*> read;
+    std::set<long> waited;   ///< the readers that waited in that state
+    /// The readers of `read`, those of `waited`, and everything of the
+    /// document that reads one of them, straight or through others
+    std::set<long> stale;
+};
+
+/// Empty where `doc` reads every object of other files as in the state
+/// `then`, the common case, and for a document that reads none
+SeenMoved seenMoved(const Document& doc, const SeenState* then)
+{
+    SeenMoved moved;
+    std::vector<const DocumentObject*> todo;
+    std::set<const DocumentObject*> same;
+    const Document* file = nullptr;
+    long epoch = 0;
+    seenEach(doc, [&](const DocumentObject* reader, const DocumentObject* object) {
+        bool stale = moved.read.count(object) != 0;
+        if (!stale && !same.count(object)) {
+            if (object->getDocument() != file) {
+                file = object->getDocument();
+                epoch = seenEpochOf(file);
+            }
+            bool known = false;
+            if (then) {
+                auto it = then->read->find(std::make_tuple(file, epoch, object->getID()));
+                known = it != then->read->end() && it->second == object->getRevision();
+            }
+            if (known)
+                same.insert(object);
+            else {
+                moved.read.insert(object);
+                stale = true;
+            }
+        }
+        if (then && then->waiting.count(reader->getID())) {
+            moved.waited.insert(reader->getID());
+            stale = true;
+        }
+        if (stale && moved.stale.insert(reader->getID()).second)
+            todo.push_back(reader);
+    });
+    while (!todo.empty()) {
+        auto obj = todo.back();
+        todo.pop_back();
+        for (auto reader : obj->getInList()) {
+            if (reader && reader->getDocument() == &doc
+                    && moved.stale.insert(reader->getID()).second)
+                todo.push_back(reader);
+        }
+    }
+    return moved;
+}
+
+/// Whether the link `prop` of `obj`, one of `moved.stale`, is one it reads
+/// another file by otherwise than in that state: there itself, or through
+/// another of the stale that it names in its own document
+bool seenReads(const SeenMoved& moved, const DocumentObject& obj, const Property& prop)
+{
+    auto link = dynamic_cast<const PropertyLinkBase*>(&prop);
+    if (!link)
+        return false;
+    const bool waited = moved.waited.count(obj.getID()) != 0;
+    std::vector<DocumentObject*> targets;
+    link->getLinks(targets, true);
+    for (auto target : targets) {
+        if (!target || target == &obj)
+            continue;
+        if (target->getDocument() != obj.getDocument()) {
+            if (waited || moved.read.count(target))
+                return true;
+        }
+        else if (moved.stale.count(target->getID()))
+            return true;
+    }
+    return false;
+}
+
+}   // namespace
+
+namespace App
+{
+/// For testing (App._seenAcrossFiles()): over all documents, the states that
+/// something is kept for, the records they share, the objects of other files
+/// in those records, and the records made since the program started
+void seenAcrossFilesCounts(long& states, long& records, long& objects, long& made)
+{
+    states = records = objects = 0;
+    std::set<const SeenRead*> distinct;
+    for (const auto& store : seenStores()) {
+        states += static_cast<long>(store.second.states.size());
+        for (const auto& kv : store.second.states) {
+            if (distinct.insert(kv.second->read.get()).second)
+                objects += static_cast<long>(kv.second->read->size());
+        }
+    }
+    records = static_cast<long>(distinct.size());
+    made = seenRecordsMade;
+}
+}   // namespace App
+
+namespace
+{
 /// Returns whether `prop`, set clean, still reads touched: a link into
 /// another file whose target has moved since the link's owner last ran.
 bool setPropertyTouched(Property& prop, bool touched)
@@ -655,6 +942,15 @@ struct TouchedFold
      * (StepTouched): sec 24.17's purge stands there.
      */
     bool keepLaterTargets {false};
+    /// What the document read of other files in the state the step goes to
+    /// (register 1088, above), null where nothing is kept of it: an object
+    /// set here that reads another file, itself or through others of its
+    /// document, is clean only if what it reads there is as it was then.
+    /// Left null by the walk along the log: in a worker the document links no
+    /// open file and nothing is asked; in this process a version restored or
+    /// a copy brought forward goes to a state nothing is kept of, and its
+    /// readers of other files wait once.
+    std::shared_ptr<const SeenState> seenThen;
     long tick {0};                     ///< the crossed rows' order, counted
     std::map<long, long> writtenAt;    ///< each object, when last written forward
 
@@ -761,6 +1057,9 @@ struct TouchedFold
     /// top.
     void apply(Document& doc, const std::map<long, TouchedState>& saved) const
     {
+        // What reads another file otherwise than in the state gone to
+        // (register 1088); nothing to ask where nothing is set
+        const SeenMoved seen = saved.empty() ? SeenMoved() : seenMoved(doc, seenThen.get());
         for (const auto& kv : saved) {
             auto obj = doc.getObjectByID(kv.first);
             if (!obj)
@@ -768,7 +1067,10 @@ struct TouchedFold
             auto it = objects.find(kv.first);
             const Flags* f = it == objects.end() ? nullptr : &it->second;
             int bits = f && f->bits >= 0 ? f->bits : kv.second.bits;
-            bool moved = false;   // a link into another file still reads touched
+            // Whether it reads another file otherwise than in the state gone
+            // to (register 1088): then it waits, whatever the rows say
+            const bool stale = seen.stale.count(kv.first) != 0;
+            bool moved = stale;   // or a link into another file still reads touched
             std::vector<Property*> props;
             obj->getPropertyList(props);
             for (auto prop : props) {
@@ -790,6 +1092,8 @@ struct TouchedFold
                 }
                 if (!touched && keepLaterTargets && changedSince(*prop, f ? f->recorded : 0))
                     continue;   // left reading touched: its owner would run there
+                if (!touched && stale && seenReads(seen, *obj, *prop))
+                    touched = true;   // the link it reads that by
                 if (setPropertyTouched(*prop, touched))
                     moved = true;
             }
@@ -2317,6 +2621,10 @@ bool Document::_takeStep(bool undo, int id)
     d->activeUndoTransaction->StateBefore = step->StateAfter;
     d->activeUndoTransaction->StateAfter = step->StateBefore;
     d->stateToken = step->StateBefore ? step->StateBefore : ++d->stateCounter;
+    // What its readers of other files were made of there (register 1088);
+    // nothing kept of a state just numbered
+    if (step->StateBefore)
+        touched.fold.seenThen = seenAt(*this, d->stateToken);
 
     Base::FlagToggler<bool> flag(d->undoing);
     if (step->Cold) {
@@ -3572,6 +3880,14 @@ void Document::_commitTransaction(bool notify)
         if (!sameState)
             d->stateToken = ++d->stateCounter;
         d->activeUndoTransaction->StateAfter = d->stateToken;
+        // What the readers of other files read in it (register 1088). Also
+        // where the state is the one it was: every write put back what was
+        // there, so the values are that state's and the readers that ran for
+        // them have seen the other files as they are. Not for a step of a
+        // kind of its own (a version restored, a merge): its values are put
+        // there from elsewhere, made of the other files as nobody knows.
+        if (d->transactionLog && d->activeUndoTransaction->LogKind.empty())
+            seenRemember(*this, d->stateToken, {&mUndoTransactions, &mRedoTransactions});
         // A step with nothing in it is no step: nothing to take back, and
         // listed it would only go from the list later, as the hot window
         // passes it (it has no row to go cold with). Unless it lists a step
@@ -3849,6 +4165,7 @@ bool Document::isTransactionEmpty() const
 
 void Document::clearDocument()
 {
+    seenForget(this);   // its objects go, and what was kept by their ids (register 1088)
     // The steps go with the objects they name (register 1074): left, the next
     // undo took one of the destroyed objects out of the document. Before the
     // objects, which a step going looks at. An open step is not committed:
@@ -4496,6 +4813,7 @@ Document::~Document()
     // of, and crashed. Nothing reads the log of a document that is going;
     // the transaction itself is destroyed as it always was.
     d->closing = true;
+    seenForget(this);   // register 1088
     if (!d->openMarker.empty())
         FileOpeners::remove(d->openMarker);
     try {
@@ -9417,6 +9735,9 @@ void Document::restore(Base::XMLReader &reader,
 
     GetApplication().signalStartRestoreDocument(*this);
     setStatus(Document::Restoring, true);
+    // Read again (a revert, a file replaced on disk): what was kept of it
+    // and for it is of objects that go (register 1088)
+    seenForget(this);
 
     d->restoreTiming.clear();
     FC_TIME_INIT(tRestore);
@@ -20211,6 +20532,9 @@ bool Document::afterRestore(bool checkPartial) {
         return false;
     }
     setStatus(Document::Restoring, false);
+    // The state the file is opened in, for its readers of other files
+    // (register 1088): the first undo goes back to it
+    seenRemember(*this, d->stateToken, {&mUndoTransactions, &mRedoTransactions});
     // The map follows the folders the links resolved through (Q3), in
     // memory: nothing is written at open.
     App::LibraryPaths::settle(*this, false);

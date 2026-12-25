@@ -6,9 +6,8 @@ the hole to |A|B. Seen from the top, what is checked:
 
   - a callout selected outlines its faces in the selection colour: the box's
     rim, far from the callout, turns green;
-  - a face picked lights what applies to it: the top face its flatness, the
-    bottom face datum A and the position citing it; a face with nothing on
-    it lights nothing; a face preselected lights as a pick does;
+  - a face picked or preselected lights no callout, whatever is on it or cites
+    it (register 1156; until then it lit them all);
   - the query panel lists what applies to the face picked, keeps the list
     when a callout in it is clicked, and the click selects that callout;
   - each entry shows whole -- the position named at length, as a user may
@@ -93,18 +92,6 @@ def colours(view, name, left=1.0, pale=False):
     return green, blue
 
 
-def yellow(view, name):
-    """Pixels of a capture in the colour of what the pointer is over, (225, 225, 20)"""
-    img = capture(view, name)
-    n = 0
-    for y in range(0, img.height(), 2):
-        for x in range(0, img.width(), 2):
-            c = QtGui.QColor(img.pixel(x, y))
-            if c.red() > 170 and c.green() > 170 and c.blue() < 110:
-                n += 1
-    return n
-
-
 def run():
     try:
         App.ParamGet("User parameter:BaseApp/Preferences/View").SetBool("ShowNaviCube", False)
@@ -166,57 +153,29 @@ def run():
         n = changed(none, capture(view, "cleared.png"), 1.0)
         check("and the outline goes with the selection", n < 5, n)
 
-        # A face picked lights what applies
+        # A face lights itself and no callout: the top one has the flatness, the
+        # bottom one datum A, which the position cites. The callouts are blue;
+        # what they lose is where the model's own edges cross them, as a face
+        # picked brings the whole body on top, drawn without a depth test: 14 of
+        # 1538 samples on Windows, 78 of 2350 on macOS (mostly datum B's line
+        # under the box's left edge). A callout lit takes its share of the blue,
+        # a sixth or more
         _, blue0 = colours(view, "plain.png")
-        Gui.Selection.addSelection(doc.Name, body.Name, pick(V(5, 5, 10)))
-        pump(20)
-        g, blue = colours(view, "top-picked.png")
-        check("the top face picked lights its flatness", g > 100 and blue < blue0,
-              "green %d, blue %d of %d" % (g, blue, blue0))
-        Gui.Selection.clearSelection()
-        Gui.Selection.addSelection(doc.Name, body.Name, pick(V(5, 0, 5)))
-        pump(20)
-        g, blue = colours(view, "front-picked.png")
-        # Its own highlight is the model's (green, seen edge on): the
-        # callouts stay as they were -- none dimmed or turned green. What
-        # they lose is where the model's own edges cross them: a face picked
-        # brings the whole body on top (the render cache's order 1), which
-        # sorts after every order-0 draw, the callouts' annotation layer
-        # (priority 1) among them, and is drawn without a depth test -- the
-        # body's black edges over the callout lines along and across them.
-        # How much is a platform's line width: 14 of 1538 samples on Windows
-        # (12 to the edges, 2 to the highlight), 78 of 2350 on macOS (mini,
-        # mostly datum B's line under the box's left edge). So a margin of
-        # the picture's own blue, not a count of pixels. A face that does
-        # light a callout takes half its blue or more (the bottom face's
-        # below)
-        check("a face with nothing on it lights nothing", blue >= blue0 * 0.95,
-              "blue %d of %d" % (blue, blue0))
-        Gui.Selection.clearSelection()
-        pump(10)
-        Gui.Selection.setPreselection(body, pick(V(5, 5, 10)))
-        pump(20)
-        # in the colour of what the pointer is over, not the selection's
-        # (register 1112)
-        g, blue = colours(view, "top-preselected.png")
-        lit = yellow(view, "top-preselected-again.png")
-        check("a face preselected lights what applies, in the colour of under the pointer",
-              lit > 100 and g < 5 and blue < blue0, "yellow %d, green %d, blue %d of %d"
-              % (lit, g, blue, blue0))
-        Gui.Selection.clearPreselection()
-        pump(20)
-        g, _ = colours(view, "unpreselected.png")
-        lit = yellow(view, "unpreselected-again.png")
-        check("and stops when it is not", g < 5 and lit < 5, (g, lit))
-        Gui.Selection.addSelection(doc.Name, body.Name, pick(V(5, 5, 0)))
-        pump(20)
-        g, blue = colours(view, "bottom-picked.png")
-        # The flatness and datum B stay blue
-        check("the bottom face lights datum A and the position citing it",
-              g > 300 and blue0 / 5 < blue < blue0 / 2,
-              "green %d, blue %d of %d" % (g, blue, blue0))
-        Gui.Selection.clearSelection()
-        pump(10)
+        for name, point in (("top", V(5, 5, 10)), ("bottom", V(5, 5, 0)), ("front", V(5, 0, 5))):
+            Gui.Selection.addSelection(doc.Name, body.Name, pick(point))
+            pump(20)
+            _, blue = colours(view, name + "-picked.png")
+            check("the %s face picked lights no callout" % name, blue >= blue0 * 0.95,
+                  "blue %d of %d" % (blue, blue0))
+            Gui.Selection.clearSelection()
+            pump(10)
+            Gui.Selection.setPreselection(body, pick(point))
+            pump(20)
+            _, blue = colours(view, name + "-preselected.png")
+            check("the %s face preselected lights no callout" % name, blue >= blue0 * 0.95,
+                  "blue %d of %d" % (blue, blue0))
+            Gui.Selection.clearPreselection()
+            pump(10)
 
         # The query panel; the position named at length
         pos.Label = "Position of the through hole to the datums A and B"

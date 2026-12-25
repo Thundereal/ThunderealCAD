@@ -17,6 +17,9 @@ to the datum. In the Classic and in the Dark theme, for each kind's panel:
   - a short text has its full words in the tooltip, on the label and on the
     field: the deviations, the decimals' lowest setting, Apply to all,
     Automatic, the tolerance's material condition and modifiers;
+  - what it is on stands under "Reference", and a tooltip says what it says
+    in a line of at most 80 letters (the user on stage 33: the one of Pick
+    was too long; register 1136);
   - a text that grows -- a longer word in a translation, a long name of
     what the annotation is on, a long entry of a combo box -- does not widen
     the panel where the widget can cut it: the least width stays.
@@ -127,6 +130,7 @@ def double_click_object(obj):
 
 
 MOST = 240
+TIP = 80
 PARTS = ("PMITaskGeometricTolerance", "PMITaskCallout")
 
 
@@ -239,6 +243,17 @@ def run():
                 too = [t for w in parts() for t in wide(w)]
                 check("%s: no text that cannot be cut asks for more than that" % where,
                       not too, too)
+                on = child(QtWidgets.QLabel, "reference0")
+                line = [w.text() for part in parts() for w in part.findChildren(QtWidgets.QLabel)
+                        if w.isVisible() and w.text() in ("On", "Reference")]
+                check("%s: what it is on stands under Reference" % where,
+                      on is not None and line == ["Reference"], line)
+                long_ = [(w.objectName(), t) for part in parts()
+                         for w in part.findChildren(QtWidgets.QWidget)
+                         if w.isVisible() and not w.objectName().startswith("reference")
+                         for t in w.toolTip().split("\n") if len(t) > TIP]
+                check("%s: a tooltip says it in a line of at most %d letters" % (where, TIP),
+                      not long_, long_)
                 if obj is width:
                     upper, lower = child(QtWidgets.QWidget, "upper"), child(
                         QtWidgets.QWidget, "lower")

@@ -551,6 +551,9 @@ ColorPickerPopup::ColorPickerPopup(int width, bool withColorDialog,
     : QFrame(parent, Qt::Popup)
 {
     setFrameStyle(QFrame::StyledPanel);
+    // The ground the themes' sheet gives a popup: a window of its own, it gets
+    // none from its parent, and stood on the system's, light under white text
+    setProperty("class", QStringLiteral("popup"));
     setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Minimum);
 
     setFocusPolicy(Qt::StrongFocus);
@@ -1037,8 +1040,10 @@ void ColorPickerItem::paintEvent(QPaintEvent *)
     p.drawRect(3, 3, w - 7, h - 7);
     p.fillRect(QRect(4, 4, w - 8, h - 8), QBrush(c));
 
-    if (hasFocus())
-    p.drawRect(0, 0, w - 1, h - 1);
+    if (hasFocus()) {
+        p.setPen(QPen(palette().windowText(), 0, Qt::SolidLine));
+        p.drawRect(0, 0, w - 1, h - 1);
+    }
 }
 
 /*!
@@ -1143,8 +1148,9 @@ void ColorPickerButton::paintEvent(QPaintEvent *e)
 {
     QFrame::paintEvent(e);
 
+    // On the popup's ground: a fill with the palette's button colour, which the
+    // themes' sheet does not set, was light under the sheet's white text
     QPainter p(this);
-    p.fillRect(contentsRect(), palette().button());
 
     QRect r = rect();
 
@@ -1157,8 +1163,8 @@ void ColorPickerButton::paintEvent(QPaintEvent *e)
     p.drawRect(r.center().x() + offset    , r.center().y() + offset, 1, 1);
     p.drawRect(r.center().x() + offset + 4, r.center().y() + offset, 1, 1);
     if (hasFocus()) {
-    p.setPen( QPen( Qt::black, 0, Qt::SolidLine ) );
-    p.drawRect(0, 0, width() - 1, height() - 1);
+        p.setPen(QPen(palette().windowText(), 0, Qt::SolidLine));
+        p.drawRect(0, 0, width() - 1, height() - 1);
     }
 
     p.end();

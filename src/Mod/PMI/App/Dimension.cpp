@@ -45,6 +45,7 @@
 #include <Base/Unit.h>
 #include <Mod/Part/App/PartFeature.h>
 
+#include "Api.h"
 #include "Dimension.h"
 #include "Drawing.h"
 #include "ExactValue.h"
@@ -836,6 +837,71 @@ bool Dimension::along(gp_Vec& dir, gp_Pnt& p1, gp_Pnt& p2, TopoDS_Shape& s1,
 {
     Wedge w;
     return !angular(w) && linear(dir, p1, p2, s1, s2);
+}
+
+bool Dimension::putOn(App::DocumentObject* part, const std::vector<std::string>& subs, long type,
+                      std::string& why)
+{
+    const auto choices = Api::dimensionsOn(part, subs, why);
+    if (choices.empty()) {
+        return false;
+    }
+    const long wanted = type < 0 ? Type.getValue() : type;
+    auto it = std::find_if(choices.begin(), choices.end(), [&](const Api::DimensionChoice& c) {
+        return c.type == wanted;
+    });
+    if (it == choices.end()) {
+        if (type >= 0) {
+            why = "these have no such dimension";
+            return false;
+        }
+        it = choices.begin();
+    }
+    const Kept was = keptProperties();
+    gp_Dir before;
+    const bool known = way(before);
+    adoptLegacyFeatures();
+
+    const bool angular = isAngular();
+    if (Type.getValue() != it->type) {
+        Type.setValue(it->type);
+    }
+    if (isAngular() != angular) {
+        Upper.setValue(0.0);
+        Lower.setValue(0.0);
+        if (!Fit.getStrValue().empty()) {
+            Fit.setValue("");
+        }
+    }
+    // Of a size what is taken stays, a hole's axis where a position is on
+    // that, if these have one
+    std::vector<long> kinds {it->kind};
+    if (!it->between && !SecondSide.active()) {
+        kinds.insert(kinds.begin(), Side.Kind.getValue());
+    }
+    std::vector<std::string> first = subs;
+    std::vector<std::string> second;
+    if (it->between) {
+        first = {subs[0]};
+        second = {subs[1]};
+    }
+    for (long kind : kinds) {
+        put(Side, part, first, kind);
+        put(SecondSide, it->between ? part : nullptr, second, it->secondKind);
+        recomputeFeature();
+        const bool found = Side.Condition.getValue() == Ok
+            && (!it->between || SecondSide.Condition.getValue() == Ok);
+        if (found && getState() != Invalid) {
+            if (placedAnew(known ? &before : nullptr)) {
+                recomputeFeature();
+            }
+            return true;
+        }
+        why = !found ? (Side.Condition.getValue() != Ok ? Side : SecondSide).Message.getStrValue()
+                     : ConditionMessage.getStrValue();
+    }
+    putBack(was);
+    return false;
 }
 
 bool Dimension::suits(std::string& why) const

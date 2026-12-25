@@ -29,6 +29,7 @@
 #include <App/DocumentObjectPy.h>
 #include <App/WorkerRecompute.h>
 #include <algorithm>
+#include <cstring>
 #include <set>
 #include <string>
 #include <typeinfo>
@@ -138,6 +139,15 @@ public:
                            "lookFrom(view, Placement) -> how many annotations followed: the PMI "
                            "view's camera set, z toward the viewer; from a slant none does, and "
                            "all stay as they stand");
+        add_varargs_method("dimensionsOn", &Module::dimensionsOn,
+                           "dimensionsOn(part, ['FaceN', ...]) -> (['Diameter', ...], why): what a "
+                           "dimension on these can be, first what the command makes of them; "
+                           "none, and why, where they have no dimension");
+        add_varargs_method("putOn", &Module::putOn,
+                           "putOn(dimension, part, ['FaceN', ...], type='') -> (True, '') when the "
+                           "dimension is on these now, more or fewer than before, as what it was "
+                           "where they have that, or as the type named; (False, why) with nothing "
+                           "changed where they do not suit it");
         add_varargs_method("stepExchange", &Module::stepExchange,
                            "stepExchange() -> (True, '') when the GD&T of STEP files is read "
                            "and written, else (False, why not)");
@@ -434,6 +444,57 @@ private:
         std::string why;
         const bool done =
             annotation->reattach(std::size_t(side), toObject(pypart), subs, {kind}, why);
+        return Py::TupleN(Py::Boolean(done), Py::String(done ? std::string() : why));
+    }
+
+    static std::vector<std::string> names(PyObject* pysubs)
+    {
+        std::vector<std::string> subs;
+        for (const auto& item : Py::Sequence(pysubs)) {
+            subs.push_back(Py::String(Py::Object(item)).as_std_string("utf-8"));
+        }
+        return subs;
+    }
+
+    Py::Object dimensionsOn(const Py::Tuple& args)
+    {
+        PyObject* pypart;
+        PyObject* pysubs;
+        if (!PyArg_ParseTuple(args.ptr(), "OO", &pypart, &pysubs)) {
+            throw Py::Exception();
+        }
+        std::string why;
+        Py::List types;
+        for (auto& choice : Api::dimensionsOn(toObject(pypart), names(pysubs), why)) {
+            types.append(Py::String(Dimension::TypeEnums[choice.type]));
+        }
+        return Py::TupleN(types, Py::String(types.size() ? std::string() : why));
+    }
+
+    Py::Object putOn(const Py::Tuple& args)
+    {
+        PyObject* pydim;
+        PyObject* pypart;
+        PyObject* pysubs;
+        const char* name = "";
+        if (!PyArg_ParseTuple(args.ptr(), "OOO|s", &pydim, &pypart, &pysubs, &name)) {
+            throw Py::Exception();
+        }
+        auto dim = freecad_cast<Dimension*>(toObject(pydim));
+        if (!dim) {
+            throw Py::TypeError("a PMI dimension is wanted");
+        }
+        long type = -1;
+        for (long i = 0; *name && Dimension::TypeEnums[i]; ++i) {
+            if (std::strcmp(name, Dimension::TypeEnums[i]) == 0) {
+                type = i;
+            }
+        }
+        if (*name && type < 0) {
+            throw Py::ValueError(std::string("no dimension type ") + name);
+        }
+        std::string why;
+        const bool done = dim->putOn(toObject(pypart), names(pysubs), type, why);
         return Py::TupleN(Py::Boolean(done), Py::String(done ? std::string() : why));
     }
 

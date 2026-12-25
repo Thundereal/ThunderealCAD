@@ -308,6 +308,8 @@ void FeatureExtrude::updateProperties()
     TaperAngle.setReadOnly(!side1.taper);
     TaperAngle2.setReadOnly(!side2.taper);
     TaperAngleRev.setReadOnly(!side2.taper);
+    TaperInnerAngle.setReadOnly(AutoTaperInnerAngle.getValue());
+    TaperInnerAngleRev.setReadOnly(AutoTaperInnerAngle.getValue());
     Reversed.setReadOnly(symmetric);
     UpToFace.setReadOnly(!side1.upTo);
     UpToShape.setReadOnly(!side1.upTo);
@@ -960,6 +962,8 @@ void FeatureExtrude::onDocumentRestored()
         if (UpToFace2.getValue() && !UpToShape2.getSize())
             syncUpToShape(UpToFace2, UpToShape2);
     }
+    // Files up to 1141 have the outer taper angles marked read only
+    updateProperties();
     ProfileBased::onDocumentRestored();
 }
 
@@ -1032,16 +1036,22 @@ void FeatureExtrude::onChanged(const App::Property *prop)
             || prop == &TaperAngleRev
             || prop == &AutoTaperInnerAngle)
     {
-        if (AutoTaperInnerAngle.getValue()) {
-            TaperAngleRev.setStatus(App::Property::ReadOnly, true);
-            TaperAngle.setStatus(App::Property::ReadOnly, true);
+        // The inner ones follow; the outer ones are the user's, open by the
+        // side they are of (updateProperties())
+        const bool follow = AutoTaperInnerAngle.getValue();
+        TaperInnerAngle.setReadOnly(follow);
+        TaperInnerAngleRev.setReadOnly(follow);
+        if (follow) {
             TaperInnerAngle.setValue(-TaperAngle.getValue());
             TaperInnerAngleRev.setValue(-TaperAngleRev.getValue());
         }
-        else {
-            TaperAngleRev.setStatus(App::Property::ReadOnly, false);
-            TaperAngle.setStatus(App::Property::ReadOnly, false);
-        }
+    }
+
+    // What the method leaves open, as it is chosen: a worker's recompute runs
+    // no execute() here
+    if (isAttachedToDocument() && !isRestoring()
+            && (prop == &Type || prop == &Type2 || prop == &SideType)) {
+        updateProperties();
     }
 
     if (prop == &TaperAngleRev || prop == &TaperAngle2) {

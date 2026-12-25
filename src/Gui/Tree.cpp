@@ -2117,8 +2117,8 @@ void TreeWidget::onStartEditing()
 
 void TreeWidget::onFinishEditing()
 {
-    // The edit of the item the menu was opened on: another document may be
-    // in edit too (the action is offered for an item that is in edit)
+    // The edit of the item the menu was opened on, and no other: another
+    // document may be in edit too (register 1123)
     Gui::Document *doc = nullptr;
     ViewProviderDocumentObject *vp = nullptr;
     if (this->contextItem && this->contextItem->type() == ObjectType) {
@@ -2126,11 +2126,8 @@ void TreeWidget::onFinishEditing()
         doc = Application::Instance->editDocument(
             [vp](Gui::Document *editDoc) { return editDoc->isEditViewProvider(vp); });
     }
-    if (doc)
+    if (doc) {
         doc->resetEditOf(vp);
-    else if ((doc = Application::Instance->editDocument()))
-        doc->resetEdit();
-    if(doc)  {
         doc->getDocument()->recompute();
         doc->commitCommand();
     }
@@ -2511,6 +2508,8 @@ bool TreeWidget::_setupObjectMenu(DocumentObjectItem *item, QMenu &menu)
     if (vp->isEditing()) {
         res = true;
         menu.addAction(this->finishEditingAction);
+        this->finishEditingAction->setEnabled(Application::Instance->editDocument(
+            [vp](Gui::Document *doc) { return doc->isEditViewProvider(vp); }) != nullptr);
     }
     if (vp->getCachedChildren().size()) {
         if (res)

@@ -1631,6 +1631,21 @@ std::vector<ViewProviderDocumentObject*> openEdits(Gui::Document* gdoc)
     return vps;
 }
 
+/// Whether the edit of \a vp, open in \a gdoc, stands on \a obj: it is in the
+/// same document, what is in edit reads it, or it reads that. An edit in one
+/// document is none of another one's business otherwise (register 1123)
+bool editHolds(Gui::Document* gdoc, const ViewProviderDocumentObject* vp,
+               const App::DocumentObject* selected)
+{
+    auto edited = vp->getObject();
+    auto obj = const_cast<App::DocumentObject*>(selected);
+    if (!edited || !obj)
+        return false;
+    if (obj->getDocument() == gdoc->getDocument() || obj->getDocument() == edited->getDocument())
+        return true;
+    return edited->isInOutListRecursive(obj) || obj->isInOutListRecursive(edited);
+}
+
 /// Whether a task panel is open for the edit of \a vp, in any view: one
 /// of the dialogs shown works on it, or -- one dialog at a time, nobody's
 /// -- the one shown is (the edit that opened it is the only one there is)
@@ -1678,11 +1693,19 @@ void StdCmdDelete::activated(int iMsg)
         // Every edit open is asked, whatever view it runs in. Asked through
         // the active window alone (getInEdit()), an edit begun on a TechDraw
         // page was not seen from a 3D window, and Delete deleted the selected
-        // object under the open task panel (register 405).
+        // object under the open task panel (register 405). Of these the ones
+        // that stand on something selected: an edit in one document refused
+        // every Delete in every other (register 1123). One of them refuses the
+        // whole Delete, the rest of the selection with it.
         std::vector<std::pair<Gui::Document*, ViewProviderDocumentObject*>> edits;
         bool intercepted = false;
+        const auto selected = Selection().getSelectionEx("*");
         for (auto editDoc : Application::Instance->editDocuments()) {
             for (auto vp : openEdits(editDoc)) {
+                if (std::none_of(selected.begin(), selected.end(), [&](const auto &sel) {
+                        return editHolds(editDoc, vp, sel.getObject());
+                    }))
+                    continue;
                 edits.emplace_back(editDoc, vp);
                 if (!vp->acceptDeletionsInEdit())
                     intercepted = true;
@@ -1692,6 +1715,7 @@ void StdCmdDelete::activated(int iMsg)
             // What is refused is said, naming the edit: a Delete that did
             // nothing and said nothing read as a broken key (register 405)
             const ViewProviderDocumentObject *refusedBy = nullptr;
+            Gui::Document *refusedIn = nullptr;
             bool refused = false;
             for (auto &sel : Selection().getSelectionEx("*")) {
                 bool handed = false;
@@ -1721,8 +1745,10 @@ void StdCmdDelete::activated(int iMsg)
                     if (edit.second->acceptDeletionsInEdit())
                         continue;
                     // the edit of the selection's own document, if it has one
-                    if (!refusedBy || edit.first->getDocument() == sel.getObject()->getDocument())
+                    if (!refusedBy || edit.first->getDocument() == sel.getObject()->getDocument()) {
                         refusedBy = edit.second;
+                        refusedIn = edit.first;
+                    }
                     if (edit.first->getDocument() == sel.getObject()->getDocument())
                         break;
                 }
@@ -1730,7 +1756,11 @@ void StdCmdDelete::activated(int iMsg)
             if (refused && refusedBy && refusedBy->getObject()) {
                 // a button named only where there is one: some edits open
                 // no task panel (a TechDraw view's)
-                const QString label = QString::fromUtf8(refusedBy->getObject()->Label.getValue());
+                QString label = QString::fromUtf8(refusedBy->getObject()->Label.getValue());
+                // and its document, where that is not the one in front
+                if (refusedIn != Application::Instance->activeDocument())
+                    label = qApp->translate("Std_Delete", "%1 in document %2").arg(label,
+                        QString::fromUtf8(refusedIn->getDocument()->Label.getValue()));
                 QString said = panelOpenFor(refusedBy)
                     ? qApp->translate("Std_Delete",
                         "Delete is not available while editing %1. "

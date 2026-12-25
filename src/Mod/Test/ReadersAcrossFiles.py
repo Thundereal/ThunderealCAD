@@ -310,6 +310,68 @@ class TestReadersAcrossFiles(ReadersAcrossFilesBase):
             main.redo()
             self.assertEqual(main.UndoCount, count)
 
+    def scenes(self):
+        """The reading file with a step of its own whose recompute made the
+        readers at the box's height of 30; then the box put back to 10 by an
+        undo in its own file"""
+        lib, main, far = self.files()
+        self.change(lib, far, "shape", 30)
+        main.openTransaction("Own")
+        main.Own.Height = 20
+        main.commitTransaction()
+        main.recompute()
+        self.assertEqual({k: v for k, v in self.read(main).items() if v != 30.0}, {})
+        return lib, main, far
+
+    def testAnUndoOfTheReadingFileKeepsTheWait(self):
+        """The file read has moved; the reading file then takes its own step
+        back: what it puts back was made of the box as it was, and is made
+        again"""
+        lib, main, far = self.scenes()
+        lib.undo()
+        self.assertEqual(top(far.Shape), 10.0, "the undo did not put the box back")
+        main.undo()
+        with self.subTest(claim="the readers still wait"):
+            waiting = touched(main)
+            self.assertEqual([n for n in ("Binder", "Counter", "Link") if n not in waiting], [])
+        main.recompute()
+        with self.subTest(claim="and are made of the box as it stands"):
+            self.assertEqual({k: v for k, v in self.read(main).items() if v != 10.0}, {})
+            self.assertEqual(touched(main), [])
+
+    def testAnUndoAndARedoOfTheReadingFileKeepTheWait(self):
+        """... and takes it back and does it again: the redo puts the readers
+        back as they were made of the box at 30, and they are made again"""
+        lib, main, far = self.scenes()
+        lib.undo()
+        main.undo()
+        main.redo()
+        with self.subTest(claim="the readers still wait"):
+            waiting = touched(main)
+            self.assertEqual([n for n in ("Binder", "Counter", "Link") if n not in waiting], [])
+        main.recompute()
+        with self.subTest(claim="and are made of the box as it stands"):
+            self.assertEqual({k: v for k, v in self.read(main).items() if v != 10.0}, {})
+            self.assertEqual(touched(main), [])
+        with self.subTest(claim="an undo after it is not refused"):
+            main.undo()
+            self.assertEqual(main.UndoRefusal, "")
+
+    def testAnUndoAndARedoWithTheFileReadWhereItWas(self):
+        """The file read has NOT moved: an undo and a redo of the reading
+        file leave what the rows record, and nothing runs for it"""
+        lib, main, far = self.scenes()
+        runs = main.Counter.Runs
+        main.undo()
+        main.redo()
+        with self.subTest(claim="nothing waits after the redo"):
+            self.assertEqual(touched(main), [])
+        main.recompute()
+        with self.subTest(claim="no reader ran"):
+            self.assertEqual(main.Counter.Runs, runs)
+        with self.subTest(claim="and they show the box as it stands"):
+            self.assertEqual({k: v for k, v in self.read(main).items() if v != 30.0}, {})
+
     def testAFileClosedWhoseBinderCopies(self):
         """A binder that copies what it binds lets go of the copies as its
         file is closed: a write made while the file's objects are destroyed,

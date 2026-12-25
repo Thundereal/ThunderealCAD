@@ -475,6 +475,10 @@ public:
     /// other roles stay.
     virtual void reencodeEntity(const std::string& hash, const std::string& enc,
                                 const std::string& base, const std::string& data) = 0;
+    /// An entity said again under the hash it has (register 1069 step two):
+    /// stored whole as `enc` and `data`, `size` bytes long now. Its refs stay.
+    virtual void resayEntity(const std::string& hash, const std::string& enc,
+                             const std::string& data, int64_t size) = 0;
     /// The entities whose delta is based on `hash`.
     virtual std::vector<std::string> basedOn(const std::string& hash) = 0;
     /// Add an edge to an entity already stored, after its others; one

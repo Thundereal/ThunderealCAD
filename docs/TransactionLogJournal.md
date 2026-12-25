@@ -27390,10 +27390,10 @@ Step one, the document:
   lost by the same full place. Plain links, sub links, their lists and an
   expression are in the tests; a link array, a binder and a sheet hold the same
   one element (39.12). A pin or a live branch of the document's own file names
-  no file and is left; that, and a library link, are so by the code and in no
-  test yet.
-- It is no step. The log is told that what it holds of the owners is stale
-  (`forgetValue`), so the next snapshot takes the links as they are.
+  no file and is left; that, and a library link, have a test each since step
+  two.
+- It is no step, and since step two no change of a value either: what the log
+  holds of a link keeps its hash and is said from the new folder (below).
 - A Save As that fails with nothing written puts every way back
   (`linksAsBefore`) with the file name and the label (register 933).
 - `saveCopy()` writes the copy's links from where the copy is (`CopyPaths`, read
@@ -27401,17 +27401,11 @@ Step one, the document:
   save writes the ways it had. A set exported says its own as before
   (`ExportSetPaths`), and so does what the log captures.
 
-What step one leaves, measured on it:
-
-- The history that goes into the file of the Save As itself says the links by
-  their old ways; the save after it says the new ones too. 39.12's rule, the
-  history says a link's file as the document of the same save does, does not
-  hold for that one file. `LinkBeforeFirstSaveCases` says so in an INFO line.
-- Rows older than the Save As say ways from the old folder and are read from
-  the new one. A look at an older step shows a link at a wrong file or none;
-  back at the head, a link whose last change is such a row is lost, and saved
-  then, lost in the file. Links no step in between changed are untouched. Undo
-  and redo in the session hold: they keep the links, not the text.
+What step one left, measured on it, was the history: the copy that went into
+the file of the Save As said the links by their old ways, and rows older than
+the Save As were read from the new folder, so a look at an older step showed a
+link at a wrong file or none, and back at the head a link whose last change was
+such a row was lost.
 
 A copy and the document's own history, a defect of step one mended
 2026-12-25. The store takes a value some time after it was given: the snapshot of
@@ -27421,9 +27415,11 @@ done, as if said from the document's folder, and the document's own history
 said links from the copy's folder from its next save on. `saveCopy()` has the
 log brought up to date before the copy is written and again before it is done,
 and what is put in between is said as the document says it first
-(`linksOfCopy`, which asks `CopyPaths`; the way by `linkPathMoved()`, the
-links' own rule): it is the value the history has already, under the hash it
-has. Test: `SaveAsKeepsLinksCases.testACopyLeavesTheDocumentsHistoryItsWays`.
+(`linksOfCopy`; the way by `linkPathMoved()`, the links' own rule): it is the
+value the history has already, under the hash it has. The log is told which
+file the copy is written to (`copyWrittenTo`), and its worker reads that and
+nothing of another thread. Test:
+`SaveAsKeepsLinksCases.testACopyLeavesTheDocumentsHistoryItsWays`.
 
 The same folder by another spelling, a defect of step one mended 2026-12-25.
 The way from the new folder is made from the text of the two folders
@@ -27450,17 +27446,94 @@ another spelling than its document's. Tests:
 or a skip that says so) and
 `LinkWaysTest.savedBesideByAnotherSpellingOfTheFolderAWayStays` for the modes.
 
-Step two, ruled 2026-12-25 and not built yet: the stored link values are said
-again from the new folder under the hashes they are known by, in the copy that
-goes into the new file first and in the live store once the save is in. A value
-means the file it names, not the text of the way.
+Step two, the history (ruled 2026-12-25). A stored link value means the file it
+names, not the text of the way: it is said again from the new folder under the
+hash it has, with no mark per value and no change of a row. Copies and forks
+that share the hash stay the same value.
+
+- One folder at a time. Every link in a store is said from one folder: the
+  document's, or, while a Save As to another folder is under way, the one the
+  document was in (`_linksFile`; the store says so too, meta `links_file`, which
+  no copy carries). `saveAs()` tells the log before the document's file changes
+  (`linksSaidFrom`; into the same folder there is nothing to tell, and nothing
+  of this is done). While it is set, what goes into the store is said from
+  that folder (`linksForStore`) and what is read from it is said from the
+  document's (`linksFromStore`), so nothing in the store is ever of two folders.
+- The copy first. The copy that goes into the new file is said from the folder
+  of that file when it is made (`finishEmbed`, `sayLinksAgain`): the bytes are
+  read from the open document's store, which is not changed by it. A copy of
+  the document written elsewhere with its history (`saveCopy`) is said from
+  where the copy is in the same way, and the open document's store stays.
+- The open document's store once the save is in (`linksMoved`, from `save()`
+  when the file is in its place): all its values in one transaction of the
+  store with the mark taken out, so it is said from the old folder with the
+  mark or from the new one without. A Save As that fails with the document
+  back where it was takes the mark out and changes nothing (`linksStay`).
+- When a value is stored. The store takes a value some time after it was
+  given (the paragraph on a copy above), and what a value's links are said
+  from is asked when it is put, so the two moments have to be of one folder.
+  For a Save As they are: the log is brought up to date before the mark is
+  set and before it is taken out.
+- The worker reads nothing of the document. Where the document is, it is
+  told while it is idle (`noteIdentity`, `docFile`): the main thread may be
+  naming the file just when a value is put.
+- No room where the store is. A save goes on without its history, so the mark
+  that cannot be written does not refuse the Save As (`linksSaidFrom`: the
+  session knows it). For a recovery the store must not name the new file
+  without the mark: the name is written with the mark in one transaction or
+  not at all (`identityNoted`), and when the values are said again the name
+  goes in with them (`linksMoved`). What could not be said then is said by
+  the next save that is in.
+- A program ended in between leaves, on disk, the file it was, untouched, and
+  the new file whole or not at all: each says its links, and its history's,
+  from its own folder. The store left behind for a recovery says by its mark
+  which folder its links are from, and the recovery says them from the folder
+  of the file the recovered document is (`recover`).
+- The one rule. A way is said again by `linkPathMoved()`, which is the rule the
+  links themselves follow at the Save As (`DocInfo::wayFromElsewhere`): through
+  the full place and back, in the link's own mode. A link that names no file
+  (a pin or a live branch of the document's own file), a full path, and a link
+  that is to say the full path always are left.
+- What is read by position. A skeleton holds no property body and so no link;
+  it is not looked at. A delta is read by where things are in its base: before
+  the links of a value are said again, every value kept as a delta on it is
+  made whole (`basedOn`), as 39.10 does. A value said again is as long as its
+  text is: the entity's size is stored with it (`resayEntity`). A part of a
+  composite is placed by an offset in the skeleton, not in the part.
+- The hit on a hash. Said again, a value's text is no more what its hash was
+  made of, and a new value may have just that text and mean another file: a
+  link to a file of the same name at the old way from the new folder. Where
+  the store has a value under the hash of a new one with links, the files the
+  two name are compared (`hashNotTaken`, by `linkFilesOf` after both are said
+  as a save says them); if they differ the new value is stored under another
+  hash, made of what was given and a word. Both ways are tests by name.
+- Merges. A fork from before the Save As, changed where the document was and
+  merged into the document saved elsewhere, and that document merged into a
+  fork that stayed: the rows of the other are run in a document of this file,
+  so their links are said from here as they are made; no link is counted as
+  changed by where the two files are, none is lost, none conflicts.
+- Left: a value recorded anew for a link that did not change -- the link set
+  again to the same object after the Save As -- has the hash of its new text,
+  not the one the value had before. It names the same file.
+
+A library link keeps its library beside the way, and the way goes by the same
+rule; a pin or a live branch of the document's own file names no file and is
+left, by `xmlLinksMoved` as by the links. A test each.
 
 Beside it, register 1072 (39.15): a document opened while a file an expression
 reads was away, then saved, lost the expression's link to it, wherever it was
 saved. The test of a lost link here looks at the expression too since.
 
 Tests: `Document.SaveAsKeepsLinksCases` (both forms where the form matters),
-`LinkWaysTest` for the five path modes, which Python cannot set.
+`LinkWaysTest` for the five path modes, which Python cannot set;
+`Document.SaveAsHistoryCases` for step two: the history of the new file and the
+old file byte for byte, a step from before the Save As looked at then and after
+a reopening, the hit on a hash both ways, a value kept as a delta on one with a
+link, the two merges, a copy with its history and the document's history after
+it, a Save As that fails, a library link, a pin and a live branch of the own
+file, and a session ended as the save elsewhere starts, with the new file in
+its place, and after it, recovered each time with its links (39.16). `SaveFailsTest` (C++) has the Save As refused for want of room: it stays
+a refusal that names the file, with nothing changed.
 
 ### 39.14 A recompute inside a step, and instances a step through the log makes anew (register 1027, 2026-12-25)
 
@@ -27553,4 +27626,4 @@ folder of the worker's own and is not settled by this.
 Tests: `Document.RecoveredLinksCases`, both forms: a session ended with a step
 made, recovered, finds every file, reads through them, and a step from before
 finds them too; a version opened as a document, of an open file and of a
-closed one.
+closed one. A session ended in a save elsewhere is 39.13's.

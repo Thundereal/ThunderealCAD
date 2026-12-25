@@ -20,12 +20,25 @@ set(PMIGui_LIBS
 
 qt_add_resources(PMIGui_QRC_SRCS Resources/PMI.qrc)
 
+# What the workbench remembers of the user's way of working (974), generated
+# at build time: nothing of the class is committed
+set(PMIGuiParams_DEPS "${CMAKE_CURRENT_SOURCE_DIR}/PMIGuiParams.py"
+                      "${CMAKE_SOURCE_DIR}/src/Tools/params_utils.py")
+generate_from_cog(PMIGuiParams.cog.h PMIGuiParams.h ${PMIGuiParams_DEPS})
+generate_from_cog(PMIGuiParams.cog.cpp PMIGuiParams.inl ${PMIGuiParams_DEPS})
+set_source_files_properties(PMIGuiParams.cog.cpp PROPERTIES HEADER_FILE_ONLY TRUE)
+
 set(PMIGui_SRCS
     ${PMIGui_QRC_SRCS}
     AppPMIGui.cpp
     Command.cpp
     DlgSettingsPMI.cpp
     DlgSettingsPMI.h
+    PMIGuiParams.cpp
+    PMIGuiParams.cog.cpp
+    PMIGuiParams.cog.h
+    ${CMAKE_CURRENT_BINARY_DIR}/PMIGuiParams.h
+    ${CMAKE_CURRENT_BINARY_DIR}/PMIGuiParams.inl
     PreCompiled.cpp
     PreCompiled.h
     PropertyExactUnitItem.cpp

@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <set>
 
 #include <QMessageBox>
@@ -70,6 +71,8 @@
 #include <Mod/PMI/App/ElementReference.h>
 #include <Mod/PMI/App/Geometry.h>
 #include <Mod/PMI/App/View.h>
+
+#include <Mod/PMI/Gui/PMIGuiParams.h>
 
 #include "TaskQuery.h"
 #include "ViewProviderCallout.h"
@@ -291,11 +294,24 @@ void offerTools(Gui::Command* cmd)
                    PMIGui::PMIKEY);
 }
 
+/// \a var, a new annotation, at the size the user last gave one in its panel
+/// (PMIGuiParams::TextHeight)
+void sized(Gui::Command* cmd, const char* var)
+{
+    const double height = PMIGui::PMIGuiParams::getTextHeight();
+    if (height > 0.0) {
+        cmd->doCommand(Gui::Command::Doc, "%s.TextHeight = %.17g", var, height);
+    }
+}
+
 void addToSet(Gui::Command* cmd, const char* type, const char* name)
 {
     cmd->doCommand(Gui::Command::Doc, "_obj = _set.Document.addObject('PMI::%s', '%s')", type,
                    name);
     cmd->doCommand(Gui::Command::Doc, "_set.addObject(_obj)");
+    if (std::strcmp(type, "View") != 0) {
+        sized(cmd, "_obj");
+    }
 }
 
 /// What a new annotation, _obj, gets before its step ends: stacked, shown in
@@ -496,6 +512,7 @@ void CmdPMIDatumTarget::activated(int)
     else {
         doCommand(Doc, "_datum = _set.Document.addObject('PMI::Datum', 'Datum')");
         doCommand(Doc, "_set.addObject(_datum)");
+        sized(this, "_datum");
         doCommand(Doc, "_datum.Letter = PMI.nextDatumLetter(_set, %s)",
                   pyObject(picks[0].solid).c_str());
     }

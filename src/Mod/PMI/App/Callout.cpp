@@ -186,10 +186,13 @@ void Callout::onChanged(const App::Property* prop)
     // Placed anew by what was done -- Automatic chosen, put on another
     // element -- it takes the turn of its PMI view again
     if (!_placing && !isRestoring() && !replayed && !resolvingReferences() && getDocument()
-        && !getDocument()->testStatus(App::Document::Recomputing) && PlacedBy.getSize() == 4
+        && !getDocument()->testStatus(App::Document::Recomputing)
         && ((prop == &AutoPlace && AutoPlace.getValue())
             || (freecad_cast<App::PropertyLinkSubList*>(prop) && isEdit(prop)))) {
-        PlacedBy.setValues({0.0});
+        if (PlacedBy.getSize() == 4) {
+            PlacedBy.setValues({0.0});
+        }
+        placedAgain();
     }
     // Only under another callout, and never in a loop
     if (prop == &AttachedTo && AttachedTo.getValue() && !attachedParent() && !isRestoring()) {

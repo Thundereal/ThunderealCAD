@@ -237,6 +237,10 @@ public:
     static std::u32string number(double value, int decimals = -1);
 
 protected:
+    /// Placed anew by what a user did, no recompute: Automatic chosen, put on
+    /// another element
+    virtual void placedAgain()
+    {}
     bool way(gp_Dir& dir) const override;
     /// Whether way() is where a flat face looks, away from the part: the
     /// opposite is another way then, as it is not for a length or an axis

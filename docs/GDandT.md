@@ -2808,6 +2808,19 @@ is where it looks (`Callout::looks()`): a flatness taken from the top to the
 bottom stayed above the part, its leader through it. A length and an axis have no
 such side, so parallel is the same way for them, as before.
 
+### 10.42 A length on the nearer side of the part (register 1144, 2026-12-26)
+
+A dimension along a line is set down beside the part, above it or on its left.
+The length of an edge on the right went to the left as well, its lines across the
+whole part. It goes to the side its elements are nearer to now
+(`Dimension::beside()`), and those that meet there are stacked outward; as near to
+both, up as before. The value stands above its line on either side, so the line
+under the part or on its right is a text height further off.
+
+Nothing moves in a file from before. `Dimension::NearerSide` (hidden, saved) is set
+where a dimension is made, and where a user places it anew: Automatic chosen, put on
+another element. A file without it has it off.
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

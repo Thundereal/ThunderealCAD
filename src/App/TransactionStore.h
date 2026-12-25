@@ -822,6 +822,13 @@ public:
     /// after reading it. For tests (FreeCAD.transactionStoreCommits()): what
     /// a version's write costs in commits, whatever the box's disk.
     static int64_t sqlCommits(bool reset = false);
+    /// The times every SQLite store of the process has read the whole graph
+    /// of what is held, to walk it (sec 27.69): a collection after an
+    /// eviction, a tier's eviction or drop. `reset` sets the count to zero
+    /// after reading it. For tests (FreeCAD.transactionStoreGraphWalks()):
+    /// such a read grows with all the store holds, so how often one is made
+    /// is what an eviction costs, whatever the box's disk (register 1103).
+    static int64_t graphWalks(bool reset = false);
 
     /// Open or create the SQLite log at `path` (WAL, synchronous=NORMAL).
     /// `readOnly` reads a file as it is -- the embedded copy a guard reads

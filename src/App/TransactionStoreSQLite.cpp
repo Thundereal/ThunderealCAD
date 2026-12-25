@@ -279,6 +279,10 @@ int countCommit(void*)
     return 0;   // let it commit
 }
 
+/// What TransactionStore::graphWalks() answers: the reads of the whole graph
+/// of what is held, all stores of the process together.
+std::atomic<int64_t> GraphWalks {0};
+
 /** The SQLite log (docs/TransactionLogJournal.md sec 13). One database per
  * document history; every append is one SQL transaction, so atomicity
  * and crash recovery are the database's, not ours.
@@ -2276,6 +2280,7 @@ public:
 
     void loadGraph(HeldGraph& g)
     {
+        GraphWalks.fetch_add(1, std::memory_order_relaxed);
         auto s = prepare("SELECT entity, target, role FROM ref");
         while (stepRow(s)) {
             HeldKey from, to;
@@ -3982,6 +3987,11 @@ private:
 int64_t TransactionStore::sqlCommits(bool reset)
 {
     return reset ? SqlCommits.exchange(0) : SqlCommits.load();
+}
+
+int64_t TransactionStore::graphWalks(bool reset)
+{
+    return reset ? GraphWalks.exchange(0) : GraphWalks.load();
 }
 
 namespace

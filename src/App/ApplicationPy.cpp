@@ -85,6 +85,7 @@ static PyObject *sCloseReleasedVersions(PyObject *self, PyObject *args);
 static PyObject *sDumpSWIG(PyObject *self, PyObject *args);
 static PyObject *sMarkTransactionMeasure(PyObject *self, PyObject *args);
 static PyObject *sTransactionStoreCommits(PyObject *self, PyObject *args);
+static PyObject *sTransactionStoreGraphWalks(PyObject *self, PyObject *args);
 static PyObject *sTransactionLogTestSeam(PyObject *self, PyObject *args, PyObject *kwd);
 static PyObject *sTransactionLogFlushLiveLogs(PyObject *self, PyObject *args);
 static PyObject *sOpenFileVersion(PyObject *self, PyObject *args);
@@ -339,6 +340,12 @@ PyMethodDef Application::Methods[] = {
      "Every transaction the transaction logs' SQLite stores of this process have\n"
      "committed, explicit or a single statement's own; reset sets the count to zero\n"
      "after reading it. For tests: what a write costs in commits, whatever the disk."},
+    {"transactionStoreGraphWalks", (PyCFunction) sTransactionStoreGraphWalks, METH_VARARGS,
+     "transactionStoreGraphWalks(reset=False) -> int -- reads of all a log holds\n\n"
+     "The times the transaction logs' SQLite stores of this process have read the\n"
+     "whole graph of what they hold, to free what nothing holds any more; reset\n"
+     "sets the count to zero after reading it. For tests: such a read grows with\n"
+     "the log, so how often one is made is what an eviction costs, whatever the disk."},
     {"transactionLogTestSeam", (PyCFunction)(void (*)(void)) sTransactionLogTestSeam,
      METH_VARARGS | METH_KEYWORDS,
      "transactionLogTestSeam(failCaptures=None, failObject=None, failProperty=None,\n"
@@ -535,6 +542,15 @@ static PyObject* sTransactionStoreCommits(PyObject * /*self*/, PyObject *args)
         return nullptr;
     return Py::new_reference_to(
         Py::Long(static_cast<long long>(TransactionStore::sqlCommits(Base::asBoolean(reset)))));
+}
+
+static PyObject* sTransactionStoreGraphWalks(PyObject * /*self*/, PyObject *args)
+{
+    PyObject *reset = Py_False;
+    if (!PyArg_ParseTuple(args, "|O!", &PyBool_Type, &reset))
+        return nullptr;
+    return Py::new_reference_to(
+        Py::Long(static_cast<long long>(TransactionStore::graphWalks(Base::asBoolean(reset)))));
 }
 
 /// "Doc#Obj.Prop" of the live property whose getID() is `key`, in any open

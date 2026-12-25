@@ -98,6 +98,7 @@ from AssemblyTests.TestSpringEnds import (
 )
 from AssemblyTests.TestMultiplyJoint import TestMultiplyJoint
 from AssemblyTests.TestFreeze import TestFreeze
+from AssemblyTests.TestFramesStale import TestFramesStale
 from AssemblyTests.TestAssemblyExport import TestAssemblyExport
 from AssemblyTests.TestUnloadedChild import TestUnloadedChild
 from AssemblyTests.TestBrokenReference import TestBrokenReference
@@ -176,6 +177,7 @@ True if TestBushingEnd else False
 True if TestSpringEndOnAnUnloadedChild else False
 True if TestMultiplyJoint else False
 True if TestFreeze else False
+True if TestFramesStale else False
 True if TestAssemblyExport else False
 True if TestUnloadedChild else False
 True if TestBrokenReference else False

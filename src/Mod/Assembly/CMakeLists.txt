@@ -109,6 +109,7 @@ SET(AssemblyTests_SRCS
     AssemblyTests/TestImportAsm3.py
     AssemblyTests/TestMultiplyJoint.py
     AssemblyTests/TestFreeze.py
+    AssemblyTests/TestFramesStale.py
     AssemblyTests/TestAssemblyExport.py
     AssemblyTests/TestUnloadedChild.py
     AssemblyTests/TestBrokenReference.py

@@ -3050,8 +3050,15 @@ State& stateFor(Document& doc)
         [&s](const DocumentObject& obj, const Property& prop) {
             if (s.crashed.empty() || s.applying || s.doc.testStatus(Document::Recomputing)
                 || obj.isRecomputing()
-                || (WriteScope::causes() & (WriteCause::Animation | WriteCause::Recompute))
-                || !(s.doc.writeEffects(prop) & WriteEffect::Dirty)) {
+                || (WriteScope::causes() & (WriteCause::Animation | WriteCause::Recompute))) {
+                return;
+            }
+            // Not the document's own bookkeeping, which is in the file and
+            // in no step (no WriteEffect::Undo): a copy writes the id its
+            // original is known by onto the original, and that lifted the
+            // refusal of an object nobody had changed (register 1089)
+            const unsigned fx = s.doc.writeEffects(prop);
+            if (!(fx & WriteEffect::Dirty) || !(fx & WriteEffect::Undo)) {
                 return;
             }
             const std::set<DocumentObject*> reached = writeReaches(obj, prop);

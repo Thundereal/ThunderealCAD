@@ -6,6 +6,7 @@ from PMITests.TestModel import (  # noqa: F401
     TestAngleSide,
     TestApi,
     TestCheck,
+    TestDatumLetter,
     TestDatumTarget,
     TestEdges,
     TestFormedAngle,

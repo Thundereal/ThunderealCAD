@@ -235,6 +235,8 @@ void Gui::ActiveObjectList::setObject(App::DocumentObject* obj, const char* name
     // the tool bars an active group or solid offers (ToolContext)
     ToolContext::refreshLater();
     auto it = _ObjectMap.find(name);
+    // the one that is active already, made so again, asks for nothing new
+    const App::DocumentObject* before = it != _ObjectMap.end() ? it->second.activeObject : nullptr;
     if(it!=_ObjectMap.end()) {
         setHighlight(it->second,false);
         _ObjectMap.erase(it);
@@ -258,6 +260,8 @@ void Gui::ActiveObjectList::setObject(App::DocumentObject* obj, const char* name
         info.mode = mode;
     _ObjectMap[name] = info;
     setHighlight(info, true);
+    if (info.activeObject != before)
+        ToolContext::activated(name);
 
     auto vp = freecad_cast<ViewProviderDocumentObject*>(
             Application::Instance->getViewProvider(obj));

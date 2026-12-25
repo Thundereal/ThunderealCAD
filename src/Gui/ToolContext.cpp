@@ -40,6 +40,7 @@
 #include <App/DocumentObject.h>
 
 #include "ToolContext.h"
+#include "Action.h"
 #include "Application.h"
 #include "Command.h"
 #include "MDIView.h"
@@ -80,6 +81,9 @@ struct Registry
     std::set<std::string> offered;
     /// The objects in edit, by document and object name
     std::set<std::pair<std::string, std::string>> editing;
+    /// The contexts whose tool bars the user took away while something asked
+    /// for them: hidden until something new asks (ToolContext::asks())
+    std::set<std::string> dismissed;
     bool scheduled = false;
     std::shared_ptr<Manipulator> manipulator;
     std::vector<fastsignals::scoped_connection> connections;
@@ -166,23 +170,33 @@ ParameterGrp::handle pinGroup(const std::string& workbench)
         ->GetGroup(workbench.c_str());
 }
 
-/// Whether something asks for the context's tool bars: its key in the active
-/// view, an object of it in edit, or the user's pin
+/// Whether something asks for the context's tool bars: the user's pin, its
+/// key in the active view, or an object of it in edit in that view's document
+/// -- not in another one, open behind it (register 1118). What the user took
+/// away stays away, whatever goes on asking
 bool asked(const ToolContext::Spec& spec)
 {
     if (ToolContext::isPinned(spec.name)) {
         return true;
     }
-    if (!spec.activeKey.empty()) {
-        if (auto view = Application::Instance->activeView()) {
-            if (view->getActiveObject<App::DocumentObject*>(spec.activeKey.c_str())) {
-                return true;
-            }
-        }
+    if (registry().dismissed.count(spec.name)) {
+        return false;
     }
-    if (spec.applies) {
+    auto view = Application::Instance->activeView();
+    if (!view) {
+        return false;
+    }
+    if (!spec.activeKey.empty()
+        && view->getActiveObject<App::DocumentObject*>(spec.activeKey.c_str())) {
+        return true;
+    }
+    auto front = view->getAppDocument();
+    if (spec.applies && front) {
         for (const auto& [docName, objName] : registry().editing) {
             auto doc = App::GetApplication().getDocument(docName.c_str());
+            if (doc != front) {
+                continue;
+            }
             auto obj = doc ? doc->getObject(objName.c_str()) : nullptr;
             if (obj && spec.applies(obj)) {
                 return true;
@@ -213,6 +227,11 @@ void connect()
     reg.connections.push_back(app.signalInEdit.connect([](const ViewProviderDocumentObject& vp) {
         if (auto obj = vp.getObject(); obj && obj->isAttachedToDocument()) {
             registry().editing.emplace(obj->getDocument()->getName(), obj->getNameInDocument());
+            for (const auto& spec : registry().specs) {
+                if (spec.applies && spec.applies(obj)) {
+                    registry().dismissed.erase(spec.name);
+                }
+            }
         }
         ToolContext::refreshLater();
     }));
@@ -237,7 +256,8 @@ void connect()
 }
 
 /// A context's toggle: checked while its tool bars are offered, for whatever
-/// reason; a click pins them on, or takes the pin away (ToolContext::isPinned())
+/// reason; a click pins them on, or takes them away, whatever asks for them
+/// (ToolContext::isPinned(), ToolContext::dismiss())
 class ToggleCommand: public CheckableCommand
 {
 public:
@@ -272,7 +292,12 @@ protected:
     }
     void setOption(bool checked) override
     {
-        ToolContext::setPinned(context, checked);
+        if (checked) {
+            ToolContext::setPinned(context, true);
+        }
+        else {
+            ToolContext::dismiss(context);
+        }
     }
     bool isActive() override
     {
@@ -312,11 +337,33 @@ void ToolContext::setPinned(const std::string& name, bool pinned)
     }
     if (pinned) {
         pinGroup(wb)->SetBool(name.c_str(), true);
+        registry().dismissed.erase(name);
     }
     else {
         pinGroup(wb)->RemoveBool(name.c_str());
     }
     refresh();
+}
+
+void ToolContext::dismiss(const std::string& name)
+{
+    setPinned(name, false);
+    // Without the pin something else asks still: that is told no. With
+    // nothing asking there is nothing to tell, and what asks later is new
+    if (isOffered(name)) {
+        registry().dismissed.insert(name);
+        refresh();
+    }
+}
+
+void ToolContext::activated(const std::string& key)
+{
+    for (const auto& spec : registry().specs) {
+        if (!key.empty() && spec.activeKey == key) {
+            registry().dismissed.erase(spec.name);
+        }
+    }
+    refreshLater();
 }
 
 std::string ToolContext::commandName(const std::string& name)
@@ -410,6 +457,16 @@ void ToolContext::refresh()
         ToolBarManager::getInstance()->setState(names,
                                                 want ? ToolBarManager::State::ForceAvailable
                                                      : ToolBarManager::State::RestoreDefault);
+    }
+    // The toggles with it: the commands' own update comes on a timer of its
+    // own, and a click in between met a toggle that said the opposite
+    auto& manager = Application::Instance->commandManager();
+    for (const auto& spec : reg.specs) {
+        auto cmd = manager.getCommandByName(commandName(spec.name).c_str());
+        auto action = cmd ? cmd->getAction() : nullptr;
+        if (action && action->isChecked() != isOffered(spec.name)) {
+            action->setChecked(isOffered(spec.name), true);
+        }
     }
 }
 

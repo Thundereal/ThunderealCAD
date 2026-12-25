@@ -5661,6 +5661,11 @@ fc_add_gui_test(GuiEditEndedByAnotherView_tests_run
 fc_add_gui_test(GuiEditWithoutItsPanel_tests_run
                 edit-without-its-panel.py --timeout 200)
 
+# What an edit in one document keeps from being done in another: Delete and
+# undo there go, but for what the edit stands on (register 1123).
+fc_add_gui_test(GuiEditBlocksItsOwnDocument_tests_run
+                edit-blocks-its-own-document.py --timeout 200)
+
 # Delete while an edit is open, in whichever window it runs (register 405).
 fc_add_gui_test(GuiDeleteWhileEditing_tests_run
                 delete-while-editing.py --timeout 300)

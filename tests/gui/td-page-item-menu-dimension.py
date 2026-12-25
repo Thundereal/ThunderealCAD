@@ -16,8 +16,16 @@ click as a hand makes it:
     that has exactly them for references, taken back by one undo;
   - on an edge or a vertex that is not picked: it alone is, and the entry is
     there;
-  - on the paper of another view, or with no edge or vertex picked: that view is
-    selected and there is no such entry;
+  - on a face with no edge or vertex of its view picked (the user, 2026-12-25:
+    "right click a face should also include 'insert dimension'"): the face is
+    picked, as a click on it does, and Insert Dimension comes first; it makes the
+    face's area dimension. On a face that is picked already the same, on one that
+    a hatch fills, and on the cut of a section, whose area is the cut's; a click
+    on another face then places the dimension, and picks nothing;
+  - with whole views selected, a face of one of them: they stay selected, Lock
+    Position is for all of them, and Insert Dimension is of that face alone;
+  - on the paper between the lines of a wire, which has no face, there is no such
+    entry;
   - the view's own entries work from that menu on the view;
   - a finger held on a picked vertex opens the same menu.
 GT_RENDERER=1 draws the page with the 3D renderer, else Qt draws it.
@@ -293,6 +301,30 @@ def place_it(what, doc, menu, want, spot):
           [d.Name for d in dims(doc)])
 
 
+def area_of(what, doc, menu, spot, want):
+    """the entry taken and the dimension placed: the area it says; taken back"""
+    before = [d.Name for d in dims(doc)]
+    if not check("%s: the entry is taken" % what, take(menu, DIMENSION)):
+        return
+    gv = page_view("P1")
+    port, p = gv.viewport(), at(gv, *spot)
+    for d in (30, 15, 5, 0):
+        QtTest.QTest.mouseMove(port, p + QtCore.QPoint(d, d))
+        settle(0.1)
+    QtTest.QTest.mouseClick(port, Qt.LeftButton, Qt.NoModifier, p)
+    settle(1)
+    for _ in range(2):
+        QtTest.QTest.keyClick(port, Qt.Key_Escape)
+        settle(0.5)
+    new = [d for d in dims(doc) if d.Name not in before]
+    check("... it makes the area dimension of that face", len(new) == 1 and new[0].Type == "Area"
+          and abs(new[0].getRawValue() - want) < 1e-3,
+          [(d.Type, d.getRawValue(), references(d)) for d in new] + [want])
+    if new:
+        doc.undo()
+        settle(0.7)
+
+
 def boxes():
     """a question a command asks: said, and answered Yes"""
     w = QtWidgets.QApplication.activeModalWidget()
@@ -313,6 +345,26 @@ def body():
     p1 = new_page(doc, "P1")
     a = new_view(doc, p1, "ViewA", src, 80, 140)
     b = new_view(doc, p1, "ViewB", src, 180, 140)
+    # a section through a block with a hole, and a wire that has no face
+    holed = doc.addObject("Part::Feature", "Holed")
+    holed.Shape = Part.makeBox(60, 40, 20).cut(Part.makeCylinder(5, 20, V(30, 20, 0)))
+    base = new_view(doc, p1, "Base", holed, 80, 70)
+    cut = doc.addObject("TechDraw::DrawViewSection", "Cut")
+    p1.addView(cut)
+    cut.BaseView = base
+    cut.Source = base.Source
+    cut.Direction = cut.SectionNormal = (0, -1, 0)
+    cut.XDirection = (1, 0, 0)
+    cut.SectionOrigin = V(30, 20, 10)
+    cut.ScaleType = "Custom"
+    cut.Scale = 1.0
+    cut.X, cut.Y = 180, 70
+    bent = doc.addObject("Part::Feature", "Bent")
+    bent.Shape = Part.makePolygon([V(0, 0, 0), V(40, 0, 0), V(40, 30, 0)])
+    wire = new_view(doc, p1, "Wire", bent, 250, 140)
+    filled = new_view(doc, p1, "Filled", src, 250, 70)
+    hatch = doc.addObject("TechDraw::DrawHatch", "Hatch")
+    hatch.Source = (filled, ["Face0"])
     doc.recompute()
     p1.ViewObject.doubleClicked()
     settle(2.5)
@@ -367,15 +419,60 @@ def body():
 
     select((a, n1), (a, n2))
     menu = right_click("P1", b.X.Value + 4, b.Y.Value + 6)
-    check("the paper of another view: no such entry", DIMENSION not in entries(menu)
-          and menu is not None, entries(menu))
-    check("... and that view is selected", picks() == [B], picks())
-    close_menus()
+    first_entry("a face of another view", menu, [B + "Face0"])
+    check("... then the view's own entries", LOCK in entries(menu) and "Std_Delete" in entries(menu),
+          entries(menu))
+    if menu is not None:
+        menu.grab().save(os.path.join(OUT, "menu-face.png"))
+    place_it("a face of another view", doc, menu, [B + "Face0"], (180, 150))
     select()
     menu = right_click("P1", *paper)
-    check("nothing picked: no such entry", DIMENSION not in entries(menu) and menu is not None,
+    first_entry("a face, nothing picked", menu, [A + "Face0"])
+    area_of("a face, nothing picked", doc, menu, (80, 150), 60 * 40)
+    select((a, "Face0"))
+    menu = right_click("P1", *paper)
+    first_entry("a face that is picked", menu, [A + "Face0"])
+    done = take(menu, LOCK)
+    check("Lock Position from a face's menu locks the view", done and a.LockPosition
+          and not b.LockPosition, (done, a.LockPosition, b.LockPosition))
+    a.LockPosition = False
+    doc.recompute()
+
+    select(a, b)
+    menu = right_click("P1", *paper)
+    first_entry("a face of one of two selected views", menu, [A, B])
+    area_of("a face of one of two selected views", doc, menu, (80, 150), 60 * 40)
+    select(a, b)
+    done = take(right_click("P1", *paper), LOCK)
+    check("... Lock Position there is for both", done and a.LockPosition and b.LockPosition,
+          (done, a.LockPosition, b.LockPosition))
+    a.LockPosition = b.LockPosition = False
+    doc.recompute()
+
+    select()
+    menu = right_click("P1", filled.X.Value + 4, filled.Y.Value + 6)
+    first_entry("a face that a hatch fills", menu, ["Filled.Face0"])
+    area_of("a face that a hatch fills", doc, menu, (250, 80), 60 * 40)
+
+    select()
+    menu = right_click("P1", cut.X.Value + 20, cut.Y.Value + 6)
+    got = picks()
+    check("the cut of a section: Insert Dimension comes first", entries(menu)[:1] == [DIMENSION],
           entries(menu))
-    check("... and the view is selected", picks() == [A], picks())
+    check("... and a face of the section is picked", len(got) == 1
+          and got[0].startswith("Cut.Face") and got[0] != "Cut.Face-1", got)
+    # half of the block with a hole in it: 60 x 20 less the hole's 10. Placed by a
+    # click on the cut, and by one on the other half of it
+    area_of("the cut of a section", doc, menu, (cut.X.Value + 20, cut.Y.Value + 6), 25 * 20)
+    select()
+    menu = right_click("P1", cut.X.Value + 20, cut.Y.Value + 6)
+    area_of("the cut, placed on another face", doc, menu, (cut.X.Value - 20, cut.Y.Value + 4),
+            25 * 20)
+
+    select()
+    menu = right_click("P1", wire.X.Value + 4, wire.Y.Value + 6)
+    check("the paper of a view with no face there: no such entry",
+          DIMENSION not in entries(menu) and menu is not None, entries(menu))
     close_menus()
 
     select((a, n1), (a, n2))

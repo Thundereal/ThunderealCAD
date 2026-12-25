@@ -7139,12 +7139,22 @@ bool Document::isPerformingTransaction() const {
 }
 
 /// Whether the view provider in edit takes an undo or redo of \a doc as
-/// its own (ViewProvider::undoRedoInEdit): \a doc's edit, else the edit
-/// of whichever document it is -- a transaction may span documents.
-static bool undoRedoInEdit(Gui::Document* doc, bool redo)
+/// its own (ViewProvider::undoRedoInEdit): \a doc's edit, else the edit of an
+/// object of \a doc through a link in another document, or the edit in one of
+/// \a others, the documents that take a step of theirs along -- a transaction
+/// may span documents. An edit in any other is not asked: it took the undo of
+/// a document it has nothing to do with (register 1123).
+static bool undoRedoInEdit(Gui::Document* doc, bool redo,
+                           const std::map<App::Document*, int>& others)
 {
     Gui::Document* editDoc = Application::Instance->isInEdit(doc)
-        ? doc : Application::Instance->editDocument();
+        ? doc
+        : Application::Instance->editDocument([&others, doc](Gui::Document* d) {
+              auto vp = freecad_cast<ViewProviderDocumentObject*>(d->getInEdit());
+              return others.count(d->getDocument()) != 0
+                  || (vp && vp->getObject()
+                      && vp->getObject()->getDocument() == doc->getDocument());
+          });
     ViewProvider* vp = editDoc ? editDoc->getInEdit() : nullptr;
     return vp && vp->undoRedoInEdit(redo);
 }
@@ -7431,7 +7441,10 @@ void Document::undoOrRedo(bool undo, int iSteps, bool ask)
 {
     // The view provider in edit may take the command as its own: asked
     // once, before any step of the document's is looked at.
-    if (undoRedoInEdit(this, !undo))
+    std::set<App::Document*> prompts;
+    std::map<App::Document*, int> others;
+    groupedTransactions(undo, iSteps, prompts, others);
+    if (undoRedoInEdit(this, !undo, others))
         return;
 
     int skipped = 0;
@@ -7475,7 +7488,11 @@ void Document::undoOrRedo(bool undo, int iSteps, bool ask)
 
 bool Document::undoTo(int id, bool redo)
 {
-    if (undoRedoInEdit(this, redo))
+    std::set<App::Document*> prompts;
+    std::map<App::Document*, int> others;
+    groupedTransactions(!redo, redo ? getDocument()->getAvailableRedos(id)
+                                    : getDocument()->getAvailableUndos(id), prompts, others);
+    if (undoRedoInEdit(this, redo, others))
         return false;
     bool done = false;
     {

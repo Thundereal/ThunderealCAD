@@ -41,8 +41,9 @@ What is refused is said: a line in the status bar naming the edit by its
 label, and the same line once in the report view; no box. With a task panel
 open for the edit the line says to press OK or Cancel in it; an edit with no
 panel (a TechDraw view's, a Python one's) is told to be finished, no button
-named. An edit open in one document refuses a whole object of another too
-(as Delete did: an edit may link into it), and the line names the edit. An element delete that works,
+named. An edit open in one document leaves the objects of another alone that
+it has nothing to do with: Delete deletes them (register 1123; those it is
+linked with are edit-blocks-its-own-document.py's). An element delete that works,
 and a Delete with no edit open, say nothing. An element the editor deletes
 nothing for (a sketch's origin) leaves no undo step.
 """
@@ -443,11 +444,11 @@ def run():
             FreeCADGui.runCommand("Std_Delete", 0)
             status = status_text()
             settle(0.8)
-            check("sketch in edit, an object of another document selected: it is not deleted",
-                  other.getObject("OtherBox") is not None)
-            check("... the line names the edit by its label, the sketch's in this document",
-                  status == "%s Outline. %s" % (LINE, PANEL)
-                  and len([m for m in WARNINGS[mark:] if LINE in m]) == 1, status)
+            check("sketch in edit, an object of another document selected: it is deleted",
+                  other.getObject("OtherBox") is None)
+            check("... nothing is refused, and the sketch is still in edit",
+                  not [m for m in WARNINGS[mark:] if LINE in m] and edit_name() == "Sketch",
+                  (status, edit_name()))
             FreeCAD.closeDocument("OtherDocument")
             FreeCAD.setActiveDocument(DOC)
             settle(0.5)

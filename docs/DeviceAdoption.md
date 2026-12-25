@@ -1066,7 +1066,9 @@ clear (sections 2 and 10); only where the pixels come from changes:
   contain the device UUID bgfx reports. Anything that does not work -- no
   export capability, no GL extension, another GPU, an import error -- falls
   back to the copy for good, with one line in the log saying which route was
-  taken and why ("render readback composite: ..."). The composite's report
+  taken and why ("render readback composite: ..."; a log line since register
+  1153, not in the report view: a test hears it by `tests/gui/console_lines.py`).
+  The composite's report
   line ends in `route shared`, `route copy` or `route mixed`.
 - `FC_BGFX_READBACK_SHARE=0` keeps the copy (the A/B, and the way out if a
   driver misbehaves). `FC_BGFX_READBACK_VERIFY` and `FC_BGFX_READBACK_DELAY`

@@ -2998,14 +2998,19 @@ bool readbackShareAllowed()
     return readbackShareMode() != ShareMode::Copy;
 }
 
-/// Says once per process which route the composite took and why.
+/// Says once per process which route the composite took and why: in the log
+/// only, it is nobody's news in the report view (register 1153).
 void noteReadbackRoute(const char *why)
 {
     static bool said = false;
     if (said)
         return;
     said = true;
+#ifdef FC_RENDERER_STANDALONE
     FC_RENDER_MSG("render readback composite: %s\n", why);
+#else
+    Base::Console().Log("render readback composite: %s\n", why);
+#endif
 }
 
 /// Why the running device and \a ctx cannot share a texture, or null

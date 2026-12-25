@@ -704,8 +704,13 @@ bool Callout::way(gp_Dir& dir) const
 bool Callout::placedAnew(const gp_Dir* before)
 {
     bool freed = false;
-    if (AttachedTo.getValue() && Api::ownLines(this)) {
-        // One put under another by an older version, in its plane
+    auto above = freecad_cast<Callout*>(AttachedTo.getValue());
+    if (above
+        && (Api::ownLines(this)
+            || !ElementReference::samePlace(calloutReference(), above->calloutReference()))) {
+        // Not on what the one it stood under is on; or one with its own
+        // lines, put under another by an older version. The panel puts it
+        // back under one that goes along with it
         AttachedTo.setValue(nullptr);
         freed = true;
     }

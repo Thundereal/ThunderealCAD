@@ -4906,6 +4906,10 @@ fc_add_gui_test(GuiPMIOwnReferences_tests_run pmi-own-references.py --timeout 20
 # deviations, decimals, a note's text, the text height; OK one undo step, Cancel and Esc
 # put back (974)
 fc_add_gui_test(GuiPMIEditPanel_tests_run pmi-edit-panel.py --timeout 200)
+# The panel goes on to the next annotation double clicked: it stays up, each one an
+# undo step, Cancel takes back everything since it opened, the one shown is the one
+# that is dragged (1150, first part)
+fc_add_gui_test(GuiPMIPanelNext_tests_run pmi-panel-next.py --timeout 300)
 # Reattach: an annotation's panel says what it is on and has a Pick button for each
 # side; a face picked is taken at once, the annotations on the same place along; one
 # that does not suit is refused; one undo step; from the menu on a missing one (975)

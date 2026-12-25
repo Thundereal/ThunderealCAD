@@ -20,7 +20,8 @@ checked:
   - a note's panel has its text, a datum's what is common to all; a
     tolerance keeps its frame builder and has the common part beside it;
   - with an annotation's panel up, a double click on another annotation
-    takes the first as with OK and opens the other; with a panel of
+    ends the first one's step and shows the other in the panel, and Cancel
+    then takes back both (pmi-panel-next.py has the rest); with a panel of
     something else up it is refused and that panel stays;
   - a value finer than a field shows by default -- a deviation of 0.00127 mm
     (0.00005 in), an angle's 0.008333 deg, a text height of 3.175 -- is shown
@@ -502,17 +503,17 @@ def run():
             # a part's annotations so
             other = double_click_object(width)
             pump(30)
-            check("with it up, a double click on another annotation takes the first as with "
-                  "OK and opens the other",
+            check("with it up, a double click on another annotation ends the first one's step "
+                  "and shows the other",
                   bool(other) and panel() is not None
                   and panel().property("annotation") == width.Name and frame_panel() is None
                   and near(flat.TextHeight.Value, 4.0) and doc.UndoCount == steps + 1,
                   (other, panel() is not None and panel().property("annotation"),
                    frame_panel() is None, flat.TextHeight, steps, doc.UndoCount))
             press(QtWidgets.QDialogButtonBox.Cancel)
-            check("the other's Cancel leaves what the first was given",
-                  panel() is None and near(flat.TextHeight.Value, 4.0)
-                  and doc.UndoCount == steps + 1,
+            check("Cancel then takes back what the first was given too",
+                  panel() is None and not near(flat.TextHeight.Value, 4.0)
+                  and doc.UndoCount == steps,
                   (panel() is None, flat.TextHeight, steps, doc.UndoCount))
         if Gui.Control.activeDialog():
             press(QtWidgets.QDialogButtonBox.Cancel)

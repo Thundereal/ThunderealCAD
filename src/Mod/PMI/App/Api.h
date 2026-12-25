@@ -127,6 +127,19 @@ PMIExport std::vector<Callout*> facing(const View* view);
  * it stands instead, its automatic position off.
  */
 PMIExport int show(View* view, const std::vector<Callout*>& callouts);
+/** \a callouts taken out of \a view alone, the other views they are in kept;
+ * how many were in it. They stay in the set, and none turns by it: one that
+ * stands by this view's plane stays as it stands, its automatic position off.
+ */
+PMIExport int hide(View* view, const std::vector<Callout*>& callouts);
+
+/** The camera of \a view set to \a camera, in the document's coordinates; how
+ * many annotations followed it. Those placed automatically in the view's
+ * plane do where it looks straight at the part. From a slant all stay as they
+ * stand: the view gives its plane to nothing from then on, and the ones that
+ * stood by it lose their automatic position.
+ */
+PMIExport int lookFrom(View* view, const Base::Placement& camera);
 
 /// A callout that applies to a face, and how: "on" it, or citing a datum on
 /// it ("datum A")

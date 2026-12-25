@@ -130,6 +130,14 @@ public:
                            "it is on these now, as the panel's Pick puts it: placed anew where "
                            "they go another way; (False, why) with nothing changed where they do "
                            "not suit it");
+        add_varargs_method("hide", &Module::hide,
+                           "hide(view, annotations) -> how many were taken out of the PMI view; "
+                           "they stay in the part's annotations and in their other views, and "
+                           "none turns by it");
+        add_varargs_method("lookFrom", &Module::lookFrom,
+                           "lookFrom(view, Placement) -> how many annotations followed: the PMI "
+                           "view's camera set, z toward the viewer; from a slant none does, and "
+                           "all stay as they stand");
         add_varargs_method("stepExchange", &Module::stepExchange,
                            "stepExchange() -> (True, '') when the GD&T of STEP files is read "
                            "and written, else (False, why not)");
@@ -342,6 +350,19 @@ private:
         return view;
     }
 
+    static std::vector<Callout*> calloutsArg(PyObject* pylist)
+    {
+        std::vector<Callout*> callouts;
+        for (const auto& item : Py::Sequence(pylist)) {
+            auto callout = freecad_cast<Callout*>(toObject(Py::Object(item).ptr()));
+            if (!callout) {
+                throw Py::TypeError("PMI annotations are wanted");
+            }
+            callouts.push_back(callout);
+        }
+        return callouts;
+    }
+
     Py::Object facing(const Py::Tuple& args)
     {
         PyObject* pyobj;
@@ -363,20 +384,29 @@ private:
             throw Py::Exception();
         }
         auto view = viewArg(pyobj);
-        std::vector<Callout*> callouts;
-        if (pylist && pylist != Py_None) {
-            for (const auto& item : Py::Sequence(pylist)) {
-                auto callout = freecad_cast<Callout*>(toObject(Py::Object(item).ptr()));
-                if (!callout) {
-                    throw Py::TypeError("PMI annotations are wanted");
-                }
-                callouts.push_back(callout);
-            }
+        return Py::Long(Api::show(view, pylist && pylist != Py_None ? calloutsArg(pylist)
+                                                                     : Api::facing(view)));
+    }
+
+    Py::Object lookFrom(const Py::Tuple& args)
+    {
+        PyObject* pyobj;
+        PyObject* pypla;
+        if (!PyArg_ParseTuple(args.ptr(), "OO!", &pyobj, &(Base::PlacementPy::Type), &pypla)) {
+            throw Py::Exception();
         }
-        else {
-            callouts = Api::facing(view);
+        return Py::Long(Api::lookFrom(viewArg(pyobj),
+                                      *static_cast<Base::PlacementPy*>(pypla)->getPlacementPtr()));
+    }
+
+    Py::Object hide(const Py::Tuple& args)
+    {
+        PyObject* pyobj;
+        PyObject* pylist;
+        if (!PyArg_ParseTuple(args.ptr(), "OO", &pyobj, &pylist)) {
+            throw Py::Exception();
         }
-        return Py::Long(Api::show(view, callouts));
+        return Py::Long(Api::hide(viewArg(pyobj), calloutsArg(pylist)));
     }
 
     Py::Object reattach(const Py::Tuple& args)

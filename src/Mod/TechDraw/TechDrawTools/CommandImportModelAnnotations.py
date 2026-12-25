@@ -100,6 +100,10 @@ def tell(command, results, box=False):
         _show(command, text)
 
 
+# The boxes up now, each until it is closed: held by nothing else on Python's side
+_boxes = []
+
+
 def _show(title, text):
     """A box that stays until it is closed and stops nothing: the import ends a
     while after its command, when the user may be at something else"""
@@ -110,6 +114,8 @@ def _show(title, text):
     box.setObjectName("TechDrawNotShown")
     box.setAttribute(QtCore.Qt.WA_DeleteOnClose)
     box.setModal(False)
+    _boxes.append(box)
+    box.finished.connect(lambda _result: _boxes.remove(box) if box in _boxes else None)
     box.show()
 
 

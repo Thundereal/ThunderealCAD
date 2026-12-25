@@ -1290,6 +1290,78 @@ class TestPresentation(Base):
         # Stacked: the second is further out than the first
         self.assertGreater(dist.Plane.Base.y, width.Plane.Base.y)
 
+    def test_the_planes_an_annotation_can_be_put_in(self):
+        # What the panel's list offers beside the automatic plane (1114)
+        def normal(plane):
+            return plane.Rotation.multVec(V(0, 0, 1))
+
+        def names(obj):
+            return [name for name, plane in PMI.planes(obj)]
+
+        def inside(obj):
+            # Whether what it says is drawn inside the part: a point of its
+            # frame's strokes that is
+            solid = self.solid.Shape.Solids[0]
+            return any(solid.isInside(v.Point, 1e-6, False)
+                       for v in obj.Presentation.childShapes()[1].Vertexes)
+
+        # A frame on a leader goes into any: on the flat faces the part has,
+        # also those that look away from the plane's reader
+        axes = {"Top": V(0, 0, 1), "Front": V(0, 1, 0), "Right": V(1, 0, 0)}
+        for where, faces in (("top", V(0, 0, 1)), ("bottom", V(0, 0, -1)), ("left", V(-1, 0, 0)),
+                             ("right", V(1, 0, 0)), ("front", V(0, -1, 0)),
+                             ("back", V(0, 1, 0))):
+            point = {"top": TOP, "bottom": BOTTOM, "left": LEFT, "right": RIGHT,
+                     "front": FRONT, "back": BACK}[where]
+            tol = self.add("GeometricTolerance", "Tol_" + where, Characteristic="Flatness",
+                           Feature=self.feature(point), Value=0.05)
+            self.recompute()
+            choices = PMI.planes(tol)
+            self.assertEqual([n for n, p in choices], ["Face", "Top", "Front", "Right"], where)
+            self.assertTrue(tol.AutoPlace)
+            for name, plane in choices:
+                if name == "Face":
+                    self.assertAlmostEqual((normal(plane) - faces).Length, 0, 6, where)
+                else:
+                    self.assertAlmostEqual(abs(normal(plane).dot(axes[name])), 1, 6,
+                                           (where, name))
+                tol.Plane = plane
+                tol.AutoPlace = False
+                self.recompute()
+                self.assertTrue(tol.Plane.isSame(plane, 1e-9), (where, name))
+                self.assertFalse(inside(tol), (where, name, plane))
+            # and back to where the program puts it
+            tol.AutoPlace = True
+            self.recompute()
+            self.assertAlmostEqual((normal(tol.Plane) - faces).Length, 0, 6, where)
+
+        # A width only into those that hold its line, which stays whole
+        width = self.add("Dimension", "Width", Type="Width",
+                         Features=[self.feature(LEFT, RIGHT)])
+        self.recompute()
+        auto = width.Plane
+        self.assertEqual(names(width), ["Top", "Front"])
+        for name, plane in PMI.planes(width):
+            width.Plane = plane
+            width.AutoPlace = False
+            self.recompute()
+            xs = [v.Point.x for v in width.Presentation.childShapes()[0].Vertexes]
+            self.assertAlmostEqual(min(xs), 0, 6, name)
+            self.assertAlmostEqual(max(xs), 40, 6, name)
+            self.assertFalse(inside(width), name)
+        self.assertTrue(dict(PMI.planes(width))["Top"].isSame(auto, 1e-9))
+
+        # An angle and a diameter have the one plane they show in; what is
+        # stacked under another has that one's
+        dia = self.add("Dimension", "Dia", Type="Diameter", Features=[self.feature(HOLE)])
+        angle = self.add("Dimension", "Angle", Type="Angle",
+                         Features=[self.feature(LEFT), self.feature(TOP)])
+        note = self.add("Note", "Under", Text=["UNDER"], Feature=self.feature(TOP),
+                        AttachedTo=width)
+        self.recompute()
+        for obj in (dia, angle, note):
+            self.assertEqual(names(obj), [], obj.Name)
+
     def test_a_linear_dimension_has_its_value_where_its_plane_is(self):
         # Along its line the value stands at its plane's origin: in the middle
         # when placed automatically, and where the plane is taken by hand --

@@ -4868,6 +4868,10 @@ fc_add_gui_test(GuiPMILight_tests_run pmi-light.py --timeout 400)
 # cannot cut its text asks for more, the short texts have their full words in the
 # tooltips, and a long word, name or combo entry does not widen it (1115)
 fc_add_gui_test(GuiPMIPanelWidth_tests_run pmi-panel-width.py --timeout 300)
+# The plane chosen in the panel: automatic, along the face, the part's three, the
+# present view's; seen at once, the drag then in it; a width only those that hold
+# its line, a diameter none (1114)
+fc_add_gui_test(GuiPMIPlane_tests_run pmi-plane.py --timeout 300)
 
 # The 3D model's PMI on a TechDraw page (docs/GDandT.md sec 9, P4): Import
 # Model Annotations makes linked callouts, drawn on the page, in its SVG and

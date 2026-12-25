@@ -7892,3 +7892,77 @@ Tests: `TestWorkerRecompute.testWhatReadsAMovedObjectIsMadeByTheWorker`,
 `testAMoveReachingWhatCrashedIsAWorkersFirst`;
 `AssemblyTests.TestWorkerCatchUp.testAPartPulledAwayComesBackByAWorkerAsHere`;
 `GuiEditRecomputeByWorker`.
+
+## 120. A paste ends as an edit does (register 1003, 2026-12-25)
+
+A copy is written with no names of its elements, and a shape read so is
+marked for the recompute that names it again: what a paste brings waits.
+The paste makes it (`Gui::makePasted`), inside its own step: left to the
+user's next recompute, a document saved before that asked at its next open
+to be recomputed "for migration purpose". Only what was pasted, and what
+it needs among itself (`Document::recomputeAlone`): what waited before the
+paste waits after it. So do Duplicate Selection and the tree's drop with
+copy. `Document.copyObject` from a script stays as it was: a script says
+itself when to recompute.
+
+Made always in this process, that would be a recompute around the workers,
+which are there for one that is long and for one that may crash (sec 28,
+34). A copy has no time of its own and no past; its originals say both
+(`Gui::pastedAreForWorkers`, the originals found by the stream's source
+document and its ids):
+
+- one original crashed a worker, or is reached by one that did: a
+  worker's, however short, and with the workers busy too. Not taken by a
+  worker it is not made here: it stays marked, with a warning;
+- one original alone took RecomputeEditSeconds (0.5 s) when last made
+  (`WorkerRecompute::tookSeconds`): a worker's;
+- all of them together took four times that: a worker's;
+- else made here. Many short ones between the two are cheaper here: 200
+  boxes take 1.4 s made here, and a hand-over costs the window more than
+  that (below).
+
+**The hand-over waits for the step.** A command holds the commit of what
+it opens to its own end (`App::AutoTransaction` in `Command::_invoke`):
+`commitTransaction()` inside the paste closes nothing. The workers' copy
+of the document is a version of the log only between steps
+(`Document::_snapshotToLog` gives none with a step open); with one open
+`WorkerPool::takeCopy` saves the document whole, on this thread, and each
+worker opens it whole. Handed over inside the command, a paste of 200
+boxes kept the window 4.5 s, 3.8 s of it that save, and every later paste
+1.2 s, its worker 3.6 s more to open the copy. `Gui::handPastedOver`
+therefore keeps what is a worker's, by object id, and hands it over from
+the event loop, once the command is back and its step closed, as the
+property editor hands an edit over after closing its own:
+
+- what is undone until then is gone, and not handed over; nothing of a
+  document closed until then;
+- where a script recomputed meanwhile, nothing waits and nothing is
+  handed over;
+- called from an event loop that a recompute or an undo pumps, it waits
+  for the document to be free;
+- a paste that comes before the hand-over -- a macro's next line -- is
+  made here by `makePasted()`, as it is with the workers busy.
+
+The worker's result is put in as a recompute after the step of the paste
+and goes into that step: one undo for the paste and what was made of it.
+With two pastes and no event between them, the first copy's result comes
+after the second paste's step and goes into that one; undoing the second
+paste leaves the first copy marked again.
+
+**What it costs now** (one box, a lead): the paste of 200 boxes is back in
+0.7 s, the hand-over from the loop then takes 1.5 s, 2.5 s for the first;
+the worker moves along the log in 0.5 s. Of the hand-over, 0.5 to 1.0 s
+is the log's own thread still writing the row of the paste, which the
+version waits for, and 0.7 to 0.9 s the version of 200 new objects. An
+edit's row is one property, and its hand-over 0.2 to 0.35 s.
+
+**Left open.** Handing over only once the log's thread has written the
+row of the paste, asked from the event loop and not waited for, would
+take the first of those off the window. Not done: the rule above keeps
+the many short ones, which are what makes the row large, out of the
+hand-over.
+
+**Not driven by a test.** The tree's drop with copy: the tree refuses a
+drop that no drag of its own began.
+
+Tests: `GuiPasteMakesWhatItPasted`, `GuiPasteByWorker`.

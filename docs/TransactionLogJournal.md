@@ -27660,8 +27660,15 @@ is as it was). `TransactionStore::collect()` frees it in one transaction.
   when 8 more versions' leavings wait.
 - At 64 it goes through and is waited for: in a run of edits with no pause it
   would otherwise be put off for ever.
-- The user's own Save and a history version collect at once: the file is to
-  hold only what is kept.
+- The user's own Save and a history version collect at once, behind the commit
+  of their version and in a transaction of its own (below).
+- A file never holds any of it, but not for that reason: its copy of the store
+  is taken before the save's version is written. `dropTier()` sweeps every
+  copy, whether it has values of the cache tier or not, and takes the mark's
+  row with it. Left in, the row had whoever opened the file read it whole for
+  nothing.
+- One that fails is tried again when 8 more versions' leavings wait, as one
+  that gave way, and not behind every write.
 - A store opened with the mark -- its session ended first, or died -- is
   collected behind the first job. At a close nothing is collected: the
   session's store goes with the document, and one that is kept keeps its mark.
@@ -27673,6 +27680,21 @@ rest until I post again". A collection on a timer of that thread would run its
 transaction beside the main thread's statements. What is to be done later is
 queued by `post()` at its next call; with no further edit it waits, which a
 test took for a fault first. Written at the store's declaration too.
+
+**Tidying up never costs what was to be written.** A version is written in one
+transaction, and the eviction was part of it, the collecting too: a collection
+that failed took the save's version along, and the save's row said an error.
+So it was from before this register on. Now the version's transaction drops the
+old ones' rows and no more; the collecting comes behind its commit, says an
+error if it fails, and what was left waits for the next.
+
+Catching the error inside the version's transaction would have been worse than
+the fault. After a full disk, an I/O error or no memory SQLite undoes the WHOLE
+transaction by itself, not the innermost savepoint: what is written after the
+catch goes in alone -- a row that names a version which is not there -- and the
+commit at the end finds nothing open. An error in a nested step of the store is
+let through to the outermost `begin()`, or the step is moved out of it. A test
+refuses with a trigger's `RAISE(ROLLBACK)`, which does the same.
 
 The same runs with it, the mean of each ten edits or so: "flush after" 0.65 ->
 0.43 (edits 6-15), 1.27 -> 0.73 (16-25), 1.62 -> 0.63 (27-32), 1.78 -> 0.68
@@ -27699,4 +27721,9 @@ Tests: `TransactionLogTest.versionsEvictedOneAfterAnotherDoNotReadTheStoreEachTi
 versions before, 3 at most now), `aFlushDoesNotWaitForTheCollectionOfWhatVersionsLeft`,
 `whatVersionsLeftIsCollectedInARunOfEditsWithNoPause`,
 `aSaveCollectsWhatVersionsLeft`, `whatACrashedSessionLeftIsCollectedByTheNext`,
-`whatDroppedVersionsHeldWaitsForACollection`.
+`whatDroppedVersionsHeldWaitsForACollection`,
+`whatVersionsLeftDoesNotTravelInAFile`,
+`aCollectionThatFailsIsNotTriedAtEveryEdit`,
+`aSaveThatCannotCollectKeepsItsVersion`,
+`aSaveThatEvictsAndCannotCollectKeepsItsVersion`,
+`aSaveThatCannotCollectWritesItsFileWhole`.

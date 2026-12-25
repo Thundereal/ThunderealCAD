@@ -62,6 +62,7 @@
 #endif // _PreComp_
 
 #include <App/Animation.h>
+#include <App/ChangedBelow.h>
 #include <App/RecomputeHook.h>
 #include <App/Application.h>
 #include <App/Document.h>
@@ -80,6 +81,8 @@
 #include <Base/Tools.h>
 #include <Base/Writer.h>
 #include <App/GeoFeature.h>
+#include <App/GroupExtension.h>
+#include <App/Link.h>
 
 #include "PartFeature.h"
 #include "PartParams.h"
@@ -2619,6 +2622,172 @@ void PropertyShapeCache::setPyObject(PyObject *value) {
 }
 
 #define SHAPE_CACHE_NAME "_Part_ShapeCache"
+
+// What a container keeps is let go of when it, or anything below it, is
+// written (register 1079).
+//
+// A container -- a link, a group, a body -- keeps the shapes it made of what
+// is below it, by the path into it. They were dropped in one way: by a write
+// of the container's own Shape, Group or ...Touched... property
+// (slotChanged), which a link and a group make in their own execute. That is
+// right as long as every change is followed by a recompute that executes the
+// container. An undo, a redo, a version restored, a branch switched put
+// values back and leave nothing to recompute, and a placement written is
+// where the object is before any recompute: the object was right, and every
+// container above it -- and the container itself, for its own count, scale
+// or target put back -- went on giving the shape of before.
+//
+// So a write tells, when it is made: the written object drops what it keeps
+// itself, and the objects that list it and are containers -- a link, a
+// group, or anything that keeps shapes -- drop theirs, and those above them
+// in turn. Nothing is executed, touched or signalled for it; the next one to
+// ask makes the shape again. In a recompute the same shapes go a moment
+// earlier than the container's own execute dropped them.
+//
+// Told once: an object that has told what is above it does not tell again
+// until a shape is kept somewhere anew (keptAnew), since until then nothing
+// above it keeps anything; and the way up ends at a container that has been
+// told in that time, for the same reason. A drag writes one placement many
+// times and walks once. Whatever changes who lists whom is itself a write of
+// the one that lists, and tells from there.
+//
+// No finer rule, on purpose -- such as walking again only where the new
+// shape was kept above something told: it would have to be right for every
+// way an object comes to list another without a write (a file read, a
+// thread), and a walk costs about a microsecond a container, nothing beside
+// making the shapes it lets go of.
+namespace
+{
+
+struct KeptShapeCounts
+{
+    long walks = 0;    // writes that told containers above
+    long visited = 0;  // containers told
+    long dropped = 0;  // objects whose kept shapes were let go of
+    long skipped = 0;  // writes on another thread than the main one
+};
+KeptShapeCounts keptShapeCounts;
+
+// Counts the shapes kept, anywhere: what has been told is told for one count
+long keptAnew = 0;
+
+bool onItsWayOut(const App::DocumentObject* obj)
+{
+    return !obj->isAttachedToDocument() || obj->testStatus(App::ObjectStatus::Remove)
+        || obj->testStatus(App::ObjectStatus::Destroy);
+}
+
+bool tellsWhatIsAbove(const App::Property& prop, const char* name)
+{
+    // What a shape is made from is not output. Of the output, the shape
+    // itself, and what a container made anew says so by, as slotChanged()
+    // knows them: put back by an undo they are written with nothing made.
+    if (!(prop.getType() & App::Prop_Output) && !prop.testStatus(App::Property::Output)) {
+        return true;
+    }
+    return strcmp(name, "Shape") == 0 || strstr(name, "Touched") != nullptr;
+}
+
+bool isItsOwnPlacement(const char* name)
+{
+    // Where a container is itself is not in what it keeps (_getTopoShape()
+    // gives shapes without the top placement): one moved keeps its shapes
+    return strcmp(name, "Placement") == 0 || strcmp(name, "LinkPlacement") == 0;
+}
+
+void dropKept(const App::DocumentObject& written, const App::Property& prop)
+{
+    const char* name = prop.getName();
+    if (!name || !tellsWhatIsAbove(prop, name)) {
+        return;
+    }
+    // What is kept, and the lists of who lists whom, are the main thread's
+    if (!App::Application::isMainThread()) {
+        ++keptShapeCounts.skipped;
+        return;
+    }
+    auto doc = written.getDocument();
+    // While a file is read nothing is kept that was made before the read
+    if (!doc || doc->testStatus(App::Document::Restoring) || onItsWayOut(&written)) {
+        return;
+    }
+
+    if (!isItsOwnPlacement(name) && PropertyShapeCache::get(&written, false)) {
+        ++keptShapeCounts.dropped;
+        PropertyShapeCache::clearShapes(&written);
+    }
+    if (written.getInList().empty()) {
+        return;
+    }
+
+    static std::vector<const App::DocumentObject*> todo;
+    static std::unordered_set<const App::DocumentObject*> told;
+    static long toldFor = -1;
+    if (!todo.empty()) {
+        return;  // a write made while telling: nothing here writes, so never
+    }
+    if (toldFor != keptAnew) {
+        toldFor = keptAnew;
+        if (told.bucket_count() > 4096) {
+            std::unordered_set<const App::DocumentObject*>().swap(told);
+        }
+        else if (!told.empty()) {
+            told.clear();
+        }
+    }
+    // Only compared, never read: an object gone since leaves nothing here
+    // that is followed
+    if (!told.insert(&written).second) {
+        return;
+    }
+    todo.push_back(&written);
+    bool any = false;
+    while (!todo.empty()) {
+        auto below = todo.back();
+        todo.pop_back();
+        for (auto obj : below->getInList()) {
+            if (!obj || onItsWayOut(obj)) {
+                continue;
+            }
+            const bool keeps = PropertyShapeCache::get(obj, false) != nullptr;
+            if (!keeps && !obj->hasExtension(App::LinkBaseExtension::getExtensionClassTypeId())
+                && !obj->hasExtension(App::GroupExtension::getExtensionClassTypeId())) {
+                continue;  // reads it, shows nothing of it to those above
+            }
+            if (!told.insert(obj).second) {
+                continue;
+            }
+            any = true;
+            ++keptShapeCounts.visited;
+            if (keeps) {
+                ++keptShapeCounts.dropped;
+                PropertyShapeCache::clearShapes(obj);
+            }
+            todo.push_back(obj);
+        }
+    }
+    if (any) {
+        ++keptShapeCounts.walks;
+    }
+}
+
+}  // namespace
+
+namespace Part
+{
+/// For testing (Part._keptShapeCounts()): writes that told containers,
+/// containers told, kept shapes let go of, writes passed over off the main
+/// thread, shapes kept -- since the program started
+void keptShapeCountsOf(long& walks, long& visited, long& dropped, long& skipped, long& kept)
+{
+    kept = keptAnew;
+    walks = keptShapeCounts.walks;
+    visited = keptShapeCounts.visited;
+    dropped = keptShapeCounts.dropped;
+    skipped = keptShapeCounts.skipped;
+}
+}  // namespace Part
+
 PropertyShapeCache *PropertyShapeCache::get(const App::DocumentObject *obj, bool create) {
     auto prop = Base::freecad_dynamic_cast<PropertyShapeCache>(
             obj->getDynamicPropertyByName(SHAPE_CACHE_NAME));
@@ -2633,9 +2802,14 @@ PropertyShapeCache *PropertyShapeCache::get(const App::DocumentObject *obj, bool
                 App::Prop_NoPersist|App::Prop_Output|App::Prop_Hidden));
     if(!prop) 
         FC_ERR("Failed to add shape cache for " << obj->getFullName());
-    else
+    else {
         prop->connChanged = const_cast<App::DocumentObject*>(obj)->signalEarlyChanged.connect(
                 std::bind(&PropertyShapeCache::slotChanged,prop,sp::_1,sp::_2));
+        // Listened to from the first shape kept, for as long as the program
+        // runs: before it there is nothing to drop
+        static const auto below = App::signalEarlyChangedObject().connect(&dropKept);
+        (void)below;
+    }
     return prop;
 }
 
@@ -2664,6 +2838,7 @@ void PropertyShapeCache::setShape(
         return;
     if(!subname) subname = "";
     prop->cache[subname] = shape;
+    ++keptAnew;
 }
 
 void PropertyShapeCache::clearShapes(const App::DocumentObject *obj)

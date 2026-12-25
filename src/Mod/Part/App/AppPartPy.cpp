@@ -138,6 +138,12 @@ extern const char* BRepBuilderAPI_FaceErrorText(BRepBuilderAPI_FaceError fe);
 
 namespace Part
 {
+// PropertyTopoShape.cpp
+void keptShapeCountsOf(long& walks, long& visited, long& dropped, long& skipped, long& kept);
+}  // namespace Part
+
+namespace Part
+{
 
 PartExport void getPyShapes(PyObject *obj, std::vector<TopoShape> &shapes, std::vector<App::DocumentObjectT> *objs) {
     if(!obj)
@@ -746,6 +752,14 @@ public:
         );
         add_varargs_method("__fromPythonOCC__",&Module::fromPythonOCC,
             "__fromPythonOCC__(occ) -- Helper method to convert a pythonocc shape to an internal shape"
+        );
+        add_varargs_method("_keptShapeCounts",&Module::keptShapeCounts,
+            "_keptShapeCounts() -> dict\n\n"
+            "For testing: what the containers that keep shapes were told since the\n"
+            "program started -- 'walks' writes that told containers above,\n"
+            "'visited' containers told, 'dropped' objects whose kept shapes were let\n"
+            "go of (the written one's own too), 'skipped' writes passed over because\n"
+            "not on the main thread, 'kept' shapes kept by containers."
         );
         add_keyword_method("getShape",&Module::getShape,
             "getShape(obj,subname=None,mat=None,needSubElement=False,transform=True,retType=0):\n"
@@ -2919,6 +2933,20 @@ private:
         catch (const Base::Exception& e) {
             throw Py::Exception(PartExceptionOCCError, e.what());
         }
+    }
+
+    Py::Object keptShapeCounts(const Py::Tuple& args) {
+        if (!PyArg_ParseTuple(args.ptr(), ""))
+            throw Py::Exception();
+        long walks = 0, visited = 0, dropped = 0, skipped = 0, kept = 0;
+        Part::keptShapeCountsOf(walks, visited, dropped, skipped, kept);
+        Py::Dict res;
+        res.setItem("walks", Py::Long(walks));
+        res.setItem("visited", Py::Long(visited));
+        res.setItem("dropped", Py::Long(dropped));
+        res.setItem("skipped", Py::Long(skipped));
+        res.setItem("kept", Py::Long(kept));
+        return res;
     }
 
     Py::Object getShape(const Py::Tuple& args, const Py::Dict &kwds) {

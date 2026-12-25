@@ -4,6 +4,7 @@
 #define APP_NAMESONLY_H
 
 #include <string>
+#include <vector>
 
 #include <FCGlobal.h>
 
@@ -57,6 +58,9 @@ AppExport bool hasFullLink(const std::string& xml);
  */
 AppExport std::string xmlLinksMoved(const std::string& xml, const std::string& from,
                                     const std::string& to);
+
+/// What each link of the saved XML `xml` says its file is, in their order
+AppExport std::vector<std::string> linkFilesOf(const std::string& xml);
 
 /** How a link to `file`, a full path, is written by a document whose file is
  * `ownerFile`, in the path mode called `mode` (none: Dynamic). It is what a

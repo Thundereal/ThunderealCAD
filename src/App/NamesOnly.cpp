@@ -398,6 +398,20 @@ std::string App::xmlLinksMoved(const std::string& xml, const std::string& from,
     return out;
 }
 
+std::vector<std::string> App::linkFilesOf(const std::string& xml)
+{
+    std::vector<std::string> files;
+    for (size_t at = 0; (at = xml.find(linkStart, at)) != std::string::npos;) {
+        at += linkStart.size();
+        const size_t end = xml.find('"', at);
+        if (end == std::string::npos)
+            break;
+        files.push_back(xml.substr(at, end - at));
+        at = end + 1;
+    }
+    return files;
+}
+
 bool App::hasFullLink(const std::string& xml)
 {
     for (size_t at = 0; (at = xml.find(linkStart, at)) != std::string::npos;) {

@@ -11,8 +11,15 @@ width, a dimension with a line from side to side. What is checked:
     under the pointer; its line and the lines to the sides stay;
   - dragged past an arrow, the value stands beside the sides and the line
     is drawn on to under it;
+  - let go over the part, the drag ends there: the annotation does not go
+    on following the pointer and the face under it is not selected;
   - its automatic position ticked again, the value is back in the middle;
     Cancel puts all back;
+  - let go over a face, an edge, another annotation or the view's border,
+    the drag is over: the annotation does not go on following the pointer
+    with no button down, and nothing is selected by the release (register
+    1111); the same after a click, and after Esc or a right click in the
+    middle of a drag; one undo step; a click on a face selects it after;
   - a right click opens the view's menu on the strokes as beside them;
   - in the Gesture navigation style, where a left drag turns the view, one
     that starts on the annotation's strokes moves the annotation and the
@@ -328,6 +335,11 @@ def run():
         pump(20)
         width = newest(doc, "PMI::Dimension")
         press(QtWidgets.QDialogButtonBox.Ok)
+        pick(doc, body, tip, V(2, 2, 10))
+        Gui.runCommand("PMI_GeometricTolerance")
+        pump(20)
+        flat = newest(doc, "PMI::GeometricTolerance")
+        press(QtWidgets.QDialogButtonBox.Ok)
         Gui.Selection.clearSelection()
         view = Gui.ActiveDocument.ActiveView
         view.setCameraType("Orthographic")
@@ -338,7 +350,8 @@ def run():
         camera.height.setValue(camera.height.getValue() * 1.8)
         settle(0.8)
         ok = check("the part has its width, the value in the middle of its line",
-                   width is not None and width.Type == "Width" and near(width.Nominal.Value, 40)
+                   width is not None and flat is not None and width.Type == "Width"
+                   and near(width.Nominal.Value, 40)
                    and width.AutoPlace and abs(value_at(width) - 20) < 0.5
                    and line_of(width) == (0.0, 40.0),
                    width and (width.Type, width.Nominal, width.AutoPlace, value_at(width),
@@ -435,6 +448,112 @@ def run():
         check("its panel closed, the pointer over it is an arrow again",
               cursor() == Qt.ArrowCursor, cursor())
 
+        # ---- let go over what the view would select (1111) ----
+        def selected():
+            return [(x.ObjectName, x.SubElementNames) for x in Gui.Selection.getSelectionEx("", 0)]
+
+        def follows(there):
+            """Whether the width goes on with the pointer, no button down"""
+            was = width.Plane
+            move_to(there + QtCore.QPoint(30, 45))
+            move_to(there + QtCore.QPoint(-25, 70))
+            return not width.Plane.isSame(was, 1e-9)
+
+        Gui.Selection.clearSelection()
+        steps = doc.UndoCount
+        double_click_object(width)
+        check("its panel is up again", panel() is not None)
+        for name, target in (("a face", pixel(V(20, 6, 10))), ("an edge", pixel(V(22, 0, 10))),
+                             ("another annotation", pixel(strokes(flat)[0])),
+                             ("the view's border", QtCore.QPoint(port().width() + 25, 150))):
+            grip = value_strokes(width)[0]
+            there = pixel(grip)
+            was = width.Plane
+            Gui.Selection.clearSelection()
+            drag_from(there, target - there)
+            moved = not width.Plane.isSame(was, 1e-6)
+            picked = selected()
+            check("let go over %s, the drag is over: nothing follows the pointer" % name,
+                  moved and not follows(target), (moved, was.Base, width.Plane.Base))
+            check("and nothing is selected by it", not picked and not selected(),
+                  (picked, selected()))
+        box_ = field(QtWidgets.QCheckBox, "autoPlace")
+        check("the panel shows its automatic position off",
+              not width.AutoPlace and box_ is not None and not box_.isChecked(),
+              (width.AutoPlace, box_ is not None and box_.isChecked()))
+        dropped = width.Plane
+        press(QtWidgets.QDialogButtonBox.Ok)
+        settle(0.3)
+        check("OK keeps where it was let go, one undo step for all of it",
+              panel() is None and width.Plane.isSame(dropped, 1e-9)
+              and doc.UndoCount == steps + 1, (width.Plane.Base, steps, doc.UndoCount))
+        doc.undo()
+        pump(20)
+        check("undone, it is back", width.Plane.isSame(first[0], 1e-9) and width.AutoPlace,
+              (width.Plane.Base, width.AutoPlace))
+
+        # a click on its strokes, Esc and the right button in the middle of a drag
+        double_click_object(width)
+        grip = value_strokes(width)[0]
+        there = pixel(grip)
+        w, p = window(there)
+        QtTest.QTest.mouseMove(w, p)
+        settle(0.2)
+        QtTest.QTest.mousePress(w, Qt.LeftButton, Qt.NoModifier, p)
+        QtTest.QTest.mouseRelease(w, Qt.LeftButton, Qt.NoModifier, p)
+        settle(0.4)
+        check("a click on its strokes: nothing follows the pointer after it",
+              panel() is not None and not follows(there), width.Plane.Base)
+        for name, key in (("the right button pressed and let go", None), ("Esc typed", "esc")):
+            if panel() is None:
+                double_click_object(width)
+            grip = value_strokes(width)[0]
+            there = pixel(grip)
+            was = width.Plane
+            w, p = window(there)
+            QtTest.QTest.mouseMove(w, p)
+            settle(0.2)
+            QtTest.QTest.mousePress(w, Qt.LeftButton, Qt.NoModifier, p)
+            for i in (1, 2, 3):
+                w, p = window(there + QtCore.QPoint(12 * i, 9 * i))
+                QtTest.QTest.mouseMove(w, p)
+                settle(0.1)
+            if key:
+                escape(port())
+            else:
+                state["menu"] = "not asked"
+                QtCore.QTimer.singleShot(500, lambda: answer_menu("no such entry"))
+                QtTest.QTest.mousePress(w, Qt.RightButton, Qt.NoModifier, p)
+                settle(0.1)
+                QtTest.QTest.mouseRelease(w, Qt.RightButton, Qt.NoModifier, p)
+                settle(0.9)
+            w, p = window(there + QtCore.QPoint(48, 36))
+            QtTest.QTest.mouseMove(w, p)
+            settle(0.1)
+            QtTest.QTest.mouseRelease(w, Qt.LeftButton, Qt.NoModifier, p)
+            settle(0.5)
+            check("%s in the middle of a drag: nothing follows the pointer after it" % name,
+                  not follows(there + QtCore.QPoint(48, 36)),
+                  (was.Base, width.Plane.Base, panel() is not None, state.get("menu")))
+        if panel() is not None:
+            press(QtWidgets.QDialogButtonBox.Cancel)
+            settle(0.3)
+        Gui.Selection.clearSelection()
+        w, p = window(pixel(V(20, 6, 10)))
+        QtTest.QTest.mouseMove(w, p)
+        settle(0.4)
+        QtTest.QTest.mousePress(w, Qt.LeftButton, Qt.NoModifier, p)
+        settle(0.1)
+        QtTest.QTest.mouseRelease(w, Qt.LeftButton, Qt.NoModifier, p)
+        settle(0.5)
+        check("after all that a click on a face selects it as before",
+              len(selected()) == 1 and "Face" in str(selected()), selected())
+        Gui.Selection.clearSelection()
+        if not width.Plane.isSame(first[0], 1e-9):
+            width.AutoPlace = True
+            doc.recompute()
+            pump(10)
+
         # ---- the Gesture style: a left drag turns the view ----
         style = view.getNavigationType()
         view.setNavigationType("Gui::GestureNavigationStyle")
@@ -445,6 +564,9 @@ def run():
               view.getNavigationType())
         grip = value_strokes(width)[0]
         there = pixel(grip)
+        move_to(there)
+        check("there too the pointer over its strokes is the one that moves things",
+              cursor() == Qt.SizeAllCursor, cursor())
         was, turned = width.Plane, view.getCameraOrientation()
         drag_from(there, QtCore.QPoint(40, -30))
         moved = width.Plane.Base - was.Base

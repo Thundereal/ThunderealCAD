@@ -9,6 +9,7 @@
 #include <vector>
 
 #include <QDir>
+#include <QFile>
 #include <QString>
 #include <QTemporaryDir>
 
@@ -122,6 +123,67 @@ protected:
         return has;
     }
 
+    /// The ways a link in `mode` has before and after its document, in a
+    /// folder with the file it names, is saved under another name into that
+    /// folder given by another spelling of it; false where there is none
+    bool savedBesideBySpelling(Mode mode, std::string& had, std::string& has)
+    {
+        try {
+            return besideBySpelling(mode, had, has);
+        }
+        catch (const Base::Exception& e) {
+            ADD_FAILURE() << e.what();
+            return true;
+        }
+    }
+
+    bool besideBySpelling(Mode mode, std::string& had, std::string& has)
+    {
+        closeAll();
+        // A link to the folder: its other spelling wherever links are (a
+        // short name on Windows is the Python test's, Document.py)
+        const std::string real = _dir + "/a";
+        const std::string other = _dir + "/by a link";
+        QFile::remove(QString::fromUtf8(other.c_str()));
+        if (!QFile::link(QString::fromUtf8(real.c_str()), QString::fromUtf8(other.c_str()))
+            || QDir(QString::fromUtf8(other.c_str())).canonicalPath()
+                   != QString::fromUtf8(real.c_str())) {
+            return false;
+        }
+        App::Document* target = App::GetApplication().newDocument("LinkWaysPart");
+        App::DocumentObject* obj = target->addObject("App::FeaturePython", "Obj");
+        target->saveAs((other + "/Part.FCStd").c_str());
+
+        App::Document* doc = App::GetApplication().newDocument("LinkWaysAsm");
+        doc->saveAs((other + "/Asm.FCStd").c_str());
+        doc->addObject("App::Link", "L");
+        App::PropertyXLink* link = linkOf(doc);
+        EXPECT_NE(link, nullptr);
+        if (!link) {
+            return true;
+        }
+        link->setValue(obj);
+        link->setPathResolveMode(mode);
+        doc->save();
+        had = link->getFilePath();
+
+        const std::string beside = real + "/Asm2.FCStd";
+        doc->saveAs(beside.c_str());
+        has = link->getFilePath();
+        EXPECT_EQ(link->getValue(), obj);
+
+        // Opened by that spelling, it finds the file
+        closeAll();
+        doc = App::GetApplication().openDocument(beside.c_str());
+        link = linkOf(doc);
+        EXPECT_NE(link, nullptr);
+        if (link) {
+            EXPECT_NE(link->getValue(), nullptr) << "way " << has << ", was " << had;
+            EXPECT_EQ(std::string(link->getFilePath()), has);
+        }
+        return true;
+    }
+
     QTemporaryDir _made;
     std::string _dir;
 };
@@ -137,4 +199,29 @@ TEST_F(LinkWaysTest, aFullPathStaysOne)
 {
     EXPECT_EQ(savedElsewhere(Mode::Absolute), _dir + "/c/Part.FCStd");
     EXPECT_EQ(savedElsewhere(Mode::Canonical), _dir + "/c/Part.FCStd");
+}
+
+TEST_F(LinkWaysTest, savedBesideByAnotherSpellingOfTheFolderAWayStays)
+{
+    // The folder is the one it was: nothing of a way is made again from the
+    // text of its two spellings (register 1069)
+    for (Mode mode : {Mode::Dynamic, Mode::Relative}) {
+        std::string had;
+        std::string has;
+        if (!savedBesideBySpelling(mode, had, has)) {
+            GTEST_SKIP() << "no link to a folder can be made here";
+        }
+        EXPECT_EQ(had, "Part.FCStd");
+        EXPECT_EQ(has, "Part.FCStd");
+    }
+    // ... nor of what a mode says by the folder's canonical name, or in full
+    for (Mode mode : {Mode::RelativeCanonical, Mode::Absolute, Mode::Canonical}) {
+        std::string had;
+        std::string has;
+        if (!savedBesideBySpelling(mode, had, has)) {
+            GTEST_SKIP() << "no link to a folder can be made here";
+        }
+        EXPECT_FALSE(had.empty());
+        EXPECT_EQ(has, had);
+    }
 }

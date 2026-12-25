@@ -41,7 +41,7 @@ namespace Gui
 namespace TaskView
 {
 
-/** The texts of a dialog's page: whole while there is room, "..." below that.
+/** The texts of a dialog's page: each whole while there is room, else "...".
  *
  * PartDesign's fitTaskWidgets() gives the widgets of its panels a least width
  * of about six letters, so that a panel can be made narrow (the property
@@ -50,9 +50,12 @@ namespace TaskView
  * cut in a 320 px overlay, "Include in depth" in one as wide as every text
  * needs.
  *
- * Such a widget has two least widths here: its whole text, while the page is
- * as wide as that takes with every one of them, and its few letters below.
- * What the page takes with each is wholeWidth() and leastWidth(): the first
+ * Such a widget has two least widths here: its whole text, and its few letters.
+ * In a page too narrow for all of them whole, as many are whole as fit, those
+ * first that take the least of it: one in a row by itself is whole at any
+ * width, and the shortest of a column gives way last. (All of them were cut
+ * at once until stage 34: "Reversed" with the rest of its row empty.)
+ * What the page takes with all or with none is wholeWidth() and leastWidth(): the first
  * is what a panel asks for whose width nobody chose, the second what it never
  * goes below. A page with no such widget is left alone, and both are 0.
  *
@@ -109,6 +112,8 @@ private:
         QPointer<QWidget> widget;
         int few = 0;
         int whole = 0;
+        /// The page's width from which on it is whole
+        int from = 0;
     };
     /// Looks the page over again, and measures it if something moved
     void check();
@@ -117,10 +122,16 @@ private:
     void watchNumber(QAbstractSpinBox* box);
     /// The first figures in sight where not all of them are, while nobody types
     static void showHead(const QAbstractSpinBox* box);
-    /// The page's texts at their whole width, or at their few letters
-    void give(bool whole);
-    /// Whichever of the two the room allows
+    /// The page's texts at their whole width where \a room is enough for it
+    /// (Text::from), the others at their few letters
+    void give(int room);
+    /// As the room is now
     void giveForRoom();
+    /// Finds each one's Text::from, and with them least and wholeNow
+    void measure();
+    /// The widest Text::from within \a room: two rooms with the same one have
+    /// the same texts whole
+    int stepOf(int room) const;
     /// The panel's least width as it is now, every layout asked anew
     int need() const;
     void refresh() const;
@@ -137,7 +148,8 @@ private:
     int least = 0;
     int wholeNow = 0;
     int wholeMost = 0;
-    bool given = false;
+    /// The step (stepOf()) the texts are given for
+    int given = -1;
     bool busy = false;
 };
 

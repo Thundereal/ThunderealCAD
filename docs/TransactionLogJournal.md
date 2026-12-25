@@ -27554,3 +27554,70 @@ Tests: `Document.RecoveredLinksCases`, both forms: a session ended with a step
 made, recovered, finds every file, reads through them, and a step from before
 finds them too; a version opened as a document, of an open file and of a
 closed one.
+
+### 39.17 What evicted versions leave is collected for several of them together (register 1103, 2026-12-25)
+
+A recompute handed to a worker takes a version of the log (WorkerProcess.md
+sec 3), so an edit whose recompute is a worker's takes one each time. Past
+`TransactionLogKeepVersions` (5) every new version evicts the oldest, and the
+eviction read the whole graph of what the store holds, to free what that one
+version let go (27.69): all the session had written, read with every edit, on
+the log's thread, while the hand-over waited for the version just taken.
+
+Measured on one Windows box, where a file sync is slow (`scripts/
+handover-growth.py` of the scratch branch: 200 boxes that read one length, 40
+edits, seconds of the asking process): the hand-over 0.35 at the first edit and
+3.85 at the fortieth, of it "flush after", the wait for the version, 0.09 ->
+2.19, a straight line. The stacks of the log's thread over edits 3-9 and
+28-34: the version job 13 -> 66 samples, of it the eviction 0 -> 33. On a quiet
+Linux box the same line at a twentieth. It is the log alone: with no worker and
+a version after every edit, as the auto-recovery save takes one, its thread
+falls behind the same way. A Save or a compaction does not set it back.
+
+**Now.** `TransactionStore::dropVersions()` takes the versions' rows at once:
+none is listed, or got again. What only they held stays, and the store says so
+(`uncollected()`, a row of the meta table that a collection deletes; the format
+is as it was). `TransactionStore::collect()` frees it in one transaction.
+
+- `post()` queues a collection behind the job it is given once 16 versions'
+  leavings wait.
+- A collection gives way to a flush all through: SQLite asks every so many
+  steps of whatever statement runs, the walk in memory asks for itself, and
+  told to, the transaction is rolled back. After giving way it is tried again
+  when 8 more versions' leavings wait.
+- At 64 it goes through and is waited for: in a run of edits with no pause it
+  would otherwise be put off for ever.
+- The user's own Save and a history version collect at once: the file is to
+  hold only what is kept.
+- A store opened with the mark -- its session ended first, or died -- is
+  collected behind the first job. At a close nothing is collected: the
+  session's store goes with the document, and one that is kept keeps its mark.
+
+**The rule of the connection.** The store has one, and two threads use it by
+turns: the log's thread while it runs a job, the main thread once it has
+flushed. So NOTHING BEGINS BY ITSELF ON THE LOG'S THREAD: "flushed" means "at
+rest until I post again". A collection on a timer of that thread would run its
+transaction beside the main thread's statements. What is to be done later is
+queued by `post()` at its next call; with no further edit it waits, which a
+test took for a fault first. Written at the store's declaration too.
+
+The same runs with it, the mean of each ten edits or so: "flush after" 0.65 ->
+0.43 (edits 6-15), 1.27 -> 0.73 (16-25), 1.62 -> 0.63 (27-32), 1.78 -> 0.68
+(34-40): level from about the sixteenth edit. The log's files are as large as
+before at the fortieth (12.0 MB, 11.8 before).
+
+**Left.**
+
+- "Flush before", 1.5 s with one second between two edits and near 0 with
+  four: the rows of the last result, still being written. Not touched here.
+- Two edits of the forty, the 26th and the 33rd, take 2 s longer, before and
+  now: by the count of values written, the look at the cache tier's budget
+  (37.13), which reads the graph too, every 1250 values. Not shown by a stack
+  of its own.
+
+Tests: `TransactionLogTest.versionsEvictedOneAfterAnotherDoNotReadTheStoreEachTime`
+(by the count of whole reads, `TransactionStore::graphWalks()`: 35 for 40
+versions before, 3 at most now), `aFlushDoesNotWaitForTheCollectionOfWhatVersionsLeft`,
+`whatVersionsLeftIsCollectedInARunOfEditsWithNoPause`,
+`aSaveCollectsWhatVersionsLeft`, `whatACrashedSessionLeftIsCollectedByTheNext`,
+`whatDroppedVersionsHeldWaitsForACollection`.

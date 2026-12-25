@@ -1426,6 +1426,41 @@ void TaskDlgCallout::setObject(PMI::Callout* next)
     openStep();
 }
 
+void TaskDlgCallout::onSelectionChanged(const Gui::SelectionChanges& msg)
+{
+    if (_ended || _following || isPicking()
+        || (msg.Type != Gui::SelectionChanges::AddSelection
+            && msg.Type != Gui::SelectionChanges::RmvSelection
+            && msg.Type != Gui::SelectionChanges::SetSelection)) {
+        return;
+    }
+    // Once whoever selects is through with it, however many there are
+    _following = true;
+    QTimer::singleShot(0, this, [this]() {
+        _following = false;
+        follow();
+    });
+}
+
+void TaskDlgCallout::follow()
+{
+    if (_ended || isPicking()) {
+        return;
+    }
+    App::DocumentObject* one = nullptr;
+    for (auto& sel : Gui::Selection().getSelectionEx("*")) {
+        auto obj = sel.getObject();
+        if (!obj || (one && one != obj)) {
+            // Several: none of them is meant
+            return;
+        }
+        one = obj;
+    }
+    if (auto callout = freecad_cast<PMI::Callout*>(one)) {
+        setObject(callout);
+    }
+}
+
 void TaskDlgCallout::refill()
 {
     _widget->fill();

@@ -16,8 +16,9 @@ one of them up, another one is double clicked:
     it was on; one redo brings back all of it, never a part;
   - Cancel after the panel went on from an annotation its command had just
     made takes that one away too;
-  - pressed on its strokes and dragged, the one shown in the panel moves; the
-    one the panel was opened on does not any more;
+  - pressed on its strokes and dragged, the one shown in the panel moves, and
+    not the one the panel was opened on (pressed on, that one is taken by the
+    panel first: pmi-panel-follows.py);
   - the one shown deleted, the panel closes, and what the others were given
     stays.
 
@@ -377,13 +378,6 @@ def run():
         double_click_object(dia)
         settle(0.3)
         was = [App.Placement(o.Plane) for o in (width, dia)]
-        for at in strokes(width)[:3]:
-            drag(at, QtCore.QPoint(30, 20))
-        check("the one left does not move any more", not moved(width.Plane, was[0]),
-              (width.Plane.Base, was[0].Base))
-        view.viewIsometric()
-        Gui.SendMsgToActiveView("ViewFit")
-        settle(0.5)
         grip = strokes(dia)
         for at in grip:
             drag(at, QtCore.QPoint(30, 20))
@@ -391,6 +385,8 @@ def run():
                 break
         check("the one shown moves, pressed on its strokes", moved(dia.Plane, was[1]),
               (dia.Plane.Base, was[1].Base, len(grip)))
+        check("the one it was opened on does not", not moved(width.Plane, was[0]),
+              (width.Plane.Base, was[0].Base))
         auto = field(QtWidgets.QCheckBox, "autoPlace")
         check("and the panel shows that it did", auto is not None and not auto.isChecked())
         press(QtWidgets.QDialogButtonBox.Cancel)

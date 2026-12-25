@@ -2735,7 +2735,8 @@ boxes stay, what is in them is made anew, as each kind has its own rows.
 
 - **One edit.** The program's edit stays that of the annotation the panel was
   opened on (`host()`). Its view provider hands the pointer to the one shown
-  (`ViewProviderCallout::shown()`), so that one is dragged and no other.
+  (`ViewProviderCallout::shown()`), so that one is dragged. Another one pressed
+  on is taken first (10.39).
 - **Undo (user, 2026-12-25).** Each annotation is an undo of its own, also after
   OK; Cancel takes back everything since the panel opened, on every annotation;
   one redo brings all of it back (docs/MultiViewEdit.md sec 12.11).
@@ -2765,6 +2766,23 @@ that, and so has the panel now.
   0.1 deg. It says so, and they are back when it is a length again while the
   panel is up. One side of an angle put where the two are parallel makes it the
   distance they have; an angle of nothing says nothing.
+
+### 10.39 The panel follows the selection (register 1150, second part, 2026-12-26)
+
+While an annotation's panel is up, the annotation that is selected is the one it
+shows (user, 2026-12-25), by a click on its line in the tree or on its drawing.
+It is the step of 10.37 that is taken: undo and Cancel are as there.
+
+- **One annotation, and nothing else, selected.** With several selected, or
+  something that is no annotation, the panel stays as it is; so it does while a
+  Pick button waits, as a selection is for that then.
+- **Pressed on in the view** another annotation is taken by the press and dragged
+  if the pointer goes on. The one lit under the pointer is meant; the one the edit
+  began on the view does not light, so it lights itself. The pointer says so as on
+  the one shown, and the Gesture style leaves that press to the edit. With Ctrl or
+  Shift the press is the view's, which selects more than one.
+- **A drag begins** past the platform's drag distance, for the one shown too: a
+  click that shook a little moves nothing. It was 4 pixels.
 
 ## 11. Decisions (made 2026-11-19)
 

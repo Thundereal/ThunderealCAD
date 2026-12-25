@@ -1113,6 +1113,11 @@ bool ViewProviderCallout::doubleClicked()
             }
             return true;
         }
+        if (mine->object() == callout && mine->host() != callout) {
+            // The one it shows already, gone on to from another (a click
+            // before the double click did it)
+            return true;
+        }
         if (mine->object() != callout) {
             // One of another document: that edit is taken as with OK, and
             // this one opens once its panel is gone
@@ -1225,6 +1230,24 @@ bool ViewProviderCallout::presentView(gp_Ax3& frame) const
 bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbVec2s& cursorPos,
                                              const Gui::ViewerContext* viewer)
 {
+    if (button == 1 && pressed) {
+        if (auto next = pressedOther(cursorPos, viewer)) {
+            // Taken at once, and dragged if the pointer goes on from here.
+            // The view's own click does not come, so it is selected here
+            const App::SubObjectT lit = Gui::Selection().getPreselection().Object;
+            const bool known = lit.getSubObject() == next->getObject();
+            Gui::Selection().clearSelection();
+            if (known) {
+                Gui::Selection().addSelection(lit.getDocumentName().c_str(),
+                                              lit.getObjectName().c_str(),
+                                              lit.getSubNameNoElement().c_str());
+            }
+            if (auto dlg = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog())) {
+                dlg->setObject(freecad_cast<PMI::Callout*>(next->getObject()));
+            }
+            return next->mouseButtonPressed(button, pressed, cursorPos, viewer);
+        }
+    }
     if (auto other = shown()) {
         return other->mouseButtonPressed(button, pressed, cursorPos, viewer);
     }
@@ -1304,11 +1327,38 @@ bool ViewProviderCallout::endDrag()
 bool ViewProviderCallout::grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const
 {
     auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
-    if (!viewer || !mine || mine->object() != getObject()) {
-        return false;
-    }
-    std::unique_ptr<SoPickedPoint> hit(viewer->getPointOnRay(cursorPos, this));
+    return mine && mine->object() == getObject() && isUnder(cursorPos, viewer);
+}
+
+bool ViewProviderCallout::isUnder(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const
+{
+    std::unique_ptr<SoPickedPoint> hit(viewer ? viewer->getPointOnRay(cursorPos, this) : nullptr);
     return hit != nullptr;
+}
+
+ViewProviderCallout* ViewProviderCallout::pressedOther(const SbVec2s& cursorPos,
+                                                       const Gui::ViewerContext* viewer) const
+{
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    if (!viewer || !mine || mine->host() != getObject() || !mine->object() || mine->isPicking()
+        || (QApplication::keyboardModifiers() & (Qt::ControlModifier | Qt::ShiftModifier))) {
+        return nullptr;
+    }
+    auto now = freecad_cast<ViewProviderCallout*>(
+        Gui::Application::Instance->getViewProvider(mine->object()));
+    if (now && now->grips(cursorPos, viewer)) {
+        return nullptr;
+    }
+    auto lit =
+        freecad_cast<PMI::Callout*>(Gui::Selection().getPreselection().Object.getSubObject());
+    if (lit && lit != mine->object() && lit->getDocument() == getObject()->getDocument()) {
+        return freecad_cast<ViewProviderCallout*>(
+            Gui::Application::Instance->getViewProvider(lit));
+    }
+    if (now != this && isUnder(cursorPos, viewer)) {
+        return const_cast<ViewProviderCallout*>(this);
+    }
+    return nullptr;
 }
 
 ViewProviderCallout* ViewProviderCallout::shown() const
@@ -1365,14 +1415,25 @@ bool ViewProviderCallout::mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext
         // the edit, and turns the view as ever beside the strokes
         if (viewer->mouseButtons() == Qt::NoButton) {
             const bool on = grips(cursorPos, viewer);
-            if (on != viewer->isEditing()) {
-                viewer->setEditing(on);
-                if (on) {
+            // So does a press on another one, which it takes to the panel
+            auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+            auto host = mine ? freecad_cast<ViewProviderCallout*>(
+                            Gui::Application::Instance->getViewProvider(mine->host()))
+                             : nullptr;
+            auto next = host && !on ? host->pressedOther(cursorPos, viewer) : nullptr;
+            const bool takes = on || next;
+            if (takes != viewer->isEditing()) {
+                viewer->setEditing(takes);
+                if (takes) {
                     viewer->setEditingCursor(QCursor(Qt::SizeAllCursor));
                 }
             }
             // and it is lit there, in the colour of what the pointer is over
             setHovered(on);
+            if (host && host != this) {
+                // The view lights nothing of that one either
+                host->setHovered(next == host);
+            }
         }
         return false;
     }
@@ -1384,9 +1445,11 @@ bool ViewProviderCallout::mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext
     }
     const bool starts = !_drag.moving;
     if (starts) {
-        // A click is no drag: a few pixels first
+        // A click is no drag: as far first as anywhere else. The view counts
+        // the screen's pixels
         const SbVec2s by = cursorPos - _drag.at;
-        if (std::abs(by[0]) + std::abs(by[1]) < 4) {
+        if (std::abs(by[0]) + std::abs(by[1])
+            < QApplication::startDragDistance() * qApp->devicePixelRatio()) {
             return true;
         }
         _drag.moving = true;

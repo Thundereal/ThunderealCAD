@@ -80,16 +80,15 @@ def view():
 
 
 def port():
-    return [
-        w
-        for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QWidget)
-        if "View3DInventorViewer" in w.metaObject().className() and w.isVisible()
-    ][0]
+    """The view's own widget: with a linked file open there are the views of two
+    documents, and the first one found was the other's"""
+    return view().graphicsView()
 
 
 def pixel(at):
     x, y = view().getPointOnViewport(FreeCAD.Vector(*at))
-    return QtCore.QPoint(round(x), port().height() - 1 - round(y))
+    r = port().devicePixelRatioF()  # the viewport's pixels are the device's
+    return QtCore.QPoint(round(x / r), port().height() - 1 - round(y / r))
 
 
 def window(p):

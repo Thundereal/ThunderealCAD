@@ -393,6 +393,8 @@ protected:
     LinkType linkType;
     bool hasSubName;
     bool hasSubElement;
+    /// The link is held by what it links to, and shows nothing
+    bool heldBack{false};
     bool useCenterballDragger;
     bool prevColorOverride = false;
     bool linkingMenu = false;

@@ -156,6 +156,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 #include <Base/InnerName.h>
 #include "TransactionLog.h"
 #include "WorkerPool.h"
+#include "WorkerRecompute.h"
 
 #include <nlohmann/json.hpp>
 
@@ -5962,6 +5963,15 @@ void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
         // Upstream's attribute, so a freeze survives both ways
         if ((*it)->isFreezed())
             writer.Stream() << "Freeze=\"1\" ";
+        // What is kept of it having crashed a worker goes with a copy of it,
+        // which reads what it read (docs/WorkerProcess.md sec 121). In the
+        // stream of a copy only -- exportObjects(), whose callers all copy:
+        // copyObject(), importLinks(), Duplicate, the clipboard -- and never
+        // in a file saved: the record is this run's
+        if (isExporting(nullptr)) {
+            if (const int record = WorkerRecompute::crashRecord(**it))
+                writer.Stream() << "WorkerCrash=\"" << record << "\" ";
+        }
 
         if(writer.isSplitXML()) {
             std::string name((*it)->getNameInDocument());
@@ -6482,8 +6492,13 @@ Document::readObjects(Base::XMLReader& reader)
                 obj = addObject(type.c_str(), obj_name, /*isNew=*/ false, viewType.c_str(), partial);
             }
             FC_DURATION_PLUS(d->restoreTiming.createAdd, tAdd);
-            if (obj && testStatus(Status::Importing))
+            if (obj && testStatus(Status::Importing)) {
                 d->broughtNames[obj->_Id] = name;
+                // given to it once the import is over: its own restore is
+                // a change of it, which lifts a refusal
+                if (reader.hasAttribute("WorkerCrash"))
+                    d->broughtCrash[obj->_Id] = reader.getAttributeAsInteger("WorkerCrash");
+            }
             if (obj) {
                 if(lastId < obj->_Id)
                     lastId = obj->_Id;
@@ -6660,6 +6675,19 @@ Document::importObjects(Base::XMLReader& reader)
     // The clashes (sec 36.4) are settled once the import is over: they are
     // changes like any, read through a name map of their own.
     auto objs = _settleImportClashes(_importObjects(reader));
+    // A copy of what crashed a worker takes the crash with it (register
+    // 1089): one assigned to a live object is gone, and that one keeps its
+    // own record
+    if (!d->broughtCrash.empty()) {
+        for (auto obj : objs) {
+            if (!obj || !obj->isAttachedToDocument())
+                continue;
+            auto it = d->broughtCrash.find(obj->getID());
+            if (it != d->broughtCrash.end())
+                WorkerRecompute::inheritCrashRecord(*obj, it->second);
+        }
+        d->broughtCrash.clear();
+    }
     d->broughtUids.clear();
     d->broughtNames.clear();
     return objs;
@@ -6699,6 +6727,7 @@ Document::_importObjects(Base::XMLReader& reader)
     d->importClashes.clear();
     d->broughtUids.clear();
     d->broughtNames.clear();
+    d->broughtCrash.clear();
 
     // The imported objects' included files come in the same archive; they
     // become this document's content, counted against this document's store.

@@ -2061,6 +2061,17 @@ struct State
     /// in and were put in: at Workers/RiskyClearAfter it is risky no more
     /// (docs/WorkerProcess.md sec 56)
     std::map<std::string, int> clean;
+    /// What was kept of an object deleted, by its id: an undo brings the
+    /// same object back, and it reads what it read (sec 121)
+    struct Gone
+    {
+        std::string name;
+        std::string why;
+        bool refused = false;
+        bool risky = false;
+        int clean = 0;
+    };
+    std::map<long, Gone> gone;
     WorkerRecompute::Info info;
     std::vector<fastsignals::scoped_connection> conns;
     /// Each worker's part of the recompute: one, or more where it is split
@@ -3123,12 +3134,57 @@ State& stateFor(Document& doc)
         }));
     s.conns.emplace_back(doc.signalDeletedObject.connect([&s](const DocumentObject& obj) {
         if (obj.getNameInDocument()) {
+            // Kept aside under its id, for the undo that brings it back
+            State::Gone gone;
+            gone.name = obj.getNameInDocument();
+            if (auto it = s.crashed.find(gone.name); it != s.crashed.end()) {
+                gone.refused = true;
+                gone.why = it->second;
+            }
+            gone.risky = s.risky.count(gone.name) != 0;
+            if (auto it = s.clean.find(gone.name); it != s.clean.end()) {
+                gone.clean = it->second;
+            }
+            if (gone.refused || gone.risky) {
+                s.gone[obj.getID()] = std::move(gone);
+            }
             s.risky.erase(obj.getNameInDocument());
             s.clean.erase(obj.getNameInDocument());
             if (s.crashed.erase(obj.getNameInDocument())) {
                 changed(s);
             }
         }
+    }));
+    // Back by an undo, or gone again and back by a redo: the same object
+    // under its id and its name, known as it was. The record went with the
+    // delete, and the next recompute executed here what had crashed a
+    // worker (register 1089)
+    s.conns.emplace_back(doc.signalNewObject.connect([&s](const DocumentObject& obj) {
+        auto it = s.gone.find(obj.getID());
+        if (it == s.gone.end()) {
+            return;
+        }
+        const State::Gone gone = std::move(it->second);
+        s.gone.erase(it);
+        const char* name = obj.getNameInDocument();
+        if (!name || gone.name != name) {
+            return;
+        }
+        if (gone.risky) {
+            s.risky.insert(name);
+        }
+        if (gone.clean > 0) {
+            s.clean[name] = gone.clean;
+        }
+        if (gone.refused) {
+            s.crashed[name] = gone.why;
+            auto back = s.doc.getObject(name);
+            if (back) {
+                back->setStatus(ObjectStatus::Error, true);
+                s.doc.setErrorDescription(back, gone.why.c_str());
+            }
+        }
+        changed(s);
     }));
     auto object = [&s](const char* what) {
         return [&s, what](const DocumentObject& obj) {
@@ -3522,6 +3578,43 @@ bool WorkerRecompute::crashed(const DocumentObject& obj)
 {
     std::string why;
     return refuseCrashed(obj, why);
+}
+
+int WorkerRecompute::crashRecord(const DocumentObject& obj)
+{
+    auto doc = obj.getDocument();
+    State* s = doc ? stateOf(*doc) : nullptr;
+    const char* name = obj.getNameInDocument();
+    if (!s || !name) {
+        return 0;
+    }
+    return (s->crashed.count(name) ? CrashRefused : 0) | (s->risky.count(name) ? CrashRisky : 0);
+}
+
+void WorkerRecompute::inheritCrashRecord(DocumentObject& copy, int record)
+{
+    auto doc = copy.getDocument();
+    const char* name = copy.getNameInDocument();
+    if (!doc || !name || !(record & (CrashRefused | CrashRisky))) {
+        return;
+    }
+    // The record of the copy's own document: the two hooks of a recompute
+    // here go by it (refuseCrashed, handOverRisky)
+    State& s = stateFor(*doc);
+    s.risky.insert(name);
+    s.clean.erase(name);
+    if (record & CrashRefused) {
+        // Not tried in a worker to learn it again: it reads what its
+        // original read when that crashed one
+        const std::string why =
+            "it is a copy of an object whose recompute crashed a worker process. It is not "
+            "recomputed in this process, which it would crash too: change it, or what it uses, "
+            "to have it tried again";
+        s.crashed[name] = why;
+        copy.setStatus(ObjectStatus::Error, true);
+        doc->setErrorDescription(&copy, why.c_str());
+    }
+    changed(s);
 }
 
 void WorkerRecompute::noteSeconds(const DocumentObject& obj, double seconds)

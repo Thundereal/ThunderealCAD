@@ -192,7 +192,10 @@ def seen_at(widget, gpos):
             continue
         if cls(c).startswith("Gui::Overlay"):
             continue
-        if c.rect().contains(c.mapFromGlobal(gpos)):
+        at = c.mapFromGlobal(gpos)
+        # masked, it is there only within its mask: the ring around the
+        # active cell of a split has the size of the cell
+        if c.rect().contains(at) and (c.mask().isEmpty() or c.mask().contains(at)):
             return seen_at(c, gpos)
     return widget
 
@@ -209,11 +212,17 @@ def on_top(view):
     return seen
 
 
-def to_front(type_name):
+def to_front(type_name, open_it):
     """Make the document's first view of that type the active one, as a click
-    on its tab does; True when there was one"""
+    on its tab does; True when there is one. Where the window has room for a
+    split the page took the sheet's place in its cell, and that view is gone
+    (docs/ViewPlacement.md sec 3): there it is opened again, as a user does"""
     gdoc = FreeCADGui.getDocument(DOC)
     views = gdoc.mdiViewsOfType(type_name) if gdoc is not None else []
+    if not views and gdoc is not None:
+        open_it()
+        settle(1.0)
+        views = gdoc.mdiViewsOfType(type_name)
     if not views:
         return False
     FreeCADGui.getMainWindow().setActiveWindow(views[0])
@@ -221,16 +230,28 @@ def to_front(type_name):
     return True
 
 
+def open_sheet():
+    FreeCAD.getDocument(DOC).getObject("Sheet").ViewObject.doubleClicked()
+
+
+def open_page():
+    FreeCAD.getDocument(DOC).getObject("Page").ViewObject.show()
+    settle(1.0)
+    view = find("TechDrawGui::QGVPage")
+    if view is not None:
+        view.scale(4.0, 4.0)  # as page_hover() left it
+
+
 def sheet_hover_overlaid():
-    # The page opened over the sheet, in the same cell: the sheet is brought
+    # The page opened over the sheet, or in its place: the sheet is brought
     # to the front first, so that its bars are judged overlaid where a user
     # sees them, and the page put back after for the steps that follow
     check("the sheet's view is brought to the front",
-          to_front("SpreadsheetGui::SheetView"))
+          to_front("SpreadsheetGui::SheetView", open_sheet))
     try:
         sheet_overlaid_judged()
     finally:
-        to_front("TechDrawGui::MDIViewPage")
+        to_front("TechDrawGui::MDIViewPage", open_page)
 
 
 def sheet_overlaid_judged():

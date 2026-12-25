@@ -19,7 +19,9 @@ Claims:
     description (InEditInfo) names no deleted link;
   - an assembly's edit, which asks to come back after the one that interrupts
     it: it comes back, and does not where that one deletes the assembly;
-  - the other document closed as the edit of its object ends.
+  - the other document closed as the edit of its object ends;
+  - an object just made and in edit, the step that made it taken back, as Cancel
+    does: the next edit, of another object, ends as any does (register 1170).
 
 GT_ONLY names the scenarios to run, by a part of their names.
 """
@@ -424,6 +426,42 @@ def the_other_document_closed():
     close("Near", "Far")
 
 
+def then_the_next_one():
+    # What was read then was memory given back: most often it still looks right,
+    # so many times over
+    doc = new_document("Next")
+    kept = new_object(doc, "Kept")
+    doc.recompute()
+    gui = FreeCADGui.getDocument("Next")
+    wrong = []
+    for i in range(20):
+        doc.openTransaction("Make")
+        obj = new_object(doc, "Thing")
+        gone = obj.Name
+        gui.setEdit(obj, 0)
+        doc.abortTransaction()
+        del obj
+        # over what was given back, for whoever still reads it
+        junk = [b"\xee" * n for n in range(520, 6000, 8) for _ in range(4)]
+        settle(0.02)
+        if doc.getObject(gone) is not None or in_edit(doc) is not None:
+            wrong.append((i, "not gone, or in edit", in_edit(doc)))
+        gui.setEdit(kept, 0)
+        first = in_edit(doc)
+        try:
+            gui.resetEdit()
+        except Exception as e:
+            wrong.append((i, str(e)))
+            break
+        del junk
+        settle(0.02)
+        if first != "Kept" or in_edit(doc) is not None:
+            wrong.append((i, first, in_edit(doc)))
+    check("an object gone with its step while in edit: the next edit ends as any does",
+          not wrong, (len(wrong), wrong[:3]))
+    close("Next")
+
+
 HEARD = Heard()
 SCENARIOS = (
     ("own-undo", lambda: deletes_itself(True)),
@@ -436,6 +474,7 @@ SCENARIOS = (
     ("parent-plain", lambda: the_link_goes(False)),
     ("back-plain", lambda: comes_back(False)),
     ("other-closed", the_other_document_closed),
+    ("next", then_the_next_one),
 )
 
 

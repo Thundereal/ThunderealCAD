@@ -655,6 +655,9 @@ void TaskCallout::restack()
         // now; one that is not of the panel's is taken as it is
         bool known = true;
         auto under = stoodUnder(c, known);
+        if (PMI::Api::ownLines(c)) {
+            under = nullptr;  // it stands by itself, wherever it stood
+        }
         for (int steps = 0; under && steps < 64; ++steps) {
             bool listed = false;
             auto above = stoodUnder(under, listed);

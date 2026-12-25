@@ -165,9 +165,11 @@ def select(*lines):
 
 
 def drop(lines, target):
-    """The lines dragged and let go on another, as the tree's own drag does"""
+    """The lines dragged and let go on another, as the tree's own drag does; no
+    lines: those selected already"""
     t = tree()
-    select(*lines)
+    if lines:
+        select(*lines)
     t.scrollTo(QtCore.QModelIndex(target))
     pump(10)
     data = QtCore.QMimeData()
@@ -376,7 +378,12 @@ def run():
               and "Elevation" not in said, (width.Views, under(width), said))
         doc.undo()
         settle(0.3)
-        drop([line(width, "Plan"), line(width, "Elevation")], items(pmi)[0][1])
+        # both its lines are selected by selecting it in the 3D view; by hand
+        # one of them at a time is, they are one and the same there
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(doc.Name, body.Name, width.Name + ".")
+        settle(0.6)
+        drop([], items(pmi)[0][1])
         said = status()
         check("by both it leaves both, and that is said", width.Views == []
               and under(width) == [pmi.Label] and "Plan" in said and "Elevation" in said,

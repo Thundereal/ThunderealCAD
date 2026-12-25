@@ -4850,6 +4850,10 @@ fc_add_gui_test(GuiPMIOwnReferences_tests_run pmi-own-references.py --timeout 20
 # deviations, decimals, a note's text, the text height; OK one undo step, Cancel and Esc
 # put back (974)
 fc_add_gui_test(GuiPMIEditPanel_tests_run pmi-edit-panel.py --timeout 200)
+# Reattach: an annotation's panel says what it is on and has a Pick button for each
+# side; a face picked is taken at once, the annotations on the same place along; one
+# that does not suit is refused; one undo step; from the menu on a missing one (975)
+fc_add_gui_test(GuiPMIReattach_tests_run pmi-reattach.py --timeout 200)
 
 # The 3D model's PMI on a TechDraw page (docs/GDandT.md sec 9, P4): Import
 # Model Annotations makes linked callouts, drawn on the page, in its SVG and

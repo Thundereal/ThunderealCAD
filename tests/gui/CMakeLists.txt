@@ -4972,6 +4972,10 @@ fc_add_gui_test(GuiServePmiViewBrowser_tests_run
 # picked or preselected lights what applies; the query panel lists it.
 fc_add_gui_test(GuiPMIQuery_tests_run pmi-query.py --timeout 300)
 
+# OK on a feature that cannot be made says where to find it, as its panel goes
+# (register 1165)
+fc_add_gui_test(GuiPdInputErrorSaysWhere_tests_run pd-input-error-says-where.py --timeout 120)
+
 # A drawing value reads in the Property View and its panel as the drawing
 # gives it (register 724): 0.254 read "0.25 mm" at the user's 2 decimals.
 fc_add_gui_test(GuiPMIValuesShownExact_tests_run pmi-values-shown-exact.py --timeout 240)

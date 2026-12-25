@@ -454,6 +454,8 @@ private Q_SLOTS:
      * \internal
      */
     void onSetActiveSubWindow(QWidget *window);
+    /// A dock widget of this window was docked, or taken out as a window
+    void onDockPlaced();
     /**
      * Activates the associated tab to this widget.
      */

@@ -44,6 +44,9 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import console_lines  # before the first view, whose route line it is to hear
 from PySide import QtCore, QtWidgets
 from PySide6 import QtOpenGLWidgets
 
@@ -83,23 +86,6 @@ def settle(seconds):
     while time.monotonic() < end:
         QtCore.QCoreApplication.processEvents()
         time.sleep(0.005)
-
-
-def log_text():
-    """The console as the run wrote it: FreeCAD.log on Windows, whose GUI
-    build has no stdout; run.log elsewhere."""
-    try:
-        import ctypes
-
-        ctypes.CDLL(None).fflush(None)
-    except Exception:
-        pass
-    name = "FreeCAD.log" if sys.platform == "win32" else "run.log"
-    try:
-        with open(os.path.join(OUT, name), errors="replace") as f:
-            return f.read()
-    except OSError:
-        return ""
 
 
 class PaintCount(QtCore.QObject):
@@ -160,7 +146,7 @@ def run():
     route, fell = "", []
     end = time.monotonic() + 10.0
     while True:
-        text = log_text()
+        text = console_lines.text()
         said = re.findall(r"render readback composite: (.*)", text)
         route = said[0].strip() if said else ""
         # A route that cannot share here falls back at its import and says

@@ -7406,11 +7406,14 @@ endforeach()
 # GuiServeAnimationSequenceBrowser went red twice beside the Python suite, with
 # no frame read in a whole second of the animation, and passed when it ran
 # alone (2026-12-25). So did GuiEditEndRecomputeByWorker once: the Pad's OK 2.9
-# times as long as leaving the sketch, against 2.5, and 1.7 to 2.2 alone.
+# times as long as leaving the sketch, against 2.5, and 1.7 to 2.2 alone. And
+# GuiEditRebuildPending on three boxes in a night, 0.27 s beside a build
+# against 0.20, and 0.07 against 0.13 alone (2026-12-26).
 foreach(_row IN ITEMS
         GuiAnimationWorkers_tests_run
         GuiDrainMeshesNothingItself_tests_run
         GuiEditEndRecomputeByWorker_tests_run
+        GuiEditRebuildPending_tests_run
         GuiEditorColoursFollowTheTheme_tests_run
         GuiPendingLandingFillsOnPool_tests_run
         GuiServeAnimationSequenceBrowser_tests_run

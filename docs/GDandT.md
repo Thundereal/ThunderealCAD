@@ -775,9 +775,10 @@ once. `Api::featuresOf` is a callout's features, a dimension's several.
 
 Cross-highlighting (sec 6.5), one selection observer for every callout, worked out once the
 selection settles: a callout selected or preselected outlines its faces (their edges, followed
-within 0.2 % of their size, drawn through the model); a face selected or preselected lights the
-callouts that apply to it in the selection colour. Only a part that has a set is looked at, so
-hovering over other parts costs nothing. The outline lives under the callout, and FreeCAD's
+within 0.2 % of their size, drawn through the model). A face lights nothing but itself: until
+register 1156 the callouts that apply to it lit with it, taken out at the user's word
+(2026-12-25). `PMI_SelectAttached` selects the callouts attached to the selected faces, edges
+or points instead, and with callouts selected the geometry they are attached to. The outline lives under the callout, and FreeCAD's
 whole-object selection recolours what is under a selected object: it shows light blue, not the
 selection green -- distinct from the face highlight, which is kept.
 

@@ -367,6 +367,9 @@ ViewProviderCallout* calloutView(App::DocumentObject* obj)
     return dynamic_cast<ViewProviderCallout*>(Gui::Application::Instance->getViewProvider(obj));
 }
 
+/// The one that is lit by itself: under the pointer with its panel up
+App::DocumentObjectT hoveredInEdit;
+
 /** A double click in a 3D view on an annotation opens its panel, as one on
  * its entry in the tree does (register 974). The view itself has no double
  * click of its own: the annotation is the one lit under the pointer, or,
@@ -414,6 +417,16 @@ private:
 
     bool eventFilter(QObject* watched, QEvent* ev) override
     {
+        // The pointer gone from the view, to the tree say, an annotation being
+        // edited no longer lights itself: pointed at in the tree the view
+        // lights it, which goes by the colour it finds there (register 1156)
+        if (ev->type() == QEvent::Leave && qobject_cast<Gui::View3DInventorViewer*>(watched)) {
+            if (auto obj = hoveredInEdit.getObject()) {
+                if (auto vp = calloutView(obj)) {
+                    vp->setHovered(false);
+                }
+            }
+        }
         if (_pending || ev->type() != QEvent::MouseButtonDblClick
             || static_cast<QMouseEvent*>(ev)->button() != Qt::LeftButton) {
             return false;
@@ -444,9 +457,15 @@ private:
 };
 
 /** Cross-highlighting (docs/GDandT.md sec 6.5), one observer for every
- * callout: a callout selected or preselected outlines its faces; a face
- * selected or preselected lights the callouts that apply to it. Worked out
+ * callout: a callout selected or preselected outlines its faces. Worked out
  * once the selection settles, not per message.
+ *
+ * Not the other way: a face lights nothing but itself. Until register 1156
+ * the callouts that apply to it lit with it, which made no sense to the user
+ * ("why dimension turns blue when point at a face it belongs to"); and the
+ * view, lighting a callout already in the highlight's colour as the pointer
+ * went on to it, took that for its own and drew a third colour, red for a
+ * blue highlight. PMI_SelectAttached asks for them instead.
  */
 class CrossHighlight: public Gui::SelectionObserver
 {
@@ -482,9 +501,9 @@ private:
         }
     }
 
-    /// One pick: a callout outlines, a face of an annotated part lights
+    /// One pick: a callout outlines
     void consider(App::DocumentObject* top, const char* sub,
-                  std::set<App::DocumentObject*>& outlined, std::set<App::DocumentObject*>& lit)
+                  std::set<App::DocumentObject*>& outlined)
     {
         if (!top || !top->isAttachedToDocument()) {
             return;
@@ -492,27 +511,6 @@ private:
         App::DocumentObject* leaf = sub && *sub ? top->getSubObject(sub) : top;
         if (auto callout = freecad_cast<PMI::Callout*>(leaf)) {
             outlined.insert(callout);
-            return;
-        }
-        const char* element = sub ? Data::findElementName(sub) : nullptr;
-        if (!leaf || !element || !*element) {
-            return;
-        }
-        if (Data::oldElementName(element).rfind("Face", 0) != 0) {
-            return;
-        }
-        // Only a part that has annotations is looked at
-        auto body = Part::BodyBase::findBodyOf(leaf);
-        if (!PMI::AnnotationSet::find(body ? static_cast<App::DocumentObject*>(body) : leaf)) {
-            return;
-        }
-        App::DocumentObject* solid = nullptr;
-        std::string face, why;
-        if (!PMI::Api::solidReference(top, sub, solid, face, why)) {
-            return;
-        }
-        for (auto& a : PMI::Api::query(solid, face)) {
-            lit.insert(a.callout);
         }
     }
 
@@ -520,21 +518,20 @@ private:
     {
         _pending = false;
         using Light = ViewProviderCallout::Light;
-        std::set<App::DocumentObject*> outlined, lit;
+        std::set<App::DocumentObject*> outlined;
         for (auto& sel : Gui::Selection().getCompleteSelection(Gui::ResolveMode::NoResolve)) {
-            consider(sel.pObject, sel.SubName, outlined, lit);
+            consider(sel.pObject, sel.SubName, outlined);
         }
         // What the pointer is over: in the pre-selection's colour, the rest
         // in the selection's -- under the pointer wins, as on a shape
-        std::set<App::DocumentObject*> hoverOutlined, hoverLit;
+        std::set<App::DocumentObject*> hoverOutlined;
         const auto& pre = Gui::Selection().getPreselection();
         if (pre.pDocName && pre.pObjectName && *pre.pObjectName) {
             if (auto doc = App::GetApplication().getDocument(pre.pDocName)) {
-                consider(doc->getObject(pre.pObjectName), pre.pSubName, hoverOutlined, hoverLit);
+                consider(doc->getObject(pre.pObjectName), pre.pSubName, hoverOutlined);
             }
         }
         outlined.insert(hoverOutlined.begin(), hoverOutlined.end());
-        lit.insert(hoverLit.begin(), hoverLit.end());
         for (auto& o : _outlined) {
             auto obj = o.getObject();
             if (obj && !outlined.count(obj)) {
@@ -543,33 +540,17 @@ private:
                 }
             }
         }
-        for (auto& o : _lit) {
-            auto obj = o.getObject();
-            if (obj && !lit.count(obj)) {
-                if (auto vp = calloutView(obj)) {
-                    vp->setLit(Light::None);
-                }
-            }
-        }
         _outlined.clear();
-        _lit.clear();
         for (auto obj : outlined) {
             if (auto vp = calloutView(obj)) {
                 vp->showFaces(hoverOutlined.count(obj) ? Light::Hovered : Light::Selected);
                 _outlined.emplace_back(obj);
             }
         }
-        for (auto obj : lit) {
-            if (auto vp = calloutView(obj)) {
-                vp->setLit(hoverLit.count(obj) ? Light::Hovered : Light::Selected);
-                _lit.emplace_back(obj);
-            }
-        }
     }
 
     bool _pending = false;
     std::vector<App::DocumentObjectT> _outlined;
-    std::vector<App::DocumentObjectT> _lit;
 };
 
 }  // namespace
@@ -733,18 +714,11 @@ void ViewProviderCallout::colourOutline()
     _outline.setColor(c.r, c.g, c.b);
 }
 
-void ViewProviderCallout::setLit(Light how)
-{
-    if (_lit != how) {
-        _lit = how;
-        refresh();
-    }
-}
-
 void ViewProviderCallout::setHovered(bool on)
 {
     if (_hovered != on) {
         _hovered = on;
+        hoveredInEdit = on ? App::DocumentObjectT(getObject()) : App::DocumentObjectT();
         refresh();
     }
 }
@@ -799,11 +773,10 @@ void ViewProviderCallout::refresh()
     Base::Color own = ownColor();
     colourOutline();
     // Lit by itself: under the pointer in its edit, where the view lights
-    // nothing, and by a face it applies to. In the colours the view lights
-    // with, each made distinct from its own where the two are close
-    const Light how = _hovered ? Light::Hovered : _lit;
-    if (how != Light::None) {
-        own = lightColor(how, &own);
+    // nothing. In the colour the view lights with, made distinct from its own
+    // where the two are close
+    if (_hovered) {
+        own = lightColor(Light::Hovered, &own);
     }
     _drawing.setColor(own.r, own.g, own.b);
     _drawing.setLineWidth(float(LineWidth.getValue()));

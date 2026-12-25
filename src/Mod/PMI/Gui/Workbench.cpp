@@ -47,6 +47,7 @@ void Workbench::addTools(Gui::ToolBarItem& toolbar)
             << "Separator"
             << "PMI_View"
             << "PMI_Query"
+            << "PMI_SelectAttached"
             << "PMI_Check";
 }
 
@@ -68,6 +69,7 @@ Gui::MenuItem* Workbench::setupMenuBar() const
          << "PMI_View"
          << "PMI_ViewNewWindow"
          << "PMI_Query"
+         << "PMI_SelectAttached"
          << "PMI_Check";
     return root;
 }

@@ -898,6 +898,143 @@ bool CmdPMIQuery::isActive()
     return haveDocument(this) && !Gui::Control().activeDialog();
 }
 
+// ---- PMI_SelectAttached ----
+
+namespace
+{
+/// Whether \a sub names a face, an edge or a point, and not an object
+bool namesElement(const char* sub)
+{
+    const char* element = sub ? Data::findElementName(sub) : nullptr;
+    return element && *element;
+}
+
+/// The annotation a selection is of, or null
+PMI::Callout* calloutOf(const Gui::SelectionSingleton::SelObj& sel)
+{
+    if (!sel.pObject || namesElement(sel.SubName)) {
+        return nullptr;
+    }
+    const bool through = sel.SubName && *sel.SubName;
+    return freecad_cast<PMI::Callout*>(through ? sel.pObject->getSubObject(sel.SubName)
+                                               : sel.pObject);
+}
+}  // namespace
+
+DEF_STD_CMD_A(CmdPMISelectAttached)
+
+CmdPMISelectAttached::CmdPMISelectAttached()
+    : Command("PMI_SelectAttached")
+{
+    sAppModule = "PMI";
+    sGroup = QT_TR_NOOP("PMI");
+    sMenuText = QT_TR_NOOP("Select attached");
+    sToolTipText = QT_TR_NOOP("Select the annotations attached to the selected faces, edges or "
+                              "points. With annotations selected, select the geometry they are "
+                              "attached to");
+    sWhatsThis = "PMI_SelectAttached";
+    sStatusTip = sToolTipText;
+    sPixmap = "PMI_SelectAttached";
+}
+
+void CmdPMISelectAttached::activated(int)
+{
+    // What to select, each once: an annotation by itself, an element through
+    // the Body whose solid has it
+    using Item = std::pair<App::DocumentObject*, std::string>;
+    std::vector<Item> found;
+    auto add = [&found](App::DocumentObject* obj, const std::string& sub) {
+        Item item(obj, sub);
+        if (std::find(found.begin(), found.end(), item) == found.end()) {
+            found.push_back(item);
+        }
+    };
+    // Of a selection of both kinds, the kind picked last decides
+    const auto picked = Gui::Selection().getCompleteSelection(Gui::ResolveMode::NoResolve);
+    bool fromCallouts = false;
+    for (auto& sel : picked) {
+        if (calloutOf(sel)) {
+            fromCallouts = true;
+        }
+        else if (namesElement(sel.SubName)) {
+            fromCallouts = false;
+        }
+    }
+    for (auto& sel : picked) {
+        auto callout = calloutOf(sel);
+        if ((callout != nullptr) != fromCallouts) {
+            continue;
+        }
+        if (callout) {
+            for (auto ref : PMI::Api::referencesOf(callout)) {
+                // Its names lead to nothing, or to something else
+                if (ref->getState() == PMI::Annotation::Broken) {
+                    continue;
+                }
+                const auto& solids = ref->references().getValues();
+                const auto subs = ref->references().getSubValues(false);
+                for (std::size_t i = 0; i < solids.size() && i < subs.size(); ++i) {
+                    if (!solids[i]) {
+                        continue;
+                    }
+                    const std::string element = Data::oldElementName(subs[i].c_str());
+                    if (auto body = Part::BodyBase::findBodyOf(solids[i])) {
+                        add(body, element.empty() ? element
+                                                  : std::string(solids[i]->getNameInDocument())
+                                    + "." + element);
+                    }
+                    else {
+                        add(solids[i], element);
+                    }
+                }
+            }
+            continue;
+        }
+        App::DocumentObject* solid = nullptr;
+        std::string element, why;
+        if (!sel.pObject || !namesElement(sel.SubName)
+            || !PMI::Api::solidReference(sel.pObject, sel.SubName, solid, element, why)) {
+            continue;
+        }
+        for (auto& a : PMI::Api::query(solid, element)) {
+            // Those on it: neither those on the whole part, nor a tolerance
+            // that cites a datum on it. "What applies" lists them all
+            if (a.how == "on") {
+                add(a.callout, std::string());
+            }
+        }
+    }
+    if (found.empty()) {
+        Gui::getMainWindow()->showMessage(
+            QObject::tr("Nothing is attached to what is selected."), 5000);
+        return;
+    }
+    std::vector<std::pair<App::DocumentObjectT, std::string>> items;
+    for (auto& [obj, sub] : found) {
+        items.emplace_back(App::DocumentObjectT(obj), sub);
+    }
+    Gui::Selection().clearSelection();
+    for (auto& [obj, sub] : items) {
+        Gui::Selection().addSelection(obj.getDocumentName().c_str(), obj.getObjectName().c_str(),
+                                      sub.empty() ? nullptr : sub.c_str());
+    }
+}
+
+bool CmdPMISelectAttached::isActive()
+{
+    if (!haveDocument(this)) {
+        return false;
+    }
+    for (auto& sel : Gui::Selection().getCompleteSelection(Gui::ResolveMode::NoResolve)) {
+        if (namesElement(sel.SubName) || calloutOf(sel)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// ---- PMI_View ----
+
 DEF_STD_CMD_A(CmdPMIView)
 
 CmdPMIView::CmdPMIView()
@@ -1172,4 +1309,5 @@ void CreatePMICommands()
     mgr.addCommand(new CmdPMIViewNewWindow());
     mgr.addCommand(new CmdPMICheck());
     mgr.addCommand(new CmdPMIQuery());
+    mgr.addCommand(new CmdPMISelectAttached());
 }

@@ -2313,7 +2313,9 @@ namespace
 {
 const std::string linkOfXml("<XLink file=\"");
 
-/// Whether the two files are in one folder: a link's way is the same from both
+/// Whether the two files are in one folder: a link's way is the same from both.
+/// However it is spelled, by a short name on Windows too, as the links' own rule
+/// has it (DocInfo::wayFromElsewhere)
 bool sameFolder(const std::string& a, const std::string& b)
 {
     const auto folder = [](const std::string& file) {
@@ -2321,7 +2323,9 @@ bool sameFolder(const std::string& a, const std::string& b)
         const size_t at = whole.find_last_of("/\\");
         return at == std::string::npos ? std::string() : whole.substr(0, at);
     };
-    return folder(a) == folder(b);
+    const std::string first = folder(a), second = folder(b);
+    return first == second
+        || (!first.empty() && !second.empty() && FileHistory::samePath(first, second));
 }
 }  // namespace
 

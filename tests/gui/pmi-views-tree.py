@@ -353,6 +353,23 @@ def run():
               "PMIRemoveFromView" not in [n for n, _t in got], got)
         check("undone, it is under both again", under(width) == ["Elevation", "Plan"],
               under(width))
+        # one that stands under two views, dragged out by one line, then by both
+        drop([line(width, "Plan")], items(pmi)[0][1])
+        said = main.statusBar().currentMessage()
+        check("dragged out by one of its two lines it leaves that view alone, and that is said",
+              width.Views == [front] and under(width) == ["Elevation"] and "Plan" in said
+              and "Elevation" not in said, (width.Views, under(width), said))
+        doc.undo()
+        settle(0.3)
+        drop([line(width, "Plan"), line(width, "Elevation")], items(pmi)[0][1])
+        said = main.statusBar().currentMessage()
+        check("by both it leaves both, and that is said", width.Views == []
+              and under(width) == [pmi.Label] and "Plan" in said and "Elevation" in said,
+              (width.Views, under(width), said))
+        doc.undo()
+        settle(0.3)
+        check("one undo brings both back", sorted(v.Name for v in width.Views)
+              == ["Elevation", "Plan"], width.Views)
 
         # ---- the eye, no view active ----
         before = camera()
@@ -372,7 +389,35 @@ def run():
         check("none is drawn twice", all(abs(drawn()[n] - once[n]) <= 0.1 * once[n] + 5
                                          for n in every), (once, drawn()))
 
+        # ---- the eye in a step, undone: one hidden by hand before stays so ----
+        width.Visibility = False
+        doc.openTransaction("Plan off")
+        top.Visibility = False
+        doc.commitTransaction()
+        settle(0.3)
+        check("a view switched off in a step hides what only it has",
+              shown() == ["Note"] and not flat.Visibility, drawn())
+        doc.undo()
+        settle(0.3)
+        check("undone, that is back, and the one hidden by hand is not",
+              top.Visibility and flat.Visibility and not width.Visibility
+              and shown() == ["Note", "Tolerance"], (flat.Visibility, width.Visibility, drawn()))
+        doc.openTransaction("Plan on")
+        top.Visibility = False
+        top.Visibility = True
+        doc.commitTransaction()
+        settle(0.3)
+        check("switched on it shows that one too", width.Visibility and shown() == every, drawn())
+        doc.undo()
+        settle(0.3)
+        check("undone, it is hidden as it was by hand", not width.Visibility
+              and shown() == ["Note", "Tolerance"], (width.Visibility, drawn()))
+        width.Visibility = True
+        settle(0.3)
+
         # ---- the eye, a view active ----
+        doc.saveAs(os.path.join(OUT, "eyes.FCStd"))
+        settle(0.3)
         was = {o.Name: (o.Visibility, o.ViewObject.Visibility)
                for o in (width, flat, text, top, front)}
         front.ViewObject.doubleClicked()
@@ -392,6 +437,15 @@ def run():
         now = {o.Name: (o.Visibility, o.ViewObject.Visibility)
                for o in (width, flat, text, top, front)}
         check("nothing of the document changed by it", now == was, (was, now))
+        check("and it does not count as changed", not Gui.getDocument(doc.Name).Modified)
+        space(top, body)
+        check("Space on a view and the Body together: the view's in this 3D view alone, the "
+              "Body's in the document", top.Visibility and not body.Visibility
+              and top.ViewObject.isVisible() and not body.ViewObject.isVisible(),
+              (top.Visibility, top.ViewObject.isVisible(), body.Visibility))
+        space(top, body)
+        check("and back", top.Visibility and body.Visibility and not top.ViewObject.isVisible(),
+              (top.Visibility, top.ViewObject.isVisible(), body.Visibility))
         view.setActiveObject("pmiview", None)
         settle(0.6)
         check("let go, all is as it was", shown() == every, drawn())

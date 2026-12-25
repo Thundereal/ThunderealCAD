@@ -1721,20 +1721,23 @@ DETAIL = "a detail view cannot take them yet"
 NOT_DRAWN = "it was made, and is not on the page"
 
 
-def importAnnotations(view, every=False, replace=False):
+def importAnnotations(view, every=False, replace=False, sync=False):
     """Import or refresh the PMI callouts and dimensions of \\a view's source;
     with \\a every, those whose plane is not the view's too. With \\a replace
     -- the view looking another way than when they were placed -- the
     dimensions kept are placed again as new ones are (the callouts no one
-    moved always are). Returns Imported -- (made, updated, removed), and what was
+    moved always are). With \\a sync, of a view drawn from a PMI view: one the
+    user deleted from the page stays away, one taken out of the PMI view goes
+    also where the user had moved it, and only what is new there is told of
+    when left out. Returns Imported -- (made, updated, removed), and what was
     left out with why -- or None when the
     view has no projection yet (nothing changes then: run it once the view
     is computed)"""
     with _Drawn(_sources(view)):
-        return _import(view, every, replace)
+        return _import(view, every, replace, sync)
 
 
-def _import(view, every, replace):
+def _import(view, every, replace, sync=False):
     """importAnnotations, in the coordinates the view's sources are drawn in"""
     page = _page(view)
     sources = _sources(view)
@@ -1766,6 +1769,14 @@ def _import(view, every, replace):
     pview = getattr(view, "PMIView", None)
     only = _members(pview) if pview is not None else None
     old = _old(view)
+    known = _record(view) if pview is not None else {}
+    if sync and only is not None:
+        # Drawn at the last import and gone from the page since: by hand
+        there = _on_page(view)
+        deleted = [o for o in only if known.get(_key(o)) and _key(o) not in there]
+        only = [o for o in only if o not in deleted]
+    else:
+        deleted = []
     scale = view.getScale()
     segments = _lines(view, names, scale)
     offset = _offset(view, names, shape)
@@ -2153,8 +2164,10 @@ def _import(view, every, replace):
             if c.Name in keep:
                 continue
             # Its 3D object gone, or its feature not shown: gone, unless
-            # the user placed it where they want it
-            if source is not None and c.Source is not None and _moved(c):
+            # the user placed it where they want it. Taken out of the PMI
+            # view it goes with a sync all the same
+            taken_out = sync and only is not None and c.Source not in only
+            if source is not None and c.Source is not None and _moved(c) and not taken_out:
                 left = [(o, KEPT if o == c.Source else why) for o, why in left]
                 continue
             removed.append(c.Label)
@@ -2171,9 +2184,53 @@ def _import(view, every, replace):
         left += [(o.Source, NOT_DRAWN) for o in made + updated if o.Name not in there]
         made = [o for o in made if o.Name in there]
         updated = [o for o in updated if o.Name in there]
+    if only is not None:
+        if sync:
+            left = [(o, why) for o, why in left if _key(o) not in known]
+        _remember(view, only + deleted, deleted)
     result = Imported((made, updated, removed))
     result.left = left
     return result
+
+
+# Which annotations a drawing view's PMI view held when they were last imported
+# (register 1162): its `PMIHeld`, for each "name#id" and "+" where it was drawn,
+# "-" where it was left out. One the user deletes from the page is still "+", so
+# a sync knows it from one that came into the PMI view since.
+
+
+def _key(o):
+    # the id too: a name is free again once its object is deleted
+    return "%s#%d" % (o.Name, o.ID)
+
+
+def _on_page(view):
+    """The 3D annotations the page has of \\a view, by _key()"""
+    out = set()
+    for olds in list(_old(view).values()) + list(_old_dimensions(view).values()):
+        out |= {_key(o.Source) for o in olds if o.Source is not None}
+    return out
+
+
+def _record(view):
+    """{_key(): whether it was drawn} at the last import into \\a view. A page
+    from before there was a record: what is on it"""
+    if not hasattr(view, "PMIHeld"):
+        return dict.fromkeys(_on_page(view), True)
+    return {entry[:-1]: entry[-1:] == "+" for entry in view.PMIHeld}
+
+
+def _remember(view, members, deleted):
+    """Record \\a members, those \\a deleted taken from the page by hand"""
+    if not hasattr(view, "PMIHeld"):
+        # Hidden, and an output: it asks for no recompute
+        view.addProperty("App::PropertyStringList", "PMIHeld", "PMI",
+                         "The annotations its PMI view had when they were last imported",
+                         4 | 8 | 16)
+    there = _on_page(view) | {_key(o) for o in deleted}
+    now = sorted(_key(o) + ("+" if _key(o) in there else "-") for o in members)
+    if list(view.PMIHeld) != now:
+        view.PMIHeld = now
 
 
 def leftOut(results):
@@ -2419,6 +2476,9 @@ def pageFromViews(pviews, page=None, annotate=True):
             dv.addProperty("App::PropertyLinkGlobal", "PMIView", "PMI",
                            "The PMI view it draws: its annotations are the ones imported")
             dv.PMIView = pv
+            # What it has now is what the import to come is of: the page is
+            # not out of date meanwhile
+            _remember(dv, _members(pv), [])
             dv.Label = pv.Label + " view"
             dv.Caption = pv.Label
         # Placed once on the page: adding it puts it at the middle
@@ -2493,23 +2553,40 @@ def _unsyncable(dv, plan):
 
 def outOfSync(dv):
     """Whether \\a dv, drawn from a PMI view, no longer looks as its camera
-    does or at what it shows: what would change, [(object, property, value)]
-    -- empty when nothing -- or a str saying why it cannot follow"""
+    does or at what it shows, or that view has other annotations than when they
+    were last imported: what would change, [(object, property, value)] -- empty
+    when nothing -- or a str saying why it cannot follow"""
     plan = _plan(dv.PMIView)
     why = _unsyncable(dv, plan)
-    return why if why else _changes(dv, plan)
+    if why:
+        return why
+    out = _changes(dv, plan)
+    now = {_key(o) for o in _members(dv.PMIView)}
+    if now != set(_record(dv)):
+        # Written by the import that brings them
+        out.append((dv, "PMIHeld", sorted(now)))
+    return out
+
+
+def looksOtherwise(got):
+    """Whether what outOfSync() returned changes how the view looks, and not
+    only which annotations it has"""
+    return any(prop != "PMIHeld" for _obj, prop, _value in got)
 
 
 def syncViews(views, annotate=True):
     """Make each drawing view of \\a views (a page standing for those on it)
     drawn from a PMI view look again as that one's camera does, at what it
     shows -- its direction, its x direction, its source, a section's cut and
-    its base view -- and, with \\a annotate, import its annotations again, the
-    dimensions and the callouts no one moved placed anew. Headless a view
+    its base view -- and, with \\a annotate, import its annotations again: the
+    dimensions and the callouts no one moved placed anew where it looks another
+    way now, else left where they are; those that came into the PMI view since
+    come, those taken out go, and one the user deleted from the page stays away
+    (register 1162). Headless a view
     projects in place; in the GUI the command imports them once the
     projections are back. The page's scale and the views' places stay.
     Returns (synced, [(view, why) for those that cannot follow])"""
-    synced, left = [], []
+    synced, left, turned = [], [], []
     for dv in pmiViews(views):
         got = outOfSync(dv)
         if isinstance(got, str):
@@ -2520,19 +2597,23 @@ def syncViews(views, annotate=True):
         if not got:
             continue
         for obj, prop, value in got:
-            setattr(obj, prop, value)
+            if prop != "PMIHeld":
+                setattr(obj, prop, value)
         synced.append(dv)
+        if looksOtherwise(got):
+            turned.append(dv)
     if synced:
         synced[0].Document.recompute()
         if annotate:
             for dv in synced:
-                importAnnotations(dv, replace=True)
+                importAnnotations(dv, replace=dv in turned, sync=True)
             synced[0].Document.recompute()
     return synced, left
 
 
 # A page out of sync, said (docs/GDandT.md sec 10.29): after a recompute a
-# page with drawing views a PMI view's camera no longer matches is marked --
+# page with drawing views a PMI view's camera no longer matches, or that lack
+# annotations it has now, is marked --
 # `PMIOutOfSync` on it, which its tree icon shows as a page not kept up to
 # date -- and the Report view names each such view once for what changed.
 # Nothing is drawn again but by Sync PMI Views.
@@ -2545,7 +2626,8 @@ _CHANGED = {"Source": "the parts it shows",
             "Direction": "the direction it looks in",
             "XDirection": "the direction it looks in",
             "SectionNormal": "where it is cut",
-            "SectionOrigin": "where it is cut"}
+            "SectionOrigin": "where it is cut",
+            "PMIHeld": "the annotations in it"}
 
 
 def markOutOfSync(doc):

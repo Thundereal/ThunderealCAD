@@ -1,4 +1,4 @@
-"""An annotation lit: under the pointer, selected, by its face, and in its panel.
+"""An annotation lit: under the pointer, selected, and in its panel; not by its face.
 
 A PartDesign Body -- a 40 x 20 x 10 box -- and its width, a dimension that
 stands beside the part. What the 3D view shows is read from the view's own
@@ -15,8 +15,8 @@ defaults, and the annotation's own colour for both. What is checked
     selection's colour; the two differ;
   - where a highlight is the annotation's own colour, the annotation lit
     is drawn in another colour, the one an edge of that colour is lit in;
-  - lit by one of its faces, it has the colour of how the face is lit:
-    under the pointer or selected;
+  - one of its faces under the pointer, or selected, leaves it in its own
+    colour (register 1156; until then it lit with the face);
   - with its panel up, the pointer over its strokes lights it the same way,
     and it is as at rest again when the pointer leaves;
   - a new annotation has the colour annotations had in the 3D view until
@@ -366,20 +366,19 @@ def run():
                 Gui.Selection.clearSelection()
                 settle(0.3)
 
-                # by one of its faces: the pointer over the face seen edge on
+                # not by one of its faces: the pointer over the face seen edge on
                 Gui.Selection.setPreselection(body, "%s.%s" % (box.Name, face_at(box.Shape,
                                                                               V(0, 10, 5))))
                 settle(0.4)
                 got = colour(label)
-                check("%s: a face of it under the pointer lights it as the pointer on it does"
-                      % where, same(got, hovered), (got, hovered))
+                check("%s: a face of it under the pointer leaves it in its own colour" % where,
+                      same(got, OWN), (got, OWN))
                 Gui.Selection.clearPreselection()
                 pick(doc, body, box, V(0, 10, 5))
                 settle(0.4)
                 got = colour(label)
-                check("%s: the face selected lights it in the selection's colour" % where,
-                      far(got, OWN) > 60 if selected == OWN else same(got, selected),
-                      (got, selected))
+                check("%s: the face selected leaves it in its own colour" % where,
+                      same(got, OWN), (got, OWN))
                 Gui.Selection.clearSelection()
                 settle(0.3)
 

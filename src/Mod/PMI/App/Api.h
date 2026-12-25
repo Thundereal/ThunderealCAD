@@ -44,6 +44,7 @@ class Callout;
 class ElementReference;
 struct ReferenceSide;
 class TolerancedFeature;
+class View;
 
 /** What the commands do, App side: headless, scriptable, tested
  * (docs/GDandT.md sec 3, 4). The Gui commands are one call each to these.
@@ -102,6 +103,26 @@ PMIExport Callout* stackUnder(const Callout* callout);
 /// The features a callout is about: a dimension's, or the one feature of a
 /// tolerance, a datum or a note
 PMIExport std::vector<const ElementReference*> referencesOf(const Callout* callout);
+
+/// Whether \a view looks at its part from a slant: along none of the part's
+/// three axes
+PMIExport bool slanted(const View* view);
+/** The annotations of \a view's part that face its camera, what a new view
+ * is filled with: those whose plane lies square to it, read from its side.
+ * From a slant none does as a rule, and it is all that are seen from their
+ * front.
+ */
+PMIExport std::vector<Callout*> facing(const View* view);
+/** \a callouts shown in \a view too, beside the views they are in; how many
+ * were not in it before. Those of another part are left out.
+ *
+ * No annotation turns by it. A view whose AnnotationPlane is on gives its
+ * plane to what is placed automatically: where one that comes in would turn
+ * into it, that is switched off. Where it is on for annotations already in
+ * the view, which would turn back without it, the one that comes in stays as
+ * it stands instead, its automatic position off.
+ */
+PMIExport int show(View* view, const std::vector<Callout*>& callouts);
 
 /// A callout that applies to a face, and how: "on" it, or citing a datum on
 /// it ("datum A")

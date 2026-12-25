@@ -43,16 +43,19 @@
 
 #include <App/Application.h>
 #include <App/Document.h>
+#include <App/DocumentObserver.h>
 #include <App/GroupExtension.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
+#include <Gui/Selection/Selection.h>
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
 #include <Gui/ViewVisibility.h>
 #include <Gui/ViewerContext.h>
+#include <Mod/PMI/App/AnnotationSet.h>
 #include <Mod/PMI/App/Callout.h>
 #include <Mod/PMI/App/View.h>
 
@@ -590,16 +593,86 @@ void ViewProviderView::setupContextMenu(QMenu* menu, QObject* receiver, const ch
 
 void ViewProviderView::addViewsMenu(QMenu* menu, const PMI::Callout* callout)
 {
-    if (!callout || callout->Views.getValues().empty()) {
+    auto set = callout ? callout->getSet() : nullptr;
+    if (!set) {
         return;
     }
     App::Document* doc = callout->getDocument();
+    // The views it can be in, ticked where it is, with those selected along
+    // with it: a click puts all of them in, or takes them out (1124)
+    std::vector<App::DocumentObjectT> those {App::DocumentObjectT(callout)};
+    bool among = false;
+    std::vector<App::DocumentObjectT> along;
+    for (auto& sel : Gui::Selection().getSelectionEx()) {
+        auto other = freecad_cast<PMI::Callout*>(sel.getObject());
+        if (other == callout) {
+            among = true;
+        }
+        else if (other && other->getSet() == set) {
+            along.emplace_back(other);
+        }
+    }
+    if (among) {
+        those.insert(those.end(), along.begin(), along.end());
+    }
+    QMenu* within = nullptr;
+    for (auto obj : set->Group.getValues()) {
+        auto view = freecad_cast<PMI::View*>(obj);
+        if (!view) {
+            continue;
+        }
+        if (!within) {
+            within = menu->addMenu(QObject::tr("PMI views"));
+            within->setObjectName(QStringLiteral("PMIViews"));
+            within->setToolTipsVisible(true);
+        }
+        bool in = true;
+        for (auto& one : those) {
+            auto c = freecad_cast<PMI::Callout*>(one.getObject());
+            in = in && c && c->inView(view);
+        }
+        QAction* act = within->addAction(QString::fromUtf8(view->Label.getValue()));
+        act->setCheckable(true);
+        act->setChecked(in);
+        act->setToolTip(QObject::tr("Shown in this PMI view, and on a drawing made of it"));
+        App::DocumentObjectT where(view);
+        QObject::connect(act, &QAction::triggered, [those, where, in] {
+            auto view = freecad_cast<PMI::View*>(where.getObject());
+            if (!view) {
+                return;
+            }
+            Gui::Command::openCommand(in ? QT_TRANSLATE_NOOP("Command", "Take out of PMI view")
+                                         : QT_TRANSLATE_NOOP("Command", "Put into PMI view"));
+            const std::string to = view->getFullName(true);
+            Gui::Command::doCommand(Gui::Command::Doc, "import PMI");
+            for (auto& one : those) {
+                auto c = one.getObject();
+                if (!c) {
+                    continue;
+                }
+                const std::string name = c->getFullName(true);
+                if (in) {
+                    Gui::Command::doCommand(Gui::Command::Doc,
+                                            "%s.Views = [v for v in %s.Views if v != %s]",
+                                            name.c_str(), name.c_str(), to.c_str());
+                }
+                else {
+                    Gui::Command::doCommand(Gui::Command::Doc, "PMI.show(%s, [%s])", to.c_str(),
+                                            name.c_str());
+                }
+            }
+            Gui::Command::updateActive();
+            Gui::Command::commitCommand();
+        });
+    }
     Gui::ViewerContext* viewer = currentViewer(doc);
     auto gdoc = Gui::Application::Instance->getDocument(doc);
-    if (!viewer || !gdoc) {
+    if (!viewer || !gdoc || callout->Views.getValues().empty()) {
         return;
     }
-    QMenu* sub = menu->addMenu(QObject::tr("PMI views"));
+    // Those it is in, to look at
+    QMenu* sub = menu->addMenu(QObject::tr("Show PMI view"));
+    sub->setObjectName(QStringLiteral("PMIShowView"));
     const PMI::View* now = activeIn(viewer);
     std::weak_ptr<const void> life = viewer->lifetime();
     for (auto obj : callout->Views.getValues()) {

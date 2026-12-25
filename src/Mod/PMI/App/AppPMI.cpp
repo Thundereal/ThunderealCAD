@@ -115,6 +115,15 @@ public:
                            "put in by setting its Plane, with AutoPlace off: 'Face' (along the "
                            "flat face it is on), 'Top', 'Front', 'Right'; none where its kind "
                            "leaves no choice");
+        add_varargs_method("facing", &Module::facing,
+                           "facing(view) -> [annotations] of the PMI view's part that lie "
+                           "square to its camera, read from its side; from a slant all that "
+                           "are seen from their front");
+        add_varargs_method("show", &Module::show,
+                           "show(view, annotations=facing(view)) -> how many came into the PMI "
+                           "view that were not in it; the views they are in already stay, and "
+                           "none turns by it: where one would, the view's AnnotationPlane is "
+                           "switched off");
         add_varargs_method("stepExchange", &Module::stepExchange,
                            "stepExchange() -> (True, '') when the GD&T of STEP files is read "
                            "and written, else (False, why not)");
@@ -316,6 +325,52 @@ private:
                 Py::asObject(new Base::PlacementPy(new Base::Placement(choice.plane)))));
         }
         return res;
+    }
+
+    static View* viewArg(PyObject* pyobj)
+    {
+        auto view = freecad_cast<View*>(toObject(pyobj));
+        if (!view) {
+            throw Py::TypeError("a PMI view is wanted");
+        }
+        return view;
+    }
+
+    Py::Object facing(const Py::Tuple& args)
+    {
+        PyObject* pyobj;
+        if (!PyArg_ParseTuple(args.ptr(), "O", &pyobj)) {
+            throw Py::Exception();
+        }
+        Py::List res;
+        for (auto callout : Api::facing(viewArg(pyobj))) {
+            res.append(Py::asObject(callout->getPyObject()));
+        }
+        return res;
+    }
+
+    Py::Object show(const Py::Tuple& args)
+    {
+        PyObject* pyobj;
+        PyObject* pylist = nullptr;
+        if (!PyArg_ParseTuple(args.ptr(), "O|O", &pyobj, &pylist)) {
+            throw Py::Exception();
+        }
+        auto view = viewArg(pyobj);
+        std::vector<Callout*> callouts;
+        if (pylist && pylist != Py_None) {
+            for (const auto& item : Py::Sequence(pylist)) {
+                auto callout = freecad_cast<Callout*>(toObject(Py::Object(item).ptr()));
+                if (!callout) {
+                    throw Py::TypeError("PMI annotations are wanted");
+                }
+                callouts.push_back(callout);
+            }
+        }
+        else {
+            callouts = Api::facing(view);
+        }
+        return Py::Long(Api::show(view, callouts));
     }
 
     Py::Object stackUnder(const Py::Tuple& args)

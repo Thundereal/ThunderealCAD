@@ -264,6 +264,27 @@ void ViewProviderGroupExtension::buildExport() const {
         auto children = vp->claimChildren();
         filterLinksByScope(obj,children);
         outSet.insert(children.begin(),children.end());
+
+        // A group's member the group does not claim, for another member does:
+        // a 3D annotation stands under the PMI view it is in, which no link
+        // of the view leads to -- the annotation links the view -- so the
+        // view's own claim above does not count (register 1127)
+        auto inner = obj->getExtensionByType<App::GroupExtension>(true);
+        if (!inner || children.empty()) { continue; }
+        std::set<App::DocumentObject*> rest;
+        for (auto member : inner->Group.getValues()) {
+            if (member && !outSet.count(member))
+                rest.insert(member);
+        }
+        for (auto child : children) {
+            if (rest.empty()) { break; }
+            auto childVp = Gui::Application::Instance->getViewProvider(child);
+            if (!childVp) { continue; }
+            for (auto claimed : childVp->claimChildren()) {
+                if (rest.erase(claimed))
+                    outSet.insert(claimed);
+            }
+        }
     }
     excludeFromExport(outSet);
 

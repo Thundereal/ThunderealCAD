@@ -25,7 +25,9 @@
 #ifndef PMI_ANNOTATION_H
 #define PMI_ANNOTATION_H
 
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <App/DocumentObject.h>
@@ -110,6 +112,22 @@ public:
     bool reattach(std::size_t side, App::DocumentObject* part,
                   const std::vector<std::string>& subs, const std::vector<long>& kinds,
                   std::string& why);
+    /// All its properties as they were at one moment, by name
+    struct Kept
+    {
+        std::vector<std::pair<std::string, std::shared_ptr<App::Property>>> properties;
+        bool touched = false;
+    };
+    /// All its properties as they are now, to put back with putBack(): what
+    /// follows from a change of its references is more than its side's own
+    /// properties (a dimension's value, the angle taken, its plane)
+    Kept keptProperties() const;
+    /// As it was when \a kept was taken, found or missing, and none of that
+    /// an edit of the user's: not "moved", no value measured anew. What
+    /// reattach() does where nothing suits, and what puts an annotation
+    /// back on a reference that was already missing, which reattach()
+    /// cannot: it takes only what is found
+    void putBack(const Kept& kept);
     /// The objects that link holds, in the order of the sides
     std::vector<App::DocumentObject*> legacyFeatures() const;
     /// What the old link's objects hold taken over, and the link emptied;

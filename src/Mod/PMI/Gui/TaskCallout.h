@@ -31,6 +31,7 @@
 
 #include <App/DocumentObserver.h>
 #include <Gui/Selection/Selection.h>
+#include <Mod/PMI/App/Annotation.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 
@@ -114,10 +115,9 @@ private:
     {
         App::DocumentObjectT obj;
         std::size_t side = 0;
-        /// What it was on then: put back when its tick is taken away
-        App::DocumentObjectT part;
-        std::vector<std::string> subs;
-        long kind = 0;
+        /// As it was then, found or missing: put back when its tick is
+        /// taken away
+        PMI::Annotation::Kept was;
     };
     /// A side's row
     struct Side

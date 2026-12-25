@@ -376,9 +376,7 @@ void TaskCallout::addSides(QFormLayout* form)
                     Other same;
                     same.obj = App::DocumentObjectT(other);
                     same.side = j;
-                    same.part = App::DocumentObjectT(theirs[j]->reference.part());
-                    same.subs = theirs[j]->References.getSubValues();
-                    same.kind = theirs[j]->Kind.getValue();
+                    same.was = other->keptProperties();
                     row.same.push_back(same);
                 }
             }
@@ -691,8 +689,15 @@ void TaskCallout::moveOther(std::size_t side, int row)
         }
     }
     else {
-        // Left where it was when the panel opened
-        moved = other->reattach(same.side, same.part.getObject(), same.subs, {same.kind}, why);
+        // As it was when the panel opened, missing if it was: all of it
+        // but the text height, which "Apply to all" may have given since
+        const double height = other->TextHeight.getValue();
+        other->putBack(same.was);
+        if (other->TextHeight.getValue() != height) {
+            other->TextHeight.setValue(height);
+        }
+        moved = true;
+        _pickNote->hide();
     }
     if (!moved && !why.empty()) {
         _pickNote->setText(tr("%1 stays where it is: %2")

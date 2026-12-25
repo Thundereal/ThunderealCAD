@@ -4589,6 +4589,9 @@ fc_add_gui_test(GuiTaskDockSmallWidening_tests_run task-dock-small-widening.py -
 # Nine sessions, one after another
 fc_add_gui_test(GuiDockOpensAtItsOwnHeight_tests_run dock-opens-at-its-own-height.py
                 --timeout 900)
+# A panel that was a window of its own once, given back to the main window by a
+# look, leaves the 3D view its room (register 1122)
+fc_add_gui_test(GuiDockOnceAWindow_tests_run dock-once-a-window.py --timeout 240)
 # A dialog's form is never squeezed below what its layout needs, whatever
 # minimum width its .ui gives it: the Welding Symbol form in the Classic look,
 # docked, docked wider by a drag, and in an overlay (register 854)

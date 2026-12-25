@@ -5646,6 +5646,11 @@ fc_add_gui_test(GuiWorkerProgressEsc_tests_run
 fc_add_gui_test(GuiEscOneEndEdit_tests_run
                 esc-one-end-edit.py --timeout 300)
 
+# An edit in each of two documents: the end of one leaves the other its
+# panel (register 1123).
+fc_add_gui_test(GuiTwoDocumentsTwoEdits_tests_run
+                two-documents-two-edits.py --timeout 300)
+
 # Delete while an edit is open, in whichever window it runs (register 405).
 fc_add_gui_test(GuiDeleteWhileEditing_tests_run
                 delete-while-editing.py --timeout 300)

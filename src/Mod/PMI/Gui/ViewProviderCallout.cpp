@@ -78,6 +78,7 @@
 #include <Gui/Inventor/DistinctColor.h>
 #include <Gui/Inventor/So3DAnnotation.h>
 #include <Gui/MDIView.h>
+#include <Gui/MainWindow.h>
 #include <Gui/Tree.h>
 #include <Gui/Utilities.h>
 #include <Gui/ViewParams.h>
@@ -99,6 +100,7 @@
 #include <QCursor>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QStringList>
 #include <QTimer>
 
 #include <Gui/Control.h>
@@ -1488,10 +1490,22 @@ void ViewProviderAnnotationSet::dropObject(App::DocumentObject* obj)
         return;
     }
     Gui::Command::doCommand(Gui::Command::Doc, "import PMI");
+    // Which lines are dragged is the tree's selection: with those under two
+    // views selected it leaves both, so what was done is said
+    QStringList left;
     for (auto view : ViewProviderView::selectedUnder(obj)) {
         Gui::Command::doCommand(Gui::Command::Doc, "PMI.hide(%s, [%s])",
                                 view->getFullName(true).c_str(), obj->getFullName(true).c_str());
+        left << QString::fromUtf8(view->Label.getValue());
     }
+    Gui::getMainWindow()->showMessage(
+        left.isEmpty() ? QObject::tr("%1 stays in its PMI views: select its line under one of them "
+                                     "and drag that")
+                             .arg(QString::fromUtf8(obj->Label.getValue()))
+                       : QObject::tr("%1 is no longer in: %2")
+                             .arg(QString::fromUtf8(obj->Label.getValue()),
+                                  left.join(QStringLiteral(", "))),
+        8000);
 }
 
 QIcon ViewProviderAnnotationSet::getIcon() const

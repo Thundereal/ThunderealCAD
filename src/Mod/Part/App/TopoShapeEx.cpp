@@ -65,6 +65,7 @@
 # include <BRepCheck_ListOfStatus.hxx>
 # include <BRepCheck_Result.hxx>
 # include <BRepClass_FaceClassifier.hxx>
+# include <BRepClass3d_SolidExplorer.hxx>
 # include <BRepFilletAPI_MakeFillet.hxx>
 # include <BRepFilletAPI_MakeChamfer.hxx>
 # include <BRepGProp.hxx>
@@ -2495,6 +2496,29 @@ TopoShape &TopoShape::makEPrism(const TopoShape &base, const gp_Vec& vec, const 
     return makEShape(mkPrism,base,op);
 }
 
+/** Whether a point inside 'face' lies on 'other'. A face made again where
+ * it was holds a point of the face it was, and a face that joins several
+ * holds a point of each; a neighbour on the same surface gives a point the
+ * face does not hold.
+ */
+static bool holdsPointOf(const TopoDS_Shape &other, const TopoDS_Shape &face)
+{
+    gp_Pnt pnt;
+    try {
+        // A point away from the face's edges, found from its own outline:
+        // not its centre of mass, which a ring or a cylinder's face does
+        // not hold, and not a point of a hole
+        if (!BRepClass3d_SolidExplorer::FindAPointInTheFace(TopoDS::Face(face), pnt))
+            return false;
+    }
+    catch (Standard_Failure &) {
+        return false;
+    }
+    // To within what 'other' and its edges bear: an edge a refine fused
+    // carries the tolerance of the edges it replaces
+    return holdsPoint(other, pnt, Precision::Confusion(), false);
+}
+
 void GenericShapeMapper::init(const TopoShape &src, const TopoDS_Shape &dst)
 {
     for (TopExp_Explorer exp(dst, TopAbs_FACE); exp.More(); exp.Next()) {
@@ -2503,7 +2527,9 @@ void GenericShapeMapper::init(const TopoShape &src, const TopoDS_Shape &dst)
             continue;
 
         std::unordered_map<TopoDS_Shape, int, ShapeHasher> map;
-        // The same faces in the order they are met
+        // The same faces in the order they are met. The map is for counting
+        // only: it hands the faces out by their addresses, another order in
+        // every run, and no name may come of that
         std::vector<TopoDS_Shape> met;
         bool found = false;
 
@@ -2553,25 +2579,44 @@ void GenericShapeMapper::init(const TopoShape &src, const TopoDS_Shape &dst)
         std::unique_ptr<Geometry> g(Geometry::fromShape(dstFace, /*silent*/true));
         if (!g) continue;
 
-        if (walk == Walk::Map) {
-            for (auto &v : map) {
-                std::unique_ptr<Geometry> g2(Geometry::fromShape(v.first, /*silent*/true));
-                if (g2 && g2->isSame(*g,1e-7,1e-12)) {
-                    this->insert(false, v.first, dstFace);
-                    break;
-                }
-            }
-            continue;
-        }
-        if (walk == Walk::MetBackward)
-            std::reverse(met.begin(), met.end());
+        std::vector<TopoDS_Shape> same;
         for (auto &face : met) {
             std::unique_ptr<Geometry> g2(Geometry::fromShape(face, /*silent*/true));
-            if (g2 && g2->isSame(*g,1e-7,1e-12)) {
-                this->insert(false, face, dstFace);
-                break;
-            }
+            if (g2 && g2->isSame(*g,1e-7,1e-12))
+                same.push_back(face);
         }
+        if (same.size() > 1) {
+            // Several faces of the source lie on this surface and share an
+            // edge with dstFace: the face it was before its other edges
+            // were fused, the faces it joins, and neighbours on the same
+            // cylinder that stay faces of their own. Those that lie where
+            // dstFace does are what it was made of -- one, or every one
+            // that was joined, and the first of their names leads, as for
+            // any element with several sources. A neighbour is not: named
+            // after it, the face took the name the neighbour itself was to
+            // keep. Which is which was left to the order of the map above,
+            // so the same feature recomputed twice in one process named
+            // its faces otherwise. Where no point tells, the first met.
+            std::vector<TopoDS_Shape> within;
+            if (walk == Walk::MetBackward) {
+                for (auto it = same.rbegin(); it != same.rend(); ++it) {
+                    if (holdsPointOf(dstFace, *it))
+                        within.push_back(*it);
+                }
+            }
+            else {
+                for (auto &face : same) {
+                    if (holdsPointOf(dstFace, face))
+                        within.push_back(face);
+                }
+            }
+            if (within.empty())
+                same.resize(1);
+            else
+                same.swap(within);
+        }
+        for (auto &face : same)
+            this->insert(false, face, dstFace);
     }
 }
 

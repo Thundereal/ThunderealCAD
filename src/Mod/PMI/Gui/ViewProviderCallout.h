@@ -178,9 +178,40 @@ private:
     /// up: where a press takes it for a drag
     bool grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const;
 
+    /// The drag ended: whether it moved anything. The panel says what a move
+    /// left (its automatic position off)
+    bool endDrag();
+
+    /** A view's selection off for as long as this lives, and as it was
+     * again when it goes -- unless the view went first.
+     *
+     * The view's selection has a left button's release before any edit, and
+     * over a face, an edge or another annotation it takes it for a click
+     * there: that is selected, the edit never hears of the release, and the
+     * annotation goes on following the pointer with no button down (register
+     * 1111). Held by the drag from the press on the strokes on, so every way
+     * the drag ends puts the selection back: the release, the edit's end by
+     * OK, Cancel or from elsewhere, another view taking the edit, the
+     * document closed.
+     */
+    class SelectionOff
+    {
+    public:
+        explicit SelectionOff(Gui::ViewerContext* viewer);
+        ~SelectionOff();
+        SelectionOff(const SelectionOff&) = delete;
+        SelectionOff& operator=(const SelectionOff&) = delete;
+
+    private:
+        Gui::ViewerContext* _viewer;
+        std::weak_ptr<const void> _alive;
+        bool _was;
+    };
+
     /// The drag, from the press on its strokes to the release
     struct Drag
     {
+        std::shared_ptr<SelectionOff> selection;  ///< the view picks nothing meanwhile
         bool pressed = false;        ///< the button is down on its strokes
         bool moving = false;         ///< and the pointer went far enough for a drag
         SbVec2s at;                  ///< where it was pressed, in the view

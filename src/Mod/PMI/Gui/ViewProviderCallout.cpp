@@ -961,6 +961,7 @@ bool ViewProviderCallout::doubleClicked()
 
 void ViewProviderCallout::unsetEdit(int ModNum)
 {
+    _drag = Drag();
     if (ModNum == ViewProvider::Default) {
         // Ended from elsewhere than its panel's buttons (End edit): what the
         // panel changed is kept, one undo step
@@ -1015,7 +1016,7 @@ bool spaceOf(const Gui::ViewerContext* viewer, SoNode* node, Base::Placement& sp
 bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbVec2s& cursorPos,
                                              const Gui::ViewerContext* viewer)
 {
-    if (button == 2 && pressed && viewer && viewer->isEditing()) {
+    if (button == 2 && pressed && viewer && viewer->isEditing() && !_drag.pressed) {
         // The right button is the menu's -- Reattach is in it -- and a view
         // opens its menu only where no edit has the pointer (mouseMove())
         const_cast<Gui::ViewerContext*>(viewer)->setEditing(false);
@@ -1024,15 +1025,7 @@ bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbV
         return false;
     }
     if (!pressed) {
-        const bool moved = _drag.moving;
-        _drag = Drag();
-        if (moved) {
-            // Its automatic position is off now: the panel says so
-            if (auto dlg = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog())) {
-                dlg->refill();
-            }
-        }
-        return moved;
+        return endDrag();
     }
     _drag = Drag();
     auto callout = freecad_cast<PMI::Callout*>(getObject());
@@ -1059,7 +1052,41 @@ bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbV
     _drag.moved = App::DocumentObjectT(moved);
     _drag.at = cursorPos;
     _drag.pressed = true;
+    // From the press, not from the first move: a click's release is taken by
+    // the selection just the same. The view is given const here, as to every
+    // view provider; it is the one the press came through
+    _drag.selection = std::make_shared<SelectionOff>(const_cast<Gui::ViewerContext*>(viewer));
     return true;
+}
+
+ViewProviderCallout::SelectionOff::SelectionOff(Gui::ViewerContext* viewer)
+    : _viewer(viewer)
+    , _alive(viewer->lifetime())
+    , _was(viewer->isSelectionEnabled())
+{
+    if (_was) {
+        _viewer->setSelectionEnabled(false);
+    }
+}
+
+ViewProviderCallout::SelectionOff::~SelectionOff()
+{
+    if (_was && !_alive.expired()) {
+        _viewer->setSelectionEnabled(true);
+    }
+}
+
+bool ViewProviderCallout::endDrag()
+{
+    const bool moved = _drag.moving;
+    _drag = Drag();
+    if (moved) {
+        // Its automatic position is off now: the panel says so
+        if (auto dlg = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog())) {
+            dlg->refill();
+        }
+    }
+    return moved;
 }
 
 bool ViewProviderCallout::grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const
@@ -1074,6 +1101,9 @@ bool ViewProviderCallout::grips(const SbVec2s& cursorPos, const Gui::ViewerConte
 
 void ViewProviderCallout::unsetEditViewer(Gui::ViewerContext* viewer)
 {
+    // The edit over, or taken by another view, in the middle of a drag: the
+    // drag is over too
+    _drag = Drag();
     if (viewer && viewer->isEditing()) {
         viewer->setEditing(false);
     }
@@ -1100,6 +1130,12 @@ bool ViewProviderCallout::mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext
                 }
             }
         }
+        return false;
+    }
+    if (!(viewer->mouseButtons() & Qt::LeftButton)) {
+        // The button is up and its release never came: let go outside the
+        // view, or taken by something on the way. The drag ends here
+        endDrag();
         return false;
     }
     const bool starts = !_drag.moving;

@@ -37,6 +37,7 @@
 #include "PagePick.h"
 #include "QGIDecoration.h"
 #include "QGIEdge.h"
+#include "QGIFace.h"
 #include "QGIVertex.h"
 #include "QGIView.h"
 #include "QGVPage.h"
@@ -152,10 +153,15 @@ std::optional<Target> targetOf(QGraphicsItem* item)
 struct Hit
 {
     Target item;                  ///< what the menu is of
-    std::optional<Target> pick;   ///< the edge or the vertex there, any vertex
+    std::optional<Target> pick;   ///< the edge, the vertex or the face there, any vertex
 };
 
-/// The edge or the vertex \a item is, as a click on it selects it
+bool isFace(const Target& target)
+{
+    return !target.sub.empty() && DrawUtil::getGeomTypeFromName(target.sub) == "Face";
+}
+
+/// The edge, the vertex or the face \a item is, as a click on it selects it
 std::optional<Target> pickOf(QGraphicsItem* item)
 {
     std::string sub;
@@ -164,6 +170,13 @@ std::optional<Target> pickOf(QGraphicsItem* item)
     }
     else if (auto vertex = dynamic_cast<QGIVertex*>(item)) {
         sub = DrawUtil::makeGeomName("Vertex", vertex->getProjIndex());
+    }
+    else if (auto face = dynamic_cast<QGIFace*>(item)) {
+        // what is drawn of a section's cut, and a hatch's last good region,
+        // have no number: they are no face of the view to measure
+        if (face->getProjIndex() >= 0) {
+            sub = DrawUtil::makeGeomName("Face", face->getProjIndex());
+        }
     }
     auto view = sub.empty() ? nullptr : dynamic_cast<QGIView*>(item->parentItem());
     auto part = view ? dynamic_cast<DrawViewPart*>(view->getViewObject()) : nullptr;
@@ -179,15 +192,33 @@ std::optional<Hit> targetAt(QGVPage* page, const QPointF& scenePos)
         return std::nullopt;
     }
     const QList<QGraphicsItem*> under = page->items(page->mapFromScene(scenePos));
+    // What a click on the item selects; for what is drawn over the faces of a
+    // section, its cut, which no click selects: the face of the view under it
+    auto pickThere = [&under](QGraphicsItem* item) {
+        // a hatch's tiles, and the area they lie in, are part of the face
+        while (item && !dynamic_cast<QGIPrimPath*>(item) && !dynamic_cast<QGIView*>(item)) {
+            item = item->parentItem();
+        }
+        std::optional<Target> pick = pickOf(item);
+        if (!pick && dynamic_cast<QGIFace*>(item)) {
+            for (auto below : under) {
+                if (below->isVisible() && below->parentItem() == item->parentItem()
+                    && dynamic_cast<QGIFace*>(below) && (pick = pickOf(below))) {
+                    break;
+                }
+            }
+        }
+        return pick;
+    };
     QGraphicsItem* picked = PagePick::pick(under, scenePos);
     if (auto target = targetOf(picked)) {
-        return Hit {*target, pickOf(picked)};
+        return Hit {*target, pickThere(picked)};
     }
     // a view's frame, a picture, the paper between a view's lines
     for (auto item : under) {
         if (item->isVisible()) {
             if (auto target = targetOf(item)) {
-                return Hit {*target, std::nullopt};
+                return Hit {*target, pickThere(item)};
             }
         }
     }
@@ -239,21 +270,65 @@ bool isPick(const Target& target)
     return type == "Edge" || type == "Vertex";
 }
 
+/// The faces selected in views of \a page
+std::vector<Target> selectedFaces(const Target& page)
+{
+    std::vector<Target> faces;
+    for (auto& sel : Gui::Selection().getSelectionEx("*", App::DocumentObject::getClassTypeId(),
+                                                     Gui::ResolveMode::NoResolve)) {
+        auto part = dynamic_cast<DrawViewPart*>(sel.getObject());
+        auto itsPage = part ? part->findParentPage() : nullptr;
+        if (!itsPage || !(targetOf(itsPage) == page)) {
+            continue;
+        }
+        for (auto& sub : sel.getSubNames()) {
+            const Target target = targetOf(part, sub);
+            if (isFace(target)) {
+                faces.push_back(target);
+            }
+        }
+    }
+    return faces;
+}
+
 /** The items the entries work on: every one selected of the kind of \a hit
  * where it is one of them; else it alone, selected now.
  *
  * A point the part has gives the menu of its view, and so does the paper
  * between a view's lines. Edges and vertices picked for a dimension stay
- * picked there (register 956): the menu begins with it.
+ * picked there (register 956): the menu begins with it. With none picked, the
+ * face there is what is selected, as a click on it does; the entries of the
+ * menu are its view's.
  */
-std::vector<Target> takeSelection(const Hit& under)
+std::vector<Target> takeSelection(const Hit& under, const Target& page)
 {
     const Target& hit = under.item;
     const std::vector<Target> selected = selectedItems();
     auto isSelected = [&selected](const Target& target) {
         return std::find(selected.begin(), selected.end(), target) != selected.end();
     };
-    if (under.pick && !(*under.pick == hit)) {
+    const bool onFace = under.pick && isFace(*under.pick);
+    if (onFace) {
+        const bool itsPicks =
+            std::any_of(selected.begin(), selected.end(), [&hit](const Target& target) {
+                return target.doc == hit.doc && target.name == hit.name && isPick(target);
+            });
+        const std::vector<Target> faces = selectedFaces(page);
+        const bool picked = std::find(faces.begin(), faces.end(), *under.pick) != faces.end();
+        // the view itself is selected, not a face of it, which stands for it
+        // in what is selected: one of several to lock or to delete
+        const bool whole = isSelected(hit)
+            && std::none_of(faces.begin(), faces.end(), [&hit](const Target& face) {
+                               return face.doc == hit.doc && face.name == hit.name;
+                           });
+        if (!itsPicks && !picked && !whole) {
+            selectOnly({*under.pick});
+        }
+        if (!whole) {
+            return {hit};
+        }
+    }
+    else if (under.pick && !(*under.pick == hit)) {
         // one of the part's own points
         if (!isSelected(*under.pick)) {
             selectOnly({*under.pick});
@@ -379,10 +454,12 @@ private:
 class Builder
 {
 public:
-    Builder(QMenu* menu, const Target& page, const std::vector<Target>& items)
+    Builder(QMenu* menu, const Target& page, const std::vector<Target>& items,
+            const std::optional<Target>& face)
         : m_menu(menu)
         , m_page(page)
         , m_items(items)
+        , m_face(face)
     {}
 
     void build()
@@ -441,7 +518,8 @@ private:
     }
 
     /// The dimension that fits the edges and vertices picked in a view of this
-    /// page. The tool takes them itself, and offers the others that fit
+    /// page. The tool takes them itself, and offers the others that fit. With
+    /// none picked, the area of the face under the pointer
     void dimension()
     {
         const std::vector<Target> selected = selectedItems();
@@ -453,9 +531,17 @@ private:
                 auto page = target.part()->findParentPage();
                 return page && targetOf(page) == m_page;
             });
-        if (any && command("TechDraw_Dimension")) {
-            m_menu->addSeparator();
+        if (!any && !m_face) {
+            return;
         }
+        QAction* action = command("TechDraw_Dimension");
+        if (!action) {
+            return;
+        }
+        if (!any) {
+            onItems(action, {*m_face}, "TechDraw_Dimension");
+        }
+        m_menu->addSeparator();
     }
 
     /// \a action works on \a items and on nothing else that is selected, as the
@@ -679,6 +765,7 @@ private:
     QMenu* m_menu;
     Target m_page;
     std::vector<Target> m_items;
+    std::optional<Target> m_face;   ///< the face under the pointer
 };
 
 }  // namespace
@@ -700,7 +787,10 @@ bool PageItemMenu::fill(QMenu* menu, QGVPage* page, const QPointF& scenePos)
     if (!hit || !drawPage) {
         return false;
     }
-    Builder(menu, targetOf(drawPage), takeSelection(*hit)).build();
+    const Target itsPage = targetOf(drawPage);
+    const std::vector<Target> items = takeSelection(*hit, itsPage);
+    const bool onFace = hit->pick && isFace(*hit->pick);
+    Builder(menu, itsPage, items, onFace ? hit->pick : std::nullopt).build();
     return !menu->isEmpty();
 }
 

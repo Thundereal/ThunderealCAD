@@ -115,6 +115,25 @@ namespace App
 long readersMarkedAcrossFiles();  // DocumentObject.cpp
 }
 
+namespace App
+{
+void seenAcrossFilesCounts(long& states, long& records, long& objects, long& made);  // Document.cpp
+}
+
+static PyObject* sSeenAcrossFiles(PyObject* /*self*/, PyObject* args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    long states = 0, records = 0, objects = 0, made = 0;
+    App::seenAcrossFilesCounts(states, records, objects, made);
+    Py::Dict res;
+    res.setItem("states", Py::Long(states));
+    res.setItem("records", Py::Long(records));
+    res.setItem("objects", Py::Long(objects));
+    res.setItem("made", Py::Long(made));
+    return Py::new_reference_to(res);
+}
+
 static PyObject* sReadersMarkedAcrossFiles(PyObject* /*self*/, PyObject* args)
 {
     if (!PyArg_ParseTuple(args, ""))
@@ -376,6 +395,12 @@ PyMethodDef Application::Methods[] = {
      "For testing: how many readers in other files were marked to wait for a\n"
      "recompute, because a value of what they read was written, since the\n"
      "program started."},
+    {"_seenAcrossFiles", (PyCFunction) sSeenAcrossFiles, METH_VARARGS,
+     "_seenAcrossFiles() -> dict\n\n"
+     "For the tests: what is kept of what a document read of other files, by its\n"
+     "states (an undo puts a reader back clean only if what it reads there is as\n"
+     "it was then): 'states' kept for, the 'records' they share, the 'objects'\n"
+     "of other files in those, and the records 'made' since the program started."},
     {"isRestoring", (PyCFunction) Application::sIsRestoring, METH_VARARGS,
      "isRestoring() -> Bool -- Test if the application is opening some document"},
     {"dumpSWIG", (PyCFunction) sDumpSWIG, METH_VARARGS,

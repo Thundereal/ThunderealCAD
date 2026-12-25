@@ -19714,6 +19714,116 @@ class XLinkIntoUnsavedCases(unittest.TestCase):
         self.assertEqual(self.savedPath(path).replace("\\", "/"), "../part/bolt.FCStd")
 
 
+class LinkIntoUnsavedObjectDeletedCases(unittest.TestCase):
+    """An object deleted that another document links to (register 1166).
+
+    A link between two saved documents let go of it. One made while either had
+    no file was not told: it kept the object, freed with undo off, and the next
+    look at its document read it. What a link says after the deletion, and
+    after that is undone, is the same however the two documents stand.
+    """
+
+    KINDS = {
+        "Link": ("App::PropertyXLink", lambda obj: obj),
+        "Sub": ("App::PropertyXLinkSub", lambda obj: (obj, ["Vertex1"])),
+        "SubList": ("App::PropertyXLinkSubList", lambda obj: [(obj, ["Vertex1"])]),
+        "List": ("App::PropertyXLinkList", lambda obj: [obj]),
+    }
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="fc-xdeleted-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.made = []
+
+    def tearDown(self):
+        for name in self.made:
+            if name in FreeCAD.listDocuments():
+                FreeCAD.closeDocument(name)
+
+    def newDocument(self, name, undo, saved):
+        doc = FreeCAD.newDocument(name)
+        self.made.append(doc.Name)
+        doc.UndoMode = undo
+        if saved:
+            doc.saveAs(os.path.join(self.dir, doc.Name + ".FCStd"))
+        return doc
+
+    def after(self, kind, undo, targetSaved, ownerSaved):
+        target = self.newDocument("XDeletedTarget", undo, targetSaved)
+        owner = self.newDocument("XDeletedOwner", undo, ownerSaved)
+        bolt = target.addObject("App::FeatureTest", "Bolt")
+        target.addObject("App::FeatureTest", "Stays")
+        holder = owner.addObject("App::FeatureTest", "Holder")
+        if kind == "App::Link":
+            link = owner.addObject("App::Link", "L")
+            link.LinkedObject = bolt
+        elif kind == "Expression":
+            bolt.Integer = 7
+            holder.setExpression("Integer", "%s#Bolt.Integer" % target.Name)
+            owner.recompute()
+            self.allowForeign()
+            holder.touch()
+        else:
+            type_, value = self.KINDS[kind]
+            holder.addProperty(type_, "L")
+            holder.L = value(bolt)
+        owner.recompute()
+        target.recompute()
+        if kind == "Expression":
+            self.assertEqual(holder.Integer, 7)
+        del bolt
+        # as a command does it: one step, whichever documents it changes
+        FreeCAD.setActiveTransaction("delete")
+        target.removeObject("Bolt")
+        FreeCAD.closeActiveTransaction()
+        said = [self.said(kind, owner)]
+        owner.mustExecute()
+        owner.recompute()
+        if undo:
+            for doc in (target, owner):
+                if "delete" in doc.UndoNames:
+                    doc.undo()
+            self.assertIsNotNone(target.getObject("Bolt"))
+            said.append(self.said(kind, owner))
+            owner.recompute()
+        for doc in (owner, target):
+            FreeCAD.closeDocument(doc.Name)
+        return said
+
+    def allowForeign(self):
+        """An expression that reads another document asks for it (docs/Sandbox.md)"""
+        security = FreeCAD.ExpressionSecurity
+        for asked in security.pending():
+            if asked["permission"] == "doc.foreign":
+                security.grant(asked["principal"], "doc.foreign", asked["target"], True, "session")
+                security.clearPending(asked["principal"], "doc.foreign", asked["target"])
+                self.addCleanup(security.revoke, asked["principal"], "doc.foreign", "*")
+
+    def said(self, kind, owner):
+        holder = owner.Holder
+        if kind == "App::Link":
+            value = owner.L.LinkedObject
+        elif kind == "Expression":
+            value = holder.ExpressionEngine
+        else:
+            value = holder.L
+        names = [o.Name if o.isAttachedToDocument() else "in no document" for o in holder.OutList]
+        return str(value), names
+
+    def check(self, undo):
+        for kind in ["App::Link"] + list(self.KINDS) + ["Expression"]:
+            saved = self.after(kind, undo, True, True)
+            for target, owner in ((False, False), (False, True), (True, False)):
+                with self.subTest(kind=kind, targetSaved=target, ownerSaved=owner):
+                    self.assertEqual(self.after(kind, undo, target, owner), saved)
+
+    def testUndoOn(self):
+        self.check(1)
+
+    def testUndoOff(self):
+        self.check(0)
+
+
 class LibraryPathCases(unittest.TestCase):
     # docs/LibraryPaths.md 3.3: a link set from Python by its file -- a path
     # or a library token -- and the name of an object in it.

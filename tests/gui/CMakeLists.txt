@@ -4592,6 +4592,12 @@ fc_add_gui_test(GuiDockOpensAtItsOwnHeight_tests_run dock-opens-at-its-own-heigh
 # A panel that was a window of its own once, given back to the main window by a
 # look, leaves the 3D view its room (register 1122)
 fc_add_gui_test(GuiDockOnceAWindow_tests_run dock-once-a-window.py --timeout 240)
+
+# The main window of a new profile fills the screen, with a file too, and one
+# that was given a size or maximized has it at the next start (register 1160).
+# Eight sessions, one after another, without the rows' profile
+fc_add_gui_test(GuiFirstWindow_tests_run first-window.py
+                --timeout 900)
 # A dialog's form is never squeezed below what its layout needs, whatever
 # minimum width its .ui gives it: the Welding Symbol form in the Classic look,
 # docked, docked wider by a drag, and in an overlay (register 854)

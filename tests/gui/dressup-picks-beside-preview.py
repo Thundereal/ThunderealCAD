@@ -14,6 +14,10 @@ opened again: a face (an edge) of the part is lit, a click puts it in the list,
 a second click takes it out; a click beside changes nothing, nor does one at
 another part. A fillet's preview still stands for its edge: a click at it takes
 the edge out. Draft's neutral plane and pull direction take their clicks.
+
+All of it with the renderer, and again with the legacy render type (View/Render
+Type = Legacy, render cache 0), where another part of the view takes a pick;
+not on macOS, which has no legacy type.
 """
 
 import os
@@ -35,6 +39,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool("AutoSaveEnabled", False)
 VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 VIEW.SetBool("UseSpinningAnimations", False)
+RENDER = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
 Qt = QtCore.Qt
 reported = []
 
@@ -201,8 +206,45 @@ def picking(what, box, first, picks, preview):
         check(what + "a click " + where + " changes nothing", rows() == [first], rows())
 
 
-def dressup(name, preview):
+def modes():
+    """The renderer, and the legacy render type -- which "render cache 0" alone
+    is not: the type is what switches the backend off. macOS has no legacy
+    type; there the pass is left out"""
+    if sys.platform == "darwin":
+        note("INFO macOS has no legacy render type: that pass is left out")
+        return [("", None)]
+    return [("", None), ("legacy render type: ", "Legacy")]
+
+
+def set_mode(kind):
+    if kind:
+        RENDER.SetString("Type", kind)
+        VIEW.SetInt("RenderCache", 0)
+    else:
+        RENDER.RemString("Type")
+        VIEW.SetInt("RenderCache", 3)
+    settle(0.5)
+
+
+def backend():
+    """Whether the active view draws by a backend of the renderer"""
+    try:
+        FreeCADGui.activeDocument().activeView().getRenderStats()
+    except RuntimeError as e:
+        if "No external renderer" in str(e):
+            return False
+    return True
+
+
+def dressup(name, preview, where="", kind=None):
     doc, box = scene(name in ("Thickness", "Fillet"))
+    check(
+        "%s%s, preview %s: the view draws %s"
+        % (where, name, "on" if preview else "off", "by no backend" if kind else "by a backend"),
+        backend() == (kind is None),
+        "render type %r, render cache %d"
+        % (RENDER.GetString("Type", "(default)"), VIEW.GetInt("RenderCache", -1)),
+    )
     edges = name in ("Fillet", "Chamfer")
     if edges:
         first = element(box.Shape, "Edge", (15, 0, 10))
@@ -223,7 +265,7 @@ def dressup(name, preview):
     feature = doc.ActiveObject
     try:
         for opened in ("new", "again"):
-            what = "%s, preview %s, %s: " % (name, "on" if preview else "off", opened)
+            what = "%s%s, preview %s, %s: " % (where, name, "on" if preview else "off", opened)
             switch(panel(QtWidgets.QCheckBox, text="Show preview"), preview)
             if name == "Draft":
                 draft(what, box, feature)
@@ -280,14 +322,16 @@ def main():
     try:
         FreeCADGui.getMainWindow().showMaximized()
         settle(0.5)
-        VIEW.SetInt("RenderCache", 3)
         FreeCADGui.activateWorkbench("PartDesignWorkbench")
-        for name in ("Thickness", "Draft", "Fillet", "Chamfer"):
-            for preview in (True, False):
-                dressup(name, preview)
+        for where, kind in modes():
+            set_mode(kind)
+            for name in ("Thickness", "Draft", "Fillet", "Chamfer"):
+                for preview in (True, False):
+                    dressup(name, preview, where, kind)
         note("PASS ran")
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    set_mode(None)
     params.SetBool("PreviewOnEdit", before)
     FreeCAD.Console.DetachObserver(observe)
     note("DONE")

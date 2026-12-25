@@ -8,8 +8,9 @@ assembly: none could be hovered, clicked or dragged while it was active, and a
 joint's panel got nothing. Our rows select by addSelection(), which goes past
 the view.
 
-Here every pick is a mouse event sent to the view, in render cache mode 3 and
-in mode 0:
+Here every pick is a mouse event sent to the view, with the renderer and with
+the legacy render type (View/Render Type = Legacy, render cache 0; not on
+macOS, which has none):
   - a face and an edge of a part, a part behind a link: lit under the pointer
     and selected by a click; a click beside everything clears;
   - the fixed joint's panel takes its two sides from two clicks, though the axes
@@ -38,6 +39,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool("AutoSaveEnabled", False)
 VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 VIEW.SetBool("UseSpinningAnimations", False)
+RENDER = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
 FREE = (15, -30, 40)  # over no part
 Qt = QtCore.Qt
 reported = []
@@ -236,17 +238,55 @@ def joint(where, assembly):
     settle(0.5)
 
 
+def modes():
+    """The renderer, and the legacy render type -- which "render cache 0" alone
+    is not: the type is what switches the backend off. macOS has no legacy
+    type; there the pass is left out"""
+    if sys.platform == "darwin":
+        note("INFO macOS has no legacy render type: that pass is left out")
+        return [("the renderer", None)]
+    return [("the renderer", None), ("the legacy render type", "Legacy")]
+
+
+def set_mode(kind):
+    if kind:
+        RENDER.SetString("Type", kind)
+        VIEW.SetInt("RenderCache", 0)
+    else:
+        RENDER.RemString("Type")
+        VIEW.SetInt("RenderCache", 3)
+    settle(0.5)
+
+
+def backend():
+    """Whether the active view draws by a backend of the renderer"""
+    try:
+        FreeCADGui.activeDocument().activeView().getRenderStats()
+    except RuntimeError as e:
+        if "No external renderer" in str(e):
+            return False
+    return True
+
+
+def right_mode(where, kind):
+    check(
+        where + ": the view draws " + ("the legacy way, by no backend" if kind else "by a backend"),
+        backend() == (kind is None),
+        "render type %r, render cache %d"
+        % (RENDER.GetString("Type", "(default)"), VIEW.GetInt("RenderCache", -1)),
+    )
+
+
 def run():
     FreeCADGui.getMainWindow().showMaximized()
     FreeCADGui.activateWorkbench("AssemblyWorkbench")
     import UtilsAssembly
 
-    for mode in (3, 0):
-        VIEW.SetInt("RenderCache", mode)
-        settle(0.5)
-        where = "render cache %d" % mode
-        doc = FreeCAD.newDocument("Picked%d" % mode)
+    for where, kind in modes():
+        set_mode(kind)
+        doc = FreeCAD.newDocument("Picked" + (kind or "Renderer"))
         settle()
+        right_mode(where, kind)
         FreeCADGui.runCommand("Assembly_CreateAssembly")
         settle(0.5)
         assembly = UtilsAssembly.activeAssembly()
@@ -307,6 +347,7 @@ def run():
         FreeCADGui.activeDocument().resetEdit()
         FreeCAD.closeDocument(doc.Name)
         settle(0.5)
+    set_mode(None)
     check("nothing is reported", not reported, reported[:3])
 
 

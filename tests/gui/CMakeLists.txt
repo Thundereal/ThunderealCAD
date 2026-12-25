@@ -7191,6 +7191,7 @@ fc_add_gui_test(GuiCamPostsWriteTheirFile_tests_run cam-posts-write-their-file.p
                 --timeout 300)
 
 # A reference picked by the mouse in a dress-up's panel, past its preview and
-# with the preview off (register 1042)
+# with the preview off (register 1042); all of it again with the legacy render
+# type, 466 s together here
 fc_add_gui_test(GuiDressUpPicksBesidePreview_tests_run dressup-picks-beside-preview.py
-                --timeout 900)
+                --timeout 1600)

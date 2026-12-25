@@ -48,8 +48,13 @@ namespace PMIGui
  * annotation at once, so the view follows; the dialog around it makes all of
  * it one undo step, or puts it back.
  *
+ * Only the field the user changed is written, and a number is shown whole
+ * (the exact field of register 724): a file's 0.00127 mm, finer than the
+ * decimals a field shows by default, is not rounded because another row of
+ * the panel was changed.
+ *
  * A row is there only for the kinds that have its property: to add one, make
- * the field in the constructor, read it in fill() and write it in apply().
+ * the field in the constructor with what writes it, and read it in fill().
  */
 class TaskCallout: public QWidget
 {
@@ -65,7 +70,9 @@ public:
     void typeText();
 
 private:
-    void apply();
+    /// After a field wrote its property: the annotation drawn again, with
+    /// what is stacked on it
+    void changed();
 
     App::DocumentObjectT _obj;
     bool _filling = false;

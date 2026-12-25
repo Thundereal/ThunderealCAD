@@ -120,14 +120,14 @@ public:
     void dropObject(App::DocumentObject* obj) override;
     /// Nor dragged from here: a Body refuses a drag from one of its members
     /// to another. Dropped on the set it is taken out of the view its line
-    /// stood under (ViewProviderAnnotationSet::dropObject())
+    /// stood under (ViewProviderAnnotationSet::dropObjectEx())
     bool canDragObjects() const override
     {
         return false;
     }
-    /// The views under which the lines of \a callout selected in the tree
-    /// stand: what is dragged, or what a menu is of
-    static std::vector<PMI::View*> selectedUnder(const App::DocumentObject* callout);
+    /// The views under which the lines of \a callout stand that are being
+    /// dropped in the tree
+    static std::vector<PMI::View*> draggedFrom(const App::DocumentObject* callout);
     /// Whether \a obj, a PMI view or an annotation, shows in the 3D view in
     /// front where a PMI view is active there: 1 or 0; -1 where none is
     static int seen(const App::DocumentObject* obj);

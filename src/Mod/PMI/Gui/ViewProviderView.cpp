@@ -828,13 +828,13 @@ void ViewProviderView::dropObject(App::DocumentObject* obj)
                             obj->getFullName(true).c_str());
 }
 
-std::vector<PMI::View*> ViewProviderView::selectedUnder(const App::DocumentObject* callout)
+std::vector<PMI::View*> ViewProviderView::draggedFrom(const App::DocumentObject* callout)
 {
     std::vector<PMI::View*> views;
     if (!callout || !callout->getDocument()) {
         return views;
     }
-    for (auto& sel : Gui::TreeWidget::getSelection(callout->getDocument())) {
+    for (auto& sel : Gui::TreeWidget::getDroppedLines()) {
         auto under = freecad_cast<ViewProviderView*>(sel.parentVp);
         if (under && sel.vp->getObject() == callout) {
             views.push_back(freecad_cast<PMI::View*>(under->getObject()));

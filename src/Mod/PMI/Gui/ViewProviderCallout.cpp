@@ -705,12 +705,10 @@ void ViewProviderCallout::colourOutline()
     // annotation's own colour it comes out as the annotation does -- the
     // highlight's colour, another where that is close to its own. Given the
     // highlight's colour itself it was "too close" to that very colour, and
-    // the view drew it in a third (register 1112). In its edit the view
-    // lights nothing of it, so there it is given the colour
-    Base::Color c = ownColor();
-    if (isEditing() && _outlined != Light::None) {
-        c = lightColor(_outlined, &c);
-    }
+    // the view drew it in a third (register 1112). So too with its panel up,
+    // where it was given the colour until register 1156: pointed at in the
+    // tree the view does light it there, and the outline came out red
+    const Base::Color c = ownColor();
     _outline.setColor(c.r, c.g, c.b);
 }
 

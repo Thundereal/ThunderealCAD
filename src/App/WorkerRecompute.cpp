@@ -2072,6 +2072,14 @@ struct State
         int clean = 0;
     };
     std::map<long, Gone> gone;
+    /// Objects not executed in the recompute here that is under way, each
+    /// with the error it is left in: the risky ones of a set whose worker
+    /// died at no object that is known (handOverRisky). Not kept: the next
+    /// recompute is a worker's to try again
+    std::map<std::string, std::string> held;
+    /// The last job ended with its worker dead, and no object was refused
+    /// for it
+    bool diedUnsaid = false;
     WorkerRecompute::Info info;
     std::vector<fastsignals::scoped_connection> conns;
     /// Each worker's part of the recompute: one, or more where it is split
@@ -2770,12 +2778,15 @@ bool refuseCrashed(const DocumentObject& obj, std::string& why)
 {
     auto doc = obj.getDocument();
     State* s = doc ? stateOf(*doc) : nullptr;
-    if (!s || s->crashed.empty() || !obj.getNameInDocument()) {
+    if (!s || (s->crashed.empty() && s->held.empty()) || !obj.getNameInDocument()) {
         return false;
     }
     auto it = s->crashed.find(obj.getNameInDocument());
     if (it == s->crashed.end()) {
-        return false;
+        it = s->held.find(obj.getNameInDocument());
+        if (it == s->held.end()) {
+            return false;
+        }
     }
     why = it->second;
     return true;
@@ -2876,7 +2887,11 @@ void done(const std::string& name, WorkerPool::JobId id, WorkerPool::Result& r)
             ++s->info.failed;
             s->info.reason = r.error;
             FC_LOG(name << ": a worker did not recompute: " << r.error);
-            quarantine(*s, r);
+            {
+                const std::size_t refused = s->crashed.size();
+                quarantine(*s, r);
+                s->diedUnsaid = r.died && s->crashed.size() == refused;
+            }
             break;
         case WorkerPool::Result::Status::Unfit:
             ++s->info.unfit;
@@ -2928,6 +2943,9 @@ bool handOverRisky(Document& doc, const std::vector<DocumentObject*>& objs)
     bool handed = false;
     for (;;) {
         State* s = stateOf(doc);
+        if (s && !s->applying) {
+            s->held.clear();
+        }
         if (!s || s->risky.empty() || s->applying || making(*s) || hasResult(*s)) {
             return handed;
         }
@@ -2995,6 +3013,24 @@ bool handOverRisky(Document& doc, const std::vector<DocumentObject*>& objs)
         // make: nothing more is refused, and nothing more is learnt by
         // another try
         if (s->crashed.size() <= refused) {
+            // A worker died making a set that holds objects known to have
+            // crashed one, and at which is not known: the one moment this
+            // process should not make that set itself. The risky ones it
+            // reaches are not executed here this time; they stay to be
+            // recomputed, in an error that says why, and the next
+            // recompute is a worker's to try. The rest is made here
+            if (s->diedUnsaid) {
+                for (auto obj : reachOf(doc, objs)) {
+                    const char* name = obj->getNameInDocument();
+                    if (name && s->risky.count(name) && !s->crashed.count(name)) {
+                        s->held[name] =
+                            "a worker process died while recomputing it with others, and at "
+                            "which of them is not known. It crashed a worker before, and is "
+                            "not recomputed in this process for that: recompute again to "
+                            "have it tried by a worker";
+                    }
+                }
+            }
             return true;
         }
     }
@@ -3052,6 +3088,9 @@ State& stateFor(Document& doc)
     }));
     s.conns.emplace_back(doc.signalRecomputed.connect(
         [&s](const Document&, const std::vector<DocumentObject*>& made) {
+            if (!s.applying) {
+                s.held.clear();
+            }
             if (s.borrowed && !s.applying) {
                 noteSupplied(s, *s.borrowed);
                 s.borrowed.reset();
@@ -3763,6 +3802,7 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
         return refuse("the document skips recomputes");
     }
     s.forced = force;
+    s.diedUnsaid = false;
     if (!s.startingAgain) {
         s.retried = false;
         s.redo = false;

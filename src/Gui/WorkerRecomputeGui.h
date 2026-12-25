@@ -83,8 +83,11 @@ GuiExport bool makeEditedFirst(App::DocumentObject& edited);
  * recompute after an edit is (register 1003; docs/WorkerProcess.md sec 28,
  * 34). A copy has no time of its own and no past: `originals`, what it was
  * copied from, say both. True when one of them crashed a worker, or is
- * reached by one that did -- the copy may crash as it did, however short --
- * or when they took at least RecomputeEditSeconds together when last made.
+ * reached by one that did -- the copy may crash as it did, however short,
+ * and that with the workers busy too -- or when one of them alone took at
+ * least RecomputeEditSeconds when last made, or all of them together four
+ * times that: many short ones between the two are made here, where their
+ * making costs the window less than a hand-over does.
  * False with RecomputeEdits off, no workers, or a recompute of `doc` with
  * the workers already: the caller makes the pasted objects itself.
  */

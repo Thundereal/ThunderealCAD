@@ -2442,6 +2442,15 @@ outgrow its place; nothing tells the user a page is out of sync but running the 
   Read now, its targets with it (OCCT 38eb209249; `test_a_datum_of_targets_no_frame_cites`).
   The NIST set reads the same, file for file: each of its target datums is cited.
 
+**What the view holds** (register 1162, 2026-12-25): a sync looked at the camera, the section and
+the parts alone, so an annotation put into the PMI view after its page was made never came. A
+drawing view drawn from a PMI view now keeps, in the hidden `PMIHeld`, which annotations that one
+held when they were last imported, and for each whether it was drawn. Another set there marks the
+page, and Sync PMI Views brings the new ones and takes off those that left, one the user had moved
+included; what stands stays where it is unless the camera changed. One the user deleted from the
+page is still in the record as drawn, so it stays away and marks nothing; Import Model Annotations
+brings it back. A page from before has no record: what is on it stands for one.
+
 ### 10.30 An annotation holds what it is on itself (2026-12-23, register 975)
 
 The user's report: a distance between two vertices made three objects in the tree, the

@@ -61,19 +61,20 @@ class _Step:
         self.id = 0
 
 
-def _annotate(step, views, left, replace=False):
+def _annotate(step, views, left, turned=None):
     """Import each view's annotations once it is projected, into \a step, and
     close that with the last; those still projecting are looked at again a
-    moment later. With \a replace, those placed before are placed again
+    moment later. For a sync \a turned has the views that look another way
+    now: in those what was placed before is placed again
     (TechDrawPMI.importAnnotations)"""
     try:
-        waiting = _import(step, views, replace)
+        waiting = _import(step, views, turned)
     except Exception:
         step.done()
         raise
     if waiting and left > 0:
         QtCore.QTimer.singleShot(STEP_MS,
-                                 lambda: _annotate(step, waiting, left - STEP_MS, replace))
+                                 lambda: _annotate(step, waiting, left - STEP_MS, turned))
         return
     step.done()
     if waiting:
@@ -81,7 +82,12 @@ def _annotate(step, views, left, replace=False):
             ", ".join(v.Label for v in waiting),
             translate("TechDraw_PageFromPMIViews",
                       "Not drawn yet: run Import Model Annotations on it later") + "\n")
-    tell(step.title, [(v, got) for v, got in step.results if _alive(v)], box=True)
+    results = [(v, got) for v, got in step.results if _alive(v)]
+    if turned is not None:
+        # A sync tells of what it left out and nothing else: that nothing came
+        # is no news where nothing was new
+        results = [(v, got) for v, got in results if got is not None and got.left]
+    tell(step.title, results, box=True)
 
 
 def _alive(view):
@@ -91,7 +97,7 @@ def _alive(view):
         return False  # deleted meanwhile
 
 
-def _import(step, views, replace):
+def _import(step, views, turned):
     """Import into those of \a views that are projected; returns the others"""
     import TechDrawPMI
 
@@ -104,7 +110,9 @@ def _import(step, views, replace):
             waiting.append(view)
             continue
         step.resume()
-        step.results.append((view, TechDrawPMI.importAnnotations(view, replace=replace)))
+        got = TechDrawPMI.importAnnotations(view, replace=bool(turned) and view in turned,
+                                            sync=turned is not None)
+        step.results.append((view, got))
         view.Document.recompute()
     return waiting
 
@@ -198,8 +206,9 @@ class CommandSyncPMIViews:
                     "TechDraw_SyncPMIViews",
                     "The selected views drawn from PMI views, or those on the selected "
                     "pages, look again as their PMI views' cameras do now, at what they "
-                    "show, and their annotations are imported again. The page's scale and "
-                    "the views' places stay; what you moved is kept")}
+                    "show. Annotations put into the PMI views since come, those taken out "
+                    "of them go. The page's scale and the views' places stay; what you "
+                    "moved is kept, and what you deleted from the page stays away")}
 
     def IsActive(self):
         return bool(_synced_views())
@@ -208,6 +217,9 @@ class CommandSyncPMIViews:
         import TechDrawPMI
 
         views = _synced_views()
+        turned = [v for v in views
+                  if not isinstance(TechDrawPMI.outOfSync(v), str)
+                  and TechDrawPMI.looksOtherwise(TechDrawPMI.outOfSync(v))]
         step = _Step("Sync PMI Views", translate("TechDraw_SyncPMIViews", "Sync PMI Views"))
         try:
             synced, left = TechDrawPMI.syncViews(views, annotate=False)
@@ -223,7 +235,7 @@ class CommandSyncPMIViews:
         if synced:
             App.Console.PrintMessage("Sync PMI views: %s synced\n"
                                      % ", ".join(v.Label for v in synced))
-            _annotate(step, synced, WAIT_MS, replace=True)
+            _annotate(step, synced, WAIT_MS, turned)
 
 
 Gui.addCommand("TechDraw_SyncPMIViews", CommandSyncPMIViews())

@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <map>
 #include <set>
 
 #include <BRep_Builder.hxx>
@@ -51,12 +52,15 @@
 #include <TopLoc_Location.hxx>
 #include <TopoDS_Compound.hxx>
 
+#include <App/Document.h>
 #include <Mod/Part/App/TopoShape.h>
 
 #include "AnnotationSet.h"
+#include "Api.h"
 #include "Check.h"
 #include "Datum.h"
 #include "ExactValue.h"
+#include "GeometricTolerance.h"
 #include "TolerancedFeature.h"
 #include "View.h"
 
@@ -118,12 +122,246 @@ const App::DocumentObject* Datum::solid() const
     return nullptr;
 }
 
+namespace
+{
+/// Whether it is on something: one only just added has a letter, A, and is
+/// no datum yet that anything could cite
+bool established(const Datum* datum)
+{
+    return datum->getReference() || !datum->getTargets().empty();
+}
+
+std::vector<Datum*> datumsOf(const AnnotationSet* set)
+{
+    std::vector<Datum*> out;
+    if (set) {
+        for (auto obj : set->Group.getValues()) {
+            auto datum = freecad_cast<Datum*>(obj);
+            if (datum && established(datum)) {
+                out.push_back(datum);
+            }
+        }
+    }
+    return out;
+}
+
+/// A compartment as it was typed, its letters by \a letters: "A-B(M)" with A
+/// made C is "C-B(M)"
+std::string relettered(const std::string& compartment,
+                       const std::map<std::string, std::string>& letters)
+{
+    const std::size_t end = std::min(compartment.find('('), compartment.size());
+    std::string out;
+    for (std::size_t i = 0; i < end;) {
+        std::size_t j = i;
+        while (j < end && std::isupper(static_cast<unsigned char>(compartment[j]))) {
+            ++j;
+        }
+        if (j == i) {
+            out += compartment[i++];
+            continue;
+        }
+        const std::string letter = compartment.substr(i, j - i);
+        auto it = letters.find(letter);
+        out += it == letters.end() ? letter : it->second;
+        i = j;
+    }
+    return out + compartment.substr(end);
+}
+}  // namespace
+
+Datum* Datum::cited(const AnnotationSet* set, const App::DocumentObject* solid,
+                    const std::string& letter)
+{
+    std::vector<Datum*> own;
+    std::vector<Datum*> any;
+    for (auto datum : datumsOf(set)) {
+        if (datum->citedAs() == letter) {
+            any.push_back(datum);
+            if (solid && datum->solid() == solid) {
+                own.push_back(datum);
+            }
+        }
+    }
+    const auto& found = own.empty() ? any : own;
+    return found.size() == 1 ? found.front() : nullptr;
+}
+
+std::vector<GeometricTolerance*> Datum::citedBy() const
+{
+    std::vector<GeometricTolerance*> out;
+    auto set = getSet();
+    if (!set) {
+        return out;
+    }
+    for (auto obj : set->Group.getValues()) {
+        auto gt = freecad_cast<GeometricTolerance*>(obj);
+        auto frame = gt ? gt->getDatumSystem() : nullptr;
+        std::vector<DatumReferenceFrame::Compartment> comps;
+        std::string why;
+        if (!frame || !frame->parse(comps, why)) {
+            continue;
+        }
+        auto solid = AnnotationSet::solidOf(gt->getReference());
+        bool cites = false;
+        for (auto& comp : comps) {
+            for (auto& letter : comp.datums) {
+                cites = cites || (letter == citedAs() && cited(set, solid, letter) == this);
+            }
+        }
+        if (cites) {
+            out.push_back(gt);
+        }
+    }
+    return out;
+}
+
+bool Datum::canHaveLetter(const std::string& letter, std::string& why) const
+{
+    auto set = getSet();
+    if (!isLegalLetter(letter, set && set->isASME(), why)) {
+        return false;
+    }
+    for (auto other : datumsOf(set)) {
+        if (other != this && other->solid() == solid() && other->Letter.getStrValue() == letter) {
+            why = "the part has a datum " + letter + " already: "
+                + std::string(other->Label.getValue());
+            return false;
+        }
+    }
+    return true;
+}
+
+void Datum::carryLetters(AnnotationSet* set)
+{
+    // Those whose letter was changed and can stand. One that is still cited
+    // by the letter another takes holds that one up; two that change theirs
+    // over go together
+    const auto datums = datumsOf(set);
+    std::set<Datum*> ready;
+    for (auto datum : datums) {
+        std::string why;
+        if (!datum->_cited.empty() && isLegalLetter(datum->Letter.getStrValue(), false, why)) {
+            ready.insert(datum);
+        }
+    }
+    for (bool again = true; again;) {
+        again = false;
+        for (auto it = ready.begin(); it != ready.end();) {
+            Datum* datum = *it;
+            const std::string& letter = datum->Letter.getStrValue();
+            bool taken = false;
+            for (auto other : datums) {
+                taken = taken
+                    || (other != datum && other->solid() == datum->solid()
+                        && (other->Letter.getStrValue() == letter
+                            || (!ready.count(other) && other->citedAs() == letter)));
+            }
+            it = taken ? ready.erase(it) : std::next(it);
+            again = again || taken;
+        }
+    }
+    if (ready.empty()) {
+        return;
+    }
+
+    // What each tolerance cites from now on; a frame no tolerance has, as one
+    // on no solid would
+    using Texts = std::vector<std::string>;
+    std::map<DatumReferenceFrame*, std::map<GeometricTolerance*, Texts>> wanted;
+    auto want = [&](DatumReferenceFrame* frame, GeometricTolerance* gt) {
+        std::vector<DatumReferenceFrame::Compartment> comps;
+        std::string why;
+        Texts texts = frame->Compartments.getValues();
+        if (frame->parse(comps, why)) {
+            auto solid = gt ? AnnotationSet::solidOf(gt->getReference()) : nullptr;
+            std::map<std::string, std::string> letters;
+            for (auto& comp : comps) {
+                for (auto& letter : comp.datums) {
+                    auto datum = cited(set, solid, letter);
+                    if (datum && ready.count(datum)) {
+                        letters[letter] = datum->Letter.getStrValue();
+                    }
+                }
+            }
+            for (auto& text : texts) {
+                text = relettered(text, letters);
+            }
+        }
+        wanted[frame][gt] = std::move(texts);
+    };
+    const std::vector<App::DocumentObject*> members = set->Group.getValues();
+    for (auto obj : members) {
+        auto gt = freecad_cast<GeometricTolerance*>(obj);
+        if (auto frame = gt ? gt->getDatumSystem() : nullptr) {
+            want(frame, gt);
+        }
+    }
+    for (auto obj : members) {
+        auto frame = freecad_cast<DatumReferenceFrame*>(obj);
+        if (frame && !wanted.count(frame)) {
+            want(frame, nullptr);
+        }
+    }
+    for (auto datum : ready) {
+        datum->_cited.clear();
+    }
+
+    for (auto& [frame, tolerances] : wanted) {
+        const Texts was = frame->Compartments.getValues();
+        const Texts& first = tolerances.begin()->second;
+        bool one = true;
+        for (auto& [gt, texts] : tolerances) {
+            one = one && texts == first;
+        }
+        if (one) {
+            if (first != was) {
+                frame->Compartments.setValues(first);
+            }
+        }
+        for (auto& [gt, texts] : tolerances) {
+            if (!gt || texts == was) {
+                continue;
+            }
+            if (!one) {
+                // The tolerances of two solids share it, and only one's datum
+                // was given another letter
+                gt->DatumSystem.setValue(Api::frame(set, texts));
+            }
+            // A file's own drawing of it has the old letter
+            if (gt->UseImported.getValue()) {
+                gt->UseImported.setValue(false);
+            }
+            gt->touch();
+        }
+    }
+}
+
+void Datum::onBeforeChange(const App::Property* prop)
+{
+    if (prop == &Letter && !isRestoring() && _cited.empty() && getSet() && established(this)
+        && !(getDocument() && getDocument()->isPerformingTransaction())) {
+        _cited = Letter.getStrValue();
+    }
+    Callout::onBeforeChange(prop);
+}
+
 void Datum::onChanged(const App::Property* prop)
 {
     // The targets draw the letter: they depend on the datum only through it
     if (prop == &Letter && !isRestoring()) {
         for (auto t : getTargets()) {
             t->touch();
+        }
+        if (getDocument() && getDocument()->isPerformingTransaction()) {
+            // An undo brings back the tolerances' letters itself
+            _cited.clear();
+        }
+        else {
+            if (_cited == Letter.getStrValue()) {
+                _cited.clear();
+            }
+            carryLetters(getSet());
         }
     }
     Callout::onChanged(prop);

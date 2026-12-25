@@ -39,6 +39,7 @@ namespace PMI
 {
 
 class DatumTarget;
+class GeometricTolerance;
 
 /** A datum feature and the datum simulated from it (docs/GDandT.md
  * sec 4.3): the faces are the feature's, the exact plane, axis or point in
@@ -53,6 +54,12 @@ class PMIExport Datum: public Callout
 public:
     Datum();
 
+    /** What the tolerances cite it by. Changed -- in the panel, the property
+     * editor, by a script -- those of its solid citing it go on citing it, by
+     * the new letter, in the same undo step (register 1161). A letter that
+     * can not stand, no datum letter or another datum's, moves none of them:
+     * they follow once it has one that can.
+     */
     App::PropertyString Letter;
     /// The datum feature
     ReferenceSide Side;
@@ -84,8 +91,14 @@ public:
     /// Whether \a letter is a legal datum letter under the set's standard
     /// (ASME refuses I, O and Q); \a why says what is wrong
     static bool isLegalLetter(const std::string& letter, bool asme, std::string& why);
+    /// Whether it can have \a letter: a legal one that no other datum of its
+    /// solid has; \a why says what is wrong
+    bool canHaveLetter(const std::string& letter, std::string& why) const;
+    /// The tolerances of its set that cite it
+    std::vector<GeometricTolerance*> citedBy() const;
 
 protected:
+    void onBeforeChange(const App::Property* prop) override;
     void onChanged(const App::Property* prop) override;
     void onDocumentRestored() override;
 
@@ -97,6 +110,23 @@ private:
     /// does and as far as they reach; the line through them (two points, a
     /// line); the point. Targets in no one plane are the datum themselves.
     TopoDS_Shape fromTargets() const;
+
+    /// The letter the tolerances cite it by: Letter, or the one it had while
+    /// that is one that can not stand
+    const std::string& citedAs() const
+    {
+        return _cited.empty() ? Letter.getStrValue() : _cited;
+    }
+    /// The datum a tolerance on \a solid means by \a letter: the one of its
+    /// solid, else the only one of the set; null where that is not one
+    static Datum* cited(const AnnotationSet* set, const App::DocumentObject* solid,
+                        const std::string& letter);
+    /// Every tolerance of the set that cites a datum whose letter was changed
+    /// made to cite it by the letter it has now
+    static void carryLetters(AnnotationSet* set);
+
+    /// Empty: they cite it by Letter. Not kept in the file
+    std::string _cited;
 };
 
 /** A datum target (docs/GDandT.md sec 4.3): a point, a line or an area of

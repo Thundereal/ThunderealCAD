@@ -668,20 +668,24 @@ void Dimension::layout(Drawing& d, double h) const
     double a = std::min(u[0], u[1]), b = std::max(u[0], u[1]);
     Drawing scratch;
     double w = label(scratch, h, 0, 0);
-    if (b - a >= 2.5 * h) {
-        d.line(a, 0, b, 0);
-        d.arrow(a, 0, -1, 0, h);
-        d.arrow(b, 0, 1, 0, h);
+    // Too narrow for the arrows: they point in from outside
+    const bool narrow = b - a < 2.5 * h;
+    double from = narrow ? a - 2 * h : a, to = narrow ? b + 2 * h : b;
+    // Its value stands over the plane's origin: the middle of the line when
+    // placed automatically, and wherever along the line the plane is taken by
+    // hand -- past an arrow too, the line then drawn on to under the value
+    if (from > 0) {
+        from = -w / 2;
     }
-    else {
-        // Too narrow for the arrows: they point in from outside
-        d.line(a - 2 * h, 0, b + 2 * h, 0);
-        d.arrow(a, 0, 1, 0, h);
-        d.arrow(b, 0, -1, 0, h);
+    else if (to < 0) {
+        to = w / 2;
     }
+    d.line(from, 0, to, 0);
+    d.arrow(a, 0, narrow ? 1 : -1, 0, h);
+    d.arrow(b, 0, narrow ? -1 : 1, 0, h);
     // Its value turns to read upright; its lines stay
     d.beginUpright();
-    label(d, h, (a + b) / 2 - w / 2, 0.5 * h);
+    label(d, h, -w / 2, 0.5 * h);
     d.endUpright();
 }
 

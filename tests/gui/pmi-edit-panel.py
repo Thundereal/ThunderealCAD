@@ -30,7 +30,13 @@ checked:
     their fields are greyed and say why;
   - a double click in the 3D view on the dimension opens the same panel, and
     one on the part's face opens none;
-  - saved and opened again, the values are as they were set.
+  - with its panel up, an annotation pressed on its strokes and dragged
+    moves in its own plane, the stroke staying under the pointer, also on a
+    body that is itself moved and turned; its automatic position is off from
+    then on and the panel shows that; what is stacked with it goes along; a
+    click without a drag moves nothing; Cancel puts it back, OK is one undo
+    step with the rest;
+  - saved and opened again, the values and the place are as they were set.
 
   scripts/gui-test.sh tests/gui/pmi-edit-panel.py /tmp/pmi-edit-panel
 """
@@ -203,6 +209,38 @@ def double_click(at):
     QtTest.QTest.mouseRelease(w, Qt.LeftButton, Qt.NoModifier, p)
     QtTest.QTest.mouseDClick(w, Qt.LeftButton, Qt.NoModifier, p)
     settle(0.8)
+
+
+def drag(at, by, parts=6):
+    """The left button pressed on the point, the pointer taken by so many pixels in
+    parts, the button let go"""
+    start = pixel(at)
+    QtTest.QTest.mouseMove(*window(start + QtCore.QPoint(2, 0)))
+    settle(0.2)
+    w, p = window(start)
+    QtTest.QTest.mouseMove(w, p)
+    settle(0.2)
+    QtTest.QTest.mousePress(w, Qt.LeftButton, Qt.NoModifier, p)
+    settle(0.1)
+    for i in range(1, parts + 1):
+        w, p = window(start + QtCore.QPoint(by.x() * i // parts, by.y() * i // parts))
+        QtTest.QTest.mouseMove(w, p)
+        settle(0.1)
+    QtTest.QTest.mouseRelease(w, Qt.LeftButton, Qt.NoModifier, p)
+    settle(0.5)
+
+
+def off_by(a, b):
+    """How many pixels two points of the view are apart"""
+    return max(abs(a.x() - b.x()), abs(a.y() - b.y()))
+
+
+def lit_stroke(obj):
+    """A point on the annotation's strokes where the pointer lights it"""
+    for p in strokes(obj):
+        if hover(p) == obj.Name:
+            return p
+    return None
 
 
 def strokes(obj):
@@ -597,6 +635,142 @@ def run():
         if Gui.Control.activeDialog():
             press(QtWidgets.QDialogButtonBox.Cancel)
 
+        # ---- dragged in its plane while its panel is up ----
+        Gui.Selection.clearSelection()
+        settle(0.5)
+        by = QtCore.QPoint(60, -45)
+        at = lit_stroke(width)
+        steps = doc.UndoCount
+        was = (width.Plane, width.AutoPlace)
+        double_click_object(width)
+        if check("the width's panel is up, a stroke of it found, its position automatic",
+                 panel() is not None and at is not None and width.AutoPlace,
+                 (panel() is not None, at, width.AutoPlace)):
+            there = pixel(at)
+            w, p = window(there)
+            QtTest.QTest.mouseMove(w, p)
+            settle(0.2)
+            QtTest.QTest.mousePress(w, Qt.LeftButton, Qt.NoModifier, p)
+            QtTest.QTest.mouseRelease(w, Qt.LeftButton, Qt.NoModifier, p)
+            settle(0.4)
+            check("a click on it without a drag moves nothing",
+                  width.Plane.isSame(was[0], 1e-9) and width.AutoPlace,
+                  (width.Plane, width.AutoPlace))
+            drag(at, by)
+            moved = width.Plane.Base - was[0].Base
+            normal = was[0].Rotation.multVec(V(0, 0, 1))
+            check("pressed on a stroke and dragged, it moves",
+                  moved.Length > 1.0, (moved, width.Plane))
+            check("in its own plane, not turned",
+                  moved.Length > 1.0 and abs(moved.dot(normal)) < 1e-6
+                  and width.Plane.Rotation.isSame(was[0].Rotation, 1e-9),
+                  (moved, normal, width.Plane.Rotation, was[0].Rotation))
+            check("the stroke stays under the pointer",
+                  moved.Length > 1.0 and off_by(pixel(at + moved), there + by) <= 2,
+                  (pixel(at + moved), there + by))
+            box = field(QtWidgets.QCheckBox, "autoPlace")
+            check("its automatic position is off from then on, and the panel shows it",
+                  not width.AutoPlace and box is not None and not box.isChecked(),
+                  (width.AutoPlace, box is not None and box.isChecked()))
+            press(QtWidgets.QDialogButtonBox.Cancel)
+            check("Cancel puts it back where it was, automatic again, no undo step",
+                  width.Plane.isSame(was[0], 1e-9) and width.AutoPlace
+                  and doc.UndoCount == steps,
+                  (width.Plane, width.AutoPlace, steps, doc.UndoCount))
+        if Gui.Control.activeDialog():
+            press(QtWidgets.QDialogButtonBox.Cancel)
+        at = lit_stroke(width)
+        double_click_object(width)
+        height = field(QtWidgets.QDoubleSpinBox, "textHeight")
+        if check("it opens again for a drag kept", height is not None and at is not None):
+            drag(at, by)
+            dragged = width.Plane
+            height.setValue(5.0)
+            pump(10)
+            press(QtWidgets.QDialogButtonBox.Ok)
+            check("OK keeps the place, with the rest one undo step",
+                  not dragged.isSame(was[0], 1e-6) and width.Plane.isSame(dragged, 1e-9)
+                  and not width.AutoPlace and doc.UndoCount == steps + 1,
+                  (width.Plane, dragged, width.AutoPlace, steps, doc.UndoCount))
+            doc.undo()
+            pump(20)
+            back = width.Plane.isSame(was[0], 1e-9) and width.AutoPlace
+            doc.redo()
+            pump(20)
+            check("one undo puts it back, one redo moves it again",
+                  back and width.Plane.isSame(dragged, 1e-9) and not width.AutoPlace,
+                  (back, width.Plane, width.AutoPlace))
+        if Gui.Control.activeDialog():
+            press(QtWidgets.QDialogButtonBox.Cancel)
+
+        # what is stacked with it goes along: the one under another is dragged
+        under = [o for o in doc.Objects if getattr(o, "AttachedTo", None) is not None]
+        if check("an annotation of the part is stacked under another", bool(under),
+                 [(o.Name, getattr(o, "AttachedTo", None)) for o in doc.Objects
+                  if hasattr(o, "AttachedTo")]):
+            lower, top = under[0], under[0].AttachedTo
+            while top.AttachedTo is not None:
+                top = top.AttachedTo
+            Gui.Selection.clearSelection()
+            settle(0.3)
+            at = lit_stroke(lower)
+            both = (lower.Plane, top.Plane)
+            steps = doc.UndoCount
+            double_click_object(lower)
+            if check("the lower one's panel is up, a stroke of it found",
+                     panel() is not None and at is not None, (panel() is not None, at)):
+                there = pixel(at)
+                drag(at, by)
+                moved = (lower.Plane.Base - both[0].Base, top.Plane.Base - both[1].Base)
+                check("dragged, the one it is stacked under moves and it goes along",
+                      moved[0].Length > 1.0 and (moved[0] - moved[1]).Length < 1e-6
+                      and not top.AutoPlace,
+                      (moved, top.AutoPlace))
+                check("its stroke stays under the pointer",
+                      moved[0].Length > 1.0 and off_by(pixel(at + moved[0]), there + by) <= 2,
+                      (pixel(at + moved[0]), there + by))
+                press(QtWidgets.QDialogButtonBox.Cancel)
+                check("Cancel puts both back",
+                      lower.Plane.isSame(both[0], 1e-9) and top.Plane.isSame(both[1], 1e-9)
+                      and doc.UndoCount == steps,
+                      (lower.Plane, top.Plane, steps, doc.UndoCount))
+            if Gui.Control.activeDialog():
+                press(QtWidgets.QDialogButtonBox.Cancel)
+
+        # on a body that is itself moved and turned
+        body.Placement = App.Placement(V(60, -30, 15), App.Rotation(V(1, 2, 3), 40))
+        doc.recompute()
+        view.fitAll()
+        settle(0.8)
+        Gui.Selection.clearSelection()
+        to_world = body.Placement
+        local = None
+        for q in strokes(dia):
+            if hover(to_world.multVec(q)) == dia.Name:
+                local = q
+                break
+        before = dia.Plane
+        double_click_object(dia)
+        if check("on a moved and turned body the diameter's panel is up, a stroke found",
+                 panel() is not None and local is not None, (panel() is not None, local)):
+            there = pixel(to_world.multVec(local))
+            drag(to_world.multVec(local), by)
+            moved = dia.Plane.Base - before.Base
+            normal = before.Rotation.multVec(V(0, 0, 1))
+            check("dragged there, it moves in its own plane",
+                  moved.Length > 1.0 and abs(moved.dot(normal)) < 1e-6,
+                  (moved, normal))
+            check("and its stroke stays under the pointer",
+                  moved.Length > 1.0
+                  and off_by(pixel(to_world.multVec(local + moved)), there + by) <= 2,
+                  (pixel(to_world.multVec(local + moved)), there + by))
+            press(QtWidgets.QDialogButtonBox.Cancel)
+        if Gui.Control.activeDialog():
+            press(QtWidgets.QDialogButtonBox.Cancel)
+        body.Placement = App.Placement()
+        doc.recompute()
+        placed = width.Plane
+
         # ---- no loss ----
         path = os.path.join(OUT, "pmi-edit-panel.FCStd")
         names = (width.Name, text.Name, flat.Name)
@@ -612,6 +786,12 @@ def run():
               and text.Text == ["DEBURR", "ALL EDGES"] and near(flat.TextHeight.Value, 4.0),
               (width.Upper, width.Lower, width.DecimalPlaces, width.TextHeight, text.Text,
                flat.TextHeight))
+        check("and the width is where it was dragged to, not placed again",
+              width.Plane.isSame(placed, 1e-9) and not width.AutoPlace
+              and not placed.isSame(was[0], 1e-6),
+              (width.Plane, placed, width.AutoPlace))
+        doc.recompute()
+        check("also after a recompute", width.Plane.isSame(placed, 1e-9), width.Plane)
         bad = [o.Name for o in doc.Objects if getattr(o, "Condition", "Ok") == "Invalid"]
         check("nothing invalid", not bad, bad)
         check("nothing reported as an error", not reported, reported[:3])

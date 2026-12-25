@@ -45,10 +45,12 @@
 #endif
 
 #include <QGroupBox>
+#include <QImage>
 #include <QListView>
 #include <QPainterPath>
 #include <QStyleOptionGroupBox>
 #include <QPropertyAnimation>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QTabBar>
 #include <QTableView>
@@ -268,6 +270,9 @@ public:
      * colour for "*" is for both, and where it reads one that is off looked
      * as one that is on. With its opacity: macOS draws such a button half
      * see-through, and what its text stands on is not the button's colour.
+     * Windows 11's style leaves but a film of it, and the theme's grey was lost
+     * on what is behind, 1.1 to 1: there it is the sheet's own text, dimmed
+     * (register 1168).
      */
     QString buttonTextRules(const QColor &sheetText) const {
         const QPalette palette = qApp ? qApp->palette() : QPalette();
@@ -280,8 +285,13 @@ public:
         }
         const double read = OverlayManager::contrast(sheetText, button);
         const bool own = read >= Readable || OverlayManager::contrast(text, button) <= read;
-        const QColor disabled = themeColour(
+        QColor disabled = themeColour(
             "TextDisabledColor", palette.color(QPalette::Disabled, QPalette::ButtonText));
+        if (disabledButtonOpacity() < 0.5) {
+            // more than half of it: the film takes some of the contrast
+            disabled = sheetText;
+            disabled.setAlpha(160);
+        }
         QString rules = QStringLiteral("\n");
         if (!own) {
             rules += QStringLiteral("QPushButton, QDockWidget { color: %1; }\n");
@@ -299,6 +309,17 @@ public:
         rules += tool + QStringLiteral(":disabled { color: %2; }\n");
         return rules.replace(QLatin1String("%1"), text.name())
             .replace(QLatin1String("%2"), withOpacity(disabled));
+    }
+
+    /// How opaque the style in force draws a button that is off, 0 to 1
+    static double disabledButtonOpacity() {
+        QPushButton button;
+        button.setEnabled(false);
+        button.resize(64, 32);
+        QImage image(button.size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        button.render(&image, QPoint(), QRegion(), QWidget::DrawChildren);
+        return qAlpha(image.pixel(image.width() / 2, image.height() / 2)) / 255.0;
     }
 
     /** The text of whatever is off in an overlaid panel: the sheet's own at

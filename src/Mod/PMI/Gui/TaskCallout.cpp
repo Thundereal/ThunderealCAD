@@ -87,18 +87,13 @@ QDoubleSpinBox* number(QWidget* parent, const char* name, double low, double hig
 QString noDeviations(const PMI::Dimension* dim)
 {
     if (dim->Reference.getValue()) {
-        return TaskCallout::tr("A reference dimension is shown in parentheses, without a "
-                           "tolerance. Switch Reference off in its properties to give it "
-                           "deviations.");
+        return TaskCallout::tr("A reference dimension shows none (its property Reference)");
     }
     if (dim->Basic.getValue()) {
-        return TaskCallout::tr("A basic dimension is theoretically exact and shown in a box, "
-                           "without a tolerance. Switch Basic off in its properties to give "
-                           "it deviations.");
+        return TaskCallout::tr("A basic dimension shows none (its property Basic)");
     }
     if (!dim->Fit.getStrValue().empty()) {
-        return TaskCallout::tr("This dimension shows its fit, %1, in place of deviations. Empty "
-                           "Fit in its properties to give it deviations.")
+        return TaskCallout::tr("This dimension shows its fit instead, %1 (its property Fit)")
             .arg(QString::fromUtf8(dim->Fit.getValue()));
     }
     return {};
@@ -229,9 +224,8 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
         PanelWidth::giveWay(_decimals);
         form->addRow(tr("Decimals"), _decimals);
         PanelWidth::fullWords(form, _decimals,
-                              tr("Decimal places of the value shown. At the lowest setting: As "
-                                 "the part's other annotations, the number of the part's "
-                                 "annotation set."));
+                              tr("Decimal places. The lowest setting: As the part's other "
+                                 "annotations"));
         connect(_decimals, qOverload<int>(&QSpinBox::valueChanged), this, [this](int v) {
             auto dim = freecad_cast<PMI::Dimension*>(object());
             if (!_filling && dim) {
@@ -245,7 +239,7 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
         _text->setObjectName(QStringLiteral("text"));
         _text->setTabChangesFocus(true);
         _text->setFixedHeight(_text->fontMetrics().lineSpacing() * 5 + 12);
-        _text->setToolTip(tr("The note's text, one line of the note per line here."));
+        _text->setToolTip(tr("The note's text, line by line"));
         form->addRow(tr("Text"), _text);
         connect(_text, &QPlainTextEdit::textChanged, this, [this]() {
             auto note = freecad_cast<PMI::Note*>(object());
@@ -264,8 +258,7 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
     }
 
     _textHeight = number(this, "textHeight", 0.001, 1000.0, 0.5, QStringLiteral("mm"));
-    _textHeight->setToolTip(tr("The height of a capital letter of this annotation, in the "
-                               "model's own size."));
+    _textHeight->setToolTip(tr("The height of a capital letter, in the model's own size"));
     form->addRow(tr("Text height"), _textHeight);
     connect(_textHeight, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double v) {
         auto obj = object();
@@ -277,16 +270,12 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
     });
     auto all = new QPushButton(tr("Apply to all"), this);
     all->setObjectName(QStringLiteral("applyToAll"));
-    all->setToolTip(tr("Apply to all in this part: gives every annotation of this part this "
-                       "text height. It is part of this panel's undo step: Cancel puts them "
-                       "all back."));
+    all->setToolTip(tr("Apply to all in this part: every annotation gets this text height"));
     form->addRow(QString(), all);
     connect(all, &QPushButton::clicked, this, [this]() { applyToAll(); });
     _autoPlace = new QCheckBox(tr("Automatic"), this);
     _autoPlace->setObjectName(QStringLiteral("autoPlace"));
-    _autoPlace->setToolTip(tr("Automatic position: placed from what it is on, clear of the "
-                              "other annotations. Switched off once you move it; switch it on "
-                              "to have it placed again."));
+    _autoPlace->setToolTip(tr("Automatic position: the program places it, until you move it"));
     form->addRow(QString(), _autoPlace);
     connect(_autoPlace, &QCheckBox::toggled, this, [this](bool on) {
         auto obj = object();
@@ -335,14 +324,12 @@ void TaskCallout::fill()
         PanelWidth::fullWords(
             form,
             _upper,
-            tr("Upper deviation: how much larger than the value shown the size may be. With "
-               "the lower deviation at 0 as well, no tolerance is shown.")
+            tr("Upper deviation: how much larger the size may be")
                 + (why.isEmpty() ? QString() : QStringLiteral("\n") + why));
         PanelWidth::fullWords(
             form,
             _lower,
-            tr("Lower deviation: how much smaller than the value shown the size may be, as a "
-               "negative number: -0.1 for 0.1 below.")
+            tr("Lower deviation: how much smaller, as a negative number: -0.1")
                 + (why.isEmpty() ? QString() : QStringLiteral("\n") + why));
     }
     if (auto note = freecad_cast<PMI::Note*>(obj)) {
@@ -377,13 +364,12 @@ void TaskCallout::addSides(QFormLayout* form)
         row.pick = new QPushButton(tr("Pick"), this);
         row.pick->setObjectName(QStringLiteral("pick%1").arg(i));
         row.pick->setCheckable(true);
-        row.pick->setToolTip(tr("Press, then pick in the 3D view the face, edge or point this "
-                                "is to be on; with Ctrl several. The value and the place "
-                                "follow at once. Press again or Esc to end picking."));
+        row.pick->setToolTip(tr("Pick the face, edge or point in the 3D view.\nCtrl picks "
+                                "several, Esc ends."));
         auto line = new QHBoxLayout;
         line->addWidget(row.label, 1);
         line->addWidget(row.pick);
-        form->addRow(between ? (i == 0 ? tr("From") : tr("To")) : tr("On"), line);
+        form->addRow(between ? (i == 0 ? tr("From") : tr("To")) : tr("Reference"), line);
         connect(row.pick, &QPushButton::toggled, this, [this, i](bool on) { arm(i, on); });
 
         // The others on the same place, as they are now
@@ -411,9 +397,7 @@ void TaskCallout::addSides(QFormLayout* form)
         if (!row.same.empty()) {
             row.others = new QListWidget(this);
             row.others->setObjectName(QStringLiteral("others%1").arg(i));
-            row.others->setToolTip(tr("The annotations on the same place. A ticked one moves "
-                                      "along when you pick; untick one to leave it where it "
-                                      "is."));
+            row.others->setToolTip(tr("Annotations on the same place: ticked ones move along"));
             for (auto& same : row.same) {
                 auto there = same.obj.getObject();
                 auto item = new QListWidgetItem(
@@ -824,8 +808,7 @@ void TaskCallout::showPlanes()
         }
     }
     _plane->add(tr("Present view"),
-                tr("Facing you as the 3D view is turned now; choose it again after turning the "
-                   "view"),
+                tr("Facing you as the 3D view is turned now"),
                 QStringLiteral("View"));
     if (now != 0 && _planeName == QLatin1String("View") && is.isSame(_viewPlane, 1e-6)) {
         now = _plane->count() - 1;

@@ -14,6 +14,7 @@
 #include <map>
 #include <random>
 #include <string>
+#include <vector>
 
 #include <sys/resource.h>
 
@@ -369,6 +370,98 @@ TEST_F(SaveFailsTest, theDocumentsNameIsNeverWithoutAFile)
             opens(file, _text->getValue());
             fs::remove(path("opened.FCStd"));
         }
+    }
+}
+
+namespace
+{
+/// A share that says yes to a second name and keeps none: of what is in the
+/// folder only the document, and the new file about to take its name, stay
+void loseTheSecondName(const std::string& source)
+{
+    namespace fs = std::filesystem;
+    std::vector<fs::path> gone;
+    for (const auto& it : fs::directory_iterator(fs::path(heldName).parent_path())) {
+        if (it.path().filename() != fs::path(heldName).filename()
+            && it.path().filename() != fs::path(source).filename())
+            gone.push_back(it.path());
+    }
+    for (const auto& it : gone)
+        fs::remove(it);
+}
+}  // namespace
+
+TEST_F(SaveFailsTest, aBackupThatIsNotThereAfterAllIsMadeByAMove)
+{
+    // Register 1022: the old file has no other name when the new one is about
+    // to take its own
+    const std::string file = path("part.FCStd");
+    heldName = file;
+    for (const bool dated : {true, false}) {
+        SCOPED_TRACE(dated ? "dated" : "numbered");
+        App::DocumentParams::setUseFCBakExtension(dated);
+        fill(1000);
+        ASSERT_TRUE(_doc->saveAs(file.c_str()));
+        const std::string was = all().at(file);
+        fill(1000);
+        App::setSaveRenameHookForTest(&loseTheSecondName);
+        EXPECT_TRUE(_doc->save());
+        App::setSaveRenameHookForTest(nullptr);
+        const auto now = all();
+        EXPECT_EQ(now.size(), 2U);
+        int same = 0;
+        for (const auto& it : now)
+            same += it.first != file && it.second == was ? 1 : 0;
+        EXPECT_EQ(same, 1) << "the old file is gone, with no backup";
+        opens(file, _text->getValue());
+        std::filesystem::remove(path("opened.FCStd"));
+    }
+}
+
+TEST_F(SaveFailsTest, aLinkToTheDocumentStaysAndItsBackupIsAFileOfItsOwn)
+{
+    // The document's name is a symbolic link, one to another link: the save goes
+    // to where they lead, and the backup is there and shares nothing with it
+    namespace fs = std::filesystem;
+    const std::string file = path("part.FCStd");
+    const fs::path links = fs::path(path("links"));
+    fs::create_directory(links);
+    const fs::path one = links / "one.FCStd";
+    const fs::path two = links / "two.FCStd";
+    for (const bool dated : {true, false}) {
+        SCOPED_TRACE(dated ? "dated" : "numbered");
+        App::DocumentParams::setUseFCBakExtension(dated);
+        fill(1000);
+        ASSERT_TRUE(_doc->saveAs(file.c_str()));
+        fs::remove(one);
+        fs::remove(two);
+        fs::create_symlink(file, two);
+        fs::create_symlink(two, one);
+        ASSERT_TRUE(_doc->saveAs(one.string().c_str()));
+        const std::string was = all().at(file);
+        fill(1000);
+        EXPECT_TRUE(_doc->save());
+        EXPECT_TRUE(fs::is_symlink(one));
+        EXPECT_TRUE(fs::is_symlink(two));
+        EXPECT_FALSE(fs::is_symlink(file));
+        EXPECT_EQ(fs::hard_link_count(file), 1U);
+        const auto now = all();
+        int same = 0;
+        for (const auto& it : fs::directory_iterator(fs::path(file).parent_path())) {
+            const auto bytes = now.find(it.path().string());
+            if (it.is_symlink() || it.path() == fs::path(file) || bytes == now.end()
+                || bytes->second != was)
+                continue;
+            ++same;
+            EXPECT_EQ(fs::hard_link_count(it.path()), 1U);
+        }
+        EXPECT_EQ(same, 1) << "the old file has no backup beside it";
+        int others = 0;
+        for (const auto& it : fs::directory_iterator(links))
+            others += it.is_symlink() ? 0 : 1;
+        EXPECT_EQ(others, 0) << "something is written beside the links";
+        opens(file, _text->getValue());
+        fs::remove(path("opened.FCStd"));
     }
 }
 

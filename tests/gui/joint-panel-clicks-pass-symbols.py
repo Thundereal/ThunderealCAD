@@ -9,8 +9,9 @@ symbols let the pointer through while it is open, but it looked for joints by
 one exact type, which neither the padlock nor the joints made since 2026-10-25
 have.
 
-Every pick is a mouse event sent to the view, in render cache mode 3 and in
-mode 0:
+Every pick is a mouse event sent to the view, with the renderer and with the
+legacy render type (View/Render Type = Legacy, render cache 0; not on macOS,
+which has none):
   - with no panel open the padlock and a joint's axes are what is lit;
   - with a joint's panel open a click there gives the part under them;
   - closed by OK, by Cancel and by an undo, the symbols are lit again, and a
@@ -37,6 +38,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool("AutoSaveEnabled", False)
 VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 VIEW.SetBool("UseSpinningAnimations", False)
+RENDER = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
 Qt = QtCore.Qt
 TOP = (5, 5, 10)  # of a part: the middle of its upper face
 reported = []
@@ -287,14 +289,52 @@ def jointed(where, doc, joint):
     cancel()
 
 
+def modes():
+    """The renderer, and the legacy render type -- which "render cache 0" alone
+    is not: the type is what switches the backend off. macOS has no legacy
+    type; there the pass is left out"""
+    if sys.platform == "darwin":
+        note("INFO macOS has no legacy render type: that pass is left out")
+        return [("the renderer", None)]
+    return [("the renderer", None), ("the legacy render type", "Legacy")]
+
+
+def set_mode(kind):
+    if kind:
+        RENDER.SetString("Type", kind)
+        VIEW.SetInt("RenderCache", 0)
+    else:
+        RENDER.RemString("Type")
+        VIEW.SetInt("RenderCache", 3)
+    settle(0.5)
+
+
+def backend():
+    """Whether the active view draws by a backend of the renderer"""
+    try:
+        FreeCADGui.activeDocument().activeView().getRenderStats()
+    except RuntimeError as e:
+        if "No external renderer" in str(e):
+            return False
+    return True
+
+
+def right_mode(where, kind):
+    check(
+        where + ": the view draws " + ("the legacy way, by no backend" if kind else "by a backend"),
+        backend() == (kind is None),
+        "render type %r, render cache %d"
+        % (RENDER.GetString("Type", "(default)"), VIEW.GetInt("RenderCache", -1)),
+    )
+
+
 def run():
     FreeCADGui.getMainWindow().showMaximized()
     FreeCADGui.activateWorkbench("AssemblyWorkbench")
-    for mode in (3, 0):
-        VIEW.SetInt("RenderCache", mode)
-        settle(0.5)
-        where = "render cache %d" % mode
-        doc = scene("Through%d" % mode)
+    for where, kind in modes():
+        set_mode(kind)
+        doc = scene("Through" + (kind or "Renderer"))
+        right_mode(where, kind)
         joint = grounded(where, doc)
         if joint:
             jointed(where, doc, joint)
@@ -302,7 +342,7 @@ def run():
         FreeCAD.closeDocument(doc.Name)
         settle(0.5)
         check(where + ": the document's closing closes its panel", held() is None, held())
-        doc = scene("Next%d" % mode)
+        doc = scene("Next" + (kind or "Renderer"))
         symbols(where + ", the next document", doc)
         panel()
         click(TOP)
@@ -311,6 +351,7 @@ def run():
         FreeCADGui.activeDocument().resetEdit()
         FreeCAD.closeDocument(doc.Name)
         settle(0.5)
+    set_mode(None)
     check("nothing is reported", not reported, reported[:3])
 
 

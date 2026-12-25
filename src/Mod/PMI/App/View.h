@@ -95,6 +95,12 @@ public:
     /// The annotations it shows: the callouts naming it
     std::vector<App::DocumentObject*> members() const;
 
+    /// An annotation stands under the view in the tree alone: it is a member
+    /// of the set as the view is, drawn beside it and not through it. So a
+    /// path to it by that line leaves the view out
+    bool redirectSubName(std::ostringstream& ss, App::DocumentObject* topParent,
+                         App::DocumentObject* child) const override;
+
     /// The orientation of a standard view: z toward the viewer, y up
     static Base::Rotation standardRotation(StandardValue which);
 

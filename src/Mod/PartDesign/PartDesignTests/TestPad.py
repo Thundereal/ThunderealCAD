@@ -458,6 +458,58 @@ class TestPad(unittest.TestCase):
         self.Doc.recompute()
         self.assertTrue(self.Pad.isValid(), self.Pad.getStatusString())
 
+    def closed(self, pad):
+        """The angles, lengths and offsets the property editor greys"""
+        return {n for n in ("TaperAngle", "TaperAngle2", "TaperAngleRev", "TaperInnerAngle",
+                            "TaperInnerAngleRev", "Length", "Length2", "Offset", "Offset2")
+                if "ReadOnly" in pad.getEditorMode(n)}
+
+    def testTheInnerTaperFollowsAndTheOuterIsOpen(self):
+        """With the inner taper automatic (the default) it is the inner angle
+        that cannot be edited, not the outer one: as made, changed, opened from
+        a file -- one that has the outer ones marked, as files up to 1141 do --
+        and as its method is chosen, before any recompute (1141)"""
+        import os
+        import shutil
+        import tempfile
+
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Square")
+        TestSketcherApp.CreateRectangleSketch(sketch, (0, 0), (10, 10))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        self.Doc.recompute()
+        one = {"TaperInnerAngle", "TaperInnerAngleRev", "TaperAngle2", "TaperAngleRev",
+               "Length2", "Offset", "Offset2"}
+        self.assertEqual(self.closed(pad), one)
+        pad.TaperAngle = 3
+        self.assertEqual(self.closed(pad), one)
+        self.assertEqual(pad.TaperInnerAngle.Value, -3)
+        pad.AutoTaperInnerAngle = False
+        self.assertEqual(self.closed(pad), one - {"TaperInnerAngle", "TaperInnerAngleRev"})
+        pad.AutoTaperInnerAngle = True
+        self.assertEqual(self.closed(pad), one)
+        pad.SideType = "Two sides"
+        two = {"TaperInnerAngle", "TaperInnerAngleRev", "Offset", "Offset2"}
+        self.assertEqual(self.closed(pad), two)
+        self.Doc.recompute()
+        self.assertEqual(self.closed(pad), two)
+        pad.TaperAngle2 = 2
+        self.assertEqual(self.closed(pad), two)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        for marked in ((), ("TaperAngle", "TaperAngleRev")):
+            for name in marked:
+                pad.setEditorMode(name, ["ReadOnly"])
+            path = os.path.join(folder, "pad%d.FCStd" % len(marked))
+            self.Doc.saveCopy(path)
+            doc = FreeCAD.openDocument(path)
+            try:
+                self.assertEqual(self.closed(doc.Pad), two, marked)
+                self.assertEqual(doc.Pad.TaperInnerAngleRev.Value, -2)
+            finally:
+                FreeCAD.closeDocument(doc.Name)
+
     def tearDown(self):
         #closing doc
         FreeCAD.closeDocument("PartDesignTestPad")

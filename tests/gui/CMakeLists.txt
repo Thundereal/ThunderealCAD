@@ -5666,6 +5666,11 @@ fc_add_gui_test(GuiEditWithoutItsPanel_tests_run
 fc_add_gui_test(GuiEditBlocksItsOwnDocument_tests_run
                 edit-blocks-its-own-document.py --timeout 200)
 
+# An edit in another document: marked on its tab and in the tree, and what it
+# refuses offers the way to it (register 1123).
+fc_add_gui_test(GuiEditMarkedAndWayToIt_tests_run
+                edit-marked-and-way-to-it.py --timeout 200)
+
 # Delete while an edit is open, in whichever window it runs (register 405).
 fc_add_gui_test(GuiDeleteWhileEditing_tests_run
                 delete-while-editing.py --timeout 300)

@@ -593,6 +593,12 @@ still shows the one dialog, whichever view is active.
     do not queue the argument-less slot. That and the argument-less
     `accept` / `reject` do nothing where the view in front has no dialog:
     they handed null to the task view, which then took the only one left.
+  - **An edit that loses its panel ends** (2026-12-25, register 1123):
+    `Document::setEdit()` keeps the panel its edit mode opened, and once
+    that is closed with the edit still open and no other panel in its view
+    (`Document::editPanelClosed()`, after the event), the edit ends, keeps
+    its changes and says so in the notification area. An edit that opened
+    none -- an assembly -- is not concerned, whatever panels come and go.
   - `showDialog(dlg, App::Document *)` takes the view being handled when it
     is one of that document's (a served document may have no desktop view,
     and under a client's scope the asking view is that client's), else the

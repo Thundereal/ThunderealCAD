@@ -916,6 +916,10 @@ fc_add_gui_test(GuiControlRowPopupInEachTheme_tests_run control-row-popup-in-eac
 # ... and so can the popups of the material picker and the sheet's colour picker.
 fc_add_gui_test(GuiPickerPopupsInEachTheme_tests_run picker-popups-in-each-theme.py
                 --timeout 240)
+# A popup of a panel laid over the view stays open, and keeps its look, when the
+# keyboard comes to the panel and the panel changes its own (register 1129)
+fc_add_gui_test(GuiOverlayKeepsPopups_tests_run overlay-keeps-popups.py
+                --timeout 240)
 
 # Entry 226: a dress-up group's automatic colour by its id alone; an edge
 # typed into an existing group takes that group's colour.

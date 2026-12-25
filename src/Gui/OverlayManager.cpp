@@ -235,6 +235,7 @@ public:
         // states its own for the same thing comes later and wins.
         const QColor sheetText = textColour(sheet);
         sheet.prepend(fromSettings(sheetText));
+        sheet.prepend(disabledTextRule(sheetText));
         sheet = headerAtOverlayAlpha(sheet);
         // ... and these behind it: they are there only where the sheet's own
         // does not read
@@ -265,7 +266,8 @@ public:
      *
      * The text of a button that is off is said in any case: the sheet's one
      * colour for "*" is for both, and where it reads one that is off looked
-     * as one that is on.
+     * as one that is on. With its opacity: macOS draws such a button half
+     * see-through, and what its text stands on is not the button's colour.
      */
     QString buttonTextRules(const QColor &sheetText) const {
         const QPalette palette = qApp ? qApp->palette() : QPalette();
@@ -279,8 +281,7 @@ public:
         const double read = OverlayManager::contrast(sheetText, button);
         const bool own = read >= Readable || OverlayManager::contrast(text, button) <= read;
         const QColor disabled = themeColour(
-            "TextDisabledColor",
-            seenOn(button, palette.color(QPalette::Disabled, QPalette::ButtonText)));
+            "TextDisabledColor", palette.color(QPalette::Disabled, QPalette::ButtonText));
         QString rules = QStringLiteral("\n");
         if (!own) {
             rules += QStringLiteral("QPushButton, QDockWidget { color: %1; }\n");
@@ -297,7 +298,28 @@ public:
         }
         rules += tool + QStringLiteral(":disabled { color: %2; }\n");
         return rules.replace(QLatin1String("%1"), text.name())
-            .replace(QLatin1String("%2"), disabled.name());
+            .replace(QLatin1String("%2"), withOpacity(disabled));
+    }
+
+    /** The text of whatever is off in an overlaid panel: the sheet's own at
+     * half its opacity. The sheet gives "*" one colour, on and off alike, and
+     * a check box, a radio button or a label that is off looked as one that
+     * is on (register 1130). Not the theme's colour for it, which is for the
+     * theme's ground: here it is the 3D view's, any there is.
+     */
+    static QString disabledTextRule(const QColor &sheetText) {
+        if (!sheetText.isValid()) {
+            return {};
+        }
+        QColor half = sheetText;
+        half.setAlpha(128);
+        return QStringLiteral("*:disabled { color: %1; }\n").arg(withOpacity(half));
+    }
+
+    /// The name of a colour in a sheet, its opacity in it
+    static QString withOpacity(const QColor &colour) {
+        return QStringLiteral("rgba(%1,%2,%3,%4)")
+            .arg(colour.red()).arg(colour.green()).arg(colour.blue()).arg(colour.alpha());
     }
 
     /// The colour a sheet gives every text, its rule for "*", or none
@@ -565,8 +587,8 @@ public:
                     StyleParameters::ParameterDefinition<Base::Color> {
                         name,
                         Base::Color(float(fallback.redF()), float(fallback.greenF()),
-                                    float(fallback.blueF()))});
-                return QColor::fromRgbF(colour.r, colour.g, colour.b);
+                                    float(fallback.blueF()), float(fallback.alphaF()))});
+                return QColor::fromRgbF(colour.r, colour.g, colour.b, colour.a);
             }
         }
         return fallback;

@@ -865,6 +865,14 @@ session records it (PartDesign's "OK, recompute"). Ended by Cancel, the
 steps are taken back first and grouped on the redo stack: one redo brings
 the edit back.
 
+**An edit that is several things (user, 2026-12-25).** The panel of a PMI
+annotation goes on to the next one without closing, and may be up over
+twenty of them: "make each dimension its own undo step, but cancel taks back
+everything", and after OK one undo takes back "only the last dimension". Such
+an edit says so while it runs (`Gui::Document::keepEditStepsApart`), and its
+steps are not grouped as it ends. Its Cancel takes back all of them, by their
+ids (`undoOwnSteps`), and groups those: one redo brings all of it back.
+
 **The drop-down (built).** `Gui::Dialog::UndoRedoMenu`, behind both the
 undo and the redo button: one row a step or a group, a group's row a menu
 of its steps, named by the step the edit began with and how many it has.

@@ -26,6 +26,7 @@
 
 #include <algorithm>
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -43,6 +44,7 @@
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
+#include <Gui/Document.h>
 #include <Gui/ElideLabel.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Gui/WidgetBlinker.h>
@@ -194,6 +196,14 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
     // Which annotation the panel is for: its name in the document
     setProperty("annotation", QString::fromUtf8(obj->getNameInDocument()));
     auto form = new QFormLayout(this);
+    // Whose panel it is: the panel goes on from one to the next. Cut where
+    // the name is long, whole in its tooltip
+    _name = new Gui::ElideLabel(this);
+    _name->setObjectName(QStringLiteral("annotationLabel"));
+    QFont bold = _name->font();
+    bold.setBold(true);
+    _name->setFont(bold);
+    form->addRow(_name);
     if (obj->isDerivedFrom<PMI::Datum>()) {
         addLetter(form);
     }
@@ -315,6 +325,9 @@ void TaskCallout::fill()
         return;
     }
     _filling = true;
+    const QString name = QString::fromUtf8(obj->Label.getValue());
+    _name->setText(name);
+    _name->setToolTip(name);
     if (auto datum = freecad_cast<PMI::Datum*>(obj)) {
         const QString letter = QString::fromUtf8(datum->Letter.getValue());
         if (_letter->text() != letter && !_letter->hasFocus()) {
@@ -953,30 +966,121 @@ void TaskCallout::changed()
 // ---- the dialog ----
 
 TaskDlgCallout::TaskDlgCallout(PMI::Callout* obj, bool made)
-    : _obj(obj)
+    : _host(obj)
 {
-    const char* command = QT_TRANSLATE_NOOP("Command", "Edit annotation");
-    if (auto gt = freecad_cast<PMI::GeometricTolerance*>(obj)) {
-        auto frame = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("PMI_GeometricTolerance"),
-                                                tr("Feature control frame"), true, nullptr);
-        frame->groupLayout()->addWidget(new TaskGeometricTolerance(gt));
-        Content.push_back(frame);
-        command = QT_TRANSLATE_NOOP("Command", "Edit geometric tolerance");
-    }
-    _widget = new TaskCallout(obj);
-    auto box =
+    // Both boxes stay as long as the panel does; what is in them is the
+    // annotation's
+    _frameBox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("PMI_GeometricTolerance"),
+                                           tr("Feature control frame"), true, nullptr);
+    Content.push_back(_frameBox);
+    _box =
         new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap(ViewProviderCallout::iconName(obj)),
                                    tr("Annotation"), true, nullptr);
-    box->groupLayout()->addWidget(_widget);
-    Content.push_back(box);
+    Content.push_back(_box);
+    show(obj);
     if (made) {
         // The step of the command that made it is still open: the panel
         // goes on in it
         _widget->typeText();
     }
     else {
-        Gui::Command::openCommand(command);
+        openStep();
     }
+    // The edited one deleted, the document ends its edit; another shown is
+    // the panel's own to look after
+    _deleted = obj->getDocument()->signalDeletedObject.connect(
+        [this](const App::DocumentObject& gone) {
+            if (_ended || &gone == host() || &gone != object()) {
+                return;
+            }
+            QTimer::singleShot(0, this, [this]() {
+                auto host = this->host();
+                auto gdoc = host && !_ended
+                    ? Gui::Application::Instance->getDocument(host->getDocument())
+                    : nullptr;
+                if (gdoc) {
+                    gdoc->resetEditOf(Gui::Application::Instance->getViewProvider(host));
+                }
+            });
+        });
+}
+
+TaskDlgCallout::~TaskDlgCallout() = default;
+
+void TaskDlgCallout::show(PMI::Callout* obj)
+{
+    _obj = App::DocumentObjectT(obj);
+    // The old fields go later: one of them may be what brought us here
+    auto drop = [](QWidget* old) {
+        if (old) {
+            old->hide();
+            old->setObjectName(QString());
+            old->deleteLater();
+        }
+    };
+    drop(_frame);
+    _frame = nullptr;
+    auto gt = freecad_cast<PMI::GeometricTolerance*>(obj);
+    if (gt) {
+        _frame = new TaskGeometricTolerance(gt);
+        _frameBox->groupLayout()->addWidget(_frame);
+    }
+    _frameBox->setVisible(gt != nullptr);
+    drop(_widget);
+    _widget = new TaskCallout(obj);
+    _box->groupLayout()->addWidget(_widget);
+    _box->setHeaderIcon(Gui::BitmapFactory().pixmap(ViewProviderCallout::iconName(obj)));
+}
+
+void TaskDlgCallout::openStep()
+{
+    Gui::Command::openCommand(object() && object()->isDerivedFrom<PMI::GeometricTolerance>()
+                                  ? QT_TRANSLATE_NOOP("Command", "Edit geometric tolerance")
+                                  : QT_TRANSLATE_NOOP("Command", "Edit annotation"));
+}
+
+void TaskDlgCallout::endStep()
+{
+    // What is typed in a field and not confirmed yet is this one's
+    auto typing = QApplication::focusWidget();
+    if (typing && (_widget->isAncestorOf(typing) || (_frame && _frame->isAncestorOf(typing)))) {
+        typing->clearFocus();
+    }
+    _widget->endPick();
+    auto obj = object();
+    if (!obj) {
+        obj = host();
+    }
+    int step = 0;
+    if (obj) {
+        obj->getDocument()->recompute();
+        App::GetApplication().getActiveTransaction(&step, obj->getDocument());
+    }
+    Gui::Command::commitCommand();
+    if (step) {
+        _steps.push_back(step);
+    }
+}
+
+void TaskDlgCallout::setObject(PMI::Callout* next)
+{
+    auto host = this->host();
+    if (_ended || !next || next == object() || !host
+        || next->getDocument() != host->getDocument()) {
+        return;
+    }
+    takeHeight();
+    endStep();
+    if (auto old = freecad_cast<ViewProviderCallout*>(
+            Gui::Application::Instance->getViewProvider(object()))) {
+        old->letGo();
+    }
+    // Each annotation an undo of its own, also after OK
+    if (auto gdoc = Gui::Application::Instance->getDocument(host->getDocument())) {
+        gdoc->keepEditStepsApart(Gui::Application::Instance->getViewProvider(host));
+    }
+    show(next);
+    openStep();
 }
 
 void TaskDlgCallout::refill()
@@ -995,15 +1099,18 @@ void TaskDlgCallout::keep()
         return;
     }
     _ended = true;
-    _widget->endPick();
-    if (auto obj = _obj.getObject()) {
-        obj->getDocument()->recompute();
+    takeHeight();
+    endStep();
+    if (_height > 0.0) {
+        PMIGuiParams::setTextHeight(_height);
     }
-    Gui::Command::commitCommand();
-    // The size given here is the size of the next ones
+}
+
+void TaskDlgCallout::takeHeight()
+{
     const double height = _widget->givenTextHeight();
     if (height > 0.0) {
-        PMIGuiParams::setTextHeight(height);
+        _height = height;
     }
 }
 
@@ -1018,9 +1125,29 @@ bool TaskDlgCallout::reject()
 {
     _ended = true;
     _widget->endPick();
-    Gui::Command::abortCommand();
-    Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
-    if (auto obj = _obj.getObject()) {
+    if (_steps.empty()) {
+        Gui::Command::abortCommand();
+        Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
+    }
+    else {
+        // Everything since the panel opened, the present one's too: by
+        // their ids, so that a step of somebody else's in between stays, and
+        // as one from then on, so that a redo brings back all or nothing
+        auto host = this->host();
+        auto gdoc =
+            host ? Gui::Application::Instance->getDocument(host->getDocument()) : nullptr;
+        endStep();
+        Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
+        if (gdoc) {
+            gdoc->undoOwnSteps(_steps);
+            gdoc->getDocument()->groupSteps(_steps);
+        }
+    }
+    auto obj = _obj.getObject();
+    if (!obj) {
+        obj = _host.getObject();
+    }
+    if (obj) {
         obj->getDocument()->recompute();
     }
     return true;

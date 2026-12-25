@@ -29,6 +29,8 @@
 #include <utility>
 #include <vector>
 
+#include <fastsignals/signal.h>
+
 #include <App/DocumentObserver.h>
 #include <Gui/Selection/Selection.h>
 #include <Mod/PMI/App/Annotation.h>
@@ -159,6 +161,8 @@ private:
     void onSelectionChanged(const Gui::SelectionChanges& msg) override;
 
     App::DocumentObjectT _obj;
+    /// Whose panel it is, at its head
+    QLabel* _name = nullptr;
     bool _filling = false;
     bool _heightGiven = false;
     std::vector<Side> _sides;
@@ -186,12 +190,19 @@ private:
     Base::Rotation _viewPlane;
 };
 
-/** The panel of one annotation, of any kind: a geometric tolerance's frame
- * builder first, then what TaskCallout has. OK is one undo step, Cancel puts
- * back what was changed; the edit ended from elsewhere (End edit, the next
- * annotation double clicked) keeps it, as OK does. A text height given in
- * the panel and kept is the size of the annotations made after it
- * (PMIGuiParams::TextHeight), in every document and after a restart.
+/** The panel of one annotation at a time, of any kind: a geometric
+ * tolerance's frame builder first, then what TaskCallout has. It goes on to
+ * another annotation without closing (setObject(), register 1150): what was
+ * given to one is an undo step, ended as the panel goes on. OK keeps all,
+ * each an undo of its own; Cancel puts back everything since the panel
+ * opened, on every annotation it was on. The edit ended from elsewhere (End
+ * edit) keeps it, as OK does. A text height given in the panel and kept is
+ * the size of the annotations made after it (PMIGuiParams::TextHeight), in
+ * every document and after a restart.
+ *
+ * The program's edit is that of the annotation the panel was opened on,
+ * host(), as long as the panel is up; that one's view provider hands what the
+ * pointer does to the one shown (ViewProviderCallout::shown()).
  *
  * For an annotation its command has just made (\a made) the panel is part
  * of that command's step: OK ends the step, Cancel takes the annotation
@@ -203,12 +214,21 @@ class TaskDlgCallout: public Gui::TaskView::TaskDialog
 
 public:
     explicit TaskDlgCallout(PMI::Callout* obj, bool made = false);
+    ~TaskDlgCallout() override;
 
-    /// The annotation it edits, or null once that is gone
+    /// The annotation it shows, or null once that is gone
     App::DocumentObject* object() const
     {
         return _obj.getObject();
     }
+    /// The annotation it was opened on: the one in edit
+    App::DocumentObject* host() const
+    {
+        return _host.getObject();
+    }
+    /// On to another annotation of the same document: the present one's
+    /// step ends, and the panel shows this one
+    void setObject(PMI::Callout* next);
 
     bool accept() override;
     bool reject() override;
@@ -226,8 +246,26 @@ public:
     }
 
 private:
+    /// The boxes for \a obj: the frame builder for a tolerance alone
+    void show(PMI::Callout* obj);
+    void openStep();
+    /// What was given to the annotation shown: one undo step, none where
+    /// nothing was changed
+    void endStep();
+    /// The text height given to the one shown, the size of the next ones
+    /// made once the edit is kept
+    void takeHeight();
+
+    Gui::TaskView::TaskBox* _frameBox = nullptr;
+    Gui::TaskView::TaskBox* _box = nullptr;
+    QWidget* _frame = nullptr;
     TaskCallout* _widget = nullptr;
     App::DocumentObjectT _obj;
+    App::DocumentObjectT _host;
+    /// The steps ended so far: Cancel's to take back
+    std::vector<int> _steps;
+    double _height = 0.0;
+    fastsignals::scoped_connection _deleted;
     bool _ended = false;
 };
 

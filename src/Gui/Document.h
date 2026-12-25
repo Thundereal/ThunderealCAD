@@ -568,6 +568,13 @@ public:
      * when it is not in edit here.
      */
     std::vector<int> editStepsOf(const ViewProvider *vp) const;
+    /** \a vp's edit here is several things done one after the other -- a
+     * panel that goes on from one annotation to the next -- and no one
+     * undo: its steps are not grouped as it ends, each stays an undo of its
+     * own (docs/MultiViewEdit.md sec 12.11). Nothing when it is not in edit
+     * here.
+     */
+    void keepEditStepsApart(const ViewProvider *vp);
     /// The view \a vp is in edit in, null for none
     ViewerContext *editingViewerOf(const ViewProvider *vp) const;
     /** The window \a vp is in edit in: its 3D view's, or the view of its

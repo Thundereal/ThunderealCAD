@@ -29,6 +29,8 @@
 #include <unordered_set>
 #endif
 
+#include <chrono>
+
 #include <boost/functional/hash.hpp>
 #include <boost/range.hpp>
 #include <boost/algorithm/string/predicate.hpp>
@@ -45,6 +47,7 @@
 #include "DocumentParams.h"
 #include "ChangedBelow.h"
 #include "DocumentObject.h"
+#include "WorkerRecompute.h"
 #include "RecomputeHook.h"
 #include "TransactionValue.h"
 #include "DocumentObjectExtension.h"
@@ -1313,6 +1316,33 @@ void DocumentObject::onChanged(const Property* prop)
     TransactionalObject::onChanged(prop);
 
     // Now signal the view provider
+    if (WorkerRecompute::ObserverClock::timing()) {
+        // Inside an execute() that is timed: what the observers of this
+        // write take is told apart from the execute() itself (register
+        // 1086). The outermost write only: one written from inside an
+        // observer is in its time already
+        static int depth = 0;
+        struct Outermost
+        {
+            std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
+            Outermost()
+            {
+                ++depth;
+            }
+            ~Outermost()
+            {
+                if (--depth == 0) {
+                    WorkerRecompute::ObserverClock::note(
+                        std::chrono::duration<double>(std::chrono::steady_clock::now() - began)
+                            .count());
+                }
+            }
+        } outermost;
+        if (_pDoc)
+            _pDoc->onChangedProperty(this,prop);
+        signalChanged(*this,*prop);
+        return;
+    }
     if (_pDoc)
         _pDoc->onChangedProperty(this,prop);
 

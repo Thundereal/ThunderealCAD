@@ -42,6 +42,7 @@
 #include <sstream>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 
 #include <QTimer>
 
@@ -1345,7 +1346,20 @@ namespace
 /// (WorkerRecompute::expectedSeconds)
 struct Times
 {
+    /// What the recompute of each object took in THIS process when it was
+    /// last made here, its views and all: the time from the object before
+    /// it (trackTimes())
     std::unordered_map<long, double> seconds;
+    /// Of that, its execute() alone: without what its observers -- its
+    /// views first -- took as it wrote its properties
+    /// (WorkerRecompute::ObserverClock)
+    std::unordered_map<long, double> executeHere;
+    /// What a WORKER's execute() took over it, for one a worker made and
+    /// was put in: another clock, kept apart (register 1086). It says
+    /// nothing of what this process adds to an execute()
+    std::unordered_map<long, double> worker;
+    /// The objects whose `worker` is newer than their `seconds`
+    std::unordered_set<long> workerNewer;
     std::chrono::steady_clock::time_point last;
     /// In a recompute of the document: an object recomputed on its own
     /// (Document::recomputeFeature) has no start to time it from
@@ -1418,6 +1432,73 @@ std::map<const Document*, Times>& times()
 {
     static std::map<const Document*, Times> map;
     return map;
+}
+
+/** What the recompute of the object `id` would take in this process, as
+ * far as is known (WorkerRecompute::expectedSeconds). What it took here
+ * when it was last made here, while that is the newest. Made by a worker
+ * since: the worker's execute(), and what this process added to its own
+ * execute() the last time -- its views and all. That keeps what costs here
+ * and not in execute() at what it costs here, follows an object that got
+ * slow, and lets one that got fast be made here again. Never made here:
+ * the worker's execute() alone, then the log's records (sec 30).
+ */
+bool hereSeconds(const Times& slot, long id, double& seconds)
+{
+    auto here = slot.seconds.find(id);
+    auto worker = slot.worker.find(id);
+    const bool workerNewer = worker != slot.worker.end() && slot.workerNewer.count(id);
+    if (here != slot.seconds.end() && !workerNewer) {
+        seconds = here->second;
+        return true;
+    }
+    if (worker != slot.worker.end()) {
+        seconds = worker->second;
+        if (here != slot.seconds.end()) {
+            auto execute = slot.executeHere.find(id);
+            if (execute != slot.executeHere.end()) {
+                seconds += std::max(0.0, here->second - execute->second);
+            }
+            else {
+                // what of it was execute() is not known: the larger
+                seconds = std::max(seconds, here->second);
+            }
+        }
+        return true;
+    }
+    if (auto recorded = slot.recorded.find(id); recorded != slot.recorded.end()) {
+        seconds = recorded->second;
+        return true;
+    }
+    return false;
+}
+
+/// What the object's execute() takes in a worker, as far as is known: what
+/// the splits weigh (secs 42, 44). A worker's own measure first
+bool workerSeconds(const Times& slot, long id, double& seconds)
+{
+    if (auto worker = slot.worker.find(id);
+        worker != slot.worker.end() && slot.workerNewer.count(id)) {
+        seconds = worker->second;
+        return true;
+    }
+    if (auto execute = slot.executeHere.find(id); execute != slot.executeHere.end()) {
+        seconds = execute->second;
+        return true;
+    }
+    if (auto here = slot.seconds.find(id); here != slot.seconds.end()) {
+        seconds = here->second;
+        return true;
+    }
+    if (auto worker = slot.worker.find(id); worker != slot.worker.end()) {
+        seconds = worker->second;
+        return true;
+    }
+    if (auto recorded = slot.recorded.find(id); recorded != slot.recorded.end()) {
+        seconds = recorded->second;
+        return true;
+    }
+    return false;
 }
 
 bool refuseCrashed(const DocumentObject& obj, std::string& why);
@@ -1729,13 +1810,29 @@ public:
     }
 
     /// What it took: the worker's execute() for one made from its values,
-    /// this process's for one executed here (expectedSeconds)
+    /// kept as the worker's -- written over what the object took here, an
+    /// edit of what costs here and not in execute() went to a worker, was
+    /// then expected to take nothing and made here, and so on in turns
+    /// (register 1086); this process's for one executed here
     void executed(DocumentObject& obj, int res, double took) override
     {
         (void)res;
         auto it = answered.find(&obj);
         const bool supplied = it != answered.end() && it->second.first;
-        times()[&doc].seconds[obj.getID()] = supplied ? it->second.second.seconds : took;
+        Times& slot = times()[&doc];
+        const long id = obj.getID();
+        if (supplied) {
+            slot.worker[id] = it->second.second.seconds;
+            slot.workerNewer.insert(id);
+        }
+        else {
+            // Executed here inside a put-in: its execute() with what its
+            // observers took in it, as it was noted before. How much of
+            // that was the execute() alone is not told apart here
+            slot.seconds[id] = took;
+            slot.executeHere.erase(id);
+            slot.workerNewer.erase(id);
+        }
         // Workers/PutInFault, a test's: once the object it names is put in,
         // what a put-in that is not the user's abort meets -- a
         // std::exception out of the recompute's own code, between two
@@ -2925,12 +3022,6 @@ void done(const std::string& name, WorkerPool::JobId id, WorkerPool::Result& r)
 
 std::set<DocumentObject*> reachOf(const Document& doc, const std::vector<DocumentObject*>& objs);
 
-/** A recompute asked here that reaches an object which crashed a worker
- * before: made by a worker first, waited for (docs/WorkerProcess.md sec 37).
- * The GUI hands such a recompute to a worker itself; this is for the rest --
- * a script's doc.recompute(), the console -- and for the GUI's own calls
- * that recompute at once.
- */
 /// What the recompute of `objs` reaches that is to be tried again after a
 /// crash and is not refused: not executed in the recompute here that is
 /// under way, and left in the error `why` (State::held)
@@ -2945,6 +3036,12 @@ void holdUntried(State& s, const Document& doc, const std::vector<DocumentObject
     }
 }
 
+/** A recompute asked here that reaches an object which crashed a worker
+ * before: made by a worker first, waited for (docs/WorkerProcess.md sec 37).
+ * The GUI hands such a recompute to a worker itself; this is for the rest --
+ * a script's doc.recompute(), the console -- and for the GUI's own calls
+ * that recompute at once.
+ */
 bool handOverRisky(Document& doc, const std::vector<DocumentObject*>& objs)
 {
     // A try whose worker dies in an object leaves that object refused
@@ -3350,13 +3447,7 @@ double splitOf(const Document& doc, const std::set<DocumentObject*>& all,
     double total = 0;
     for (auto obj : all) {
         double c = 0;
-        auto t = slot.seconds.find(obj->getID());
-        if (t != slot.seconds.end()) {
-            c = t->second;
-        }
-        else if (auto r = slot.recorded.find(obj->getID()); r != slot.recorded.end()) {
-            c = r->second;
-        }
+        workerSeconds(slot, obj->getID(), c);
         cost[obj] = c;
         total += c;
     }
@@ -3494,15 +3585,7 @@ std::vector<std::set<DocumentObject*>> splitParts(const Document& doc,
     }
     // An object's time, if one is known
     auto timeOf = [&](DocumentObject* obj, double& c) {
-        if (auto t = slot.seconds.find(obj->getID()); t != slot.seconds.end()) {
-            c = t->second;
-            return true;
-        }
-        if (auto r = slot.recorded.find(obj->getID()); r != slot.recorded.end()) {
-            c = r->second;
-            return true;
-        }
-        return false;
+        return workerSeconds(slot, obj->getID(), c);
     };
     auto costOf = [&](const std::set<DocumentObject*>& part) {
         double c = 0;
@@ -3607,13 +3690,17 @@ std::vector<std::set<DocumentObject*>> splitParts(const Document& doc,
 
 }  // namespace
 
+namespace
+{
+bool trackingTimes = false;
+}
+
 void WorkerRecompute::trackTimes()
 {
-    static bool tracking = false;
-    if (tracking) {
+    if (trackingTimes) {
         return;
     }
-    tracking = true;
+    trackingTimes = true;
     // Each object's time is from the one before it was recomputed, or from
     // the recompute's start: the gaps add up to the recompute's. A recompute
     // under a hook is noted by the hook -- a worker's result put in, by the
@@ -3637,6 +3724,7 @@ void WorkerRecompute::trackTimes()
             }
             if (!RecomputeHook::of(doc)) {
                 slot.seconds[obj.getID()] = std::chrono::duration<double>(t - slot.last).count();
+                slot.workerNewer.erase(obj.getID());
             }
             slot.last = t;
         });
@@ -3707,7 +3795,59 @@ void WorkerRecompute::noteSeconds(const DocumentObject& obj, double seconds)
 {
     auto doc = obj.getDocument();
     if (doc && !RecomputeHook::of(*doc)) {
-        times()[doc].seconds[obj.getID()] = seconds;
+        Times& slot = times()[doc];
+        slot.seconds[obj.getID()] = seconds;
+        slot.workerNewer.erase(obj.getID());
+    }
+}
+
+void WorkerRecompute::noteExecuted(const DocumentObject& obj, double seconds)
+{
+    auto doc = obj.getDocument();
+    if (trackingTimes && doc && !RecomputeHook::of(*doc)) {
+        times()[doc].executeHere[obj.getID()] = seconds;
+    }
+}
+
+namespace
+{
+// Of the main thread, where a document is recomputed
+double observedSeconds = 0;
+int observerClocks = 0;
+}  // namespace
+
+WorkerRecompute::ObserverClock::ObserverClock(bool on)
+    : on(on && trackingTimes)
+{
+    if (this->on) {
+        outer = observedSeconds;
+        observedSeconds = 0;
+        ++observerClocks;
+    }
+}
+
+WorkerRecompute::ObserverClock::~ObserverClock()
+{
+    if (on) {
+        observedSeconds += outer;
+        --observerClocks;
+    }
+}
+
+double WorkerRecompute::ObserverClock::seconds() const
+{
+    return on ? observedSeconds : 0;
+}
+
+bool WorkerRecompute::ObserverClock::timing()
+{
+    return observerClocks > 0;
+}
+
+void WorkerRecompute::ObserverClock::note(double seconds)
+{
+    if (observerClocks > 0) {
+        observedSeconds += seconds;
     }
 }
 
@@ -3721,14 +3861,9 @@ double WorkerRecompute::expectedSeconds(const Document& doc,
         readRecorded(doc, slot);
     }
     for (auto obj : reachOf(doc, objs)) {
-        auto t = slot.seconds.find(obj->getID());
-        if (t != slot.seconds.end()) {
-            total += t->second;
-            continue;
-        }
-        auto r = slot.recorded.find(obj->getID());
-        if (r != slot.recorded.end()) {
-            total += r->second;
+        double seconds = 0;
+        if (hereSeconds(slot, obj->getID(), seconds)) {
+            total += seconds;
         }
         else {
             ++missing;
@@ -3750,12 +3885,9 @@ double WorkerRecompute::tookSeconds(const DocumentObject& obj)
     if (!slot.read) {
         readRecorded(*doc, slot);
     }
-    auto t = slot.seconds.find(obj.getID());
-    if (t != slot.seconds.end()) {
-        return t->second;
-    }
-    auto r = slot.recorded.find(obj.getID());
-    return r != slot.recorded.end() ? r->second : 0;
+    double seconds = 0;
+    hereSeconds(slot, obj.getID(), seconds);
+    return seconds;
 }
 
 namespace

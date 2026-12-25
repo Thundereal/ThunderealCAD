@@ -21369,12 +21369,20 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
                     auto hook = RecomputeHook::of(*this);
                     if (hook)
                         hook->executing(*obj);
+                    // What its observers take as it writes its properties
+                    // -- its views, most of what a recompute costs here
+                    // and not in a worker -- told apart from its execute()
+                    // (register 1086)
+                    WorkerRecompute::ObserverClock observers(!hook);
                     const auto start = std::chrono::steady_clock::now();
                     res = _recomputeFeature(obj);
                     took = std::chrono::duration<double>(std::chrono::steady_clock::now() - start)
                                .count();
                     if (hook)
                         hook->executed(*obj, res, took);
+                    else
+                        WorkerRecompute::noteExecuted(*obj,
+                                                      std::max(0.0, took - observers.seconds()));
                     if(res) {
                         noteDone(obj, took);
                         if(hasError)

@@ -1512,6 +1512,56 @@ class TestPresentation(Base):
         self.assertFalse(dia.AutoPlace)
         self.assertTrue(dia.Plane.isSame(put, 1e-9), dia.Plane)
 
+    def test_a_tolerance_goes_only_where_it_applies(self):
+        # Register 1151: a flatness picked onto a hole was taken, and read there
+        cross = self.doc.addObject("PartDesign::SubtractiveCylinder", "Cross")
+        self.body.addObject(cross)
+        cross.Radius, cross.Height = 2, 20
+        cross.Placement = App.Placement(V(33, 0, 5), App.Rotation(V(1, 0, 0), -90))
+        self.recompute()
+        self.solid = self.body.SolidBodies[0]
+        shape = self.solid.Shape
+        things = {"top": [face_at(shape, TOP)], "bottom": [face_at(shape, BOTTOM)],
+                  "hole": [face_at(shape, HOLE)], "other hole": [face_at(shape, V(35, 10, 5))],
+                  "edge": [edge_at(shape, *TOP_FRONT)], "point": [vertex_at(shape, CORNER)],
+                  "two flat": [face_at(shape, TOP), face_at(shape, FRONT)],
+                  # As a counterbore's hole and its floor are
+                  "hole and across": [face_at(shape, TOP), face_at(shape, HOLE)],
+                  "side and hole": [face_at(shape, FRONT), face_at(shape, HOLE)],
+                  "hole and side": [face_at(shape, HOLE), face_at(shape, FRONT)]}
+        mixed = {"side and hole", "hole and side"}
+        flat = {"top", "bottom", "two flat"}
+        holes = {"hole", "other hole", "hole and across"}
+        self.add("Datum", "DatumA", Letter="A", Feature=self.feature(BOTTOM))
+        frame = self.add("DatumReferenceFrame", "DRF", Compartments=["A"])
+        for said, home, fits in (
+            ({"Characteristic": "Flatness"}, "top", flat),
+            ({"Characteristic": "Cylindricity"}, "hole", holes),
+            ({"Characteristic": "Straightness"}, "edge", flat | holes | mixed | {"edge"}),
+            # The zone and the material condition with it
+            ({"Characteristic": "Position", "ZoneShape": "Diameter"}, "hole", holes),
+            ({"Characteristic": "Position", "ZoneShape": "Diameter",
+              "MaterialCondition": "Maximum"}, "hole", holes),
+            ({"Characteristic": "Perpendicularity", "DatumSystem": frame}, "top",
+             flat | holes | mixed | {"edge"}),
+        ):
+            for thing, subs in things.items():
+                with self.subTest(said=said, thing=thing):
+                    tol = self.add("GeometricTolerance", "Tol", Value=0.05,
+                                   References=[(self.solid, things[home])], **said)
+                    self.recompute()
+                    was = (tol.References, tol.ReferenceKind, tol.Condition, tol.Plane)
+                    got, why = PMI.reattach(tol, self.solid, subs)
+                    self.assertEqual(got, thing in fits, why)
+                    if not got:
+                        self.assertIn("does not apply" if "ZoneShape" not in said else "zone",
+                                      why)
+                        self.assertEqual((tol.References, tol.ReferenceKind, tol.Condition), was[:3])
+                        self.assertTrue(tol.Plane.isSame(was[3], 1e-9))
+                    for name, value in said.items():
+                        self.assertEqual(getattr(tol, name), value)
+                    self.doc.removeObject(tol.Name)
+
     def test_a_tolerance_put_on_what_faces_another_way_is_placed_anew(self):
         flat = self.add("GeometricTolerance", "Flat", Characteristic="Flatness", Value=0.05,
                         References=[(self.solid, [face_at(self.solid.Shape, TOP)])])

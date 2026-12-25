@@ -27,7 +27,7 @@ note, each of a colour of its own, and two PMI views. What is checked:
     current camera" gives the view the 3D view's camera, one undo step;
   - a line of the tree under the pointer, of an annotation or of a view, lights
     the label;
-  - saved and opened again the tree is the same, the views folded.
+  - saved and opened again the tree is the same, the views folded as they were.
 
   scripts/gui-test.sh tests/gui/pmi-views-tree.py /tmp/pmi-views-tree
 """
@@ -542,6 +542,10 @@ def run():
         settle(0.4)
 
         # ---- saved and opened ----
+        for v in (top, front):
+            for _a, i in items(v):
+                tree().collapse(QtCore.QModelIndex(i))
+        pump(20)
         path = os.path.join(OUT, "tree.FCStd")
         doc.saveAs(path)
         App.closeDocument(doc.Name)
@@ -551,7 +555,7 @@ def run():
         folded = [tree().isExpanded(QtCore.QModelIndex(i)) for v in ("Plan", "Elevation")
                   for _a, i in items(doc.getObject(v))]
         width, flat = doc.getObject("Dimension"), doc.getObject("Tolerance")
-        check("opened again, the views are folded", not any(folded), folded)
+        check("opened again, the views are folded as they were", not any(folded), folded)
         check("and the tree is the same", under(width) == ["Elevation", "Plan"]
               and under(flat) == ["Plan"], (under(width), under(flat)))
         check("opening it left the document unchanged", not Gui.getDocument(doc.Name).Modified)

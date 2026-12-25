@@ -293,12 +293,24 @@ namespace
 {
 long solverUpdateCount = 0;
 long frameRedrawCount = 0;
+long staleQuestionCount = 0;
 }
 
 long AssemblyObject::frameRedraws()
 {
     return frameRedrawCount;
 }
+
+namespace Assembly
+{
+/// For testing (AssemblyApp._staleQuestions()): how often an assembly asked
+/// whether an object written in another document is one of its own, since
+/// the program started
+long staleQuestionsAsked()
+{
+    return staleQuestionCount;
+}
+}  // namespace Assembly
 
 long AssemblyObject::solverUpdates()
 {
@@ -5128,7 +5140,12 @@ void AssemblyObject::onSettingDocument()
     // placement in the document it is linked from.
     connFramesStale = App::GetApplication().signalChangedObject.connect(
         [this](const App::DocumentObject& obj, const App::Property& prop) {
-            if (solveInProgress || placingParts
+            // Stale already and not drawn since: said, and not asked again. A
+            // part dragged in its own file writes its placement at every move,
+            // and each write walked up from the part through everything that
+            // links it (isInInListRecursive, below): 92 us a write with 1,000
+            // links to it in this assembly, against 8 without.
+            if (framesStale || solveInProgress || placingParts
                 || !(prop.isDerivedFrom<App::PropertyPlacement>()
                      || prop.isDerivedFrom<App::PropertyPlacementList>())) {
                 return;
@@ -5138,9 +5155,11 @@ void AssemblyObject::onSettingDocument()
             if (obj.isDerivedFrom<Joint>() || obj.getPropertyByName("JointType")) {
                 return;
             }
-            if (obj.getDocument() != getDocument()
-                && !obj.isInInListRecursive(const_cast<AssemblyObject*>(this))) {
-                return;
+            if (obj.getDocument() != getDocument()) {
+                ++staleQuestionCount;
+                if (!obj.isInInListRecursive(const_cast<AssemblyObject*>(this))) {
+                    return;
+                }
             }
             framesStale = true;
             signalFramesStale();

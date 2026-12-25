@@ -47,6 +47,11 @@
 
 namespace Assembly
 {
+long staleQuestionsAsked();  // AssemblyObject.cpp
+}
+
+namespace Assembly
+{
 class Module: public Py::ExtensionModule<Module>
 {
 public:
@@ -155,6 +160,12 @@ public:
                            "_frameRedraws() -> int\n\n"
                            "For testing: how many joints have been told to draw their frames\n"
                            "again since the program started.");
+        add_varargs_method("_staleQuestions",
+                           &Module::staleQuestions,
+                           "_staleQuestions() -> int\n\n"
+                           "For testing: how often an assembly has asked whether an object\n"
+                           "written in another document is one of its own, since the program\n"
+                           "started.");
         initialize("This module is the Assembly module.");  // register with Python
     }
 
@@ -165,6 +176,14 @@ private:
             throw Py::Exception();
         }
         return Py::Long(AssemblyObject::frameRedraws());
+    }
+
+    Py::Object staleQuestions(const Py::Tuple& args)
+    {
+        if (!PyArg_ParseTuple(args.ptr(), "")) {
+            throw Py::Exception();
+        }
+        return Py::Long(Assembly::staleQuestionsAsked());
     }
 
     Py::Object solverUpdates(const Py::Tuple& args)

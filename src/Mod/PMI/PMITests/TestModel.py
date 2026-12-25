@@ -1733,6 +1733,40 @@ class TestDatumTarget(Base):
         self.recompute()
         self.assertEqual(self.issues(gt), [])
 
+    def test_a_datum_from_targets_has_no_symbol_after_an_open_either(self):
+        # 999: established by its targets alone a datum has no symbol of its
+        # own -- its targets are drawn. Opened, it was drawn one all the
+        # same, with no feature to stand on: at the origin, until the next
+        # recompute took it away
+        points = [V(5, 5, 0), V(35, 5, 0), V(20, 15, 0)]
+        targets = [self.target("Point", p, i + 1, Feature=self.feature(p))
+                   for i, p in enumerate(points)]
+        datum = self.add("Datum", "A", Letter="A", Targets=targets)
+        self.recompute()
+        self.assertTrue(datum.Presentation.isNull())
+        name = datum.Name
+        symbols = [t.Name for t in targets]
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "pmi.FCStd")
+        self.doc.saveAs(path)
+        App.closeDocument(self.doc.Name)
+        self.doc = App.openDocument(path)
+        self.set = self.doc.getObject("PMI")
+        datum = self.doc.getObject(name)
+        drawn = datum.Presentation
+        self.assertTrue(drawn.isNull(), "drawn after the open: %d edges in %s"
+                        % (0 if drawn.isNull() else len(drawn.Edges),
+                           None if drawn.isNull() else drawn.BoundBox))
+        # what it simulates is there for whatever reads it before a recompute
+        self.assertEqual(datum.Shape.ShapeType, "Face")
+        # and its targets are drawn, as before
+        for symbol in symbols:
+            self.assertFalse(self.doc.getObject(symbol).Presentation.isNull(), symbol)
+        self.doc.recompute()
+        self.assertTrue(datum.Presentation.isNull())
+        self.assertEqual(datum.Condition, "Ok", datum.ConditionMessage)
+
     def assert_plane(self, datum, z, normal, points):
         shape = datum.Shape
         self.assertEqual(shape.ShapeType, "Face")

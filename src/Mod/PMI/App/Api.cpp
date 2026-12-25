@@ -32,6 +32,7 @@
 
 #include <BRepGProp.hxx>
 #include <GProp_GProps.hxx>
+#include <gp_Ax3.hxx>
 #include <Standard_Failure.hxx>
 
 #include <Base/Exception.h>
@@ -54,6 +55,7 @@
 #include "Geometry.h"
 #include "Note.h"
 #include "TolerancedFeature.h"
+#include "View.h"
 
 using namespace PMI;
 
@@ -457,6 +459,96 @@ std::vector<const ElementReference*> Api::referencesOf(const Callout* callout)
         }
     }
     return out;
+}
+
+namespace
+{
+/// The way \a callout faces where it is placed automatically by itself, as
+/// it is now; false where it is not: put by hand, or under another
+bool autoFacing(const Callout* callout, gp_Dir& z)
+{
+    gp_Ax3 plane;
+    gp_Pnt target;
+    const double h = callout->TextHeight.getValue() > 0 ? callout->TextHeight.getValue() : 3.5;
+    if (!callout->AutoPlace.getValue() || callout->attachedParent()
+        || !callout->autoPlane(h, plane, target)) {
+        return false;
+    }
+    z = plane.Direction();
+    return true;
+}
+
+/// Whether \a change turns \a callout, automatically placed
+template<typename Change>
+bool turnedBy(const Callout* callout, Change change)
+{
+    gp_Dir before, after;
+    const bool placed = autoFacing(callout, before);
+    change();
+    return placed && autoFacing(callout, after) && !after.IsEqual(before, 1e-6);
+}
+}  // namespace
+
+bool Api::slanted(const View* view)
+{
+    const Base::Vector3d z =
+        view->Camera.getValue().getRotation().multVec(Base::Vector3d(0, 0, 1));
+    return std::max({std::fabs(z.x), std::fabs(z.y), std::fabs(z.z)}) < 1 - 1e-6;
+}
+
+std::vector<Callout*> Api::facing(const View* view)
+{
+    std::vector<Callout*> res;
+    auto set = view ? view->getSet() : nullptr;
+    if (!set) {
+        return res;
+    }
+    // A camera is a float's worth of precise, and turned by hand to a face
+    // it is not
+    const Base::Vector3d toward =
+        view->Camera.getValue().getRotation().multVec(Base::Vector3d(0, 0, 1));
+    // From a slant: seen from its front, and not nearly from its edge
+    const double least = slanted(view) ? 0.1 : 1 - 1e-6;
+    for (auto obj : set->Group.getValues()) {
+        auto callout = freecad_cast<Callout*>(obj);
+        if (callout
+            && callout->Plane.getValue().getRotation().multVec(Base::Vector3d(0, 0, 1)) * toward
+                > least) {
+            res.push_back(callout);
+        }
+    }
+    return res;
+}
+
+int Api::show(View* view, const std::vector<Callout*>& callouts)
+{
+    int count = 0;
+    auto set = view ? view->getSet() : nullptr;
+    for (auto callout : callouts) {
+        if (!callout || !set || callout->getSet() != set || callout->inView(view)) {
+            continue;
+        }
+        auto views = callout->Views.getValues();
+        views.push_back(view);
+        if (turnedBy(callout, [&]() { callout->Views.setValues(views); })) {
+            // Not by its automatic position first: the view's switch goes,
+            // unless what is in the view already stands by it
+            bool needed = false;
+            view->AnnotationPlane.setValue(false);
+            for (auto obj : view->members()) {
+                auto other = freecad_cast<Callout*>(obj);
+                needed = needed || (other && other != callout
+                    && turnedBy(other, [&]() { view->AnnotationPlane.setValue(true); }));
+                view->AnnotationPlane.setValue(false);
+            }
+            if (needed) {
+                view->AnnotationPlane.setValue(true);
+                callout->AutoPlace.setValue(false);
+            }
+        }
+        ++count;
+    }
+    return count;
 }
 
 std::vector<Api::Applies> Api::query(const App::DocumentObject* solid, const std::string& face)

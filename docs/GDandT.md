@@ -483,8 +483,12 @@ shows and new annotations take the default plane of 6.2.
 A view is active in one 3D view, not in the document: each 3D view keeps its own, so two show two
 PMI views side by side, and **Show in new 3D view** (the view's context menu, `PMI_ViewNewWindow`,
 or a double click with the `DoubleClickNewView` preference) opens one beside the others. A
-browser's view of a served document is a view too: a callout's **PMI views** submenu makes one
+browser's view of a served document is a view too: a callout's **Show PMI view** submenu makes one
 active there, changing nothing of the document, so any connection may (10.16).
+
+What a view is filled with (10.32): a new one takes the annotations selected, or those that face
+its camera; a callout's **PMI views** submenu lists every view of its part and puts it in or takes
+it out. No annotation turns by being put into a view.
 
 ### 6.4 Several annotations on one feature
 
@@ -1121,8 +1125,8 @@ titled after the PMI view, with the view active in it. Preferences, Part/Part De
 "Double-click opens a PMI view in a new 3D view" (`Mod/PMI/DoubleClickNewView`, off); on, a
 double click opens one, or brings up the 3D view the PMI view is already active in.
 
-**A browser's view.** A browser has no tree: a callout's context menu has a **PMI views**
-submenu, each view it is in made active or let go in the view the menu was opened in, plus "Show
+**A browser's view.** A browser has no tree: a callout's context menu has a **Show PMI view**
+submenu ("PMI views" until 10.32), each view it is in made active or let go in the view the menu was opened in, plus "Show
 all annotations". These entries carry `ViewProviderDocumentObject::ViewerEntryProperty`, a new
 kind for `SceneContextMenu` (`viewer`): it changes only the view it runs in and nothing of the
 document, so a view-only connection may run it, as it may turn its own camera (the rule is what
@@ -2557,6 +2561,24 @@ put elsewhere and its undo; the property hidden, in an older document too.
 `TestNistSet.test_every_ap242_file_round_trips` now compares each shape aspect of several
 faces WITH the number of annotations on it, for every file, and names what is not kept
 with its count (`NOT_SHARED_YET`), so that the day the kernel keeps it the test says so.
+
+### 10.32 A PMI view comes with its annotations, and so does its page (2026-12-25, register 1124)
+
+A view made after the annotations had none of them, only a property put one in, and the page made
+of it said the model had no annotations.
+
+- **PMI_View** takes the annotations selected; with none selected, those that face its camera
+  (`PMI::Api::facing`): square to it and read from its side, or, from a slant (along none of the
+  part's axes, `Api::slanted`), all that are seen from their front. It finds the part by what is
+  selected, the active Body, or the only part of the document, and says how many it took.
+- **Nothing turns by it** (`Api::show`). `AnnotationPlane` gives a view's plane to what is placed
+  automatically, in every view that shows it: it is off for a view made from a slant, and switched
+  off where an annotation coming in would turn. Where some in the view stand by it, the one that
+  comes in stays as it stands, its automatic position off.
+- **A callout's menu**: "PMI views" lists all the views of its part, ticked where it is in, for it
+  and those selected with it; "Show PMI view" makes one active, as "PMI views" did.
+- **Page From PMI Views** asks about an empty view that annotations face; what the page or a sync
+  leaves out is said in a box that stays, with the reasons and what helps.
 
 ## 11. Decisions (made 2026-11-19)
 

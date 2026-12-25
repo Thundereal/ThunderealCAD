@@ -57,6 +57,7 @@
 #include <Gui/Selection/Selection.h>
 #include <Gui/Selection/SelectionObject.h>
 #include <Gui/ToolContext.h>
+#include <Gui/Notifications.h>
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
 #include <Gui/Workbench.h>
@@ -896,13 +897,52 @@ CmdPMIView::CmdPMIView()
     sAppModule = "PMI";
     sGroup = QT_TR_NOOP("PMI");
     sMenuText = QT_TR_NOOP("PMI view");
-    sToolTipText = QT_TR_NOOP("A view of the annotations from the camera as it is, made "
-                              "active: what is annotated now is shown in it and lies in its "
-                              "plane. Double-click a view to activate it or let it go.");
+    sToolTipText = QT_TR_NOOP("A saved look at the part that shows only its own annotations, "
+                              "and becomes a view of a drawing. Made from the 3D view as it "
+                              "is turned now, with the annotations selected, or else those "
+                              "that face you; what is annotated while it is active joins it. "
+                              "Double-click it to activate it or let it go.");
     sWhatsThis = "PMI_View";
     sStatusTip = sToolTipText;
     sPixmap = "PMI_View";
 }
+
+namespace
+{
+/// The part an object picked belongs to, for its annotations: its Body, or
+/// itself where it is a shape with a solid; else null
+App::DocumentObject* partOf(App::DocumentObject* obj)
+{
+    if (!obj) {
+        return nullptr;
+    }
+    if (obj->isDerivedFrom<Part::BodyBase>()) {
+        return obj;
+    }
+    if (auto body = Part::BodyBase::findBodyOf(obj)) {
+        return body;
+    }
+    auto shape = freecad_cast<Part::Feature*>(obj);
+    return shape && shape->Shape.getShape().hasSubShape(TopAbs_SOLID) ? obj : nullptr;
+}
+
+/// The only part of a document: its one Body, or without any its one shape
+/// with a solid that stands by itself; null where there are more
+App::DocumentObject* onlyPart(App::Document* doc)
+{
+    std::vector<App::DocumentObject*> bodies, shapes;
+    for (auto obj : doc->getObjects()) {
+        if (obj->isDerivedFrom<Part::BodyBase>()) {
+            bodies.push_back(obj);
+        }
+        else if (partOf(obj) == obj && obj->getInList().empty()) {
+            shapes.push_back(obj);
+        }
+    }
+    const auto& parts = bodies.empty() ? shapes : bodies;
+    return parts.size() == 1 ? parts.front() : nullptr;
+}
+}  // namespace
 
 void CmdPMIView::activated(int)
 {
@@ -911,25 +951,32 @@ void CmdPMIView::activated(int)
     if (!mdi) {
         return;
     }
-    // The set: the active one, the one of what is picked, the active
-    // Body's, or the document's only one
-    App::DocumentObject* set = mdi->getActiveObject<App::DocumentObject*>(PMIGui::PMIKEY);
+    // Whose view it is: the set of what is selected, the part picked, the
+    // active Body, or the document's only part
+    App::DocumentObject* set = nullptr;
     App::DocumentObject* part = nullptr;
-    if (!set) {
-        for (auto& sel : Gui::Selection().getSelectionEx()) {
-            auto obj = sel.getObject();
-            if (obj && obj->isDerivedFrom<PMI::AnnotationSet>()) {
-                set = obj;
-            }
-            else if (auto anno = freecad_cast<PMI::Annotation*>(obj)) {
-                set = anno->getSet();
-            }
-            if (set) {
-                break;
-            }
+    std::vector<PMI::Callout*> chosen;
+    for (auto& sel : Gui::Selection().getSelectionEx()) {
+        auto obj = sel.getObject();
+        App::DocumentObject* of = nullptr;
+        if (obj && obj->isDerivedFrom<PMI::AnnotationSet>()) {
+            of = obj;
+        }
+        else if (auto anno = freecad_cast<PMI::Annotation*>(obj)) {
+            of = anno->getSet();
+        }
+        else if (!part) {
+            part = partOf(obj);
+        }
+        if (of && !set) {
+            set = of;
+        }
+        auto callout = freecad_cast<PMI::Callout*>(obj);
+        if (callout && of == set) {
+            chosen.push_back(callout);
         }
     }
-    if (!set) {
+    if (!set && !part) {
         part = mdi->getActiveObject<App::DocumentObject*>("pdbody");
     }
     if (!set && !part) {
@@ -937,10 +984,14 @@ void CmdPMIView::activated(int)
         if (sets.size() == 1) {
             set = sets.front();
         }
+        else if (sets.empty()) {
+            part = onlyPart(gdoc->getDocument());
+        }
     }
     if (!set && !part) {
-        Base::Console().Warning("PMI view: no annotation set to put it in -- activate one "
-                                "(double-click it) or a Body\n");
+        QMessageBox::information(Gui::getMainWindow(), QObject::tr("PMI view"),
+                                 QObject::tr("Select the part it is to be a view of, or some of "
+                                             "its annotations, first."));
         return;
     }
 
@@ -982,10 +1033,73 @@ void CmdPMIView::activated(int)
     else {
         doCommand(Doc, "_obj.Perspective = True");
     }
+    // From a slant it gives its plane to nothing: what is made in it lies as
+    // it would without it, and shows so in every other view
+    const Base::Rotation toPart = [&]() {
+        auto shown = freecad_cast<PMI::AnnotationSet*>(set);
+        auto of = shown ? shown->Part.getValue() : part;
+        return of ? App::GeoFeature::getGlobalPlacement(of).getRotation().inverse()
+                  : Base::Rotation();
+    }();
+    const Base::Vector3d toward = toPart.multVec(Base::Vector3d(z[0], z[1], z[2]));
+    if (std::max({std::fabs(toward.x), std::fabs(toward.y), std::fabs(toward.z)}) < 1 - 1e-6) {
+        doCommand(Doc, "_obj.AnnotationPlane = False");
+    }
+    // With what is selected; else with what faces the reader
+    if (chosen.empty()) {
+        doCommand(Doc, "PMI.show(_obj)");
+    }
+    else {
+        std::string names;
+        for (auto callout : chosen) {
+            names += (names.empty() ? "" : ", ") + Gui::Command::getObjectCmd(callout);
+        }
+        doCommand(Doc, "PMI.show(_obj, [%s])", names.c_str());
+    }
     doCommand(Doc, "_set.Document.recompute()");
     commitCommand();
     doCommand(Gui, "Gui.ActiveDocument.ActiveView.setActiveObject('%s', _obj)",
               PMIGui::PMIVIEWKEY);
+
+    // What is in it, and how the rest gets there
+    auto made = freecad_cast<PMI::View*>(PMIGui::ViewProviderView::active(gdoc->getDocument()));
+    auto of = made ? made->getSet() : nullptr;
+    if (!of) {
+        return;
+    }
+    int all = 0;
+    for (auto obj : of->Group.getValues()) {
+        all += obj && obj->isDerivedFrom<PMI::Callout>() ? 1 : 0;
+    }
+    const int in = int(made->members().size());
+    const QString name = QString::fromUtf8(made->Label.getValue());
+    QString text;
+    if (!all) {
+        text = QObject::tr("%1 has no annotation yet: those you make now are shown in it.")
+                   .arg(name);
+    }
+    else if (!in) {
+        text = QObject::tr("%1 is empty: none of the part's %2 annotations faces you. To put one "
+                           "in it, right-click the annotation and choose it under PMI views.")
+                   .arg(name)
+                   .arg(all);
+    }
+    else if (chosen.empty()) {
+        text = QObject::tr("%1 shows %2 of the part's %3 annotations: those that face you. To put "
+                           "another in it, right-click the annotation and choose it under PMI "
+                           "views.")
+                   .arg(name)
+                   .arg(in)
+                   .arg(all);
+    }
+    else {
+        text = QObject::tr("%1 shows the %2 selected of the part's %3 annotations.")
+                   .arg(name)
+                   .arg(in)
+                   .arg(all);
+    }
+    Gui::TranslatedNotification(gdoc->getDocument(), QObject::tr("PMI view"),
+                                text + QLatin1Char('\n'));
 }
 
 bool CmdPMIView::isActive()

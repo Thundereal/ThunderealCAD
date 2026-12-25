@@ -683,6 +683,65 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.assertAlmostEqual(kept.BoundBox.YMin, 4.0, places=5)
         self.assertAlmostEqual(kept.BoundBox.YMax, 20.0, places=5)
 
+    def test_a_part_in_a_moved_container(self):
+        """A drawing shows its source where it stands in its container, however
+        that is placed: the annotations and the views made from PMI views are
+        those of the same container unmoved (1134)"""
+        doc = self.doc
+        pset = doc.getObject("PMI")
+        cams = {"P": App.Placement(V(20, 10, 60), App.Rotation()),
+                "F": App.Placement(V(20, -50, 5), App.Rotation(V(1, 0, 0), 90)),
+                "C": App.Placement(V(20, 10, 60), App.Rotation())}
+        views = {}
+        for name in cams:
+            views[name] = doc.addObject("PMI::View", name)
+            pset.addObject(views[name])
+        views["C"].Clip = True
+        for name, seen in (("Flatness", "P"), ("Position", "C"), ("HoleSize", "P"),
+                           ("Width", "P"), ("Note", "P")):
+            doc.getObject(name).Views = [views[seen]]
+        part = doc.addObject("App::Part", "Holder")
+        part.addObject(self.body)
+        inner = self.body.Placement
+
+        def rounded(v):
+            return tuple(round(x, 4) + 0.0 for x in v)
+
+        def state():
+            """The standing view's annotations, then a page from the PMI views"""
+            for name, cam in cams.items():
+                views[name].Camera = part.Placement * inner * cam
+            views["C"].ClipPlane = part.Placement * inner * App.Placement(V(20, 10, 5),
+                                                                          App.Rotation())
+            doc.recompute()
+            self.assertTrue(wait_for(self.view))
+            TechDrawPMI.importAnnotations(self.view, replace=True)
+            page, made = TechDrawPMI.pageFromViews(list(views.values()))
+            self.assertEqual(TechDrawPMI.outOfSync(made[0]), [])
+            out = []
+            for v in [self.view] + made:
+                on = [o for o in doc.Objects if o.isDerivedFrom("TechDraw::DrawPMICallout")
+                      and o.SourceView == v]
+                on += [o for o in doc.Objects if o.isDerivedFrom("TechDraw::DrawViewDimension")
+                       and o.References2D[0][0] == v]
+                out.append((rounded(v.Direction), rounded(v.XDirection), len(v.getEdgeNames()),
+                            sorted((o.Source.Name, rounded((o.X.Value, o.Y.Value))) for o in on)))
+            cut = made[2]
+            out.append((rounded(cut.SectionNormal), rounded(cut.SectionOrigin),
+                        rounded(cut.BaseView.Direction)))
+            for name in [o.Name for o in list(page.Views) + [page]]:
+                if doc.getObject(name):
+                    doc.removeObject(name)
+            return out
+
+        was = state()
+        self.assertEqual([len(v[3]) for v in was[:4]], [5, 4, 0, 1])
+        for at in (App.Placement(V(200, -30, 40), App.Rotation()),
+                   App.Placement(V(200, -30, 40), App.Rotation(V(0, 0, 1), 90)),
+                   App.Placement(V(200, -30, 40), App.Rotation(V(1, 2, 3), 70))):
+            part.Placement = at
+            self.assertEqual(state(), was, at)
+
     def test_its_number_after_a_worker(self):
         """A width's part made longer by a worker: the dimension linked to it on
         the page has the new number, as the annotation has (1135)"""

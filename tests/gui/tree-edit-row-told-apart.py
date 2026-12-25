@@ -10,7 +10,9 @@ Claims:
   - the start replaces it by Dark's green, and the profile says that it has been
     looked at; GT_CHECKED=1, looked at before: the blue is one the user chose
     since, and stays (that run ends there);
-  - in Classic, Light and Dark, the tree docked and overlaid:
+  - in Classic, Light and Dark, the tree docked and overlaid, Classic in each of
+    the Windows styles on Windows (register 1167: they lay a selection over the
+    row's own colour as a film, near-white in Windows 11's):
       - the grounds of a row in edit, a selected one and the active one are three
         colours, no two alike;
       - the name reads on the edit's, 4.5 to 1;
@@ -33,14 +35,37 @@ exec(compile(_src[: _src.index("def reads(")], "tree-coloured-row-text-reads.py"
 OLD, NEW = 0x557BB6FF, 0x3B7647FF
 
 
+def looks(*themes):
+    """(name, theme, style) of each look: Classic, the platform's own controls, in
+    every Windows style that Qt has, for the one of Windows 11 looks another way
+    than Windows 10's; elsewhere, and any other theme, as it is"""
+    windows = [k for k in QtWidgets.QStyleFactory.keys()
+               if k.lower().startswith("windows") and k.lower() != "windows"]
+    for theme in themes:
+        for style in (windows if theme == "Classic" else []) or [""]:
+            yield theme + (" (%s)" % style if style else ""), theme, style
+
+
+def look(name, theme, style):
+    """The look applied"""
+    done = check("%s: the look is applied" % name, FreeCADGui.applyTheme(theme))
+    if style:
+        settle(1)
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/MainWindow").SetString(
+            "QtStyle", style)
+    settle(2)
+    return done
+
+
 def colour(key):
     return QtGui.QColor("#%06x" % (TREE.GetUnsigned(key, 0) >> 8))
 
 
 def ground(img):
-    """The most frequent colour of the right half of what the row paints: its ground"""
+    """The most frequent colour of the left half of the row: its ground. Overlaid
+    it ends with the name, and the 3D view is right of it"""
     seen = {}
-    for x in range(0, img.width()):
+    for x in range(0, img.width() // 2):
         for y in range(1, img.height() - 1):
             c = img.pixelColor(x, y).rgb()
             seen[c] = seen.get(c, 0) + 1
@@ -163,11 +188,10 @@ def run():
         other = doc.addObject("Part::Box", "Other")
         doc.recompute()
         gui = FreeCADGui.getDocument(doc.Name)
-        for theme in ("Classic", "Light", "Dark"):
-            check("%s: the look is applied" % theme, FreeCADGui.applyTheme(theme))
-            settle(2)
+        for shown, theme, style in looks("Classic", "Light", "Dark"):
+            look(shown, theme, style)
             for over in (False, True):
-                name = "%s, %s" % (theme, "overlaid" if over else "docked")
+                name = "%s, %s" % (shown, "overlaid" if over else "docked")
                 if check("%s: the tree is so" % name, overlaid(over)):
                     tree().expandAll()
                     claims(name, gui, body, pad, other)

@@ -17,7 +17,8 @@ buttons, a list, a table, tabs. Claims:
   - a button, a check box, a radio button, a label or a tool button that is off
     is told from one that is on: its text stands out from its ground by 7 tenths
     of the other's or less; and it is still there to be seen, 1.4 to 1 or more
-    (macOS's own docked one is 1.6);
+    (macOS's own docked one is 1.6). On Windows in each of its styles: the one of
+    Windows 11 draws a button that is off see-through (register 1168);
   - with a sheet of the user's own the texts keep its colour over white;
   - a grey near the bound does not turn the Dark theme's panels over and back:
     turned at #909090 they stay so at #8c8c8c and #808080, till #7c7c7c.
@@ -70,6 +71,28 @@ def wait(done, limit=30):
     end = time.monotonic() + limit
     while not done() and time.monotonic() < end:
         settle(0.1)
+
+
+def looks(*themes):
+    """(name, theme, style) of each look: Classic, the platform's own controls, in
+    every Windows style that Qt has, for the one of Windows 11 looks another way
+    than Windows 10's; elsewhere, and any other theme, as it is"""
+    windows = [k for k in QtWidgets.QStyleFactory.keys()
+               if k.lower().startswith("windows") and k.lower() != "windows"]
+    for theme in themes:
+        for style in (windows if theme == "Classic" else []) or [""]:
+            yield theme + (" (%s)" % style if style else ""), theme, style
+
+
+def look(name, theme, style):
+    """The look applied"""
+    done = check("%s: the look is applied" % name, FreeCADGui.applyTheme(theme))
+    if style:
+        settle(1)
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/MainWindow").SetString(
+            "QtStyle", style)
+    settle(2)
+    return done
 
 
 def mw():
@@ -285,10 +308,9 @@ def run():
         box = doc.addObject("Part::Box", "Box")
         doc.recompute()
         box.ViewObject.Visibility = False
-        for theme in ("Classic", "Dark", "Light"):
-            check("%s: the look is applied" % theme, FreeCADGui.applyTheme(theme))
-            settle(2)
-            if not check("%s: the panels are overlaid" % theme, overlaid()):
+        for shown, theme, style in looks("Classic", "Dark", "Light"):
+            look(shown, theme, style)
+            if not check("%s: the panels are overlaid" % shown, overlaid()):
                 continue
             FreeCADGui.Selection.clearSelection()
             FreeCADGui.Selection.addSelection(doc.Name, "Box")
@@ -299,17 +321,17 @@ def run():
             for ground in ("own", "000000", "ffffff", "8c8c8c"):
                 over(ground)
                 floor = GREY if ground == "8c8c8c" else READS
-                mw().grab().save(os.path.join(OUT, "%s-%s.png" % (theme, ground)))
+                mw().grab().save(os.path.join(OUT, "%s-%s.png" % (shown, ground)))
                 for what, ratio, below, ink in texts(parts):
                     if what == "tree 'Box'":
                         continue  # selected, on the selection's colour
                     if what == "tab 'Other'" and ground == "8c8c8c":
                         continue  # dimmer than the chosen one, on purpose
-                    check("%s over %s: %s reads" % (theme, ground, what), ratio >= floor,
+                    check("%s over %s: %s reads" % (shown, ground, what), ratio >= floor,
                           "%.2f to 1, #%06x on #%06x" % (ratio, ink, below))
                 for what in SINGLE:
                     off, on = off_and_on(parts, what)
-                    check("%s over %s: a %s that is off looks it" % (theme, ground, what),
+                    check("%s over %s: a %s that is off looks it" % (shown, ground, what),
                           OFF <= off <= 0.7 * on, "%.2f to 1, one that is on %.2f" % (off, on))
             if theme == "Dark":
                 seen = []

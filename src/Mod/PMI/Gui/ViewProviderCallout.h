@@ -132,6 +132,8 @@ public:
     bool mouseButtonPressed(int button, bool pressed, const SbVec2s& cursorPos,
                             const Gui::ViewerContext* viewer) override;
     bool mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext* viewer) override;
+    /// Edited no more in \a viewer: its pointer and its navigation as before
+    void unsetEditViewer(Gui::ViewerContext* viewer) override;
     /// The icon of an annotation's kind, by its name in the resources
     static const char* iconName(const App::DocumentObject* obj);
     /// \a obj, an annotation, drawn again after a change of it, and with it
@@ -171,6 +173,10 @@ private:
     SoGroup* _body = nullptr;
     SoSwitch* _cross = nullptr;
     bool _lit = false;
+
+    /// Whether the pointer at \a cursorPos is on its strokes with its panel
+    /// up: where a press takes it for a drag
+    bool grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const;
 
     /// The drag, from the press on its strokes to the release
     struct Drag

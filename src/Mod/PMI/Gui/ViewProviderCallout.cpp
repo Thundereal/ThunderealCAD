@@ -92,6 +92,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCursor>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QTimer>
@@ -1014,6 +1015,11 @@ bool spaceOf(const Gui::ViewerContext* viewer, SoNode* node, Base::Placement& sp
 bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbVec2s& cursorPos,
                                              const Gui::ViewerContext* viewer)
 {
+    if (button == 2 && pressed && viewer && viewer->isEditing()) {
+        // The right button is the menu's -- Reattach is in it -- and a view
+        // opens its menu only where no edit has the pointer (mouseMove())
+        const_cast<Gui::ViewerContext*>(viewer)->setEditing(false);
+    }
     if (button != 1) {
         return false;
     }
@@ -1030,13 +1036,8 @@ bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbV
     }
     _drag = Drag();
     auto callout = freecad_cast<PMI::Callout*>(getObject());
-    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
-    if (!callout || !viewer || !mine || mine->object() != callout) {
-        return false;
-    }
     // On its own strokes only: anywhere else the view turns, picks, as ever
-    std::unique_ptr<SoPickedPoint> hit(viewer->getPointOnRay(cursorPos, this));
-    if (!hit) {
+    if (!callout || !grips(cursorPos, viewer)) {
         return false;
     }
     auto moved = placedBy(callout);
@@ -1061,12 +1062,48 @@ bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbV
     return true;
 }
 
-bool ViewProviderCallout::mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext* viewer)
+bool ViewProviderCallout::grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const
 {
-    if (!_drag.pressed || !viewer) {
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    if (!viewer || !mine || mine->object() != getObject()) {
         return false;
     }
-    if (!_drag.moving) {
+    std::unique_ptr<SoPickedPoint> hit(viewer->getPointOnRay(cursorPos, this));
+    return hit != nullptr;
+}
+
+void ViewProviderCallout::unsetEditViewer(Gui::ViewerContext* viewer)
+{
+    if (viewer && viewer->isEditing()) {
+        viewer->setEditing(false);
+    }
+    ViewProviderDocumentObject::unsetEditViewer(viewer);
+}
+
+bool ViewProviderCallout::mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext* viewer)
+{
+    if (!viewer) {
+        return false;
+    }
+    if (!_drag.pressed) {
+        // While it is edited the view lights nothing of it under the pointer,
+        // so the pointer's shape says where a press takes it. The view is told
+        // that the edit has the pointer there and nowhere else: a navigation
+        // style whose left drag turns the view (Gesture) leaves that press to
+        // the edit, and turns the view as ever beside the strokes
+        if (viewer->mouseButtons() == Qt::NoButton) {
+            const bool on = grips(cursorPos, viewer);
+            if (on != viewer->isEditing()) {
+                viewer->setEditing(on);
+                if (on) {
+                    viewer->setEditingCursor(QCursor(Qt::SizeAllCursor));
+                }
+            }
+        }
+        return false;
+    }
+    const bool starts = !_drag.moving;
+    if (starts) {
         // A click is no drag: a few pixels first
         const SbVec2s by = cursorPos - _drag.at;
         if (std::abs(by[0]) + std::abs(by[1]) < 4) {
@@ -1078,6 +1115,26 @@ bool ViewProviderCallout::mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext
     if (!moved) {
         _drag = Drag();
         return false;
+    }
+    if (starts && moved == getObject() && moved->UseImported.getValue()) {
+        // Drawn as its file drew it, which stays where the file put it: moved,
+        // it is drawn from what it says. Its own drawing has its plane's
+        // origin elsewhere than the file's graphic had (a corner of its frame,
+        // where a file gives the middle of all it draws), so it would jump as
+        // the drag starts: it is put with the middle of its text under the
+        // pointer first, where the file's was pressed, and goes on from there
+        moved->UseImported.setValue(false);
+        redraw(moved);
+        const auto& text = moved->UprightAt.getValues();
+        if (!text.empty()) {
+            Base::Vector3d by;
+            _drag.world.inverse().multVec(_drag.from, by);
+            by -= text.front();
+            by.z = 0.0;
+            const Base::Placement shift(by, Base::Rotation());
+            _drag.plane = _drag.plane * shift;
+            _drag.world = _drag.world * shift;
+        }
     }
     try {
         const Base::Vector3d to = Base::convertTo<Base::Vector3d>(

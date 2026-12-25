@@ -5713,6 +5713,11 @@ fc_add_gui_test(GuiEditBlocksItsOwnDocument_tests_run
 fc_add_gui_test(GuiEditMarkedAndWayToIt_tests_run
                 edit-marked-and-way-to-it.py --timeout 200)
 
+# A Body a command made by the way -- a primitive's, a sketch's -- is active,
+# and marked so in the tree as one made by Create body.
+fc_add_gui_test(GuiPdBodyMadeByTheWayIsMarked_tests_run
+                pd-body-made-by-the-way-is-marked.py --timeout 200)
+
 # Delete while an edit is open, in whichever window it runs (register 405).
 fc_add_gui_test(GuiDeleteWhileEditing_tests_run
                 delete-while-editing.py --timeout 300)

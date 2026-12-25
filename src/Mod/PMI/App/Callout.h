@@ -226,10 +226,12 @@ public:
 
 protected:
     /// placeIn() without the other callouts: by default up and to the right
-    /// of the point the leader goes to, away from the part. \a down is set
-    /// where that is below the point: those landing together there are
-    /// stacked down, not up into the part
-    virtual bool planeIn(const gp_Ax3& view, double h, gp_Ax3& plane, bool& down) const;
+    /// of the point the leader goes to, away from the part
+    virtual bool planeIn(const gp_Ax3& view, double h, gp_Ax3& plane) const;
+    /// Whether it stands below that point in \a plane: those landing together
+    /// there are stacked down, not up into the part. Never where it stands
+    /// beside the part or on its face
+    virtual bool standsBelow(const gp_Ax3& plane) const;
     /// Whether a plane square to \a z holds what it shows: any does for a
     /// frame or a text on a leader
     virtual bool holds(const gp_Dir& z) const

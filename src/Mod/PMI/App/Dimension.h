@@ -187,7 +187,8 @@ public:
 protected:
     /// A linear one beside the part along what it measures, in \a view
     /// turned about that line to hold it; no other kind has a choice
-    bool planeIn(const gp_Ax3& view, double h, gp_Ax3& plane, bool& down) const override;
+    bool planeIn(const gp_Ax3& view, double h, gp_Ax3& plane) const override;
+    bool standsBelow(const gp_Ax3& plane) const override;
     bool holds(const gp_Dir& z) const override;
 
 private:

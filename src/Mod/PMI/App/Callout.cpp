@@ -526,11 +526,8 @@ bool Callout::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
         return false;
     }
     if (View* view = planeView()) {
-        // In the view's plane through the target, up and to the right of it
-        gp_Ax3 f = view->frame();
-        gp_Vec x(f.XDirection()), y(f.YDirection()), z(f.Direction());
-        plane = gp_Ax3(target.Translated(z * (0.05 * h) + x * (3 * h) + y * (2 * h)),
-                       f.Direction(), f.XDirection());
+        // In the view's plane through the target
+        return Callout::planeIn(view->frame(), h, plane);
     }
     return true;
 }
@@ -556,23 +553,30 @@ Base::Placement toPlacement(const gp_Ax3& ax)
 }
 }  // namespace
 
-bool Callout::planeIn(const gp_Ax3& view, double h, gp_Ax3& plane, bool& down) const
+bool Callout::standsBelow(const gp_Ax3& plane) const
+{
+    gp_Ax3 own;
+    gp_Pnt target;
+    return defaultPlane(calloutReference(), 1.0, own, target)
+        && own.Direction().Dot(plane.YDirection()) < -0.5;
+}
+
+bool Callout::planeIn(const gp_Ax3& view, double h, gp_Ax3& plane) const
 {
     gp_Ax3 own;
     gp_Pnt target;
     if (!defaultPlane(calloutReference(), h, own, target)) {
         return false;
     }
-    // Up and to the right of the target as in a view's plane (autoPlane()),
-    // but away from the part: on the other side where the feature faces left
-    // or down in this plane, by as much as is drawn
+    // Up and to the right of the target, away from the part: on the other
+    // side where the feature faces left or down in this plane, by as much as
+    // is drawn
     Drawing d;
     layout(d, h);
     const gp_Vec x(view.XDirection()), y(view.YDirection()), z(view.Direction());
     const gp_Vec out(own.Direction());
     const double right = out.Dot(x) < -0.5 ? -(3 * h + std::max(d.xmax, 0.0)) : 3 * h;
-    down = out.Dot(y) < -0.5;
-    const double up = down ? -(2 * h + std::max(d.ymax, 0.0)) : 2 * h;
+    const double up = out.Dot(y) < -0.5 ? -(2 * h + std::max(d.ymax, 0.0)) : 2 * h;
     plane = gp_Ax3(target.Translated(z * (0.05 * h) + x * right + y * up),
                    view.Direction(), view.XDirection());
     return true;
@@ -582,12 +586,11 @@ bool Callout::placeIn(const gp_Ax3& view, Base::Placement& plane) const
 {
     const double h = TextHeight.getValue() > 0 ? TextHeight.getValue() : 3.5;
     gp_Ax3 ax;
-    bool down = false;
-    if (attachedParent() || !planeIn(view, h, ax, down)) {
+    if (attachedParent() || !planeIn(view, h, ax)) {
         return false;
     }
     const int slot = autoSlot(ax, h);
-    toSlot(ax, down ? -slot : slot, h);
+    toSlot(ax, standsBelow(ax) ? -slot : slot, h);
     plane = toPlacement(ax);
     return true;
 }
@@ -842,7 +845,8 @@ void Callout::updatePresentation()
             // Callouts landing together on parallel planes are stacked, each
             // a slot up, in the set's order -- deterministic, whatever order
             // they recompute in (docs/GDandT.md sec 6.4)
-            toSlot(ax, autoSlot(ax, h), h);
+            const int slot = autoSlot(ax, h);
+            toSlot(ax, standsBelow(ax) ? -slot : slot, h);
             const Base::Placement pla = toPlacement(ax);
             if (!pla.isSame(Plane.getValue(), 1e-9)) {
                 Base::StateLocker guard(_placing);

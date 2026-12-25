@@ -5015,7 +5015,11 @@ DocumentObjectItem *TreeWidget::pickRevealItem(const DocumentObjectDataPtr &data
 
 void TreeWidget::onUpdateStatus()
 {
-    if (statusTimer->property("restartAsked").toBool()) {
+    // Not a flush asked for synchronously (deferItemStatus): its caller needs
+    // the items now. It came back with nothing done where anything had changed
+    // since the timer was started, as an object's making does by itself: a Body
+    // a command made and activated had no item to be marked active on.
+    if (!deferItemStatus && statusTimer->property("restartAsked").toBool()) {
         // Changes came while it ran (_updateStatus): wait for them to stop,
         // but not forever -- changes that never stop (a script, a playback)
         // kept new objects out of the tree for as long as they went on

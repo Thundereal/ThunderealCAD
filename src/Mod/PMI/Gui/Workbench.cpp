@@ -63,6 +63,8 @@ Gui::MenuItem* Workbench::setupMenuBar() const
          << "PMI_Dimension"
          << "PMI_Note"
          << "Separator"
+         << "PMI_Reattach"
+         << "Separator"
          << "PMI_View"
          << "PMI_ViewNewWindow"
          << "PMI_Query"

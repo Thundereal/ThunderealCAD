@@ -863,6 +863,7 @@ bool TaskDlgFeatureParameters::accept() {
     // What uses the feature, when it is long to make: made by a worker once
     // the step is committed (docs/WorkerProcess.md sec 31)
     std::string restOf;
+    bool editEnded = false;
 
     // A panel with an undo step per operation: OK's work a step of its own
     // (entry 136)
@@ -893,6 +894,7 @@ bool TaskDlgFeatureParameters::accept() {
         // (entry 228). Closed as the lock ends.
         App::TransactionLocker keepStep;
         resetOwnEdit();
+        editEnded = true;
 
         // The panel's own recompute leaves the feature touched, so the
         // document's would make it all over again (upstream c1c9cb63e0) -- a
@@ -938,6 +940,13 @@ bool TaskDlgFeatureParameters::accept() {
     } catch (const Base::Exception& e) {
         // Generally the only thing that should fail is feature->isValid() others should be fine
         QString errorText = QApplication::translate(feature->getTypeId().getName(), e.what());
+        if (editEnded) {
+            // The panel goes with its edit, whatever is returned here
+            // (register 1165)
+            errorText += QStringLiteral("\n\n")
+                + tr("The feature is in the tree, marked as in error. "
+                     "A double click on it there opens it again.");
+        }
         QMessageBox::warning(Gui::getMainWindow(), tr("Input error"), errorText);
         watchRecomputes();
         return false;

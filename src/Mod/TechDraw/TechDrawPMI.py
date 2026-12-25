@@ -2025,6 +2025,21 @@ def _members(pview):
     return [o for o in (pset.Group if pset else []) if pview in getattr(o, "Views", [])]
 
 
+def emptyViews(pviews):
+    """The PMI views among \\a pviews that no annotation is in: [(view, how many
+    annotations its part has, those of them that face its camera)]"""
+    import PMI
+
+    out = []
+    for pv in pviews:
+        if _members(pv):
+            continue
+        pset = _set_of(pv)
+        all_ = [o for o in (pset.Group if pset else []) if hasattr(o, "Views")]
+        out.append((pv, len(all_), PMI.facing(pv)))
+    return out
+
+
 def _template():
     """The template a new page gets: TechDraw's preference, else A4"""
     import os

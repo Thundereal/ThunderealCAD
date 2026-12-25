@@ -21,10 +21,12 @@ import FreeCADGui as Gui
 translate = App.Qt.translate
 
 
-def tell(command, results):
+def tell(command, results, box=False):
     """Say, in a notice the user sees, what \a results -- [(view, what
     TechDrawPMI.importAnnotations returned)] -- did not bring over, and why;
-    nothing when everything is there (register 873)"""
+    nothing when everything is there (register 873). With \a box in a box that
+    stays until it is closed, with how many are shown and what helps, and in
+    the Report view (register 1124)"""
     import TechDrawPMI
 
     results = [(view, got) for view, got in results if got is not None]
@@ -58,12 +60,57 @@ def tell(command, results):
                      translate(context, "None of the 3D model's annotations came over"))
         lines += ["- " + words[why] % n for why, n in left]
     elif not kept and not any(any(got) for _view, got in results):
-        lines.append(translate(context, "The 3D model has no annotations for this drawing"))
+        # A view drawn from a PMI view takes the annotations that are in that
+        # one: where none is, that is why, not the model (register 1124)
+        empty = TechDrawPMI.emptyViews(
+            [view.PMIView for view, _got in results if getattr(view, "PMIView", None)])
+        for pview, count, _facing in empty:
+            lines.append(translate(context, "The PMI view '%s' is empty: none of the part's %d "
+                                            "annotations is in it. To put one in it, right-click "
+                                            "the annotation and choose it under PMI views.")
+                         % (pview.Label, count) if count else
+                         translate(context, "The PMI view '%s' is empty: the part has no "
+                                            "annotations yet.") % pview.Label)
+        if not empty:
+            lines.append(translate(context, "The 3D model has no annotations for this drawing"))
     if kept:
         lines.append(translate(context, "Marks you moved, left as they are though the view no "
                                         "longer shows their face: %d") % kept)
-    if lines:
+    if not lines:
+        return
+    if not box:
         App.Console.PrintTranslatedUserWarning(command, "\n".join(lines) + "\n")
+        return
+    shown = set()
+    for _view, (made, updated, _removed) in results:
+        shown.update((o.Source.Document.Name, o.Source.Name) for o in made + updated
+                     if getattr(o, "Source", None) is not None)
+    count = sum(n for _why, n in left)
+    if left:
+        lines[0] = translate(context, "%d of %d annotations are on the drawing. Not shown:") \
+            % (len(shown), len(shown) + count)
+    if any(why in (TechDrawPMI.FACES_ELSEWHERE, TechDrawPMI.NOT_SEEN, TechDrawPMI.NOT_TRUE)
+           for why, _n in left):
+        lines += ["", translate(context, "To have them on a drawing, turn the model so that they "
+                                         "face you, make a PMI view there, and draw that one "
+                                         "too.")]
+    text = "\n".join(lines)
+    App.Console.PrintWarning("%s: %s\n" % (command, text))
+    if App.GuiUp:
+        _show(command, text)
+
+
+def _show(title, text):
+    """A box that stays until it is closed and stops nothing: the import ends a
+    while after its command, when the user may be at something else"""
+    from PySide import QtCore, QtWidgets
+
+    box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Information, title, text,
+                                QtWidgets.QMessageBox.Ok, Gui.getMainWindow())
+    box.setObjectName("TechDrawNotShown")
+    box.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+    box.setModal(False)
+    box.show()
 
 
 def _views():

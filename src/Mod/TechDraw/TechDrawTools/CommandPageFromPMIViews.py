@@ -81,7 +81,7 @@ def _annotate(step, views, left, replace=False):
             ", ".join(v.Label for v in waiting),
             translate("TechDraw_PageFromPMIViews",
                       "Not drawn yet: run Import Model Annotations on it later") + "\n")
-    tell(step.title, [(v, got) for v, got in step.results if _alive(v)])
+    tell(step.title, [(v, got) for v, got in step.results if _alive(v)], box=True)
 
 
 def _alive(view):
@@ -109,11 +109,45 @@ def _import(step, views, replace):
     return waiting
 
 
+def _fill(pviews):
+    """The PMI views no annotation is in, though some of their part's face them:
+    asked whether to put those in. False when the user will not have the page"""
+    import PMI
+    import TechDrawPMI
+    from PySide import QtWidgets
+
+    context = "TechDraw_PageFromPMIViews"
+    empty = [(pv, facing) for pv, _count, facing in TechDrawPMI.emptyViews(pviews) if facing]
+    if not empty:
+        return True
+    lines = [translate(context, "The PMI view '%s' is empty; annotations of its part that face "
+                                "it: %d") % (pv.Label, len(facing)) for pv, facing in empty]
+    box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Question,
+                                translate(context, "Page From PMI Views"),
+                                "\n".join(lines) + "\n\n"
+                                + translate(context, "Put them in, so that the drawing has them?"),
+                                parent=Gui.getMainWindow())
+    put = box.addButton(translate(context, "Put them in"), QtWidgets.QMessageBox.AcceptRole)
+    put.setObjectName("putIn")
+    without = box.addButton(translate(context, "Draw without"),
+                            QtWidgets.QMessageBox.DestructiveRole)
+    without.setObjectName("drawWithout")
+    box.addButton(QtWidgets.QMessageBox.Cancel)
+    box.setDefaultButton(put)
+    box.exec_()
+    if box.clickedButton() == put:
+        for pv, facing in empty:
+            PMI.show(pv, facing)
+        empty[0][0].Document.recompute()
+        return True
+    return box.clickedButton() == without
+
+
 class CommandPageFromPMIViews:
     """A page drawing the selected PMI views"""
 
     def GetResources(self):
-        return {"Pixmap": "actions/TechDraw_PageDefault",
+        return {"Pixmap": "actions/TechDraw_PageFromPMIViews",
                 "MenuText": QT_TRANSLATE_NOOP("TechDraw_PageFromPMIViews",
                                               "Page From PMI Views"),
                 "ToolTip": QT_TRANSLATE_NOOP(
@@ -130,8 +164,10 @@ class CommandPageFromPMIViews:
 
         step = _Step("Page From PMI Views",
                      translate("TechDraw_PageFromPMIViews", "Page From PMI Views"))
+        pviews = _pmi_views()
         try:
-            page, views = TechDrawPMI.pageFromViews(_pmi_views(), annotate=False)
+            page, views = (TechDrawPMI.pageFromViews(pviews, annotate=False)
+                           if _fill(pviews) else (None, []))
         except Exception:
             step.done()
             raise
@@ -156,7 +192,7 @@ class CommandSyncPMIViews:
     pages, made to look again as their PMI views' cameras do"""
 
     def GetResources(self):
-        return {"Pixmap": "actions/TechDraw_RedrawPage",
+        return {"Pixmap": "actions/TechDraw_SyncPMIViews",
                 "MenuText": QT_TRANSLATE_NOOP("TechDraw_SyncPMIViews", "Sync PMI Views"),
                 "ToolTip": QT_TRANSLATE_NOOP(
                     "TechDraw_SyncPMIViews",

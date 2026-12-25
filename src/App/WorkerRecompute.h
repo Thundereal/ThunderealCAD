@@ -190,11 +190,16 @@ public:
     static Progress progress(const Document& doc);
 
     /** What the recompute of `objs` -- with none, of what is touched --
-     * would take here, in seconds (docs/WorkerProcess.md sec 28): what each
-     * object it reaches took when it was last made, here or by a worker,
-     * and for one not made since trackTimes() began, the most it took in
-     * the log's recompute records (sec 30). `unknown`, if given, counts the
-     * objects it reaches with neither, which count for nothing.
+     * would take here, in seconds (docs/WorkerProcess.md sec 28, 122): for
+     * each object it reaches, what its recompute took in this process when
+     * it was last made here, its views and all. One a worker made since:
+     * the worker's execute() and what this process added to its own
+     * execute() the last time. One never made here -- pasted and made by a
+     * worker, say -- counts for the worker's execute() alone, which is
+     * less than it would take here; one not made since trackTimes() began,
+     * for the most it took in the log's recompute records (sec 30).
+     * `unknown`, if given, counts the objects it reaches with none of
+     * these, which count for nothing.
      */
     static double expectedSeconds(const Document& doc,
                                   const std::vector<DocumentObject*>& objs = {},
@@ -211,6 +216,36 @@ public:
     /// What `obj` took, all of it, where it is made on after its recompute
     /// returned -- a TechDraw view's threads (sec 39): its time from then
     static void noteSeconds(const DocumentObject& obj, double seconds);
+    /// What `obj`'s execute() alone took in a recompute of its document
+    /// here: Document::recompute()'s, for expectedSeconds() to tell it from
+    /// what this process adds to it
+    static void noteExecuted(const DocumentObject& obj, double seconds);
+    /** What the observers of an object take while its execute() runs here:
+     * its views first, brought up to date as each property is written,
+     * inside the execute(). A worker has none of them, so this is most of
+     * what a recompute costs here beyond what a worker measures (register
+     * 1086). One stands around the execute() (Document::recompute());
+     * DocumentObject::onChanged() tells it what the observers of a write
+     * took. Nested, the inner one's time counts for the outer too.
+     */
+    class AppExport ObserverClock
+    {
+    public:
+        explicit ObserverClock(bool on = true);
+        ~ObserverClock();
+        ObserverClock(const ObserverClock&) = delete;
+        ObserverClock& operator=(const ObserverClock&) = delete;
+        /// What observers took since it was made
+        double seconds() const;
+        /// Whether one is standing: asked before a clock is read
+        static bool timing();
+        /// What the observers of a property written took
+        static void note(double seconds);
+
+    private:
+        bool on;
+        double outer = 0;
+    };
 
     /** Whether the recompute of `objs` -- with none, of what is touched --
      * reaches an object whose recompute crashed a worker (Info::crashed),

@@ -79,9 +79,10 @@ public:
     /// The PMI views showing it (sec 6.3); the first whose AnnotationPlane is
     /// set gives it its plane
     App::PropertyLinkList Views;
-    /// The turn of the PMI view's camera it was last placed by, as a
-    /// quaternion; a single 0 where none gave it its plane, or it is to take
-    /// the view's turn at its next placing (viewFrame()). While that view
+    /// The turn the camera of its plane's PMI view (planeView()) had when it
+    /// was last placed, as a quaternion, also where that view's plane cannot
+    /// hold it and it took a standard one; a single 0 without such a view, or
+    /// to take its turn at the next placing (viewFrame()). While that view
     /// looks the same way its own turn stays, whatever became of the part
     /// since: a recompute turns no annotation. Empty in a new one, and in one
     /// of a file older than this

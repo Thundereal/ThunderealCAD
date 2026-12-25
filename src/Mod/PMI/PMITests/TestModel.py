@@ -2291,6 +2291,23 @@ class TestView(Base):
         self.recompute()
         self.assertTrue(self.z(lone.Plane).isEqual(V(-1, 0, 0), 1e-6), lone.Plane)
 
+    def test_put_on_another_element_it_takes_the_views_turn(self):
+        # As Reattach does it: the user's own act, not a recompute's (1131)
+        stands, view = self.turned("Front")
+        note = self.add("Note", "Note", Text=["FRONT"], References=[
+            (self.solid, [face_at(self.solid.Shape, FRONT)])], Views=[view])
+        self.recompute()
+        self.assertTrue(self.z(note.Plane).isEqual(V(0, -1, 0), 1e-6), note.Plane)
+        # The part turned by 90 more: the view looks at its left side now
+        self.body.Placement = App.Placement(V(100, 50, 5), App.Rotation(V(0, 0, 1), 120))
+        note.touch()
+        self.recompute()
+        self.assertTrue(self.z(note.Plane).isEqual(V(0, -1, 0), 1e-6), note.Plane)
+        note.References = [(self.solid, [face_at(self.solid.Shape, LEFT)])]
+        self.recompute()
+        self.assertTrue(self.z(note.Plane).isEqual(V(-1, 0, 0), 1e-6), note.Plane)
+        self.assertTrue(note.AutoPlace)
+
     def test_an_older_file_opens_as_it_stood(self):
         # A file from before it was kept which camera placed an annotation:
         # opened, recomputed and saved again nothing turns, and the opening

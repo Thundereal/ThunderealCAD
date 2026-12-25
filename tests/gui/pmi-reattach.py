@@ -19,7 +19,10 @@ hole to a side. What is checked:
   - OK is one undo step for all of them; Cancel puts all back;
   - the other side of a distance is picked the same way, by its own button;
   - with the hole suppressed, the annotation is shown as missing in
-    its panel, the face named without a mark;
+    its panel, the face named without a mark; one of the others unticked
+    then is missing as it was, and comes right when the hole is back;
+  - several faces selected together are taken together; one of another part
+    among them is refused and what was taken before it stays;
     Reattach on it opens the panel waiting for the pick, and a click on a
     face in the 3D view puts it there, the others with it;
   - the right-click menu of an annotation has Reattach;
@@ -500,6 +503,7 @@ def run():
                    (dia.ReferenceCondition, pos.ReferenceCondition, dist.ReferenceCondition,
                     dia.Condition, pos.Condition, dist.Condition, len(hole_b.Shape.Faces)))
         lost = on(dia)
+        lost_dist = (on(dist), dist.Nominal.Value)
         Gui.Selection.clearSelection()
         Gui.Selection.addSelection(doc.Name, dia.Name)
         pump(10)
@@ -552,10 +556,39 @@ def run():
             check("the row is no longer shown as missing",
                   not label(0).property("lost") and "missing" not in label(0).text(),
                   label(0).text())
+            # one that was missing when the panel opened, unticked: missing as before
+            tick(0, dist.Name, False)
+            check("unticked, the distance is missing as it was, on the suppressed hole's face",
+                  (on(dist), dist.Nominal.Value) == lost_dist
+                  and dist.ReferenceCondition == "Broken" and dist.Condition != "Ok"
+                  and centre(dia) == (10.0, 10.0) and dia.Condition == "Ok",
+                  (on(dist), dist.Nominal, lost_dist, dist.ReferenceCondition, dist.Condition,
+                   centre(dia), refusal()))
+            tick(0, pos.Name, False)
+            check("the position unticked: missing as it was, the diameter by itself",
+                  on(pos) == lost and pos.ReferenceCondition == "Broken"
+                  and dia.AttachedTo is None and dia.Condition == "Ok"
+                  and centre(dia) == (10.0, 10.0),
+                  (on(pos), lost, pos.ReferenceCondition, dia.AttachedTo and dia.AttachedTo.Name,
+                   dia.Condition, centre(dia), refusal()))
+            tick(0, pos.Name, True)
+            check("ticked again, it is with the diameter, stacked",
+                  pos.Condition == "Ok" and on(pos) == on(dia) and dia.AttachedTo == pos,
+                  (pos.Condition, on(pos), on(dia), dia.AttachedTo and dia.AttachedTo.Name))
         press(QtWidgets.QDialogButtonBox.Ok)
-        check("OK is one undo step for the three", doc.UndoCount == steps + 1,
+        check("OK is one undo step for all of it", doc.UndoCount == steps + 1,
               (doc.UndoCount, steps))
         Gui.Selection.clearSelection()
+        hole_b.Suppress = False
+        doc.recompute()
+        pump(30)
+        check("with the hole back, the distance left on it comes right by itself",
+              dist.Condition == "Ok" and dist.ReferenceCondition == "Ok"
+              and centre(dist) == (30.0, 10.0) and near(dist.Nominal.Value, lost_dist[1])
+              and centre(dia) == (10.0, 10.0) and centre(pos) == (10.0, 10.0)
+              and dia.Condition == "Ok" and pos.Condition == "Ok",
+              (dist.Condition, dist.ReferenceCondition, centre(dist), dist.Nominal, on(dist),
+               centre(dia), centre(pos), dia.Condition, pos.Condition))
 
         # ---- the right-click menu ----
         tree, where = tree_item(dia)
@@ -622,6 +655,10 @@ def run():
         if not ok:
             return
         before = {o.Name: on(o) for o in (old, bore)}
+        other = doc.addObject("Part::Box", "Other")
+        other.Placement = App.Placement(V(0, 0, 50), App.Rotation())
+        doc.recompute()
+        pump(20)
         steps = doc.UndoCount
         double_click_object(old)
         check("its panel lists the others on the bore, the position among them",
@@ -633,6 +670,21 @@ def run():
               near(old.Nominal.Value, 6) and centre(old) == (8.0, 8.0)
               and on(bore) == on(old) and old.Condition == "Ok",
               (old.Nominal, centre(old), on(bore), on(old), old.Condition, refusal()))
+        # with Ctrl: a second hole of the same size, then a face of another part
+        Gui.Selection.addSelection(doc.Name, body.Name,
+                                   "%s.%s" % (tip.Name, face_at(tip.Shape, V(55, 8, 5))))
+        pump(10)
+        two = on(old)
+        check("a second pin hole added to the selection: the diameter is of the two",
+              len(two) == 1 and len(two[0][1]) == 2 and near(old.Nominal.Value, 6)
+              and old.Condition == "Ok" and not refusal(),
+              (two, old.Nominal, old.Condition, old.ConditionMessage, refusal()))
+        Gui.Selection.addSelection(doc.Name, other.Name, "Face1")
+        pump(10)
+        check("a face of another part added is refused: it stays on the two holes",
+              on(old) == two and near(old.Nominal.Value, 6) and old.Condition == "Ok",
+              (on(old), two, old.Nominal, old.Condition))
+        check("and the panel says why", len(refusal()) > 12, refusal())
         press(QtWidgets.QDialogButtonBox.Ok)
         check("OK is one undo step there too", doc.UndoCount == steps + 1,
               (doc.UndoCount, steps))

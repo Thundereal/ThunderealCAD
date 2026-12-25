@@ -2389,6 +2389,56 @@ class TestView(Base):
         self.assertTrue(self.z(width.Plane).isEqual(V(0, 0, 1), 1e-9), self.z(width.Plane))
 
 
+class _DiesInANote:
+    """Once its Armed is set, any process but the one it was made in (Home)
+    crashes as a recompute there draws the document's Note: in that note's
+    execute(). In Home it counts instead how often that execute() ran"""
+
+    drawn = 0
+    watching = None
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyInteger", "Home")
+        obj.addProperty("App::PropertyBool", "Armed")
+        obj.Proxy = self
+        obj.Home = os.getpid()
+
+    def onChanged(self, obj, prop):
+        if prop == "Armed":
+            self.arm(obj)
+
+    def onDocumentRestored(self, obj):
+        self.arm(obj)  # the worker the job is tried again in
+
+    def arm(self, obj):
+        if obj.Armed and not _DiesInANote.watching:
+            home = obj.Home
+
+            class Watch:
+                def slotChangedObject(self, changed, prop):
+                    if changed.Name != "Note" or prop != "Presentation" \
+                            or not changed.Document.Recomputing:
+                        return
+                    if os.getpid() == home:
+                        _DiesInANote.drawn += 1
+                    else:
+                        from TestWorkerPool import _crash
+
+                        _crash()
+
+            _DiesInANote.watching = Watch()
+            App.addDocumentObserver(_DiesInANote.watching)
+
+    def execute(self, obj):
+        pass
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+
 class TestByAWorker(Base):
     """An annotation whose part a worker recomputed says, stands and is drawn as
     when all is made here (1135, docs/WorkerProcess.md sec 123)"""
@@ -2477,6 +2527,41 @@ class TestByAWorker(Base):
         self.assertEqual(self.width.Nominal.Value, 50)
         self.assertIn("50.00", self.width.EquivalentText)
         self.assertAlmostEqual(self.width.Presentation.BoundBox.XMax, 50, places=6)
+
+    def test_one_that_crashes_a_worker_is_not_made_here(self):
+        """The worker makes an annotation too, first: one whose execute()
+        crashes it is what is left in an error, not what was made before it,
+        and is not executed in this process"""
+        self.doc.openTransaction("Killer")
+        killer = self.doc.addObject("App::FeaturePython", "Killer")
+        _DiesInANote(killer)
+        self.doc.commitTransaction()
+        self.addCleanup(self._stop_watching)
+        # Into the worker's copy, before it is armed there
+        self.by_a_worker(lambda: setattr(self.box, "Length", 45))
+        self.doc.openTransaction("Change")
+        killer.Armed = True
+        self.note.Text = ["NEW", "LINES"]
+        self.box.Length = 60
+        self.doc.commitTransaction()
+        _DiesInANote.drawn = 0
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        self.assertTrue(self.pool.waitRecompute(120))
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Crashed"], ["Note"], info)
+        self.assertIn("crashed a worker process", self.note.getStatusString())
+        self.doc.recompute()
+        self.assertEqual(_DiesInANote.drawn, 0)
+        self.assertIn("Invalid", self.note.State)
+        # The rest is made
+        self.assertEqual(self.width.Nominal.Value, 60)
+        self.assertAlmostEqual(self.width.Presentation.BoundBox.XMax, 60, places=6)
+
+    @staticmethod
+    def _stop_watching():
+        if _DiesInANote.watching:
+            App.removeDocumentObserver(_DiesInANote.watching)
+            _DiesInANote.watching = None
 
     def test_undone_it_is_as_it_was(self):
         was = self.shown()

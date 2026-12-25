@@ -10,6 +10,8 @@ A box with a length on it, the highlight the default one and the user's blue. Th
 annotation is lit after each of these, and the view is looked at at every turn of
 the event loop from the first one on:
   - nothing; a face it is on, preselected; that face, selected; the box's edge;
+  - a PMI view it is in, under the pointer in the tree and selected there, which
+    lights what is in it (register 1127);
   - with its panel up and the pointer on its strokes, where it lights itself: the
     view left, and then lit from the tree.
 Claims: never a pixel of that other colour, and in the end the picture is the one
@@ -189,6 +191,26 @@ def colours(name, colour, docname):
     straight("a face it is not on", front)
     claim("a face it is on selected",
           lambda: Gui.Selection.addSelection(doc.Name, body.Name, right))
+    look = doc.addObject("PMI::View", "Look")
+    dim.getParentGroup().addObject(look)
+    dim.Views = [look]
+    doc.recompute()
+    pump(20)
+
+    def members(how):
+        dark()
+        how(look)
+        pump(15)
+        lone = near(picture(), colour)
+        return lone
+
+    n = members(Gui.Selection.setPreselection)
+    check("%s: a PMI view under the pointer lights the annotation in it" % name, n > 100, n)
+    most, last = light()
+    check("%s: lit straight after its PMI view, in no other colour" % name, most == 0, most)
+    check("%s: and in the end as after nothing" % name, differ(last, plain) < 20,
+          differ(last, plain))
+    claim("its PMI view selected", lambda: Gui.Selection.addSelection(look))
     dark()
 
     # its panel up, the pointer on its strokes, and then in the tree

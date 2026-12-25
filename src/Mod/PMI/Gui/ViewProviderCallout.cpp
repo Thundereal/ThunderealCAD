@@ -1356,29 +1356,6 @@ PROPERTY_SOURCE(PMIGui::ViewProviderAnnotationSet, Gui::ViewProviderDocumentObje
 
 ViewProviderAnnotationSet::ViewProviderAnnotationSet() = default;
 
-bool ViewProviderAnnotationSet::doubleClicked()
-{
-    auto doc = Gui::Application::Instance->activeDocument();
-    if (!doc) {
-        doc = getDocument();
-    }
-    auto view = doc ? doc->setActiveView(this) : nullptr;
-    if (!view) {
-        return false;
-    }
-    if (view->getActiveObject<App::DocumentObject*>(PMIKEY) == getObject()) {
-        Gui::Command::doCommand(Gui::Command::Gui,
-                                "Gui.ActiveDocument.ActiveView.setActiveObject('%s', None)",
-                                PMIKEY);
-        return true;
-    }
-    Gui::Command::doCommand(Gui::Command::Gui,
-                            "Gui.ActiveDocument.ActiveView.setActiveObject('%s', %s)",
-                            PMIKEY,
-                            getObject()->getFullName(true).c_str());
-    return true;
-}
-
 QIcon ViewProviderAnnotationSet::getIcon() const
 {
     return mergeOverlayIcons(Gui::BitmapFactory().pixmap("PMI_AnnotationSet"));

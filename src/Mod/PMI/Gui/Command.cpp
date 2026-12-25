@@ -232,11 +232,24 @@ std::string pyFaces(const std::vector<Pick>& picks, std::size_t from = 0, std::s
     return s + "]";
 }
 
+/// Whether the annotation being made is its part's first: its set, which the
+/// reading of the picks may have made already, holds none (makeSet)
+bool firstOfPart = false;
+
 /// The set of the picked solid, made if need be, as the Python name _set
 void makeSet(Gui::Command* cmd, const std::vector<Pick>& picks)
 {
     cmd->doCommand(Gui::Command::Doc, "import PMI");
     cmd->doCommand(Gui::Command::Doc, "_set = PMI.getSet(%s)", pyObject(picks[0].solid).c_str());
+    firstOfPart = true;
+    if (auto set = PMI::Api::getSet(picks[0].solid, false)) {
+        for (auto obj : set->Group.getValues()) {
+            if (freecad_cast<PMI::Callout*>(obj)) {
+                firstOfPart = false;
+                break;
+            }
+        }
+    }
 }
 
 /// The kind an annotation already says of these very faces, if one does. One
@@ -276,23 +289,19 @@ void refer(Gui::Command* cmd, const std::vector<Pick>& picks, const char* kind,
 }
 
 /// Made in a workbench that takes the PMI tool bar as a context
-/// (PartDesign) with no set active in the view: the set, _set, made active,
-/// so the tool bar comes -- the first annotation of a Body made from the
-/// Part Design menu's PMI submenu brings the rest (docs/GDandT.md sec 3)
-void offerTools(Gui::Command* cmd)
+/// (PartDesign), a part's first annotation switches the bar's toggle on: one
+/// made from the Part Design menu's PMI submenu brings the rest (docs/GDandT.md
+/// sec 3). Only the first, so that the bar taken away stays away.
+void offerTools()
 {
     auto spec = Gui::ToolContext::find("PMI");
     auto wb = Gui::WorkbenchManager::instance()->active();
-    auto gdoc = cmd->getActiveGuiDocument();
-    auto view = gdoc ? qobject_cast<Gui::View3DInventor*>(gdoc->getActiveView()) : nullptr;
-    if (!spec || !wb || !view
+    if (!firstOfPart || !spec || !wb
         || std::find(spec->workbenches.begin(), spec->workbenches.end(), wb->name())
-            == spec->workbenches.end()
-        || view->getActiveObject<App::DocumentObject*>(PMIGui::PMIKEY)) {
+            == spec->workbenches.end()) {
         return;
     }
-    cmd->doCommand(Gui::Command::Gui, "Gui.ActiveDocument.ActiveView.setActiveObject('%s', _set)",
-                   PMIGui::PMIKEY);
+    Gui::ToolContext::setPinned("PMI", true);
 }
 
 /// \a var, a new annotation, at the size the user last gave one in its panel
@@ -336,7 +345,7 @@ void finish(Gui::Command* cmd)
 {
     settle(cmd);
     cmd->commitCommand();
-    offerTools(cmd);
+    offerTools();
 }
 
 bool haveDocument(Gui::Command* cmd)
@@ -765,7 +774,7 @@ void CmdPMINote::activated(int)
         // No panel came up (another one is in the way): the note stays as made
         commitCommand();
     }
-    offerTools(this);
+    offerTools();
 }
 
 bool CmdPMINote::isActive()

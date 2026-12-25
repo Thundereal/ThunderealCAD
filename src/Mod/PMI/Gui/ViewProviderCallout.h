@@ -284,20 +284,16 @@ private:
     ShapeLines _drawing;
 };
 
-/// The annotation set: double-clicked, made active, which offers the PMI
-/// tool bars in PartDesign (Gui::ToolContext)
+/// The annotation set, a group: nothing is made active with it, a command
+/// finds the set of the part it is used on (docs/GDandT.md sec 3)
 class PMIGuiExport ViewProviderAnnotationSet: public Gui::ViewProviderDocumentObjectGroup
 {
     PROPERTY_HEADER_WITH_OVERRIDE(PMIGui::ViewProviderAnnotationSet);
 
 public:
     ViewProviderAnnotationSet();
-    bool doubleClicked() override;
     QIcon getIcon() const override;
 };
-
-/// The key of the active annotation set in a view
-static const char PMIKEY[] = "pmi";
 
 }  // namespace PMIGui
 

@@ -43,6 +43,8 @@
 # include <QMessageBox>
 #endif
 
+#include <QImage>
+#include <QPainter>
 #include <QWindow>
 #include <QStack>
 
@@ -817,6 +819,9 @@ public:
     /// The style's own bar has been taken down for the time the tree is overlaid
     bool hoverTaken = false;
     void setHoverIndex(const QModelIndex &index);
+    /// Whether the style lays a selection over a row as a film, asked of it once
+    /// (selectionIsFilm()) till the style or the palette is another
+    std::optional<bool> filmSelection;
     DocumentObjectItem *firstSyncItem = nullptr;
     DocumentObjectItem *nextEditingItem = nullptr;
 
@@ -1023,7 +1028,9 @@ public:
     virtual void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const;
 
 private:
-    void drawStateBar(QPainter *painter, const QStyleOptionViewItem &opt, const QModelIndex &index) const;
+    bool selectionIsFilm(const QStyleOptionViewItem &opt) const;
+    void drawStateBar(QPainter *painter, const QStyleOptionViewItem &opt, const QModelIndex &index,
+                      bool selected) const;
 };
 
 } // namespace Gui
@@ -1041,6 +1048,18 @@ void TreeWidgetItemDelegate::paint(QPainter *painter,
 
     TreeWidget * tree = static_cast<TreeWidget*>(parent());
     auto style = tree->style();
+
+    // Laid over the row's own colour as a film a selection does not say that a
+    // row in edit is selected, and on none, near-white in Windows 11's style,
+    // cannot be found. The tree paints it then, solid, in the palette's
+    // colours for it (register 1167). Overlaid, it is the sheet's to say
+    const bool selected = opt.state.testFlag(QStyle::State_Selected);
+    if (selected && !tree->testAttribute(Qt::WA_NoSystemBackground) && selectionIsFilm(opt)) {
+        opt.backgroundBrush = opt.palette.brush(QPalette::Active, QPalette::Highlight);
+        opt.palette.setBrush(QPalette::Text,
+                             opt.palette.brush(QPalette::Active, QPalette::HighlightedText));
+        opt.state &= ~QStyle::State_Selected;
+    }
 
     // If the second column is not shown, we'll trim the color background when
     // rendering as transparent overlay.
@@ -1125,7 +1144,7 @@ void TreeWidgetItemDelegate::paint(QPainter *painter,
     style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, tree);
 
     if (index.column() == 0)
-        drawStateBar(painter, opt, index);
+        drawStateBar(painter, opt, index, selected);
 
     if (tree->pimpl->reorderingIndex == index) {
         painter->save();
@@ -1141,6 +1160,38 @@ void TreeWidgetItemDelegate::paint(QPainter *painter,
     }
 }
 
+/** Whether the style draws a selected item see-through: the Windows styles do,
+ * and lay it over the item's own background. Not where it draws none, as
+ * macOS's, whose selection is the row's. An item with nothing in it, its
+ * selection decorated across it, as TransactionLogView's drawBand() has it.
+ */
+bool TreeWidgetItemDelegate::selectionIsFilm(const QStyleOptionViewItem &opt) const
+{
+    auto tree = static_cast<TreeWidget*>(parent());
+    auto &film = tree->pimpl->filmSelection;
+    if (!film) {
+        QImage image(16, 16, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QStyleOptionViewItem item(opt);
+        item.rect = image.rect();
+        item.showDecorationSelected = true;
+        item.viewItemPosition = QStyleOptionViewItem::Middle;
+        item.features &= ~(QStyleOptionViewItem::HasDisplay
+                           | QStyleOptionViewItem::HasDecoration
+                           | QStyleOptionViewItem::HasCheckIndicator);
+        item.text.clear();
+        item.icon = QIcon();
+        item.backgroundBrush = QBrush();
+        item.state &= ~QStyle::State_HasFocus;
+        QPainter painter(&image);
+        tree->style()->drawControl(QStyle::CE_ItemViewItem, &item, &painter, tree);
+        painter.end();
+        const int alpha = qAlpha(image.pixel(8, 8));
+        film = alpha > 0 && alpha < 230;
+    }
+    return *film;
+}
+
 /** What a row's ground does not say of its object: that it is in edit, or
  * active (register 1117). A row has one ground, the selection's before the
  * edit's before the active object's; for each state it hides, a bar at the
@@ -1149,14 +1200,14 @@ void TreeWidgetItemDelegate::paint(QPainter *painter,
  */
 void TreeWidgetItemDelegate::drawStateBar(QPainter *painter,
                                           const QStyleOptionViewItem &opt,
-                                          const QModelIndex &index) const
+                                          const QModelIndex &index,
+                                          bool selected) const
 {
     auto tree = static_cast<TreeWidget*>(parent());
     auto titem = tree->itemFromIndex(index);
     if (!titem || titem->type() != TreeWidget::ObjectType)
         return;
     auto item = static_cast<DocumentObjectItem*>(titem);
-    const bool selected = opt.state.testFlag(QStyle::State_Selected);
     const bool active = item->highlightMode == HighlightMode::UserDefined;
 
     QVector<QColor> bars;
@@ -1171,7 +1222,8 @@ void TreeWidgetItemDelegate::drawStateBar(QPainter *painter,
     // text is light the bar is no darker than this, where it is dark no
     // lighter, its hue as it is
     const bool light = opt.palette.color(QPalette::Active,
-            selected ? QPalette::HighlightedText : QPalette::Text).lightness() > 127;
+            opt.state.testFlag(QStyle::State_Selected)
+                ? QPalette::HighlightedText : QPalette::Text).lightness() > 127;
     constexpr int Width = 4;
     QRect bar(opt.rect.left(), opt.rect.top(), Width, opt.rect.height());
     const int each = bar.height() / int(bars.size());
@@ -5696,9 +5748,12 @@ void TreeWidget::changeEvent(QEvent *e)
     if (e->type() == QEvent::LanguageChange)
         setupText();
     else if (e->type() == QEvent::StyleChange) {
+        pimpl->filmSelection.reset();
         if (!OverlayManager::instance()->isChangingMode())
             pimpl->refreshIcons();
     }
+    else if (e->type() == QEvent::PaletteChange)
+        pimpl->filmSelection.reset();
     QTreeWidget::changeEvent(e);
 }
 

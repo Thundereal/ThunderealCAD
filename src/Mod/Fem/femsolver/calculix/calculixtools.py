@@ -60,6 +60,8 @@ class CalculiXTools(ObjectTools):
     def __init__(self, obj):
         super().__init__(obj)
         self.model_file = ""
+        # the deck's name without its ending, known once it is written (prepare)
+        self.input_deck = ""
 
     def programs(self):
         return ["Calculix"]
@@ -149,9 +151,18 @@ class CalculiXTools(ObjectTools):
         self._load_vtk_results()
         self._load_dat_results()
 
+    def missing_results(self):
+        # ccx leaves both in every run that ends well, a check without an
+        # analysis too
+        return [
+            self.input_deck + ext
+            for ext in (".frd", ".dat")
+            if not os.path.isfile(os.path.join(self.obj.WorkingDirectory, self.input_deck + ext))
+        ]
+
     def _clear_results(self):
         # result is a 'Result.vtm' file and a 'Result' directory
-        # with the .vtu files
+        # with the .vtu files, made of the .frd file
         dir_content = os.listdir(self.obj.WorkingDirectory)
         for f in dir_content:
             path = os.path.join(self.obj.WorkingDirectory, f)
@@ -161,8 +172,10 @@ class CalculiXTools(ObjectTools):
                 os.remove(path)
                 # remove dir with .vtu files
                 shutil.rmtree(base)
-            elif ext == ".dat":
-                # remove .dat file
+            elif ext == ".dat" or (self.input_deck and f == self.input_deck + ".frd"):
+                # remove .dat file, and before ccx starts (compute) the last
+                # run's .frd, not to be taken for this one's; another deck's
+                # .frd is the user's
                 os.remove(path)
 
     def _load_dat_results(self):

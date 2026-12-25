@@ -44,6 +44,8 @@ class ObjectTools(ABC):
         self.process = QProcess()
         # the object's document was closed: nothing to run for any more
         self.abandoned = False
+        # what the last run's program left out though it ended well, in words
+        self.result_problem = ""
         self.analysis = obj.getParentGroup()
         self.fem_param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Fem")
         self._create_working_directory()
@@ -87,6 +89,13 @@ class ObjectTools(ABC):
     def update_properties(self):
         pass
 
+    def missing_results(self):
+        """
+        The names of the files without which there is no result, of those that
+        the program did not leave in the working directory
+        """
+        return []
+
     def programs(self):
         """
         The programs the tool starts, as femsolver.settings names them
@@ -122,5 +131,14 @@ class ObjectTools(ABC):
     def _process_finished(self, code, status):
         if self.abandoned:
             return
+        self.result_problem = ""
         if status == QProcess.ExitStatus.NormalExit and code == 0:
+            missing = self.missing_results()
+            if missing:
+                # nothing is made in the document for a result there is not
+                self.result_problem = "The solver ended without a result: no {} in {}".format(
+                    ", no ".join(missing), self.obj.WorkingDirectory
+                )
+                FreeCAD.Console.PrintError(self.result_problem + "\n")
+                return
             self.update_properties()

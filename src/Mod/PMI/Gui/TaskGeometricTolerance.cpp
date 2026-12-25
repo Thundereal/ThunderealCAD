@@ -46,6 +46,7 @@
 #include <Mod/PMI/App/GeometricTolerance.h>
 #include <Mod/PMI/App/TolerancedFeature.h>
 
+#include "PanelWidth.h"
 #include "PropertyExactUnitItem.h"
 #include "TaskGeometricTolerance.h"
 
@@ -119,10 +120,14 @@ TaskGeometricTolerance::TaskGeometricTolerance(GT* gt, QWidget* parent)
     _characteristic = new QComboBox(this);
     _characteristic->setObjectName(QStringLiteral("characteristic"));
     form->addRow(tr("Characteristic"), _characteristic);
+    // The panel is narrow (PanelWidth.h): a box asks for the room of a few
+    // letters and says what is chosen whole in its tooltip
+    PanelWidth::giveWay(_characteristic, tr("Characteristic"));
 
     _zone = new QComboBox(this);
     _zone->setObjectName(QStringLiteral("zone"));
     form->addRow(tr("Zone"), _zone);
+    PanelWidth::giveWay(_zone, tr("Tolerance zone"));
 
     // A file's value whole (0.0002 in is 0.00508), read as the drawing gives
     // it: "0.254 mm", not "0.254000 mm" (register 724)
@@ -131,40 +136,66 @@ TaskGeometricTolerance::TaskGeometricTolerance(GT* gt, QWidget* parent)
     _value->setRange(0.0, 1.0e6);
     _value->setSingleStep(0.01);
     _value->setSuffix(QStringLiteral(" mm"));
+    PanelWidth::giveWay(_value);
     form->addRow(tr("Tolerance"), _value);
 
+    // Short texts, the full words in the tooltips: of an entry, of the box
+    // and of the row's label
     _material = new QComboBox(this);
     _material->setObjectName(QStringLiteral("material"));
     _material->addItem(tr("None"));
-    _material->addItem(tr("Maximum material (M)"));
-    _material->addItem(tr("Least material (L)"));
-    form->addRow(tr("Material condition"), _material);
+    _material->addItem(tr("Maximum (M)"));
+    _material->setItemData(1, tr("Maximum material (M)"), Qt::ToolTipRole);
+    _material->addItem(tr("Least (L)"));
+    _material->setItemData(2, tr("Least material (L)"), Qt::ToolTipRole);
+    form->addRow(tr("Material"), _material);
+    PanelWidth::giveWay(_material, tr("Material condition"));
+    form->labelForField(_material)->setToolTip(tr("Material condition"));
+    PanelWidth::fitList(_material);
 
     auto mods = new QGridLayout;
-    _free = new QCheckBox(tr("Free state (F)"), this);
-    _tangent = new QCheckBox(tr("Tangent plane (T)"), this);
-    _common = new QCheckBox(tr("Common zone (CZ)"), this);
-    _statistical = new QCheckBox(tr("Statistical (ST)"), this);
-    _projected = new QCheckBox(tr("Projected (P)"), this);
+    _free = new QCheckBox(tr("Free"), this);
+    _free->setObjectName(QStringLiteral("free"));
+    _free->setToolTip(tr("Free state (F)"));
+    _tangent = new QCheckBox(tr("Tangent"), this);
+    _tangent->setObjectName(QStringLiteral("tangent"));
+    _tangent->setToolTip(tr("Tangent plane (T)"));
+    _common = new QCheckBox(tr("Common"), this);
+    _common->setObjectName(QStringLiteral("common"));
+    _common->setToolTip(tr("Common zone (CZ)"));
+    _statistical = new QCheckBox(tr("Statistical"), this);
+    _statistical->setObjectName(QStringLiteral("statistical"));
+    _statistical->setToolTip(tr("Statistical tolerance (ST)"));
+    _projected = new QCheckBox(tr("Projected"), this);
     _projected->setObjectName(QStringLiteral("projected"));
+    _projected->setToolTip(tr("Projected tolerance zone (P), of the length beside it"));
     // The same: at the spin box's own 2 decimals a file's 0.254 was set back
     // as 0.25 when the panel was accepted (register 724)
     _projectedLength = new ExactSpinBox(this);
     _projectedLength->setObjectName(QStringLiteral("projectedLength"));
     _projectedLength->setRange(0.0, 10000.0);
     _projectedLength->setSuffix(QStringLiteral(" mm"));
+    _projectedLength->setToolTip(tr("The length of the projected tolerance zone"));
+    PanelWidth::giveWay(_projectedLength);
     mods->addWidget(_free, 0, 0);
     mods->addWidget(_tangent, 0, 1);
     mods->addWidget(_common, 1, 0);
     mods->addWidget(_statistical, 1, 1);
     mods->addWidget(_projected, 2, 0);
     mods->addWidget(_projectedLength, 2, 1);
-    form->addRow(tr("Modifiers"), mods);
+    // Under their name, over the whole width: two columns of them beside
+    // the labels' column were the widest row of the panel
+    form->addRow(new QLabel(tr("Modifiers"), this));
+    form->addRow(mods);
 
-    auto datums = new QHBoxLayout;
+    // A row for each, its letter and its modifier side by side over the
+    // whole width: three of them abreast beside the labels' column left a
+    // box no room for its letter in a narrow panel
+    auto datums = new QGridLayout;
+    datums->setColumnStretch(1, 1);
+    datums->setColumnStretch(2, 1);
     const char* names[] = {"primary", "secondary", "tertiary"};
     for (int i = 0; i < 3; ++i) {
-        auto col = new QVBoxLayout;
         _datum[i] = new QComboBox(this);
         _datum[i]->setObjectName(QString::fromLatin1(names[i]));
         _datum[i]->setEditable(true);
@@ -174,11 +205,21 @@ TaskGeometricTolerance::TaskGeometricTolerance(GT* gt, QWidget* parent)
         // Any a frame may have ("M,BSC", "F", "P"): shown and kept, not only
         // the two offered
         _datumMaterial[i]->setEditable(true);
-        col->addWidget(_datum[i]);
-        col->addWidget(_datumMaterial[i]);
-        datums->addLayout(col);
+        const QString which = i == 0 ? tr("Primary datum")
+            : i == 1 ? tr("Secondary datum")
+                     : tr("Tertiary datum");
+        PanelWidth::giveWay(_datum[i], which, 1);
+        PanelWidth::giveWay(_datumMaterial[i],
+                            tr("%1, its material condition or modifier").arg(which),
+                            2);
+        auto order = new QLabel(QString::number(i + 1), this);
+        order->setToolTip(which);
+        datums->addWidget(order, i, 0);
+        datums->addWidget(_datum[i], i, 1);
+        datums->addWidget(_datumMaterial[i], i, 2);
     }
-    form->addRow(tr("Datums"), datums);
+    form->addRow(new QLabel(tr("Datums"), this));
+    form->addRow(datums);
 
     _issues = new QLabel(this);
     _issues->setObjectName(QStringLiteral("issues"));
@@ -277,6 +318,7 @@ void TaskGeometricTolerance::fill()
         _datum[i]->setCurrentText(QString::fromUtf8(datum.c_str()));
         _datumMaterial[i]->setCurrentText(QString::fromUtf8(modifier.c_str()));
     }
+    PanelWidth::fitList(_characteristic);
     offer();
 }
 
@@ -296,6 +338,7 @@ void TaskGeometricTolerance::offer()
     }
     auto it = std::find(_zones.begin(), _zones.end(), gt->ZoneShape.getValue());
     _zone->setCurrentIndex(it == _zones.end() ? 0 : int(it - _zones.begin()));
+    PanelWidth::fitList(_zone);
     _material->setEnabled(PMI::Advisor::materialCondition(feat, c));
     int datums = PMI::Advisor::datums(c);
     for (int i = 0; i < 3; ++i) {

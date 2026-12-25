@@ -7,15 +7,15 @@ drives it; its arrow
 the handle that takes typing once active (made so by Tab or a click on it);
 keys while it is active -- a digit opens its label with that digit, Enter
 opens it with the value selected, Escape leaves no handle active; a click on
-the label opens it too. In the open label (entry 136, the reporter 10:07 and
-10:13): Enter commits and leaves it open, Escape drops what was typed since
-and closes it, Tab commits and closes it, the focus going elsewhere commits
-and closes it.
+the label opens it too. In the open label (entry 136, the reporter 10:13, and
+the user, 2026-12-25, register 1110): Enter commits and closes it, Escape drops
+what was typed and closes it, Tab commits and closes it, the focus going
+elsewhere commits and closes it.
 
 A 10 mm PartDesign box, a fillet on Edge1 at 1 mm, in edit. Claims:
   - no label while no value is active; Tab: one label of the text-only kind
     reading "Radius 1 mm", not at the top middle of the view;
-  - 3 and Enter: Radius is 3 mm, the label still open;
+  - 3 and Enter: Radius is 3 mm, the label closed, the handle still active;
   - 8 typed, then Escape: Radius stays 3 mm, the label closed and reading so;
   - Enter (the handle still active), 2.5 and Tab: Radius is 2.5 mm, the label
     closed;
@@ -279,9 +279,11 @@ def run():
         check("Tab, 3, Enter: the label opened with the digit", typed is not None
               and typed.strip().startswith("3"), typed)
         check("and Radius is 3 mm", radius(fillet) == 3.0, radius(fillet))
-        check("Enter leaves the label open", open_box() is not None)
+        check("Enter closes the label", open_box() is None)
 
         # Typed and not entered: Escape drops it and closes the label
+        key(Qt.Key_Return)
+        check("the handle is still active: Enter opens it again", open_box() is not None)
         opened = open_box()
         if opened is not None:
             opened.selectAll()
@@ -345,6 +347,7 @@ def run():
         typed = type_into_box("4", enter=True)
         check("a click on the label, 4, Enter: Radius is 4 mm", radius(fillet) == 4.0,
               (typed, radius(fillet)))
+        key(Qt.Key_Return)
         opened = open_box()
         if opened is not None:
             opened.selectAll()

@@ -3,15 +3,15 @@
 docs/HandsOnQueue.md entry 136 (the reporter, 2026-10-15 09:47, 09:58, 10:07,
 10:13): each operation in the fillet's edit undoable, redo too; a drag one
 step if it changed something, cancelled by Esc or another mouse button back
-to where it began; a label open for typing one step, Enter committing in it
-without closing it, Escape dropping what was not entered; OK a step of its
+to where it began; a label open for typing one step, which Enter writes and
+closes (register 1110), Escape dropping what was not entered; OK a step of its
 own; Cancel back to the state before the edit.
 
 A 10 mm PartDesign box, a fillet on Edge1 and Edge2 at 1 mm, in edit. Claims:
   - the menu's "One radius" on Edge1: one more undo step;
-  - Edge1's value typed: 2 Enter, 3 Enter, then Escape: one more step, Edge1
-    3 mm;
-  - Undo: Edge1 back to 1 mm (its "One radius" value); Undo: Edge1 back to
+  - Edge1's value typed: 2 Enter: one more step, the label closed; 3 Enter:
+    one more, Edge1 3 mm;
+  - Undo: Edge1 back to 2 mm; Undo: 1 mm (its "One radius" value); Undo: Edge1 back to
     the default; Redo: "One radius" again;
   - a drag of an arrow: one more step, the radius changed; Undo: back;
   - a drag with Escape before the release: the radius as before the drag,
@@ -319,18 +319,23 @@ def run():
         if b is not None:
             real_key(b, Qt.Key_Return)
             pump(40)
-            b.selectAll()
-            QtTest.QTest.keyClicks(b, "3")
-            pump(5)
+        check("2, Enter: Edge1 2 mm, the label closed, one more step",
+              segments(fillet, "Edge1") == [(0.0, 2.0)] and undos() == start + 2
+              and open_box() is None,
+              (segments(fillet, "Edge1"), undos() - start, doc.UndoNames, open_box()))
+        key(Qt.Key_3)
+        b = open_box()
+        if b is not None:
             real_key(b, Qt.Key_Return)
             pump(40)
-            check("Enter leaves the label open", open_box() is not None)
-            real_key(b, Qt.Key_Escape)
-            pump(40)
-        check("2 Enter, 3 Enter, Escape: Edge1 3 mm, one more step",
-              segments(fillet, "Edge1") == [(0.0, 3.0)] and undos() == start + 2,
+        check("3, Enter: Edge1 3 mm, one more step",
+              segments(fillet, "Edge1") == [(0.0, 3.0)] and undos() == start + 3,
               (segments(fillet, "Edge1"), undos() - start, doc.UndoNames))
 
+        FreeCADGui.runCommand("Std_Undo")
+        pump(60)
+        check("Undo: Edge1 back to 2 mm", segments(fillet, "Edge1") == [(0.0, 2.0)],
+              segments(fillet, "Edge1"))
         FreeCADGui.runCommand("Std_Undo")
         pump(60)
         check("Undo: Edge1 back to 1 mm", segments(fillet, "Edge1") == [(0.0, 1.0)],

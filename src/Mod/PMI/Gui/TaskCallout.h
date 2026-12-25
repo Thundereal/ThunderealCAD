@@ -68,14 +68,21 @@ public:
     void fill();
     /// A note just made: its text selected and the keys going to it
     void typeText();
+    /// The text height the user gave in this panel, typed or applied to all;
+    /// 0 when it was left as it was
+    double givenTextHeight() const;
 
 private:
     /// After a field wrote its property: the annotation drawn again, with
     /// what is stacked on it
     void changed();
 
+    /// Every annotation of the part at this one's text height
+    void applyToAll();
+
     App::DocumentObjectT _obj;
     bool _filling = false;
+    bool _heightGiven = false;
 
     QDoubleSpinBox* _upper = nullptr;
     QDoubleSpinBox* _lower = nullptr;
@@ -88,7 +95,9 @@ private:
 /** The panel of one annotation, of any kind: a geometric tolerance's frame
  * builder first, then what TaskCallout has. OK is one undo step, Cancel puts
  * back what was changed; the edit ended from elsewhere (End edit, the next
- * annotation double clicked) keeps it, as OK does.
+ * annotation double clicked) keeps it, as OK does. A text height given in
+ * the panel and kept is the size of the annotations made after it
+ * (PMIGuiParams::TextHeight), in every document and after a restart.
  *
  * For an annotation its command has just made (\a made) the panel is part
  * of that command's step: OK ends the step, Cancel takes the annotation

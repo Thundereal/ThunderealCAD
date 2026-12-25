@@ -28,6 +28,7 @@
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QSpinBox>
 #include <QTimer>
 
@@ -35,10 +36,13 @@
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/TaskView/TaskView.h>
+#include <Mod/PMI/App/AnnotationSet.h>
 #include <Mod/PMI/App/Callout.h>
 #include <Mod/PMI/App/Dimension.h>
 #include <Mod/PMI/App/GeometricTolerance.h>
 #include <Mod/PMI/App/Note.h>
+
+#include <Mod/PMI/Gui/PMIGuiParams.h>
 
 #include "PropertyExactUnitItem.h"
 #include "TaskCallout.h"
@@ -169,9 +173,16 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
         auto obj = object();
         if (!_filling && obj) {
             obj->TextHeight.setValue(v);
+            _heightGiven = true;
             changed();
         }
     });
+    auto all = new QPushButton(tr("Apply to all in this part"), this);
+    all->setObjectName(QStringLiteral("applyToAll"));
+    all->setToolTip(tr("Gives every annotation of this part this text height. It is part of "
+                       "this panel's undo step: Cancel puts them all back."));
+    form->addRow(QString(), all);
+    connect(all, &QPushButton::clicked, this, [this]() { applyToAll(); });
     _autoPlace = new QCheckBox(tr("Automatic position"), this);
     _autoPlace->setObjectName(QStringLiteral("autoPlace"));
     _autoPlace->setToolTip(tr("Placed from what it is on, clear of the other annotations. "
@@ -242,6 +253,36 @@ void TaskCallout::typeText()
     }
 }
 
+double TaskCallout::givenTextHeight() const
+{
+    auto obj = object();
+    return _heightGiven && obj ? obj->TextHeight.getValue() : 0.0;
+}
+
+void TaskCallout::applyToAll()
+{
+    auto obj = object();
+    auto set = obj ? obj->getSet() : nullptr;
+    if (!set) {
+        return;
+    }
+    const double height = obj->TextHeight.getValue();
+    std::vector<PMI::Callout*> changed;
+    for (auto member : set->Group.getValues()) {
+        auto other = freecad_cast<PMI::Callout*>(member);
+        if (other && other != obj && other->TextHeight.getValue() != height) {
+            other->TextHeight.setValue(height);
+            changed.push_back(other);
+        }
+    }
+    _heightGiven = true;
+    // Each with what is stacked under it; one stacked itself is drawn again
+    // with the one it is under, and once more here does no harm
+    for (auto other : changed) {
+        ViewProviderCallout::redraw(other);
+    }
+}
+
 void TaskCallout::changed()
 {
     // With what is stacked under it, which follows its size
@@ -292,6 +333,11 @@ void TaskDlgCallout::keep()
         obj->getDocument()->recompute();
     }
     Gui::Command::commitCommand();
+    // The size given here is the size of the next ones
+    const double height = _widget->givenTextHeight();
+    if (height > 0.0) {
+        PMIGuiParams::setTextHeight(height);
+    }
 }
 
 bool TaskDlgCallout::accept()

@@ -36,6 +36,12 @@ checked:
     then on and the panel shows that; what is stacked with it goes along; a
     click without a drag moves nothing; Cancel puts it back, OK is one undo
     step with the rest;
+  - a text height given in a panel and accepted is the size of the
+    annotations made after it, and is in the saved settings (so after a
+    restart too); one given and cancelled is not;
+  - "Apply to all in this part" gives every annotation of the part the
+    panel's text height, inside the panel's undo step: Cancel puts them all
+    back, OK is one step for all;
   - saved and opened again, the values and the place are as they were set.
 
   scripts/gui-test.sh tests/gui/pmi-edit-panel.py /tmp/pmi-edit-panel
@@ -58,6 +64,8 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 App.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool("AutoSaveEnabled", False)
 VIEW = App.ParamGet("User parameter:BaseApp/Preferences/View")
+PMIP = App.ParamGet("User parameter:BaseApp/Preferences/Mod/PMI")
+PMIP.RemFloat("TextHeight")
 VIEW.SetBool("UseSpinningAnimations", False)
 VIEW.SetBool("ShowNaviCube", False)
 Qt = QtCore.Qt
@@ -564,12 +572,12 @@ def run():
                 check("its deviation of 0.008333 is shown whole, in degrees",
                       "0.008333" in upper.text().replace(",", ".") and "mm" not in upper.text(),
                       upper.text())
-                height.setValue(5.0)
+                height.setValue(6.5)
                 pump(10)
                 press(QtWidgets.QDialogButtonBox.Ok)
                 check("the text height changed, the angle's deviation is the same to the "
                       "last bit",
-                      near(angle.TextHeight.Value, 5.0) and angle.Upper.Value == 0.008333,
+                      near(angle.TextHeight.Value, 6.5) and angle.Upper.Value == 0.008333,
                       (angle.TextHeight, repr(angle.Upper.Value)))
             if Gui.Control.activeDialog():
                 press(QtWidgets.QDialogButtonBox.Cancel)
@@ -771,6 +779,95 @@ def run():
         doc.recompute()
         placed = width.Plane
 
+        # ---- the size kept for the next ones ----
+        kept = PMIP.GetFloat("TextHeight", 0.0)
+        double_click_object(dia)
+        height = field(QtWidgets.QDoubleSpinBox, "textHeight")
+        if check("the diameter's panel opens for a size", height is not None):
+            height.setValue(9.0)
+            pump(10)
+            press(QtWidgets.QDialogButtonBox.Cancel)
+            check("a text height given and cancelled is not kept for the next ones",
+                  PMIP.GetFloat("TextHeight", 0.0) == kept,
+                  (PMIP.GetFloat("TextHeight", 0.0), kept))
+        double_click_object(dia)
+        height = field(QtWidgets.QDoubleSpinBox, "textHeight")
+        if check("it opens again for a size", height is not None):
+            height.setValue(6.0)
+            pump(10)
+            press(QtWidgets.QDialogButtonBox.Ok)
+            check("given and accepted, it is kept",
+                  near(PMIP.GetFloat("TextHeight", 0.0), 6.0), PMIP.GetFloat("TextHeight", 0.0))
+        pick(doc, body, hole, V(40, 10, 5))
+        Gui.runCommand("PMI_Datum")
+        pump(20)
+        second = newest(doc, "PMI::Datum")
+        pick(doc, body, hole, V(5, 0, 5), V(5, 20, 5))
+        Gui.runCommand("PMI_Dimension")
+        pump(20)
+        depth = newest(doc, "PMI::Dimension")
+        check("the next annotations are made with it",
+              second is not None and second is not datum and depth is not None
+              and depth is not angle and near(second.TextHeight.Value, 6.0)
+              and near(depth.TextHeight.Value, 6.0),
+              (second and second.TextHeight, depth and depth.TextHeight))
+        App.saveParameter()
+        with open(App.ConfigGet("UserParameter"), encoding="utf-8") as f:
+            saved = f.read()
+        check("and it is in the saved settings, for after a restart",
+              '<FCFloat Name="TextHeight" Value="6' in saved,
+              [line for line in saved.splitlines() if "TextHeight" in line][:3])
+
+        # ---- Apply to all in this part ----
+        callouts = [o for o in doc.Objects if o.isDerivedFrom("PMI::Callout")]
+        heights = [o.TextHeight.Value for o in callouts]
+        steps = doc.UndoCount
+        double_click_object(flat)
+        height = field(QtWidgets.QDoubleSpinBox, "textHeight")
+        button = field(QtWidgets.QPushButton, "applyToAll")
+        if check("the tolerance's panel has Apply to all in this part",
+                 height is not None and button is not None and len(callouts) >= 7
+                 and len(set(heights)) > 1, (button is not None, heights)):
+            height.setValue(4.5)
+            pump(10)
+            button.click()
+            pump(20)
+            check("it gives every annotation of the part the panel's text height",
+                  all(near(o.TextHeight.Value, 4.5) for o in callouts),
+                  [o.TextHeight.Value for o in callouts])
+            press(QtWidgets.QDialogButtonBox.Cancel)
+            check("Cancel puts them all back, no undo step",
+                  [o.TextHeight.Value for o in callouts] == heights
+                  and doc.UndoCount == steps,
+                  ([o.TextHeight.Value for o in callouts], heights, steps, doc.UndoCount))
+        if Gui.Control.activeDialog():
+            press(QtWidgets.QDialogButtonBox.Cancel)
+        double_click_object(flat)
+        height = field(QtWidgets.QDoubleSpinBox, "textHeight")
+        button = field(QtWidgets.QPushButton, "applyToAll")
+        if check("it opens again for all", height is not None and button is not None):
+            height.setValue(4.5)
+            pump(10)
+            button.click()
+            pump(20)
+            press(QtWidgets.QDialogButtonBox.Ok)
+            check("OK keeps it for all, one undo step",
+                  all(near(o.TextHeight.Value, 4.5) for o in callouts)
+                  and doc.UndoCount == steps + 1,
+                  ([o.TextHeight.Value for o in callouts], steps, doc.UndoCount))
+            doc.undo()
+            pump(20)
+            back = [o.TextHeight.Value for o in callouts] == heights
+            doc.redo()
+            pump(20)
+            check("one undo puts them all back, one redo sets them again",
+                  back and all(near(o.TextHeight.Value, 4.5) for o in callouts),
+                  (back, [o.TextHeight.Value for o in callouts]))
+            check("and it is the size of the next ones",
+                  near(PMIP.GetFloat("TextHeight", 0.0), 4.5), PMIP.GetFloat("TextHeight", 0.0))
+        if Gui.Control.activeDialog():
+            press(QtWidgets.QDialogButtonBox.Cancel)
+
         # ---- no loss ----
         path = os.path.join(OUT, "pmi-edit-panel.FCStd")
         names = (width.Name, text.Name, flat.Name)
@@ -782,8 +879,8 @@ def run():
         width, text, flat = (doc.getObject(n) for n in names)
         check("saved and opened again, the values are as they were set",
               near(width.Upper.Value, 0.2) and near(width.Lower.Value, -0.1)
-              and width.DecimalPlaces == 2 and near(width.TextHeight.Value, 5.0)
-              and text.Text == ["DEBURR", "ALL EDGES"] and near(flat.TextHeight.Value, 4.0),
+              and width.DecimalPlaces == 2 and near(width.TextHeight.Value, 4.5)
+              and text.Text == ["DEBURR", "ALL EDGES"] and near(flat.TextHeight.Value, 4.5),
               (width.Upper, width.Lower, width.DecimalPlaces, width.TextHeight, text.Text,
                flat.TextHeight))
         check("and the width is where it was dragged to, not placed again",

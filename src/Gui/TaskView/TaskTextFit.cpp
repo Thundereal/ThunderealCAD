@@ -29,7 +29,6 @@
 # include <QCheckBox>
 # include <QComboBox>
 # include <QCoreApplication>
-# include <QElapsedTimer>
 # include <QHelpEvent>
 # include <QLabel>
 # include <QLayout>
@@ -413,19 +412,10 @@ void TaskTextFit::measure()
     // What each takes of the page by itself, then all of them in that order:
     // the first of a column pays for it, the shorter ones are whole with it
     std::vector<std::pair<int, std::size_t>> order;
-    std::vector<std::size_t> unseen;
     for (std::size_t i = 0; i < texts.size(); ++i) {
         Text& text = texts[i];
         text.from = 0;
         if (!text.widget || text.whole <= text.few || text.widget->minimumWidth() != text.few) {
-            continue;
-        }
-        // Not shown it takes nothing and is not asked for: that is most of
-        // them, and each costs a reckoning of the layouts. Whole with the
-        // last ones, lest it widens a narrow panel as it is shown; state()
-        // has it measured then
-        if (!text.widget->isVisibleTo(panel)) {
-            unseen.push_back(i);
             continue;
         }
         text.widget->setMinimumWidth(text.whole);
@@ -443,11 +433,7 @@ void TaskTextFit::measure()
         }
         texts[i].from = wholeNow;
     }
-    for (std::size_t i : unseen) {
-        texts[i].widget->setMinimumWidth(texts[i].whole);
-        texts[i].from = wholeNow;
-    }
-    given = stepOf(wholeNow);
+    given = wholeNow;
 }
 
 void TaskTextFit::give(int room)
@@ -645,10 +631,7 @@ void TaskTextFit::check()
     }
     const int leastWas = least;
     const int wholeWas = wholeMost;
-    QElapsedTimer clock;
-    clock.start();
     measure();
-    const double took = double(clock.nsecsElapsed()) / 1e6;
     wholeMost = std::max(wholeMost, wholeNow);
     if (area->viewport()->width() < wholeNow) {
         give(area->viewport()->width());
@@ -657,8 +640,7 @@ void TaskTextFit::check()
     }
     measured = state();
     FC_LOG("task texts: least " << least << " whole " << wholeNow << " most " << wholeMost
-                                << " room " << area->viewport()->width() << " given " << given << ", " << texts.size()
-                                << " texts measured in " << took << " ms");
+                                << " room " << area->viewport()->width() << " given " << given);
     if (least != leastWas || wholeMost != wholeWas) {
         Q_EMIT changed();
     }

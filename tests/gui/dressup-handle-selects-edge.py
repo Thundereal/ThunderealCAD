@@ -96,10 +96,14 @@ def on_view(x, y):
     return under is not None and (under == vp or vp.isAncestorOf(under))
 
 
-def handle_pixel(center, reach=40, step=2):
+def handle_pixel(center, step=2):
     """The handle pixel nearest `center` with the most of the handle around
-    it, where the window shows the view"""
+    it, where the window shows the view. A handle stands off its edge by a
+    share of the view, about 4% of its height at this zoom, not by a count of
+    pixels: looked for within 8% of the view's height (the 40 pixels it was
+    before reach the handle in a view 526 high and not in one 1469 high)"""
     cx, cy = center
+    reach = int(0.08 * view().getSize()[1])
     best = None
     for r in range(0, reach, step):
         for dx in range(-r, r + 1, step):

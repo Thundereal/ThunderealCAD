@@ -75,9 +75,11 @@
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/Document.h>
+#include <Gui/Inventor/DistinctColor.h>
 #include <Gui/Inventor/So3DAnnotation.h>
 #include <Gui/MDIView.h>
 #include <Gui/Utilities.h>
+#include <Gui/ViewParams.h>
 #include <Gui/ViewerContext.h>
 #include <Gui/Selection/Selection.h>
 #include <Mod/Part/App/BodyBase.h>
@@ -154,8 +156,12 @@ ShapeLines::~ShapeLines()
 
 void ShapeLines::setColor(float r, float g, float b)
 {
+    // Its colour and nothing beside: unlit (BASE_COLOR), it is drawn in the
+    // diffuse colour, which is also the one a highlight replaces. With the
+    // same colour as an emissive one the highlight was drawn on top of it --
+    // a blue label under a blue highlight did not change to the eye, and
+    // under a yellow one it was neither colour (register 1112)
     _material->diffuseColor.setValue(r, g, b);
-    _material->emissiveColor.setValue(r, g, b);
 }
 
 void ShapeLines::setLineWidth(float w)
@@ -318,13 +324,22 @@ void ShapeLines::setOutline(const TopoDS_Shape& shape, double deflection)
 namespace
 {
 
-/// The colour of a selection, from the preferences, as the model shows it
-Base::Color selectionColor()
+/// The colour of what is selected, or of what the pointer is over, from the
+/// preferences as the model shows them. With \a own, the colour of the thing
+/// lit, it is made distinct from that where the two are close, as a shape's
+/// highlight is
+Base::Color lightColor(ViewProviderCallout::Light how, const Base::Color* own = nullptr)
 {
-    auto hGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/View");
     Base::Color c;
-    c.setPackedValue(hGrp->GetUnsigned("SelectionColor", 0x1CAD1C00));
+    c.setPackedValue(static_cast<uint32_t>(how == ViewProviderCallout::Light::Hovered
+                                               ? Gui::ViewParams::getHighlightColor()
+                                               : Gui::ViewParams::getSelectionColor()));
+    if (own) {
+        SbColor distinct;
+        if (makeDistinctColor(distinct, SbColor(c.r, c.g, c.b), SbColor(own->r, own->g, own->b))) {
+            c.set(distinct[0], distinct[1], distinct[2]);
+        }
+    }
     return c;
 }
 
@@ -485,21 +500,27 @@ private:
     void update()
     {
         _pending = false;
+        using Light = ViewProviderCallout::Light;
         std::set<App::DocumentObject*> outlined, lit;
         for (auto& sel : Gui::Selection().getCompleteSelection(Gui::ResolveMode::NoResolve)) {
             consider(sel.pObject, sel.SubName, outlined, lit);
         }
+        // What the pointer is over: in the pre-selection's colour, the rest
+        // in the selection's -- under the pointer wins, as on a shape
+        std::set<App::DocumentObject*> hoverOutlined, hoverLit;
         const auto& pre = Gui::Selection().getPreselection();
         if (pre.pDocName && pre.pObjectName && *pre.pObjectName) {
             if (auto doc = App::GetApplication().getDocument(pre.pDocName)) {
-                consider(doc->getObject(pre.pObjectName), pre.pSubName, outlined, lit);
+                consider(doc->getObject(pre.pObjectName), pre.pSubName, hoverOutlined, hoverLit);
             }
         }
+        outlined.insert(hoverOutlined.begin(), hoverOutlined.end());
+        lit.insert(hoverLit.begin(), hoverLit.end());
         for (auto& o : _outlined) {
             auto obj = o.getObject();
             if (obj && !outlined.count(obj)) {
                 if (auto vp = calloutView(obj)) {
-                    vp->showFaces(false);
+                    vp->showFaces(Light::None);
                 }
             }
         }
@@ -507,7 +528,7 @@ private:
             auto obj = o.getObject();
             if (obj && !lit.count(obj)) {
                 if (auto vp = calloutView(obj)) {
-                    vp->setLit(false);
+                    vp->setLit(Light::None);
                 }
             }
         }
@@ -515,13 +536,13 @@ private:
         _lit.clear();
         for (auto obj : outlined) {
             if (auto vp = calloutView(obj)) {
-                vp->showFaces(true);
+                vp->showFaces(hoverOutlined.count(obj) ? Light::Hovered : Light::Selected);
                 _outlined.emplace_back(obj);
             }
         }
         for (auto obj : lit) {
             if (auto vp = calloutView(obj)) {
-                vp->setLit(true);
+                vp->setLit(hoverLit.count(obj) ? Light::Hovered : Light::Selected);
                 _lit.emplace_back(obj);
             }
         }
@@ -611,13 +632,14 @@ void ViewProviderCallout::attach(App::DocumentObject* obj)
     DoubleClick::start();
 }
 
-void ViewProviderCallout::showFaces(bool show)
+void ViewProviderCallout::showFaces(Light how)
 {
     auto callout = freecad_cast<PMI::Callout*>(getObject());
     if (!callout || !_cross) {
         return;
     }
-    if (!show) {
+    if (how == Light::None) {
+        _outlined = how;
         _cross->whichChild = SO_SWITCH_NONE;
         _outline.setOutline(TopoDS_Shape(), 1.0);
         _derived.set(TopoDS_Shape());
@@ -648,16 +670,54 @@ void ViewProviderCallout::showFaces(bool show)
     }
     _derived.set(taken);
     double deflection = box.IsVoid() ? 0.1 : std::max(1e-3, 0.002 * std::sqrt(box.SquareExtent()));
-    Base::Color c = selectionColor();
-    _outline.setColor(c.r, c.g, c.b);
+    _outlined = how;
+    colourOutline();
     _outline.setOutline(comp, deflection);
     _cross->whichChild = SO_SWITCH_ALL;
 }
 
-void ViewProviderCallout::setLit(bool lit)
+Base::Color ViewProviderCallout::ownColor() const
 {
-    if (_lit != lit) {
-        _lit = lit;
+    auto callout = freecad_cast<PMI::Callout*>(getObject());
+    switch (callout ? callout->getState() : PMI::Annotation::Ok) {
+        case PMI::Annotation::Remapped:
+            return Base::Color(0.85f, 0.55f, 0.0f);
+        case PMI::Annotation::Broken:
+        case PMI::Annotation::Invalid:
+            return Base::Color(0.85f, 0.1f, 0.1f);
+        default:
+            return Color.getValue();
+    }
+}
+
+void ViewProviderCallout::colourOutline()
+{
+    // The outline is part of what the view lights when the annotation is
+    // selected or under the pointer, and it is shown only then: in the
+    // annotation's own colour it comes out as the annotation does -- the
+    // highlight's colour, another where that is close to its own. Given the
+    // highlight's colour itself it was "too close" to that very colour, and
+    // the view drew it in a third (register 1112). In its edit the view
+    // lights nothing of it, so there it is given the colour
+    Base::Color c = ownColor();
+    if (isEditing() && _outlined != Light::None) {
+        c = lightColor(_outlined, &c);
+    }
+    _outline.setColor(c.r, c.g, c.b);
+}
+
+void ViewProviderCallout::setLit(Light how)
+{
+    if (_lit != how) {
+        _lit = how;
+        refresh();
+    }
+}
+
+void ViewProviderCallout::setHovered(bool on)
+{
+    if (_hovered != on) {
+        _hovered = on;
         refresh();
     }
 }
@@ -709,24 +769,16 @@ void ViewProviderCallout::refresh()
     if (!callout) {
         return;
     }
-    switch (callout->getState()) {
-        case PMI::Annotation::Remapped:
-            _drawing.setColor(0.85f, 0.55f, 0.0f);
-            break;
-        case PMI::Annotation::Broken:
-        case PMI::Annotation::Invalid:
-            _drawing.setColor(0.85f, 0.1f, 0.1f);
-            break;
-        default: {
-            const Base::Color& c = Color.getValue();
-            _drawing.setColor(c.r, c.g, c.b);
-            break;
-        }
+    Base::Color own = ownColor();
+    colourOutline();
+    // Lit by itself: under the pointer in its edit, where the view lights
+    // nothing, and by a face it applies to. In the colours the view lights
+    // with, each made distinct from its own where the two are close
+    const Light how = _hovered ? Light::Hovered : _lit;
+    if (how != Light::None) {
+        own = lightColor(how, &own);
     }
-    if (_lit) {
-        Base::Color c = selectionColor();
-        _drawing.setColor(c.r, c.g, c.b);
-    }
+    _drawing.setColor(own.r, own.g, own.b);
     _drawing.setLineWidth(float(LineWidth.getValue()));
     // A copy: getShape() gives a TopoShape by value, and a reference into
     // it dangles past this statement (MSVC drew nothing through it)
@@ -1104,6 +1156,7 @@ void ViewProviderCallout::unsetEditViewer(Gui::ViewerContext* viewer)
     // The edit over, or taken by another view, in the middle of a drag: the
     // drag is over too
     _drag = Drag();
+    setHovered(false);
     if (viewer && viewer->isEditing()) {
         viewer->setEditing(false);
     }
@@ -1129,6 +1182,8 @@ bool ViewProviderCallout::mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext
                     viewer->setEditingCursor(QCursor(Qt::SizeAllCursor));
                 }
             }
+            // and it is lit there, in the colour of what the pointer is over
+            setHovered(on);
         }
         return false;
     }

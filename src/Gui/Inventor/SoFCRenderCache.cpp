@@ -67,6 +67,7 @@
 #include "../ViewParams.h"
 #include "../SoFCUnifiedSelection.h"
 #include "SoFCRenderCache.h"
+#include "DistinctColor.h"
 #include "Renderer/Renderer.h"
 
 std::uint64_t Render::cacheSerialOf(const Render::FinishPalette *palette)

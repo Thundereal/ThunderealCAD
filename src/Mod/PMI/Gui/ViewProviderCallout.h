@@ -147,14 +147,22 @@ public:
     /// With the PMI views it is in, each to be made active from here
     void setupContextMenu(QMenu* menu, QObject* receiver, const char* member) override;
 
+    /// How it is lit: not, as what the pointer is over -- the
+    /// pre-selection's colour -- or as what is selected -- the selection's
+    enum class Light
+    {
+        None,
+        Hovered,
+        Selected
+    };
     /// Cross-highlighting (sec 6.5): its faces outlined, while it is
-    /// selected or preselected
-    void showFaces(bool show);
-    /// Lit: it applies to a face that is picked
-    void setLit(bool lit);
+    /// selected or preselected, in the colour of which
+    void showFaces(Light how);
+    /// Lit: it applies to a face that is picked, or the pointer is over
+    void setLit(Light how);
     bool isLit() const
     {
-        return _lit;
+        return _lit != Light::None;
     }
 
 private:
@@ -172,7 +180,15 @@ private:
     ShapeLines _derived;
     SoGroup* _body = nullptr;
     SoSwitch* _cross = nullptr;
-    bool _lit = false;
+    Light _lit = Light::None;
+    Light _outlined = Light::None;
+    /// Its colour: the one set, or the one of a state to look at
+    Base::Color ownColor() const;
+    void colourOutline();
+    /// The pointer is over its strokes while it is edited: the view lights
+    /// nothing of an edited object, so it lights itself
+    bool _hovered = false;
+    void setHovered(bool on);
 
     /// Whether the pointer at \a cursorPos is on its strokes with its panel
     /// up: where a press takes it for a drag

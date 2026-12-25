@@ -1295,6 +1295,7 @@ SET(Inventor_SRCS
     Inventor/COWData.h
     Inventor/SoFCVertexCache.h
     Inventor/SoFCRenderCache.h
+    Inventor/DistinctColor.h
     Inventor/SoFCRenderCacheManager.h
     Inventor/ScenePublishDelta.h
     Inventor/SoFCRenderer.h

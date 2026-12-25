@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include <utility>
 
 #include <BRepAdaptor_Curve.hxx>
 #include <BRep_Builder.hxx>
@@ -84,11 +85,14 @@
 #include <Mod/PMI/App/Note.h>
 #include <Mod/PMI/App/TolerancedFeature.h>
 
+#include <QApplication>
+#include <QMouseEvent>
 #include <QTimer>
 
 #include <Gui/Control.h>
+#include <Gui/View3DInventorViewer.h>
 
-#include "TaskGeometricTolerance.h"
+#include "TaskCallout.h"
 #include "ViewProviderCallout.h"
 #include "ViewProviderView.h"
 
@@ -321,6 +325,82 @@ ViewProviderCallout* calloutView(App::DocumentObject* obj)
     return dynamic_cast<ViewProviderCallout*>(Gui::Application::Instance->getViewProvider(obj));
 }
 
+/** A double click in a 3D view on an annotation opens its panel, as one on
+ * its entry in the tree does (register 974). The view itself has no double
+ * click of its own: the annotation is the one lit under the pointer, or,
+ * with the lighting switched off, the one the first of the two clicks
+ * picked. The click is not taken from the view; the panel opens after it.
+ */
+class DoubleClick: public QObject
+{
+public:
+    static void start()
+    {
+        // Lives as long as the application: never deleted
+        static DoubleClick* instance = new DoubleClick;
+        (void)instance;
+    }
+
+private:
+    DoubleClick()
+    {
+        qApp->installEventFilter(this);
+    }
+
+    static App::DocumentObject* leafOf(App::DocumentObject* top, const char* sub)
+    {
+        if (!top || !top->isAttachedToDocument()) {
+            return nullptr;
+        }
+        return sub && *sub ? top->getSubObject(sub) : top;
+    }
+
+    static PMI::Callout* pointedAt()
+    {
+        const auto& pre = Gui::Selection().getPreselection();
+        if (pre.pDocName && pre.pObjectName && *pre.pObjectName) {
+            auto doc = App::GetApplication().getDocument(pre.pDocName);
+            return freecad_cast<PMI::Callout*>(
+                leafOf(doc ? doc->getObject(pre.pObjectName) : nullptr, pre.pSubName));
+        }
+        auto picked = Gui::Selection().getCompleteSelection(Gui::ResolveMode::NoResolve);
+        if (picked.size() == 1) {
+            return freecad_cast<PMI::Callout*>(leafOf(picked[0].pObject, picked[0].SubName));
+        }
+        return nullptr;
+    }
+
+    bool eventFilter(QObject* watched, QEvent* ev) override
+    {
+        if (_pending || ev->type() != QEvent::MouseButtonDblClick
+            || static_cast<QMouseEvent*>(ev)->button() != Qt::LeftButton) {
+            return false;
+        }
+        bool inView = false;
+        for (auto w = qobject_cast<QWidget*>(watched); w && !inView; w = w->parentWidget()) {
+            inView = qobject_cast<Gui::View3DInventorViewer*>(w) != nullptr;
+        }
+        auto callout = inView ? pointedAt() : nullptr;
+        if (!callout) {
+            return false;
+        }
+        // The event reaches the view's widget and then its parents: once
+        _pending = true;
+        App::DocumentObjectT target(callout);
+        QTimer::singleShot(0, this, [this, target]() {
+            _pending = false;
+            auto vp = freecad_cast<ViewProviderCallout*>(
+                Gui::Application::Instance->getViewProvider(target.getObject()));
+            if (vp) {
+                vp->doubleClicked();
+            }
+        });
+        return false;
+    }
+
+    bool _pending = false;
+};
+
 /** Cross-highlighting (docs/GDandT.md sec 6.5), one observer for every
  * callout: a callout selected or preselected outlines its faces; a face
  * selected or preselected lights the callouts that apply to it. Worked out
@@ -520,6 +600,7 @@ void ViewProviderCallout::attach(App::DocumentObject* obj)
     refresh();
     refilter();
     CrossHighlight::start();
+    DoubleClick::start();
 }
 
 void ViewProviderCallout::showFaces(bool show)
@@ -708,48 +789,103 @@ void ViewProviderCallout::onChanged(const App::Property* prop)
     ViewProviderDocumentObject::onChanged(prop);
 }
 
+const char* ViewProviderCallout::iconName(const App::DocumentObject* obj)
+{
+    if (obj && obj->isDerivedFrom<PMI::GeometricTolerance>()) {
+        return "PMI_GeometricTolerance";
+    }
+    if (obj && obj->isDerivedFrom<PMI::Datum>()) {
+        return "PMI_Datum";
+    }
+    if (obj && obj->isDerivedFrom<PMI::DatumTarget>()) {
+        return "PMI_DatumTarget";
+    }
+    if (obj && obj->isDerivedFrom<PMI::Dimension>()) {
+        return "PMI_Dimension";
+    }
+    return "PMI_Note";
+}
+
 QIcon ViewProviderCallout::getIcon() const
 {
-    const char* name = "PMI_Note";
-    auto obj = getObject();
-    if (obj && obj->isDerivedFrom<PMI::GeometricTolerance>()) {
-        name = "PMI_GeometricTolerance";
-    }
-    else if (obj && obj->isDerivedFrom<PMI::Datum>()) {
-        name = "PMI_Datum";
-    }
-    else if (obj && obj->isDerivedFrom<PMI::DatumTarget>()) {
-        name = "PMI_DatumTarget";
-    }
-    else if (obj && obj->isDerivedFrom<PMI::Dimension>()) {
-        name = "PMI_Dimension";
-    }
-    return mergeOverlayIcons(Gui::BitmapFactory().pixmap(name));
+    return mergeOverlayIcons(Gui::BitmapFactory().pixmap(iconName(getObject())));
+}
+
+namespace
+{
+bool madeNext = false;
 }
 
 bool ViewProviderCallout::setEdit(int ModNum)
 {
-    auto gt = freecad_cast<PMI::GeometricTolerance*>(getObject());
-    if (ModNum != ViewProvider::Default || !gt) {
+    auto callout = freecad_cast<PMI::Callout*>(getObject());
+    if (ModNum != ViewProvider::Default || !callout) {
         return ViewProviderDocumentObject::setEdit(ModNum);
     }
     if (auto dlg = Gui::Control().activeDialog()) {
-        // Its own panel, still up: shown. Another tolerance's is not this
+        // Its own panel, still up: shown. Another annotation's is not this
         // one's -- the edit is refused, as with any other dialog open
-        auto mine = qobject_cast<TaskDlgGeometricTolerance*>(dlg);
-        if (mine && mine->object() == gt) {
+        auto mine = qobject_cast<TaskDlgCallout*>(dlg);
+        if (mine && mine->object() == callout) {
             Gui::Control().showDialog(dlg);
             return true;
         }
         return false;
     }
-    Gui::Control().showDialog(new TaskDlgGeometricTolerance(gt));
+    Gui::Control().showDialog(new TaskDlgCallout(callout, std::exchange(madeNext, false)));
+    return true;
+}
+
+void ViewProviderCallout::editAsMade(bool made)
+{
+    madeNext = made;
+}
+
+bool ViewProviderCallout::doubleClicked()
+{
+    auto callout = freecad_cast<PMI::Callout*>(getObject());
+    if (!callout || !callout->isAttachedToDocument()) {
+        return false;
+    }
+    if (auto dlg = Gui::Control().activeDialog()) {
+        auto mine = qobject_cast<TaskDlgCallout*>(dlg);
+        if (!mine) {
+            // A panel of something else is up: it stays, with what is in it
+            return false;
+        }
+        if (mine->object() != callout) {
+            // From one annotation to the next: the one in the panel is taken
+            // as with OK, and this one opens once its panel is gone
+            Gui::Control().accept(dlg->owner());
+            App::DocumentObjectT next(callout);
+            QTimer::singleShot(0, qApp, [next]() {
+                auto vp = freecad_cast<ViewProviderCallout*>(
+                    Gui::Application::Instance->getViewProvider(next.getObject()));
+                if (vp && !Gui::Control().activeDialog()) {
+                    vp->doubleClicked();
+                }
+            });
+            return true;
+        }
+    }
+    const char* doc = callout->getDocument()->getName();
+    Gui::Command::doCommand(Gui::Command::Gui,
+                            "Gui.getDocument('%s').setEdit(App.getDocument('%s').getObject('%s'))",
+                            doc,
+                            doc,
+                            callout->getNameInDocument());
     return true;
 }
 
 void ViewProviderCallout::unsetEdit(int ModNum)
 {
     if (ModNum == ViewProvider::Default) {
+        // Ended from elsewhere than its panel's buttons (End edit): what the
+        // panel changed is kept, one undo step
+        auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+        if (mine && mine->object() == getObject()) {
+            mine->keep();
+        }
         QTimer::singleShot(0, &Gui::Control(), qOverload<>(&Gui::ControlSingleton::closeDialog));
         return;
     }

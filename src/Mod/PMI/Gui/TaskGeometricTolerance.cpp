@@ -413,37 +413,4 @@ void TaskGeometricTolerance::report()
                          .arg(frame, lines.isEmpty() ? tr("No problems.") : lines.join(QStringLiteral("<br/>"))));
 }
 
-// ---- the dialog ----
-
-TaskDlgGeometricTolerance::TaskDlgGeometricTolerance(GT* gt)
-    : _obj(gt)
-{
-    _widget = new TaskGeometricTolerance(gt);
-    auto box = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("PMI_GeometricTolerance"),
-                                          tr("Feature control frame"), true, nullptr);
-    box->groupLayout()->addWidget(_widget);
-    Content.push_back(box);
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Edit geometric tolerance"));
-}
-
-bool TaskDlgGeometricTolerance::accept()
-{
-    if (auto obj = _obj.getObject()) {
-        obj->getDocument()->recompute();
-    }
-    Gui::Command::commitCommand();
-    Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
-    return true;
-}
-
-bool TaskDlgGeometricTolerance::reject()
-{
-    Gui::Command::abortCommand();
-    Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
-    if (auto obj = _obj.getObject()) {
-        obj->getDocument()->recompute();
-    }
-    return true;
-}
-
 #include "moc_TaskGeometricTolerance.cpp"

@@ -154,24 +154,35 @@ def run():
         check("and the outline goes with the selection", n < 5, n)
 
         # A face lights itself and no callout: the top one has the flatness, the
-        # bottom one datum A, which the position cites. The callouts are blue;
-        # what they lose is where the model's own edges cross them, as a face
-        # picked brings the whole body on top, drawn without a depth test: 14 of
-        # 1538 samples on Windows, 78 of 2350 on macOS (mostly datum B's line
-        # under the box's left edge). A callout lit takes its share of the blue,
-        # a sixth or more
-        _, blue0 = colours(view, "plain.png")
+        # bottom one datum A, which the position cites. Counted is the callouts'
+        # blue beside and above the part, where their frames are: a face picked
+        # brings the whole body on top, and its fill and edges are drawn over
+        # what lies across it. A callout lit takes its share, a third or more
+        def beside(name):
+            img = capture(view, name)
+            n = 0
+            for y in range(0, img.height(), 2):
+                for x in range(0, img.width(), 2):
+                    if x < 0.61 * img.width() and y > 0.37 * img.height():
+                        continue
+                    c = QtGui.QColor(img.pixel(x, y))
+                    if c.blue() > 110 and c.blue() - c.red() > 60 and c.blue() - c.green() > 30:
+                        n += 1
+            return n
+
+        blue0 = beside("plain.png")
+        check("precondition: frames beside the part", blue0 > 300, blue0)
         for name, point in (("top", V(5, 5, 10)), ("bottom", V(5, 5, 0)), ("front", V(5, 0, 5))):
             Gui.Selection.addSelection(doc.Name, body.Name, pick(point))
             pump(20)
-            _, blue = colours(view, name + "-picked.png")
+            blue = beside(name + "-picked.png")
             check("the %s face picked lights no callout" % name, blue >= blue0 * 0.95,
                   "blue %d of %d" % (blue, blue0))
             Gui.Selection.clearSelection()
             pump(10)
             Gui.Selection.setPreselection(body, pick(point))
             pump(20)
-            _, blue = colours(view, name + "-preselected.png")
+            blue = beside(name + "-preselected.png")
             check("the %s face preselected lights no callout" % name, blue >= blue0 * 0.95,
                   "blue %d of %d" % (blue, blue0))
             Gui.Selection.clearPreselection()

@@ -2743,6 +2743,29 @@ boxes stay, what is in them is made anew, as each kind has its own rows.
   shown deleted, the panel closes and keeps the rest. An annotation of another
   document is still another edit.
 
+### 10.38 What an annotation is on, as a list (register 1143, 2026-12-25)
+
+A dimension made on one hole could not be put on three: its panel took the place
+of what it was on and never added to it. TechDraw's dimension has a list for
+that, and so has the panel now.
+
+- **What elements can be** is the module's to say, no longer the command's:
+  `Api::dimensionsOn()` gives every kind of dimension they have, first the one
+  the command makes. `Dimension::putOn()` puts one on them, both sides at once:
+  as what it is where they have that, so that a diameter with a second hole
+  added is "2X", not the distance a new one would be. Where it can not be,
+  nothing changes.
+- **Picking.** A click takes the place of all of it, of the line selected, or of
+  the side whose button waits; with Ctrl it is added or taken out; with the plus
+  pressed each click is added. The last one stays. A first click that alone
+  makes nothing stays selected, so the second, with Ctrl, makes the pair.
+- **The kinds** are a box of their own, there only where the elements have more
+  than one.
+- **A length made an angle** loses its deviations and its fit, since 0.1 mm is no
+  0.1 deg. It says so, and they are back when it is a length again while the
+  panel is up. One side of an angle put where the two are parallel makes it the
+  distance they have; an angle of nothing says nothing.
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

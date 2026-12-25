@@ -25,7 +25,9 @@
 #ifndef PMIGUI_TASKCALLOUT_H
 #define PMIGUI_TASKCALLOUT_H
 
+#include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -40,6 +42,7 @@
 #include "PanelWidth.h"
 
 class QCheckBox;
+class QComboBox;
 class QDoubleSpinBox;
 class QFormLayout;
 class QLabel;
@@ -48,6 +51,7 @@ class QListWidget;
 class QPlainTextEdit;
 class QPushButton;
 class QSpinBox;
+class QToolButton;
 
 namespace Gui
 {
@@ -140,17 +144,45 @@ private:
     /// A side's row
     struct Side
     {
+        QWidget* row = nullptr;
+        QLabel* name = nullptr;
         QLabel* label = nullptr;
         QPushButton* pick = nullptr;
         QListWidget* others = nullptr;
         std::vector<Other> same;
     };
     void addSides(QFormLayout* form);
+    void addElements(QFormLayout* form);
+    void addKind(QFormLayout* form);
     /// Each side's label: what it is on now
     void showSides();
     void arm(std::size_t side, bool on);
-    /// What is selected, taken as what the side being picked is on
-    void picked();
+    /** What is selected, taken as what the annotation is on (register 1143).
+     * A click takes the place of what it was on: of all of it, of the line
+     * selected in the list, or of the side whose button waits. With Ctrl it
+     * is added, or taken out if it was there; so is, without Ctrl, what is
+     * clicked while Add waits. \a removed: something left the selection
+     */
+    void picked(bool removed);
+    /// The elements it is on, both sides of a distance, in order
+    std::vector<std::string> present() const;
+    /// Put on \a elements of \a part: a dimension as what it is, or what
+    /// these make, or as \a type; another annotation as it is
+    bool putOn(App::DocumentObject* part, const std::vector<std::string>& elements, long type,
+               std::string& why);
+    bool putSide(std::size_t side, App::DocumentObject* part,
+                 const std::vector<std::string>& elements, std::string& why);
+    /// After it was put on something else: the ticked ones along, the
+    /// stacks, the fields
+    void moved(std::size_t side);
+    /// Of a length its deviations go when it becomes an angle, and come back
+    /// with a length again while the panel is up
+    void keepDeviations(bool wasAngular);
+    /// The list of the elements, where there are several, and the kinds of
+    /// dimension they have, where there is a choice
+    void showElements();
+    void removeElement();
+    void refuse(const QString& why);
     /// An annotation of a side's list ticked or unticked
     void moveOther(std::size_t side, int row);
     /// The stacks of this annotation and the listed ones as their places are
@@ -171,6 +203,17 @@ private:
     std::vector<std::pair<App::DocumentObjectT, App::DocumentObjectT>> _stack;
     int _armed = -1;
     bool _picking = false;
+    QToolButton* _add = nullptr;
+    QToolButton* _remove = nullptr;
+    QListWidget* _elements = nullptr;
+    QComboBox* _kind = nullptr;
+    /// While a button waits: what the selection is taken with, and where in
+    /// it; how many were selected
+    std::vector<std::string> _base;
+    int _at = -1;
+    std::size_t _had = 0;
+    /// A length's deviations and fit, kept while it is an angle
+    std::unique_ptr<std::tuple<double, double, std::string>> _deviations;
     QLabel* _pickNote = nullptr;
     Gui::WidgetBlinker* _blinker = nullptr;
 

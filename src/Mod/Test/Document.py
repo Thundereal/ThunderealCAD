@@ -16897,14 +16897,10 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
             doc.saveAs(other)
             written = self.written(other)
             self.assertEqual(len(written), 4, written)
-            if not written <= self.said(other):
-                # The links say their files from the new folder (register
-                # 1069); the history that goes into that same file says them
-                # from the old one until the stored values are said again
-                FreeCAD.Console.PrintMessage(
-                    "INFO the history saved with a document saved elsewhere says its"
-                    " links from the old folder: waits for register 1069 step two\n")
-            # The save after it says what the document says
+            # The history that goes into that same file says them as the
+            # document does (register 1069 step two)
+            self.assertLessEqual(written, self.said(other))
+            # ... and so does the save after it
             doc.save()
             self.assertEqual(self.written(other), written)
             self.assertLessEqual(written, self.said(other))
@@ -17589,6 +17585,504 @@ class RecoveredLinksCases(unittest.TestCase):
             self.assertEqual(self.names(opened), was)
         finally:
             FreeCAD.closeDocument(opened.Name)
+
+
+class SaveAsHistoryCases(unittest.TestCase):
+    # The history of a document saved elsewhere says its links from the folder
+    # the document is in then (register 1069 step two): a stored value means
+    # the file it names, not the text of the way, and keeps the hash it has.
+    # The copy that goes into the new file says them first, the open document's
+    # store once the save is in; the file the document was is not touched.
+
+    setUp = SaveAsKeepsLinksCases.setUp
+    tearDown = SaveAsKeepsLinksCases.tearDown
+    closeAll = SaveAsKeepsLinksCases.closeAll
+    allow = SaveAsKeepsLinksCases.allow
+    part = SaveAsKeepsLinksCases.part
+    LINKS = SaveAsKeepsLinksCases.LINKS
+    linked = SaveAsKeepsLinksCases.linked
+    names = SaveAsKeepsLinksCases.names
+    whole = SaveAsKeepsLinksCases.whole
+    written = SaveAsKeepsLinksCases.written
+    both = SaveAsKeepsLinksCases.both
+    elsewhere = SaveAsKeepsLinksCases.elsewhere
+    stored = LinkBeforeFirstSaveCases.stored
+    links = LinkBeforeFirstSaveCases.links
+    said = LinkBeforeFirstSaveCases.said
+    bytesOf = RecoveredLinksCases.bytesOf
+    stepOf = RecoveredLinksCases.stepOf
+    ended = RecoveredLinksCases.ended
+    recovered = RecoveredLinksCases.recovered
+
+    def fileOf(self, link):
+        obj = link.LinkedObject
+        return os.path.realpath(obj.Document.FileName) if obj is not None else None
+
+    def at(self, name):
+        return os.path.realpath(os.path.join(self.dir, *name.split("/")))
+
+    def testTheHistorySavedElsewhereSaysItsLinksFromThere(self):
+        self.both(self.saysFromThere)
+
+    def saysFromThere(self, folder):
+        doc, path = self.linked(folder)
+        before = self.written(path)
+        self.assertEqual(len(before), 3, before)
+        self.assertLessEqual(before, self.said(path))
+        was = self.bytesOf(path)
+        other = self.elsewhere(folder)
+        doc.saveAs(other)
+        now = self.written(other)
+        self.assertEqual(len(now), 3, now)
+        self.assertFalse(now & before)
+        # The history in the new file: every way from the new folder, none
+        # from the old one
+        self.assertLessEqual(now, self.said(other))
+        self.assertFalse(self.said(other) & before)
+        # The file the document was, byte for byte
+        self.assertEqual(self.bytesOf(path), was)
+        # The save after it says the same
+        doc.Reads.Float = 2.0
+        doc.recompute()
+        doc.save()
+        self.assertLessEqual(now, self.said(other))
+        self.assertFalse(self.said(other) & before)
+        self.assertEqual(self.bytesOf(path), was)
+
+    def testAStepFromBeforeTheSaveElsewhereFindsItsFiles(self):
+        self.both(self.stepFromBefore)
+
+    def stepFromBefore(self, folder):
+        doc, path = self.linked(folder)
+        was = self.names(doc)
+        doc.openTransaction("turned")
+        doc.In.LinkedObject = doc.Beside.LinkedObject
+        doc.Kinds.XLink = doc.Under.LinkedObject
+        doc.recompute()
+        doc.commitTransaction()
+        turned = self.names(doc)
+        self.assertNotEqual(turned, was)
+        doc.save()
+        doc.saveAs(self.elsewhere(folder))
+        other = doc.FileName
+        seq = {t["name"]: t["seq"] for t in doc.getTransactionLog()}
+
+        def looks(doc, name):
+            # A step from before the save, and back at the head
+            doc.createTransactionBranch(name, seq=seq["links"])
+            self.assertEqual(self.names(doc), was)
+            doc.switchTransactionBranch("main")
+            self.assertEqual(self.names(doc), turned)
+
+        looks(doc, "then")
+        doc.save()
+        self.closeAll()
+        doc = FreeCAD.openDocument(other)
+        self.assertEqual(self.names(doc), turned)
+        looks(doc, "again")
+        doc.save()
+        self.closeAll()
+        self.assertEqual(self.names(FreeCAD.openDocument(other)), turned)
+
+    def twoOfOneText(self):
+        """A document in w/a whose link L named w/c/Beside, then c/Beside, then
+        w/c/Beside again, saved to w/e/f: from there the way to the first is
+        the text the way to the second had, and a third file, w/e/c/Beside,
+        lies at the way the first had. The three files are one file's bytes."""
+        for made in (("w", "a"), ("w", "c"), ("w", "e", "f"), ("w", "e", "c")):
+            os.makedirs(os.path.join(self.dir, *made))
+        first = self.part(13, "w", "c", "Beside.FCStd")
+        files = [self.at("w/c/Beside.FCStd"), self.at("c/Beside.FCStd"),
+                 self.at("w/e/c/Beside.FCStd")]
+        FreeCAD.closeDocument(first.Document.Name)
+        for copy in files[1:]:
+            shutil.copyfile(files[0], copy)
+        opened = [FreeCAD.openDocument(f) for f in files]
+        doc = FreeCAD.newDocument("SaveAsAsm")
+        doc.UndoMode = 1
+        doc.saveAs(os.path.join(self.dir, "w", "a", "Asm.FCStd"))
+        link = doc.addObject("App::Link", "L")
+        for name, to in (("one", 0), ("two", 1), ("three", 0)):
+            doc.openTransaction(name)
+            link.LinkedObject = opened[to].Obj
+            doc.recompute()
+            doc.commitTransaction()
+            self.assertEqual(self.fileOf(link), files[to])
+        doc.save()
+        self.assertEqual(self.written(doc.FileName), {"../c/Beside.FCStd"})
+        doc.saveAs(os.path.join(self.dir, "w", "e", "f", "Asm2.FCStd"))
+        self.assertEqual(self.written(doc.FileName), {"../../c/Beside.FCStd"})
+        return doc, files, opened
+
+    def stepsFind(self, doc, wanted):
+        """Each step named in `wanted` finds the file said for it, looked at
+        from a branch made there; the head is as it was after"""
+        head = self.fileOf(doc.L)
+        seq = {t["name"]: t["seq"] for t in doc.getTransactionLog()}
+        for name, file in wanted.items():
+            doc.createTransactionBranch("at " + name + str(len(seq)), seq=seq[name])
+            self.assertEqual(self.fileOf(doc.L), file, name)
+            doc.switchTransactionBranch("main")
+            self.assertEqual(self.fileOf(doc.L), head, name)
+
+    def testANewValueWithTheTextAnOldOneHadIsAnotherValue(self):
+        # The hit on a hash, one way: a new value has, word for word, the text
+        # a stored one had before it was said again -- the way the first file
+        # had, which from the new folder is the way to the third
+        doc, files, opened = self.twoOfOneText()
+        doc.openTransaction("third")
+        doc.L.LinkedObject = opened[2].Obj
+        doc.recompute()
+        doc.commitTransaction()
+        self.assertEqual(self.fileOf(doc.L), files[2])
+        wanted = {"one": files[0], "two": files[1], "three": files[0], "third": files[2]}
+        self.stepsFind(doc, wanted)
+        doc.save()
+        self.assertEqual(self.written(doc.FileName), {"../c/Beside.FCStd"})
+        other = doc.FileName
+        self.closeAll()
+        doc = FreeCAD.openDocument(other)
+        self.assertEqual(self.fileOf(doc.L), files[2])
+        self.stepsFind(doc, wanted)
+
+    def testAnOldValueSaidAgainWithTheTextOfANewOneIsAnotherValue(self):
+        # ... and the other way: the first file's value, said again, has the
+        # text the second's had; a new value of the first file has that text
+        # too, and its hash is the second's
+        doc, files, opened = self.twoOfOneText()
+        doc.openTransaction("second")
+        doc.L.LinkedObject = opened[1].Obj
+        doc.recompute()
+        doc.commitTransaction()
+        doc.openTransaction("first")
+        doc.L.LinkedObject = opened[0].Obj
+        doc.recompute()
+        doc.commitTransaction()
+        self.assertEqual(self.fileOf(doc.L), files[0])
+        wanted = {"one": files[0], "two": files[1], "three": files[0],
+                  "second": files[1], "first": files[0]}
+        self.stepsFind(doc, wanted)
+        doc.save()
+        other = doc.FileName
+        self.closeAll()
+        doc = FreeCAD.openDocument(other)
+        self.assertEqual(self.fileOf(doc.L), files[0])
+        self.stepsFind(doc, wanted)
+
+    def deltas(self, path):
+        """The values of the saved history kept as a delta on one that has a
+        link in it"""
+        import ctypes
+        import sqlite3
+        import ArchiveMembers
+
+        copy = os.path.join(self.dir, "history.db")
+        with open(copy, "wb") as f:
+            f.write(ArchiveMembers.readFile(path, "blobs/History.db"))
+        base = sqlite3.connect(copy)
+        lib = ArchiveMembers._library()
+        found = []
+        rows = base.execute("SELECT d.hash, b.enc, b.size, b.data FROM entity d JOIN entity b"
+                            " ON b.hash = d.base WHERE d.enc = 'delta'").fetchall()
+        base.close()
+        os.remove(copy)
+        for hash, enc, size, data in rows:
+            if enc == "zstd":
+                whole = ctypes.create_string_buffer(max(size, 1))
+                lib.ZSTD_decompress(whole, ctypes.c_size_t(size), data,
+                                    ctypes.c_size_t(len(data)))
+                data = whole.raw[:size]
+            if enc in ("zstd", "raw") and b"<XLink file=" in bytes(data):
+                found.append(hash)
+        return found
+
+    def testAValueKeptAsADeltaOnOneWithALinkFindsItsFiles(self):
+        # What is read by where things are in it holds no link, or is made
+        # whole before the links in its base are said again: a value kept as a
+        # delta on a newer one, both with links
+        doc, path = self.linked()
+        subs = ["Face%d" % n for n in range(1, 60)]
+        steps = {}
+        for name, first in (("many", "Beside"), ("other", "In"), ("more", "Under")):
+            doc.openTransaction(name)
+            doc.Kinds.XLinkSubList = [(doc.getObject(first).LinkedObject, subs),
+                                      (doc.Under.LinkedObject, subs[:7])]
+            doc.recompute()
+            doc.commitTransaction()
+            steps[name] = [os.path.realpath(v[0].Document.FileName)
+                           for v in doc.Kinds.XLinkSubList]
+        doc.save()
+        doc.Kinds.Label = "saved once more"
+        doc.save()
+        self.assertTrue(self.deltas(path), "no value is a delta on one with a link")
+        doc.saveAs(self.elsewhere(False))
+        seq = {t["name"]: t["seq"] for t in doc.getTransactionLog()}
+        for name, files in steps.items():
+            doc.createTransactionBranch("at " + name, seq=seq[name])
+            self.assertEqual([os.path.realpath(v[0].Document.FileName)
+                              for v in doc.Kinds.XLinkSubList], files, name)
+            doc.switchTransactionBranch("main")
+        other = doc.FileName
+        doc.save()
+        self.closeAll()
+        doc = FreeCAD.openDocument(other)
+        for name, files in steps.items():
+            doc.createTransactionBranch("again " + name, seq=seq[name])
+            self.assertEqual([os.path.realpath(v[0].Document.FileName)
+                              for v in doc.Kinds.XLinkSubList], files, name)
+            doc.switchTransactionBranch("main")
+
+    def forked(self):
+        """The document, and a copy of its file beside it: a fork from before
+        the save elsewhere"""
+        doc, path = self.linked()
+        doc.Reads.Label = "saved once more"
+        doc.save()
+        fork = os.path.join(self.dir, "a", "Fork.FCStd")
+        shutil.copyfile(path, fork)
+        return doc, fork
+
+    def changed(self, doc, name):
+        """A value and a link changed, each a step"""
+        doc.UndoMode = 1
+        doc.openTransaction(name + " value")
+        doc.Reads.Float = 7.0
+        doc.commitTransaction()
+        doc.openTransaction(name + " link")
+        doc.In.LinkedObject = doc.Beside.LinkedObject
+        doc.recompute()
+        doc.commitTransaction()
+        doc.save()
+
+    def mergedIn(self, doc, file, was):
+        """`file`, the other of the two, merged into `doc`: its two changes and
+        no other, no link changed by where the two are"""
+        res = doc.importTransactionFork(file)
+        self.assertEqual(res["stopped_at"], 0, res)
+        self.assertEqual(res["rows"], 2, res)
+        preview = doc.previewTransactionMerge(res["branch"])
+        self.assertEqual(preview["conflicts"], 0, preview["changes"])
+        keys = set(c["key"] for c in preview["changes"])
+        self.assertIn("Reads.Float", keys)
+        self.assertIn("In.LinkedObject", keys)
+        moved = [k for k in keys if k.split(".")[0] in ("Under", "Beside", "Kinds")
+                 or k == "Reads.ExpressionEngine"]
+        self.assertEqual(moved, [], preview["changes"])
+        merged = doc.mergeTransactionBranch(res["branch"])
+        self.assertEqual(merged["unresolved"], [])
+        want = dict(was, In=was["Beside"])
+        self.assertEqual(self.names(doc), want)
+        self.assertEqual(doc.Reads.Float, 7.0)
+        doc.save()
+        file = doc.FileName
+        self.closeAll()
+        doc = FreeCAD.openDocument(file)
+        self.assertEqual(self.names(doc), want)
+        self.allow(doc)
+        self.assertEqual(doc.Reads.Integer, 13)
+
+    def testAForkChangedAtTheOldPlaceMergesIntoTheDocumentSavedElsewhere(self):
+        doc, fork = self.forked()
+        was = self.names(doc)
+        doc.saveAs(self.elsewhere(False))
+        theirs = FreeCAD.openDocument(fork)
+        self.changed(theirs, "theirs")
+        FreeCAD.closeDocument(theirs.Name)
+        FreeCAD.setActiveDocument(doc.Name)
+        self.mergedIn(doc, fork, was)
+
+    def testTheDocumentSavedElsewhereMergesIntoAForkAtTheOldPlace(self):
+        doc, fork = self.forked()
+        was = self.names(doc)
+        doc.saveAs(self.elsewhere(False))
+        moved = doc.FileName
+        self.changed(doc, "ours")
+        self.closeAll()
+        theirs = FreeCAD.openDocument(fork)
+        self.assertEqual(self.names(theirs), was)
+        self.mergedIn(theirs, moved, was)
+
+    def testACopyWithItsHistorySaysItsLinksFromWhereItIs(self):
+        self.both(self.copySays)
+
+    def copySays(self, folder):
+        doc, path = self.linked(folder)
+        before = self.written(path)
+        was = self.bytesOf(path)
+        copy = self.elsewhere(folder, "Copy")
+        doc.saveCopy(copy, True)
+        now = self.written(copy)
+        self.assertFalse(now & before)
+        self.assertLessEqual(now, self.said(copy))
+        self.assertFalse(self.said(copy) & before)
+        self.assertEqual(self.bytesOf(path), was)
+        # The document is where it was, and so is what its history says
+        doc.Reads.Float = 2.0
+        doc.recompute()
+        doc.save()
+        self.assertEqual(self.written(path), before)
+        self.assertLessEqual(before, self.said(path))
+        self.assertFalse(self.said(path) & now)
+
+    def testASessionEndedAsASaveElsewhereStartsIsRecoveredWithItsLinks(self):
+        self.both(lambda folder: self.recovered(folder, "start"))
+
+    def testASessionEndedWithTheNewFileInIsRecoveredWithItsLinks(self):
+        # The new file is in its place, the open document's store is not said
+        # again yet: it says its links from the folder it was in, and says so
+        self.both(lambda folder: self.recovered(folder, "finish"))
+
+    def testASessionEndedAfterASaveElsewhereIsRecoveredWithItsLinks(self):
+        self.both(lambda folder: self.recovered(folder, "after"))
+
+    def testALibraryLinkSavedElsewhereKeepsItsLibrary(self):
+        # By its library first, the way beside it by the rule of the others
+        lib = os.path.join(self.dir, "lib")
+        os.makedirs(os.path.join(lib, "f"))
+        part = FreeCAD.newDocument("SaveAsBolt")
+        part.addObject("App::FeatureTest", "Bolt").Integer = 21
+        part.saveAs(os.path.join(lib, "f", "bolt.FCStd"))
+        file = os.path.realpath(part.FileName)
+        FreeCAD.setLibraryPath("SaveAsLib", lib)
+        self.addCleanup(FreeCAD.removeLibraryPath, "SaveAsLib")
+        token = "%SaveAsLib%/f/bolt.FCStd"
+        doc = FreeCAD.newDocument("SaveAsAsm")
+        doc.UndoMode = 1
+        doc.saveAs(os.path.join(self.dir, "a", "Asm.FCStd"))
+        doc.openTransaction("library")
+        holder = doc.addObject("App::FeatureTest", "Holder")
+        holder.addProperty("App::PropertyXLink", "L")
+        holder.L = (token, "Bolt")
+        doc.commitTransaction()
+        doc.openTransaction("none")
+        holder.L = None
+        doc.commitTransaction()
+        doc.openTransaction("again")
+        holder.L = (token, "Bolt")
+        doc.commitTransaction()
+        doc.save()
+
+        def finds(doc):
+            self.assertIsNotNone(doc.Holder.L)
+            self.assertEqual(os.path.realpath(doc.Holder.L.Document.FileName), file)
+            self.assertEqual(doc.Holder.L.Integer, 21)
+
+        def whole(doc, branch):
+            finds(doc)
+            self.stepOf(doc, "library", branch, lambda: finds(doc))
+            self.stepOf(doc, "none", branch + " none", lambda: self.assertIsNone(doc.Holder.L))
+            finds(doc)
+
+        other = self.elsewhere(False)
+        doc.saveAs(other)
+        whole(doc, "then")
+        doc.save()
+        import ArchiveMembers
+
+        self.assertIn(b"SaveAsLib", ArchiveMembers.readFile(other, "Document.xml"))
+        self.assertTrue(any(b"SaveAsLib" in value for value in self.stored(other)[1:]))
+        self.closeAll()
+        doc = FreeCAD.openDocument(other)
+        self.assertIn("SaveAsLib", doc.LibraryPaths)
+        whole(doc, "again")
+
+    def testAPinOfTheOwnFileSavedElsewhereIsOfTheNewFile(self):
+        # No file is named: "this document's file", whatever it is called
+        doc = FreeCAD.newDocument("SaveAsAsm")
+        doc.UndoMode = 1
+        doc.openTransaction("create")
+        obj = doc.addObject("App::FeatureTest", "Obj")
+        obj.Integer = 1
+        link = doc.addObject("App::Link", "L")
+        link.LinkedObject = obj
+        doc.commitTransaction()
+        doc.saveAs(os.path.join(self.dir, "a", "Asm.FCStd"))
+        first = int(doc.Version.split()[0])
+        doc.openTransaction("two")
+        obj.Integer = 2
+        doc.commitTransaction()
+        doc.save()
+        doc.openTransaction("pin")
+        self.assertEqual(link.pinLink("LinkedObject", first), first)
+        doc.commitTransaction()
+        self.assertEqual(link.LinkedObject.Integer, 1)
+        doc.save()
+        was = self.bytesOf(doc.FileName)
+        old = doc.FileName
+        other = self.elsewhere(False)
+        doc.saveAs(other)
+        self.assertEqual(self.bytesOf(old), was)
+        self.assertEqual(doc.L.LinkedObject.Integer, 1)
+        self.assertEqual(doc.Obj.Integer, 2)
+        import ArchiveMembers
+
+        self.assertIn(b'<XLink file="" stamp=', ArchiveMembers.readFile(other, "Document.xml"))
+        self.closeAll()
+        doc = FreeCAD.openDocument(other)
+        self.assertEqual(doc.L.getLinkPin("LinkedObject")[0], first)
+        self.assertEqual(doc.L.LinkedObject.Integer, 1)
+        self.assertEqual(os.path.realpath(doc.L.LinkedObject.Document.FileName.split("@")[0]),
+                         os.path.realpath(other))
+        self.assertEqual(doc.Obj.Integer, 2)
+        # The step before the pin: a link to the object as it is
+        self.stepOf(doc, "two", "then",
+                    lambda: self.assertIsNone(doc.L.getLinkPin("LinkedObject")))
+        self.assertEqual(doc.L.LinkedObject.Integer, 1)
+
+    def testALiveBranchOfTheOwnFileSavedElsewhereIsOfTheNewFile(self):
+        # A link to an object of a branch of the document's own file
+        doc = FreeCAD.newDocument("SaveAsAsm")
+        doc.UndoMode = 1
+        doc.openTransaction("create")
+        doc.addObject("App::FeatureTest", "Obj").Integer = 1
+        doc.commitTransaction()
+        path = os.path.join(self.dir, "a", "Asm.FCStd")
+        doc.saveAs(path)
+        first = int(doc.Version.split()[0])
+        editable = FreeCAD.openFileVersion(path, first, False)
+        editable.openTransaction("edit")
+        editable.Obj.Integer = 7
+        editable.commitTransaction()
+        doc.openTransaction("live")
+        live = doc.addObject("App::Link", "Live")
+        live.LinkedObject = editable.Obj
+        doc.commitTransaction()
+        self.assertIsNone(live.getLinkPin("LinkedObject"))
+        self.assertEqual(live.LinkedObject.Integer, 7)
+        doc.save()
+        import ArchiveMembers
+
+        self.assertIn(b'<XLink file="" stamp=', ArchiveMembers.readFile(path, "Document.xml"))
+        other = self.elsewhere(False)
+        doc.saveAs(other)
+        self.assertEqual(doc.Live.LinkedObject.Integer, 7)
+        self.assertIn(b'<XLink file="" stamp=', ArchiveMembers.readFile(other, "Document.xml"))
+        self.closeAll()
+        doc = FreeCAD.openDocument(other)
+        self.assertIsNotNone(doc.Live.LinkedObject)
+        self.assertEqual(doc.Live.LinkedObject.Integer, 7)
+        self.assertEqual(os.path.realpath(doc.Live.LinkedObject.Document.FileName.split("@")[0]),
+                         os.path.realpath(other))
+
+    def testASaveElsewhereThatFailsLeavesTheHistory(self):
+        doc, path = self.linked()
+        before = self.written(path)
+        blocked = os.path.join(self.dir, "e", "plain")
+        with open(blocked, "w") as f:
+            f.write("a file where a folder is asked for")
+        with self.assertRaises(Exception):
+            doc.saveAs(os.path.join(blocked, "Asm2.FCStd"))
+        self.assertEqual(os.path.realpath(doc.FileName), os.path.realpath(path))
+        seq = {t["name"]: t["seq"] for t in doc.getTransactionLog()}
+        was = self.names(doc)
+        doc.createTransactionBranch("then", seq=seq["links"])
+        self.assertEqual(self.names(doc), was)
+        doc.switchTransactionBranch("main")
+        doc.Reads.Float = 2.0
+        doc.recompute()
+        doc.save()
+        self.assertEqual(self.written(path), before)
+        self.assertEqual(self.said(path) - before, set())
 
 
 class LostFileKeptCases(unittest.TestCase):

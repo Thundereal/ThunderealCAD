@@ -86,7 +86,7 @@ def make():
     top, front, cut = pmi_view("Plan", "Top"), pmi_view("Elevation", "Front"), \
         pmi_view("Cut", "Top")
     cut.Clip = True
-    cut.ClipPlane = FreeCAD.Placement(V(20, 10, 5), FreeCAD.Rotation())
+    cut.ClipPlane = FreeCAD.Placement(V(120, 60, 10), FreeCAD.Rotation())
     for name in ("Flatness", "Position", "HoleSize"):
         doc.getObject(name).Views = [top]
     for name in ("Position", "HoleSize"):
@@ -189,7 +189,7 @@ def sync_command():
     top.Camera = FreeCAD.Placement(
         top.Camera.Base, top.Camera.Rotation.multiply(FreeCAD.Rotation(V(0, 0, 1), 90)))
     front.Standard = "Right"
-    cut.ClipPlane = FreeCAD.Placement(V(20, 10, 3), FreeCAD.Rotation())
+    cut.ClipPlane = FreeCAD.Placement(V(120, 60, 8), FreeCAD.Rotation())
     STATE["doc"].recompute()
     FreeCADGui.updateGui()
     # Said, before anything is synced: marked, its tree icon the page's

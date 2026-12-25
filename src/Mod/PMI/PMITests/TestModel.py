@@ -3205,6 +3205,114 @@ class TestDatumLetter(Base):
         self.assertEqual(self.undefined(), sorted([frame.Name, self.square.Name]))
 
 
+class TestDimensionOn(Base):
+    """What a dimension on some elements can be, and one put on others, more or
+    fewer of them, as the panel does it"""
+
+    def setUp(self):
+        super().setUp()
+        for x in (8, 32):
+            more = self.doc.addObject("PartDesign::SubtractiveCylinder", "Hole")
+            self.body.addObject(more)
+            more.Radius, more.Height = 3, 10
+            more.Placement = App.Placement(V(x, 10, 0), App.Rotation())
+        self.recompute()
+        self.solid = self.body.SolidBodies[0]
+        self.holes = [self.face(V(x + 3, 10, 5)) for x in (20, 8, 32)]
+
+    def face(self, point):
+        return face_at(self.solid.Shape, point)
+
+    def edge(self, points):
+        return edge_at(self.solid.Shape, *points)
+
+    def kinds(self, *subs):
+        names, why = PMI.dimensionsOn(self.solid, list(subs))
+        self.assertEqual(bool(names), not why, (names, why))
+        return names
+
+    def dimension(self, *subs, **props):
+        dim = self.add("Dimension", "Dim", **props)
+        self.assertEqual(PMI.putOn(dim, self.solid, list(subs)), (True, ""))
+        self.recompute()
+        return dim
+
+    def test_what_fits_the_first_is_what_the_command_makes(self):
+        front, top, left, right = (self.face(p) for p in (FRONT, V(5, 2, 10), LEFT, RIGHT))
+        for subs, wanted in (
+            (self.holes[:1], ["Diameter", "Radius"]),
+            (self.holes, ["Diameter", "Radius"]),
+            (self.holes[:2], ["Distance", "Diameter", "Radius"]),
+            ([left, right], ["Width", "Distance"]),
+            ([front, top], ["Angle"]),
+            ([left, self.holes[0]], ["Distance"]),
+            ([self.edge(TOP_FRONT)], ["CurveLength"]),
+            ([self.edge(RIM)], ["Diameter", "Radius", "CurveLength"]),
+        ):
+            with self.subTest(subs):
+                self.assertEqual(self.kinds(*subs), wanted)
+        for subs in ([top], [front, top, left], [vertex_at(self.solid.Shape, CORNER)]):
+            with self.subTest(subs):
+                self.assertEqual(self.kinds(*subs), [])
+
+    def test_each_that_fits_can_be_had(self):
+        for subs in (self.holes[:1], self.holes, self.holes[:2],
+                     [self.face(LEFT), self.face(RIGHT)], [self.edge(RIM)]):
+            for name in self.kinds(*subs):
+                with self.subTest((subs, name)):
+                    dim = self.add("Dimension", "Dim")
+                    self.assertEqual(PMI.putOn(dim, self.solid, subs, name), (True, ""))
+                    self.recompute()
+                    self.assertEqual((dim.Type, dim.Condition), (name, "Ok"),
+                                     dim.ConditionMessage)
+                    self.assertGreater(dim.Nominal.Value, 0)
+
+    def test_more_and_fewer(self):
+        dim = self.dimension(self.holes[0], Upper=0.1, Lower=-0.05, TextHeight=3)
+        self.assertEqual((dim.Type, dim.Nominal.Value), ("Diameter", 6))
+        self.assertEqual(PMI.putOn(dim, self.solid, self.holes), (True, ""))
+        self.recompute()
+        self.assertEqual(dim.Type, "Diameter")
+        self.assertTrue(dim.EquivalentText.startswith("3X"), dim.EquivalentText)
+        self.assertEqual((dim.Upper.Value, dim.Lower.Value, dim.TextHeight.Value),
+                         (0.1, -0.05, 3))
+        # Of two holes what it is stays, though a new one would be a distance
+        self.assertEqual(PMI.putOn(dim, self.solid, self.holes[:2]), (True, ""))
+        self.recompute()
+        self.assertEqual(dim.Type, "Diameter")
+        self.assertTrue(dim.EquivalentText.startswith("2X"), dim.EquivalentText)
+        self.assertEqual(PMI.putOn(dim, self.solid, self.holes[:2], "Distance"), (True, ""))
+        self.recompute()
+        self.assertEqual(dim.Type, "Distance")
+        self.assertAlmostEqual(dim.Nominal.Value, 12, 6)
+        self.assertEqual(dim.Upper.Value, 0.1)
+        # From two sides to one: nothing of the second is left
+        self.assertEqual(PMI.putOn(dim, self.solid, self.holes[:1]), (True, ""))
+        self.recompute()
+        self.assertEqual(dim.Type, "Diameter")
+        self.assertFalse(dim.SecondReferences)
+
+    def test_to_an_angle_the_deviations_go(self):
+        dim = self.dimension(self.face(LEFT), self.face(RIGHT), Upper=0.1, Lower=-0.1)
+        self.assertEqual(dim.Type, "Width")
+        front, top = self.face(FRONT), self.face(V(5, 2, 10))
+        self.assertEqual(PMI.putOn(dim, self.solid, [front, top]), (True, ""))
+        self.recompute()
+        self.assertEqual((dim.Type, dim.Nominal.Value), ("Angle", 90))
+        self.assertEqual((dim.Upper.Value, dim.Lower.Value), (0, 0))
+
+    def test_what_does_not_fit_changes_nothing(self):
+        dim = self.dimension(self.holes[0], Upper=0.1)
+        before = (dim.Type, dim.References, dim.Upper.Value, dim.Plane)
+        for subs, name in (([self.face(V(5, 2, 10))], ""), ([], ""),
+                           (self.holes[:1], "Width")):
+            with self.subTest((subs, name)):
+                done, why = PMI.putOn(dim, self.solid, subs, name)
+                self.assertFalse(done)
+                self.assertTrue(why)
+                self.assertEqual((dim.Type, dim.References, dim.Upper.Value, dim.Plane), before)
+
+
 class TestUndone(unittest.TestCase):
     """A change of the part undone, and redone: what refers to it has the
     geometry the part has, for whatever is edited next"""

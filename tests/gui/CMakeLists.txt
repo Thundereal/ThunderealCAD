@@ -4885,6 +4885,11 @@ fc_add_gui_test(GuiPMIEditPanel_tests_run pmi-edit-panel.py --timeout 200)
 # side; a face picked is taken at once, the annotations on the same place along; one
 # that does not suit is refused; one undo step; from the menu on a missing one (975)
 fc_add_gui_test(GuiPMIReattach_tests_run pmi-reattach.py --timeout 200)
+# Dragged with its panel up: the pointer's shape says where to press; a dimension's
+# value goes along its line under the pointer, past an arrow too; in the Gesture
+# style a left drag on its strokes moves it and the view stays; an annotation of a
+# STEP file dragged comes under the pointer in its own drawing (974)
+fc_add_gui_test(GuiPMIDrag_tests_run pmi-drag.py --timeout 300)
 
 # The 3D model's PMI on a TechDraw page (docs/GDandT.md sec 9, P4): Import
 # Model Annotations makes linked callouts, drawn on the page, in its SVG and

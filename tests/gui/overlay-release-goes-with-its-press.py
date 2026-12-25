@@ -167,11 +167,20 @@ def find_spot():
           None if spot is None else (spot.x(), spot.y()))
 
 
+def rest(g):
+    """The point next to g that the pointer can stand on: an even one. With the
+    screen scaled down to half (QT_SCALE_FACTOR 0.5) it cannot rest on an odd
+    one, and lands beside it; macOS reports that as a move of its own, with no
+    button held, and the drag is given up as one whose release never came"""
+    return QtCore.QPoint(g.x() & ~1, g.y() & ~1)
+
+
 def at(kind, g):
     """A mouse event through the main window, as the window system sends one:
     to the widget under the pointer, or to the one its press grabbed, with
     the application's idea of the buttons kept (QTest's widget events go
     straight to the widget named, past that)"""
+    g = rest(g)
     win = mw().windowHandle()
     local = mw().mapFromGlobal(g)
     QtGui.QCursor.setPos(g)
@@ -189,6 +198,7 @@ def pointer_moves(g):
     a move or a release delivered to the window cannot stand in for a
     pointer that stays put -- macOS without the Accessibility permission,
     where setPos posts an event nobody acts on"""
+    g = rest(g)
     QtGui.QCursor.setPos(g)
     settle(100)
     now = QtGui.QCursor.pos()

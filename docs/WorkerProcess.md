@@ -8083,10 +8083,16 @@ stay to be recomputed, in an error that says a worker died over the set
 and at which object is not known; the rest is made here; the next
 recompute is a worker's to try. Nothing is kept of it past the recompute.
 
+**A job that takes too long.** A recompute handed over that is not back
+in its bound is ended, and the object its worker was in is left in the
+error that says so (sec 37). What else it reaches that was to be tried
+again never came back, made there or not: it is not known to have crashed
+again, and is held back in the same way, in an error that says the time
+was up before it came back.
+
 As before: with no worker to be had -- the pool not supported, its workers
 gone three times before one had the job ("the workers exited") -- the
-recompute is made here, as sec 37 says; and a job handed over that takes
-too long ends as it did.
+recompute is made here, as sec 37 says.
 
 **Not kept.** Over a save and an opening nothing is kept, of an original
 or of a copy: the record is in memory, by document. A file saved with an
@@ -8100,5 +8106,7 @@ Tests: `TestWorkerRecompute.testACopyOfWhatCrashedAWorkerIsRefusedAsItIs`,
 `testWhatNeverCrashedIsCopiedWithNoRecord`,
 `testACopyLeavesItsOriginalRefused`,
 `testTwoThatCrashedTriedAgainTogetherAreBothAWorkersFirst`,
-`testADeathAtNoObjectLeavesWhatCrashedBeforeUnmadeHere`;
+`testADeathAtNoObjectLeavesWhatCrashedBeforeUnmadeHere`,
+`testWhatIsLeftUntriedWhenAHandOverTakesTooLongIsNotMadeHere`,
+`testTheChangeThatCrashedUndoneIsTriedAgain`;
 `GuiPasteByWorker`.

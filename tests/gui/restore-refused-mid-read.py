@@ -64,6 +64,15 @@ def pump(seconds):
         time.sleep(0.01)
 
 
+def loaded(doc, limit=60):
+    """Until the document has loaded: by what it says, not by the clock. A slow
+    box took 4.4 s of the 5 this gave once"""
+    start = time.time()
+    while doc.Loading and time.time() - start < limit:
+        pump(0.05)
+    note("INFO loaded %.1f s after the open" % (time.time() - start))
+
+
 def make(path):
     doc = FreeCAD.newDocument("MidRead")
     for i in range(COUNT):
@@ -118,13 +127,13 @@ def loadingAndLoaded(path):
           "refused while it merely loads)",
           loading is True and said is None and len(doc.Objects) == COUNT,
           (loading, said, len(doc.Objects)))
-    pump(5)
+    loaded(doc)
     FreeCAD.closeDocument(doc.Name)
     pump(1)
 
     # Once loaded: read again
     doc = FreeCAD.openDocument(path)
-    pump(5)
+    loaded(doc)
     loading = doc.Loading
     said = tryRestore(doc)
     check("once loaded, Document.Loading is False and a restore reads it again",

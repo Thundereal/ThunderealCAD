@@ -535,6 +535,99 @@ bool Callout::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
     return true;
 }
 
+namespace
+{
+/// Callouts landing together on parallel planes are stacked, each a slot up
+void toSlot(gp_Ax3& ax, int slot, double h)
+{
+    if (slot != 0) {
+        ax.Translate(gp_Vec(ax.YDirection()) * (slot * 3.0 * h));
+    }
+}
+
+Base::Placement toPlacement(const gp_Ax3& ax)
+{
+    gp_Trsf trsf;
+    trsf.SetTransformation(ax);
+    trsf.Invert();
+    Base::Matrix4D mat;
+    Part::TopoShape::convertToMatrix(trsf, mat);
+    return Base::Placement(mat);
+}
+}  // namespace
+
+bool Callout::planeIn(const gp_Ax3& view, double h, gp_Ax3& plane, bool& down) const
+{
+    gp_Ax3 own;
+    gp_Pnt target;
+    if (!defaultPlane(calloutReference(), h, own, target)) {
+        return false;
+    }
+    // Up and to the right of the target as in a view's plane (autoPlane()),
+    // but away from the part: on the other side where the feature faces left
+    // or down in this plane, by as much as is drawn
+    Drawing d;
+    layout(d, h);
+    const gp_Vec x(view.XDirection()), y(view.YDirection()), z(view.Direction());
+    const gp_Vec out(own.Direction());
+    const double right = out.Dot(x) < -0.5 ? -(3 * h + std::max(d.xmax, 0.0)) : 3 * h;
+    down = out.Dot(y) < -0.5;
+    const double up = down ? -(2 * h + std::max(d.ymax, 0.0)) : 2 * h;
+    plane = gp_Ax3(target.Translated(z * (0.05 * h) + x * right + y * up),
+                   view.Direction(), view.XDirection());
+    return true;
+}
+
+bool Callout::placeIn(const gp_Ax3& view, Base::Placement& plane) const
+{
+    const double h = TextHeight.getValue() > 0 ? TextHeight.getValue() : 3.5;
+    gp_Ax3 ax;
+    bool down = false;
+    if (attachedParent() || !planeIn(view, h, ax, down)) {
+        return false;
+    }
+    const int slot = autoSlot(ax, h);
+    toSlot(ax, down ? -slot : slot, h);
+    plane = toPlacement(ax);
+    return true;
+}
+
+std::vector<Callout::PlaneChoice> Callout::planeChoices() const
+{
+    std::vector<PlaneChoice> res;
+    auto feature = calloutReference();
+    gp_Ax3 own;
+    gp_Pnt target;
+    if (!defaultPlane(feature, 1.0, own, target)) {
+        return res;
+    }
+    auto offer = [&](const char* name, const gp_Ax3& view) {
+        Base::Placement plane;
+        if (holds(view.Direction()) && placeIn(view, plane)) {
+            res.push_back({name, plane});
+        }
+    };
+    if (feature->facePrimitives().size() == 1
+        && feature->facePrimitives().front().type == Primitive::Plane) {
+        offer("Face", own);
+    }
+    // Seen from the side the feature faces: a face underneath from below, so
+    // that what is on it is not drawn inside the part. It reads upright from
+    // either side (UprightAt)
+    const struct
+    {
+        const char* name;
+        gp_Dir z, x;
+    } mains[] = {{"Top", gp::DZ(), gp::DX()},
+                 {"Front", -gp::DY(), gp::DX()},
+                 {"Right", gp::DX(), gp::DY()}};
+    for (auto& m : mains) {
+        const bool behind = gp_Vec(own.Direction()).Dot(gp_Vec(m.z)) < -0.5;
+        offer(m.name, behind ? gp_Ax3(gp_Pnt(), -m.z, -m.x) : gp_Ax3(gp_Pnt(), m.z, m.x));
+    }
+    return res;
+}
+
 int Callout::autoSlot(const gp_Ax3& mine, double h) const
 {
     auto set = getSet();
@@ -749,16 +842,8 @@ void Callout::updatePresentation()
             // Callouts landing together on parallel planes are stacked, each
             // a slot up, in the set's order -- deterministic, whatever order
             // they recompute in (docs/GDandT.md sec 6.4)
-            int slot = autoSlot(ax, h);
-            if (slot > 0) {
-                ax.Translate(gp_Vec(ax.YDirection()) * (slot * 3.0 * h));
-            }
-            gp_Trsf trsf;
-            trsf.SetTransformation(ax);
-            trsf.Invert();
-            Base::Matrix4D mat;
-            Part::TopoShape::convertToMatrix(trsf, mat);
-            Base::Placement pla(mat);
+            toSlot(ax, autoSlot(ax, h), h);
+            const Base::Placement pla = toPlacement(ax);
             if (!pla.isSame(Plane.getValue(), 1e-9)) {
                 Base::StateLocker guard(_placing);
                 Plane.setValue(pla);

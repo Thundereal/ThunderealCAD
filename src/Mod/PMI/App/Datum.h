@@ -153,6 +153,12 @@ public:
     const ElementReference* calloutReference() const override;
     bool calloutTarget(gp_Pnt& target) const override;
     bool autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const override;
+    /// Of an area target only: a point, a line or a size lies in the plane
+    /// of the part's surface there
+    bool planeIn(const gp_Ax3& view, double h, gp_Ax3& plane, bool& down) const override
+    {
+        return getTargetType() == Area && Callout::planeIn(view, h, plane, down);
+    }
     void layout(Drawing& d, double h) const override;
     TopoDS_Shape mark(double h) const override;
     std::u32string equivalentText() const override;

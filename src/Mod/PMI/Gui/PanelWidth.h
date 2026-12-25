@@ -29,7 +29,11 @@
 #include <QAbstractSpinBox>
 #include <QComboBox>
 #include <QFormLayout>
+#include <QLabel>
+#include <QSignalBlocker>
 #include <QStyle>
+#include <QStyleOptionComboBox>
+#include <QStylePainter>
 
 /** An annotation's panel is narrow (register 1115): it lives in a dock the
  * user keeps slim, and a panel that asks for more pushes the 3D view aside.
@@ -62,23 +66,62 @@ inline void fitList(QComboBox* box)
     view->setTextElideMode(Qt::ElideNone);
 }
 
+/// What is chosen in a combo box, whole, as its tooltip after \a what, the
+/// row's name. An entry's own tooltip is its full words
+inline void say(QComboBox* box, const QString& what)
+{
+    QString chosen = box->itemData(box->currentIndex(), Qt::ToolTipRole).toString();
+    if (chosen.isEmpty()) {
+        chosen = box->currentText();
+    }
+    box->setToolTip(chosen.isEmpty() ? what : QStringLiteral("%1: %2").arg(what, chosen));
+}
+
 /// A combo box: the room of so many letters; what is chosen is cut where it
-/// is longer, and said whole in the tooltip after \a what, the row's name
+/// is longer, and said whole in the tooltip
 inline void giveWay(QComboBox* box, const QString& what, int letters = 6)
 {
     box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     box->setMinimumContentsLength(letters);
-    auto say = [box, what]() {
-        // An entry's own tooltip is its full words
-        QString chosen = box->itemData(box->currentIndex(), Qt::ToolTipRole).toString();
-        if (chosen.isEmpty()) {
-            chosen = box->currentText();
-        }
-        box->setToolTip(chosen.isEmpty() ? what : QStringLiteral("%1: %2").arg(what, chosen));
-    };
-    QObject::connect(box, &QComboBox::currentTextChanged, box, say);
-    say();
+    QObject::connect(box, &QComboBox::currentTextChanged, box, [box, what]() { say(box, what); });
+    say(box, what);
 }
+
+/** A combo box that ends what it cuts with an ellipsis. Qt's own cuts it in
+ * the middle of a letter, which reads as a whole short word.
+ */
+class ElideComboBox: public QComboBox
+{
+public:
+    using QComboBox::QComboBox;
+
+    /// An entry of short \a text whose \a full words are in the tooltips
+    void add(const QString& text, const QString& full, const QVariant& data = QVariant())
+    {
+        // In one step: the first entry is chosen as it comes in, and the
+        // box says it at once
+        const QSignalBlocker quiet(this);
+        addItem(text, data);
+        setItemData(count() - 1, full, Qt::ToolTipRole);
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QStylePainter painter(this);
+        QStyleOptionComboBox opt;
+        initStyleOption(&opt);
+        painter.drawComplexControl(QStyle::CC_ComboBox, opt);
+        if (currentIndex() < 0) {
+            opt.currentText = placeholderText();
+        }
+        const int room =
+            style()->subControlRect(QStyle::CC_ComboBox, &opt, QStyle::SC_ComboBoxEditField, this)
+                .width();
+        opt.currentText = opt.fontMetrics.elidedText(opt.currentText, Qt::ElideRight, room - 4);
+        painter.drawControl(QStyle::CE_ComboBoxLabel, opt);
+    }
+};
 
 /// The full words of a short text, on a field and on its row's label
 inline void fullWords(QFormLayout* form, QWidget* field, const QString& words)

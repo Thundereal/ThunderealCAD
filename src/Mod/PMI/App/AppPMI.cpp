@@ -37,6 +37,7 @@
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/Interpreter.h>
+#include <Base/PlacementPy.h>
 #include <Base/PyObjectBase.h>
 #include <Mod/Import/App/ExportOCAF2.h>
 #include <Mod/Part/App/BodyBase.h>
@@ -109,6 +110,11 @@ public:
                            "extent(callout, height) -> (xmin, ymin, xmax, ymax) of its frame "
                            "or symbol laid out at lettering height, in its own plane; None "
                            "when it draws nothing");
+        add_varargs_method("planes", &Module::planes,
+                           "planes(annotation) -> [(name, Placement)], the planes it can be "
+                           "put in by setting its Plane, with AutoPlace off: 'Face' (along the "
+                           "flat face it is on), 'Top', 'Front', 'Right'; none where its kind "
+                           "leaves no choice");
         add_varargs_method("stepExchange", &Module::stepExchange,
                            "stepExchange() -> (True, '') when the GD&T of STEP files is read "
                            "and written, else (False, why not)");
@@ -291,6 +297,25 @@ private:
         }
         return Py::TupleN(Py::Float(d.xmin), Py::Float(d.ymin), Py::Float(d.xmax),
                           Py::Float(d.ymax));
+    }
+
+    Py::Object planes(const Py::Tuple& args)
+    {
+        PyObject* pyobj;
+        if (!PyArg_ParseTuple(args.ptr(), "O", &pyobj)) {
+            throw Py::Exception();
+        }
+        auto callout = freecad_cast<Callout*>(toObject(pyobj));
+        if (!callout) {
+            throw Py::TypeError("a PMI callout is wanted");
+        }
+        Py::List res;
+        for (auto& choice : callout->planeChoices()) {
+            res.append(Py::TupleN(
+                Py::String(choice.name),
+                Py::asObject(new Base::PlacementPy(new Base::Placement(choice.plane)))));
+        }
+        return res;
     }
 
     Py::Object stackUnder(const Py::Tuple& args)

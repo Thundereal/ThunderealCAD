@@ -292,7 +292,9 @@ def run():
                         c.blockSignals(True)
                         c.addItem("A very long entry that a translation may well bring along")
                         c.blockSignals(False)
-                        whole = says(c, c.currentText())
+                        # its full words, where the entry is a short one
+                        whole = says(c, c.itemData(c.currentIndex(), Qt.ToolTipRole)
+                                     or c.currentText())
                         settle(0.2)
                         check("%s: a long entry of the %s box does not widen the panel, and "
                               "the tooltip says what is chosen whole" % (where, combo),

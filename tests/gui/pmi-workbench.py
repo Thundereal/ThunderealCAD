@@ -321,7 +321,7 @@ def run():
         line = newest(doc, "PMI::GeometricTolerance")
         zone = panel().findChild(QtWidgets.QComboBox, "zone").currentText()
         check("one on an edge is a straightness between two lines",
-              line.Characteristic == "Straightness" and zone == "Between two lines",
+              line.Characteristic == "Straightness" and zone == "Two lines",
               (line.Characteristic, zone))
         press(QtWidgets.QDialogButtonBox.Ok)
         bad = [o.Name for o in doc.Objects if getattr(o, "Condition", "Ok") == "Invalid"]

@@ -5330,6 +5330,22 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertIsNone(self.doc.getObject("Crash"))
         self.assertEqual(self.pool.recomputeInfo()["Crashed"], [])
 
+    def testACopyLeavesItsOriginalRefused(self):
+        """Copying an object writes the id it is known by onto it: the
+        document's bookkeeping, no change of the object. It lifted the
+        refusal of the original all the same, which the next recompute then
+        tried again (register 1089)"""
+        crash = self.crashedOnce()
+        self.doc.copyObject(crash)
+        self.assertIn("Crash", self.pool.recomputeInfo()["Crashed"])
+        self.assertIn("Invalid", crash.State)
+        handed = self.pool.recomputeInfo()["HandedOver"]
+        failed = self.pool.info()["Failed"]
+        self.doc.recompute()
+        self.assertEqual(self.pool.recomputeInfo()["HandedOver"], handed, "tried again")
+        self.assertEqual(self.pool.info()["Failed"], failed, "a worker died of it again")
+        self.assertNotIn("crashed here", _executions)
+
     def testWhatNeverCrashedIsCopiedWithNoRecord(self):
         """A copy of an object nothing is kept of is one nothing is kept of"""
         crash = self.crashedOnce()

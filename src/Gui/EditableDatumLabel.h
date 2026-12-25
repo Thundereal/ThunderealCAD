@@ -25,6 +25,7 @@
 #define GUI_EDITABLEDATUMLABEL_H
 
 #include <QObject>
+#include <QPoint>
 #include <QString>
 #include <fastsignals/signal.h>
 #include <Gui/QuantitySpinBox.h>
@@ -87,6 +88,11 @@ public:
     bool isActive() const;
     bool isInEdit() const;
     double getValue() const;
+    /// Whether the text in the open box is a value: what was typed may be none
+    bool hasValidInput() const;
+    /// Whether the open box is at a point of the screen. The box lets the
+    /// pointer through to the view (startEdit()), so nobody else can say.
+    bool isBoxAt(const QPoint& globalPos) const;
     void setSpinboxValue(double val, const Base::Unit& unit = Base::Unit::Length);
     void setPlacement(const Base::Placement& plc);
     /** Stand at a screen anchor (register 470), facing the viewer at scale

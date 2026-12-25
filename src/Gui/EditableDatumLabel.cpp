@@ -381,6 +381,17 @@ double EditableDatumLabel::getValue() const
     return value;
 }
 
+bool EditableDatumLabel::hasValidInput() const
+{
+    return spinBox && spinBox->hasValidInput();
+}
+
+bool EditableDatumLabel::isBoxAt(const QPoint& globalPos) const
+{
+    return spinBox && spinBox->isVisible()
+        && spinBox->rect().contains(spinBox->mapFromGlobal(globalPos));
+}
+
 void EditableDatumLabel::setSpinboxValue(double val, const Base::Unit& unit)
 {
     if (!spinBox) {

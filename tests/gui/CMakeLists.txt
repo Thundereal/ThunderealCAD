@@ -7364,6 +7364,11 @@ fc_add_gui_test(GuiEditEndedAsItStarts_tests_run edit-ended-as-it-starts.py
 set_property(TEST GuiEditEndedAsItStarts_tests_run APPEND PROPERTY ENVIRONMENT
              "MALLOC_PERTURB_=165")
 
+# A Python selection gate still set as its edit ends from the event queue goes
+# with the edit's own selection, under Python's lock (register 1176)
+fc_add_gui_test(GuiGateGoesWithItsEdit_tests_run gate-goes-with-its-edit.py
+                --timeout 120)
+
 # The range of a property (a path's Start Index, a FEM filter's clip value) dies
 # with its object, and the undo's copy of the property outlives that (register
 # 1172). Freed memory is written over, for a read of it to be seen on Linux too

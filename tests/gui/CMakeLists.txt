@@ -5656,6 +5656,11 @@ fc_add_gui_test(GuiTwoDocumentsTwoEdits_tests_run
 fc_add_gui_test(GuiEditEndedByAnotherView_tests_run
                 edit-ended-by-another-view.py --timeout 200)
 
+# An edit whose task panel is closed some other way ends, keeps its changes
+# and says so; one that opened none goes on (register 1123).
+fc_add_gui_test(GuiEditWithoutItsPanel_tests_run
+                edit-without-its-panel.py --timeout 200)
+
 # Delete while an edit is open, in whichever window it runs (register 405).
 fc_add_gui_test(GuiDeleteWhileEditing_tests_run
                 delete-while-editing.py --timeout 300)

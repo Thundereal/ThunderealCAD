@@ -298,7 +298,9 @@ void addToSet(Gui::Command* cmd, const char* type, const char* name)
     cmd->doCommand(Gui::Command::Doc, "_set.addObject(_obj)");
 }
 
-void finish(Gui::Command* cmd)
+/// What a new annotation, _obj, gets before its step ends: stacked, shown in
+/// the active PMI view, the document recomputed, itself selected
+void settle(Gui::Command* cmd)
 {
     // On a feature that has one already: stacked under it (sec 6.4)
     cmd->doCommand(Gui::Command::Doc, "_obj.AttachedTo = PMI.stackUnder(_obj)");
@@ -311,6 +313,11 @@ void finish(Gui::Command* cmd)
     cmd->doCommand(Gui::Command::Doc, "_set.Document.recompute()");
     cmd->doCommand(Gui::Command::Gui, "Gui.Selection.clearSelection()");
     cmd->doCommand(Gui::Command::Gui, "Gui.Selection.addSelection(_obj)");
+}
+
+void finish(Gui::Command* cmd)
+{
+    settle(cmd);
     cmd->commitCommand();
     offerTools(cmd);
 }
@@ -711,7 +718,7 @@ CmdPMINote::CmdPMINote()
     sAppModule = "PMI";
     sGroup = QT_TR_NOOP("PMI");
     sMenuText = QT_TR_NOOP("Note");
-    sToolTipText = QT_TR_NOOP("A note on the picked face; type its text in its properties");
+    sToolTipText = QT_TR_NOOP("A note on the picked face; type its text in the panel that opens");
     sWhatsThis = "PMI_Note";
     sStatusTip = sToolTipText;
     sPixmap = "PMI_Note";
@@ -729,7 +736,18 @@ void CmdPMINote::activated(int)
     addToSet(this, "Note", "Note");
     doCommand(Doc, "_obj.Text = ['NOTE']");
     refer(this, picks, nullptr);
-    finish(this);
+    // Its text is typed in its panel, which opens at once and inside this
+    // step: OK ends the step with the text, Cancel takes the note away again
+    settle(this);
+    PMIGui::ViewProviderCallout::editAsMade(true);
+    doCommand(Gui, "Gui.ActiveDocument.setEdit(_obj)");
+    PMIGui::ViewProviderCallout::editAsMade(false);
+    auto gdoc = getActiveGuiDocument();
+    if (!gdoc || !gdoc->getInEdit()) {
+        // No panel came up (another one is in the way): the note stays as made
+        commitCommand();
+    }
+    offerTools(this);
 }
 
 bool CmdPMINote::isActive()

@@ -48,7 +48,8 @@ namespace PMIGui
  * characteristics the advisor offers for the feature, the zone, the value,
  * the modifiers and the datum compartments. Each change is written to the
  * tolerance at once, so the frame in the view follows; what the check finds
- * is shown under it.
+ * is shown under it. Shown in the annotation's panel, TaskDlgCallout, which
+ * makes it one undo step.
  */
 class TaskGeometricTolerance: public QWidget
 {
@@ -83,31 +84,6 @@ private:
     QComboBox* _datum[3];
     QComboBox* _datumMaterial[3];
     QLabel* _issues;
-};
-
-class TaskDlgGeometricTolerance: public Gui::TaskView::TaskDialog
-{
-    Q_OBJECT
-
-public:
-    explicit TaskDlgGeometricTolerance(PMI::GeometricTolerance* gt);
-
-    /// The tolerance it edits, or null once that is gone
-    App::DocumentObject* object() const
-    {
-        return _obj.getObject();
-    }
-
-    bool accept() override;
-    bool reject() override;
-    QDialogButtonBox::StandardButtons getStandardButtons() const override
-    {
-        return QDialogButtonBox::Ok | QDialogButtonBox::Cancel;
-    }
-
-private:
-    TaskGeometricTolerance* _widget;
-    App::DocumentObjectT _obj;
 };
 
 }  // namespace PMIGui

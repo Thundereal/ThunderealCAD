@@ -92,6 +92,14 @@ Base::Rotation View::standardRotation(StandardValue which)
     return Base::Rotation();
 }
 
+bool View::redirectSubName(std::ostringstream& ss, App::DocumentObject* topParent,
+                           App::DocumentObject* child) const
+{
+    (void)ss;
+    (void)topParent;
+    return child && child->isDerivedFrom<Callout>();
+}
+
 void View::onChanged(const App::Property* prop)
 {
     if (!isRestoring()) {

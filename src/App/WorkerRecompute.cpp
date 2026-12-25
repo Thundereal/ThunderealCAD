@@ -2931,6 +2931,20 @@ std::set<DocumentObject*> reachOf(const Document& doc, const std::vector<Documen
  * a script's doc.recompute(), the console -- and for the GUI's own calls
  * that recompute at once.
  */
+/// What the recompute of `objs` reaches that is to be tried again after a
+/// crash and is not refused: not executed in the recompute here that is
+/// under way, and left in the error `why` (State::held)
+void holdUntried(State& s, const Document& doc, const std::vector<DocumentObject*>& objs,
+                 const char* why)
+{
+    for (auto obj : reachOf(doc, objs)) {
+        const char* name = obj->getNameInDocument();
+        if (name && s.risky.count(name) && !s.crashed.count(name)) {
+            s.held[name] = why;
+        }
+    }
+}
+
 bool handOverRisky(Document& doc, const std::vector<DocumentObject*>& objs)
 {
     // A try whose worker dies in an object leaves that object refused
@@ -2997,6 +3011,15 @@ bool handOverRisky(Document& doc, const std::vector<DocumentObject*>& objs)
         s = stateOf(doc);
         if (s && making(*s)) {
             tookTooLong(*s, bound);
+            // What else it reaches that was to be tried again never came
+            // back, made there or not: it is not known to have crashed
+            // again, and is not executed here for that either, as after a
+            // death at no object
+            holdUntried(*s, doc, objs,
+                        "its recompute was handed to a worker with others, and the time for it "
+                        "was up before it came back. It crashed a worker before, and is not "
+                        "recomputed in this process for that: recompute again to have it tried "
+                        "by a worker");
             return true;
         }
         if (!s) {
@@ -3020,16 +3043,11 @@ bool handOverRisky(Document& doc, const std::vector<DocumentObject*>& objs)
             // recomputed, in an error that says why, and the next
             // recompute is a worker's to try. The rest is made here
             if (s->diedUnsaid) {
-                for (auto obj : reachOf(doc, objs)) {
-                    const char* name = obj->getNameInDocument();
-                    if (name && s->risky.count(name) && !s->crashed.count(name)) {
-                        s->held[name] =
+                holdUntried(*s, doc, objs,
                             "a worker process died while recomputing it with others, and at "
                             "which of them is not known. It crashed a worker before, and is "
                             "not recomputed in this process for that: recompute again to "
-                            "have it tried by a worker";
-                    }
-                }
+                            "have it tried by a worker");
             }
             return true;
         }

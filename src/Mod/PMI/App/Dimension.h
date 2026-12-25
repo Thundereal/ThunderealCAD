@@ -204,6 +204,10 @@ protected:
     bool suits(std::string& why) const override;
     /// The line of a length, the axis of an angle, else as any callout's
     bool way(gp_Dir& dir) const override;
+    bool looks() const override
+    {
+        return false;
+    }
     /// Along the plane's x, or in the angle's plane: what layout() draws
     /// lines for. Else it would be a text on a leader
     bool fitsPlane() const override;

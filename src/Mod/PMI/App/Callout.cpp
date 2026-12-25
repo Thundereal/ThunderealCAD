@@ -701,6 +701,15 @@ bool Callout::way(gp_Dir& dir) const
     return true;
 }
 
+bool Callout::looks() const
+{
+    auto feature = calloutReference();
+    double width = 0;
+    return feature && feature->primitive().type == Primitive::Plane
+        && !(feature->facePrimitives().size() > 1
+             && Geom::width(feature->facePrimitives(), width));
+}
+
 bool Callout::placedAnew(const gp_Dir* before)
 {
     bool freed = false;
@@ -719,7 +728,9 @@ bool Callout::placedAnew(const gp_Dir* before)
         return freed;
     }
     gp_Dir now;
-    if (fitsPlane() && (!before || !way(now) || now.IsParallel(*before, 1e-6))) {
+    if (fitsPlane()
+        && (!before || !way(now)
+            || (looks() ? now.IsEqual(*before, 1e-6) : now.IsParallel(*before, 1e-6)))) {
         return freed;
     }
     AutoPlace.setValue(true);

@@ -238,6 +238,9 @@ public:
 
 protected:
     bool way(gp_Dir& dir) const override;
+    /// Whether way() is where a flat face looks, away from the part: the
+    /// opposite is another way then, as it is not for a length or an axis
+    virtual bool looks() const;
     bool placedAnew(const gp_Dir* before) override;
     /// Whether what it is on can be drawn in the plane it has
     virtual bool fitsPlane() const

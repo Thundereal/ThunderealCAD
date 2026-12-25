@@ -4890,6 +4890,11 @@ fc_add_gui_test(GuiPMIReattach_tests_run pmi-reattach.py --timeout 200)
 # style a left drag on its strokes moves it and the view stays; an annotation of a
 # STEP file dragged comes under the pointer in its own drawing (974)
 fc_add_gui_test(GuiPMIDrag_tests_run pmi-drag.py --timeout 300)
+# Lit: under the pointer and selected an annotation and the outline of its faces
+# are drawn in the two colours of the preferences, in another where a highlight is
+# the annotation's own colour; lit by its face the same; and under the pointer with
+# its panel up. By the render engine and by Coin, read from the view's frame (1112)
+fc_add_gui_test(GuiPMILight_tests_run pmi-light.py --timeout 400)
 
 # The 3D model's PMI on a TechDraw page (docs/GDandT.md sec 9, P4): Import
 # Model Annotations makes linked callouts, drawn on the page, in its SVG and

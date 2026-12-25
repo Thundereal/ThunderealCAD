@@ -8,7 +8,8 @@ checked:
     its upper and lower deviation, its decimals, the text height and
     "Automatic position", showing what the dimension has;
   - what is typed there is on the dimension at once, so the view follows;
-  - OK is one undo step: one undo puts all of it back, one redo sets it again;
+  - OK is one undo step: one undo puts all of it back, one redo sets it again,
+    and neither switches the dimension's automatic position off;
   - Cancel puts back what the panel changed and leaves no undo step;
   - Esc and Shift+Esc do what they do in every edit of the program: a plain
     Esc leaves the panel up, Shift+Esc (End edit) ends it keeping the change
@@ -354,12 +355,16 @@ def run():
                   and width.DecimalPlaces == before[2] and near(width.TextHeight.Value, before[3])
                   and width.EquivalentText == before[5],
                   (width.Upper, width.Lower, width.DecimalPlaces, width.TextHeight))
+            check("the undo does not switch its automatic position off",
+                  width.AutoPlace == before[4], (width.AutoPlace, before[4]))
             doc.redo()
             pump(20)
             check("and one redo sets it again",
                   near(width.Upper.Value, 0.2) and near(width.Lower.Value, -0.1)
                   and width.DecimalPlaces == 2 and near(width.TextHeight.Value, 5.0),
                   (width.Upper, width.Lower, width.DecimalPlaces, width.TextHeight))
+            check("nor does the redo", width.AutoPlace == before[4],
+                  (width.AutoPlace, before[4]))
 
         # ---- Cancel and Esc ----
         steps = doc.UndoCount

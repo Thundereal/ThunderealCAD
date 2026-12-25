@@ -464,6 +464,37 @@ class _Quiet:
         return None
 
 
+class _Showing:
+    """A Python feature whose execute() writes, of its Input, an output that
+    is saved (Made), two that are not, by attribute (Shown) and by status
+    (Marked), a cache (Cache), and one it adds itself (Extra)"""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyInteger", "Input")
+        obj.addProperty("App::PropertyInteger", "Made", "", "", 8)
+        obj.addProperty("App::PropertyInteger", "Shown", "", "", 8 | 2)
+        obj.addProperty("App::PropertyInteger", "Marked", "", "", 8)
+        obj.setPropertyStatus("Marked", "Transient")
+        obj.addProperty("App::PropertyInteger", "Cache", "", "", 8 | 32)
+        obj.Input = 1
+        obj.Proxy = self
+
+    def execute(self, obj):
+        for name in ("Made", "Shown", "Marked"):
+            setattr(obj, name, obj.Input)
+        if "Cache" in obj.PropertiesList:
+            obj.Cache = obj.Input
+        if obj.Input > 1 and "Extra" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyInteger", "Extra", "", "", 8 | 2)
+            obj.Extra = obj.Input
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+
 class _Gathering:
     """A Python feature holding others by a link list (Items): its execute()
     sums their Input into an output and says which process ran it -- a
@@ -6652,6 +6683,117 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(info["Applied"], 1, info)
         self.assertEqual(info["ExecutedHere"], 0, info)
         self.assertEqual((obj.Result, obj.Solved), (10, 15))
+
+    def testWhatExecuteShowsAndNoSaveWritesComesBack(self):
+        """A value execute() writes that a file leaves out (Prop_Transient, by
+        its attribute or its status) is the worker's, as it would be this
+        process's; a cache (Prop_NoPersist) is not sent; and one that
+        execute() adds itself stands in nobody's way (sec 124)"""
+        obj = self.doc.addObject("App::FeaturePython", "Showing")
+        _Showing(obj)
+        self.doc.recompute()
+        self.assertEqual((obj.Made, obj.Shown, obj.Marked), (1, 1, 1))
+        for value in (2, 3):
+            obj.Input = value
+            info = self.byWorker()
+            self.assertEqual(info["ExecutedHere"], 0, info)
+            self.assertEqual((obj.Made, obj.Shown, obj.Marked), (value, value, value))
+            self.assertEqual(obj.Cache, 1)
+
+    def testTheEdgesAChamferFailedAtComeBack(self):
+        """One edge of two left out for its size: which, and its faces as last
+        made, are what a recompute here says (sec 124)"""
+        try:
+            import PartDesign  # noqa: F401
+        except ImportError:
+            self.skipTest("no PartDesign")
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = 10
+        box.Height = 2
+        self.doc.recompute()
+        chamfer = body.newObject("PartDesign::Chamfer", "Chamfer")
+        edges = [i + 1 for i, e in enumerate(box.Shape.Edges)
+                 if abs(e.Length - 2) < 1e-9 or all(abs(v.Z - 2) < 1e-9 for v in e.Vertexes)
+                 and all(abs(v.X) < 1e-9 for v in e.Vertexes)]
+        chamfer.Base = (box, ["Edge%d" % i for i in edges])
+        chamfer.Size = 0.5
+        self.doc.recompute()
+        self.assertEqual(list(chamfer.FailedEdges), [])
+        said = {}
+        for size in (3, 0.5, 4):
+            chamfer.Size = size
+            self.byWorker()
+            by_worker = (list(chamfer.FailedEdges), len(chamfer.FailedShape.Faces)
+                         if not chamfer.FailedShape.isNull() else 0, "Invalid" in chamfer.State)
+            chamfer.touch()
+            self.doc.recompute()
+            said[size] = (list(chamfer.FailedEdges), len(chamfer.FailedShape.Faces)
+                          if not chamfer.FailedShape.isNull() else 0, "Invalid" in chamfer.State)
+            self.assertEqual(by_worker, said[size], size)
+        self.assertTrue(said[3][0] and said[4][0], said)
+        self.assertEqual(said[0.5], ([], 0, False))
+
+    def testABooleansToolsComeBack(self):
+        """What the preview of a boolean shows (ToolShape) is the tools as
+        they are now (sec 124)"""
+        try:
+            import PartDesign  # noqa: F401
+        except ImportError:
+            self.skipTest("no PartDesign")
+        bodies = []
+        for name in ("Body", "Tool"):
+            body = self.doc.addObject("PartDesign::Body", name)
+            box = body.newObject("PartDesign::AdditiveBox", name + "Box")
+            box.Length = box.Width = box.Height = 10 if name == "Body" else 6
+            bodies.append(body)
+        boolean = bodies[0].newObject("PartDesign::Boolean", "Boolean")
+        boolean.setObjects([bodies[1]])
+        boolean.Type = 1
+        self.doc.recompute()
+        self.assertAlmostEqual(boolean.ToolShape.Volume, 216)
+        self.doc.ToolBox.Length = 5
+        self.byWorker()
+        self.assertAlmostEqual(boolean.ToolShape.Volume, 180)
+
+    def testAnArrayOfLinksHasItsNewShape(self):
+        """Draft's array by links: its Shape is not saved, and is its base's
+        as it is now (sec 124)"""
+        try:
+            import Draft
+        except ImportError:
+            self.skipTest("no Draft")
+        box = self.doc.addObject("Part::Box", "Box")
+        array = Draft.make_ortho_array(box, v_x=App.Vector(20, 0, 0), v_y=App.Vector(0, 20, 0),
+                                       v_z=App.Vector(0, 0, 20), n_x=3, n_y=1, n_z=1,
+                                       use_link=True)
+        self.doc.recompute()
+        self.assertIn("Transient", array.getPropertyStatus("Shape"))
+        self.assertAlmostEqual(array.Shape.Volume, 3000)
+        # Read here later on, by a feature the worker did not make: saved
+        tool = self.doc.addObject("Part::Box", "Tool")
+        tool.Length = tool.Width = tool.Height = 1
+        cut = self.doc.addObject("Part::Cut", "Cut")
+        cut.Base, cut.Tool = array, tool
+        self.doc.recompute()
+        self.assertAlmostEqual(cut.Shape.Volume, 2999)
+        box.Length = 5
+        self.byWorker()
+        self.assertAlmostEqual(array.Shape.Volume, 1500)
+        self.assertAlmostEqual(cut.Shape.Volume, 1499)
+        tool.Length = 2
+        self.doc.recompute()
+        self.assertAlmostEqual(cut.Shape.Volume, 1498)
+        # And by what Part exports: File, Export for BREP and IGES
+        import Part
+
+        folder = _temp.mkdtemp(prefix="fc-array-")
+        for ext in ("step", "brep", "iges"):
+            path = os.path.join(folder, "array." + ext)
+            Part.export([array], path)
+            back = Part.Shape()
+            back.read(path)
+            self.assertAlmostEqual(back.BoundBox.XMax, 45, places=4, msg=ext)
 
     def testAWorkerResultComesBackFromARetriedJob(self):
         """A worker ended from outside during the job, the job made the

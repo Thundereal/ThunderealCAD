@@ -527,9 +527,11 @@ def _text_size(dim, kind):
     return (h, w) if kind == "DistanceY" else (w, h)
 
 
-def _across(view, subs, scale):
+def _across(view, subs, scale, kind=""):
     """The way a distance between two of the view's elements is measured: square
-    to a line of them, or from point to point"""
+    to a line of them, or from point to point; one drawn aslant along its line"""
+    if isinstance(kind, _Aslant):
+        return kind.along()
     pts = []
     for sub in subs:
         if sub.startswith("Edge"):
@@ -546,14 +548,44 @@ def _across(view, subs, scale):
 ANGLES = ("Angle", "AngleBeside")
 # The dimensions of one circle or arc
 SIZES = ("Diameter", "Radius")
+# Those with a line between two extension lines (_Aslant too)
+LINEAR = ("DistanceX", "DistanceY", "Distance", "Aslant")
+# Aslant, what is measured is shown at least this part of its length, and its
+# line and its extension lines at least this far apart (the sine of the angle)
+SHORTEST = 0.1
+LEAST_LEAN = 0.17
 
 
 # How the length of a curved edge is drawn: a Distance on it that MeasureAlongEdge
 ALONG = "Along"
 
 
+class _Aslant(str):
+    """How a length a view shows aslant is drawn, axonometric: a Distance whose
+    line goes as what it measures does in the view, its extension lines as the
+    3D dimension's own do. With the two angles, in degrees from the view's
+    right, counter-clockwise"""
+
+    def __new__(cls, line, extension):
+        self = str.__new__(cls, "Aslant")
+        self.line, self.extension = line % 180.0, extension % 180.0
+        return self
+
+    @staticmethod
+    def _way(angle):
+        return math.cos(math.radians(angle)), math.sin(math.radians(angle))
+
+    def along(self):
+        return self._way(self.line)
+
+    def out(self):
+        return self._way(self.extension)
+
+
 def _kind(d):
-    """How the dimension \a d is drawn: its Type, AngleBeside or ALONG"""
+    """How the dimension \a d is drawn: its Type, AngleBeside, ALONG or aslant"""
+    if d.Type == "Distance" and d.AngleOverride:
+        return _Aslant(d.LineAngle, d.ExtensionAngle)
     if d.Type == "Distance" and d.MeasureAlongEdge:
         return ALONG
     return "AngleBeside" if d.Type == "Angle" and d.Supplement else d.Type
@@ -561,7 +593,19 @@ def _kind(d):
 
 def _type(kind):
     """TechDraw's Type of a dimension drawn as \a kind"""
-    return "Distance" if kind == ALONG else kind.replace("Beside", "")
+    return "Distance" if kind == ALONG or isinstance(kind, _Aslant) \
+        else kind.replace("Beside", "")
+
+
+def _turned(d, kind):
+    """The angles of \a d as \a kind has them now: the view may look another way
+    than when it was made"""
+    aslant = isinstance(kind, _Aslant)
+    if d.AngleOverride != aslant:
+        d.AngleOverride = aslant
+    if aslant and (abs(d.LineAngle - kind.line) > 1e-9
+                   or abs(d.ExtensionAngle - kind.extension) > 1e-9):
+        d.LineAngle, d.ExtensionAngle = kind.line, kind.extension
 
 
 def _text_place(size, d=None):
@@ -636,6 +680,23 @@ def _dimension_lines(view, subs, kind, at, size, scale, reach=0.0):
         elif sub.startswith("Vertex"):
             near.append(_paper(view, scale, view.getVertexByIndex(int(sub[6:])).Point))
     out = []
+    if isinstance(kind, _Aslant) and len(near) == 2:
+        # Its line at its own angle under its text, met by the extension lines
+        # at theirs
+        (ux, uy), (ex, ey) = kind.along(), kind.out()
+        nx, ny = -uy, ux
+        if ny < -1e-9 or (abs(ny) <= 1e-9 and nx > 0):
+            nx, ny = -nx, -ny
+        under = ARC_UNDER_TEXT * _height()
+        lx, ly = at[0] - under * nx, at[1] - under * ny
+        lean = ex * nx + ey * ny
+        ends = []
+        for p in near:
+            t = ((lx - p[0]) * nx + (ly - p[1]) * ny) / lean
+            ends.append((p[0] + t * ex, p[1] + t * ey))
+            far = t + math.copysign(reach, t)
+            out.append((p, (p[0] + far * ex, p[1] + far * ey)))
+        return out + [(ends[0], ends[1])]
     if kind == "Distance" and len(near) == 2:
         # Its line along what it measures, under its text, which is turned with it
         ux, uy = _across(view, subs, scale)
@@ -848,7 +909,7 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
         sides.append((2 * mx - wanted[0], 2 * my - wanted[1]))
         # and close by, on either side, going out from there: its slant takes the
         # far ends off the sheet, or into the title block, before its text
-        ux, uy = _across(view, subs, scale)
+        ux, uy = _across(view, subs, scale, kind)
         side = math.copysign(10.0, -(wanted[0] - mx) * uy + (wanted[1] - my) * ux)
         sides += [(mx - uy * s, my + ux * s) for s in (side, -side)]
     off = [_grown(b, FRAME_CLEAR) for b in frames]
@@ -871,6 +932,11 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
             ux, uy = _across(view, subs, scale)
             out = -ox * uy + oy * ux
             ox, oy = -uy * out, ux * out
+        elif isinstance(kind, _Aslant):
+            # along its extension lines
+            ex, ey = kind.out()
+            out = 1.0 if ox * ex + oy * ey >= 0 else -1.0
+            ox, oy = ex * out, ey * out
         n = math.hypot(ox, oy)
         ox, oy = (ox / n, oy / n) if n > 1e-9 else (0.0, 1.0)
         ox, oy = ox * way, oy * way
@@ -1446,6 +1512,78 @@ def _distance_plan(dim, found, scale, extent, at):
         at or (mid[0] - 10 * across.y, mid[1] + 10 * across.x)
 
 
+def _corners(view, names, shape, offset):
+    """The corners the view shows: [(its vertex, the point in the document)]"""
+    at = [view.getVertexByIndex(n).Point for n in range(len(view.getVertexNames()))]
+    out = {}
+    for _i, index in _visible(names):
+        for v in shape.Edges[index - 1].Vertexes:
+            p = view.projectPoint(v.Point, False) + offset
+            for n, q in enumerate(at):
+                if n not in out and abs(p.x - q.x) < 1e-4 and abs(p.y - q.y) < 1e-4:
+                    out[n] = v.Point
+                    break
+    return sorted(out.items())
+
+
+def _aslant_plan(view, names, shape, dim, to_doc, scale, offset):
+    """_dimension's for a length the view shows aslant -- of a straight edge, or
+    between two planes: axonometric, its line and its extension lines as the 3D
+    dimension's go, between two corners the view shows, one of each side and as
+    high over the 3D one's plane as each other, for its line to be as long in the
+    view as what it measures is. None where there are none, or the view looks
+    along what is measured"""
+    if offset is None:
+        return None
+    edge = _edge_of(dim)
+    if edge is not None:
+        if not isinstance(edge.Curve, Part.Line):
+            return None
+        sides = [[edge.Vertexes[0]], [edge.Vertexes[-1]]]
+    elif dim.Type in ("Width", "Distance"):
+        sides = _sides(dim)
+        if len(sides) != 2 or not all(
+                side and all(isinstance(f.Surface, Part.Plane) for f in side) for side in sides):
+            return None
+    else:
+        return None
+    corners = _corners(view, names, shape, offset)
+    found = [[(n, p) for n, p in corners
+              if any(s.distToShape(Part.Vertex(p))[0] < 1e-6 for s in side)] for side in sides]
+    rot = to_doc.Rotation.multiply(dim.Plane.Rotation)
+    x, y, z = (rot.multVec(App.Vector(*v)) for v in ((1, 0, 0), (0, 1, 0), (0, 0, 1)))
+    text = to_doc.multVec(dim.Plane.multVec(_text3d(dim)))
+    size = dim.Nominal.Value
+    near = 1e-4 * max(1.0, size)
+
+    def shown(v):
+        p = view.projectPoint(v, False) - view.projectPoint(App.Vector(), False)
+        return App.Vector(p.x, p.y, 0)
+
+    line = shown(x)
+    if line.Length < SHORTEST:
+        return None  # looked at along it
+    # Its extension lines lie in the 3D one's plane; that seen on edge, they
+    # stand square to it
+    for out, level in ((y, z), (z, y)):
+        way = shown(out)
+        if way.Length < SHORTEST or abs(line.cross(way).z) < LEAST_LEAN * line.Length * way.Length:
+            continue
+        pairs = []
+        for a, p in found[0]:
+            for b, q in found[1]:
+                d = q - p
+                if a != b and abs(abs(d.dot(x)) - size) < near and abs(d.dot(level)) < near:
+                    pairs.append((round((p - text).Length + (q - text).Length, 6), a, b))
+        if pairs:
+            _far, a, b = min(pairs)
+            at = view.projectPoint(text, False) + offset
+            kind = _Aslant(math.degrees(math.atan2(line.y, line.x)),
+                           math.degrees(math.atan2(way.y, way.x)))
+            return kind, ["Vertex%d" % a, "Vertex%d" % b], (at.x * scale, at.y * scale)
+    return None
+
+
 def _dimensions(sources):
     """The PMI dimensions of the sets whose part is one of the view's sources"""
     out = []
@@ -1767,6 +1905,8 @@ def importAnnotations(view, every=False, replace=False):
             p = view.projectPoint(to_doc.multVec(dim.Plane.multVec(_text3d(dim))), False)
             at = ((p.x + offset.x) * scale, (p.y + offset.y) * scale)
         plan = _dimension(view, names, shape, dim, direction, scale, extent, at, offset)
+        if plan is None and abs(normal.dot(direction)) < PARALLEL:
+            plan = _aslant_plan(view, names, shape, dim, to_doc, scale, offset)
         if plan is None:
             left.append((dim, NOT_TRUE))
             continue
@@ -1776,9 +1916,9 @@ def importAnnotations(view, every=False, replace=False):
         for extra in ds[1:]:
             view.Document.removeObject(extra.Name)
         size = _text_size(dim, kind)
-        if kind == "Distance":
+        if kind == "Distance" or isinstance(kind, _Aslant):
             # turned along its line
-            ux, uy = (abs(u) for u in _across(view, subs, scale))
+            ux, uy = (abs(u) for u in _across(view, subs, scale, kind))
             size = size[0] * ux + size[1] * uy, size[0] * uy + size[1] * ux
         if kind in ANGLES:
             if d is not None and sorted(_subs(d)) == sorted(subs):
@@ -1799,6 +1939,7 @@ def importAnnotations(view, every=False, replace=False):
                 d.References2D = [(view, sub) for sub in subs]
             if d.MeasureAlongEdge != (kind == ALONG):
                 d.MeasureAlongEdge = kind == ALONG
+            _turned(d, kind)
             updated.append(d)
             keepdims.add(d.Name)
             if replace:
@@ -1813,7 +1954,7 @@ def importAnnotations(view, every=False, replace=False):
                     boxes += _angle_room(stays, _Wedge(view, subs, scale, kind == "AngleBeside")
                                          .text(at, size))
                     continue
-                if stays and kind in ("DistanceX", "DistanceY", "Distance"):
+                if stays and kind in LINEAR:
                     boxes += _line_boxes(*stays[-1])
                 boxes.append((at[0] - size[0] / 2, at[1] - size[1] / 2,
                               at[0] + size[0] / 2, at[1] + size[1] / 2))
@@ -1822,7 +1963,7 @@ def importAnnotations(view, every=False, replace=False):
         # Its extension lines, where what it measures puts them: its
         # dimension line moves out past the frames instead. The same for one
         # made before, for a frame to stand where it stood then
-        if kind in ("DistanceX", "DistanceY", "Distance"):
+        if kind in LINEAR:
             dimlines += _dimension_lines(view, subs, kind, wanted, size, scale,
                                          DIMENSION_REACH)[:2]
     leaders = []
@@ -1912,7 +2053,7 @@ def importAnnotations(view, every=False, replace=False):
               if c.isDerivedFrom("TechDraw::DrawPMICallout")]
     # Of the distances the shortest first: a longer one makes way for it, out
     # from the part
-    dimplans.sort(key=lambda p: p[0].Nominal.Value if p[1].startswith("Distance") else 0.0)
+    dimplans.sort(key=lambda p: p[0].Nominal.Value if p[1] in LINEAR else 0.0)
     for dim, kind, subs, wanted, size, d in dimplans:
         if kind in ANGLES:
             x, y = wanted  # its room was kept before the frames took theirs
@@ -1927,7 +2068,7 @@ def importAnnotations(view, every=False, replace=False):
                                  _text_place(size)) or y
             boxes.append((x - size[0] / 2, y - size[1] / 2, x + size[0] / 2, y + size[1] / 2))
             lines = _dimension_lines(view, subs, kind, (x, y), size, scale)
-            if lines and kind.startswith("Distance"):
+            if lines and kind in LINEAR:
                 # The next one's is not drawn on it
                 boxes += _line_boxes(*lines[-1])
         if d is not None:
@@ -1939,6 +2080,7 @@ def importAnnotations(view, every=False, replace=False):
         d.MeasureType = "Projected"
         d.References2D = [(view, sub) for sub in subs]
         d.MeasureAlongEdge = kind == ALONG
+        _turned(d, kind)
         d.Source = dim
         d.Label = dim.Label
         d.X, d.Y = x, y

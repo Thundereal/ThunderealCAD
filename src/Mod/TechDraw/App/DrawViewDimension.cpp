@@ -1231,6 +1231,15 @@ double DrawViewDimension::getDimValue()
             return result;
         }
         result = projectedValue();
+        if (AngleOverride.getValue() && Type.isValue("Distance")) {
+            // Drawn axonometric for a dimension of the 3D model: shorter than
+            // it is, and the model's one says how long. What a view shows of
+            // it at two angles is no measure of anything
+            auto nominal = sourceProperty<App::PropertyQuantity>(Source.getValue(), "Nominal");
+            if (nominal && nominal->getValue() > 0.0) {
+                result = nominal->getValue();
+            }
+        }
     }
 
     return signedValue(result);

@@ -2579,6 +2579,13 @@ of it said the model had no annotations.
   and those selected with it; "Show PMI view" makes one active, as "PMI views" did.
 - **Page From PMI Views** asks about an empty view that annotations face; what the page or a sync
   leaves out is said in a box that stays, with the reasons and what helps.
+- **Lengths in a slanted view** (`TechDrawPMI._aslant_plan`), at any angle: a straight edge's
+  length, a width, a distance between planes come as axonometric dimensions -- a `Distance` with
+  `AngleOverride`, its line as what is measured is projected, its extension lines as the 3D one's
+  plane is, or as its normal where the plane is seen on edge -- between two visible corners as high
+  over that plane as each other. The number is the 3D one's `Nominal`
+  (`DrawViewDimension::getDimValue`). Left out and said: looked at along what is measured, no such
+  corners, diameters, angles, distances to an axis. The angles are set at each import and sync.
 
 ## 11. Decisions (made 2026-11-19)
 

@@ -9,6 +9,9 @@ empty.
 The Pad, the Pocket, the Hole and the Fillet docked, the dock dragged during the
 edit to the panel's least width and to 20, 40 and 60 px above it. Claims at
 each width:
+  - the page is no wider than its room, so nothing at its right is cut off: at
+    the least width the texts that take nothing one by one were all whole, and
+    together they made the page 16 px too wide (register 1173);
   - a text with nothing beside it but empty room is whole;
   - a cut text has no room: given its whole width, the page would need more
     than it has;
@@ -137,10 +140,14 @@ def look(kind, f):
             drag_edge(d, least + more - d.width())
             settle(0.8)
         tag = "%s, %d above its least width" % (kind, more)
+        check("%s: precondition, the dock is as wide as it was dragged" % tag,
+              abs(d.width() - least - more) <= 2, (d.width(), least + more))
         items = cut()
         room = task_area().viewport().width()
         note("INFO %s: dock %d, page %d, cut: %s" % (tag, d.width(), room, told(items)))
         picture("%s-least-%d" % (kind, more))
+        check("%s: the page is no wider than its room" % tag, page().width() <= room,
+              (page().width(), room))
         # more than the gap between two things of a row
         gap = page().style().pixelMetric(QtWidgets.QStyle.PM_LayoutHorizontalSpacing) + 6
         alone = [(plain(w), beside(w)) for w, has, takes in items

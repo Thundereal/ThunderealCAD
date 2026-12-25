@@ -8298,6 +8298,19 @@ private:
     {
         if (saveRenameHook)
             saveRenameHook(sourcename);
+        if (linked) {
+            // A share may say yes to a second name and keep none: the old file
+            // is moved then, as where it says no, and not lost to the rename
+            const Base::FileInfo second(kept);
+            const Base::FileInfo first(targetname);
+            if (!second.exists() || second.size() != first.size()) {
+                linked = false;
+                if (!Base::FileInfo(targetname).renameFile(kept.c_str())) {
+                    Base::Console().Warning("Cannot rename project file to backup file\n");
+                    linked = true;
+                }
+            }
+        }
         Base::FileInfo tmp(sourcename);
         if (tmp.renameFile(targetname.c_str()))
             return;

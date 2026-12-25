@@ -2800,6 +2800,14 @@ is not taken, nothing changes, and the panel says why: "Flatness does not apply 
 a hole or a cylinder". It is the rule by which the panel offers characteristics, so
 the two never differ. What a file says is read as before; the check judges that.
 
+### 10.41 A face that looks the opposite way is another way (register 1142, 2026-12-26)
+
+An annotation moved by hand and picked onto something that goes another way is
+placed anew; one that goes the same way keeps its place. For a flat face the way
+is where it looks (`Callout::looks()`): a flatness taken from the top to the
+bottom stayed above the part, its leader through it. A length and an axis have no
+such side, so parallel is the same way for them, as before.
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

@@ -1830,6 +1830,12 @@ void OverlayTabWidget::setOverlayMode(QWidget *widget, OverlayOption option)
         }
     }
 
+    // A window of its own, a popup of the panel, keeps its look: it is not laid
+    // over the view with it, and an open one is hidden by having its flags set,
+    // which the keyboard coming to the panel did to it (register 1129)
+    if(widget != this && widget->isWindow())
+        return;
+
     _setOverlayMode(widget, option);
 
     if(qobject_cast<QComboBox*>(widget)) {

@@ -75,6 +75,7 @@
 #include <XCAFDoc_ViewTool.hxx>
 #include <XCAFView_Object.hxx>
 
+#include <App/Application.h>
 #include <App/Document.h>
 #include <App/ElementNamingUtils.h>
 #include <App/DocumentObjectGroup.h>
@@ -147,6 +148,9 @@ public:
         TDF_Label main = info.hDoc->Main();
         _shapes = XCAFDoc_DocumentTool::ShapeTool(main);
         _tool = XCAFDoc_DocumentTool::DimTolTool(main);
+        const std::string system = Import::ReaderStep::originatingSystem(info.hDoc);
+        _ours = system == App::Application::getExecutableName() || system == "Thundereal"
+            || system == "FreeCAD";
     }
 
     Step::Report run()
@@ -602,29 +606,43 @@ private:
         return obj;
     }
 
-    /// The file's plane and text point, in the object's placement
+    /// The file's plane and text point, in the object's placement. \a framed:
+    /// \a graphic is a tolerance's frame, whose height tells the text's
     void place(Callout* c, Part::Feature* obj, bool hasPlane, const gp_Ax2& plane, bool hasText,
-               const gp_Pnt& textPoint, const TopoDS_Shape& graphic = TopoDS_Shape())
+               const gp_Pnt& textPoint, const TopoDS_Shape& graphic, bool framed = false)
     {
-        if (!graphic.IsNull() && hasPlane) {
-            // The file's frame, in its plane: its height is twice the text's
+        if (!hasPlane) {
+            return;
+        }
+        gp_Ax3 ax(plane);
+        // OCCT gives as the text's point the plane's origin where that is in
+        // the graphic's box, and the box's middle where it is not. In a file
+        // this program wrote the origin is where the callout stood, also where
+        // what is drawn begins beside it: a dimension whose leader leaves at
+        // the far end, 0.23 mm, came back in the middle, 25 mm off (register
+        // 1126). Of other files' origins outside their graphic nothing is known
+        bool atOrigin = !hasText;
+        if (!graphic.IsNull()) {
             gp_Trsf toPlane;
-            toPlane.SetTransformation(gp_Ax3(plane));
+            toPlane.SetTransformation(ax);
             Bnd_Box box;
             BRepBndLib::Add(graphic.Moved(TopLoc_Location(toPlane)), box);
             if (!box.IsVoid()) {
                 double x0, y0, z0, x1, y1, z1;
                 box.Get(x0, y0, z0, x1, y1, z1);
-                if (y1 - y0 > Precision::Confusion()) {
+                if (framed && y1 - y0 > Precision::Confusion()) {
+                    // The file's frame, in its plane: its height is twice the text's
                     _frameHeight = _frameHeight > 0 ? std::min(_frameHeight, y1 - y0) : y1 - y0;
                 }
+                const double slack = 0.1 * std::min(x1 - x0, y1 - y0);
+                auto beside = [slack](double low, double high) {
+                    return low <= slack && high >= -slack;
+                };
+                atOrigin = atOrigin
+                    || (_ours && beside(x0, x1) && beside(y0, y1) && beside(z0, z1));
             }
         }
-        if (!hasPlane) {
-            return;
-        }
-        gp_Ax3 ax(plane);
-        if (hasText) {
+        if (!atOrigin) {
             ax.SetLocation(textPoint);
         }
         auto vec = [](const gp_XYZ& v) { return Base::Vector3d(v.X(), v.Y(), v.Z()); };
@@ -738,7 +756,7 @@ private:
         // occurrence), and its name
         aspects(d, l);
         place(d, f.object, obj->HasPlane(), obj->GetPlane(), obj->HasPointText(),
-              obj->GetPointTextAttach());
+              obj->GetPointTextAttach(), obj->GetPresentation());
         graphic(d, f.object, obj);
         ++_report.datums;
     }
@@ -908,7 +926,7 @@ private:
             refer(t->Side, f, false);
         }
         place(t, owner, obj->HasPlane(), obj->GetPlane(), obj->HasPointText(),
-              obj->GetPointTextAttach());
+              obj->GetPointTextAttach(), obj->GetPresentation());
         graphic(t, owner, obj);
         ++_report.targets;
     }
@@ -2110,7 +2128,7 @@ private:
             }
         }
         place(gt, f.object, obj->HasPlane(), obj->GetPlane(), obj->HasPointText(),
-              obj->GetPointTextAttach(), obj->GetPresentation());
+              obj->GetPointTextAttach(), obj->GetPresentation(), true);
         graphic(gt, f.object, obj);
         ++_report.tolerances;
     }
@@ -2435,7 +2453,7 @@ private:
         }
         dim->Modifiers.setValues(mods);
         place(dim, f1.object, obj->HasPlane(), obj->GetPlane(), obj->HasTextPoint(),
-              obj->GetPointTextAttach());
+              obj->GetPointTextAttach(), obj->GetPresentation());
         graphic(dim, f1.object, obj);
         _values.emplace_back(dim, value);
         ++_report.dimensions;
@@ -2600,7 +2618,7 @@ private:
             refer(n->Side, f, false);
         }
         place(n, owner, p.obj->HasPlane(), p.obj->GetPlane(), p.obj->HasTextPoint(),
-              p.obj->GetPointTextAttach());
+              p.obj->GetPointTextAttach(), p.obj->GetPresentation());
         graphic(n, owner, p.obj);
         ++_report.notes;
     }
@@ -2820,6 +2838,8 @@ public:
     std::vector<std::pair<Dimension*, double>> _values;
     /// The smallest frame the file draws: one row, no leader
     double _frameHeight = 0;
+    /// Whether this program wrote the file: its header names it
+    bool _ours = false;
     std::vector<Callout*> _made;
     std::vector<std::pair<Callout*, TopoDS_Shape>> _graphics;
     std::map<Callout*, std::string> _graphicTypes;

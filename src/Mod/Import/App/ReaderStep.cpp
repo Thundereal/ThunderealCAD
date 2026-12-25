@@ -27,7 +27,9 @@
 #include <algorithm>
 #include <Standard_Version.hxx>
 #include <NCollection_HSequence.hxx>
+#include <APIHeaderSection_MakeHeader.hxx>
 #include <STEPCAFControl_Reader.hxx>
+#include <TDataStd_Comment.hxx>
 #if OCC_VERSION_HEX >= 0x070500
 #include <Message_ProgressRange.hxx>
 #include <Message_ProgressScope.hxx>
@@ -108,6 +110,31 @@ struct ForkReader
 };
 }  // namespace
 #endif
+
+namespace
+{
+/// Keeps with the document what the file's header says wrote it
+void keepOriginatingSystem(STEPCAFControl_Reader& reader, const Handle(TDocStd_Document)& hDoc)
+{
+    APIHeaderSection_MakeHeader header(reader.ChangeReader().StepModel());
+    if (!header.HasFn()) {
+        return;
+    }
+    Handle(TCollection_HAsciiString) system = header.OriginatingSystem();
+    if (!system.IsNull()) {
+        TDataStd_Comment::Set(hDoc->Main(), TCollection_ExtendedString(system->String()));
+    }
+}
+}  // namespace
+
+std::string ReaderStep::originatingSystem(const Handle(TDocStd_Document)& hDoc)
+{
+    Handle(TDataStd_Comment) kept;
+    if (hDoc.IsNull() || !hDoc->Main().FindAttribute(TDataStd_Comment::GetID(), kept)) {
+        return {};
+    }
+    return TCollection_AsciiString(kept->Get(), '?').ToCString();
+}
 
 struct ReaderStep::Stream
 {
@@ -285,6 +312,7 @@ void ReaderStep::transferRootRange(Handle(TDocStd_Document) hDoc, int first, int
         THROWM(Base::RuntimeError, "ReaderStep: no open stream")
     }
     auto& s = *stream;
+    keepOriginatingSystem(s.reader, hDoc);
     ForkReader::get().transferRootRange(s.reader,
                                         first,
                                         last,
@@ -323,6 +351,8 @@ void ReaderStep::read(Handle(TDocStd_Document) hDoc)  // NOLINT
     if (aReader.ReadFile(name8bit.c_str()) != IFSelect_RetDone) {
         THROWM(Base::FileException, "Cannot read STEP file", file);
     }
+
+    keepOriginatingSystem(aReader, hDoc);
 
 #if OCC_VERSION_HEX >= 0x070500
     opencascade::handle<Part::ProgressIndicator> pi = new Part::ProgressIndicator(100);

@@ -65,6 +65,10 @@ public:
 
     void read(Handle(TDocStd_Document) hDoc);
 
+    /// The originating system the header of the file read into \a hDoc names,
+    /// empty for none
+    static std::string originatingSystem(const Handle(TDocStd_Document) & hDoc);
+
     /** @name Streamed (batched) reading
      * openStream() parses the file and returns the number of transferable
      * roots, keeping the OCCT reader alive; transferRootRange() then moves a

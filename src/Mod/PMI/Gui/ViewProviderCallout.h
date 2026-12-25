@@ -106,9 +106,19 @@ public:
     {
         return true;
     }
-    /// A geometric tolerance is edited in the frame builder
+    /// An annotation is edited in its panel, TaskDlgCallout: a geometric
+    /// tolerance's has the frame builder too
     bool setEdit(int ModNum) override;
     void unsetEdit(int ModNum) override;
+    /// Opens the panel. With another annotation's panel up, that one is
+    /// taken as with OK first; any other panel stays, and this is refused. A
+    /// double click in a 3D view on the annotation comes here as well
+    bool doubleClicked() override;
+    /// The next setEdit() is of an annotation its command has just made and
+    /// whose step is still open: the panel goes on in that step
+    static void editAsMade(bool made);
+    /// The icon of an annotation's kind, by its name in the resources
+    static const char* iconName(const App::DocumentObject* obj);
 
     /// Taken into or out of a PMI view, or made: what each view a PMI view
     /// is active in hides is made again (sec 6.3)

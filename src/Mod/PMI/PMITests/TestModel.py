@@ -1371,6 +1371,41 @@ class TestPresentation(Base):
         on(*upright)
         self.assertTrue(self.between_lines(dim, (0, 0, 0), (0, 0, 10)), dim.Plane)
 
+    def test_a_length_stands_under_no_other(self):
+        # A second length on one edge was stacked under the first, in its
+        # plane: put on another edge it stayed there, a text on a leader
+        edge = self.edge(20, 0, 10)
+        dims = [self.add("Dimension", "Length", Type="CurveLength", TextHeight=3.5,
+                         References=[(self.solid, [edge])]) for _ in range(2)]
+        self.recompute()
+        first, second = dims
+        self.assertIsNone(PMI.stackUnder(second))
+        width = self.add("Dimension", "Width", Type="Width",
+                         Features=[self.feature(LEFT, RIGHT)])
+        again = self.add("Dimension", "Again", Type="Width",
+                         Features=[self.feature(LEFT, RIGHT)])
+        self.recompute()
+        self.assertIsNone(PMI.stackUnder(again))
+        # A diameter still stands with what is on its hole
+        dia = self.add("Dimension", "Dia", Type="Diameter", Features=[self.feature(HOLE)])
+        frame = self.add("GeometricTolerance", "Round", Characteristic="Cylindricity",
+                         Feature=self.feature(HOLE), Value=0.05)
+        self.recompute()
+        self.assertEqual(PMI.stackUnder(frame), dia)
+        # Side by side, a slot apart
+        for d in dims:
+            self.assertTrue(self.between_lines(d, (0, 0, 10), (40, 0, 10)), d.Name)
+        self.assertGreater(abs(first.Plane.Base.y - second.Plane.Base.y), 3)
+        # One an older version stacked comes free when it is put elsewhere,
+        # in a PMI view too
+        top = self.add("View", "Top", Standard="Top")
+        first.Views = second.Views = [top]
+        second.AttachedTo = first
+        self.recompute()
+        self.assertEqual(PMI.reattach(second, self.solid, [self.edge(0, 10, 10)]), (True, ""))
+        self.assertIsNone(second.AttachedTo)
+        self.assertTrue(self.between_lines(second, (0, 0, 10), (0, 20, 10)), second.Plane)
+
     def test_a_tolerance_put_on_what_faces_another_way_is_placed_anew(self):
         flat = self.add("GeometricTolerance", "Flat", Characteristic="Flatness", Value=0.05,
                         References=[(self.solid, [face_at(self.solid.Shape, TOP)])])

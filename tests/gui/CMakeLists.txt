@@ -825,6 +825,11 @@ fc_add_gui_test(GuiPartDesignExtensionsToolbar_tests_run pd-extensions-toolbar.p
 fc_add_gui_test(GuiPMIBodyWithoutSolidBody_tests_run pmi-body-without-solid-body.py
                 --timeout 200)
 
+# A click on a checked toggle takes the tool bars away whatever asks for them, until
+# something new asks; an edit asks in its own document only (register 1118).
+fc_add_gui_test(GuiToolContextToggleHides_tests_run tool-context-toggle-hides.py
+                --timeout 240)
+
 # 2026-12-23: a body's PMI group beside Misc in the tree, not under it, and none of its members
 # listed there a second time (973)
 fc_add_gui_test(GuiPMIBesideMisc_tests_run pmi-beside-misc.py --timeout 200)

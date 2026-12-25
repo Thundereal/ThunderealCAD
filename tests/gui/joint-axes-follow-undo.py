@@ -422,11 +422,19 @@ def top(part):
 
 def grip(doc):
     """A point of the joined parts at which the pointer lights the part and
-    not the joint's symbol, which lies over the middle of their faces: near a
-    corner of the upper face"""
-    for spot in ((2, 8, 10), (8, 2, 10), (8, 8, 10), (2, 2, 10)):
+    not the joint's symbol. The symbol's disc lies over the middle of their
+    faces and is as large as the view makes it, a share of the height in view:
+    far enough out it covers the whole face, and which of the two the pointer
+    gets under it is not the same on every box (register 1102). So the first
+    of these that lights a part: near the corners of the upper face, on it
+    toward its edges, then low on the two side faces in view"""
+    spots = [(2, 8, 10), (8, 2, 10), (8, 8, 10), (2, 2, 10)]
+    spots += [(9, 5, 10), (5, 9, 10), (1, 5, 10), (5, 1, 10), (9.5, 9.5, 10), (0.5, 0.5, 10)]
+    spots += [(10, 5, z) for z in (1, 2, 3)] + [(5, 0, z) for z in (1, 2, 3)]
+    for spot in spots:
         at = tuple(doc.Third.Placement.multVec(FreeCAD.Vector(*spot)))
         if hover(at).split(".")[0] in ("Arm", "Third"):
+            note("INFO the joined part is taken by %s of its box" % (spot,))
             return at
     return None
 

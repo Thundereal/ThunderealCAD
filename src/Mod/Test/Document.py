@@ -12690,7 +12690,7 @@ class TransactionBranchCases(unittest.TestCase):
         ours, theirs = self.assemblyCopies(log)
         doc = self.track(FreeCAD.openDocument(os.path.join(ours, "Asm.FCStd")))
         for name, d in FreeCAD.listDocuments().items():
-            if d.FileName == os.path.join(ours, "Part.FCStd"):
+            if d.FileName and samePath(d.FileName, os.path.join(ours, "Part.FCStd")):
                 self.track(d)
         before = sorted(FreeCAD.listDocuments())
         res = doc.importTransactionFork(os.path.join(theirs, "Asm.FCStd"))

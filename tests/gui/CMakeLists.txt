@@ -6696,6 +6696,11 @@ fc_add_gui_test(GuiAppSaveClearsModified_tests_run
                 app-save-clears-modified.py
                 --timeout 300)
 
+# register 1100: a file opened by another path to it is the document that has
+# it, with no question then or at a save; a second document of it, made by a
+# script, does not save over the first
+fc_add_gui_test(GuiOneFileOneDocument_tests_run one-file-one-document.py --timeout 180)
+
 # register 933: a save the disk has no room for says so in a dialog, leaves the
 # file as it was and the document open and modified
 fc_add_gui_test(GuiSaveThatFailsSaysSo_tests_run

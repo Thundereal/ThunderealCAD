@@ -23,6 +23,7 @@
 
 #include "PreCompiled.h"
 
+#include <Base/Console.h>
 #include <Base/FileInfo.h>
 #include <Base/Interpreter.h>
 #include <Base/Stream.h>
@@ -30,6 +31,7 @@
 #include "Actor.h"
 #include "Application.h"
 #include <optional>
+#include <set>
 #include <sstream>
 
 #include "Document.h"
@@ -226,6 +228,27 @@ PyObject*  DocumentPy::save(PyObject * args)
     Py_Return;
 }
 
+/** Say that a script has written a compact file under the ending every FreeCAD
+ * takes for its own (register 1220), once for a document.
+ *
+ * Another FreeCAD opens it as an empty document, and a save there writes that
+ * over it. The Save dialog has said it by the time it comes here, and gives such
+ * a file its own ending.
+ */
+static void sayCompactUnderCommonName(const App::Document& doc, const std::string& file)
+{
+    static std::set<std::string> told;
+    if (doc.getSaveSchemaVersion() < 5 || !Base::FileInfo(file).hasExtension("FCStd")
+        || !told.insert(doc.Uid.getValueStr()).second) {
+        return;
+    }
+    Base::Console().Warning(
+        "'%s' is saved in the compact format: it will not open in any other FreeCAD. For a "
+        "file that opens everywhere, set the document's property SaveSchemaVersion to 4 and "
+        "save it again; that format keeps no history.\n",
+        file.c_str());
+}
+
 PyObject*  DocumentPy::saveAs(PyObject * args)
 {
     PythonSaveTrigger trigger;
@@ -240,6 +263,7 @@ PyObject*  DocumentPy::saveAs(PyObject * args)
 
     PY_TRY {
         getDocumentPtr()->saveAs(utf8Name.c_str());
+        sayCompactUnderCommonName(*getDocumentPtr(), getDocumentPtr()->FileName.getStrValue());
         Py_Return;
     }PY_CATCH
 }
@@ -256,6 +280,7 @@ PyObject*  DocumentPy::saveCopy(PyObject * args)
 
     PY_TRY {
         getDocumentPtr()->saveCopy(fn, Base::asBoolean(withHistory));
+        sayCompactUnderCommonName(*getDocumentPtr(), fn);
         Py_Return;
     }PY_CATCH
 }

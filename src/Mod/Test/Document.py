@@ -18554,12 +18554,26 @@ class TransactionTwoProcessCases(unittest.TestCase):
 
     def putThere(self, source, path):
         import shutil
+        import time
 
+        # Windows refuses a file that another program has open, and a virus
+        # scanner opens a file just written, for a moment: that one refusal
+        # (ERROR_SHARING_VIOLATION) is asked again for two seconds. Any other,
+        # and this one after them, is an error of the test
+        end = time.monotonic() + 2
+        while True:
+            try:
+                if os.path.isdir(source):
+                    shutil.rmtree(path)
+                else:
+                    shutil.copyfile(source, path)
+                break
+            except OSError as e:
+                if getattr(e, "winerror", None) != 32 or time.monotonic() > end:
+                    raise
+                time.sleep(0.1)
         if os.path.isdir(source):
-            shutil.rmtree(path)
             shutil.copytree(source, path)
-        else:
-            shutil.copyfile(source, path)
 
     def content(self, path):
         # What a save would write: not the lock and the marker beside it

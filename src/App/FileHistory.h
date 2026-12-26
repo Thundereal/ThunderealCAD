@@ -365,6 +365,9 @@ public:
     /// an 8.3 short name and its long one are the same (canonicalPath keeps
     /// the spelling it is given).
     static bool samePath(const std::string& a, const std::string& b);
+    /// The same text for one file and another for another: what samePath()
+    /// compares, for one path to be looked for among many.
+    static std::string pathKey(const std::string& path);
     /// What a file says of the save it is from, with nothing of a history
     /// read (docs/TransactionLogJournal.md sec 30.19).
     struct Saved

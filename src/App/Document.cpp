@@ -7845,6 +7845,26 @@ bool Document::save ()
                 + "' is still open with your changes: save it under another name. File";
             THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
         }
+        // Nor what another document here has saved there since this one read or
+        // wrote it. An open gives back the document that has the file, so there
+        // are two only where a script made them (register 1100)
+        const std::string key = FileHistory::pathKey(file);
+        for (auto other : GetApplication().getDocuments()) {
+            if (other == this || !other->d->diskStamp.valid()
+                    || other->testStatus(Document::VersionDoc)
+                    || other->testStatus(Document::TempDoc)
+                    || FileHistory::pathKey(other->FileName.getStrValue()) != key)
+                continue;
+            const DiskStamp now = DiskStamp::of(file);
+            if (!now.valid() || !now.sameAs(other->d->diskStamp) || now.sameAs(d->diskStamp))
+                continue;
+            const std::string label = Label.getValue();
+            const std::string text = "Not saved: document '" + other->Label.getStrValue()
+                + "' is open on the same file and has saved it since '" + label
+                + "' read it. The file was left as it is. '" + label
+                + "' is still open with your changes: save it under another name. File";
+            THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
+        }
         // A pull left to merge is that file's: a save to another, or to it
         // gone since, has no other save to take in, and lets the merge go
         // (sec 38.21 F7). The branch stays in the log, to merge by hand; a

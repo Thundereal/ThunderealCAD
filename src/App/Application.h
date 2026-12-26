@@ -169,18 +169,14 @@ public:
     enum class PathMatchMode {
         /// Match by resolving to absolute file path
         MatchAbsolute = 0,
-        /** Match by absolute path first. If not found then match by resolving
-         * to canonical file path where any intermediate '.' '..' and symlinks
-         * are resolved.
+        /** Match by absolute path first. If not found then match the file
+         * itself, by whatever path it is reached: through a link to it or to
+         * a folder above it, and on Windows through a junction, a subst drive
+         * or a short name (FileHistory::samePath()). One file is one document
+         * here (register 1100): opened a second time by another path, the
+         * open one is given back.
          */
         MatchCanonical = 1,
-        /** Same as MatchCanonical, but if a document is found by canonical
-         * path match, which means the document can be resolved using two
-         * different absolute path, a warning is printed and the found document
-         * is not returned. This is to allow the caller to intentionally load
-         * the same physical file as separate documents.
-         */
-        MatchCanonicalWarning = 2,
     };
     /** Retrieve a document based on file path
      *

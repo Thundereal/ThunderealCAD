@@ -991,25 +991,15 @@ Document *Application::getDocumentByPath(const char *path, PathMatchMode checkCa
     if (checkCanonical == PathMatchMode::MatchAbsolute)
         return nullptr;
 
-    std::string filepath = FileInfo(path).filePath();
-    QString canonicalPath = QFileInfo(QString::fromUtf8(path)).canonicalFilePath();
-    // A file that is not there has no canonical path, and neither has an open
-    // document whose file was deleted: "" matched "", and a link to a missing
-    // file was given that document.
-    if (canonicalPath.isEmpty())
+    // A file that is not there is no document's, though one that is open may
+    // have had it there: a link to a missing file was given such a document
+    if (DocMap.empty() || !QFileInfo::exists(QString::fromUtf8(path)))
         return nullptr;
+    const std::string key = FileHistory::pathKey(path);
     for (const auto &v : DocMap) {
-        QFileInfo fi(QString::fromUtf8(v.second->FileName.getValue()));
-        if (canonicalPath == fi.canonicalFilePath()) {
-            if (checkCanonical == PathMatchMode::MatchCanonical)
-                return v.second;
-            bool samePath = (canonicalPath == QString::fromUtf8(filepath.c_str()));
-            FC_WARN("Identical physical path '" << canonicalPath.toUtf8().constData() << "'\n"
-                    << (samePath?"":"  for file '") << (samePath?"":filepath.c_str()) << (samePath?"":"'\n")
-                    << "  with existing document '" << v.second->Label.getValue()
-                    << "' in path: '" << v.second->FileName.getValue() << "'");
-            break;
-        }
+        const auto &file = v.second->FileName.getStrValue();
+        if (!file.empty() && FileHistory::pathKey(file) == key)
+            return v.second;
     }
     return nullptr;
 }
@@ -1336,8 +1326,10 @@ Document* Application::openDocumentPrivate(const char * FileName,
         THROWM(Base::FileSystemError, str.str().c_str())
     }
 
-    // Before creating a new document we check whether the document is already open
-    auto doc = getDocumentByPath(File.filePath().c_str(), PathMatchMode::MatchCanonicalWarning);
+    // Before creating a new document we check whether the document is already
+    // open, by this path or by another one to the same file: two documents of
+    // one file each saved over what the other had changed (register 1100)
+    auto doc = getDocumentByPath(File.filePath().c_str(), PathMatchMode::MatchCanonical);
     if(doc) {
         if(doc->testStatus(App::Document::PartialDoc)
                 || doc->testStatus(App::Document::PartialRestore)) {

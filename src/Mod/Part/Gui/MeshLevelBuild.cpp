@@ -82,6 +82,7 @@
 #include <TopTools_MapOfShape.hxx>
 
 #include <algorithm>
+#include <atomic>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
@@ -90,6 +91,9 @@
 #include <set>
 #include <vector>
 
+#include <QCoreApplication>
+
+#include <Base/Console.h>
 #include <Mod/Part/App/MeshService.h>
 #include <Mod/Part/App/Tools.h>
 #include <Gui/Renderer/SceneDump.h>
@@ -761,6 +765,17 @@ bool PartGui::buildMeshLevel(const TopoDS_Shape &shape,
     }
 }
 
+void PartGui::sayLessDetailForMemory()
+{
+    static std::atomic<bool> said {false};
+    if (said.exchange(true))
+        return;
+    Base::Console().Warning("%s\n",
+        QCoreApplication::translate("PartGui::MeshLevel",
+            "Not enough free memory to draw some shapes in full detail. "
+            "They are shown in less detail.").toUtf8().constData());
+}
+
 bool PartGui::meshLevelTwin(const TopoDS_Shape &twin, double deflection,
                             double angle, bool *outOfMemory,
                             const TopoDS_Shape *standsFor)
@@ -781,6 +796,8 @@ bool PartGui::meshLevelTwin(const TopoDS_Shape &twin, double deflection,
                                        preMeshCrashesForTest(twin), &noMemory);
         if (outOfMemory)
             *outOfMemory = noMemory;
+        if (noMemory)
+            sayLessDetailForMemory();
         return made;
     }
     catch (const Standard_Failure &e) {

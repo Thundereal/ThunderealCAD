@@ -22,8 +22,10 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <condition_variable>
 #include <deque>
@@ -62,6 +64,7 @@
 #include <Base/Interpreter.h>
 #include <Base/Parameter.h>
 #include <Base/Stream.h>
+#include <Base/SystemMemory.h>
 
 #include "Application.h"
 #include "LocalSockets.h"
@@ -94,6 +97,7 @@ struct Settings
     long kept = 2;      ///< ServiceWorkersKept
     double idle = 30.0; ///< ServiceIdleSeconds
     std::string command;  ///< Command
+    long floorMB = 0;     ///< LevelMemoryFloorMB of View/Render, 0 for its own
     /// The user's and the system's parameters as the helpers' own copies
     /// are written, made on that thread too
     std::string user;
@@ -130,7 +134,7 @@ std::string saved(const ParameterManager& manager)
     return std::string(reinterpret_cast<const char*>(target.getRawBuffer()), target.getLen());
 }
 
-/// On the application's thread: the four values
+/// On the application's thread: the values above the copies
 void readSettings()
 {
     Settings read;
@@ -139,12 +143,16 @@ void readSettings()
     read.kept = App::WorkerParams::getServiceWorkersKept();
     read.idle = App::WorkerParams::getServiceIdleSeconds();
     read.command = App::WorkerParams::getCommand();
+    read.floorMB = GetApplication()
+                       .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View/Render")
+                       ->GetInt("LevelMemoryFloorMB", 0);
     std::lock_guard<std::mutex> lock(settingsLock());
     auto& s = settings();
     s.workers = read.workers;
     s.kept = read.kept;
     s.idle = read.idle;
     s.command = std::move(read.command);
+    s.floorMB = read.floorMB;
 }
 
 /// On the application's thread: the copies made again, if a parameter
@@ -405,6 +413,8 @@ struct Call
     std::string module;
     std::string request;
     double timeout = 0;
+    std::size_t reserve = 0;  ///< what it may take, before anything is known
+    std::size_t grown = 0;    ///< what its helper took over it, as last seen
     ServiceWorkers::Reply reply;
     bool done = false;
 };
@@ -419,8 +429,9 @@ public:
         return *s;
     }
 
+    /// `mayWait`: whether the thread may stand until there is room
     ServiceWorkers::Reply call(const std::string& kind, const std::string& module,
-                               const std::string& request, double timeout)
+                               const std::string& request, double timeout, bool mayWait)
     {
         auto c = std::make_shared<Call>();
         c->reply.error = tooBig(request.size());
@@ -454,6 +465,24 @@ public:
             }
             prepare(lock);
         }
+        // What a request will take is not known before it is made. One of a
+        // few faces takes next to nothing, and most are; how much a large one
+        // can, only the looks at its helper say
+        c->reserve = request.size() < LargeRequest ? SmallReserve : LargeReserve;
+        if (mayWait && !roomFor(*c)) {
+            ++waitedForRoom;
+            // Counted: a stop() can be over between two looks
+            const long before = stops;
+            while (stops == before && !roomFor(*c)) {
+                done.wait_for(lock, std::chrono::milliseconds(200));
+            }
+            if (stops != before) {
+                c->reply.error = "the helpers were stopped";
+                c->reply.stopped = true;
+                return c->reply;
+            }
+        }
+        out.push_back(c);
         queue.push_back(c);
         int idle = 0;
         for (auto& o : owners) {
@@ -465,6 +494,7 @@ public:
         }
         cv.notify_all();
         done.wait(lock, [&] { return c->done; });
+        out.erase(std::find(out.begin(), out.end(), c));
         c->reply.seconds = now() - began;
         ++calls;
         seconds += c->reply.seconds;
@@ -479,6 +509,7 @@ public:
         {
             std::lock_guard<std::mutex> lock(m);
             stopping = true;
+            ++stops;
             ending.swap(owners);
             cv.notify_all();
         }
@@ -575,7 +606,52 @@ public:
         i.sent = sent;
         i.received = received;
         i.directory = root;
+        i.memoryEnded = memoryEnded;
+        i.waited = waitedForRoom;
+        i.most = most;
         return i;
+    }
+
+    /** The bytes to be had over the floor, 0 for none; `available` what there
+     * is in all, -1 for not known, when everything has room.
+     *
+     * FC_TEST_HELPER_ROOM_MB, a test's seam, has the helpers -- and nothing
+     * else -- live in a machine with that much free: only ever less than
+     * there is. Looked at each time, so that a test can change it.
+     */
+    std::size_t room(std::size_t floor, std::size_t helpers, bool* known = nullptr) const
+    {
+        std::size_t available = Base::availableMemory();
+        if (const char* env = std::getenv("FC_TEST_HELPER_ROOM_MB")) {
+            const std::size_t all = static_cast<std::size_t>(std::atol(env)) << 20;
+            const std::size_t left = all > helpers ? all - helpers : 1;
+            available = available ? std::min(available, left) : left;
+        }
+        if (known) {
+            *known = available != 0;
+        }
+        return available > floor ? available - floor : 0;
+    }
+
+    /// The memory kept free: LevelMemoryFloorMB, or with 0, its default, a
+    /// sixteenth of the machine's and 512 MB at least
+    static std::size_t memoryFloor()
+    {
+        long set = 0;
+        {
+            std::lock_guard<std::mutex> lock(settingsLock());
+            set = settings().floorMB;
+        }
+        if (set > 0) {
+            return static_cast<std::size_t>(set) << 20;
+        }
+        return std::max(std::size_t(512) << 20, Base::totalMemory() / 16);
+    }
+
+    std::size_t roomNow()
+    {
+        std::lock_guard<std::mutex> lock(m);
+        return room(memoryFloor(), helpersHold());
     }
 
 private:
@@ -586,7 +662,99 @@ private:
         long pid = 0;
         int number = 0;
         std::size_t held = 0;  ///< its helper's receive buffer's room, after a call
+        std::shared_ptr<Call> call;  ///< the one its helper makes
+        std::size_t size = 0;        ///< what its helper holds, as last seen
+        std::size_t before = 0;      ///< what it held as the call began
+        bool overMemory = false;     ///< to be ended, its call with no memory
     };
+
+    /// Under the lock: what the helpers hold, as last seen
+    std::size_t helpersHold() const
+    {
+        std::size_t all = 0;
+        for (auto& o : owners) {
+            all += o->size;
+        }
+        return all;
+    }
+
+    /// Under the lock: whether `c` can go to a helper beside those that are
+    /// out, each of which may still take what is left of its reserve. The only
+    /// one always can: how much it takes is seen as it grows, and nothing
+    /// would ever make the room for it
+    bool roomFor(const Call& c) const
+    {
+        // Nor is it asked where the last look, not long ago, saw plenty: a
+        // load makes thousands of calls
+        if (out.empty() || (plenty && now() < nextLook)) {
+            return true;
+        }
+        bool known = false;
+        const std::size_t have = room(memoryFloor(), helpersHold(), &known);
+        if (!known) {
+            return true;
+        }
+        std::size_t promised = c.reserve;
+        for (auto& o : out) {
+            promised += o->reserve > o->grown ? o->reserve - o->grown : 0;
+        }
+        return have >= promised;
+    }
+
+    /** Look at the memory, from any owner's thread with a call out: under the
+     * floor, the helper that grew the most over its call is to be ended.
+     *
+     * Sooner again the less there is over the floor: one mesh was measured to
+     * take up to 0.6 GB a second, and there can be several. A helper is
+     * ended by its own thread, which sees it within a tenth of a second; no
+     * other is chosen until it has gone and there was another look.
+     */
+    void look()
+    {
+        std::lock_guard<std::mutex> lock(m);
+        const double at = now();
+        if (at < nextLook) {
+            return;
+        }
+        for (auto& o : owners) {
+            if (o->overMemory) {
+                return;
+            }
+        }
+        std::size_t all = 0;
+        std::size_t grown = 0;
+        Owner* largest = nullptr;
+        for (auto& o : owners) {
+            o->size = o->pid ? Base::processMemory(o->pid) : 0;
+            all += o->size;
+            if (!o->call) {
+                continue;
+            }
+            o->call->grown = o->size > o->before ? o->size - o->before : 0;
+            grown += o->call->grown;
+            if (!largest || o->call->grown > largest->call->grown) {
+                largest = o.get();
+            }
+        }
+        most = std::max(most, all);
+        const std::size_t floor = memoryFloor();
+        bool known = false;
+        const std::size_t have = room(floor, all, &known);
+        constexpr double Fastest = 4.0 * (std::size_t(1) << 30);
+        nextLook = at + std::clamp(static_cast<double>(have) / Fastest, 0.05, 1.0);
+        plenty = have > std::size_t(QThread::idealThreadCount()) * LargeReserve;
+        if (!known || !largest) {
+            return;
+        }
+        if (have > 0 && !(have < floor && Base::memoryPressure() >= 2)) {
+            return;
+        }
+        // Another program has it: ending these would give nothing back
+        if (grown < std::min(std::size_t(256) << 20, floor / 2)) {
+            return;
+        }
+        largest->overMemory = true;
+    }
 
     /// Under the lock: the directory and the configuration the helpers read
     void prepare(std::unique_lock<std::mutex>&)
@@ -813,6 +981,15 @@ private:
         std::lock_guard<std::mutex> lock(m);
         c->done = true;
         me.busy = false;
+        me.call.reset();
+        me.overMemory = false;
+        if (me.pid == 0) {
+            me.size = 0;
+        }
+        if (c->reply.noMemory) {
+            // Its helper has gone: what it had to itself
+            c->reply.room = room(memoryFloor(), helpersHold());
+        }
         me.held = h.buffer.capacity();
         done.notify_all();
     }
@@ -931,6 +1108,12 @@ private:
                 }
                 c->reply.started = now() - began;
             }
+            {
+                const std::size_t holds = Base::processMemory(me.pid);
+                std::lock_guard<std::mutex> lock(m);
+                me.size = me.before = holds;
+                me.call = c;
+            }
             json head {{"kind", c->kind}, {"module", c->module}};
             const QByteArray bytes = message(head, c->request);
             {
@@ -943,7 +1126,14 @@ private:
             if (send(*h.socket, bytes)) {
                 QProcess* process = h.process.get();
                 got = receive(*h.socket, h.buffer, header, body, now() + c->timeout,
-                              [this, process] {
+                              [this, process, &me] {
+                                  look();
+                                  {
+                                      std::lock_guard<std::mutex> lock(m);
+                                      if (me.overMemory) {
+                                          return false;
+                                      }
+                                  }
                                   // Not waited for past a stop(); and asked,
                                   // as its end is seen no other way here
                                   return !stopping && process->state() != QProcess::NotRunning
@@ -958,7 +1148,27 @@ private:
                 finish(me, h, c);
                 break;
             }
-            if (got == Got::Message) {
+            bool over = false;
+            {
+                std::lock_guard<std::mutex> lock(m);
+                over = me.overMemory && got != Got::Message;
+                memoryEnded += over ? 1 : 0;
+            }
+            if (over) {
+                // Told apart from one that died: ended here, for the
+                // machine's sake
+                h.process->kill();
+                h.process->waitForFinished(5000);
+                char text[96];
+                std::snprintf(text, sizeof(text), "the helper was ended at %.0f MB, making ",
+                              static_cast<double>(me.size) / (1 << 20));
+                c->reply.error = text + c->kind;
+                c->reply.noMemory = true;
+                h = Helper();
+                std::lock_guard<std::mutex> lock(m);
+                me.pid = 0;
+            }
+            else if (got == Got::Message) {
                 c->reply.ok = header.value("ok", false);
                 c->reply.error = header.value("error", "");
                 c->reply.handler = header.value("seconds", 0.0);
@@ -1014,6 +1224,19 @@ private:
     std::condition_variable cv;    ///< a call queued, or stop
     std::condition_variable done;  ///< a call answered
     std::deque<std::shared_ptr<Call>> queue;
+    /// Those queued or with a helper, for what they may still take
+    std::vector<std::shared_ptr<Call>> out;
+    /// A request from this size on is a large one: some 85 faces, at 770
+    /// bytes a face of a plate with holes, or a shape that has a mesh
+    static constexpr std::size_t LargeRequest = std::size_t(64) << 10;
+    static constexpr std::size_t SmallReserve = std::size_t(64) << 20;
+    static constexpr std::size_t LargeReserve = std::size_t(512) << 20;
+    double nextLook = 0;
+    bool plenty = false;  ///< room for a large call on every thread, at the last look
+    std::size_t most = 0;
+    long memoryEnded = 0;
+    long waitedForRoom = 0;
+    long stops = 0;
     std::vector<std::unique_ptr<Owner>> owners;
     /// Read by an owner in a call too, outside the lock
     std::atomic<bool> stopping {false};
@@ -1056,7 +1279,10 @@ ServiceWorkers::Reply ServiceWorkers::call(const std::string& kind, const std::s
         if (Py_IsInitialized() && PyGILState_Check()) {
             unlocked = std::make_unique<Base::PyGILStateRelease>();
         }
-        reply = Service::instance().call(kind, module, request, timeoutSeconds);
+        // Nor does one that came with it wait for room, or the application's
+        // thread: the window would stand for as long
+        const bool mayWait = !unlocked && !onAppThread();
+        reply = Service::instance().call(kind, module, request, timeoutSeconds, mayWait);
     }
     if (testOwnerWarning()) {
         static std::atomic<bool> said {false};
@@ -1100,9 +1326,12 @@ void ServiceWorkers::init()
     // its values are current -- the user parameter's signal comes before
     // (docs/ParamThreads.md sec 5)
     changed = GetApplication().GetUserParameter().signalParamChanged.connect(
-        [](ParameterGrp*, ParameterGrp::ParamType, const char*, const char*) {
+        [](ParameterGrp*, ParameterGrp::ParamType, const char* name, const char*) {
             if (!onAppThread()) {
                 return;
+            }
+            if (name && std::string(name) == "LevelMemoryFloorMB") {
+                readSettings();
             }
             copiesStale = true;
             scheduleCopies();
@@ -1112,6 +1341,11 @@ void ServiceWorkers::init()
             readSettings();
         }
     });
+}
+
+std::size_t ServiceWorkers::room()
+{
+    return Service::instance().roomNow();
 }
 
 std::size_t ServiceWorkers::held()
@@ -1127,6 +1361,14 @@ void ServiceWorkers::stop()
 int ServiceWorkers::serve()
 {
     WorkerCrash::install();
+#ifdef __linux__
+    // Should the kernel run out of memory all the same, it takes this process
+    // before the program and what else the user runs
+    if (std::FILE* f = std::fopen("/proc/self/oom_score_adj", "w")) {
+        std::fputs("500", f);
+        std::fclose(f);
+    }
+#endif
     Application::ensureCoreApplication();
     const QByteArray server = qgetenv(ServerVariable);
     const QByteArray token = qgetenv(TokenVariable);

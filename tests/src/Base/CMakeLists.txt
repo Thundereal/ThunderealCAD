@@ -28,6 +28,7 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/UnitsSchemaFormat.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Reader.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Rotation.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/SystemMemory.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/TempFileName.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/ThreadPool.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/TimeInfo.cpp

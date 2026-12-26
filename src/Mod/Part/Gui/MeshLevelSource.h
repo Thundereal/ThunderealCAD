@@ -293,6 +293,10 @@ void shutdownMeshLevelWorkers();
 /// process-wide reading (any serve counts, active view's override).
 int coarseTessellationLevel(App::Document *doc = nullptr);
 
+/// Say in the report view, once a session, that shapes are shown in less
+/// detail for want of memory. Any thread.
+void sayLessDetailForMemory();
+
 /// Mesh \a twin at the given display parameters, in place; false on
 /// failure. \a twin is a private copy of the shape -- Part::MeshTwin,
 /// stripped of the mesh it would otherwise keep -- made on the GUI

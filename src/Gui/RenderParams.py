@@ -484,10 +484,11 @@ Params = [
     # physical memory if that is more). Read when the first refine is
     # queued.
     ParamInt('LevelMemoryFloorMB',  0, title='Level memory floor (MB)',
-        doc="Free system memory, in megabytes, below which no exact\n"
-            "re-tessellation is started; from then on exact meshes the camera does\n"
-            "not need are given up as well. 0 chooses automatically (512 MB, or a\n"
-            "sixteenth of physical memory if that is more)."),
+        doc="Memory, in megabytes, that drawing shapes in more detail leaves free.\n"
+            "With less free no such work is started, work that needs too much is\n"
+            "stopped, and the shapes are shown in less detail. 0 chooses\n"
+            "automatically (512 MB, or a sixteenth of the machine's memory if that is\n"
+            "more)."),
     # The long form, kept here; the documentation shown is the short one below.
     # Narrate what each mesh-level plan decides (docs/SceneStreaming.md
     # #13): the GPU budget it decided against and the bytes in use, how

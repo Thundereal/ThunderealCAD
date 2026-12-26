@@ -44,6 +44,10 @@ public:
 
     bool accept();
     bool reject();
+    /// The panel is closed: its selection gate and what it put on top of the
+    /// view are let go of. That runs commands, which the console prints, and
+    /// is no thing to do as the widgets are being deleted (register 1212)
+    void letGo();
 
 private Q_SLOTS:
     void checkEdit();
@@ -76,6 +80,7 @@ public:
     class Private;
 private:
     std::shared_ptr<Private> d;
+    bool gone = false;
 };
 
 class GuiExport TaskElementColors : public TaskView::TaskDialog
@@ -91,6 +96,7 @@ public:
     bool accept() override;
     bool reject() override;
     void clicked(int) override;
+    void closed() override;
 
     QDialogButtonBox::StandardButtons getStandardButtons() const override
     { return QDialogButtonBox::Ok|QDialogButtonBox::Cancel; }

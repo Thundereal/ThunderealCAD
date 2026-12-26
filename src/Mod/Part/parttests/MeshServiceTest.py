@@ -4,10 +4,12 @@
 A shape meshed by a helper holds, bit for bit, the mesh the same mesher
 leaves on it here: the faces' triangulations and the polygons of their
 edges at every place a face is met, and the polygon of an edge on no face.
+What somebody asked for, an export's or a tessellation's, is that or an error.
 A helper that dies over a shape costs only itself: the shape is left
 unmeshed, is not sent again, and the next shape is meshed by a new one.
 """
 
+import math
 import os
 import unittest
 
@@ -391,6 +393,349 @@ class MeshServiceTest(unittest.TestCase):
                 break
             time.sleep(0.05)
         self.assertLess(time.monotonic() - began, 2)
+
+    # --- a mesh somebody asked for: that one, or an error (sec 127)
+
+    def everyWay(self, shape):
+        """What an export, a tessellation and a mesh made of `shape` hold"""
+        import tempfile
+
+        import MeshPart
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "x.stl")
+            shape.exportStl(path, 0.05)
+            with open(path, "rb") as f:
+                stl = f.read()
+        points, facets = shape.tessellate(0.03)
+        mesh = MeshPart.meshFromShape(Shape=shape, LinearDeflection=0.02, AngularDeflection=0.3)
+        return {
+            "stl": stl,
+            "points": [tuple(p) for p in points],
+            "facets": facets,
+            "mesh": mesh.Topology,
+            "inventor": shape.writeInventor(2, 0.01),
+            "digest": Part.meshDigest(shape),
+        }
+
+    def testWhatIsAskedForIsMadeByAHelperToTheLastTriangle(self):
+        """An export, a tessellation, a mesh made of a shape and its Inventor
+        text are what the mesher here makes, bit for bit, on a bare shape and
+        on one that holds a coarser mesh; a helper makes them"""
+        for coarse in (False, True):
+            for name, shape in shapes().items():
+                with self.subTest(shape=name, coarse=coarse):
+                    if coarse:
+                        self.assertTrue(Part.meshShape(shape, 1.0, 1.0, "here"))
+                    first, second = shape.copy(True, coarse), shape.copy(True, coarse)
+                    self.params.SetBool("MeshInWorker", False)
+                    here = self.everyWay(first)
+                    self.params.SetBool("MeshInWorker", True)
+                    before = Part.meshServiceInfo()
+                    there = self.everyWay(second)
+                    info = Part.meshServiceInfo()
+                    for way in here:
+                        self.assertTrue(here[way] == there[way], way)
+                    flat = name in ("box", "free edge")
+                    self.assertEqual(info["Worker"] > before["Worker"], not flat, info)
+                    self.assertEqual(info["FellBack"], before["FellBack"])
+
+    def testFlatShapesOfStraightEdgesAreMeshedHere(self):
+        """Their triangles are of their corners, whatever is asked: no helper
+        is given one. But a face of thousands of corners takes a lot itself"""
+        def star(n):
+            at = [App.Vector((50 if i % 2 else 100) * math.cos(2 * math.pi * i / n),
+                             (50 if i % 2 else 100) * math.sin(2 * math.pi * i / n), 0)
+                  for i in range(n)]
+            return Part.Face(Part.makePolygon(at + at[:1]))
+
+        self.params.SetBool("MeshInWorker", True)
+        turned = Part.makeBox(1, 2, 3)
+        turned.Placement = App.Placement(App.Vector(1, 2, 3), App.Rotation(10, 20, 30))
+        # by helpers: one curved face, one curved edge, one of many corners
+        for name, shape, helped in (
+            ("box", turned, False), ("face", Part.makeBox(1, 1, 1).Faces[0], False),
+            ("few corners", star(500), False), ("an edge", Part.makeCircle(3), False),
+            ("many corners", star(3000), True), ("cylinder", Part.makeCylinder(1, 1), True),
+            ("disk", Part.makeCylinder(1, 1).Faces[1], True),
+        ):
+            with self.subTest(shape=name):
+                before = Part.meshServiceInfo()["Worker"]
+                shape.tessellate(0.1)
+                self.assertEqual(Part.meshServiceInfo()["Worker"] - before, int(helped))
+
+    # What the console runs below share: what this process held at the most
+    # so far, in MB; what `f` raised, its kind and its words
+    ASKED = (
+        "import Mesh, MeshPart, tempfile\n"
+        "def own():\n"
+        "    if not sys.platform.startswith('linux'):\n"
+        "        return 0\n"
+        "    with open('/proc/self/status') as f:\n"
+        "        return next(int(l.split()[1]) for l in f if l.startswith('VmHWM')) / 1024.0\n"
+        "def fails(f):\n"
+        "    try:\n"
+        "        f()\n"
+        "    except BaseException as e:\n"
+        "        return [type(e).__name__, str(e)]\n"
+        "    return ['nothing', '']\n"
+        "tmp = tempfile.mkdtemp()\n"
+    )
+
+    def testAnAskTooFineForTheMemoryIsAnErrorInWords(self):
+        """A tessellation, an export and a mesh there is not the memory for
+        end with an error that says so, never coarser; this process does not
+        grow by it. A larger deviation is made; so is the same one asked for
+        again, once there is the memory"""
+        res = self.withRoom(
+            self.ASKED +
+            "s = Part.makeSphere(10)\n"
+            "s.tessellate(0.5)\n"
+            "stl = os.path.join(tmp, 'x.stl')\n"
+            "had = own()\n"
+            "said = {'tessellate': fails(lambda: s.copy().tessellate(0.002)),\n"
+            "        'exportStl': fails(lambda: s.copy().exportStl(stl, 0.002)),\n"
+            "        'writeInventor': fails(lambda: s.copy().writeInventor(2, 0.0002)),\n"
+            "        'MeshPart': fails(lambda: MeshPart.meshFromShape(Shape=s.copy(),\n"
+            "                              LinearDeflection=0.002, AngularDeflection=0.015))}\n"
+            "grown = own() - had\n"
+            "larger = len(s.tessellate(0.01)[1])\n"
+            "tried = Part.meshServiceInfo()['NoMemory']\n"
+            "again = fails(lambda: s.tessellate(0.002))\n"
+            "tried = Part.meshServiceInfo()['NoMemory'] - tried\n"
+            "print('RESULT ' + json.dumps({'said': said, 'grown': grown, 'larger': larger,\n"
+            "    'again': again, 'tried': tried, 'file': os.path.exists(stl)}), flush=True)\n",
+            room=700,
+        )
+        for way, (kind, words) in res["said"].items():
+            with self.subTest(way=way):
+                self.assertNotEqual(kind, "nothing", res)
+                self.assertIn("Not enough memory to mesh", words)
+                self.assertIn("larger deviation", words)
+        self.assertLess(res["grown"], 100, res)
+        self.assertGreater(res["larger"], 1000, res)
+        self.assertFalse(res["file"], res)
+        # asked for by somebody: tried, not refused for the last time
+        self.assertNotEqual(res["again"][0], "nothing", res)
+        self.assertEqual(res["tried"], 1, res)
+
+    def testAnExportOfManyOneTooFineWritesNothingAndNamesIt(self):
+        """Three objects exported, one of them past the memory: the file that
+        was there stays as it was, and the error names the object"""
+        res = self.withRoom(
+            self.ASKED +
+            "doc = App.newDocument('Exported')\n"
+            "for label, shape in (('Small', Part.makeCylinder(0.01, 0.01)),\n"
+            "                     ('The ball', Part.makeSphere(10)),\n"
+            "                     ('Other', Part.makeCylinder(0.01, 0.02))):\n"
+            "    o = doc.addObject('Part::Feature', 'F')\n"
+            "    o.Label, o.Shape = label, shape\n"
+            "said, kept, left = {}, {}, {}\n"
+            "for ext in ('stl', '3mf', 'amf', 'obj'):\n"
+            "    path = os.path.join(tmp, 'x.' + ext)\n"
+            "    with open(path, 'wb') as f:\n"
+            "        f.write(b'as it was')\n"
+            "    said[ext] = fails(lambda: Mesh.export(doc.Objects, path, tolerance=0.002))\n"
+            "    with open(path, 'rb') as f:\n"
+            "        kept[ext] = f.read(20) == b'as it was'\n"
+            "print('\\nRESULT ' + json.dumps({'said': said, 'kept': kept,\n"
+            "    'left': sorted(os.listdir(tmp))}), flush=True)\n",
+            room=700,
+        )
+        for ext, (kind, words) in res["said"].items():
+            with self.subTest(ext=ext):
+                self.assertNotEqual(kind, "nothing", res)
+                self.assertIn("'The ball'", words)
+                self.assertIn("Not enough memory to mesh", words)
+                self.assertTrue(res["kept"][ext], res)
+        self.assertEqual(res["left"], ["x.3mf", "x.amf", "x.obj", "x.stl"], res)
+
+    def testOneEndedBesideAnotherIsMadeOnceMoreByItself(self):
+        """A tessellation whose helper was ended while a view's mesh took the
+        memory too is made again when it has it to itself"""
+        res = self.withRoom(
+            self.ASKED +
+            "asked, view = plate(194), plate(194)\n"
+            "out = []\n"
+            "t = threading.Thread(target=lambda: out.append(fails(\n"
+            "    lambda: out.append(len(asked.tessellate(0.02)[1])))))\n"
+            "t.start()\n"
+            "time.sleep(0.5)\n"
+            "beside = t.is_alive()\n"
+            "Part.meshShape(view, 0.02, 0.1, 'worker')\n"
+            "t.join()\n"
+            "info = Part.meshServiceInfo()\n"
+            "print('RESULT ' + json.dumps({'beside': beside, 'out': out,\n"
+            "    'ended': info['MemoryEnded'], 'again': info.get('Again')}), flush=True)\n",
+            room=1100,
+        )
+        self.assertTrue(res["beside"], "the case did not arise: %s" % res)
+        self.assertGreaterEqual(res["ended"], 1, res)
+        self.assertEqual(res["again"], 1, res)
+        self.assertEqual(res["out"][-1], ["nothing", ""], res)
+        self.assertGreater(res["out"][0], 1000, res)
+
+    def testItIsNotGivenUpForTheTimeItTakes(self):
+        """A view's mesh is given up after MeshTimeout; one asked for is not"""
+        self.setting("Float", "MeshTimeout", 1.0)
+        self.params.SetBool("MeshInWorker", True)
+        shape = Part.makeSphere(10)
+        self.assertFalse(Part.meshShape(shape.copy(), 0.004, 0.025, "worker"),
+                         "the case did not arise: made within the time")
+        before = Part.meshServiceInfo()
+        self.assertGreater(len(shape.tessellate(0.004)[1]), 10000)
+        self.assertEqual(Part.meshServiceInfo()["Worker"], before["Worker"] + 1)
+
+    def testACrashInTheMesherIsAnError(self):
+        """What is asked for of a shape that crashes the mesher is an error in
+        words, and the next is made"""
+        with self.assertRaises(Exception) as caught:
+            Part.meshShape(Part.makeSphere(3), 0.1, 0.5, "exact", True)
+        self.assertIn("cannot be meshed", str(caught.exception))
+        self.assertTrue(Part.meshShape(Part.makeSphere(3), 0.1, 0.5, "exact"))
+
+    def testTheObjectGoesWhileItIsMeshed(self):
+        """Python's lock is let go while a helper meshes: another thread
+        removes the very objects, and closes their document, in between. What
+        was asked for comes whole"""
+        res = self.consoleRun(
+            "import math, os, sys, time\n"
+            "App.ensureCoreApplication()\n" + self.ASKED +
+            "def doc():\n"
+            "    d = App.newDocument('Going')\n"
+            "    for i in range(3):\n"
+            "        d.addObject('Part::Feature', 'F').Shape = Part.makeSphere(10 + i)\n"
+            "    g = d.addObject('App::DocumentObjectGroup', 'G')\n"
+            "    g.Group = d.Objects[:2]\n"
+            "    return d\n"
+            "def during(f, change):\n"
+            "    # what f gives, and whether `change` was over before it was\n"
+            "    out, done = [], []\n"
+            "    def go():\n"
+            "        out.append(f())\n"
+            "        done.append('made')\n"
+            "    calls = sum(Part.meshServiceInfo()['Calls'].values())\n"
+            "    t = threading.Thread(target=go)\n"
+            "    t.start()\n"
+            "    end = time.time() + 60\n"
+            "    while (sum(Part.meshServiceInfo()['Calls'].values()) == calls\n"
+            "           and t.is_alive() and time.time() < end):\n"
+            "        time.sleep(0.001)\n"
+            "    change()\n"
+            "    done.append('changed')\n"
+            "    t.join()\n"
+            "    return out[0] if out else None, done\n"
+            "def export(d, objects):\n"
+            "    path = os.path.join(tmp, 'x.stl')\n"
+            "    Mesh.export(objects, path, tolerance=0.01)\n"
+            "    return Mesh.Mesh(path).CountFacets\n"
+            "def tessellate(o):\n"
+            "    return len(o.Shape.tessellate(0.01)[1])\n"
+            "res = {}\n"
+            "d = doc()\n"
+            "whole = export(d, [d.G, d.F002]), tessellate(d.F)\n"
+            "App.closeDocument(d.Name)\n"
+            "d = doc()\n"
+            "d.UndoMode = 0\n"
+            "objects = [d.G, d.F002]\n"
+            "def remove():\n"
+            "    for n in ('G', 'F', 'F001', 'F002'):\n"
+            "        d.removeObject(n)\n"
+            "res['removed'] = during(lambda: export(d, objects), remove)\n"
+            "App.closeDocument(d.Name)\n"
+            "d = doc()\n"
+            "objects = [d.G, d.F002]\n"
+            "close = lambda: App.closeDocument(d.Name)\n"
+            "res['closed'] = during(lambda: export(d, objects), close)\n"
+            "d = doc()\n"
+            "o = d.F\n"
+            "res['one'] = during(lambda: tessellate(o), close)\n"
+            "s = Part.makeSphere(10)\n"
+            "def nothing():\n"
+            "    s.Placement = App.Placement(App.Vector(5, 0, 0), App.Rotation())\n"
+            "    s.importBrepFromString(Part.makeBox(1, 1, 1).exportBrepToString())\n"
+            "res['shape'] = during(lambda: len(s.tessellate(0.01)[1]), nothing)\n"
+            "print('\\nRESULT ' + json.dumps({'whole': whole, 'res': res}), flush=True)\n"
+        )[0]
+        export, one = res["whole"]
+        for name, expected in (("removed", export), ("closed", export), ("one", one),
+                               ("shape", one)):
+            with self.subTest(case=name):
+                made, order = res["res"][name]
+                self.assertEqual(order, ["changed", "made"], "the case did not arise")
+                self.assertEqual(made, expected)
+
+    def testAProgramThatIsClosingDoesNotMeshOnHere(self):
+        """The helpers stopped, as the application leaves: what was under way
+        ends with an error at once, and is not made here instead"""
+        res = self.consoleRun(
+            "import math, os, sys, time\n"
+            "App.ensureCoreApplication()\n" + self.ASKED +
+            "app = QtCore.QCoreApplication.instance()\n"
+            "Part.meshShape(Part.makeSphere(1), 0.1, 0.5, 'worker')\n"
+            "s, out = Part.makeSphere(10), []\n"
+            "t = threading.Thread(target=lambda: out.append(fails(lambda: s.tessellate(0.002))))\n"
+            "t.start()\n"
+            "QtCore.QTimer.singleShot(1500, app.quit)\n"
+            "app.exec()\n"
+            "began = time.monotonic()\n"
+            "under = t.is_alive() or bool(out and out[0][0] != 'nothing')\n"
+            "t.join()\n"
+            "print('RESULT ' + json.dumps({'under': under, 'out': out,\n"
+            "    'after': time.monotonic() - began,\n"
+            "    'here': Part.meshServiceInfo()['Here']}), flush=True)\n"
+        )[0]
+        self.assertTrue(res["under"], "the case did not arise: %s" % res)
+        self.assertNotEqual(res["out"][0][0], "nothing", res)
+        self.assertIn("closing", res["out"][0][1])
+        self.assertLess(res["after"], 5, res)
+        self.assertEqual(res["here"], 0, res)
+
+    def testWithTheHelpersOffItIsMadeHereAsBefore(self):
+        """MeshInWorker off by the user: meshed here, with no word about
+        memory and no helper started"""
+        res = self.withRoom(
+            self.ASKED +
+            "workers = App.ParamGet('User parameter:BaseApp/Preferences/Workers')\n"
+            "workers.SetBool('MeshInWorker', False)\n"
+            "s = Part.makeSphere(10)\n"
+            "try:\n"
+            "    said = fails(lambda: s.tessellate(0.002))\n"
+            "finally:\n"
+            "    workers.RemBool('MeshInWorker')\n"
+            "info = Part.meshServiceInfo()\n"
+            "print('RESULT ' + json.dumps({'said': said, 'many': triangles(s),\n"
+            "    'spawned': info['Spawned'], 'fell': info['FellBack']}), flush=True)\n",
+            room=600,
+        )
+        self.assertEqual(res["said"], ["nothing", ""], res)
+        self.assertGreater(res["many"], 10000, res)
+        self.assertEqual((res["spawned"], res["fell"]), (0, 0), res)
+
+    def testAConsoleWithNoApplicationMeshesHereAndMakesNone(self):
+        """A plain console process asks for no Qt application by a
+        tessellation: one made then would be in the way of the script's own"""
+        res, out = self.consoleRun(
+            "many = len(Part.makeSphere(10).tessellate(0.01)[1])\n"
+            "print('RESULT ' + json.dumps({'many': many, 'state': state(), 'info': info()}),\n"
+            "      flush=True)\n"
+        )
+        self.assertGreater(res["many"], 1000, res)
+        self.assertEqual(res["state"], {"app": False}, res)
+        self.assertEqual((res["info"]["Worker"], res["info"]["FellBack"]), (0, 0), res)
+        self.assertNotIn("helper", out)
+
+    def testARecomputeWorkerStartsNoHelpers(self):
+        """A process that is a worker itself meshes what it is asked for"""
+        res = self.consoleRun(
+            "App.ensureCoreApplication()\n"
+            "many = len(Part.makeSphere(10).tessellate(0.01)[1])\n"
+            "print('RESULT ' + json.dumps({'many': many,\n"
+            "    'spawned': Part.meshServiceInfo()['Spawned'], 'info': info()}), flush=True)\n",
+            {"THUNDEREAL_WORKER_SERVER": "none"},
+        )[0]
+        self.assertGreater(res["many"], 1000, res)
+        self.assertEqual((res["spawned"], res["info"]["Worker"]), (0, 0), res)
 
     def testALargeReplysRoomIsNotKept(self):
         """The receive buffer a helper's reply came in keeps no more than

@@ -104,8 +104,11 @@ def measure():
         right = view.getPointOnViewport(FreeCAD.Vector(40, 20, 0))
         x0, x1 = sorted((int(left[0]), int(right[0])))
         yc = h - int(left[1])
+        # The dimension stands some 10 mm off the line, however many pixels
+        # that is in this view; the X axis, red too, 20 mm
+        reach = max(120, 15 * (x1 - x0) // 20)
         rows = set()
-        for y in range(max(0, yc - 120), min(h, yc + 120)):
+        for y in range(max(0, yc - reach), min(h, yc + reach)):
             for x in range(x0, x1):
                 c = QtGui.QColor(img.pixel(x, y))
                 if c.red() > c.green() + 50 and c.red() > c.blue() + 40:

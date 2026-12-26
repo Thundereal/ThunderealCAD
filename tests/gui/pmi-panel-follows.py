@@ -259,25 +259,47 @@ def camera_now():
             node.height.getValue())
 
 
+class Pointer(QtCore.QObject):
+    """Where the 3D view is told that the pointer is: at a scale that is no
+    whole number the way there rounds what was sent"""
+
+    def __init__(self, widget):
+        super().__init__()
+        self.at, self.widget = None, widget
+        widget.installEventFilter(self)
+
+    def eventFilter(self, _widget, event):
+        if event.type() in (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseMove):
+            self.at = event.position()
+        return False
+
+    def close(self):
+        self.widget.removeEventFilter(self)
+
+
 def creep(obj, at, modifier=Qt.NoModifier):
     """Pressed on the point and taken along by single pixels: for each the way
-    of the pointer and that of the annotation on the screen; and whether the
-    view stood still. Quick enough for no long press, which the Gesture style
-    has for its own"""
+    of the pointer, across and down, as the view is told it, and that of the
+    annotation on the screen; and whether the view stood still. Quick enough
+    for no long press, which the Gesture style has for its own"""
     start, was = pixel(at), pixel(obj.Plane.Base)
     camera = camera_now()
     w, p = window(start)
+    pointer = Pointer(Gui.ActiveDocument.ActiveView.graphicsView().viewport())
     QtTest.QTest.mousePress(w, Qt.LeftButton, modifier, p)
     settle(0.02)
+    pressed = pointer.at
     way = []
     for i in range(1, 2 * QtWidgets.QApplication.startDragDistance() + 1):
         w, p = window(start + QtCore.QPoint(i, 0))
         QtTest.QTest.mouseMove(w, p)
         settle(0.015)
         now = pixel(obj.Plane.Base)
-        way.append((i, now.x() - was.x(), now.y() - was.y()))
+        gone = (pointer.at - pressed).toPoint()
+        way.append(((gone.x(), gone.y()), now.x() - was.x(), now.y() - was.y()))
     QtTest.QTest.mouseRelease(w, Qt.LeftButton, modifier, p)
     settle(0.4)
+    pointer.close()
     return way, camera == camera_now()
 
 
@@ -431,10 +453,13 @@ def run():
                 name = "%s: %s" % (style[5:-15], how)
                 # Gesture has a number of its own before it lets a press go on
                 check(name + ": it stands for the first pixels, the platform's number",
-                      far - 1 <= len(stood) <= far + 1, (far, way))
+                      stood and went
+                      and all(abs(px) + abs(py) <= far + 1 for (px, py), _x, _y in stood)
+                      and all(abs(px) + abs(py) >= far - 1 for (px, py), _x, _y in went),
+                      (far, way))
                 check(name + ": then it is under the pointer at once, and stays there",
-                      went and all(abs(x - i) <= 1 and abs(y) <= 1 for i, x, y in went),
-                      went[:3])
+                      went and all(abs(x - px) <= 1 and abs(y - py) <= 1
+                                   for (px, py), x, y in went), went[:3])
                 check(name + ": the view stands still", still)
                 press(QtWidgets.QDialogButtonBox.Cancel)
                 settle(0.3)

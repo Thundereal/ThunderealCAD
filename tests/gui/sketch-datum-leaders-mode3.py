@@ -66,8 +66,10 @@ def arrow_height(view, tag):
     axis = h - int(view.getPointOnViewport(FreeCAD.Vector(0, 0, 0))[1])
     # The dimension line: the row with the most label-coloured pixels over
     # the middle half of the dimension, above or below the sketch line.
+    # It stands some 10 mm off that line, however many pixels in this view.
+    reach = max(200, 15 * (x1 - x0) // 60)
     best, row = 0, None
-    for y in range(max(0, y0 - 200), min(h, y0 + 200)):
+    for y in range(max(0, y0 - reach), min(h, y0 + reach)):
         if abs(y - axis) <= 3:
             continue
         n = sum(1 for x in range((3 * x0 + x1) // 4, (x0 + 3 * x1) // 4, 3)

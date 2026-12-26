@@ -375,6 +375,10 @@ def look(doc, route):
     view = doc.getObject("View")
     FreeCADGui.getDocument(doc.Name).getObject("Page").doubleClicked()
     pump(2.0)
+    # on a loaded computer 2 s were once too short
+    end = time.monotonic() + 20
+    while page_view() is None and time.monotonic() < end:
+        pump(0.2)
     gv = page_view()
     if not check(route + ": the page is open", gv is not None):
         return

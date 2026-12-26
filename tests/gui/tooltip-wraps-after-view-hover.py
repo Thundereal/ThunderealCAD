@@ -7,8 +7,9 @@ every widget's tip came as one line, up to the width of the screen.
 
 Claims, before the pointer was in the view and after, then in each theme, for
 buttons with a tip:
-  - a long one: no wider than 70 letters and its frame, three lines or more,
-    all of its words there; by both labels as wide, some letters allowed;
+  - a long one: no wider than 70 letters of its own font and its frame, three
+    lines or more, all of its words there; by both labels as wide in letters,
+    some allowed;
   - a long one with < and & in it, likewise, and those signs shown;
   - two short lines stay two;
   - one with a line break and a long line after it: the break is kept, the line
@@ -55,7 +56,9 @@ def settle(seconds):
 
 
 def tip_of(button):
-    """(class, width, height, text, height of a line) of the tip its help event shows"""
+    """(class, width, height, text, height of a line, width of a letter) of the
+    tip its help event shows. The program's label has a font of its own, on
+    macOS a larger one than Qt's"""
     pos = button.rect().center()
     QtWidgets.QApplication.sendEvent(button, QtGui.QHelpEvent(
         QtCore.QEvent.ToolTip, pos, button.mapToGlobal(pos)))
@@ -64,15 +67,19 @@ def tip_of(button):
         name = w.metaObject().className()
         if name in ("QTipLabel", "Gui::TipLabel") and w.isVisible():
             text = w.text()
-            line = QtGui.QFontMetrics(w.font()).height()
+            font = w.font()
             for inner in w.findChildren(QtWidgets.QLabel):
-                text = text or inner.text()
-            return name, w.width(), w.height(), text, line
+                if not text and inner.text():
+                    text, font = inner.text(), inner.font()
+            fm = QtGui.QFontMetrics(font)
+            return name, w.width(), w.height(), text, fm.height(), fm.horizontalAdvance("x")
     return None
 
 
 def claims(when, buttons, own):
-    limit = 70 * QtGui.QFontMetrics(QtWidgets.QToolTip.font()).horizontalAdvance("x") + 40
+    def limit(letter):
+        return 70 * letter + 40
+
     found = {}
     for key in buttons:
         QtWidgets.QToolTip.hideText()
@@ -83,19 +90,19 @@ def claims(when, buttons, own):
     check("%s: shown by %s" % (when, "the program's own label" if own else "Qt's"),
           all((f[0] == "Gui::TipLabel") == own for f in found.values()),
           [f[0] for f in found.values()])
-    _name, width, height, text, line = found["long"]
-    check("%s: the long tip is wrapped" % when, width <= limit and height >= 3 * line,
-          (width, height, limit, line))
+    _name, width, height, text, line, letter = found["long"]
+    check("%s: the long tip is wrapped" % when, width <= limit(letter) and height >= 3 * line,
+          (width, height, limit(letter), line))
     check("%s: with all of its words" % when, text.split() == LONG.split(), text)
-    _name, width, height, text, line = found["signs"]
+    _name, width, height, text, line, letter = found["signs"]
     check("%s: one with < and & is wrapped, the signs as written" % when,
-          width <= limit and height >= 2 * line and text.split() == SIGNS.split(),
-          (width, height, text))
-    _name, width, height, text, line = found["broken"]
+          width <= limit(letter) and height >= 2 * line and text.split() == SIGNS.split(),
+          (width, height, limit(letter), text))
+    _name, width, height, text, line, letter = found["broken"]
     check("%s: a break is kept, the long line after it wrapped" % when,
-          width <= limit and height >= 4 * line and text.startswith("First.\n")
-          and text.split() == BROKEN.split(), (width, height, text))
-    _name, _width, height, text, line = found["short"]
+          width <= limit(letter) and height >= 4 * line and text.startswith("First.\n")
+          and text.split() == BROKEN.split(), (width, height, limit(letter), text))
+    _name, _width, height, text, line, _letter = found["short"]
     check("%s: two lines stay two" % when, text == SHORT and 2 * line <= height < 3 * line + 8,
           (height, line, text))
     return found
@@ -140,9 +147,10 @@ def run():
         after = claims("after", buttons, True)
         if before and after:
             for key, room in (("rich", 12), ("short", 12), ("long", 60)):
-                check("the %s tip is as wide after as before" % key,
-                      abs(before[key][1] - after[key][1]) <= room,
-                      (before[key][1], after[key][1]))
+                # in the letters of the font before
+                was, now = before[key][1], after[key][1] * before[key][5] / after[key][5]
+                check("the %s tip is as wide after as before" % key, abs(was - now) <= room,
+                      (was, after[key][1], before[key][5], after[key][5]))
         for theme in ("Light", "Dark"):
             FreeCADGui.applyTheme(theme)
             settle(1.5)

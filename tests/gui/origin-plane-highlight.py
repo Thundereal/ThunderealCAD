@@ -75,10 +75,11 @@ def view():
 
 
 def to_window(x, y):
-    """A viewport pixel (y up) as a point of the main window"""
+    """A viewport pixel (y up) as a point of the main window, in Qt's units"""
     width, height = view().getSize()
     w = view().graphicsView()
-    local = QtCore.QPoint(int(x), int(height - 1 - y))
+    ratio = w.devicePixelRatioF()
+    local = QtCore.QPoint(int(x / ratio), int((height - 1 - y) / ratio))
     g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
     return mw().mapFromGlobal(g)
 
@@ -309,43 +310,33 @@ def picked_box():
 
 def drawn_box():
     """The plane's corner as drawn at rest, image coordinates (y down), or
-    None. Its picks fall short of it where an origin axis lies along it --
-    from the top the X axis on the bottom side, the Y axis on the left --
-    by about the pick radius (9 and 10 px on the Mac mini's short view,
-    past the sides' +-5 sampling). So the box is the plane's own border:
-    the colour most drawn near the picks that is not the ground, and of
-    its pixels the outermost rows and columns that run most of the way
-    across -- an axis going on past the plane adds a row or column of a
-    few pixels only."""
+    None: where the view puts the plane's own corners. Not from its picks,
+    which fall short of it, and not from the colour of its border alone: the
+    other two planes, seen edge on, stand beside it as two lines of the same
+    colour, about 10 pixels off in a large view. That it is drawn there is
+    looked at: of each side at least half is in one strong colour."""
     img = STATE["rest"]
-    near = picked_box().adjusted(-12, -12, 12, 12).intersected(img.rect())
-    ground = QtGui.QColor(img.pixel(near.left(), near.top()))
+    plane = [o for o in FreeCAD.ActiveDocument.Objects if o.Name.startswith("XY_Plane")][0]
+    b = plane.ViewObject.getBoundingBox()
+    x0, y0 = view().getPointOnScreen(FreeCAD.Vector(b.XMin, b.YMin, 0))
+    x1, y1 = view().getPointOnScreen(FreeCAD.Vector(b.XMax, b.YMax, 0))
+    h = img.height()
+    box = QtCore.QRect(QtCore.QPoint(int(x0), int(h - 1 - y1)),
+                       QtCore.QPoint(int(x1), int(h - 1 - y0)))
+    if not img.rect().adjusted(6, 6, -6, -6).contains(box):
+        return None
     counts = {}
-    for y in range(near.top(), near.bottom() + 1):
-        for x in range(near.left(), near.right() + 1):
-            c = QtGui.QColor(img.pixel(x, y))
+    for x in range(box.left(), box.right()):
+        for dy in range(-3, 4):
+            c = QtGui.QColor(img.pixel(x, box.top() + dy))
             rgb = (c.red(), c.green(), c.blue())
-            if max(rgb) - min(rgb) < 80 or near_colour(img.pixel(x, y), (
-                    ground.red(), ground.green(), ground.blue())):
-                continue
-            counts[rgb] = counts.get(rgb, 0) + 1
+            if max(rgb) - min(rgb) >= 80:
+                counts[rgb] = counts.get(rgb, 0) + 1
     if not counts:
         return None
-    border = max(counts, key=counts.get)
-    rows, cols = {}, {}
-    for y in range(near.top(), near.bottom() + 1):
-        for x in range(near.left(), near.right() + 1):
-            if near_colour(img.pixel(x, y), border):
-                rows[y] = rows.get(y, 0) + 1
-                cols[x] = cols.get(x, 0) + 1
-    if not rows:
-        return None
-    full_rows = [y for y, n in rows.items() if n >= 0.6 * max(rows.values())]
-    full_cols = [x for x, n in cols.items() if n >= 0.6 * max(cols.values())]
-    box = QtCore.QRect(QtCore.QPoint(min(full_cols), min(full_rows)),
-                       QtCore.QPoint(max(full_cols), max(full_rows)))
-    STATE["border"] = border
-    return box
+    STATE["border"] = max(counts, key=counts.get)
+    drawn = sides(img, box, STATE["border"])
+    return box if all(n >= t * 0.5 for n, t in drawn.values()) else None
 
 
 def img_box():
@@ -444,13 +435,14 @@ def axis():
     red = [x for x in range(rest.width())
            if any(near_colour(rest.pixel(x, hr - 1 - row + dy), (255, 0, 0))
                   for dy in range(-3, 4) if 0 <= hr - 1 - row + dy < hr)]
-    # the line's own run: its red label lies past its end
-    run = red[:1]
-    for x in red[1:]:
-        if x - run[-1] > 2:
-            break
-        run.append(x)
-    red = run
+    # the line's own run, the longest: its red label lies past its end, and
+    # before it the axis shows between the dashes of the plane's edge
+    runs = [[]]
+    for x in red:
+        if runs[-1] and x - runs[-1][-1] > 2:
+            runs.append([])
+        runs[-1].append(x)
+    red = max(runs, key=len)
     note("INFO the X axis drawn in red at rest from x %s to %s" % (
         red and min(red), red and max(red)))
     # where the XZ plane's edge lies on it: from the origin to the red run

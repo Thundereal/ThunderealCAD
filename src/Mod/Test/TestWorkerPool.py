@@ -1701,6 +1701,57 @@ class TestWorkerPool(unittest.TestCase):
         self.assertEqual(result["Status"], "Done", result)
         self.assertNotIn(result["Output"]["Pid"], pids)
 
+    def testABusyWorkerEndsWithItsProgram(self):
+        """A worker in a job of minutes as its program is killed ends with it
+        (registers 1182, 1197). It read from the pipe between them that the
+        program was gone, and read it between two jobs only"""
+        import subprocess
+
+        exe = _consoleExe()
+        if not exe:
+            self.skipTest("no FreeCADCmd beside this build")
+        fd, script = tempfile.mkstemp(suffix=".py")
+        self.addCleanup(os.remove, script)
+        with os.fdopen(fd, "w") as f:
+            f.write(
+                "import os, signal, sys, time\n"
+                "import FreeCAD as App\n"
+                "App.ParamGet('User parameter:BaseApp/Preferences/Workers').SetInt('Workers', 1)\n"
+                "doc = App.newDocument('Killed')\n"
+                "pool = App.workerPool(doc)\n"
+                "assert pool.start()\n"
+                "job = pool.submit('test.sleep', {'Seconds': 120.0}, module=%r)\n"
+                "end = time.time() + 120\n"
+                "while pool.state(job) != 'Running' and time.time() < end:\n"
+                "    pool.poll(50)\n"
+                "time.sleep(1)\n"
+                "print('workers', pool.state(job), *pool.info()['Pids'], flush=True)\n"
+                "os.kill(os.getpid(), getattr(signal, 'SIGKILL', signal.SIGTERM))\n" % MODULE)
+        # Into a file: a pipe a worker holds too would be read until it ends
+        with tempfile.TemporaryFile() as out:
+            subprocess.run([exe, script], stdin=subprocess.DEVNULL, stdout=out,
+                           stderr=subprocess.STDOUT, timeout=300)
+            out.seek(0)
+            text = out.read().decode("utf-8", "replace")
+        said = [line for line in text.splitlines() if "workers " in line]
+        self.assertTrue(said, text[-600:])
+        words = said[-1][said[-1].index("workers "):].split()
+        self.assertEqual(words[1], "Running", said)
+        pids = [int(word) for word in words[2:]]
+        self.assertTrue(pids, said)
+        try:
+            end = time.time() + 5
+            while any(_alive(pid) for pid in pids) and time.time() < end:
+                time.sleep(0.1)
+            self.assertEqual([pid for pid in pids if _alive(pid)], [],
+                             "still there five seconds after its program")
+        finally:
+            import signal
+
+            for pid in pids:
+                if _alive(pid):
+                    os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
+
     def testFailedAndUnfit(self):
         self.assertTrue(self.pool.start())
         failed = self.submit("test.fail")

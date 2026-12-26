@@ -32,6 +32,7 @@
 #include <xercesc/sax2/XMLReaderFactory.hpp>
 #endif
 
+#include <array>
 #include <atomic>
 #include <algorithm>
 #include <vector>
@@ -39,6 +40,7 @@
 #include <cstdint>
 #include <locale>
 #include <mutex>
+#include <utility>
 
 #include <boost/ref.hpp>
 #include <boost/algorithm/string/predicate.hpp>
@@ -1517,6 +1519,68 @@ std::vector<std::pair<std::string, std::streamoff>> readZipDirectory(const std::
 }
 }
 
+const char* Base::archiveNoteName()
+{
+    return "README.txt";
+}
+
+bool Base::beginsWithArchiveNote(std::istream& archive)
+{
+    constexpr std::uint32_t localSig = 0x04034b50;
+    // Read before, perhaps to its end: zipios goes back to the start as well
+    archive.clear();
+    archive.seekg(0);
+    const std::string note = archiveNoteName();
+    std::array<unsigned char, 30> header {};
+    std::string name(note.size(), '\0');
+    const bool begins =
+        archive.read(reinterpret_cast<char*>(header.data()), std::streamsize(header.size()))
+        && zipLe32(header.data()) == localSig && zipLe16(&header[26]) == note.size()
+        && archive.read(name.data(), std::streamsize(name.size())) && name == note;
+    archive.clear();
+    archive.seekg(0);
+    return begins;
+}
+
+namespace
+{
+void passOverArchiveNote(zipios::ZipInputStream& entries, const std::string& fileName)
+{
+    try {
+        entries.getNextEntry();
+    }
+    catch (const std::exception&) {
+        THROWM(Base::FileException,
+               "The file is incomplete or damaged: it has no Document.xml",
+               fileName.c_str())
+    }
+}
+}  // namespace
+
+std::unique_ptr<zipios::ZipInputStream> Base::openArchive(std::istream& archive)
+{
+    const bool note = beginsWithArchiveNote(archive);
+    auto entries = std::make_unique<zipios::ZipInputStream>(archive);
+    if (note) {
+        passOverArchiveNote(*entries, std::string());
+    }
+    return entries;
+}
+
+std::unique_ptr<zipios::ZipInputStream> Base::openArchive(const std::string& fileName)
+{
+    bool note = false;
+    {
+        Base::ifstream archive(Base::FileInfo(fileName), std::ios::in | std::ios::binary);
+        note = beginsWithArchiveNote(archive);
+    }
+    auto entries = std::make_unique<zipios::ZipInputStream>(fileName);
+    if (note) {
+        passOverArchiveNote(*entries, fileName);
+    }
+    return entries;
+}
+
 std::size_t Base::ZipFileReader::directoryReads()
 {
     return zipDirectoryReads.load();
@@ -1531,7 +1595,11 @@ Base::ZipFileReader::ZipFileReader(const std::string &fileName, Base::XMLReader 
     try {
         // Entries are opened by local-header offset afterwards, on a
         // handle of the pool's: the directory is all that is kept.
+        bool first = true;
         for (auto &entry : readZipDirectory(fileName)) {
+            // A text in front is no part of the document
+            if (std::exchange(first, false) && entry.first == archiveNoteName())
+                continue;
             if (_offsets.emplace(entry.first, entry.second).second)
                 _entryOrder.push_back(std::move(entry.first));
         }
@@ -1540,7 +1608,7 @@ Base::ZipFileReader::ZipFileReader(const std::string &fileName, Base::XMLReader 
     }
     if (_entryOrder.empty())
         THROWM(Base::FileException, "Empty project archive", fileName.c_str());
-    // Stream the first entry (the document's main XML) through this
+    // Stream the document's main XML, its first entry, through this
     // reader, as the forward-only reader did.
     _mainStream = openEntry(_entryOrder.front());
     rdbuf(_mainStream->rdbuf());

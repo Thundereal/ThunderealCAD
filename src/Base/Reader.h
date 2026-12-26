@@ -662,6 +662,29 @@ private:
     std::unique_ptr<TapBuf> _tapBuf;
 };
 
+/** The name of the text a document's archive may begin with (register 1220)
+ *
+ * A program that takes the archive's first entry for Document.xml, as FreeCAD
+ * does, refuses a file that begins with a text, and leaves it alone. Where it
+ * does not know the root of Document.xml it opens an empty document under the
+ * file's name instead, and its next save writes that over the file. So the text
+ * is for those who can not read the rest, and says what the file is.
+ *
+ * Only an archive's first entry is meant: an included file may have the name too.
+ */
+BaseExport const char* archiveNoteName();
+
+/// Whether \a archive, taken from its start, begins with that text. It stands at
+/// its start afterwards.
+BaseExport bool beginsWithArchiveNote(std::istream& archive);
+
+/** The entries of a document's archive one after the other, the first of them
+ * open: Document.xml, with a text in front of it passed over. The stream is read
+ * from its start, wherever it stands, and has to outlive the result.
+ */
+BaseExport std::unique_ptr<zipios::ZipInputStream> openArchive(std::istream& archive);
+BaseExport std::unique_ptr<zipios::ZipInputStream> openArchive(const std::string& fileName);
+
 class BaseExport ZipReader : public Base::Reader
 {
 public:

@@ -7627,6 +7627,23 @@ class TestWorkerExport(unittest.TestCase):
                     self.assertTrue(workers)
                     self.assertEqual([self.childrenOf(w) for w in workers], [[]] * len(workers))
 
+    def testAnExportIsTheSameAfterAFinerOne(self):
+        """A worker keeps its copy between two exports: the triangles of a fine
+        one stayed on it, and were what the next gave (register 1218)"""
+        self.ball()
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        made = []
+        for tolerance in (0.05, 0.01, 0.05):
+            job, path = self.exportBall(tolerance)
+            self.assertTrue(self.pool.wait(180), self.pool.info())
+            self.assertEqual(self.pool.result(job)["Status"], "Done", self.pool.result(job))
+            with open(path, "rb") as f:
+                made.append(f.read())
+            os.remove(path)
+        self.assertGreater(len(made[1]), len(made[0]))
+        self.assertEqual(len(made[2]), len(made[0]))
+        self.assertEqual(made[2], made[0])
+
     @unittest.skipUnless(os.name == "posix", "it sees its parent go on Linux and macOS")
     def testAnExportsHelperGoesWithItsWorker(self):
         """The worker killed in the middle of an export: its helper is gone

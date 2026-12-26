@@ -7402,11 +7402,17 @@ fc_add_gui_test(GuiOtherPanelsLetGo_tests_run other-panels-let-go.py
 fc_add_gui_test(GuiFemPanelsLetGo_tests_run fem-panels-let-go.py
                 --timeout 600)
 
+# New PartDesign features cancelled one after the other: each Cancel takes its
+# feature away and leaves the body as it was
+fc_add_gui_test(GuiPdNewFeaturesCancelled_tests_run pd-new-features-cancelled.py
+                --timeout 300)
+
 # The range of a property (a path's Start Index, a FEM filter's clip value) dies
 # with its object, and the undo's copy of the property outlives that (register
 # 1172). Freed memory is written over, for a read of it to be seen on Linux too
 fc_add_gui_test(GuiUndoOutlivesARange_tests_run undo-outlives-a-range.py --timeout 180)
-foreach(_row IN ITEMS GuiUndoOutlivesARange_tests_run GuiEditDeletedAsItEnds_tests_run)
+foreach(_row IN ITEMS GuiUndoOutlivesARange_tests_run GuiEditDeletedAsItEnds_tests_run
+                      GuiPdNewFeaturesCancelled_tests_run)
     set_property(TEST ${_row} APPEND PROPERTY ENVIRONMENT "MALLOC_PERTURB_=165")
 endforeach()
 

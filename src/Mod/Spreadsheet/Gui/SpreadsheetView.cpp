@@ -492,7 +492,7 @@ void SheetView::aliasChanged(const QString& text)
     bool aliasOk = true;
     static auto originalStylesheet = ui->cellAlias->styleSheet();
     QString warningColor;
-    if (qApp->styleSheet().contains(QStringLiteral("dark"), Qt::CaseInsensitive)) {
+    if (Gui::Application::isDarkTheme()) {
         warningColor = QStringLiteral("rgb(255,90,90)");  // Light red for dark mode
     }
     else {

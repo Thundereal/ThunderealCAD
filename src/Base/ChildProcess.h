@@ -52,6 +52,21 @@ namespace Base
  */
 BaseExport void inheritOnlyOwnHandles(QProcess& process);
 
+/** Have the child \a process has started end with this program, whatever way
+ * this one goes (register 1197): for a helper that is of no use without it.
+ *
+ * A helper reads that its program is gone from the pipe between them, and one
+ * in a recompute of minutes reads it only when that is done. On Windows such
+ * children are put into a job object that ends what is in it when its last
+ * handle is closed, and this program holds the only one, so a crash closes it
+ * too. What a helper starts itself is in it as well. Started inside another
+ * job, by a service or a build server, this one's is nested in that.
+ *
+ * Call it once the child runs (QProcess::waitForStarted()). Where it is refused
+ * the child stays as it was. Elsewhere than on Windows it does nothing.
+ */
+BaseExport void endWithThisProgram(const QProcess& process);
+
 }  // namespace Base
 
 #endif  // BASE_CHILDPROCESS_H

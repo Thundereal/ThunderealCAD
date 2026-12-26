@@ -108,3 +108,34 @@ void Base::inheritOnlyOwnHandles(QProcess& process)
     (void)process;
 #endif
 }
+
+void Base::endWithThisProgram(const QProcess& process)
+{
+#ifdef FC_OS_WIN32
+    // Never closed by us: the system does when this program ends
+    static const HANDLE job = []() -> HANDLE {
+        HANDLE made = CreateJobObjectW(nullptr, nullptr);
+        if (!made) {
+            return nullptr;
+        }
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits {};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if (!SetInformationJobObject(made, JobObjectExtendedLimitInformation, &limits,
+                                     sizeof(limits))) {
+            CloseHandle(made);
+            return nullptr;
+        }
+        return made;
+    }();
+    const auto pid = static_cast<DWORD>(process.processId());
+    if (!job || !pid) {
+        return;
+    }
+    if (HANDLE child = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, FALSE, pid)) {
+        AssignProcessToJobObject(job, child);
+        CloseHandle(child);
+    }
+#else
+    (void)process;
+#endif
+}

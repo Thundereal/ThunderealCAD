@@ -124,6 +124,9 @@ DocumentObject::~DocumentObject()
         Base::PyObjectBase* obj = static_cast<Base::PyObjectBase*>(PythonObject.ptr());
         // Call before decrementing the reference counter, otherwise a heap error can occur
         obj->setInvalid();
+        // Here and not with the members, which go after this body, where the
+        // lock is gone again (register 1187)
+        PythonObject = Py::None();
     }
 }
 

@@ -3537,6 +3537,9 @@ fc_add_gui_test(GuiExportByWorker_tests_run export-by-worker.py
 # by a worker and here, and the file that was there kept (register 1203)
 fc_add_gui_test(GuiExportTooFine_tests_run export-too-fine.py
                 --timeout 400)
+# A mesh export is of the part alone, not of what the view had meshed (register 1218)
+fc_add_gui_test(GuiExportAfterTheView_tests_run export-after-the-view.py
+                --timeout 300)
 
 # Part_CheckGeometry checks in a worker, by default, and here when the setting
 # says no; the panel lists the same either way.

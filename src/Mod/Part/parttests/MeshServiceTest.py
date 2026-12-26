@@ -11,6 +11,8 @@ unmeshed, is not sent again, and the next shape is meshed by a new one.
 
 import math
 import os
+import shutil
+import tempfile
 import unittest
 
 import FreeCAD as App
@@ -1104,6 +1106,140 @@ class MeshServiceTest(unittest.TestCase):
         self.assertEqual(after["Worker"], info["Worker"] + 1, after)
         self.assertEqual(after["Spawned"], info["Spawned"], after)
         self.assertEqual(after["Pids"], pids)
+
+    # An export and a mesh made of a shape are of the shape alone, whatever
+    # meshes it had before (register 1218, sec 128)
+    ROUND = {"ball": lambda: Part.makeSphere(10),
+             "block": lambda: (lambda b: b.makeFillet(3, b.Edges))(Part.makeBox(30, 20, 10))}
+
+    def exportWays(self):
+        """What gives a file or a mesh of a shape, each at 0.05 mm: its
+        facets, as text"""
+        import Mesh
+        import MeshPart
+
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        doc = App.newDocument("SameExport")
+        self.addCleanup(App.closeDocument, doc.Name)
+
+        def written(write, ext):
+            path = os.path.join(folder, "x." + ext)
+            write(path)
+            return Mesh.Mesh(path)
+
+        def export(shape, ext):
+            o = doc.addObject("Part::Feature", "F")
+            o.Shape = shape
+            return written(lambda path: Mesh.export([o], path, tolerance=0.05), ext)
+
+        return {
+            "Mesh.export stl": lambda s: export(s, "stl"),
+            "Mesh.export obj": lambda s: export(s, "obj"),
+            "exportStl": lambda s: written(lambda path: s.exportStl(path, 0.05), "stl"),
+            "MeshPart": lambda s: MeshPart.meshFromShape(
+                Shape=s, LinearDeflection=0.05, AngularDeflection=0.1),
+        }
+
+    @staticmethod
+    def facets(mesh):
+        return [f.Points for f in mesh.Facets]
+
+    def testAnExportIsTheSameWhateverWasMeshedBefore(self):
+        """The mesh a view, or an earlier export, left on the shape is not the
+        export's: the same triangles as of a shape never meshed. Nor does an
+        export change what the shape holds"""
+        before = {"a view's": (0.05, 0.2), "a finer view's": (0.02, 0.08),
+                  "a finer export's": (0.01, 0.055)}
+        for helpers in (True, False):
+            self.params.SetBool("MeshInWorker", helpers)
+            ways = self.exportWays()
+            for shape, make in self.ROUND.items():
+                for way, made in ways.items():
+                    want = self.facets(made(make()))
+                    self.assertGreater(len(want), 1000)
+                    for left, (deflection, angle) in before.items():
+                        with self.subTest(helpers=helpers, shape=shape, way=way, before=left):
+                            s = make()
+                            self.assertTrue(Part.meshShape(s, deflection, angle, "here"))
+                            had = Part.meshDigest(s)
+                            got = self.facets(made(s))
+                            self.assertEqual(len(got), len(want))
+                            self.assertEqual(got, want)
+                            self.assertEqual(Part.meshDigest(s), had, "the shape's own mesh")
+
+    def testAnExportLeavesNoMeshOnTheShape(self):
+        """A fine export's triangles went into the document, and into what the
+        view showed next"""
+        for way, made in self.exportWays().items():
+            with self.subTest(way=way):
+                s = Part.makeSphere(10)
+                had = Part.meshDigest(s)
+                made(s)
+                self.assertEqual(Part.meshDigest(s), had)
+
+    def testAnExportIsWithinItsDeviation(self):
+        """Of a view's mesh kept, a ball's triangles were 0.08 mm off its
+        surface where 0.05 was asked for"""
+        for way, made in self.exportWays().items():
+            with self.subTest(way=way):
+                s = Part.makeSphere(10)
+                self.assertTrue(Part.meshShape(s, 0.05, 0.2, "here"))
+                off = max(10 - (App.Vector(*a) + App.Vector(*b) + App.Vector(*c)).Length / 3
+                          for a, b, c in self.facets(made(s)))
+                self.assertLess(off, 0.05)
+
+    def testTwoLinksToOnePartAreMeshedOnce(self):
+        import Mesh
+
+        self.params.SetBool("MeshInWorker", True)
+        doc = App.newDocument("TwoLinks")
+        self.addCleanup(App.closeDocument, doc.Name)
+        part = doc.addObject("Part::Feature", "Part")
+        part.Shape = Part.makeSphere(10)
+        links = []
+        for i in range(2):
+            link = doc.addObject("App::Link", "Link")
+            link.LinkedObject = part
+            link.Placement.Base = App.Vector(30 * i, 0, 0)
+            links.append(link)
+        doc.recompute()
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "x.stl")
+        before = Part.meshServiceInfo()["Worker"]
+        Mesh.export(links, path, tolerance=0.05)
+        self.assertEqual(Part.meshServiceInfo()["Worker"], before + 1)
+        made = Mesh.Mesh(path)
+        self.assertEqual(made.countComponents(), 2)
+        self.assertAlmostEqual(made.BoundBox.XLength, 50, 1)
+
+    def testTheGroupsOfFacesAreTheShapesFaces(self):
+        """Segments and group colors of a mesh go by the shape's faces, in
+        their order"""
+        import MeshPart
+
+        shape = self.ROUND["block"]()
+        shape.Placement = App.Placement(App.Vector(5, 6, 7), App.Rotation(10, 20, 30))
+        self.assertTrue(Part.meshShape(shape, 0.5, 0.3, "here"))
+        asked = {"Shape": shape, "LinearDeflection": 0.05, "AngularDeflection": 0.1}
+        mesh = MeshPart.meshFromShape(Segments=True, **asked)
+        faces = shape.Faces
+        self.assertEqual(mesh.countSegments(), len(faces))
+
+        def ofFace(segment, face):
+            facet = mesh.Facets[segment[len(segment) // 2]]
+            corners = [Part.Vertex(App.Vector(*p)) for p in facet.Points]
+            self.assertLess(max(c.distToShape(face)[0] for c in corners), 1e-4)
+
+        for i, face in enumerate(faces):
+            with self.subTest(face=i + 1):
+                ofFace(mesh.getSegment(i), face)
+        colors = [(1.0, 0.0, 0.0) if i == 3 else (0.0, 0.0, 1.0) for i in range(len(faces))]
+        mesh = MeshPart.meshFromShape(GroupColors=colors, **asked)
+        self.assertEqual(mesh.countSegments(), 2)
+        one = min((mesh.getSegment(i) for i in range(2)), key=len)
+        ofFace(one, faces[3])
 
     def testAHelpersMeetingSocketGoesOnceItIsMet(self):
         # The socket a helper is met at is a file in the sockets' own folder

@@ -198,9 +198,9 @@ class TestMirrored(unittest.TestCase):
 
     def testEarlierPatternsStayAsMade(self):
         """_Version says how a pattern was made. 3 and before left the
-        first instance out, as 5 does; 4 made it, and a file of those two
-        years keeps what it has."""
-        self.assertEqual(self.Doc.addObject("PartDesign::Mirrored", "Fresh")._Version, 5)
+        first instance out, as 5 and 6 do; 4 made it, and a file of those
+        two years keeps what it has."""
+        self.assertEqual(self.Doc.addObject("PartDesign::Mirrored", "Fresh")._Version, 6)
         for version in (0, 2, 3):
             original, copy, filleted = self._filletedPadMirrored(version)
             self.assertAlmostEqual(original, filleted, 6, "version %d" % version)
@@ -208,6 +208,122 @@ class TestMirrored(unittest.TestCase):
         original, copy, filleted = self._filletedPadMirrored(4)
         self.assertAlmostEqual(original, 2000, 6)
         self.assertAlmostEqual(copy, 2000, 6)
+
+    def _filletMirroredAway(self, doc, edge, radius, version=None):
+        """One edge of a part filleted, and the fillet mirrored to where
+        the part is not: the fillet and its mirror. The part is that of
+        issue 876; its edge 37 lies on a tangent edge, 42 on a sliver."""
+        import os
+
+        import Part
+
+        body = doc.addObject("PartDesign::Body", "FarBody")
+        part = doc.addObject("Part::Feature", "FarPart")
+        part.Shape = Part.read(
+            os.path.join(os.path.dirname(__file__), "Fixtures", "Issue876.brep")
+        ).Solids[0]
+        part.Placement.Base = FreeCAD.Vector(300, 0, 0)
+        body.BaseFeature = part
+        doc.recompute()
+        fillet = body.newObject("PartDesign::Fillet", "FarFillet")
+        fillet.Base = (body.Group[0], ["Edge%d" % edge])
+        fillet.Radius = radius
+        doc.recompute()
+        self.assertTrue(fillet.isValid())
+        mirrored = body.newObject("PartDesign::Mirrored", "FarMirrored")
+        mirrored.Originals = [fillet]
+        mirrored.MirrorPlane = (doc.getObject("YZ_Plane"), [""])
+        if version is not None:
+            mirrored._Version = version
+        doc.recompute()
+        return fillet, mirrored
+
+    def testFilletThatIsNotCutRight(self):
+        """What a fillet adds and takes away comes from two booleans of
+        the part and its filleted copy, which lie on each other. Where they
+        go wrong the mirror made the part a second time, or nothing at
+        all, and said it was up to date (1205)."""
+        for edge, radius in ((37, 1), (37, 0.3), (42, 1), (66, 0.3), (11, 1)):
+            doc = FreeCAD.newDocument("PartDesignTestMirroredFar")
+            try:
+                fillet, mirrored = self._filletMirroredAway(doc, edge, radius)
+                told = "edge %d, radius %g: %s" % (edge, radius, mirrored.getStatusString())
+                if mirrored.isValid():
+                    # the mirror takes away where nothing is and adds next
+                    # to nothing
+                    volume = fillet.Shape.Volume
+                    self.assertLess(abs(mirrored.Shape.Volume - volume), 0.001 * volume, told)
+                else:
+                    self.assertIn("Cannot make the shapes to repeat of", told)
+            finally:
+                FreeCAD.closeDocument(doc.Name)
+
+    def testFilletFarFromTheOrigin(self):
+        """The volumes a fillet's shapes are judged by are of the part, not
+        of its way from the origin: 20 km away a fillet cut right is."""
+        import Part
+
+        doc = FreeCAD.newDocument("PartDesignTestMirroredFar")
+        try:
+            body = doc.addObject("PartDesign::Body", "FarBody")
+            part = doc.addObject("Part::Feature", "FarPart")
+            solid = Part.makeCylinder(10, 20, FreeCAD.Vector(2e7, 1e7, 0))
+            part.Shape = solid.cut(Part.makeCylinder(5, 20, FreeCAD.Vector(2e7, 1e7, 0)))
+            body.BaseFeature = part
+            doc.recompute()
+            fillet = body.newObject("PartDesign::Fillet", "FarFillet")
+            fillet.Base = (body.Group[0], ["Edge1"])
+            fillet.Radius = 0.1
+            doc.recompute()
+            self.assertTrue(fillet.isValid(), fillet.getStatusString())
+            mirrored = body.newObject("PartDesign::Mirrored", "FarMirrored")
+            mirrored.Originals = [fillet]
+            mirrored.MirrorPlane = (doc.getObject("YZ_Plane"), [""])
+            doc.recompute()
+            self.assertTrue(mirrored.isValid(), mirrored.getStatusString())
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
+    def testEarlierPatternOfSuchAFilletStays(self):
+        """A pattern from a file of before is as it was: it warns, and has
+        no error for what it was made of."""
+        for edge, radius in ((37, 1), (42, 1)):
+            doc = FreeCAD.newDocument("PartDesignTestMirroredFar")
+            try:
+                mirrored = self._filletMirroredAway(doc, edge, radius, 5)[1]
+                self.assertTrue(mirrored.isValid(), "edge %d" % edge)
+                self.assertFalse(mirrored.Shape.isNull())
+            finally:
+                FreeCAD.closeDocument(doc.Name)
+
+    def testThicknessOutwardsIsRepeated(self):
+        """A thickness made outwards keeps nothing of its base, and is no
+        boolean gone wrong for that."""
+        doc = FreeCAD.newDocument("PartDesignTestMirroredFar")
+        try:
+            body = doc.addObject("PartDesign::Body", "FarBody")
+            box = doc.addObject("PartDesign::AdditiveBox", "FarBox")
+            body.addObject(box)
+            box.Placement.Base = FreeCAD.Vector(20, 0, 0)
+            box.Length = box.Width = box.Height = 10
+            doc.recompute()
+            top = max(range(6), key=lambda i: box.Shape.Faces[i].CenterOfMass.z)
+            thick = body.newObject("PartDesign::Thickness", "FarThickness")
+            thick.Base = (box, ["Face%d" % (top + 1)])
+            thick.Value = 1
+            thick.Reversed = False
+            doc.recompute()
+            self.assertTrue(thick.isValid(), thick.getStatusString())
+            mirrored = body.newObject("PartDesign::Mirrored", "FarMirrored")
+            mirrored.Originals = [thick]
+            mirrored.MirrorPlane = (doc.getObject("YZ_Plane"), [""])
+            doc.recompute()
+            self.assertTrue(mirrored.isValid(), mirrored.getStatusString())
+            added = sum(s.Volume for s in thick.Shape.cut(box.Shape).Solids)
+            self.assertGreater(added, 0)
+            self.assertAlmostEqual(mirrored.Shape.Volume, thick.Shape.Volume + added, 4)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
 
     def tearDown(self):
         #closing doc

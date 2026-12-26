@@ -48,7 +48,8 @@ namespace Part
  *
  * A shape that kills its helper, or holds it past MeshTimeout (120 s), is
  * left unmeshed, and so is it at every later call: it is not tried here,
- * which is what the helper is for.
+ * which is what the helper is for. One there was not the memory for is not
+ * such a shape: only the same ask, or a finer one, is refused after it.
  */
 enum class MeshWhere
 {
@@ -64,7 +65,8 @@ PartExport bool meshInWorker();
  *
  * Any thread, on a shape that thread may write (as the mesher would).
  * False where the shape is not meshed: its helper died making it, or it
- * killed one before. `what` names it in the report; `standsFor` is the
+ * killed one before, or there was not the memory for it, then or at an ask
+ * no finer than this one: `noMemory`, if given, says which. `what` names it in the report; `standsFor` is the
  * shape a twin or a copy is meshed for, which a death is put down to so
  * the next twin of it is not sent again. A helper that cannot be had at
  * all -- no program, no start -- meshes it here, said once.
@@ -72,7 +74,12 @@ PartExport bool meshInWorker();
  */
 PartExport bool meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
                           const char* what = nullptr, const TopoDS_Shape* standsFor = nullptr,
-                          MeshWhere where = MeshWhere::Setting, bool crashForTest = false);
+                          MeshWhere where = MeshWhere::Setting, bool crashForTest = false,
+                          bool* noMemory = nullptr);
+
+/// Whether meshShape() of `shape` at `deflection` and `angle` would be refused
+/// for the memory an ask no finer did not get: a view then asks for less detail
+PartExport bool meshRefusedForMemory(const TopoDS_Shape& shape, double deflection, double angle);
 
 /// Every triangulation and edge polygon the shape holds, as a digest: the
 /// same for two shapes the same mesh was put on, bit for bit
@@ -84,6 +91,8 @@ struct MeshServiceInfo
     long worker = 0;     ///< meshed by a helper
     long died = 0;       ///< helpers that died making one
     long refused = 0;    ///< not tried: killed a helper before
+    long noMemory = 0;   ///< not made for want of memory
+    long tooFine = 0;    ///< not tried: want of memory at an ask no finer before
     long fellBack = 0;   ///< meshed here, a helper not to be had
     long faces = 0;      ///< faces a helper gave a new mesh
     double seconds = 0;  ///< meshShape() by a helper, end to end

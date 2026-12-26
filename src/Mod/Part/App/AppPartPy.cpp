@@ -1233,6 +1233,8 @@ private:
         d.setItem("Worker", Py::Long(i.worker));
         d.setItem("Died", Py::Long(i.died));
         d.setItem("Refused", Py::Long(i.refused));
+        d.setItem("NoMemory", Py::Long(i.noMemory));
+        d.setItem("TooFine", Py::Long(i.tooFine));
         d.setItem("FellBack", Py::Long(i.fellBack));
         d.setItem("Faces", Py::Long(i.faces));
         d.setItem("Seconds", Py::Float(i.seconds));

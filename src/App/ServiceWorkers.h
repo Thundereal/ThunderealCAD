@@ -65,6 +65,10 @@ public:
         /// before it was made. Nothing is wrong with the request; it is
         /// just not to be made any more, here or anywhere.
         bool stopped = false;
+        /// There was not the memory to make it: the helper said so, or was
+        /// ended by the system for it. Not `died`: nothing is wrong with
+        /// the request, and one that takes less may be made
+        bool noMemory = false;
         /// Why not ok; for a death how it ended, and the crash's first frames
         std::string error;
         std::string body;     ///< the handler's

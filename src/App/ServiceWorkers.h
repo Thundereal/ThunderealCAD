@@ -60,6 +60,10 @@ namespace App
  * beside the others, or when it is the only one: until then it waits, unless
  * its thread is one that must not -- the application's, or one that came with
  * Python's lock.
+ *
+ * A call can be `Whole` (sec 127): its caller can do with nothing less, where
+ * a view's can. That one waits for room on any thread, and if it was ended
+ * beside others it is made once more with no other beside it.
  */
 class AppExport ServiceWorkers
 {
@@ -93,10 +97,23 @@ public:
     /// A kind a helper runs; registered by the module the call names
     static void registerKind(const std::string& kind, Handler handler);
 
+    enum class Need
+    {
+        Best,   ///< less will do where there is not the memory: a view's mesh
+        Whole,  ///< this or nothing: what somebody asked for
+    };
+
     /// Have a helper do `kind` with `request`. `module`, if not empty, is
-    /// imported by the helper before its first call of the kind
+    /// imported by the helper before its first call of the kind. A timeout
+    /// of 0 or less is none
     static Reply call(const std::string& kind, const std::string& module,
-                      const std::string& request, double timeoutSeconds);
+                      const std::string& request, double timeoutSeconds,
+                      Need need = Need::Best);
+
+    /// Whether a call can go to a helper with nothing made for it first:
+    /// there is a Qt application, and this process is no recompute worker,
+    /// which starts none of its own
+    static bool ready();
 
     struct Info
     {
@@ -114,6 +131,7 @@ public:
         std::string directory;  ///< the helpers' logs
         long memoryEnded = 0;   ///< ended for the machine's memory
         long waited = 0;        ///< calls that waited for room
+        long again = 0;         ///< Need::Whole ones made once more, alone
         std::size_t most = 0;   ///< the most the helpers held at once, as seen
     };
     static Info info();

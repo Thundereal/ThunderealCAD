@@ -48,6 +48,8 @@
 #include <BRep_TEdge.hxx>
 #include <BRep_TFace.hxx>
 #include <BRep_Tool.hxx>
+#include <Geom_Line.hxx>
+#include <Geom_Plane.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <Poly_Polygon3D.hxx>
 #include <Poly_PolygonOnTriangulation.hxx>
@@ -60,10 +62,12 @@
 #include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
 #include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
+#include <TopTools_IndexedMapOfShape.hxx>
 
 #include <App/Application.h>
 #include <App/ServiceWorkers.h>
 #include <Base/Console.h>
+#include <Base/Exception.h>
 #include <Base/Parameter.h>
 
 #include "MeshService.h"
@@ -928,6 +932,12 @@ bool apply(const TopoDS_Shape& shape, const std::string& body, std::string& why,
     return true;
 }
 
+void countCall(const std::string& name)
+{
+    std::lock_guard<std::mutex> lock(client().lock);
+    ++client().stats.calls[name];
+}
+
 bool meshHere(const TopoDS_Shape& shape, const IMeshTools_Parameters& params)
 {
     const double began = now();
@@ -954,39 +964,35 @@ bool Part::meshInWorker()
 #endif
 }
 
-bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
-                     const char* what, const TopoDS_Shape* standsFor, MeshWhere where,
-                     bool crashForTest, bool* noMemory)
+namespace
 {
-    if (noMemory) {
-        *noMemory = false;
-    }
-    if (shape.IsNull()) {
-        return true;
-    }
-    const bool worker = where == MeshWhere::Worker
-        || (where == MeshWhere::Setting && meshInWorker());
-    {
-        std::lock_guard<std::mutex> lock(client().lock);
-        ++client().stats.calls[what ? what : "a shape"];
-    }
-    if (!worker) {
-        return meshHere(shape, params);
-    }
-    const std::string name = what ? what : "a shape";
-    const TopoDS_Shape& key = standsFor && !standsFor->IsNull() ? *standsFor : shape;
-    {
+
+/// What became of a mesh
+enum class Came
+{
+    Made,
+    Refused,   ///< not tried: it killed a helper before
+    NoMemory,  ///< not made, or not tried, for want of memory
+    Died,      ///< its helper died making it
+    Stopped,   ///< the helpers were stopped: the application is leaving
+};
+
+/// `shape` meshed by a helper, or here where none is to be had. `whole`: tried
+/// whatever became of it before, for as long as it takes. `error`, if given,
+/// says why it was not made
+Came meshThere(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
+               const std::string& name, const TopoDS_Shape& key, bool crashForTest, bool whole,
+               std::string* error = nullptr)
+{
+    if (!whole) {
         std::lock_guard<std::mutex> lock(client().lock);
         if (client().killers.count(key.TShape().get())) {
             ++client().stats.refused;
-            return false;
+            return Came::Refused;
         }
         if (client().tooMuch(key, Ask(params))) {
             ++client().stats.tooFine;
-            if (noMemory) {
-                *noMemory = true;
-            }
-            return false;
+            return Came::NoMemory;
         }
     }
     const double began = now();
@@ -1003,10 +1009,17 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
         }
     }
     const double written = now();
-    const double timeout = App::WorkerParams::getMeshTimeout();
-    App::ServiceWorkers::Reply reply = App::ServiceWorkers::call(Kind, "Part", o.s, timeout);
+    // What somebody asked for takes the time it takes, as it does here
+    const double timeout = whole ? 0.0 : App::WorkerParams::getMeshTimeout();
+    using App::ServiceWorkers;
+    ServiceWorkers::Reply reply =
+        ServiceWorkers::call(Kind, "Part", o.s, timeout,
+                             whole ? ServiceWorkers::Need::Whole : ServiceWorkers::Need::Best);
     const double replied = now();
     if (!reply.ok) {
+        if (error) {
+            *error = reply.error;
+        }
         if (reply.stopped) {
             // The helpers were stopped: the application is leaving. Meshed
             // here instead, this would be a thread inside OCCT as the
@@ -1015,18 +1028,16 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
             // (PartGui's stopPreMesh, shutdownMeshLevelWorkers). Nothing is
             // wrong with the shape: not counted against it.
             FC_LOG("meshing " << name << ": " << reply.error << "; not meshed");
-            return false;
+            return Came::Stopped;
         }
         if (reply.noMemory) {
             // The ask is remembered, not the shape: a coarser mesh of it can
             // still be made. Not made here either, where the memory is the
             // same and what it takes with it is the application
-            // Said to the user by the view that shows less for it
+            // Said to the user by the view that shows less for it, or by
+            // the error of what was asked for
             FC_LOG("meshing " << name << ": " << reply.error
                               << "; not enough memory at this detail, not meshed");
-            if (noMemory) {
-                *noMemory = true;
-            }
             std::lock_guard<std::mutex> lock(client().lock);
             ++client().stats.noMemory;
             Ask ask(params);
@@ -1038,7 +1049,7 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
                                          [&](const Ask& had) { return had.asMuchAs(ask); }),
                           of.asks.end());
             of.asks.push_back(ask);
-            return false;
+            return Came::NoMemory;
         }
         if (reply.died) {
             FC_ERR("meshing " << name << ": " << reply.error
@@ -1048,7 +1059,7 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
             if (client().killers.insert(key.TShape().get()).second) {
                 client().killersHeld.push_back(key.TShape());
             }
-            return false;
+            return Came::Died;
         }
         {
             std::lock_guard<std::mutex> lock(client().lock);
@@ -1058,7 +1069,8 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
                 FC_WARN("meshing in a helper: " << reply.error << "; meshed here instead");
             }
         }
-        return meshHere(shape, params);
+        meshHere(shape, params);
+        return Came::Made;
     }
     std::string why;
     long faces = 0;
@@ -1093,7 +1105,110 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
         std::lock_guard<std::mutex> lock(client().lock);
         ++client().stats.fellBack;
     }
-    return ok ? true : meshHere(shape, params);
+    if (!ok) {
+        meshHere(shape, params);
+    }
+    return Came::Made;
+}
+
+/** Whether the mesher has little to do on `shape` however fine it is asked
+ * for: no face, whose edges are points on a curve, or flat faces of straight
+ * edges, whose triangles are of their corners.
+ *
+ * Not so many of them, though: at 0.02 mm and 2 degrees a face of 1000
+ * corners takes 8 MB, one of 4000 120 MB and one of 10000 1.3 GB.
+ */
+bool ofItsCorners(const TopoDS_Shape& shape)
+{
+    constexpr int MostEdges = 1000;
+    TopTools_IndexedMapOfShape faces;
+    TopExp::MapShapes(shape, TopAbs_FACE, faces);
+    for (int i = 1; i <= faces.Extent(); ++i) {
+        const TopoDS_Face& face = TopoDS::Face(faces(i));
+        // As it is: no copy of the surface at its place
+        TopLoc_Location at;
+        if (!Handle(Geom_Plane)::DownCast(BRep_Tool::Surface(face, at))) {
+            return false;
+        }
+        int edges = 0;
+        for (TopExp_Explorer it(face, TopAbs_EDGE); it.More(); it.Next()) {
+            double first = 0;
+            double last = 0;
+            const TopoDS_Edge& edge = TopoDS::Edge(it.Current());
+            if (++edges > MostEdges
+                || !Handle(Geom_Line)::DownCast(BRep_Tool::Curve(edge, at, first, last))) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+}  // namespace
+
+bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
+                     const char* what, const TopoDS_Shape* standsFor, MeshWhere where,
+                     bool crashForTest, bool* noMemory)
+{
+    if (noMemory) {
+        *noMemory = false;
+    }
+    if (shape.IsNull()) {
+        return true;
+    }
+    const std::string name = what ? what : "a shape";
+    countCall(name);
+    if (where == MeshWhere::Here || (where == MeshWhere::Setting && !meshInWorker())) {
+        return meshHere(shape, params);
+    }
+    const TopoDS_Shape& key = standsFor && !standsFor->IsNull() ? *standsFor : shape;
+    const Came came = meshThere(shape, params, name, key, crashForTest, false);
+    if (noMemory) {
+        *noMemory = came == Came::NoMemory;
+    }
+    return came == Came::Made;
+}
+
+void Part::meshShapeExactly(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
+                            const char* what, bool crashForTest)
+{
+    const std::string name = what ? what : "a shape asked for";
+    countCall(name);
+    if (shape.IsNull() || !meshInWorker() || !App::ServiceWorkers::ready()
+        || ofItsCorners(shape)) {
+        meshHere(shape, params);
+        return;
+    }
+    std::string error;
+    switch (meshThere(shape, params, name, shape, crashForTest, true, &error)) {
+        case Came::Made:
+            return;
+        case Came::NoMemory: {
+            // It has no constructor for words of ours, which THROWM() wants
+            Base::MemoryException e;
+            e.setMessage("Not enough memory to mesh the shape this finely. "
+                         "Use a larger deviation, or close other programs.");
+            e.setDebugInformation(__FILE__, __LINE__, __func__);
+            throw e;
+        }
+        case Came::Stopped:
+            THROWM(Base::AbortException, "The mesh was not made: the program is closing.");
+        case Came::Refused:
+        case Came::Died:
+            THROWM(Base::CADKernelError,
+                   "The shape cannot be meshed: the mesher crashed on it (" + error + ").");
+    }
+}
+
+void Part::meshShapeExactly(const TopoDS_Shape& shape, double deflection, bool relative,
+                            double angle, bool parallel, const char* what)
+{
+    IMeshTools_Parameters params;
+    params.Deflection = deflection;
+    params.Relative = relative;
+    params.Angle = angle;
+    params.InParallel = parallel;
+    meshShapeExactly(shape, params, what);
 }
 
 bool Part::meshRefusedForMemory(const TopoDS_Shape& shape, double deflection, double angle)

@@ -78,6 +78,30 @@ PartExport bool meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters
                           MeshWhere where = MeshWhere::Setting, bool crashForTest = false,
                           bool* noMemory = nullptr);
 
+/** The mesh somebody asked for: this one, or an error in words (sec 127).
+ *
+ * For an export, a tessellation, a mesh made of a shape: a helper makes it as
+ * meshShape() has a view's made, but it is never left out, or coarser than
+ * asked, with nobody told. Base::MemoryException where there is not the
+ * memory for it, Base::CADKernelError where the mesher crashed on the shape,
+ * Base::AbortException where the application is closing. It is tried whatever
+ * was refused before, and has no time limit.
+ *
+ * Made here, as the mesher makes it: a shape with no face or of flat faces
+ * and straight edges alone, whose triangles are of its corners; everything
+ * with MeshInWorker off, in a console with no Qt application, in a recompute
+ * worker and in a build that runs no processes. Nothing bounds its memory
+ * there.
+ *
+ * A thread that came with Python's lock lets it go meanwhile: `shape` must be
+ * the caller's own handle, and what else it reads after must be its own too.
+ */
+PartExport void meshShapeExactly(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
+                                 const char* what = nullptr, bool crashForTest = false);
+/// The same at a deflection and an angle, as BRepMesh_IncrementalMesh takes them
+PartExport void meshShapeExactly(const TopoDS_Shape& shape, double deflection, bool relative,
+                                 double angle, bool parallel, const char* what = nullptr);
+
 /// Whether meshShape() of `shape` at `deflection` and `angle` would be refused
 /// for the memory an ask no finer did not get: a view then asks for less detail
 PartExport bool meshRefusedForMemory(const TopoDS_Shape& shape, double deflection, double angle);

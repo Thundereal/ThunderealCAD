@@ -450,7 +450,8 @@ public:
             "The shape meshed as a view meshes it, here or in a helper process\n"
             "(where 'here', 'worker', or 'setting': Workers/MeshInWorker);\n"
             "False where it is not meshed: its helper died over it, or one did\n"
-            "before. crash makes the helper die of a fault making it (a test's)."
+            "before. crash makes the helper die of a fault making it (a test's).\n"
+            "where 'exact': as an export has it made, an error where it is not."
         );
         add_varargs_method("meshDigest",&Module::meshDigest,
             "meshDigest(shape) -> str: every triangulation and edge polygon the\n"
@@ -1165,6 +1166,12 @@ private:
         params.InParallel = Standard_True;
         params.AllowQualityDecrease = Standard_True;
         const std::string w(where);
+        if (w == "exact") {
+            const TopoDS_Shape asked =
+                static_cast<Part::TopoShapePy*>(shape)->getTopoShapePtr()->getShape();
+            meshShapeExactly(asked, params, "a shape from Python", PyObject_IsTrue(crash) != 0);
+            return Py::True();
+        }
         MeshWhere at = w == "here" ? MeshWhere::Here
             : w == "worker" ? MeshWhere::Worker : MeshWhere::Setting;
         auto theShape = static_cast<Part::TopoShapePy*>(shape)->getTopoShapePtr()->getShape();
@@ -1251,6 +1258,7 @@ private:
         d.setItem("IdleEnded", Py::Long(s.idleEnded));
         d.setItem("MemoryEnded", Py::Long(s.memoryEnded));
         d.setItem("Waited", Py::Long(s.waited));
+        d.setItem("Again", Py::Long(s.again));
         d.setItem("Most", Py::Long(static_cast<long>(s.most >> 10)));  // KB
         Py::List pids;
         for (long pid : s.pids)

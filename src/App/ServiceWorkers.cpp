@@ -415,6 +415,7 @@ struct Call
     double timeout = 0;
     std::size_t reserve = 0;  ///< what it may take, before anything is known
     std::size_t grown = 0;    ///< what its helper took over it, as last seen
+    bool beside = false;      ///< another was out at some time while it was
     ServiceWorkers::Reply reply;
     bool done = false;
 };
@@ -429,9 +430,11 @@ public:
         return *s;
     }
 
-    /// `mayWait`: whether the thread may stand until there is room
+    /// `mayWait`: whether the thread may stand until there is room; `whole`:
+    /// made once more alone where it was ended beside others
     ServiceWorkers::Reply call(const std::string& kind, const std::string& module,
-                               const std::string& request, double timeout, bool mayWait)
+                               const std::string& request, double timeout, bool mayWait,
+                               bool whole)
     {
         auto c = std::make_shared<Call>();
         c->reply.error = tooBig(request.size());
@@ -471,16 +474,65 @@ public:
         c->reserve = request.size() < LargeRequest ? SmallReserve : LargeReserve;
         if (mayWait && !roomFor(*c)) {
             ++waitedForRoom;
-            // Counted: a stop() can be over between two looks
-            const long before = stops;
-            while (stops == before && !roomFor(*c)) {
-                done.wait_for(lock, std::chrono::milliseconds(200));
+            if (!waitUntil(lock, [&] { return roomFor(*c); })) {
+                return stopped();
             }
-            if (stops != before) {
-                c->reply.error = "the helpers were stopped";
-                c->reply.stopped = true;
-                return c->reply;
+        }
+        make(lock, c, began);
+        if (whole && c->reply.noMemory && c->beside) {
+            // What it takes by itself is not known yet: the others had their
+            // part of the memory. One such at a time, and no other that can
+            // wait goes out beside it
+            auto a = std::make_shared<Call>();
+            a->kind = c->kind;
+            a->module = c->module;
+            a->request = std::move(c->request);
+            a->timeout = timeout;
+            a->reserve = c->reserve;
+            if (!waitUntil(lock, [&] { return !alone; })) {
+                return stopped();
             }
+            alone = a.get();
+            const bool free = waitUntil(lock, [&] { return out.empty(); });
+            if (free) {
+                ++madeAgain;
+                make(lock, a, began);
+            }
+            alone = nullptr;
+            done.notify_all();
+            return free ? a->reply : stopped();
+        }
+        return c->reply;
+    }
+
+private:
+    static ServiceWorkers::Reply stopped()
+    {
+        ServiceWorkers::Reply reply;
+        reply.error = "the helpers were stopped";
+        reply.stopped = true;
+        return reply;
+    }
+
+    /// Under the lock, let go while it waits: false for a stop() meanwhile
+    template<class Pred>
+    bool waitUntil(std::unique_lock<std::mutex>& lock, Pred pred)
+    {
+        // Counted: a stop() can be over between two looks
+        const long before = stops;
+        while (!stopping && stops == before && !pred()) {
+            done.wait_for(lock, std::chrono::milliseconds(200));
+        }
+        return !stopping && stops == before;
+    }
+
+    /// Under the lock, let go while it waits: `c`, asked for at `began`, given
+    /// to a helper and answered
+    void make(std::unique_lock<std::mutex>& lock, const std::shared_ptr<Call>& c, double began)
+    {
+        c->beside = !out.empty();
+        for (auto& o : out) {
+            o->beside = true;
         }
         out.push_back(c);
         queue.push_back(c);
@@ -500,9 +552,9 @@ public:
         seconds += c->reply.seconds;
         handler += c->reply.handler;
         died += c->reply.died ? 1 : 0;
-        return c->reply;
     }
 
+public:
     void stop()
     {
         std::vector<std::unique_ptr<Owner>> ending;
@@ -608,6 +660,7 @@ public:
         i.directory = root;
         i.memoryEnded = memoryEnded;
         i.waited = waitedForRoom;
+        i.again = madeAgain;
         i.most = most;
         return i;
     }
@@ -684,6 +737,9 @@ private:
     /// would ever make the room for it
     bool roomFor(const Call& c) const
     {
+        if (alone && alone != &c) {
+            return false;
+        }
         // Nor is it asked where the last look, not long ago, saw plenty: a
         // load makes thousands of calls
         if (out.empty() || (plenty && now() < nextLook)) {
@@ -724,6 +780,7 @@ private:
         std::size_t all = 0;
         std::size_t grown = 0;
         Owner* largest = nullptr;
+        Owner* byItself = nullptr;
         for (auto& o : owners) {
             o->size = o->pid ? Base::processMemory(o->pid) : 0;
             all += o->size;
@@ -732,9 +789,18 @@ private:
             }
             o->call->grown = o->size > o->before ? o->size - o->before : 0;
             grown += o->call->grown;
+            if (o->call.get() == alone) {
+                byItself = o.get();
+                continue;
+            }
             if (!largest || o->call->grown > largest->call->grown) {
                 largest = o.get();
             }
+        }
+        // The one that is to have the memory to itself goes last, before one
+        // that came beside it all the same only where that has next to none
+        if (byItself && (!largest || largest->call->grown < SmallReserve)) {
+            largest = byItself;
         }
         most = std::max(most, all);
         const std::size_t floor = memoryFloor();
@@ -1125,7 +1191,8 @@ private:
             Got got = Got::Gone;
             if (send(*h.socket, bytes)) {
                 QProcess* process = h.process.get();
-                got = receive(*h.socket, h.buffer, header, body, now() + c->timeout,
+                got = receive(*h.socket, h.buffer, header, body,
+                              c->timeout > 0 ? now() + c->timeout : -1,
                               [this, process, &me] {
                                   look();
                                   {
@@ -1236,6 +1303,9 @@ private:
     std::size_t most = 0;
     long memoryEnded = 0;
     long waitedForRoom = 0;
+    long madeAgain = 0;
+    /// The one made once more by itself: under the lock, and only compared
+    const Call* alone = nullptr;
     long stops = 0;
     std::vector<std::unique_ptr<Owner>> owners;
     /// Read by an owner in a call too, outside the lock
@@ -1266,7 +1336,8 @@ void ServiceWorkers::registerKind(const std::string& kind, Handler handler)
 }
 
 ServiceWorkers::Reply ServiceWorkers::call(const std::string& kind, const std::string& module,
-                                           const std::string& request, double timeoutSeconds)
+                                           const std::string& request, double timeoutSeconds,
+                                           Need need)
 {
     ServiceWorkers::Reply reply;
     {
@@ -1280,9 +1351,11 @@ ServiceWorkers::Reply ServiceWorkers::call(const std::string& kind, const std::s
             unlocked = std::make_unique<Base::PyGILStateRelease>();
         }
         // Nor does one that came with it wait for room, or the application's
-        // thread: the window would stand for as long
-        const bool mayWait = !unlocked && !onAppThread();
-        reply = Service::instance().call(kind, module, request, timeoutSeconds, mayWait);
+        // thread: the window would stand for as long. What must be whole
+        // waits: the thread stands for all of it in any case
+        const bool whole = need == Need::Whole;
+        const bool mayWait = whole || (!unlocked && !onAppThread());
+        reply = Service::instance().call(kind, module, request, timeoutSeconds, mayWait, whole);
     }
     if (testOwnerWarning()) {
         static std::atomic<bool> said {false};
@@ -1291,6 +1364,11 @@ ServiceWorkers::Reply ServiceWorkers::call(const std::string& kind, const std::s
         }
     }
     return reply;
+}
+
+bool ServiceWorkers::ready()
+{
+    return QCoreApplication::instance() && !WorkerPool::serving();
 }
 
 ServiceWorkers::Info ServiceWorkers::info()

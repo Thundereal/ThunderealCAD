@@ -8327,10 +8327,9 @@ session. A view shows such a shape at the ladder's coarsest mesh, the report vie
 says so once a session, and a level's build that was not made is no longer landed
 as if it had been (`meshForLevel()` dropped the answer).
 
-Only what is drawn may be coarser than asked. An export, `tessellate()`, a measure
-and a saved mesh do not go through a helper: they mesh in this process, as fine as
-asked, and nothing here bounds what they take (register 1203). Nor is a recompute
-worker ended for its memory: it counts in what is taken. Known besides: OCCT's
+Only what is drawn may be coarser than asked: for what somebody asked for see sec
+127. A recompute worker is not ended for its memory: it counts in what is taken.
+Known besides: OCCT's
 mesher takes a failed allocation for a face it could not mesh
 (`BRepMesh_BaseMeshAlgo`), so where the system refuses memory rather than
 overcommit it, a face can come back without a mesh and nothing says why.
@@ -8343,3 +8342,70 @@ Tests: `MeshServiceTest` (`testAMeshThatTakesTheFreeMemoryIsEnded`,
 `testAShapeWhoseHelperRanOutOfMemoryIsMadeCoarser`,
 `testTheSameAskIsNotMadeAgainAfterItRanOutOfMemory`), `GroupMemoryTest`,
 `tests/gui/meshes-keep-to-the-memory.py`, `tests/gui/level-mesh-not-made.py`.
+
+## 127. What somebody asked for is that, or an error (register 1203, 2026-12-26)
+
+An export, `tessellate()`, a mesh made of a shape and its Inventor text were meshed
+in this process, as fine as asked and with nothing to bound it: a sphere of 10 mm at
+0.002 mm takes 1 GB, and a file of such parts took the program with it, or the
+session. Their mesher now runs in the helpers of secs 65 and 126, by
+`Part::meshShapeExactly()`. What is its own beside a view's `meshShape()`:
+
+- **It is as fine as asked, or there is an error**: `Base::MemoryException` where
+  there is not the memory, `Base::CADKernelError` where the mesher crashed on the
+  shape, `Base::AbortException` where the application is closing. It is not meshed
+  here instead then. The triangles are those the mesher makes here, to the last.
+- It has no time limit (`MeshTimeout` is a view's), and is tried whatever was
+  refused before.
+- `ServiceWorkers::Need::Whole`: it waits for room on any thread. The helper that
+  grew the most is ended whoever it works for; one of these that was ended beside
+  others is made once more when no other is out, and nothing that can wait goes out
+  beside it.
+- `Mesh.export` writes nothing where one object cannot be meshed, and names it. The
+  file that was there stays.
+
+**Python's lock is let go while a helper meshes**, and was not before: another
+thread can change or remove the object meanwhile, or close its document. So a caller
+meshes a handle of its own and reads nothing of the object after.
+`Mesh::Exporter::prepare()` takes all it needs of the document before the first mesh.
+No event loop runs meanwhile.
+
+**Meshed here, with nothing to bound it:**
+
+- a shape without a face, or of flat faces and straight edges alone, no face with
+  more than 1000: its triangles are of its corners, whatever the deviation. Past that
+  the corners take it: 8 MB for a face of 1000, 120 MB for one of 4000, 1.3 GB for
+  one of 10000;
+- all of them with `MeshInWorker` off, in the browser, and where no helper can be had;
+- in a console with no Qt application (sec 113). One made for a tessellation would be
+  in the way of the script's own; `FreeCAD.ensureCoreApplication()` called first has
+  them made by helpers;
+- in a recompute worker, which starts no processes of its own. What it meshes for a
+  view of the program (`captureMeshed`) is made there too.
+
+A helper ends within a second or so of its parent, the program or that worker, in the
+middle of a mesh too (`WorkerPool::endWithTheParent()`, Linux and macOS): it read the
+socket's end between two calls only, and went on for as long as its mesh took.
+
+Not of these callers, as their deviation is their own and not the user's: the
+projections of TechDraw and Drawing, TechDraw's shaded view, Fluid's cells, Assembly's
+contact, a sketch's external geometry, PMI's callouts and their STEP export. Netgen and
+Mefisto are meshers of their own.
+
+The mesher's progress object does not do as a brake for those meshed here. On a plate
+with 320 round holes it is not asked for 35 s and more: stopped at 300 MB, the mesh
+still took 3.6 GB. On a sphere it stops at once, and leaves the triangles made so far
+on the shape, which look like a mesh.
+
+A call costs 0.3 to 0.4 ms more than one made here.
+
+Tests: `MeshServiceTest` (`testWhatIsAskedForIsMadeByAHelperToTheLastTriangle`,
+`testFlatShapesOfStraightEdgesAreMeshedHere`,
+`testAnAskTooFineForTheMemoryIsAnErrorInWords`,
+`testAnExportOfManyOneTooFineWritesNothingAndNamesIt`,
+`testOneEndedBesideAnotherIsMadeOnceMoreByItself`,
+`testItIsNotGivenUpForTheTimeItTakes`, `testACrashInTheMesherIsAnError`,
+`testTheObjectGoesWhileItIsMeshed`, `testAProgramThatIsClosingDoesNotMeshOnHere`,
+`testWithTheHelpersOffItIsMadeHereAsBefore`,
+`testAConsoleWithNoApplicationMeshesHereAndMakesNone`,
+`testARecomputeWorkerStartsNoHelpers`, `testAHelperInALongMeshGoesWithItsProgram`).

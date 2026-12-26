@@ -399,6 +399,7 @@ SET(FemTestsApp_SRCS
     femtest/app/test_common.py
     femtest/app/test_settings.py
     femtest/app/test_femimport.py
+    femtest/app/test_frd_to_vtk.py
     femtest/app/test_material.py
     femtest/app/test_mesh.py
     femtest/app/test_motionloads.py

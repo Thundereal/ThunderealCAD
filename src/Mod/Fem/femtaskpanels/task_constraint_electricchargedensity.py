@@ -36,7 +36,6 @@ import FreeCADGui
 
 from femguiutils import selection_widgets
 
-from femtools import membertools
 from . import base_femtaskpanel
 
 
@@ -86,25 +85,13 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
         # form made from param and selection widget
         self.form = [self.parameter_widget, self.selection_widget]
 
-        analysis = obj.getParentGroup()
-        self._mesh = None
-        self._part = None
-        if analysis is not None:
-            self._mesh = membertools.get_single_member(analysis, "Fem::FemMeshObject")
-        if self._mesh is not None:
-            self._part = self._mesh.Shape
-        self._partVisible = None
-        self._meshVisible = None
+        self._find_part()
 
     def open(self):
-        if self._mesh is not None and self._part is not None:
-            self._meshVisible = self._mesh.ViewObject.isVisible()
-            self._partVisible = self._part.ViewObject.isVisible()
-            self._mesh.ViewObject.hide()
-            self._part.ViewObject.show()
+        self._show_part()
 
     def reject(self):
-        self.restore_visibility()
+        self._restore_visibility()
         self.selection_widget.finish_selection()
         return super().reject()
 
@@ -117,19 +104,8 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
         self.obj.Concentrated = self.concentrated
 
         self.selection_widget.finish_selection()
-        self.restore_visibility()
+        self._restore_visibility()
         return super().accept()
-
-    def restore_visibility(self):
-        if self._mesh is not None and self._part is not None:
-            if self._meshVisible:
-                self._mesh.ViewObject.show()
-            else:
-                self._mesh.ViewObject.hide()
-            if self._partVisible:
-                self._part.ViewObject.show()
-            else:
-                self._part.ViewObject.hide()
 
     def init_parameter_widget(self):
         self.source_charge_density = self.obj.SourceChargeDensity

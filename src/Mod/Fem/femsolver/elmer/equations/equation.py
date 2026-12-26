@@ -89,7 +89,7 @@ class _TaskPanel:
             self.form = [self._selectionWidget, propWidget]
         analysis = obj.getParentGroup()
         self._mesh = membertools.get_single_member(analysis, "Fem::FemMeshObject")
-        self._part = self._mesh.Shape if self._mesh is not None else None
+        self._part = getattr(self._mesh, "Shape", None)
         self._partVisible = None
         self._meshVisible = None
 

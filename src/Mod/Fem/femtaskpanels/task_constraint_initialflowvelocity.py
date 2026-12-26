@@ -36,7 +36,6 @@ import FreeCAD
 import FreeCADGui
 
 from femguiutils import selection_widgets
-from femtools import membertools
 from . import base_femtaskpanel
 
 
@@ -58,15 +57,7 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
         # form made from param and selection widget
         self.form = [self._paramWidget, self._selectionWidget]
 
-        analysis = obj.getParentGroup()
-        self._mesh = None
-        self._part = None
-        if analysis is not None:
-            self._mesh = membertools.get_single_member(analysis, "Fem::FemMeshObject")
-        if self._mesh is not None:
-            self._part = self._mesh.Shape
-        self._partVisible = None
-        self._meshVisible = None
+        self._find_part()
 
         # connect unspecified option
         QtCore.QObject.connect(
@@ -147,15 +138,11 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
             self._paramWidget.velocityZ.setDisabled(toggled)
 
     def open(self):
-        if self._mesh is not None and self._part is not None:
-            self._meshVisible = self._mesh.ViewObject.isVisible()
-            self._partVisible = self._part.ViewObject.isVisible()
-            self._mesh.ViewObject.hide()
-            self._part.ViewObject.show()
+        self._show_part()
 
     def reject(self):
         self._selectionWidget.finish_selection()
-        self._restoreVisibility()
+        self._restore_visibility()
         return super().reject()
 
     def accept(self):
@@ -163,19 +150,8 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
             self.obj.References = self._selectionWidget.references
         self._applyWidgetChanges()
         self._selectionWidget.finish_selection()
-        self._restoreVisibility()
+        self._restore_visibility()
         return super().accept()
-
-    def _restoreVisibility(self):
-        if self._mesh is not None and self._part is not None:
-            if self._meshVisible:
-                self._mesh.ViewObject.show()
-            else:
-                self._mesh.ViewObject.hide()
-            if self._partVisible:
-                self._part.ViewObject.show()
-            else:
-                self._part.ViewObject.hide()
 
     def _initParamWidget(self):
         unit = "m/s"

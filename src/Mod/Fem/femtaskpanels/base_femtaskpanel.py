@@ -30,6 +30,10 @@ __url__ = "https://www.freecad.org"
 #  \brief base object for FEM task panels
 
 
+from femguiutils import selection_widgets
+from femtools import membertools
+
+
 class _BaseTaskPanel:
     """
     Base task panel
@@ -37,6 +41,46 @@ class _BaseTaskPanel:
 
     def __init__(self, obj):
         self.obj = obj
+        self._mesh = None
+        self._part = None
+        self._mesh_visible = None
+        self._part_visible = None
+
+    def _selection_widgets(self):
+        return [
+            w
+            for w in vars(self).values()
+            if isinstance(w, selection_widgets.GeometryElementsSelection)
+        ]
+
+    def _find_part(self):
+        """
+        The mesh of the analysis and the shape it was made from, shown in place of
+        the mesh while the panel is open (_show_part). A mesh that was read from a
+        file has no such shape: the panel says so
+        """
+        analysis = self.obj.getParentGroup()
+        if analysis is not None:
+            self._mesh = membertools.get_single_member(analysis, "Fem::FemMeshObject")
+        self._part = getattr(self._mesh, "Shape", None)
+        if self._mesh is not None and self._part is None:
+            for widget in self._selection_widgets():
+                widget.show_mesh_without_shape()
+
+    def _show_part(self):
+        if self._mesh is None or self._part is None:
+            return
+        self._mesh_visible = self._mesh.ViewObject.isVisible()
+        self._part_visible = self._part.ViewObject.isVisible()
+        self._mesh.ViewObject.hide()
+        self._part.ViewObject.show()
+
+    def _restore_visibility(self):
+        if self._mesh_visible is None:
+            return
+        mesh_visible, self._mesh_visible = self._mesh_visible, None
+        self._mesh.ViewObject.Visibility = mesh_visible
+        self._part.ViewObject.Visibility = self._part_visible
 
     def accept(self):
         gui_doc = self.obj.ViewObject.Document

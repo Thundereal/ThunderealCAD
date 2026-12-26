@@ -4868,14 +4868,10 @@ void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
         }
     }
 
-    // At startup time unpolish() mustn't be executed because otherwise the QSint widget
-    // appear incorrect due to an outdated cache.
-    // See https://doc.qt.io/qt-5/qstyle.html#unpolish-1
-    // See https://forum.freecad.org/viewtopic.php?f=17&t=50783
+    // The style is not let go of the program here, as it was with unpolish(qApp):
+    // nothing polished it after, so Windows' styles lost the event filter by which
+    // Alt underlines the shortcuts, until the style changed (register 1067)
     if (!d->startingUp) {
-        if (mdi->style())
-            mdi->style()->unpolish(qApp);
-
         refreshInheritedPalettes();
     }
 

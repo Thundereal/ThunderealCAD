@@ -420,6 +420,19 @@ def colour(img, xy, flip, r=6):
     return tuple(int(round(t / n)) for t in total)
 
 
+def reddest(img, xy, flip, r=6):
+    """The pixel most red over green in colour()'s square: a face's own colour,
+    whatever share of the square is holes or edges."""
+    x, y = xy
+    if flip:
+        y = img.height() - 1 - y
+    if x - r < 0 or y - r < 0 or x + r >= img.width() or y + r >= img.height():
+        return None
+    square = (QtGui.QColor(img.pixel(i, j)) for j in range(y - r, y + r + 1)
+              for i in range(x - r, x + r + 1))
+    return max(((c.red(), c.green(), c.blue()) for c in square), key=lambda c: c[0] - c[1])
+
+
 def darkest(img, xy, flip, r=3):
     """The darkest pixel's brightness within r of xy: an edge or a vertex
     drawn there is the darkest thing near it."""
@@ -539,7 +552,12 @@ def run():
     flip_file = True
     c0 = colour(img0, xy, flip)
     note("INFO plate pixel %s before any edit (flip %s)" % (c0, flip))
-    check("the plate is drawn red before the edits", c0 and c0[0] > c0[1] + 60, c0)
+    # by its reddest pixel: the load may stand at the coarse level (no holes) or at
+    # the exact mesh, whose holes show the background in a third of the square and
+    # took the mean under the bound
+    red0 = reddest(img0, xy, flip)
+    check("the plate is drawn red before the edits", red0 and red0[0] > red0[1] + 60,
+          "reddest %s, mean %s" % (red0, c0))
 
     # the baseline and the two that must look as today
     mid_gap, mid_calls = edit(mid, mid_shape)

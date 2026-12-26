@@ -94,9 +94,13 @@ std::string Exporter::xmlEscape(const std::string& input)
     return out;
 }
 
-int Exporter::addObject(App::DocumentObject* obj, float tol)
+void Exporter::prepare(App::DocumentObject* obj)
 {
-    int count = 0;
+    if (prepared.count(obj)) {
+        return;
+    }
+    Base::PyGILStateLocker lock;
+    std::vector<Piece>& pieces = prepared[obj];
     for (const std::string & sub : expandSubObjectNames(obj, subObjectNameCache, 0)) {
         int vis = sub.empty() ? 1 : obj->isElementVisibleEx(sub.c_str());
         if (vis == 0)
@@ -106,41 +110,57 @@ int Exporter::addObject(App::DocumentObject* obj, float tol)
         if (!sobj || (vis < 0 && !sobj->Visibility.getValue()))
             continue;
         auto linked = sobj->getLinkedObject(true, &matrix, false);
-        auto it = meshCache.find(linked);
-        if (it == meshCache.end()) {
+        if (!meshCache.count(linked) && !geometry.count(linked)) {
             if (linked->isDerivedFrom(Mesh::Feature::getClassTypeId())) {
-                it = meshCache.emplace(linked,
-                        static_cast<Mesh::Feature*>(linked)->Mesh.getValue()).first;
-                it->second.setTransform(matrix);
+                meshCache.emplace(linked, static_cast<Mesh::Feature*>(linked)->Mesh.getValue());
             }
             else {
-                Base::PyGILStateLocker lock;
                 PyObject* pyobj = nullptr;
                 linked->getSubObject("", &pyobj, nullptr, false);
                 if (!pyobj) {
                     continue;
                 }
-                if (PyObject_TypeCheck(pyobj, &Data::ComplexGeoDataPy::Type)) {
-                    std::vector<Base::Vector3d> aPoints;
-                    std::vector<Data::ComplexGeoData::Facet> aTopo;
-                    auto geoData =
-                        static_cast<Data::ComplexGeoDataPy*>(pyobj)->getComplexGeoDataPtr();
-                    geoData->getFaces(aPoints, aTopo, tol);
-                    it = meshCache.emplace(linked, MeshObject()).first;
-                    it->second.setFacets(aTopo, aPoints);
-                    it->second.setTransform(matrix);
+                const Py::Object geo(pyobj, true);
+                if (!PyObject_TypeCheck(pyobj, &Data::ComplexGeoDataPy::Type)) {
+                    continue;
                 }
-                Py_DECREF(pyobj);
+                geometry.emplace(linked, geo);
             }
         }
-        else if (it->second.getTransform() != matrix) {
-            it->second.setTransform(matrix);
+        pieces.push_back({linked, matrix, sobj->Label.getValue()});
+    }
+}
+
+int Exporter::addObject(App::DocumentObject* obj, float tol)
+{
+    prepare(obj);
+    int count = 0;
+    for (const Piece& piece : prepared[obj]) {
+        auto it = meshCache.find(piece.source);
+        if (it == meshCache.end()) {
+            Base::PyGILStateLocker lock;
+            auto geo = geometry.find(piece.source);
+            std::vector<Base::Vector3d> aPoints;
+            std::vector<Data::ComplexGeoData::Facet> aTopo;
+            try {
+                static_cast<Data::ComplexGeoDataPy*>(geo->second.ptr())
+                    ->getComplexGeoDataPtr()
+                    ->getFaces(aPoints, aTopo, tol);
+            }
+            catch (Base::Exception& e) {
+                e.setMessage("Cannot export '" + piece.label + "': " + e.what());
+                throw;
+            }
+            geometry.erase(geo);
+            it = meshCache.emplace(piece.source, MeshObject()).first;
+            it->second.setFacets(aTopo, aPoints);
         }
+        it->second.setTransform(piece.matrix);
 
         // Add a new mesh; one of nothing is not counted: a shape with no face,
         // a mesh with no facet (902)
-        if (it != meshCache.end() && it->second.countFacets() > 0) {
-            if (addMesh(sobj->Label.getValue(), it->second)) {
+        if (it->second.countFacets() > 0) {
+            if (addMesh(piece.label.c_str(), it->second)) {
                 ++count;
             }
         }

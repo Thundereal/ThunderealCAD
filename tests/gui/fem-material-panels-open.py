@@ -10,6 +10,9 @@ landed a QWidget's size before the widget.
 Claims:
   - the wrapper around the material list of FEM's Material.ui reads the
     list's state: not expanded, as a new list is;
+  - it makes no list beside the one it is given. It made one each time, which
+    stayed for good, with all the materials in it (register 1226); with none
+    given it makes one, and something that is no list is refused;
   - opening the list through the wrapper shows its drop-down, and closing it
     hides it again;
   - Model > Material for solid opens its panel on a part of an analysis;
@@ -89,6 +92,12 @@ def steel():
     return None
 
 
+def lists_there():
+    """How many material lists the program has, shown or not"""
+    return sum(w.metaObject().className() == "MatGui::MaterialTreeWidget"
+               for w in QtWidgets.QApplication.allWidgets())
+
+
 @step(1500)
 def the_wrapper():
     import MatGui
@@ -96,9 +105,28 @@ def the_wrapper():
         os.path.join(FreeCAD.getHomePath(), "Mod", "Fem", "Resources", "ui", "Material.ui"))
     STATE["ui"] = ui
     widget = ui.wgt_material_tree
+    before = lists_there()
     tree = MatGui.MaterialTreeWidget(widget)
+    check("the wrapper makes no list beside the one it is given", lists_there() == before,
+          "%d, before %d" % (lists_there(), before))
     check("the wrapper reads a new list as not expanded", tree.expanded is False,
           "expanded %r" % tree.expanded)
+    again = MatGui.MaterialTreeWidget(tree)
+    check("nor does a wrapper given another one, and it reads the same list",
+          lists_there() == before and again.expanded is False,
+          "%d, before %d" % (lists_there(), before))
+    refused = []
+    for wrong in (5, ui):
+        try:
+            MatGui.MaterialTreeWidget(wrong)
+        except TypeError as err:
+            refused.append(str(err))
+    check("what is no list is refused, and makes none",
+          len(refused) == 2 and lists_there() == before,
+          "%s; %d, before %d" % (refused, lists_there(), before))
+    STATE["own"] = MatGui.MaterialTreeWidget()
+    check("with none given it makes one", lists_there() == before + 1
+          and STATE["own"].expanded is False, "%d, before %d" % (lists_there(), before))
     ui.show()
     settle(300)
     tree.expanded = True

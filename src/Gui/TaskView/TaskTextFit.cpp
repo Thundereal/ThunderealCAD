@@ -49,6 +49,7 @@
 # include <QToolTip>
 #endif
 
+#include <cmath>
 #include <limits>
 #include <set>
 
@@ -146,6 +147,33 @@ int iconRoom(const QStyleOptionButton& opt)
     return opt.icon.isNull() ? 0 : opt.iconSize.width() + 4;
 }
 
+/// The room the widget has for its text and the text's own width
+struct Room
+{
+    int has = 0;
+    double takes = 0;
+
+    /// Less than this over is no more than how the numbers are kept
+    static constexpr double Slack = 0.02;
+    bool fits() const { return takes <= has + Slack; }
+};
+
+/// The width of `text` in the widget's font as it is seen: to the end of its
+/// last letter, up to a whole pixel of the screen, which its edge is drawn on.
+/// In whole pixels of Qt's a text that fits had "..." on a display scaled by 125
+/// %, and the two texts of a label that blinks were a pixel apart by turns
+/// (registers 1186, 1200)
+double textWidth(const QWidget* widget, const QString& text)
+{
+    if (text.isEmpty()) {
+        return 0;
+    }
+    const QFontMetricsF fm(widget->font());
+    const double end = fm.horizontalAdvance(text) - std::max(0.0, fm.rightBearing(text.back()));
+    const double ratio = widget->devicePixelRatioF();
+    return std::ceil(end * ratio - 1e-6) / ratio;
+}
+
 /** How much less of a button's text its style draws than its contents have room
  * for. Windows 11's own style cuts 3 px more off a check box' or a radio
  * button's text and 12 off a push button's: "Tapered" read "Taperec", taken for
@@ -194,9 +222,10 @@ int lostByStyle(const QWidget* widget, const Drawn& drawn)
     }
     int lost = 0;
     if (last >= first) {
-        const int shown = static_cast<int>((last - first + 1) / ratio);
-        lost = std::max(
-            0, widget->style()->subElementRect(drawn.contents, &opt, widget).width() - shown);
+        // of a pixel in part nothing is lost
+        const double shown = (last - first + 1) / ratio;
+        const int room = widget->style()->subElementRect(drawn.contents, &opt, widget).width();
+        lost = std::max(0, static_cast<int>(std::floor(room - shown + Room::Slack)));
     }
     const_cast<QWidget*>(widget)->setProperty(LostKey, lost);
     return lost;
@@ -295,13 +324,6 @@ void layOutNow(QWidget* panel)
     }
 }
 
-/// The room the widget has for its text and the text's own width
-struct Room
-{
-    int has = 0;
-    int takes = 0;
-};
-
 Room textRoom(const QWidget* widget)
 {
     const QFontMetrics fm(widget->font());
@@ -314,11 +336,11 @@ Room textRoom(const QWidget* widget)
         if (qobject_cast<const Gui::ElideLabel*>(widget)) {
             has -= 2 * ElideLabelPadding;
         }
-        return {has, fm.horizontalAdvance(text)};
+        return {has, textWidth(widget, text)};
     }
     if (auto box = qobject_cast<const QComboBox*>(widget)) {
         const int takes = fm.horizontalAdvance(box->currentText());
-        return {box->width() - (widthOfChoice(box, takes) - takes), takes};
+        return {box->width() - (widthOfChoice(box, takes) - takes), double(takes)};
     }
     if (auto box = qobject_cast<const QAbstractSpinBox*>(widget)) {
         const QLineEdit* edit = editOf(box);
@@ -326,7 +348,7 @@ Room textRoom(const QWidget* widget)
             return {};
         }
         return {box->width() - aroundNumber(box, edit),
-                QFontMetrics(edit->font()).horizontalAdvance(edit->text())};
+                QFontMetricsF(edit->font()).horizontalAdvance(edit->text())};
     }
     Drawn drawn;
     if (!drawnAs(widget, drawn) || drawn.opt.text.isEmpty()) {
@@ -334,34 +356,34 @@ Room textRoom(const QWidget* widget)
     }
     const QRect contents = widget->style()->subElementRect(drawn.contents, &drawn.opt, widget);
     return {contents.width() - iconRoom(drawn.opt) - lostByStyle(widget, drawn),
-            fm.horizontalAdvance(plainText(drawn.opt.text))};
+            textWidth(widget, plainText(drawn.opt.text))};
 }
 
 /// The width the widget takes to show its text whole; 0 for one that shows no
 /// text of its own, or wraps it. `more`: for a text that takes as much more
 /// than the one it shows
-int wholeTextWidth(const QWidget* widget, int more = 0)
+int wholeTextWidth(const QWidget* widget, double more = 0)
 {
     Room room = textRoom(widget);
     if (room.takes <= 0) {
         return 0;
     }
     room.takes += more;
+    const int takes = static_cast<int>(std::ceil(room.takes - Room::Slack));
     if (qobject_cast<const QAbstractSpinBox*>(widget) || qobject_cast<const QComboBox*>(widget)) {
-        return room.takes + widget->width() - room.has;
+        return takes + widget->width() - room.has;
     }
     Drawn drawn;
     if (!drawnAs(widget, drawn)) {
-        // never less than Qt would have it; an Elide widget's own is the short one
-        return std::max(room.takes + widget->width() - room.has,
-                        widget->minimumSizeHint().width());
+        // Not Qt's own hint, as for a button below
+        return takes + widget->width() - room.has;
     }
     // What the style puts round the text, asked at a width of its own: the
     // button may be narrower than its frame now
     drawn.opt.rect = QRect(0, 0, 1000, std::max(widget->height(), 1));
     // Not Qt's own hint, which has a few px of air more: with them a text that
     // fits was cut in a page that had room for it and not for them (1186)
-    return room.takes + iconRoom(drawn.opt) + lostByStyle(widget, drawn) + drawn.opt.rect.width()
+    return takes + iconRoom(drawn.opt) + lostByStyle(widget, drawn) + drawn.opt.rect.width()
         - widget->style()->subElementRect(drawn.contents, &drawn.opt, widget).width();
 }
 
@@ -664,7 +686,7 @@ void TaskTextFit::showHead(const QAbstractSpinBox* box)
         return;
     }
     const Room room = textRoom(box);
-    if (room.takes > room.has) {
+    if (!room.fits()) {
         edit->setCursorPosition(0);
     }
 }
@@ -693,13 +715,12 @@ void TaskTextFit::check()
             // and not from when the other one has shown: it shows half a
             // second later, and the panel took its place a second time then
             // ("Axis:" and "Selecting" of the Pad's direction, 2 px)
-            const QFontMetrics fm(w->font());
-            const int shown = textRoom(w).takes;
+            const double shown = textRoom(w).takes;
             for (const QString& each : w->property(WidgetBlinker::TextsKey).toStringList()) {
                 // Not `whole` and the difference on top: a label's own hint
                 // counts the width it is held at, which has it already, and
                 // the panel grew by it at each measure
-                const int more = fm.horizontalAdvance(plainText(each)) - shown;
+                const double more = textWidth(w, plainText(each)) - shown;
                 text.whole = std::max(text.whole, wholeTextWidth(w, more));
             }
             for (const Text& old : texts) {
@@ -858,7 +879,7 @@ bool TaskTextFit::paintCut(QWidget* widget)
         return false;  // the first two do it themselves; a number: showHead()
     }
     const Room room = textRoom(widget);
-    if (room.takes <= room.has) {
+    if (room.fits()) {
         return false;
     }
     const QFontMetrics fm(widget->font());
@@ -895,7 +916,7 @@ bool TaskTextFit::showsCut(const QWidget* widget)
         return false;
     }
     const Room room = textRoom(widget);
-    return room.takes > room.has;
+    return !room.fits();
 }
 
 bool TaskTextFit::showWholeTip(QWidget* widget, QHelpEvent* event)

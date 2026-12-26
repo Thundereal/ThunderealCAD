@@ -39,6 +39,7 @@
 
 #include <Base/Console.h>
 #include <Base/Exception.h>
+#include <Base/PythonTwin.h>
 
 #include <App/DocumentObserver.h>
 #include <Mod/Part/App/Geometry.h>
@@ -70,7 +71,10 @@ Measurement::Measurement()
     References3D.setScope(App::LinkScope::Global);
 }
 
-Measurement::~Measurement() = default;
+Measurement::~Measurement()
+{
+    Base::releasePythonTwin(PythonObject, this);
+}
 
 #define _MEASURE_ERROR(_err, _msg) do {\
     if (this->silent) \

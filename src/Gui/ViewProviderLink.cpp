@@ -1142,6 +1142,8 @@ PyObject *LinkView::getPyObject()
 
 void LinkView::setInvalid() {
     if (!PythonObject.is(Py::_None())){
+        // A view provider goes without a Python call around it as well
+        Base::PyGILStateLocker lock;
         auto obj = static_cast<Base::PyObjectBase*>(PythonObject.ptr());
         obj->setInvalid();
         obj->DecRef();

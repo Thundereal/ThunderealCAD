@@ -265,6 +265,24 @@ class TestCcxTools(unittest.TestCase):
         tool.update_properties()
         self.assertEqual(text.Text, "")
 
+    def test_solver_leaves_a_result_cut_short(self):
+        """A result file that ends in the middle: said in words, and nothing
+        made in the document (register 1199)"""
+        import os
+
+        work = testtools.get_fem_test_tmp_dir_for(self, self.pre_dir_name + "cut_short")
+        os.makedirs(work, exist_ok=True)
+        frd = join(testtools.get_fem_test_home_dir(), "calculix", "box_static.frd")
+        cut = join(work, "cut.result")
+        with open(frd, "rb") as whole, open(cut, "wb") as part:
+            part.write(whole.read(30000))
+        solver, deck, tool = self._run_a_stand_in(work, {".frd": cut})
+        self.assertIn("cannot be read", tool.result_problem)
+        self.assertIn("not whole", tool.result_problem)
+        self.assertIn(deck + ".frd", tool.result_problem)
+        self.assertEqual(solver.Results, [])
+        self.assertEqual([o.Name for o in self.document.Objects], self.objects)
+
     def test_solver_deck_name_past_127_characters(self):
         """A mesh whose name alone is past the 127 characters CalculiX takes
         for the input deck's name: the solver says so, in words, and does not

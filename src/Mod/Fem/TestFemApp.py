@@ -36,6 +36,7 @@ from femtest.app.test_mesh import TestMeshCommon as FemTest07
 from femtest.app.test_mesh import TestMeshEleTetra10 as FemTest08
 from femtest.app.test_mesh import TestMeshGroups as FemTest09
 from femtest.app.test_result import TestResult as FemTest10
+from femtest.app.test_frd_to_vtk import TestFrdToVTK as FemTestFrdToVTK
 from femtest.app.test_ccxtools import TestCcxTools as FemTest11
 from femtest.app.test_motionloads import TestMotionLoads as FemTestMotionLoads
 from femtest.app.test_solver_elmer import TestSolverElmer as FemTest13
@@ -58,6 +59,7 @@ False if FemTest07.__name__ else True
 False if FemTest08.__name__ else True
 False if FemTest09.__name__ else True
 False if FemTest10.__name__ else True
+False if FemTestFrdToVTK.__name__ else True
 False if FemTest11.__name__ else True
 False if FemTest13.__name__ else True
 False if FemTest14.__name__ else True

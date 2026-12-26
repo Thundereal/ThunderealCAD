@@ -109,21 +109,36 @@ class TaskPanel(object):
         self.markers = []
 
     def reject(self):
+        self.letGoOfSelection()
         FreeCAD.ActiveDocument.abortTransaction()
         FreeCADGui.Control.closeDialog()
         FreeCAD.ActiveDocument.recompute()
-        FreeCADGui.Selection.removeObserver(self.s)
         self.cleanup()
 
     def accept(self):
+        self.letGoOfSelection()
         self.getFields()
         FreeCAD.ActiveDocument.commitTransaction()
         FreeCADGui.ActiveDocument.resetEdit()
         FreeCADGui.Control.closeDialog()
         FreeCAD.ActiveDocument.recompute()
-        FreeCADGui.Selection.removeObserver(self.s)
-        FreeCAD.ActiveDocument.recompute()
         self.cleanup()
+
+    def closed(self):
+        """Called by the task view as the panel is removed, however that came"""
+        self.letGoOfSelection()
+        try:
+            self.cleanup()
+        except (ReferenceError, RuntimeError):
+            # its document is gone already
+            pass
+
+    def letGoOfSelection(self):
+        """Takes off the panel's observer and its gate, once"""
+        if self.s:
+            FreeCADGui.Selection.removeObserver(self.s)
+            self.s.release()
+            self.s = None
 
     def cleanup(self):
         self.viewProvider.showMarkers(False)
@@ -243,7 +258,7 @@ class SelObserver(object):
 
         PST.eselect()
 
-    def __del__(self):
+    def release(self):
         import Path.Op.Gui.Selection as PST
 
         PST.clear()

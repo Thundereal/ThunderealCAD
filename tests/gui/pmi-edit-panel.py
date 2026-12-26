@@ -140,6 +140,19 @@ def frame_panel():
     return shown("PMITaskGeometricTolerance")
 
 
+class OwnWindows(QtCore.QObject):
+    """What is shown as a window of its own: one takes the keyboard from the main window"""
+
+    def __init__(self):
+        super().__init__()
+        self.seen = []
+
+    def eventFilter(self, o, ev):
+        if ev.type() == QtCore.QEvent.Show and isinstance(o, QtWidgets.QWidget) and o.isWindow():
+            self.seen.append(o.metaObject().className())
+        return False
+
+
 def field(kind, name):
     p = panel()
     return p.findChild(kind, name) if p is not None else None
@@ -339,9 +352,15 @@ def run():
         pump(20)
         datum = newest(doc, "PMI::Datum")
         pick(doc, body, hole, V(5, 5, 10))
+        windows = OwnWindows()
+        QtWidgets.QApplication.instance().installEventFilter(windows)
         Gui.runCommand("PMI_GeometricTolerance")
         pump(20)
+        QtWidgets.QApplication.instance().removeEventFilter(windows)
         flat = newest(doc, "PMI::GeometricTolerance")
+        check("a tolerance's panel opens, no part of it a window of its own on the way",
+              frame_panel() is not None and not windows.seen,
+              (frame_panel() is not None, windows.seen))
         press(QtWidgets.QDialogButtonBox.Ok)
         Gui.Selection.clearSelection()
         ok = check("the part has a width, a diameter, a note, a datum and a flatness",

@@ -145,7 +145,7 @@ int Exporter::addObject(App::DocumentObject* obj, float tol)
             try {
                 static_cast<Data::ComplexGeoDataPy*>(geo->second.ptr())
                     ->getComplexGeoDataPtr()
-                    ->getFaces(aPoints, aTopo, tol);
+                    ->getFaces(aPoints, aTopo, tol, Data::ComplexGeoData::FreshFaces);
             }
             catch (Base::Exception& e) {
                 e.setMessage("Cannot export '" + piece.label + "': " + e.what());

@@ -1061,12 +1061,10 @@ void TopoShape::dump(std::ostream& out) const
 void TopoShape::exportStl(const char *filename, double deflection) const
 {
     StlAPI_Writer writer;
-    // Its own handle: this one's may be changed meanwhile (meshShapeExactly())
-    const TopoDS_Shape shape = this->_Shape;
-    meshShapeExactly(shape, deflection,
-                     /*isRelative*/ false,
-                     /*theAngDeflection*/ defaultAngularDeflection(deflection),
-                     /*isInParallel*/ true, "a shape to be exported");
+    const TopoDS_Shape shape = meshedCopy(this->_Shape, deflection,
+                                          /*isRelative*/ false,
+                                          /*theAngDeflection*/ defaultAngularDeflection(deflection),
+                                          /*isInParallel*/ true, "a shape to be exported");
     writer.Write(shape,encodeFilename(filename).c_str());
 }
 
@@ -3454,18 +3452,24 @@ double TopoShape::getAccuracy() const
 
 void TopoShape::getFaces(std::vector<Base::Vector3d> &aPoints,
                          std::vector<Facet> &aTopo,
-                         double accuracy, uint16_t /*flags*/) const
+                         double accuracy, uint16_t flags) const
 {
     if (this->_Shape.IsNull())
         return;
 
     // get the meshes of all faces and then merge them. Of a shape of its own:
     // this one may be changed meanwhile (meshShapeExactly())
-    const TopoShape shape(this->_Shape);
-    meshShapeExactly(shape.getShape(), accuracy,
-                     /*isRelative*/ false,
-                     /*theAngDeflection*/ defaultAngularDeflection(accuracy),
-                     /*isInParallel*/ true, "a shape's faces asked for");
+    const double angle = defaultAngularDeflection(accuracy);
+    const char* what = "a shape's faces asked for";
+    TopoShape shape(this->_Shape);
+    if (flags & FreshFaces) {
+        shape.setShape(meshedCopy(shape.getShape(), accuracy, /*isRelative*/ false, angle,
+                                  /*isInParallel*/ true, what));
+    }
+    else {
+        meshShapeExactly(shape.getShape(), accuracy, /*isRelative*/ false, angle,
+                         /*isInParallel*/ true, what);
+    }
     std::vector<Domain> domains;
     shape.getDomains(domains);
     getFacesFromDomains(domains, aPoints, aTopo);

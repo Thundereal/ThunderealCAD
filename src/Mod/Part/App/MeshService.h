@@ -102,6 +102,17 @@ PartExport void meshShapeExactly(const TopoDS_Shape& shape, const IMeshTools_Par
 PartExport void meshShapeExactly(const TopoDS_Shape& shape, double deflection, bool relative,
                                  double angle, bool parallel, const char* what = nullptr);
 
+/** `shape` meshed as by meshShapeExactly(), of its geometry alone (sec 128).
+ *
+ * The mesher keeps a mesh that is there where that was made for no more than
+ * the deflection asked, at whatever angle: what an export wrote went by what a
+ * view, or an export before, had made. This is a copy with the same faces in the
+ * same order, sharing the geometry, and with a mesh of its own; `shape` keeps
+ * the one it has.
+ */
+PartExport TopoDS_Shape meshedCopy(const TopoDS_Shape& shape, double deflection, bool relative,
+                                   double angle, bool parallel, const char* what = nullptr);
+
 /// Whether meshShape() of `shape` at `deflection` and `angle` would be refused
 /// for the memory an ask no finer did not get: a view then asks for less detail
 PartExport bool meshRefusedForMemory(const TopoDS_Shape& shape, double deflection, double angle);

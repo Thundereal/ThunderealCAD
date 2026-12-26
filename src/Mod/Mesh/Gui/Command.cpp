@@ -525,7 +525,8 @@ void CmdMeshFromGeometry::activated(int)
                     const Data::ComplexGeoData* data =
                         static_cast<App::PropertyComplexGeoData*>(jt.second)->getComplexData();
                     if (data) {
-                        data->getFaces(aPoints, aTopo, (float)tol);
+                        data->getFaces(aPoints, aTopo, (float)tol,
+                                       Data::ComplexGeoData::FreshFaces);
                         mesh.setFacets(aTopo, aPoints);
                     }
                 }

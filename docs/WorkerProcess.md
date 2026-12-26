@@ -8418,3 +8418,44 @@ Tests: `MeshServiceTest` (`testWhatIsAskedForIsMadeByAHelperToTheLastTriangle`,
 `testARecomputeWorkerStartsNoHelpers`, `testAHelperInALongMeshGoesWithItsProgram`),
 `TestWorkerExport` (`testAnExportTooFineForTheMemoryIsAnErrorInWords`,
 `testAnExportsHelperGoesWithItsWorker`), `tests/gui/export-too-fine.py`.
+
+## 128. An export is of the shape alone (register 1218, 2026-12-27)
+
+The mesher keeps a mesh that is there when that was made for no more than 1.1 times
+the deflection asked (`BRepMesh_Deflection::IsConsistent`); the angle is not compared.
+So what an export wrote went by what had been meshed before. At 0.05 mm, triangles and
+the greatest distance from the true surface, in mm:
+
+| exported | ball of 10 mm | box, edges rounded by 3 mm |
+| --- | --- | --- |
+| before the view had meshed it | 8000, 0.026 | 9452, 0.003 |
+| after the view had | 2554, 0.080 | 956, 0.037 |
+| after a finer view | 10106, 0.021 | 3676, 0.008 |
+| by a worker, whose copy has no mesh | 8000, 0.026 | 9452, 0.003 |
+| by a worker, after an export at 0.002 mm | as that one | as that one |
+
+And the export's own mesh stayed on the document's shape, or was taken from it:
+MeshPart's mesher cleaned the shape it was given, and the view's mesh with it.
+
+`Part::meshedCopy()` meshes a copy: the topology, in the same order, over the same
+geometry, with no mesh. A face that has a triangulation and no surface keeps that. In
+use by `Mesh.export` and Mesh_FromGeometry (`ComplexGeoData::getFaces()` with
+`FreshFaces`), `exportStl()` and MeshPart's standard mesher. A refusal for the memory
+is noted of the shape itself, for its views.
+
+Not by `tessellate()`: scripts call it again and again on one shape, and the second
+call takes no time as it is. Its doc says how to have a fresh mesh.
+
+Cost, plates with round holes at 0.05 mm: the copy takes 1 ms for 54 faces, 30 ms for
+1206. No more than that where the view's mesh is coarser than asked, as it was for each
+of these. Where a mesh as fine is there already, the meshing: 0.7 s -> 21 s for 1206
+faces, with 8 times the triangles.
+
+A mesh made fresh can be more than the deflection off too: up to twice for a ball
+(register 1219, the kernel's).
+
+Tests: `MeshServiceTest` (`testAnExportIsTheSameWhateverWasMeshedBefore`,
+`testAnExportLeavesNoMeshOnTheShape`, `testAnExportIsWithinItsDeviation`,
+`testTwoLinksToOnePartAreMeshedOnce`, `testTheGroupsOfFacesAreTheShapesFaces`),
+`TestWorkerExport.testAnExportIsTheSameAfterAFinerOne`,
+`tests/gui/export-after-the-view.py`.

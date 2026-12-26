@@ -1366,9 +1366,22 @@ ServiceWorkers::Reply ServiceWorkers::call(const std::string& kind, const std::s
     return reply;
 }
 
+namespace
+{
+std::atomic<bool> forAnExport {false};
+}
+
 bool ServiceWorkers::ready()
 {
-    return QCoreApplication::instance() && !WorkerPool::serving();
+    return QCoreApplication::instance() && (!WorkerPool::serving() || forAnExport);
+}
+
+void ServiceWorkers::setForAnExport(bool on)
+{
+    forAnExport = on;
+    if (!on && WorkerPool::serving()) {
+        Service::instance().stop();
+    }
 }
 
 ServiceWorkers::Info ServiceWorkers::info()

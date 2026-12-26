@@ -100,6 +100,7 @@ static PyObject *sStopTransactionMeasure(PyObject *self, PyObject *args);
 namespace {
 PyObject* workerPoolPy(PyObject* self, PyObject* args);
 PyObject* serveWorkerPy(PyObject* self, PyObject* args);
+PyObject* setForAnExportPy(PyObject* self, PyObject* args);
 PyObject* writeFittedPy(PyObject* self, PyObject* args);
 PyObject* serveServicePy(PyObject* self, PyObject* args);
 PyObject* socketDirectoryPy(PyObject* self, PyObject* args);
@@ -271,6 +272,9 @@ PyMethodDef Application::Methods[] = {
      "it (WriteCause::ViewFit): for tests of what such a write reaches"},
     {"_serveWorker",   (PyCFunction) serveWorkerPy, METH_VARARGS,
      "_serveWorker() -> exit code: a worker's loop, run by freecad.worker.serve()"},
+    {"_setForAnExport", (PyCFunction) setForAnExportPy, METH_VARARGS,
+     "_setForAnExport(on): in a worker, whether it makes an export, whose meshes\n"
+     "its own helpers make (App::ServiceWorkers::setForAnExport())"},
     {"_serveService",  (PyCFunction) serveServicePy, METH_VARARGS,
      "_serveService() -> exit code: a service helper's loop (App::ServiceWorkers)"},
     {"_socketDirectory", (PyCFunction) socketDirectoryPy, METH_VARARGS,
@@ -918,6 +922,20 @@ PyObject* writeFittedPy(PyObject * /*self*/, PyObject *args)
             return nullptr;
         Py_Return;
     }PY_CATCH;
+}
+
+PyObject* setForAnExportPy(PyObject * /*self*/, PyObject *args)
+{
+    PyObject* on = nullptr;
+    if (!PyArg_ParseTuple(args, "O!", &PyBool_Type, &on))
+        return nullptr;
+    PY_TRY {
+        const bool set = PyObject_IsTrue(on) != 0;
+        // Python's lock let go: ending helpers waits for their threads
+        Base::PyGILStateRelease release;
+        ServiceWorkers::setForAnExport(set);
+    }PY_CATCH;
+    Py_Return;
 }
 
 PyObject* serveWorkerPy(PyObject * /*self*/, PyObject *args)

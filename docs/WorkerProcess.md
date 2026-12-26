@@ -8383,6 +8383,13 @@ No event loop runs meanwhile.
 - in a recompute worker, which starts no processes of its own. What it meshes for a
   view of the program (`captureMeshed`) is made there too.
 
+**An export made by a worker** (sec 24), which File > Export of a mesh file is unless
+set off, is not among them: the job has helpers of the worker's own
+(`ServiceWorkers::setForAnExport()`), one as its shapes are meshed one after another,
+ended with the job. Its error is the job's, in the "Export failed" box; the worker
+lives. The guards of the program and of the worker each end the largest of their own:
+both may end one where one would have done.
+
 A helper ends within a second or so of its parent, the program or that worker, in the
 middle of a mesh too (`WorkerPool::endWithTheParent()`, Linux and macOS): it read the
 socket's end between two calls only, and went on for as long as its mesh took.
@@ -8408,4 +8415,6 @@ Tests: `MeshServiceTest` (`testWhatIsAskedForIsMadeByAHelperToTheLastTriangle`,
 `testTheObjectGoesWhileItIsMeshed`, `testAProgramThatIsClosingDoesNotMeshOnHere`,
 `testWithTheHelpersOffItIsMadeHereAsBefore`,
 `testAConsoleWithNoApplicationMeshesHereAndMakesNone`,
-`testARecomputeWorkerStartsNoHelpers`, `testAHelperInALongMeshGoesWithItsProgram`).
+`testARecomputeWorkerStartsNoHelpers`, `testAHelperInALongMeshGoesWithItsProgram`),
+`TestWorkerExport` (`testAnExportTooFineForTheMemoryIsAnErrorInWords`,
+`testAnExportsHelperGoesWithItsWorker`), `tests/gui/export-too-fine.py`.

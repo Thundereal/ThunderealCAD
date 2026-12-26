@@ -7374,6 +7374,11 @@ fc_add_gui_test(GuiGateGoesWithItsEdit_tests_run gate-goes-with-its-edit.py
 fc_add_gui_test(GuiOtherPanelsLetGo_tests_run other-panels-let-go.py
                 --timeout 300)
 
+# FEM's panels that pick geometry give back what they hold however they go, and
+# open on a mesh without a shape (registers 1159, 1174, 1158)
+fc_add_gui_test(GuiFemPanelsLetGo_tests_run fem-panels-let-go.py
+                --timeout 600)
+
 # The range of a property (a path's Start Index, a FEM filter's clip value) dies
 # with its object, and the undo's copy of the property outlives that (register
 # 1172). Freed memory is written over, for a read of it to be seen on Linux too

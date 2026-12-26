@@ -1487,7 +1487,12 @@ void TaskDlgCallout::show(PMI::Callout* obj)
         _frame = new TaskGeometricTolerance(gt);
         _frameBox->groupLayout()->addWidget(_frame);
     }
-    _frameBox->setVisible(gt != nullptr);
+    // Shown before it is in the panel it would be a window of its own for a
+    // moment, which takes the keyboard from the main window; the panel shows
+    // what it takes in
+    if (!gt || _frameBox->parentWidget()) {
+        _frameBox->setVisible(gt != nullptr);
+    }
     drop(_widget);
     _widget = new TaskCallout(obj);
     _box->groupLayout()->addWidget(_widget);

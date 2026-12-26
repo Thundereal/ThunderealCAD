@@ -7429,6 +7429,10 @@ fc_add_gui_test(GuiOtherPanelsLetGo_tests_run other-panels-let-go.py
 # open on a mesh without a shape (registers 1159, 1158)
 fc_add_gui_test(GuiFemPanelsLetGo_tests_run fem-panels-let-go.py
                 --timeout 600)
+# A closed FEM constraint panel hears no selection any more, however it was closed
+# (register 1193)
+fc_add_gui_test(GuiFemClosedPanelsHearNothing_tests_run fem-closed-panels-hear-nothing.py
+                --timeout 200)
 
 # New PartDesign features cancelled one after the other: each Cancel takes its
 # feature away and leaves the body as it was

@@ -85,7 +85,7 @@ def cancel():
 
 
 def reset_edit():
-    FreeCADGui.runCommand("Std_ResetEdit", 0)
+    FreeCADGui.activeDocument().resetEdit()
 
 
 def run():

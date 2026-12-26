@@ -107,7 +107,9 @@ def hints():
     if not html:
         return []
     cells = re.findall(r"<td valign=bottom>(.*?)</td>", html, re.S)
-    return [re.sub(r"<[^>]+>", "", cell).strip() for cell in cells]
+    shown = [re.sub(r"<[^>]+>", "", cell).strip() for cell in cells]
+    # The edit's own two stand behind a tool's, and alone with no tool (1190)
+    return shown[:-2] if shown[-2:] == ["OK", "Cancel"] else shown
 
 
 def pick_hint():

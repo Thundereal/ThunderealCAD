@@ -1,13 +1,13 @@
 """An object deleted while its own edit ends (register 1157).
 
-A CAM operation just made, its panel open: Cancel took it back, Shift+Esc
+A CAM operation just made, its panel open: Cancel took it back, the edit's end without it (Shift+Esc then)
 crashed the program. An edit mode that takes its object back as the edit ends
 deletes it inside unsetEdit(), and the ending edit went on with the view
 provider that was gone: the document was off the application's list of
 documents in edit by then, which is where the deletion looked for it.
 
 Claims:
-  - a CAM Profile just made, ended by Shift+Esc's command, by "Finish editing"
+  - a CAM Profile just made, its edit ended without OK or Cancel, by "Finish editing"
     in the tree's menu and by closing the document: the program goes on, the
     operation is gone as after Cancel, no panel is left, and the next one can
     be made;
@@ -37,7 +37,7 @@ from PySide import QtCore, QtGui, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 ONLY = [s for s in os.environ.get("GT_ONLY", "").split(",") if s]
-WAYS = ("Shift+Esc", "the tree's menu", "closing the document")
+WAYS = ("the edit's end", "the tree's menu", "closing the document")
 
 
 def note(msg):
@@ -186,8 +186,8 @@ def finish_from_tree(obj):
 
 
 def end_edit(way, doc, obj):
-    if way == "Shift+Esc":
-        FreeCADGui.runCommand("Std_ResetEdit", 0)
+    if way == "the edit's end":
+        FreeCADGui.getDocument(doc.Name).resetEdit()
     elif way == "the tree's menu":
         seen = finish_from_tree(obj)
         if seen is not True:

@@ -5038,6 +5038,9 @@ fc_add_gui_test(GuiPMIQuery_tests_run pmi-query.py --timeout 300)
 # on, the tree, its panel; and a command selects the annotations attached to picked
 # geometry, and the geometry of picked annotations (register 1156)
 fc_add_gui_test(GuiPMILitInOneColour_tests_run pmi-lit-in-one-colour.py --timeout 300)
+# So too with an annotation's panel up, opened on it or gone on to it from another one:
+# either the view lights it or it lights itself, never both (register 1211)
+fc_add_gui_test(GuiPMILitOnce_tests_run pmi-lit-once.py --timeout 600)
 fc_add_gui_test(GuiPMISelectAttached_tests_run pmi-select-attached.py --timeout 200)
 
 # A feature whose name is one letter is edited as any other: its path lost its

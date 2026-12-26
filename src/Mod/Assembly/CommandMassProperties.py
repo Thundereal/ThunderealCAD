@@ -166,9 +166,15 @@ class TaskMassProperties:
         return True
 
     def finish(self):
-        App.removeDocumentObserver(self.watch)
-        self.form = None
+        self.closed()
         Gui.Control.closeDialog()
+
+    def closed(self):
+        """Called by the task view as the panel is removed, however that came"""
+        if self.watch:
+            App.removeDocumentObserver(self.watch)
+            self.watch = None
+        self.form = None
 
     def fill(self):
         """The table from the assembly's mass properties as they are now."""

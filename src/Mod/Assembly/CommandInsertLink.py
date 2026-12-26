@@ -103,7 +103,7 @@ class InsertLinkObserver:
         self.callback(obj)
 
 
-class TaskAssemblyInsertLink(QtCore.QObject):
+class TaskAssemblyInsertLink(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
     def __init__(self, assembly, view):
         super().__init__()
 
@@ -144,6 +144,7 @@ class TaskAssemblyInsertLink(QtCore.QObject):
         # Listen for external deletions to keep the list in sync
         self.docObserver = InsertLinkObserver(self.onObjectDeleted)
         App.addDocumentObserver(self.docObserver)
+        self.holdTransaction(self.doc)
 
     def accept(self):
         self.deactivated()
@@ -192,10 +193,13 @@ class TaskAssemblyInsertLink(QtCore.QObject):
         Gui.ActiveDocument.abortCommand()
         return True
 
-    def deactivated(self):
-        if hasattr(self, "docObserver") and self.docObserver:
+    def release(self):
+        if self.docObserver:
             App.removeDocumentObserver(self.docObserver)
             self.docObserver = None
+
+    def deactivated(self):
+        self.finish()
 
         pref = Preferences.preferences()
         pref.SetBool("InsertShowOnlyParts", self.form.CheckBox_ShowOnlyParts.isChecked())

@@ -196,8 +196,13 @@ void queueMeshLevelBuild(const void *tag, const TopoDS_Shape &shape,
 /// makes capturing the view provider sound. Descent jobs are counted
 /// in MeshSourceRegistry::descentInFlight() from enqueue to
 /// settlement and run ahead of queued climbs.
+///
+/// \a fill marks the pooled visual fill: with every worker out in a level
+/// build it runs on one of its own (register 1179). Only for work that is
+/// short and meshes nothing; a decimation is neither for sure.
 void queueMeshDescentWork(const void *tag,
-                          std::function<std::function<void()>()> work);
+                          std::function<std::function<void()>()> work,
+                          bool fill = false);
 
 /// Cancel the pending worker job and un-run landing queued under \a
 /// tag, if any. For jobs whose tag is NOT a registration's primary

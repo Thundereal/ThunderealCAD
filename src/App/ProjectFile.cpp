@@ -357,7 +357,7 @@ bool ProjectFile::restoreObject(const std::string& name,
     }
     else {
         file.open(fi, std::ios::in | std::ios::binary);
-        zipstream = std::make_unique<zipios::ZipInputStream>(file);
+        zipstream = Base::openArchive(file);
         archive = std::make_unique<Base::ZipReader>(*zipstream, stdFile);
     }
 

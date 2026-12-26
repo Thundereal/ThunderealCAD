@@ -9557,7 +9557,7 @@ void Document::restore (const char *filename,
         if (zfreader) {
             reader = zfreader.get();
         } else {
-            zipstream.reset(new zipios::ZipInputStream(filename));
+            zipstream = Base::openArchive(std::string(filename));
             _reader.reset(new Base::ZipReader(*zipstream,filename));
             reader = _reader.get();
         }

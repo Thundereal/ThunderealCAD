@@ -115,14 +115,14 @@ std::vector<std::string> MergeDocuments::scanUids(std::istream& input, std::stri
 {
     from.clear();
     std::vector<std::string> uids;
-    zipios::ZipInputStream zip(input);
-    // Document.xml is the first entry; the object list is its first part,
+    const auto zip = Base::openArchive(input);
+    // Document.xml is the entry open; the object list is its first part,
     // read up to its end and no further (the properties, the shapes' files)
     std::string text;
     char buf[65536];
-    while (zip) {
-        zip.read(buf, sizeof(buf));
-        text.append(buf, static_cast<std::size_t>(zip.gcount()));
+    while (*zip) {
+        zip->read(buf, sizeof(buf));
+        text.append(buf, static_cast<std::size_t>(zip->gcount()));
         if (text.find("</Objects>") != std::string::npos)
             break;
     }
@@ -147,7 +147,7 @@ MergeDocuments::importObjects(std::istream& input)
     // Owned here: an import that throws (a clash settlement that cannot
     // read a value, sec 36.4) leaves neither the stream nor a dangling
     // pointer to it behind
-    std::unique_ptr<zipios::ZipInputStream> owned(new zipios::ZipInputStream(input));
+    std::unique_ptr<zipios::ZipInputStream> owned = Base::openArchive(input);
     this->stream = owned.get();
     struct Reset
     {

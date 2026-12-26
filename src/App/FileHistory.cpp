@@ -329,8 +329,12 @@ std::shared_ptr<FileHistory> FileHistory::openFile(const std::string& path, std:
             zip = std::make_unique<zipios::ZipFile>(path);
             if (!zip->isValid())
                 return fail("not a document archive");
+            bool first = true;
             for (const auto& entry : zip->entries()) {
-                if (!entry->isDirectory())
+                // A text in front is no part of the document
+                const bool note = std::exchange(first, false)
+                    && entry->getName() == Base::archiveNoteName();
+                if (!note && !entry->isDirectory())
                     names.push_back(entry->getName());
             }
         }

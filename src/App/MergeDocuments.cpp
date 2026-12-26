@@ -102,7 +102,7 @@ std::vector<App::DocumentObject*>
 MergeDocuments::importObjects(std::istream& input)
 {
     this->nameMap.clear();
-    this->stream = new zipios::ZipInputStream(input);
+    this->stream = Base::openArchive(input).release();
     Base::ZipReader zreader(*this->stream,std::string("<memory>"));
     XMLMergeReader reader(this->nameMap, zreader);
     reader.setVerbose(isVerbose());

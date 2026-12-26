@@ -55,6 +55,15 @@ PATH and runs the rest. It is run once, at the start, and every test gets the
 environment it makes: by itself it took 9 s of each test on opwin's box (Visual
 Studio's vcvars64 and conda activate, register 1046).
 
+At the start and at the end the suite says which screens Windows has, the size,
+scale and rate of each, whether the display is on, and how many frames a second
+Windows composes, with a WARNING under FEW_FRAMES (register 1208). The hidden
+desktops have the same screens and the same frames. A monitor switched off or
+gone may leave another screen, smaller or with some five frames a second while it
+sleeps, and tests that passed in the morning are red in the evening, alone too:
+one that waits a fixed time for a panel, one that clicks where a smaller window
+has something else.
+
 A test whose program has written no log START_LIMIT seconds after its launch is
 ended and started once more, its first folder kept as <name>.not-started
 (register 1041).
@@ -75,6 +84,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The line a browser test ends on when build/wasm is older than the tree:
@@ -341,6 +351,11 @@ def read(path):
 # Seconds. A program that starts at all has its log in a few, and the slowest whole
 # start measured, beside a build of sixteen jobs, took 26 (register 1046)
 START_LIMIT = 90
+
+# Frames a second that Windows composes, under which the suite warns. Measured on one
+# box: 50 to 111 with the display on, or off with the monitor still there; 4 or 5 with
+# it off and a virtual screen alone (register 1208)
+FEW_FRAMES = 30
 
 
 def prepared_env(runner):
@@ -652,6 +667,103 @@ def summarise(args, tests, modes):
     return failed, missing
 
 
+def screens():
+    """What Windows has for a screen: (one text for each, the main one first; the
+    display on, off or dimmed, None if not told; frames composed in a second)"""
+    import ctypes
+    from ctypes import wintypes as wt
+
+    user32, power = ctypes.WinDLL("user32"), ctypes.WinDLL("powrprof")
+
+    class Info(ctypes.Structure):
+        _fields_ = [("size", wt.DWORD), ("all", wt.RECT), ("work", wt.RECT),
+                    ("flags", wt.DWORD), ("name", wt.WCHAR * 32)]
+
+    class Mode(ctypes.Structure):  # DEVMODEW, a display's
+        _fields_ = [("name", wt.WCHAR * 32), ("version", wt.WORD * 2), ("size", wt.WORD),
+                    ("extra", wt.WORD), ("fields", wt.DWORD), ("place", wt.LONG * 2),
+                    ("turned", wt.DWORD * 2), ("shorts", ctypes.c_short * 5),
+                    ("form", wt.WCHAR * 32), ("dots", wt.WORD), ("bits", wt.DWORD),
+                    ("width", wt.DWORD), ("height", wt.DWORD), ("flags", wt.DWORD),
+                    ("rate", wt.DWORD), ("rest", wt.DWORD * 8)]
+
+    # the pixels a screen has, and not those shown to a program that knows no scale
+    user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+    user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+    before = user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
+    found = []
+    called = ctypes.WINFUNCTYPE(wt.BOOL, wt.HMONITOR, wt.HDC, ctypes.POINTER(wt.RECT),
+                                wt.LPARAM)
+
+    def one(monitor, _dc, _rect, _data):
+        info, mode = Info(), Mode()
+        info.size, mode.size = ctypes.sizeof(Info), ctypes.sizeof(Mode)
+        user32.GetMonitorInfoW(wt.HMONITOR(monitor), ctypes.byref(info))
+        user32.EnumDisplaySettingsW(info.name, wt.DWORD(0xFFFFFFFF), ctypes.byref(mode))
+        dpi = (wt.UINT(), wt.UINT())
+        ctypes.WinDLL("shcore").GetDpiForMonitor(wt.HMONITOR(monitor), 0, ctypes.byref(dpi[0]),
+                                                 ctypes.byref(dpi[1]))
+        main = bool(info.flags & 1)
+        found.append((not main, "%s%s %dx%d at %d %%, %d Hz" % (
+            info.name.replace("\\\\.\\", ""), " (main)" if main else "",
+            info.all.right - info.all.left, info.all.bottom - info.all.top,
+            round(dpi[0].value / 0.96), mode.rate)))
+        return True
+
+    user32.EnumDisplayMonitors(None, None, called(one), 0)
+    if before:
+        user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(before))
+
+    # GUID_CONSOLE_DISPLAY_STATE: told once at the registration, from another thread
+    told, state = threading.Event(), []
+    heard = ctypes.WINFUNCTYPE(wt.ULONG, ctypes.c_void_p, wt.ULONG, ctypes.c_void_p)
+
+    def hear(_context, _type, setting):
+        # POWERBROADCAST_SETTING: a GUID, the data's length, the data
+        state.append(ctypes.c_uint32.from_address(setting + 20).value)
+        told.set()
+        return 0
+
+    class Heard(ctypes.Structure):
+        _fields_ = [("call", heard), ("context", ctypes.c_void_p)]
+
+    which = (ctypes.c_ubyte * 16).from_buffer_copy(
+        uuid.UUID("6fe69556-704a-47a0-8f24-c28d936fda47").bytes_le)
+    asked, handle = Heard(heard(hear), None), ctypes.c_void_p()
+    if power.PowerSettingRegisterNotification(ctypes.byref(which), 2, ctypes.byref(asked),
+                                              ctypes.byref(handle)) == 0:
+        told.wait(2)
+        power.PowerSettingUnregisterNotification(handle)
+    display = {0: "off", 1: "on", 2: "dimmed"}.get(state[0]) if state else None
+
+    flush, frames = ctypes.WinDLL("dwmapi").DwmFlush, 0
+    begun = time.monotonic()
+    while time.monotonic() - begun < 1.0:
+        if flush() != 0:  # nothing is composed: no wait either
+            frames = None
+            break
+        frames += 1
+    if frames is not None:
+        frames = round(frames / (time.monotonic() - begun))
+    return [text for _, text in sorted(found)], display, frames
+
+
+def say_screens(when):
+    """The line of screens() at the start and the end; a suite does not fail by it"""
+    try:
+        found, display, frames = screens()
+    except Exception as e:  # noqa: BLE001 -- any: a line for the reader and no more
+        print("screens at the %s: not read (%s: %s)" % (when, type(e).__name__, e), flush=True)
+        return
+    print("screens at the %s: %s; the display %s; %s frames a second" % (
+        when, "; ".join(found) or "none", display or "not told",
+        "no" if frames is None else frames), flush=True)
+    if frames is not None and frames < FEW_FRAMES:
+        print("WARNING: under %d frames a second: what waits for a window to paint is slow,"
+              " and a test that waits a fixed time may be red by that alone. Turn the display"
+              " on and run it again" % FEW_FRAMES, flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", required=True)
@@ -712,6 +824,7 @@ def main():
                 f.write("".join(r + "\n" for r in removed))
         args.clone = snap
     if not args.summary_only:
+        say_screens("start")
         args.env = prepared_env(args.runner)
         work = [(t, m) for t in tests for m in modes]
         desktops = ["fcad-gui-suite-%d" % i for i in range(args.jobs)]
@@ -741,6 +854,7 @@ def main():
 
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
             list(pool.map(job, work))
+        say_screens("end")
     failed, missing = summarise(args, tests, modes)
     if failed or missing:
         print("gui-test-suite: %d failed in some mode (a stale viewer included), %d without a "

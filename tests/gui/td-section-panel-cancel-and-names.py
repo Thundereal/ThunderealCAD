@@ -16,7 +16,8 @@ Claims:
   - a new section, OK: one undo step, "Create Section View";
   - with no identifier it is labelled "Section";
   - a re-edit's OK with nothing changed: no undo step; one giving it an identifier, one;
-  - a second section's Cancel: it is gone, and the undo list is as before it.
+  - a second section's Cancel: it is gone, and the undo list is as before it; Redo
+    makes it, and Undo takes it away again.
 
 Register 726: OK pressed with the keyboard still in the Identifier field. The
 field's focus-out at the panel's close sent editingFinished, the live update's
@@ -164,9 +165,21 @@ def run():
             new_section(doc, view, "pbRight")
             button(QtWidgets.QDialogButtonBox.Cancel)
             check(order + ": a second section's Cancel: it is gone, the undo list as before",
-                  sections(doc) == [sec.Name] and list(doc.UndoNames) == first
-                  and not list(doc.RedoNames),
-                  (sections(doc), list(doc.UndoNames), list(doc.RedoNames)))
+                  sections(doc) == [sec.Name] and list(doc.UndoNames) == first,
+                  (sections(doc), list(doc.UndoNames)))
+            # What a Cancel takes back can be redone (register 1191)
+            check(order + ": it is the one step Redo has", len(doc.RedoNames) == 1,
+                  list(doc.RedoNames))
+            doc.redo()
+            settle(1)
+            check(order + ": Redo makes it", len(sections(doc)) == 2
+                  and len(doc.UndoNames) == len(first) + 1 and doc.RedoCount == 0,
+                  (sections(doc), list(doc.UndoNames)))
+            doc.undo()
+            settle(1)
+            check(order + ": and Undo takes it away again",
+                  sections(doc) == [sec.Name] and list(doc.UndoNames) == first,
+                  (sections(doc), list(doc.UndoNames)))
         focused_ok()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

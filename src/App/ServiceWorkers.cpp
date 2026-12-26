@@ -712,6 +712,7 @@ private:
             why = "cannot start " + exe;
             return false;
         }
+        Base::endWithThisProgram(*h.process);
         const double deadline = now() + 60;
         while (!h.server->hasPendingConnections()) {
             if (stopping) {

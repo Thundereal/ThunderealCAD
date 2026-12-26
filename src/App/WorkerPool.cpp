@@ -1018,6 +1018,7 @@ private:
             FC_LOG("cannot start a standing worker: " << exe);
             return;
         }
+        Base::endWithThisProgram(*proc);
         program = exe;
         pid = static_cast<long>(proc->processId());
         stale = false;
@@ -3266,6 +3267,7 @@ bool WorkerPool::Private::spawn()
         QObject::disconnect(process.get(), nullptr, &context, nullptr);
         return false;
     }
+    Base::endWithThisProgram(*process);
     proc->pid = static_cast<long>(process->processId());
     proc->spawnedAt = now();
     proc->process = std::move(process);

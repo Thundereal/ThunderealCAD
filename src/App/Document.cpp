@@ -4125,6 +4125,11 @@ bool Document::hasPendingTransaction() const
         return false;
 }
 
+bool Document::isPendingTransactionImplicit() const
+{
+    return d->activeUndoTransaction && d->activeUndoTransaction->Implicit;
+}
+
 int Document::getBookedTransactionID() const
 {
     if (d->activeUndoTransaction)

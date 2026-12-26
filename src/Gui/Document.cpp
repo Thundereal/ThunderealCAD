@@ -7213,7 +7213,10 @@ void Document::abortCommand()
 
 bool Document::hasPendingCommand() const
 {
-    return getDocument()->hasPendingTransaction();
+    // An implicit transaction is no command: whoever asks opens one of their
+    // own where none is, and a write on the way there -- a FEM panel's tint on
+    // the faces its constraint is on -- kept them from it (register 1192)
+    return getDocument()->hasPendingTransaction() && !getDocument()->isPendingTransactionImplicit();
 }
 
 /// Get a string vector with the 'Undo' actions

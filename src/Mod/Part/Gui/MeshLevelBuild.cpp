@@ -131,8 +131,10 @@ double angleForLevel(uint32_t level)
 }
 
 /// The mesher's call for a level, on a shape that is the caller's alone.
-void meshForLevel(const TopoDS_Shape &copy, double deflection, double angle,
-                  const TopoDS_Shape *standsFor = nullptr, bool crashForTest = false)
+/// False where it was not meshed; \a noMemory says when for want of memory
+bool meshForLevel(const TopoDS_Shape &copy, double deflection, double angle,
+                  const TopoDS_Shape *standsFor = nullptr, bool crashForTest = false,
+                  bool *noMemory = nullptr)
 {
 #if OCC_VERSION_HEX >= 0x070500
     IMeshTools_Parameters meshParams;
@@ -144,11 +146,12 @@ void meshForLevel(const TopoDS_Shape &copy, double deflection, double angle,
     // is what lets the re-mesh replace it instead of keeping it.
     meshParams.AllowQualityDecrease = Standard_True;
     // Here, or in a helper (Part::meshShape, docs/WorkerProcess.md sec 65)
-    Part::meshShape(copy, meshParams, "a level's copy", standsFor,
-                    Part::MeshWhere::Setting, crashForTest);
+    return Part::meshShape(copy, meshParams, "a level's copy", standsFor,
+                           Part::MeshWhere::Setting, crashForTest, noMemory);
 #else
     BRepMesh_IncrementalMesh(copy, deflection, Standard_False, angle,
                              Standard_True);
+    return true;
 #endif
 }
 
@@ -158,6 +161,7 @@ void meshForLevel(const TopoDS_Shape &copy, double deflection, double angle,
 /// surface to re-mesh) keep their geometry. Pure — no cache: the face
 /// and the edge role each re-mesh, and their triangulations agree
 /// because the build is deterministic in (shape, deflection, angle).
+/// Null where the mesher did not make it.
 TopoDS_Shape meshedCopy(const TopoDS_Shape &shape, double deflection,
                         double angle)
 {
@@ -190,7 +194,8 @@ TopoDS_Shape meshedCopy(const TopoDS_Shape &shape, double deflection,
         builder.UpdateEdge(edge, Handle(Poly_Polygon3D)());
     }
 
-    meshForLevel(copy, deflection, angle, &shape);
+    if (!meshForLevel(copy, deflection, angle, &shape))
+        return TopoDS_Shape();
     return copy;
 }
 
@@ -769,9 +774,14 @@ bool PartGui::meshLevelTwin(const TopoDS_Shape &twin, double deflection,
             std::max(deflection, double(Precision::Confusion())), 20.0);
         // under the shape it stands for: a shape that killed a helper is
         // not sent to another (register 425)
-        meshForLevel(twin, defl, angle > 0 ? angle : 0.5, standsFor,
-                     preMeshCrashesForTest(twin));
-        return true;
+        // not made: the twin was stripped for this and has no mesh, which
+        // must not land in place of the one the shape is drawn with
+        bool noMemory = false;
+        const bool made = meshForLevel(twin, defl, angle > 0 ? angle : 0.5, standsFor,
+                                       preMeshCrashesForTest(twin), &noMemory);
+        if (outOfMemory)
+            *outOfMemory = noMemory;
+        return made;
     }
     catch (const Standard_Failure &e) {
         // OCCT's own out-of-memory signal travels as a Standard_Failure

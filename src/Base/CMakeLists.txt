@@ -279,6 +279,7 @@ SET(FreeCADBase_CPP_SRCS
     RotationPyImp.cpp
     Sequencer.cpp
     ServiceProvider.cpp
+    PythonTwin.cpp
     SmartPtrPy.cpp
     Stream.cpp
     Swap.cpp
@@ -362,6 +363,7 @@ SET(FreeCADBase_HPP_SRCS
     Rotation.h
     Sequencer.h
     ServiceProvider.h
+    PythonTwin.h
     SmartPtrPy.h
     Stream.h
     Swap.h

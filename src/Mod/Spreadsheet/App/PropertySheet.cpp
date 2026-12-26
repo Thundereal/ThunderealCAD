@@ -45,6 +45,7 @@
 #include <App/PropertyExpressionEngine.h>
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
+#include <Base/PythonTwin.h>
 #include <Base/Reader.h>
 #include <Base/Tools.h>
 #include <Base/Writer.h>
@@ -334,6 +335,8 @@ PropertySheet::PropertySheet(const PropertySheet& other)
 
 PropertySheet::~PropertySheet()
 {
+    // A script may have kept 'cells'
+    Base::releasePythonTwin(PythonObject, this);
     clear();
 }
 

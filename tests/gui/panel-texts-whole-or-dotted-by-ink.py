@@ -1,0 +1,162 @@
+"""A button's text in a task panel is drawn whole or ends in "...", judged by what is drawn (1186).
+
+A text too long for its button in a task panel is shortened with "..." where the program
+reckons that it has too little room. It reckons with the room the style gives. In the bare
+style of Windows 11 (Classic) that is more than what is drawn: 3 px for a check box and a
+radio button, 12 px for a push button. "Tapered" at 66 px read "Taperec", with no "...".
+A claim that reckons by the same rule does not see that, so here only the picture counts.
+
+A check box, a radio button and a push button stand in a task panel, and each has a twin
+beside it, which the program leaves alone. Both are drawn at each width from the first that
+has room for three letters and the dots, by the twin's picture, to Qt's own hint. The ink of
+a text is what differs from the same button without it.
+
+Claims, in Classic, Light and Dark, for each of the three:
+  - at each width the text is whole, or a shorter one that ends in "..." is;
+  - it is whole wherever the twin's is.
+"""
+import os
+import time
+import traceback
+
+import FreeCAD
+import FreeCADGui
+from PySide import QtCore, QtWidgets
+
+OUT = os.environ["GT_OUT"]
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+TEXTS = ("Tapered", "Reversed")
+KINDS = (QtWidgets.QCheckBox, QtWidgets.QRadioButton, QtWidgets.QPushButton)
+# the least width fitTaskWidgets() gives a widget is kept in this property: with it the
+# panel may shorten the text
+FEW = "fitMinWidth"
+FEW_WIDTH = 30
+DOTS = "\u2026"
+
+
+def note(msg):
+    with open(RESULT, "a", encoding="ascii", errors="backslashreplace") as f:
+        f.write(str(msg) + "\n")
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    return cond
+
+
+def settle(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.01)
+
+
+def drawn(w, text, width):
+    """The button with this text and this width, as it is drawn. No turn of the event loop
+    goes by, so no layout takes the width back"""
+    if w.text() != text:
+        w.setText(text)
+    # the panel holds one that has the room at its whole width, and no resize goes below it
+    w.setMinimumWidth(0)
+    w.resize(width, w.height())
+    if w.width() != width:
+        raise RuntimeError("%d px wide where %d were asked for" % (w.width(), width))
+    return w.grab().toImage()
+
+
+def ink(w, text, width):
+    """The columns of the picture that have the text in them, blank ones on either side left
+    out"""
+    image, bare = drawn(w, text, width), drawn(w, " ", width)
+    columns = [tuple(image.pixel(x, y) if image.pixel(x, y) != bare.pixel(x, y) else 0
+                     for y in range(image.height())) for x in range(image.width())]
+    seen = [x for x, column in enumerate(columns) if any(column)]
+    return tuple(columns[seen[0]:seen[-1] + 1]) if seen else ()
+
+
+def button(kind, text, parent):
+    w = kind(text, parent)
+    if kind is QtWidgets.QPushButton:
+        w.setAutoDefault(False)
+    w.setFocusPolicy(QtCore.Qt.NoFocus)
+    return w
+
+
+class Panel:
+    def __init__(self):
+        self.form = QtWidgets.QWidget()
+        self.form.setWindowTitle("Texts")
+        rows = QtWidgets.QVBoxLayout(self.form)
+        self.fitted = {}
+        for kind in KINDS:
+            for text in TEXTS:
+                w = button(kind, text, self.form)
+                w.setProperty(FEW, FEW_WIDTH)
+                w.setMinimumWidth(FEW_WIDTH)
+                rows.addWidget(w)
+                self.fitted[kind, text] = w
+        # the twins are in the same panel, for the same look, and without the property
+        self.twins = {}
+        for kind in KINDS:
+            for text in TEXTS:
+                w = button(kind, text, self.form)
+                rows.addWidget(w)
+                self.twins[kind, text] = w
+
+
+def look(theme, panel, kind, text):
+    w, twin = panel.fitted[kind, text], panel.twins[kind, text]
+    tag = "%s, %s '%s'" % (theme, kind.__name__, text)
+    hint = twin.sizeHint().width()
+    wide = hint + 60
+    whole = ink(twin, text, wide)
+    if not check("%s: precondition, with room it is drawn, in the panel as by the twin" % tag,
+                 whole and ink(w, text, wide) == whole, (len(whole), hint)):
+        return
+    short = {ink(twin, text[:n] + DOTS, wide): n for n in range(len(text))}
+    few = ink(twin, text[:3] + DOTS, wide)
+    least = next(x for x in range(FEW_WIDTH, hint) if ink(twin, text[:3] + DOTS, x) == few)
+    cut, dotted, first = [], [], None
+    for width in range(least, hint + 3):
+        there = ink(w, text, width)
+        fits = ink(twin, text, width) == whole
+        if fits and first is None:
+            first = width
+        if there != whole and there not in short:
+            cut.append((width, len(there)))
+        if fits and there != whole:
+            dotted.append(width)
+    w.setText(text)
+    twin.setText(text)
+    note("INFO %s: %d px of ink, three letters from %d on, whole from %s on, Qt's hint %d"
+         % (tag, len(whole), least, first, hint))
+    check("%s: precondition, it is not whole at the least width" % tag,
+          first is not None and first > least, (least, first))
+    check("%s: at each width it is whole or ends in '...'" % tag, not cut,
+          "neither at (width, ink): %s" % cut if cut else "")
+    check("%s: whole wherever it has the room" % tag, not dotted, dotted)
+
+
+def run():
+    try:
+        for theme in ("Classic", "Light", "Dark"):
+            check("the %s look is applied" % theme, FreeCADGui.applyTheme(theme))
+            settle(2.5)
+            panel = Panel()
+            FreeCADGui.Control.showDialog(panel)
+            settle(1)
+            try:
+                for kind in KINDS:
+                    for text in TEXTS:
+                        look(theme, panel, kind, text)
+            finally:
+                FreeCADGui.Control.closeDialog()
+                settle(0.5)
+    except Exception:
+        note("FAIL exception | " + traceback.format_exc().replace("\n", " | "))
+    finally:
+        note("DONE")
+        QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
+
+
+QtCore.QTimer.singleShot(3000, run)

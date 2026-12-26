@@ -1026,8 +1026,10 @@ def run():
         note("FAIL setup: a claim that ends without its mesh -- Plate was not pending after"
              " its edit")
     else:
+        # One at least: a second helper may take up a level's copy of the same
+        # shape before the edit has landed, and dies of the same variable
         check("a claim that ends without its mesh (helper killed) lands: nothing pending,"
-              " the picture red and unwashed", died == 1 and landed_after is not None
+              " the picture red and unwashed", died >= 1 and landed_after is not None
               and not pending(plate.ViewObject) and killed and killed[0] > killed[1] + 60,
               "died %d, landed after %s s, pixel %s" % (died, landed_after, killed))
 

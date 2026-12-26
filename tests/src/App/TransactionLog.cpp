@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <iterator>
@@ -10477,8 +10478,8 @@ TEST_F(TransactionLogTest, anUndoneDynamicPropertyRemovalComesBackWithItsValue)
 # include <windows.h>
 
 // One folder by its 8.3 short name and by its long one is one file to
-// FileHistory::samePath, though canonicalPath keeps each spelling: a folder
-// save under a TEMP spelled with a short name (a user folder of more than
+// FileHistory::samePath, and one text to canonicalPath since register 1094: a
+// folder save under a TEMP spelled with a short name (a user folder of more than
 // eight letters) never kept a file before (the writer hands the long form,
 // FileName keeps the short).
 TEST(FileHistorySamePath, aShortNameAndItsLongOneAreOneFile)
@@ -10515,7 +10516,7 @@ TEST(FileHistorySamePath, aShortNameAndItsLongOneAreOneFile)
         GTEST_SKIP() << "no 8.3 name on these volumes";
     const std::string longPath = fs::path(longW).string();
     const std::string shortPath = fs::path(shortW).string();
-    EXPECT_NE(App::FileHistory::canonicalPath(longPath),
+    EXPECT_EQ(App::FileHistory::canonicalPath(longPath),
               App::FileHistory::canonicalPath(shortPath));
     EXPECT_TRUE(App::FileHistory::samePath(longPath, shortPath));
     EXPECT_TRUE(App::FileHistory::samePath(shortPath, longPath));
@@ -10524,6 +10525,48 @@ TEST(FileHistorySamePath, aShortNameAndItsLongOneAreOneFile)
     EXPECT_FALSE(App::FileHistory::samePath(longPath + "\\New.FCStd", shortPath + "\\Other.FCStd"));
     EXPECT_FALSE(App::FileHistory::samePath(longPath, fs::temp_directory_path().string()));
     fs::remove_all(dir);
+}
+
+// A file is told by any case of its name, but in a folder that has "a" and "A"
+// as two files (register 1094)
+TEST(FileHistorySamePath, aFolderThatTellsCasesApartHasTwoFiles)
+{
+    namespace fs = std::filesystem;
+    const fs::path top = fs::temp_directory_path() / "fcad samepath cases";
+    std::error_code ec;
+    fs::remove_all(top, ec);
+    fs::create_directories(top / "any");
+    fs::create_directories(top / "apart");
+    const auto same = [](const fs::path& a, const fs::path& b) {
+        return App::FileHistory::samePath(a.string(), b.string())
+            && App::FileHistory::pathKey(a.string()) == App::FileHistory::pathKey(b.string());
+    };
+    const auto write = [](const fs::path& file) {
+        std::ofstream(file) << file.filename().string();
+    };
+    write(top / "any" / "Doc.FCStd");
+    EXPECT_TRUE(same(top / "any" / "Doc.FCStd", top / "any" / "DOC.fcstd"));
+    // not there yet
+    EXPECT_TRUE(same(top / "any" / "New.FCStd", top / "ANY" / "new.fcstd"));
+
+    // FileCaseSensitiveInfo, not in every SDK
+    ULONG flags = 1;
+    HANDLE folder = CreateFileW((top / "apart").wstring().c_str(), FILE_WRITE_ATTRIBUTES,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    ASSERT_NE(folder, INVALID_HANDLE_VALUE);
+    const bool set = SetFileInformationByHandle(folder, static_cast<FILE_INFO_BY_HANDLE_CLASS>(23),
+                                                &flags, sizeof(flags));
+    CloseHandle(folder);
+    if (!set) {
+        fs::remove_all(top, ec);
+        GTEST_SKIP() << "this system sets no folder to tell cases apart";
+    }
+    write(top / "apart" / "Doc.FCStd");
+    write(top / "apart" / "doc.FCStd");
+    EXPECT_FALSE(same(top / "apart" / "Doc.FCStd", top / "apart" / "doc.FCStd"));
+    EXPECT_TRUE(same(top / "apart" / "Doc.FCStd", top / "APART" / "Doc.FCStd"));
+    fs::remove_all(top, ec);
 }
 #endif
 

@@ -359,11 +359,16 @@ public:
     bool setPath(const std::string& path);
     /// The history registered for the file at `path`, null if none.
     static std::shared_ptr<FileHistory> find(const std::string& path);
-    /// The canonical form of `path` the registry keys by.
+    /** The canonical form of `path`: through links to folders, on Windows
+     * through junctions, subst drives and 8.3 short names too (register
+     * 1094). What is not there yet keeps its name below its nearest folder
+     * that is. A file of another computer keeps the drive's letter or the
+     * share it is named by.
+     */
     static std::string canonicalPath(const std::string& path);
     /// `a` and `b` name one file, whichever way each is spelled: on Windows
-    /// an 8.3 short name and its long one are the same (canonicalPath keeps
-    /// the spelling it is given).
+    /// by a network drive's letter or by its share, and in any case unless
+    /// its folder tells cases apart.
     static bool samePath(const std::string& a, const std::string& b);
     /// The same text for one file and another for another: what samePath()
     /// compares, for one path to be looked for among many.

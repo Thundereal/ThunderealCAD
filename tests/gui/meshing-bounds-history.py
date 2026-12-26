@@ -18,8 +18,8 @@ B-splines as free edges, whose poles swing far past the curve (OCCT
 boxes a B-spline's geometry by its poles, a polygon by the curve), and
 AngularDeflection 90 so the linear deflection decides the point counts.
 One shape is meshed coarsely in place before it is assigned
-(TopoShape.exportStl meshes the shape it is called on), the other is
-built fresh. Claims:
+(TopoShape.tessellate meshes the shape it is called on; exportStl does
+not, it meshes a copy since row 1218), the other is built fresh. Claims:
   - the premeshed shape carries its coarse polygons: its mesh box is
     smaller than the geometry's (else nothing below tests the box);
   - once both are built and refined, the two draw the same number of
@@ -119,8 +119,7 @@ def captured(doc, vps):
 def run():
     doc = FreeCAD.newDocument("MeshBox")
     premeshed = curves()
-    stl = os.path.join(tempfile.mkdtemp(dir=OUT), "coarse.stl")
-    premeshed.exportStl(stl, 60.0)
+    premeshed.tessellate(60.0)
     # The box off the mesh (optimalBoundingBox(True); Shape.BoundBox reads
     # the geometry since a13782b00f) is far from the geometry's: by the
     # coarse deflection, which is what the old deflection inherited.

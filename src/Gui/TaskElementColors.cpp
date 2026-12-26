@@ -579,7 +579,19 @@ ElementColors::ElementColors(ViewProviderDocumentObject* vp, bool noHide)
 
 ElementColors::~ElementColors()
 {
+    // Done as the panel was closed; here for one that never was up
+    letGo();
+}
+
+void ElementColors::letGo()
+{
+    // Once: the gate there is later on is another one's
+    if (gone) {
+        return;
+    }
+    gone = true;
     Selection().rmvSelectionGate();
+    d->deinit();
 }
 
 void ElementColors::checkEdit() {
@@ -840,6 +852,11 @@ void TaskElementColors::open()
 
 void TaskElementColors::clicked(int)
 {
+}
+
+void TaskElementColors::closed()
+{
+    widget->letGo();
 }
 
 bool TaskElementColors::accept()

@@ -1166,15 +1166,13 @@ void Application::open(const char* FileName, const char* Module)
         try {
             if (File.isDir() || File.hasExtension("FCStd") || File.hasExtension("TStd")) {
                 bool handled = false;
-                std::string filepath = File.filePath();
-                for (auto &v : d->documents) {
-                    auto doc = v.second->getDocument();
-                    std::string fi = Base::FileInfo(doc->FileName.getValue()).filePath();
-                    if (filepath == fi) {
-                        handled = true;
-                        Command::doCommand(Command::App, "FreeCADGui.reload('%s')", doc->getName());
-                        break;
-                    }
+                // The file by any path to it: the document that has it comes to
+                // the front (register 1100)
+                App::Document* open = App::GetApplication().getDocumentByPath(
+                    File.filePath().c_str(), App::Application::PathMatchMode::MatchCanonical);
+                if (open && this->getDocument(open)) {
+                    handled = true;
+                    Command::doCommand(Command::App, "FreeCADGui.reload('%s')", open->getName());
                 }
 
                 if (!handled)

@@ -629,6 +629,11 @@ bool FileHistory::samePath(const std::string& a, const std::string& b)
     return identityKey(ca) == identityKey(cb);
 }
 
+std::string FileHistory::pathKey(const std::string& path)
+{
+    return identityKey(canonicalPath(path));
+}
+
 bool FileHistory::setPath(const std::string& path)
 {
     const std::string canonical = canonicalPath(path);

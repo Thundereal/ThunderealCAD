@@ -2951,69 +2951,6 @@ App::Document* Document::getDocument() const
     return d->_pcDocument;
 }
 
-static bool checkCanonicalPath(const std::map<App::Document*, bool> &docs)
-{
-    std::map<QString, std::vector<App::Document*> > paths;
-    bool warn = false;
-    for (auto doc : App::GetApplication().getDocuments()) {
-        QFileInfo info(QString::fromUtf8(doc->FileName.getValue()));
-        auto &d = paths[info.canonicalFilePath()];
-        d.push_back(doc);
-        if (!warn && d.size() > 1) {
-            if (docs.count(d.front()) || docs.count(d.back()))
-                warn = true;
-        }
-    }
-    if (!warn)
-        return true;
-    QString msg;
-    QTextStream ts(&msg);
-    ts << QObject::tr("Identical physical path detected. It may cause unwanted overwrite of existing document!\n\n")
-       << QObject::tr("Are you sure you want to continue?");
-
-    auto docName = [](App::Document *doc) -> QString {
-        if (doc->Label.getStrValue() == doc->getName())
-            return QString::fromUtf8(doc->getName());
-        return QStringLiteral("%1 (%2)").arg(QString::fromUtf8(doc->Label.getValue()),
-                                             QString::fromUtf8(doc->getName()));
-    };
-    int count = 0;
-    for (auto &v : paths) {
-        if (v.second.size() <= 1) continue;
-        for (auto doc : v.second) {
-            if (docs.count(doc)) {
-                FC_WARN("Physical path: " << v.first.toUtf8().constData());
-                for (auto d : v.second)
-                    FC_WARN("  Document: " << docName(d).toUtf8().constData()
-                            << ": " << d->FileName.getValue());
-                if (count == 3) {
-                    ts << "\n\n"
-                    << QObject::tr("Please check report view for more...");
-                } else if (count < 3) {
-                    ts << "\n\n"
-                    << QObject::tr("Physical path:") << ' ' << v.first
-                    << "\n"
-                    << QObject::tr("Document:") << ' ' << docName(doc)
-                    << "\n  "
-                    << QObject::tr("Path:") << ' ' << QString::fromUtf8(doc->FileName.getValue());
-                    for (auto d : v.second) {
-                        if (d == doc) continue;
-                        ts << "\n"
-                        << QObject::tr("Document:") << ' ' << docName(d)
-                        << "\n  "
-                        << QObject::tr("Path:") << ' ' << QString::fromUtf8(d->FileName.getValue());
-                    }
-                }
-                ++count;
-                break;
-            }
-        }
-    }
-    int ret = QMessageBox::warning(getMainWindow(),
-            QObject::tr("Identical physical path"), msg, QMessageBox::Yes, QMessageBox::No);
-    return ret == QMessageBox::Yes;
-}
-
 bool Document::askIfSavingFailed(const QString& error)
 {
     int ret = QMessageBox::question(
@@ -3587,9 +3524,6 @@ bool Document::save()
                 ++it;
             }
 
-            if (!checkCanonicalPath(dmap))
-                return false;
-
             // A plain save never opens the format dialog, and never touches
             // the schema -- so this is where a document that has GROWN
             // content the standard format cannot carry gets asked about it.
@@ -3953,9 +3887,6 @@ void Document::saveAll()
             continue;
         dmap[doc] = doc->mustExecute();
     }
-
-    if (!checkCanonicalPath(dmap))
-        return;
 
     // Save All writes each document at whatever schema it had decided, so it
     // owes the same offer the plain Save path makes -- once, for all of them,

@@ -1536,37 +1536,56 @@ std::map<int, std::vector<int>> mapCcxToVtk = {
     {VTK_QUADRATIC_WEDGE, {0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 9, 10, 11}}
 };
 
-// give position of first non-blank character of string_view
-size_t getFirstNotBlankPos(const std::string_view& view)
+// a file cut short, or not a result file: refused, and why
+[[noreturn]] void notWhole(const char* why)
 {
-    size_t pos = view.find_first_not_of(" ");
-    if (pos == std::string_view::npos) {
-        pos = 0;
-    }
-
-    return pos;
+    THROWM(Base::FileException, why);
 }
 
-// get n-digits value from string_view
-// not used until libc++ std::from_chars supports double values
-// template<typename T>
-// void valueFromLine(const std::string_view::const_iterator& it, int digits, T& value)
-//{
-//    std::string_view sub(it, digits);
-//    auto pos = getFirstNotBlankPos(sub);
-//    std::from_chars(sub.data() + pos, sub.data() + digits, value, 10);
-//}
-template<typename T>
-void valueFromLine(const std::string_view::iterator& it, int digits, T& value)
+// the next line without its end, LF or CRLF: the file is read as binary
+bool readLine(std::ifstream& ifstr, std::string& line)
 {
-    std::string_view sub(&*it, digits);
-    value = std::strtol(sub.data(), nullptr, 10);
+    if (!std::getline(ifstr, line)) {
+        return false;
+    }
+    if (!line.empty() && line.back() == '\r') {
+        line.pop_back();
+    }
+    return true;
+}
+
+// the next line of a block, which has more to come
+void readLineOfBlock(std::ifstream& ifstr, std::string& line)
+{
+    if (!readLine(ifstr, line)) {
+        notWhole("it ends in the middle of a block");
+    }
+}
+
+// take the first digits off the line
+std::string_view takeField(std::string_view& line, size_t digits)
+{
+    if (line.size() < digits) {
+        notWhole("a line ends in the middle of a value");
+    }
+    std::string_view field = line.substr(0, digits);
+    line.remove_prefix(digits);
+    return field;
+}
+
+// take n-digits value off the line
+// std::from_chars is not used until libc++ supports double values
+template<typename T>
+void takeValue(std::string_view& line, size_t digits, T& value)
+{
+    const std::string field {takeField(line, digits)};
+    value = std::strtol(field.c_str(), nullptr, 10);
 }
 template<>
-void valueFromLine<double>(const std::string_view::iterator& it, int digits, double& value)
+void takeValue<double>(std::string_view& line, size_t digits, double& value)
 {
-    std::string_view sub(&*it, digits);
-    value = std::strtof(sub.data(), nullptr);
+    const std::string field {takeField(line, digits)};
+    value = std::strtof(field.c_str(), nullptr);
 }
 
 // add cell from sorted nodes
@@ -1718,34 +1737,32 @@ std::map<int, int> readNodes(
     // Use the map to identify them
     std::map<int, int> mapNodes;
 
-    std::string_view view {lines};
-    std::string_view sub = view.substr(keyCode.length() + 18);
+    std::string_view sub {lines};
+    takeField(sub, keyCode.length() + 18);
+    takeValue(sub, 12, numNodes);
 
-    valueFromLine(sub.begin(), 12, numNodes);
-
-    sub = sub.substr(12 + 37);
-    valueFromLine(sub.begin(), 1, indicator);
+    takeField(sub, 37);
+    takeValue(sub, 1, indicator);
     int digits = getDigits(static_cast<Indicator>(indicator));
 
     points->SetNumberOfPoints(numNodes);
 
     std::string line;
-    while (nodeID < numNodes && std::getline(ifstr, line)) {
-        std::vector<double> coords;
+    while (nodeID < numNodes) {
+        readLineOfBlock(ifstr, line);
         std::string_view view {line};
-        if (view.rfind(keyCodeCoord, 0) == 0) {
-            std::string_view v(line.data() + keyCodeCoord.length(), digits);
-            valueFromLine(v.begin(), digits, node);
+        if (view.rfind(keyCodeCoord, 0) != 0) {
+            notWhole("a line of the nodes is not a node's");
+        }
+        takeField(view, keyCodeCoord.length());
+        takeValue(view, digits, node);
 
-            std::string_view vi = view.substr(keyCodeCoord.length() + digits);
-            double value;
-            for (auto it = vi.begin(); it != vi.end(); it += 12) {
-                valueFromLine(it, 12, value);
-                coords.emplace_back(value);
-            }
+        double coords[3];
+        for (double& value : coords) {
+            takeValue(view, 12, value);
         }
 
-        points->SetPoint(nodeID, coords.data());
+        points->SetPoint(nodeID, coords);
         mapNodes[node] = nodeID++;
     }
 
@@ -1782,33 +1799,33 @@ std::vector<int> readElements(
     group->SetNumberOfComponents(1);
     group->SetName("Group");
 
-    std::string_view view {lines};
+    std::string_view sub {lines};
+    takeField(sub, keyCode.length() + 18);
+    takeValue(sub, 12, numElem);
 
-    std::string_view sub = view.substr(keyCode.length() + 18);
-    valueFromLine(sub.begin(), 12, numElem);
-
-    sub = sub.substr(12 + 37);
-    valueFromLine(sub.begin(), 1, indicator);
+    takeField(sub, 37);
+    takeValue(sub, 1, indicator);
     int digits = getDigits(static_cast<Indicator>(indicator));
-    while (elemID < numElem && std::getline(ifstr, line)) {
+    while (elemID < numElem) {
+        readLineOfBlock(ifstr, line);
         std::string_view view {line};
         if (view.rfind(keyCodeType, 0) == 0) {
-            std::string_view v(line.data() + keyCodeType.length());
-            valueFromLine(v.begin(), digits, elem);
-            v = v.substr(digits);
-            std::string_view::iterator it1;
-            std::vector<int>::iterator it2;
-            for (it1 = v.begin(), it2 = info.begin(); it1 != v.end() && it2 != info.end();
-                 it1 += 5, ++it2) {
-                valueFromLine(it1, 5, *it2);
+            takeField(view, keyCodeType.length());
+            takeValue(view, digits, elem);
+            for (int& value : info) {
+                takeValue(view, 5, value);
             }
         }
-        if (view.rfind(keyCodeNodes, 0) == 0) {
-            std::string_view vi = view.substr(keyCodeNodes.length());
+        else if (view.rfind(keyCodeNodes, 0) == 0) {
+            takeField(view, keyCodeNodes.length());
             int node;
-            for (auto it = vi.begin(); it != vi.end(); it += digits) {
-                valueFromLine(it, digits, node);
-                topoElem.emplace_back(mapNodes.at(node));
+            while (!view.empty()) {
+                takeValue(view, digits, node);
+                auto it = mapNodes.find(node);
+                if (it == mapNodes.end()) {
+                    notWhole("an element has a node that is not there");
+                }
+                topoElem.emplace_back(it->second);
             }
 
             // add cell to cellArray
@@ -1833,24 +1850,21 @@ void readResultInfo([[maybe_unused]] std::ifstream& ifstr, const std::string& li
 {
     std::string keyCode = "  100C";
 
-    std::string_view view {lines};
-    std::string_view sub = view.substr(keyCode.length() + 6);
-    valueFromLine(sub.begin(), 12, info.value);
+    std::string_view sub {lines};
+    takeField(sub, keyCode.length() + 6);
+    takeValue(sub, 12, info.value);
+    takeValue(sub, 12, info.numNodes);
 
-    sub = sub.substr(12);
-    valueFromLine(sub.begin(), 12, info.numNodes);
-
-    sub = sub.substr(12 + 20);
+    takeField(sub, 20);
     int anType;
-    valueFromLine(sub.begin(), 2, anType);
+    takeValue(sub, 2, anType);
     info.analysisType = static_cast<AnalysisType>(anType);
 
-    sub = sub.substr(2);
-    valueFromLine(sub.begin(), 5, info.step);
+    takeValue(sub, 5, info.step);
 
-    sub = sub.substr(5 + 10);
+    takeField(sub, 10);
     int ind;
-    valueFromLine(sub.begin(), 2, ind);
+    takeValue(sub, 2, ind);
     info.indicator = static_cast<Indicator>(ind);
 }
 
@@ -1869,14 +1883,13 @@ void readResults(
     std::string line;
     std::string keyDataSet = " -4";
     unsigned int numComps;
-    std::getline(ifstr, line);
-    std::string_view view = line;
-    std::string_view sub = view.substr(keyDataSet.length() + 2);
-    std::string dataSetName {sub.substr(0, 8)};
+    readLineOfBlock(ifstr, line);
+    std::string_view sub {line};
+    takeField(sub, keyDataSet.length() + 2);
+    std::string dataSetName {takeField(sub, 8)};
     // remove trailing spaces
     dataSetName.erase(dataSetName.find_last_not_of(" ") + 1);
-    sub = sub.substr(8);
-    valueFromLine(sub.begin(), 5, numComps);
+    takeValue(sub, 5, numComps);
 
     // get entity info
     std::string keyEntity = " -5";
@@ -1885,21 +1898,19 @@ void readResults(
     // phase) {type, row, col, exist}
     std::vector<std::vector<int>> entityTypes;
     unsigned int countComp = 0;
-    while (countComp < numComps && std::getline(ifstr, line)) {
-        std::string_view view {line};
-        if (view.rfind(keyEntity, 0) == 0) {
-            sub = view.substr(keyEntity.length() + 2);
-            std::string en {sub.substr(0, 8)};
+    while (countComp < numComps) {
+        readLineOfBlock(ifstr, line);
+        sub = line;
+        if (sub.rfind(keyEntity, 0) == 0) {
+            takeField(sub, keyEntity.length() + 2);
+            std::string en {takeField(sub, 8)};
             // remove trailing spaces
             en.erase(en.find_last_not_of(" ") + 1);
             std::vector<int> et = {0, 0, 0, 0};
             // fill entityType, ignore MENU: "    1"
-            sub = sub.substr(8 + 5, 4 * 5);
-            std::string_view::iterator it1;
-            std::vector<int>::iterator it2;
-            for (it1 = sub.begin(), it2 = et.begin(); it1 != sub.end() && it2 != et.end();
-                 (it1 += 5), ++it2) {
-                valueFromLine(it1, digits, *it2);
+            takeField(sub, 5);
+            for (auto it = et.begin(); it != et.end() && !sub.empty(); ++it) {
+                takeValue(sub, 5, *it);
             }
 
             if (et[3] == 0) {
@@ -1917,12 +1928,12 @@ void readResults(
     // enter in node values block
     std::string code1 = " -1";
     std::string code2 = " -2";
+    std::string codeEnd = " -3";
     int node {-1};
     double value {0.0};
     std::vector<double> vecValues;
     std::vector<double> scaValues;
     std::vector<int> nodes;
-    int countNodes = 0;
     size_t countScaPos {0};
     // result block could have both vector/matrix and scalar components
     // save each scalars entity in his own array
@@ -1954,11 +1965,18 @@ void readResults(
         }
     }
 
-    while (countNodes < info.numNodes && std::getline(ifstr, line)) {
+    // to the end of the block and not to its last node, which may have more
+    // lines than one
+    while (true) {
+        readLineOfBlock(ifstr, line);
         std::string_view view {line};
+        if (view.rfind(codeEnd, 0) == 0) {
+            break;
+        }
         if (view.rfind(code1, 0) == 0) {
-            sub = view.substr(code1.length());
-            valueFromLine(sub.begin(), digits, node);
+            sub = view;
+            takeField(sub, code1.length());
+            takeValue(sub, digits, node);
             // clear values vector for each node result block
             vecValues.clear();
             scaValues.clear();
@@ -1967,9 +1985,8 @@ void readResults(
                 // result nodes could not exist in .frd file due to element expansion
                 // so mapNodes.at() could throw an exception
                 nodes.emplace_back(mapNodes.at(node));
-                sub = sub.substr(digits);
-                for (auto it = sub.begin(); it != sub.end(); it += 12, ++countScaPos) {
-                    valueFromLine(it, 12, value);
+                for (; !sub.empty(); ++countScaPos) {
+                    takeValue(sub, 12, value);
                     // search if value is scalar or vector/matrix component
                     auto pos = std::ranges::find(scalarPos, countScaPos);
                     if (pos == scalarPos.end()) {
@@ -1983,12 +2000,12 @@ void readResults(
             catch (const std::out_of_range&) {
                 Base::Console().warning("Invalid node: %d\n", node);
             }
-            ++countNodes;
         }
         else if (view.rfind(code2, 0) == 0) {
-            sub = view.substr(code2.length() + digits);
-            for (auto it = sub.begin(); it != sub.end(); it += 12) {
-                valueFromLine(it, 12, value);
+            sub = view;
+            takeField(sub, code2.length() + digits);
+            for (; !sub.empty(); ++countScaPos) {
+                takeValue(sub, 12, value);
                 // search if value is scalar or vector/matrix component
                 auto pos = std::ranges::find(scalarPos, countScaPos);
                 if (pos == scalarPos.end()) {
@@ -2049,7 +2066,8 @@ vtkSmartPointer<vtkFloatArray> createTimeValue(const double& value)
     return stepValue;
 }
 
-vtkSmartPointer<vtkMultiBlockDataSet> readFRD(std::ifstream& ifstr)
+// ended: whether the file has its end mark
+vtkSmartPointer<vtkMultiBlockDataSet> readFRD(std::ifstream& ifstr, bool& ended)
 {
     auto points = vtkSmartPointer<vtkPoints>::New();
     auto cells = vtkSmartPointer<vtkCellArray>::New();
@@ -2064,10 +2082,14 @@ vtkSmartPointer<vtkMultiBlockDataSet> readFRD(std::ifstream& ifstr)
     auto materialArray = vtkSmartPointer<vtkIntArray>::New();
     auto groupArray = vtkSmartPointer<vtkIntArray>::New();
 
-    while (std::getline(ifstr, line)) {
-        std::string keyCode = "    2C";
+    while (readLine(ifstr, line)) {
+        std::string keyCode = " 9999";
         std::string_view view = line;
 
+        if (view.rfind(keyCode, 0) == 0) {
+            ended = true;
+        }
+        keyCode = "    2C";
         if (view.rfind(keyCode, 0) == 0) {
             // read nodes block
             mapNodes = readNodes(ifstr, line, points);
@@ -2127,6 +2149,10 @@ vtkSmartPointer<vtkMultiBlockDataSet> readFRD(std::ifstream& ifstr)
             readResults(ifstr, line, mapNodes, info, grid);
         }
     }
+    if (mapNodes.empty()) {
+        notWhole("it has no nodes");
+    }
+
     int i = 0;
 
     for (const auto& b : blocks) {
@@ -2166,7 +2192,21 @@ void FemVTKTools::frdToVTK(const char* filename, bool binary)
 
     std::ifstream ifstr(filename, std::ios::in | std::ios::binary);
 
-    vtkSmartPointer<vtkMultiBlockDataSet> multiBlock = FRDReader::readFRD(ifstr);
+    bool ended = false;
+    vtkSmartPointer<vtkMultiBlockDataSet> multiBlock;
+    try {
+        multiBlock = FRDReader::readFRD(ifstr, ended);
+    }
+    catch (const Base::FileException& e) {
+        const std::string why = std::string("The result file is not whole, ") + e.what();
+        THROWM(Base::FileException, why.c_str(), filename);
+    }
+    if (!ended) {
+        Base::Console().warning(
+            "The result file has no end mark, its last results may be missing: %s\n",
+            filename
+        );
+    }
 
     std::string dir = fi.dirPath();
 

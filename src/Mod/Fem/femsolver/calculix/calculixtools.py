@@ -147,6 +147,15 @@ class CalculiXTools(ObjectTools):
         return self.process
 
     def update_properties(self):
+        # before anything is made in the document for it
+        frd = os.path.join(self.obj.WorkingDirectory, self.input_deck + ".frd")
+        binary_mode = self.fem_param.GetGroup("Ccx").GetBool("BinaryOutput", False)
+        try:
+            Fem.frdToVTK(frd, binary_mode)
+        except RuntimeError as err:
+            self.result_problem = "The solver's result cannot be read. {}".format(err)
+            FreeCAD.Console.PrintError(self.result_problem + "\n")
+            return
         # TODO at the moment, only one .vtm file is assumed
         self._load_vtk_results()
         self._load_dat_results()
@@ -233,9 +242,6 @@ class CalculiXTools(ObjectTools):
             self.obj.Results = tmp
             create = True
 
-        frd_result_prefix = os.path.join(self.obj.WorkingDirectory, self.input_deck)
-        binary_mode = self.fem_param.GetGroup("Ccx").GetBool("BinaryOutput", False)
-        Fem.frdToVTK(frd_result_prefix + ".frd", binary_mode)
         files = os.listdir(self.obj.WorkingDirectory)
         for f in files:
             if f.endswith(".vtm"):

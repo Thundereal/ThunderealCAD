@@ -18,7 +18,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtGui, QtWidgets
+from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
 OUT = os.environ["GT_OUT"]
@@ -87,11 +87,20 @@ def branch_row_button(dock):
 
 
 def look(theme, where, dock):
+    try:
+        look_at(theme, where, dock)
+    finally:
+        FreeCADGui._setOverlayTestPointer()
+
+
+def look_at(theme, where, dock):
     name = "%s, %s" % (theme, where)
     if not wait(lambda: branch_row_button(dock)):
         check(name + ": the row has a button for what does not fit", False, dock.size())
         return
-    # With the pointer: a panel over the view gives way to it, and takes the click
+    # With the pointer: a panel over the view gives way to it, and takes the click. Set
+    # for the overlays, not the system's: on a hidden desktop, where the tests go on
+    # Windows, that one cannot be moved, and is the user's
     button = branch_row_button(dock)
     aim = button.mapToGlobal(button.rect().center())
     # The pointer cannot get to one that is not, and a panel over the view then
@@ -101,7 +110,7 @@ def look(theme, where, dock):
                  (aim.toTuple(), button.screen().availableGeometry().getRect(),
                   FreeCADGui.getMainWindow().size().toTuple())):
         return
-    QtGui.QCursor.setPos(aim)
+    FreeCADGui._setOverlayTestPointer(aim.x(), aim.y())
     pump(0.5)
     QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
     if not wait(popup):

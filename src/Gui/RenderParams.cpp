@@ -1377,11 +1377,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
         .setDoc("How many finer meshes may be built at once in the background, for the 3D view's levels of detail and for viewers of a shared scene. 0 chooses automatically: a quarter of the processor cores, from 1 to 4. At most 64. The FC_LEVEL_THREADS environment variable, when set, overrides it. Applies to builds not yet started."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "LevelMemoryFloorMB", "LevelMemoryFloorMB", App::ParamInfo::Int, 0)
         .setTitle("Level memory floor (MB)")
-        .setDoc("Memory, in megabytes, that drawing shapes in more detail leaves free.\n"
-"With less free no such work is started, work that needs too much is\n"
-"stopped, and the shapes are shown in less detail. 0 chooses\n"
-"automatically (512 MB, or a sixteenth of the machine's memory if that is\n"
-"more)."),
+        .setDoc("Memory, in megabytes, that drawing shapes in more detail leaves free. With less free no such work is started, work that needs too much is stopped, and the shapes are shown in less detail. 0 chooses automatically (512 MB, or a sixteenth of the machine's memory if that is more)."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "LevelDebug", "LevelDebug", App::ParamInfo::Bool, false)
         .setTitle("Diagnostic: mesh detail log")
         .setDoc("For diagnosing the render engine: logs how it picks coarse or exact meshes for objects. Leave it off. On, the report view gets lines on the GPU memory budget and use, how many objects are coarse or exact, and what was refined or made coarser. The environment variable FC_LEVEL_DEBUG does the same."),
@@ -2728,11 +2724,7 @@ void RenderParams::removeLevelThreads() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docLevelMemoryFloorMB() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Memory, in megabytes, that drawing shapes in more detail leaves free.\n"
-"With less free no such work is started, work that needs too much is\n"
-"stopped, and the shapes are shown in less detail. 0 chooses\n"
-"automatically (512 MB, or a sixteenth of the machine's memory if that is\n"
-"more).");
+"Memory, in megabytes, that drawing shapes in more detail leaves free. With less free no such work is started, work that needs too much is stopped, and the shapes are shown in less detail. 0 chooses automatically (512 MB, or a sixteenth of the machine's memory if that is more).");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

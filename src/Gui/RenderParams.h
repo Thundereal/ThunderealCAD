@@ -327,11 +327,7 @@ public:
     //@{
     /// Accessor for parameter LevelMemoryFloorMB
     ///
-    /// Memory, in megabytes, that drawing shapes in more detail leaves free.
-    /// With less free no such work is started, work that needs too much is
-    /// stopped, and the shapes are shown in less detail. 0 chooses
-    /// automatically (512 MB, or a sixteenth of the machine's memory if that is
-    /// more).
+    /// Memory, in megabytes, that drawing shapes in more detail leaves free. With less free no such work is started, work that needs too much is stopped, and the shapes are shown in less detail. 0 chooses automatically (512 MB, or a sixteenth of the machine's memory if that is more).
     static long getLevelMemoryFloorMB();
     static const long & defaultLevelMemoryFloorMB();
     static void removeLevelMemoryFloorMB();

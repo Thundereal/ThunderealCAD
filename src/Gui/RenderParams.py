@@ -484,11 +484,10 @@ Params = [
     # physical memory if that is more). Read when the first refine is
     # queued.
     ParamInt('LevelMemoryFloorMB',  0, title='Level memory floor (MB)',
-        doc="Memory, in megabytes, that drawing shapes in more detail leaves free.\n"
-            "With less free no such work is started, work that needs too much is\n"
-            "stopped, and the shapes are shown in less detail. 0 chooses\n"
-            "automatically (512 MB, or a sixteenth of the machine's memory if that is\n"
-            "more)."),
+        doc="Memory, in megabytes, that drawing shapes in more detail leaves free. With "
+            "less free no such work is started, work that needs too much is stopped, and "
+            "the shapes are shown in less detail. 0 chooses automatically (512 MB, or a "
+            "sixteenth of the machine's memory if that is more)."),
     # The long form, kept here; the documentation shown is the short one below.
     # Narrate what each mesh-level plan decides (docs/SceneStreaming.md
     # #13): the GPU budget it decided against and the bytes in use, how

@@ -2041,6 +2041,10 @@ public:
     void abortTransaction();
     /// Check if a transaction is open
     bool hasPendingTransaction() const;
+    /** Whether the open transaction is an implicit one: a write outside any
+     * step opened it, and it is committed as soon as one is opened.
+     */
+    bool isPendingTransactionImplicit() const;
     /// Return the undo/redo transaction ID starting from the back
     int getTransactionID(bool undo, unsigned pos=0) const;
     /** Return the ID of the transaction this document is currently taking part in

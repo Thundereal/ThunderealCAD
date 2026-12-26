@@ -15,11 +15,15 @@ lists, ended by OK, Cancel, Shift+Esc's command, Control.closeDialog() and the
 closing of the document:
   - no observer of the panel's is left;
   - the part, shown for the panel in place of the mesh, is as visible as before;
+for the eight that show the part in place of the mesh, opened as a user does it,
+by the command or by a double click in the tree, the mesh shown and the part not:
+  - Cancel leaves both as they were; OK and Shift+Esc leave the part hidden;
+  - undone, both are as they were, and redone as after the edit;
 and for the eight on a mesh without a shape:
   - the panel opens and says that there is no shape to select on;
   - on a mesh made from a shape it does not say so.
 
-GT_ONLY names the parts to run: go, shapeless.
+GT_ONLY names the parts to run: go, shown, shapeless.
 """
 
 import os
@@ -28,7 +32,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -201,6 +205,75 @@ def however_it_goes():
             close("FemLetGo")
 
 
+def double_click(obj):
+    """On the object's row in the tree"""
+    for tree in FreeCADGui.getMainWindow().findChildren(QtWidgets.QTreeWidget):
+        found = tree.findItems(obj.Label, QtCore.Qt.MatchExactly | QtCore.Qt.MatchRecursive, 0)
+        if not tree.isVisible() or not found:
+            continue
+        tree.scrollToItem(found[0])
+        settle(0.2)
+        at = tree.visualItemRect(found[0]).center()
+        for kind in (
+            QtCore.QEvent.MouseButtonPress,
+            QtCore.QEvent.MouseButtonRelease,
+            QtCore.QEvent.MouseButtonDblClick,
+            QtCore.QEvent.MouseButtonRelease,
+        ):
+            event = QtGui.QMouseEvent(
+                kind,
+                QtCore.QPointF(at),
+                QtCore.QPointF(tree.viewport().mapToGlobal(at)),
+                QtCore.Qt.LeftButton,
+                QtCore.Qt.LeftButton,
+                QtCore.Qt.NoModifier,
+            )
+            QtWidgets.QApplication.sendEvent(tree.viewport(), event)
+        return
+
+
+def what_is_shown():
+    """The mesh and the part, in the step of the command or of the double click"""
+    import FemGui
+
+    first = (True, False)
+    cases = [(n, "command", way) for n in ON_SHAPE for way in ("OK", "Cancel", "Shift+Esc")]
+    cases += [("InitialPressure", "double click", way) for way in ("OK", "Cancel", "Shift+Esc")]
+    for panel, opened, way in cases:
+        name = "%s by its %s, %s" % (panel, opened, way)
+        doc, analysis, mesh, part = scene(True)
+        doc.UndoMode = 1
+        FemGui.setActiveAnalysis(analysis)
+        if opened == "double click":
+            obj = make(doc, analysis, mesh, "makeConstraint" + panel)
+            settle(0.3)
+        doc.clearUndos()
+
+        def shown():
+            return (mesh.ViewObject.Visibility, part.ViewObject.Visibility)
+
+        check(name + ": the mesh is shown first, not the part", shown() == first, shown())
+        if opened == "double click":
+            double_click(obj)
+        else:
+            FreeCADGui.runCommand("FEM_Constraint" + panel, 0)
+        settle(0.3)
+        if not check(name + ": the panel shows the part", shown() == (False, True), shown()):
+            close("FemLetGo")
+            continue
+        end(way, doc)
+        after = shown()
+        if way == "Cancel":
+            check(name + ": both are as they were", after == first, after)
+        else:
+            check(name + ": the part is hidden again", not after[1], after)
+            doc.undo()
+            check(name + ": undone, both are as they were", shown() == first, shown())
+            doc.redo()
+            check(name + ": redone, both are as after it", shown() == after, shown())
+        close("FemLetGo")
+
+
 def without_a_shape():
     for maker in ["makeConstraint" + n for n in ON_SHAPE]:
         for shape in (False, True):
@@ -236,7 +309,8 @@ def run():
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("AutoSaveTimeout", 0)
         FreeCADGui.activateWorkbench("FemWorkbench")
         settle(1)
-        for name, part in (("shapeless", without_a_shape), ("go", however_it_goes)):
+        parts = (("shapeless", without_a_shape), ("shown", what_is_shown), ("go", however_it_goes))
+        for name, part in parts:
             if ONLY and name not in ONLY:
                 continue
             try:

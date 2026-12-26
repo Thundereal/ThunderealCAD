@@ -76,18 +76,23 @@ class _BaseTaskPanel:
         self._part.ViewObject.show()
 
     def _restore_visibility(self):
+        """
+        Undoes what _show_part() did and no more, once: after Cancel its step is
+        taken back already, and what that shows again is not to be hidden here
+        """
         if self._mesh_visible is None:
             return
         mesh_visible, self._mesh_visible = self._mesh_visible, None
-        self._mesh.ViewObject.Visibility = mesh_visible
-        self._part.ViewObject.Visibility = self._part_visible
+        if mesh_visible and not self._mesh.ViewObject.Visibility:
+            self._mesh.ViewObject.show()
+        if not self._part_visible and self._part.ViewObject.Visibility:
+            self._part.ViewObject.hide()
 
     def let_go(self):
         """
         Gives back what the open panel holds, called once the panel is removed,
         by OK, by Cancel or without them -- the edit ended by Shift+Esc, another
-        panel in its place, the document closed. After Cancel has taken its step
-        back and not before: what is shown and hidden here would go with it
+        panel in its place, the document closed
         """
         widgets = self._selection_widgets()
         for widget in widgets:
@@ -108,6 +113,8 @@ class _BaseTaskPanel:
             pass
 
     def accept(self):
+        # in the step, before it is committed
+        self._restore_visibility()
         gui_doc = self.obj.ViewObject.Document
         gui_doc.Document.recompute()
         gui_doc.resetEdit()

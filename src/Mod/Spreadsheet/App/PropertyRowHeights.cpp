@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #include <App/Range.h>
+#include <Base/PythonTwin.h>
 #include <Base/Reader.h>
 #include <Base/Writer.h>
 
@@ -38,6 +39,11 @@ const int PropertyRowHeights::defaultHeight = 30;
 TYPESYSTEM_SOURCE(Spreadsheet::PropertyRowHeights, App::Property)
 
 PropertyRowHeights::PropertyRowHeights() = default;
+
+PropertyRowHeights::~PropertyRowHeights()
+{
+    Base::releasePythonTwin(PythonObject, this);
+}
 
 PropertyRowHeights::PropertyRowHeights(const PropertyRowHeights& other)
     : Property()

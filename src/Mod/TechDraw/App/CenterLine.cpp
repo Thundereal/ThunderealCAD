@@ -41,6 +41,7 @@
 #include <QStringList>
 
 #include <Base/Console.h>
+#include <Base/PythonTwin.h>
 
 #include "CenterLine.h"
 #include "DrawUtil.h"
@@ -136,7 +137,7 @@ CenterLine::CenterLine(const Base::Vector3d& pt1,
 
 CenterLine::~CenterLine()
 {
-    releasePythonTwin(PythonObject, this);
+    Base::releasePythonTwin(PythonObject, this);
 }
 
 void CenterLine::initialize()

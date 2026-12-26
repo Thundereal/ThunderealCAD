@@ -37,6 +37,7 @@
 #include <App/Application.h>
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
+#include <Base/PythonTwin.h>
 #include <Base/Vector3D.h>
 #include <Mod/TechDraw/App/CosmeticEdgePy.h>
 #include <Mod/TechDraw/App/GeomFormatPy.h>
@@ -206,20 +207,7 @@ CosmeticEdge::CosmeticEdge(const TechDraw::BaseGeomPtr g)
 CosmeticEdge::~CosmeticEdge()
 {
     //shared pointer will delete m_geometry when ref count goes to zero.
-    releasePythonTwin(PythonObject, this);
-}
-
-void TechDraw::releasePythonTwin(Py::Object& twin, const void* self)
-{
-    if (twin.is(Py::_None())) {
-        return;
-    }
-    Base::PyGILStateLocker lock;
-    auto* obj = static_cast<Base::PyObjectBase*>(twin.ptr());
-    if (obj->getTwinPointer() == self) {
-        obj->setInvalid();
-    }
-    twin = Py::None();
+    Base::releasePythonTwin(PythonObject, this);
 }
 
 void CosmeticEdge::initialize()
@@ -527,7 +515,7 @@ GeomFormat::GeomFormat(const int idx,
 
 GeomFormat::~GeomFormat()
 {
-    releasePythonTwin(PythonObject, this);
+    Base::releasePythonTwin(PythonObject, this);
 }
 
 namespace {

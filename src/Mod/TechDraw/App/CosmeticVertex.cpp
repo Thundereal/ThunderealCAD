@@ -33,6 +33,7 @@
 #include <App/Application.h>
 #include <Base/Console.h>
 #include <Base/Persistence.h>
+#include <Base/PythonTwin.h>
 #include <Base/Vector3D.h>
 
 #include "Cosmetic.h"
@@ -67,7 +68,7 @@ CosmeticVertex::CosmeticVertex() : TechDraw::Vertex()
 
 CosmeticVertex::~CosmeticVertex()
 {
-    releasePythonTwin(PythonObject, this);
+    Base::releasePythonTwin(PythonObject, this);
 }
 
 CosmeticVertex::CosmeticVertex(const TechDraw::CosmeticVertex* cv) : TechDraw::Vertex(cv)

@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #include <App/Range.h>
+#include <Base/PythonTwin.h>
 #include <Base/Reader.h>
 #include <Base/Writer.h>
 
@@ -39,6 +40,11 @@ const int PropertyColumnWidths::defaultHeaderWidth = 50;
 TYPESYSTEM_SOURCE(Spreadsheet::PropertyColumnWidths, App::Property)
 
 PropertyColumnWidths::PropertyColumnWidths() = default;
+
+PropertyColumnWidths::~PropertyColumnWidths()
+{
+    Base::releasePythonTwin(PythonObject, this);
+}
 
 PropertyColumnWidths::PropertyColumnWidths(const PropertyColumnWidths& other)
     : Property()

@@ -32,6 +32,23 @@
 
 using namespace Spreadsheet;
 
+namespace {
+
+/// cells["A1"]: past the generated code, which would ask whether the sheet is
+/// still there (Base::releasePythonTwin)
+PyObject* subscript(PyObject* o, PyObject* key)
+{
+    auto cells = static_cast<PropertySheetPy*>(o);
+    if (!cells->isValid()) {
+        PyErr_SetString(PyExc_ReferenceError,
+                        "The sheet these cells belong to is deleted");
+        return nullptr;
+    }
+    return cells->getPropertySheetPtr()->getPyValue(key);
+}
+
+} // namespace
+
 struct PropertySheetPyInit {
 
     PyMappingMethods methods;
@@ -39,9 +56,7 @@ struct PropertySheetPyInit {
     PropertySheetPyInit() {
         methods.mp_length = 0;
         methods.mp_ass_subscript = 0;
-        methods.mp_subscript = [](PyObject *o, PyObject *key) {
-            return static_cast<PropertySheetPy*>(o)->getPropertySheetPtr()->getPyValue(key);
-        };
+        methods.mp_subscript = subscript;
 
         PropertySheetPy::Type.tp_as_mapping = &methods;
     }
@@ -69,7 +84,7 @@ int PropertySheetPy::PyInit(PyObject* /*args*/, PyObject* /*kwd*/)
 
 PyObject* PropertySheetPy::mapping_subscript(PyObject* o, PyObject* key)
 {
-    return static_cast<PropertySheetPy*>(o)->getPropertySheetPtr()->getPyValue(key);
+    return subscript(o, key);
 }
 
 PyObject* PropertySheetPy::getCustomAttributes(const char* /*attr*/) const

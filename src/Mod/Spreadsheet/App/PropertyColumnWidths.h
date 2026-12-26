@@ -37,6 +37,7 @@ class SpreadsheetExport PropertyColumnWidths: public App::Property, std::map<int
 
 public:
     PropertyColumnWidths();
+    ~PropertyColumnWidths() override;
 
     void setValue()
     {}

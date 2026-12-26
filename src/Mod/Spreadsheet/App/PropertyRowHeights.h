@@ -37,6 +37,7 @@ class SpreadsheetExport PropertyRowHeights: public App::Property, std::map<int, 
 
 public:
     PropertyRowHeights();
+    ~PropertyRowHeights() override;
 
     void setValue()
     {}

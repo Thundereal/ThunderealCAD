@@ -1807,6 +1807,9 @@ fc_add_gui_test(GuiSpreadsheetNumbersExact_tests_run
 fc_add_gui_test(GuiSpreadsheetDisplayUnitMatches_tests_run
                 spreadsheet-display-unit-matches.py
                 --timeout 180)
+# What cannot be used in a cell's Properties is red in every theme (1225)
+fc_add_gui_test(GuiCellDialogReadableInEachTheme_tests_run
+                cell-dialog-readable-in-each-theme.py --timeout 180)
 
 # A configuration table set up from the whole table reads its orientation
 # from the names, and a refusal says plainly why (register 813).

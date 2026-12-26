@@ -717,6 +717,19 @@ def run():
         note("INFO %s: the plate had landed; given a fresh copy of its shape, pending %s"
              % (row, pending(plate.ViewObject)))
 
+    # looked at again and again while it is pending, and by no precise timer: on Windows
+    # each start and end of one asks for the resolution of the computer's timer, and with
+    # other programs asking too that call held the window for half a second (register 1230)
+    armed("the tick while pending")
+    if need(plate, "the tick while pending", t_edit):
+        ticks_by = [t for t in QtWidgets.QApplication.instance().findChildren(QtCore.QTimer)
+                    if t.objectName() == "PendingRebuildTick"]
+        check("one timer looks whether the rebuild can land, and it is there",
+              len(ticks_by) == 1, len(ticks_by))
+        check("it is a coarse one", ticks_by
+              and ticks_by[0].timerType() == QtCore.Qt.TimerType.CoarseTimer,
+              [t.timerType() for t in ticks_by])
+
     armed("idle while pending")
     if need(plate, "idle while pending", t_edit):
         painted = PaintCount()

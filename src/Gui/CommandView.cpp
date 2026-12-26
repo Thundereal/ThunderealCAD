@@ -3172,7 +3172,7 @@ StdCmdToggleNavigation::StdCmdToggleNavigation()
     sWhatsThis    = "Std_ToggleNavigation";
   //iAccel        = Qt::SHIFT+Qt::Key_Space;
     // F8, not Esc: Esc cancels what goes on in the view, a drag first,
-    // and ends no edit (Std_ResetEdit, Shift+Esc does).
+    // and ends no edit (Std_ResetEdit and Std_CancelEdit do).
     // An "Esc" stored as the old default moves too
     // (ShortcutManager::migrateStoredDefaults).
     sAccel        = "F8";

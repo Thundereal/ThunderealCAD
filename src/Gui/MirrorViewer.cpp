@@ -66,6 +66,7 @@
 #include "Command.h"
 #include "Control.h"
 #include "Document.h"
+#include "EditEnd.h"
 #include "EditableDatumLabel.h"
 #include "InventorBase.h"
 #include "MainWindow.h"
@@ -924,11 +925,10 @@ bool MirrorViewer::takeEndEditKey(const Input& input)
     }
     // By the shortcut the user gave the command, not by a key fixed here:
     // a rebinding on the desktop holds for the browser too
-    Command* cmd = Application::Instance->commandManager().getCommandByName("Std_ResetEdit");
-    if (!cmd) {
-        return false;
-    }
-    const QKeySequence shortcut(cmd->getShortcut(), QKeySequence::PortableText);
+    const auto shortcutOf = [](const char* name) {
+        Command* cmd = Application::Instance->commandManager().getCommandByName(name);
+        return cmd ? QKeySequence(cmd->getShortcut()) : QKeySequence();
+    };
     Qt::KeyboardModifiers mods = Qt::NoModifier;
     if (input.shift) {
         mods |= Qt::ShiftModifier;
@@ -939,12 +939,32 @@ bool MirrorViewer::takeEndEditKey(const Input& input)
     if (input.alt) {
         mods |= Qt::AltModifier;
     }
-    const int key = qtKeyForCoinKey(input.code);
-    if (shortcut.isEmpty() || key == Qt::Key_unknown
-            || shortcut != QKeySequence(QKeyCombination(mods, Qt::Key(key)))) {
+    int key = qtKeyForCoinKey(input.code);
+    if (key == Qt::Key_unknown) {
+        return false;
+    }
+    if (key == Qt::Key_Enter) {
+        // the number block's, as Action::setShortcut() has it
+        key = Qt::Key_Return;
+    }
+    const QKeySequence typed(QKeyCombination(mods, Qt::Key(key)));
+    EditEnd::How how = EditEnd::How::Keep;
+    if (typed == shortcutOf("Std_CancelEdit")) {
+        how = EditEnd::How::Cancel;
+    }
+    else if (typed != shortcutOf("Std_ResetEdit")) {
         return false;
     }
     pimpl->endEditKey = input.code;
+    // The panel of this view's own edit, by its OK or its Cancel. An edit
+    // shared with the desktop has its panel there: a key from here ends it
+    // and keeps the changes, it takes nobody else's back.
+    {
+        ViewerScope scope(this);
+        if (EditEnd::pressIn(TaskOwner(this), how)) {
+            return true;
+        }
+    }
     // As the resetEdit op does, and with what Std_ResetEdit does after:
     // the selection goes with the edit. Gui::Document::resetEdit opens the
     // scope of the view the edit ran in itself.

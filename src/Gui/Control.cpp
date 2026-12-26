@@ -491,6 +491,12 @@ void ControlSingleton::closeDialog(const TaskOwner &owner)
         removeDialog(dlg);
 }
 
+QAbstractButton *ControlSingleton::endButton(const Gui::TaskView::TaskDialog *dlg, bool keep) const
+{
+    Gui::TaskView::TaskView *taskView = dlg ? taskPanel() : nullptr;
+    return taskView ? taskView->endButton(dlg, keep) : nullptr;
+}
+
 void ControlSingleton::accept(App::Document *attachedTo)
 {
     if (auto dlg = activeDialog(attachedTo))

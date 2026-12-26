@@ -2743,7 +2743,7 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
         .setOnChange(),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "EscapeEndsEdit", "EscapeEndsEdit", App::ParamInfo::Bool, false)
         .setTitle("Escape Ends Edit")
-        .setDoc("Let a plain Escape end the edit in progress. In a task panel it cancels the edit; on a TechDraw page it ends the edit and keeps the changes, as End edit (Shift+Esc) does. Off: Escape only cancels what is going on inside the edit and says what ends it, and a task panel that is not an edit still closes on it."),
+        .setDoc("Let a plain Escape end the edit in progress. In a task panel it cancels the edit; on a TechDraw page it ends the edit and keeps the changes, as End edit does. Off: Escape only cancels what is going on inside the edit and says what ends it, and a task panel that is not an edit still closes on it."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "EnableMenuBarCheckBox", "EnableMenuBarCheckBox", App::ParamInfo::Bool, FC_ENABLE_MENUBAR_CHECKBOX)
         .setTitle("Menu bar check boxes")
         .setDoc("Show the items of View > Toolbars and View > Panels as check boxes, the way the right-click menu of the main window shows them; the panels then also get their numbered shortcuts. Off by default on macOS."),
@@ -8154,7 +8154,7 @@ void ViewParams::removeEnableTaskPanelKeyTranslate() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEscapeEndsEdit() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"Let a plain Escape end the edit in progress. In a task panel it cancels the edit; on a TechDraw page it ends the edit and keeps the changes, as End edit (Shift+Esc) does. Off: Escape only cancels what is going on inside the edit and says what ends it, and a task panel that is not an edit still closes on it.");
+"Let a plain Escape end the edit in progress. In a task panel it cancels the edit; on a TechDraw page it ends the edit and keeps the changes, as End edit does. Off: Escape only cancels what is going on inside the edit and says what ends it, and a task panel that is not an edit still closes on it.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -1363,6 +1363,7 @@ SET(Widget_CPP_SRCS
     InputHintPy.cpp
     InputHintWidget.cpp
     EscapeEndsEditNotice.cpp
+    EditEnd.cpp
     OpenEdits.cpp
     WidgetBlinker.cpp
     MainWindow.cpp
@@ -1393,6 +1394,7 @@ SET(Widget_HPP_SRCS
     InputHintPy.h
     InputHintWidget.h
     EscapeEndsEditNotice.h
+    EditEnd.h
     OpenEdits.h
     WidgetBlinker.h
     MainWindow.h

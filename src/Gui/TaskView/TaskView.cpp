@@ -2131,6 +2131,30 @@ void TaskView::clicked(QAbstractButton *button, TaskDialog *dlg)
     dlg->clicked(id);
 }
 
+QAbstractButton *TaskView::endButton(const TaskDialog *dlg, bool keep)
+{
+    TaskInfo *info = infoOf(dlg);
+    QDialogButtonBox *box = info && info->ActiveCtrl ? info->ActiveCtrl->standardButtons()
+                                                     : nullptr;
+    if (!box)
+        return nullptr;
+    for (QAbstractButton *button : box->buttons()) {
+        if (button->isHidden())
+            continue;
+        const auto role = box->buttonRole(button);
+        if (keep) {
+            if (role == QDialogButtonBox::AcceptRole || role == QDialogButtonBox::YesRole)
+                return button;
+        }
+        else if ((role == QDialogButtonBox::RejectRole
+                  && box->standardButton(button) != QDialogButtonBox::Close)
+                 || role == QDialogButtonBox::NoRole) {
+            return button;
+        }
+    }
+    return nullptr;
+}
+
 void TaskView::clearActionStyle()
 {
     static_cast<QSint::FreeCADPanelScheme*>(QSint::FreeCADPanelScheme::defaultScheme())->clearActionStyle();

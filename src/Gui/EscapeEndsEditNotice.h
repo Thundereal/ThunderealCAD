@@ -33,12 +33,12 @@ class View3DInventorViewer;
 
 /** What a plain Escape in an edit says when it cancels nothing.
  *
- * Escape stopped ending edits (Std_ResetEdit, Shift+Esc, ends them;
- * docs/HandsOnQueue.md entry 203). A plain Escape in an edit that nothing
+ * Escape stopped ending edits (Std_ResetEdit and Std_CancelEdit end them,
+ * Gui::EditEnd; docs/HandsOnQueue.md entry 203). A plain Escape in an edit that nothing
  * took -- no tool, drag, box selection, popup or editor -- says so in the
  * status bar, every time (338; the user: "show it whenever the user press
- * ESC with nothing to cancel while edit task is open"): End edit's key,
- * read live from Std_ResetEdit, and the preference that gives the old
+ * ESC with nothing to cancel while edit task is open"): the keys that end
+ * it, read live from the two commands, and the preference that gives the old
  * Escape back. Never with that preference on (the edit ends instead).
  *
  * The status bar's action message, as every command hint: the same text

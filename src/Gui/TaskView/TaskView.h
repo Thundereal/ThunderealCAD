@@ -341,6 +341,13 @@ protected:
     void helpRequested(TaskDialog *dlg);
     void clicked(QAbstractButton *button, TaskDialog *dlg);
 
+public:
+    /** The button of \a dlg's box that ends it keeping what was done (its
+     * OK), or else taking it back (its Cancel); null where it has none. A
+     * Close is neither.
+     */
+    QAbstractButton *endButton(const TaskDialog *dlg, bool keep);
+
 private:
     void triggerMinimumSizeHint();
     void adjustMinimumSizeHint();

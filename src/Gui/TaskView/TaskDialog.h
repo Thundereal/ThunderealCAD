@@ -97,8 +97,8 @@ public:
     /** A command's panel that works as an edit without being one -- one that
      * makes or changes an object, as TechDraw's do. Escape treats it as an
      * edit's: it ends nothing and the status bar says what does, unless
-     * "Escape ends the edit" is ticked; End edit (Shift+Esc) ends it with
-     * OK, its changes kept. Off by default.
+     * "Escape ends the edit" is ticked; End edit and Cancel edit end it with
+     * its OK and its Cancel (Gui::EditEnd). Off by default.
      */
     void setEditLike(bool on) {
         editLike = on;

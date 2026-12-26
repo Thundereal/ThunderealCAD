@@ -80,6 +80,16 @@ void ShortcutManager::migrateStoredDefaults(ParameterGrp::handle shortcuts)
         }
         settings->SetBool("ToggleNavigationMovedToF8", true);
     }
+    // End edit went to Shift+Enter, its Shift+Esc to Cancel edit (1190)
+    if (!settings->GetBool("EndEditMovedToShiftEnter", false)) {
+        const std::string stored = shortcuts->GetASCII("Std_ResetEdit", "");
+        if (!stored.empty()
+            && QKeySequence(QString::fromUtf8(stored.c_str()))
+                == QKeySequence(QStringLiteral("Shift+Esc"))) {
+            shortcuts->RemoveASCII("Std_ResetEdit");
+        }
+        settings->SetBool("EndEditMovedToShiftEnter", true);
+    }
 }
 
 ShortcutManager::~ShortcutManager()

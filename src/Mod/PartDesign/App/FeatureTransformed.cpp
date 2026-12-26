@@ -500,14 +500,18 @@ App::DocumentObjectExecReturn *Transformed::execute()
                 std::string wrong;
                 dressup->getAddSubShape(addsubshapes, _Version.getValue() > 5, wrong);
                 if (!wrong.empty() && _Version.getValue() > 5) {
-                    std::string msg("Cannot make the shapes to repeat of ");
+                    FC_LOG(getFullName() << ": " << feature->getFullName() << ": " << wrong);
+                    std::string msg("The pattern of '");
                     msg += feature->Label.getValue();
-                    msg += ": " + wrong;
+                    msg += "' cannot be made: what it changes could not be told from the part. "
+                           "Try another size, or add it after the pattern.";
                     return new App::DocumentObjectExecReturn(msg);
                 }
                 if (!wrong.empty()) {
-                    FC_WARN(getFullName() << ": the pattern of " << feature->Label.getValue()
-                                          << " may be wrong: " << wrong);
+                    FC_LOG(getFullName() << ": " << feature->getFullName() << ": " << wrong);
+                    FC_WARN(getFullName()
+                            << ": the pattern of '" << feature->Label.getValue()
+                            << "' may be wrong; look at the result, or make the pattern anew");
                 }
             }
             if (addsubshapes.empty())

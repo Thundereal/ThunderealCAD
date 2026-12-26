@@ -254,7 +254,7 @@ class TestMirrored(unittest.TestCase):
                     volume = fillet.Shape.Volume
                     self.assertLess(abs(mirrored.Shape.Volume - volume), 0.001 * volume, told)
                 else:
-                    self.assertIn("Cannot make the shapes to repeat of", told)
+                    self.assertIn("The pattern of 'FarFillet' cannot be made", told)
             finally:
                 FreeCAD.closeDocument(doc.Name)
 

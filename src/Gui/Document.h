@@ -270,6 +270,16 @@ public:
      * before the records) leaves it to the object, a page by its Visibility.
      */
     bool hasObjectViewRecords() const;
+    /** Asked by an object about to open a view of its own as it is shown.
+     *
+     * True while the saved tab layout is read and not yet applied: a page
+     * made meanwhile, by the rows a crash recovery replays after the last
+     * version, went into the 3D view's tab, and the layout, which knows only
+     * the views of that version, then took the 3D view to a tab of its own
+     * and left its cell empty (register 1202). The object is shown again, if
+     * it still is to be, once the layout stands.
+     */
+    bool holdObjectView(const ViewProviderDocumentObject* vp);
     /** Build and restore whatever the load deferred, now.
      *
      * A save, an export, or anything else that needs every view provider to
@@ -690,6 +700,8 @@ private:
     /// With split views off: open the object views the saved layouts name,
     /// each as a view of its own, and drop the layouts
     void openRecordedObjectViews();
+    /// What holdObjectView() held, the layout applied
+    void openHeldObjectViews();
     /// The token the saved layouts name an object's view by (O:<object>);
     /// empty for a view no object of this document provides
     std::string objectViewToken(const MDIView *view) const;

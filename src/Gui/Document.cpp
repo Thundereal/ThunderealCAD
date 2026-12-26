@@ -407,6 +407,8 @@ struct DocumentP
     /// token of the maximized cell (empty = none) -- docs/SplitViews.md
     /// sec 5.6.
     std::vector<std::pair<std::string, std::string>> _viewAreaLayouts;
+    /// Objects shown while the layouts wait: holdObjectView()
+    std::vector<std::string> _heldObjectViews;
     /// The file carried the layout records (its Camera has "viewareas"),
     /// so they say which object views were open -- hasObjectViewRecords()
     bool _objectViewRecords = false;
@@ -4781,9 +4783,12 @@ void Document::slotFinishRestoreDocument(const App::Document& doc)
             // applies the layouts after the drain.
             applyViewAreaLayouts(views);
             d->_viewAreaLayouts.clear();
+            openHeldObjectViews();
         }
-        else if (!useLayouts && !d->_deferVPs)
+        else if (!useLayouts && !d->_deferVPs) {
             openRecordedObjectViews();
+            openHeldObjectViews();
+        }
     }
     else if (!d->_deferVPs)
         openRecordedObjectViews();
@@ -4813,6 +4818,29 @@ void Document::slotFinishRestoreDocument(const App::Document& doc)
 bool Document::hasObjectViewRecords() const
 {
     return d->_objectViewRecords;
+}
+
+bool Document::holdObjectView(const ViewProviderDocumentObject* vp)
+{
+    auto obj = vp ? vp->getObject() : nullptr;
+    if (d->_viewAreaLayouts.empty() || !obj || !obj->getNameInDocument())
+        return false;
+    const std::string name = obj->getNameInDocument();
+    auto& held = d->_heldObjectViews;
+    if (std::find(held.begin(), held.end(), name) == held.end())
+        held.push_back(name);
+    return true;
+}
+
+void Document::openHeldObjectViews()
+{
+    const auto held = std::exchange(d->_heldObjectViews, {});
+    for (const auto& name : held) {
+        auto obj = getDocument()->getObject(name.c_str());
+        auto vp = freecad_cast<ViewProviderDocumentObject*>(obj ? getViewProvider(obj) : nullptr);
+        if (vp && vp->Visibility.getValue() && !vp->getMDIView())
+            vp->show();
+    }
 }
 
 void Document::openRecordedObjectViews()
@@ -4892,10 +4920,6 @@ void Document::applyViewAreaLayouts(const std::list<MDIView*> &views)
             }
         }
         auto area = new ViewArea(this, getMainWindow());
-        QString title = QStringLiteral("%1 : %2[*]")
-            .arg(QString::fromUtf8(getDocument()->Label.getValue()))
-            .arg(d->_iWinCount++);
-        area->setWindowTitle(title);
 
         bool ok = area->applyLayout(layout,
                 [&](const std::string &token) -> MDIView* {
@@ -4925,6 +4949,18 @@ void Document::applyViewAreaLayouts(const std::list<MDIView*> &views)
             if (front != area)
                 area->setWindowIcon(front->windowIcon());
         }
+        // Named by what it holds, as a tab made by hand is: its 3D view, or
+        // the first view there is. By the document's name alone a page's tab
+        // looked like the document opened twice (register 1202)
+        MDIView *named = nullptr;
+        for (auto cell : area->cells()) {
+            MDIView *child = cell->childView();
+            if (child && (!named || (qobject_cast<View3DInventor*>(child)
+                                     && !qobject_cast<View3DInventor*>(named))))
+                named = child;
+        }
+        if (named)
+            area->setWindowTitle(named->windowTitle());
         getMainWindow()->addWindow(area);
 
         // A maximize saved with the layout comes back maximized; the
@@ -5765,6 +5801,7 @@ void Document::finishDeferredRestore()
             applyViewAreaLayouts(views);
             d->_viewAreaLayouts.clear();
         }
+        openHeldObjectViews();
     }
 
     // Whatever the drain's phase zero did not get through is this document's

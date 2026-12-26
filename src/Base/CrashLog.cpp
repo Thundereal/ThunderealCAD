@@ -46,21 +46,23 @@ using namespace Base;
 namespace
 {
 
+// These three are never destroyed: a crash in the program's teardown is written
+// after the statics are gone (register 1182)
 std::recursive_mutex& theLock()
 {
-    static std::recursive_mutex mutex;
+    static auto& mutex = *new std::recursive_mutex;
     return mutex;
 }
 
 std::string& theDirectory()
 {
-    static std::string dir;
+    static auto& dir = *new std::string;
     return dir;
 }
 
 std::string& theFileName()
 {
-    static std::string name;
+    static auto& name = *new std::string;
     return name;
 }
 

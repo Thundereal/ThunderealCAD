@@ -202,6 +202,22 @@ def click_label(button=Qt.LeftButton):
     return True
 
 
+def right_click_label():
+    """Its menu opened by posted mouse events, which with_menu()'s loop brings."""
+    at = label_pixel()
+    if at is None:
+        return False
+    win = mw().windowHandle()
+    p = to_window(*at)
+    for kind, button, held in ((QtCore.QEvent.MouseMove, Qt.NoButton, Qt.NoButton),
+                               (QtCore.QEvent.MouseButtonPress, Qt.RightButton, Qt.RightButton),
+                               (QtCore.QEvent.MouseButtonRelease, Qt.RightButton, Qt.NoButton)):
+        QtCore.QCoreApplication.postEvent(win, QtGui.QMouseEvent(
+            kind, QtCore.QPointF(p), QtCore.QPointF(p), QtCore.QPointF(win.mapToGlobal(p)),
+            button, held, Qt.NoModifier))
+    return True
+
+
 def open_box():
     w = QtWidgets.QApplication.focusWidget()
     return w if w is not None and w.metaObject().className() == "Gui::QuantitySpinBox" else None
@@ -249,10 +265,18 @@ def shown_menu():
 
 def with_menu(open_it, handler):
     """open_it() opens the menu; handler(menu) runs on it from a timer and
-    closes it unless it returns False. Returns what handler returned."""
-    seen = {"result": None, "done": False}
+    closes it unless it returns False. Returns what handler returned.
+
+    Waited for in a loop of Qt's and not in pump(): on the Mac a menu's own loop
+    entered from beneath processEvents() at times runs no timers, so that the
+    answer never came and the row stood (1198). A user's click has no such call
+    beneath it."""
+    seen = {"result": None, "done": False, "over": False}
+    loop = QtCore.QEventLoop()
 
     def answer():
+        if seen["over"]:
+            return
         w = shown_menu()
         if w is None:
             QtCore.QTimer.singleShot(100, answer)
@@ -264,13 +288,18 @@ def with_menu(open_it, handler):
         seen["done"] = True
         if w.isVisible():
             w.close()
+        loop.quit()
 
+    limit = QtCore.QTimer()
+    limit.setSingleShot(True)
+    limit.timeout.connect(loop.quit)
+    limit.start(6000)
     QtCore.QTimer.singleShot(300, answer)
     open_it()
-    for _ in range(60):
-        if seen["done"]:
-            break
-        pump(10)
+    if not seen["done"]:
+        loop.exec()
+    seen["over"] = True
+    limit.stop()
     pump(40)
     return seen["result"]
 
@@ -486,7 +515,7 @@ def pad_part():
             a.trigger()
         return names
 
-    names = with_menu(lambda: click_label(Qt.RightButton), follow)
+    names = with_menu(right_click_label, follow)
     check("its right click offers 'Follow zoom', which unpins it",
           names is not None and "Follow zoom" in names
           and gizmos().GetFloat("LinearDragStep", -1) == 0.0
@@ -728,4 +757,17 @@ def finish():
     QtCore.QTimer.singleShot(300, mw().close)
 
 
-QtCore.QTimer.singleShot(3000, run)
+class Starter(QtCore.QObject):
+    """Calls run() from a posted event, so that the row stands in no timer's
+    callback while its menus are open: with_menu() answers from timers (1198)."""
+
+    def event(self, e):
+        if e.type() != QtCore.QEvent.User:
+            return QtCore.QObject.event(self, e)
+        run()
+        return True
+
+
+STARTER = Starter()
+QtCore.QTimer.singleShot(
+    3000, lambda: QtCore.QCoreApplication.postEvent(STARTER, QtCore.QEvent(QtCore.QEvent.User)))

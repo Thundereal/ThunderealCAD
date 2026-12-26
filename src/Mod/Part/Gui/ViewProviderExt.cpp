@@ -4357,7 +4357,8 @@ void settleAdopted(const App::Document &doc, int tries = 0)
         const std::string name = doc.getName();
         if(tries == 0 && !_SettlePending.insert(name).second)
             return;
-        QTimer::singleShot(50, qApp, [name, tries]() {
+        // coarse, as all that ask again and again here (register 1230)
+        QTimer::singleShot(50, Qt::CoarseTimer, qApp, [name, tries]() {
             if(auto later = App::GetApplication().getDocument(name.c_str()))
                 settleAdopted(*later, tries + 1);
             else
@@ -7625,7 +7626,7 @@ void ViewProviderPartExt::scheduleDeferredVisualSlice(int delayMs)
     if (visuals.scheduled || visuals.docs.empty())
         return;
     visuals.scheduled = true;
-    QTimer::singleShot(delayMs, QCoreApplication::instance(), []() {
+    QTimer::singleShot(delayMs, Qt::CoarseTimer, QCoreApplication::instance(), []() {
         // A modal box up -- the migration prompt, the recompute error box:
         // the load waits for its answer (entry 242, Gui::Application::
         // isLoadHeld)

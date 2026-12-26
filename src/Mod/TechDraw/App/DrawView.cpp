@@ -267,7 +267,8 @@ void DrawView::reportLateError(const std::string& why)
 
 void DrawView::applyWhenRecomputed(const App::DocumentObjectT& view, const std::string& why)
 {
-    QTimer::singleShot(20, [view, why]() {
+    // coarse, for it asks again and again (register 1230)
+    QTimer::singleShot(20, Qt::CoarseTimer, [view, why]() {
         auto self = dynamic_cast<DrawView*>(view.getObject());
         if (!self || !self->isAttachedToDocument()) {
             return;

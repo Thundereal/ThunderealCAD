@@ -73,7 +73,8 @@ bool& undoQueued()
 void undoWhenReturned()
 {
     if (BackgroundStop::recomputing() || foregroundRunning()) {
-        QTimer::singleShot(50, qApp, &undoWhenReturned);
+        // coarse, for it asks again and again (register 1230)
+        QTimer::singleShot(50, Qt::CoarseTimer, qApp, &undoWhenReturned);
         return;
     }
     undoQueued() = false;

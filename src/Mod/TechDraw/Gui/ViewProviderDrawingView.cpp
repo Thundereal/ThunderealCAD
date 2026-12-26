@@ -314,7 +314,8 @@ void ViewProviderDrawingView::paintOnceRestored(const std::string& docName,
                                                 const std::string& viewName,
                                                 int tries)
 {
-    QTimer::singleShot(tries ? 50 : 0, qApp, [docName, viewName, tries]() {
+    // coarse, for each view asks again and again while a document is read (register 1230)
+    QTimer::singleShot(tries ? 50 : 0, Qt::CoarseTimer, qApp, [docName, viewName, tries]() {
         App::Document* doc = App::GetApplication().getDocument(docName.c_str());
         auto late = doc
             ? dynamic_cast<TechDraw::DrawView*>(doc->getObject(viewName.c_str()))

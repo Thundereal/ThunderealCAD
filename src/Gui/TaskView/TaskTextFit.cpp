@@ -37,6 +37,7 @@
 # include <QPushButton>
 # include <QRadioButton>
 # include <QScrollArea>
+# include <QScrollBar>
 # include <QStyleOptionButton>
 # include <QStyleOptionComboBox>
 # include <QStyleOptionFrame>
@@ -46,6 +47,7 @@
 # include <QToolTip>
 #endif
 
+#include <limits>
 #include <set>
 
 #include <Base/Console.h>
@@ -69,6 +71,8 @@ constexpr const char* FewKey = "fitMinWidth";
 constexpr const char* NumberKey = "taskNumberWidth";
 /// ElideLabel keeps this much free on either side of its text
 constexpr int ElideLabelPadding = 4;
+/// A room in which no text is whole
+constexpr int NoRoom = -1;
 
 QString plainText(QString text)
 {
@@ -407,9 +411,9 @@ int TaskTextFit::stepOf(int room) const
 
 void TaskTextFit::measure()
 {
-    constexpr int None = -1;
-    give(None);
+    give(NoRoom);
     least = need();
+    high = panel->minimumSizeHint().height();
     // The width the page needs with each of them whole by itself. With others
     // whole as well it needs that much at least
     std::set<std::pair<int, std::size_t>> cut;
@@ -437,25 +441,36 @@ void TaskTextFit::measure()
     // the shorter ones are whole with it, and one that does not fit yet keeps
     // none waiting that does (register 1173). A wider page only adds to them.
     // What a text was last found to need is its least: only one that now needs
-    // more than another's least is put back
+    // more than another's least is put back. Asked once beside the same ones
+    // whole, it is taken and not asked again, so this ends whatever the layouts
+    // answer
     wholeNow = least;
+    std::size_t taken = 0;
+    std::vector<std::size_t> askedBeside(texts.size(), 0);
     while (!cut.empty()) {
-        const std::size_t i = cut.begin()->second;
+        const auto [known, i] = *cut.begin();
         cut.erase(cut.begin());
         texts[i].widget->setMinimumWidth(texts[i].whole);
-        const int asks = need();
-        if (asks > wholeNow && !cut.empty() && cut.begin()->first < asks) {
-            texts[i].widget->setMinimumWidth(texts[i].few);
-            cut.emplace(asks, i);
-            continue;
+        int asks = known;
+        if (askedBeside[i] != taken) {
+            asks = need();
+            if (asks > wholeNow && !cut.empty() && cut.begin()->first < asks) {
+                texts[i].widget->setMinimumWidth(texts[i].few);
+                cut.emplace(asks, i);
+                askedBeside[i] = taken;
+                continue;
+            }
         }
         wholeNow = std::max(wholeNow, asks);
         texts[i].from = wholeNow;
+        ++taken;
     }
     for (std::size_t i : unseen) {
         texts[i].widget->setMinimumWidth(texts[i].whole);
         texts[i].from = wholeNow;
     }
+    need();
+    high = std::max(high, panel->minimumSizeHint().height());
     given = stepOf(wholeNow);
 }
 
@@ -479,24 +494,67 @@ void TaskTextFit::give(int room)
     given = stepOf(room);
 }
 
+int TaskTextFit::room() const
+{
+    // Not the view inside the bars: what is given moves them. A pick button
+    // that began to blink was held wider than it was measured at, the page got
+    // a bar across, which took the height it just fitted in, so one down came
+    // too; in the room left fewer were whole, both bars went, and all of it
+    // began again, with no turn for the timer that would have measured the
+    // button (register 1178). So the largest view, less the bar down where the
+    // page's height asks for one, a height that is the same whichever texts are
+    // whole. That of a page that wraps is not: the bar always counts there, as
+    // it does in the width a dock is asked for (TaskView::aroundPanel())
+    const QSize view = area->maximumViewportSize();
+    const QScrollBar* bar = area->verticalScrollBar();
+    const bool wraps = panel->layout() && panel->layout()->hasHeightForWidth();
+    if (area->verticalScrollBarPolicy() != Qt::ScrollBarAsNeeded
+        || (!wraps && high <= view.height())
+        || bar->style()->styleHint(QStyle::SH_ScrollBar_Transient, nullptr, bar)) {
+        return view.width();
+    }
+    int takes = bar->sizeHint().width();
+    if (area->frameShape() == QFrame::StyledPanel
+        && area->style()->styleHint(QStyle::SH_ScrollView_FrameOnlyAroundContents, nullptr, area)) {
+        takes += area->style()->pixelMetric(QStyle::PM_ScrollView_ScrollBarSpacing, nullptr, area);
+    }
+    return view.width() - takes;
+}
+
 void TaskTextFit::giveForRoom()
 {
     if (!area || texts.empty()) {
         return;
     }
-    const int room = area->viewport()->width();
-    if (stepOf(room) == given) {
+    const int now = room();
+    if (stepOf(now) == given) {
         return;
     }
     Base::StateLocker guard(busy);
-    give(room);
+    give(now);
     need();
+    measured = state();
+}
+
+void TaskTextFit::reckonHeight()
+{
+    high = 0;
+    for (int each : {NoRoom, std::numeric_limits<int>::max()}) {
+        give(each);
+        need();
+        high = std::max(high, panel->minimumSizeHint().height());
+    }
+    give(room());
+    need();
+    layOutNow(panel);
     measured = state();
 }
 
 std::vector<int> TaskTextFit::state() const
 {
-    std::vector<int> res {given, panel->minimumSizeHint().width()};
+    const QSize page = panel->minimumSizeHint();
+    // the height first: check() looks at it by itself
+    std::vector<int> res {page.height(), given, page.width()};
     for (const Text& text : texts) {
         if (text.widget) {
             // a blinking button's width is held for it, whichever of its two
@@ -649,7 +707,16 @@ void TaskTextFit::check()
     if (texts.empty()) {
         return;
     }
-    if (state() == measured) {
+    // for a box that opens or closes with no text of these in it
+    watch(panel);
+    const std::vector<int> now = state();
+    if (now == measured) {
+        return;
+    }
+    if (now.size() == measured.size()
+        && std::equal(now.begin() + 1, now.end(), measured.begin() + 1)) {
+        // higher or lower and no text of it another: a box opened or closed
+        reckonHeight();
         return;
     }
     const int leastWas = least;
@@ -659,14 +726,14 @@ void TaskTextFit::check()
     measure();
     const double took = double(clock.nsecsElapsed()) / 1e6;
     wholeMost = std::max(wholeMost, wholeNow);
-    if (area->viewport()->width() < wholeNow) {
-        give(area->viewport()->width());
+    if (room() < wholeNow) {
+        give(room());
         need();
         layOutNow(panel);
     }
     measured = state();
     FC_LOG("task texts: least " << least << " whole " << wholeNow << " most " << wholeMost
-                                << " room " << area->viewport()->width() << " given " << given << ", " << texts.size()
+                                << " room " << room() << " given " << given << ", " << texts.size()
                                 << " texts measured in " << took << " ms");
     if (least != leastWas || wholeMost != wholeWas) {
         Q_EMIT changed();

@@ -127,6 +127,10 @@ private:
     void give(int room);
     /// As the room is now
     void giveForRoom();
+    /// The page's room across, the same whichever texts are whole
+    int room() const;
+    /// Finds `high`, and gives the texts anew
+    void reckonHeight();
     /// Finds each one's Text::from, and with them least and wholeNow
     void measure();
     /// The widest Text::from within \a room: two rooms with the same one have
@@ -148,6 +152,8 @@ private:
     int least = 0;
     int wholeNow = 0;
     int wholeMost = 0;
+    /// The page's least height, the greater of all texts whole and none
+    int high = 0;
     /// The step (stepOf()) the texts are given for
     int given = -1;
     bool busy = false;

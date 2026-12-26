@@ -40,139 +40,70 @@ ViewProviderFemConstraintOnBoundary::ViewProviderFemConstraintOnBoundary() = def
 
 ViewProviderFemConstraintOnBoundary::~ViewProviderFemConstraintOnBoundary() = default;
 
+namespace
+{
+PartGui::ViewProviderPart* partView(App::DocumentObject* obj)
+{
+    return dynamic_cast<PartGui::ViewProviderPart*>(
+        Gui::Application::Instance->getViewProvider(obj)
+    );
+}
+}  // namespace
+
 void ViewProviderFemConstraintOnBoundary::highlightReferences(const bool on)
 {
-    Fem::Constraint* pcConstraint = this->getObject<Fem::Constraint>();
-    const auto& subSets = pcConstraint->References.getSubListValues();
-
-    for (auto& subSet : subSets) {
-        Part::Feature* base = dynamic_cast<Part::Feature*>(subSet.first);
-        if (!base) {
-            continue;
-        }
-        PartGui::ViewProviderPart* vp = dynamic_cast<PartGui::ViewProviderPart*>(
-            Gui::Application::Instance->getViewProvider(base)
-        );
-        if (!vp) {
-            continue;
-        }
-
-        // if somehow the subnames are empty, clear any existing colors
-        if (on && !subSet.second.empty()) {
-            // identify the type of subelements
-            // TODO: Assumed here the subelements are of the same type.
-            // It is a requirement but we should keep safeguards.
-            if (subSet.second[0].find("Vertex") != std::string::npos) {
-                // make sure original colors are remembered
-                if (originalPointColors[base].empty()) {
-                    originalPointColors[base] = vp->PointColorArray.getValues();
-                }
-                std::vector<Base::Color> colors = originalPointColors[base];
-
-                // go through the subelements with constraint and recolor them
-                // TODO: Replace `ShapeAppearance` with anything more appropriate
-                PartGui::ReferenceHighlighter highlighter(
-                    base->Shape.getValue(),
-                    colors.empty() ? ShapeAppearance.getDiffuseColor() : colors[0]
-                );
-                highlighter.getVertexColors(subSet.second, colors);
-                vp->PointColorArray.setValues(colors);
-            }
-            else if (subSet.second[0].find("Edge") != std::string::npos) {
-                // make sure original colors are remembered
-                if (originalLineColors[base].empty()) {
-                    originalLineColors[base] = vp->LineColorArray.getValues();
-                }
-                std::vector<Base::Color> colors = originalLineColors[base];
-
-                // go through the subelements with constraint and recolor them
-                // TODO: Replace `ShapeAppearance` with anything more appropriate
-                PartGui::ReferenceHighlighter highlighter(
-                    base->Shape.getValue(),
-                    colors.empty() ? ShapeAppearance.getDiffuseColor() : colors[0]
-                );
-                highlighter.getEdgeColors(subSet.second, colors);
-                vp->LineColorArray.setValues(colors);
-            }
-            else if (subSet.second[0].find("Face") != std::string::npos) {
-                // make sure original colors are remembered
-                if (originalFaceColors[base].empty()) {
-                    originalFaceColors[base] = vp->ShapeAppearance.getDiffuseColors();
-                }
-                std::vector<Base::Color> colors = originalFaceColors[base];
-
-                // go through the subelements with constraint and recolor them
-                // TODO: Replace shape DiffuseColor with anything more appropriate
-                PartGui::ReferenceHighlighter highlighter(
-                    base->Shape.getValue(),
-                    colors.empty() ? ShapeAppearance.getDiffuseColor() : colors[0]
-                );
-                highlighter.getFaceColors(subSet.second, colors);
-                vp->ShapeAppearance.setDiffuseColors(colors);
-            }
-        }
-        else {
-            if (!originalPointColors[base].empty()) {
-                vp->PointColorArray.setValues(originalPointColors[base]);
-                originalPointColors[base].clear();
-            }
-            else if (!originalLineColors[base].empty()) {
-                vp->LineColorArray.setValues(originalLineColors[base]);
-                originalLineColors[base].clear();
-            }
-            else if (!originalFaceColors[base].empty()) {
-                vp->ShapeAppearance.setDiffuseColors(originalFaceColors[base]);
-                originalFaceColors[base].clear();
-            }
+    // Drawn in the view, and not written to the part's colours: written there,
+    // the tint was a step of Undo's, came back with an Undo of what was picked
+    // while the panel was up, and was saved with the document (register 1192)
+    for (const auto& part : tinted) {
+        if (auto vp = partView(part.getObject())) {
+            vp->unsetHighlightedPoints();
+            vp->unsetHighlightedEdges();
+            vp->unsetHighlightedFaces();
         }
     }
+    tinted.clear();
 
-    if (subSets.empty()) {
-        // there is nothing selected but previous selection may have highlighting
-        // reset that highlighting here
-        for (auto& ogPair : originalPointColors) {
-            if (ogPair.second.empty()) {
-                continue;
-            }
-            PartGui::ViewProviderPart* vp = dynamic_cast<PartGui::ViewProviderPart*>(
-                Gui::Application::Instance->getViewProvider(ogPair.first)
-            );
-            if (!vp) {
-                continue;
-            }
+    auto pcConstraint = this->getObject<Fem::Constraint>();
+    if (!on || !pcConstraint) {
+        return;
+    }
 
-            vp->PointColorArray.setValues(ogPair.second);
-            ogPair.second.clear();
+    for (const auto& [obj, subs] : pcConstraint->References.getSubListValues()) {
+        auto base = dynamic_cast<Part::Feature*>(obj);
+        auto vp = partView(obj);
+        if (!base || !vp || subs.empty()) {
+            continue;
         }
 
-        for (auto& ogPair : originalLineColors) {
-            if (ogPair.second.empty()) {
-                continue;
-            }
-            PartGui::ViewProviderPart* vp = dynamic_cast<PartGui::ViewProviderPart*>(
-                Gui::Application::Instance->getViewProvider(ogPair.first)
+        // The elements are of one kind, as the panels see to it
+        auto isKind = [&first = subs[0]](const char* kind) {
+            return first.find(kind) != std::string::npos;
+        };
+        auto highlighter = [&base = *base, vp](const std::vector<Base::Color>& colors) {
+            return PartGui::ReferenceHighlighter(
+                base.Shape.getValue(),
+                colors.empty() ? vp->ShapeAppearance.getDiffuseColor() : colors[0]
             );
-            if (!vp) {
-                continue;
-            }
-
-            vp->LineColorArray.setValues(ogPair.second);
-            ogPair.second.clear();
+        };
+        if (isKind("Vertex")) {
+            std::vector<Base::Color> colors = vp->PointColorArray.getValues();
+            highlighter(colors).getVertexColors(subs, colors);
+            vp->setHighlightedPoints(colors);
         }
-
-        for (auto& ogPair : originalFaceColors) {
-            if (ogPair.second.empty()) {
-                continue;
-            }
-            PartGui::ViewProviderPart* vp = dynamic_cast<PartGui::ViewProviderPart*>(
-                Gui::Application::Instance->getViewProvider(ogPair.first)
-            );
-            if (!vp) {
-                continue;
-            }
-
-            vp->ShapeAppearance.setDiffuseColors(ogPair.second);
-            ogPair.second.clear();
+        else if (isKind("Edge")) {
+            std::vector<Base::Color> colors = vp->LineColorArray.getValues();
+            highlighter(colors).getEdgeColors(subs, colors);
+            vp->setHighlightedEdges(colors);
         }
+        else if (isKind("Face")) {
+            std::vector<Base::Color> colors = vp->ShapeAppearance.getDiffuseColors();
+            highlighter(colors).getFaceColors(subs, colors);
+            vp->setHighlightedFaces(colors);
+        }
+        else {
+            continue;
+        }
+        tinted.insert(App::DocumentObjectT(obj));
     }
 }

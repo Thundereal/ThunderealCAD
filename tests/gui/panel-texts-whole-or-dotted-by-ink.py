@@ -9,7 +9,10 @@ A claim that reckons by the same rule does not see that, so here only the pictur
 A check box, a radio button and a push button stand in a task panel, and each has a twin
 beside it, which the program leaves alone. Both are drawn at each width from the first that
 has room for three letters and the dots, by the twin's picture, to Qt's own hint. The ink of
-a text is what differs from the same button without it.
+a text is what differs from the same button without it. A push button's text is centred: at
+a display scale of 125 % or 150 % it begins at another fraction of a pixel at each width, and
+the same letters have other pixels. So a text is known by its pictures at PHASES widths, one
+after the other, which have all the fractions of these scales.
 
 Claims, in Classic, Light and Dark, for each of the three:
   - at each width the text is whole, or a shorter one that ends in "..." is;
@@ -31,6 +34,7 @@ KINDS = (QtWidgets.QCheckBox, QtWidgets.QRadioButton, QtWidgets.QPushButton)
 # panel may shorten the text
 FEW = "fitMinWidth"
 FEW_WIDTH = 30
+PHASES = 8
 DOTS = "\u2026"
 
 
@@ -74,6 +78,11 @@ def ink(w, text, width):
     return tuple(columns[seen[0]:seen[-1] + 1]) if seen else ()
 
 
+def pictures(w, text, wide):
+    """The ink of the text with room, at each fraction of a pixel that it can begin at"""
+    return {ink(w, text, wide + more) for more in range(PHASES)}
+
+
 def button(kind, text, parent):
     w = kind(text, parent)
     if kind is QtWidgets.QPushButton:
@@ -113,18 +122,19 @@ def look(theme, panel, kind, text):
     if not check("%s: precondition, with room it is drawn, in the panel as by the twin" % tag,
                  whole and ink(w, text, wide) == whole, (len(whole), hint)):
         return
-    short = {ink(twin, text[:n] + DOTS, wide): n for n in range(len(text))}
-    few = ink(twin, text[:3] + DOTS, wide)
-    least = next(x for x in range(FEW_WIDTH, hint) if ink(twin, text[:3] + DOTS, x) == few)
+    wholes = pictures(twin, text, wide)
+    short = set().union(*(pictures(twin, text[:n] + DOTS, wide) for n in range(len(text))))
+    few = pictures(twin, text[:3] + DOTS, wide)
+    least = next(x for x in range(FEW_WIDTH, hint) if ink(twin, text[:3] + DOTS, x) in few)
     cut, dotted, first = [], [], None
     for width in range(least, hint + 3):
         there = ink(w, text, width)
-        fits = ink(twin, text, width) == whole
+        fits = ink(twin, text, width) in wholes
         if fits and first is None:
             first = width
-        if there != whole and there not in short:
+        if there not in wholes and there not in short:
             cut.append((width, len(there)))
-        if fits and there != whole:
+        if fits and there not in wholes:
             dotted.append(width)
     w.setText(text)
     twin.setText(text)

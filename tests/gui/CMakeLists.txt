@@ -3302,6 +3302,10 @@ fc_add_gui_test(GuiDrainClaimStaleness_tests_run drain-claim-staleness.py
 # nor kills another helper: one death, no mesh made here (register 425)
 fc_add_gui_test(GuiKilledShapeLevelTwins_tests_run killed-shape-level-twins.py
                 --timeout 400)
+# A finer mesh that could not be made leaves the picture as it is: the bare
+# copy landed as the exact mesh (register 1201)
+fc_add_gui_test(GuiLevelMeshNotMade_tests_run level-mesh-not-made.py
+                --timeout 400)
 # The same ends with an instanced compound's leaves claimed (register 298
 # step 3): Nest is [[A, B], [A moved]] (GT_NEST=nested)
 fc_add_gui_test(GuiDrainClaimStalenessNested_tests_run drain-claim-staleness.py

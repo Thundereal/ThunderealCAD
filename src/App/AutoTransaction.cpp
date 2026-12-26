@@ -608,6 +608,33 @@ void Application::closeActiveTransaction(bool abort, int id) {
     }
 
     TransactionSignaller signaller(abort,false);
+    if (abort && CancelledStepsKept::isActive()) {
+        // A document that can not close its step now has none of them close
+        // it: the step is one, over all it changed
+        std::vector<Document*> cancelled;
+        bool can = true;
+        for (auto &v : DocMap) {
+            if (v.second->getTransactionID(true) != id)
+                continue;
+            cancelled.push_back(v.second);
+            can = can && !v.second->isPerformingTransaction()
+                && !v.second->testStatus(Document::Recomputing);
+        }
+        if (can && !cancelled.empty()) {
+            // Not folded into the step before it, by whose number it would go
+            markStepDiscrete(id);
+            for (auto doc : cancelled)
+                doc->_commitTransaction();
+            for (auto doc : cancelled) {
+                // Nothing in it, no step
+                if (doc->mUndoMap.count(id) && !doc->undo(id))
+                    FC_ERR("The step cancelled in " << doc->getName() << " was not undone");
+            }
+            for (auto doc : cancelled)
+                doc->signalAbortTransaction(*doc);
+            return;
+        }
+    }
     if (abort) {
         std::vector<Document*> aborted;
         {
@@ -633,6 +660,25 @@ void Application::closeActiveTransaction(bool abort, int id) {
             v.second->_commitTransaction();
         }
     }
+}
+
+////////////////////////////////////////////////////////////////////////
+
+static int _CancelledStepsKept;
+
+CancelledStepsKept::CancelledStepsKept()
+{
+    ++_CancelledStepsKept;
+}
+
+CancelledStepsKept::~CancelledStepsKept()
+{
+    --_CancelledStepsKept;
+}
+
+bool CancelledStepsKept::isActive()
+{
+    return _CancelledStepsKept > 0;
 }
 
 ////////////////////////////////////////////////////////////////////////

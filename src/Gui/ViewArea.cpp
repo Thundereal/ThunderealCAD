@@ -3241,7 +3241,11 @@ void ViewArea::setActiveCell(ViewAreaCell *cell, bool activateWindow)
         // new view" the first view could not be clicked back into.
         // Not for a cell made active BY the focus: it has the keyboard
         // already, and this runs inside that change of focus.
-        QWidget *focus = focusIsMoving ? nullptr : QApplication::focusWidget();
+        // The window is asked, and not the program, which has none while
+        // another window is the active one: this window keeps in mind who had
+        // the keyboard, gives it back as it becomes active again, and the
+        // other cell was the active one by that (register 1210).
+        QWidget *focus = focusIsMoving ? nullptr : window()->focusWidget();
         if (cell && cell->childView() && focus && isAncestorOf(focus)
                 && !cell->isAncestorOf(focus))
             cell->childView()->setFocus();

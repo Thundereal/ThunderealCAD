@@ -1509,6 +1509,12 @@ Built:
   runs inside Qt's own change of focus -- and not when the keyboard is
   outside the container: in the tree, a task panel, the Python console,
   where it stays.
+  Asked is the container's window (`window()->focusWidget()`), not the
+  program: while another window is the active one the program has no focus
+  widget here, but the main window keeps in mind who had the keyboard and
+  gives it back as it becomes active again. A page opened by a script
+  meanwhile lost to the 3D view so, now and then (register 1210, 2026-12-26,
+  `tests/gui/opened-view-stays-active.py`).
 - `MainWindow::setActiveWindow` returns once the container has made the
   view the active one itself, which the moved keyboard does.
 

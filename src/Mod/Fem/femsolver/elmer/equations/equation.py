@@ -112,6 +112,15 @@ class _TaskPanel:
         self._recomputeAndRestore()
         return True
 
+    def closed(self):
+        # by the task view as the panel is removed, however that came
+        try:
+            self._selectionWidget.finish_selection()
+            self._restoreVisibility()
+        except (ReferenceError, RuntimeError):
+            # its document or its widgets are gone already
+            pass
+
     def activate(self):
         self._selectionWidget.attachSelection()
 
@@ -119,7 +128,7 @@ class _TaskPanel:
         self._selectionWidget.detachSelection()
 
     def _restoreVisibility(self):
-        if self._mesh is not None and self._part is not None:
+        if self._meshVisible is not None:
             if self._meshVisible:
                 self._mesh.ViewObject.show()
             else:
@@ -128,6 +137,7 @@ class _TaskPanel:
                 self._part.ViewObject.show()
             else:
                 self._part.ViewObject.hide()
+            self._meshVisible = None
 
     def _recomputeAndRestore(self):
         doc = Gui.getDocument(self._obj.Document)

@@ -83,7 +83,6 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
         self._show_part()
 
     def reject(self):
-        self._restore_visibility()
         self.selection_widget.finish_selection()
         return super().reject()
 
@@ -94,7 +93,6 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
         self.obj.Mode = self.mode
 
         self.selection_widget.finish_selection()
-        self._restore_visibility()
         return super().accept()
 
     def init_parameter_widget(self):

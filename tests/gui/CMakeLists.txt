@@ -2737,6 +2737,23 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         "LD_PRELOAD=$<TARGET_FILE:FCClockStepShim>")
 endif()
 
+# A view closed by its tab, and a document with its last one, let go of the
+# Python objects a script asked them for under Python's lock (register 1177).
+# Without it that crashes now and then and lives most often, so a preloaded
+# library tells of every Python object freed without the lock.
+fc_add_gui_test(GuiClosedByItsTab_tests_run closed-by-its-tab.py --timeout 240)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_library(FCUnlockedFreesShim MODULE unlocked-frees-shim.c)
+    target_include_directories(FCUnlockedFreesShim PRIVATE ${Python3_INCLUDE_DIRS})
+    target_link_libraries(FCUnlockedFreesShim PRIVATE ${CMAKE_DL_LIBS})
+    set_target_properties(FCUnlockedFreesShim PROPERTIES
+        PREFIX "" C_VISIBILITY_PRESET default
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests/gui")
+    set_property(TEST GuiClosedByItsTab_tests_run APPEND PROPERTY ENVIRONMENT
+        "FC_UNLOCKED_FREES_SHIM=$<TARGET_FILE:FCUnlockedFreesShim>"
+        "LD_PRELOAD=$<TARGET_FILE:FCUnlockedFreesShim>")
+endif()
+
 # The Sketcher's General preference page: the options that decide which
 # commands its tool bars carry are shown as the workbench reads them, reach
 # the bars when the page is saved, each button in its place, and "Reset

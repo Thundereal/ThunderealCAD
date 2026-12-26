@@ -2715,6 +2715,41 @@ Application exists. `tests/src/App/Property.cpp` did not, and segfaulted.
 Call `tests::initApplication()` from a fixture's `SetUpTestSuite`, the way
 the other App suites do.
 
+### Python objects freed without Python's lock (2026-12-26)
+
+A C++ object that keeps a Python one -- the object a script asked it for, a
+selection gate -- lets go of it as it goes, and it may go from the event queue,
+with no Python call around it. Without the lock that crashes now and then and
+lives most often, so a test that waits for the crash passes by luck
+(registers 1176, 1177).
+
+`tests/gui/unlocked-frees-shim.c` tells of every such free with its type and
+callers. It is built with the GUI tests on Linux, as
+`<build>/tests/gui/FCUnlockedFreesShim.so`, and `closed-by-its-tab.py`
+(`GuiClosedByItsTab_tests_run`) uses it. To look at any other row with it, put a
+folder in place of the build whose `bin/FreeCAD` starts the real one with the
+library in front, and name it to the driver:
+
+```bash
+B=$PWD/build/conda-relwithdebinfo-801; mkdir -p /somewhere/fc/bin
+for f in $B/*; do [ $(basename $f) = bin ] || ln -sfn $f /somewhere/fc/; done
+for f in $B/bin/*; do [ $(basename $f) = FreeCAD ] || ln -sfn $f /somewhere/fc/bin/; done
+printf '#!/bin/bash\nLD_PRELOAD=%s/tests/gui/FCUnlockedFreesShim.so exec %s/bin/FreeCAD "$@"\n' $B $B > /somewhere/fc/bin/FreeCAD
+chmod +x /somewhere/fc/bin/FreeCAD
+GT_FC_BUILD=/somewhere/fc ctest -R '^GuiEditGroupUndo_tests_run$'    # in the build folder
+grep -a -A15 'FREED WITHOUT LOCK' Testing/gui/GuiEditGroupUndo_tests_run/run.log
+```
+
+A row stays green: read its `run.log`. What it does not see: a reference let go
+of without the lock that is not the last one, and what `libpython` frees within
+itself.
+
+The same way of putting something in front finds reads of freed memory cheaply
+where a whole AddressSanitizer build is too much: `MALLOC_PERTURB_=165` in the
+environment overwrites what is freed (glibc), and a copy of one library with a few
+of its files compiled with `-fsanitize=address`, preloaded behind `libasan.so`,
+reports with both stacks (used for registers 1170 and 1171).
+
 ## 6. What the four blocked targets actually were
 
 Recorded because every diagnosis previously written down was wrong, and the

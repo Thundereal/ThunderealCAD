@@ -18,6 +18,7 @@
 #include "App/Application.h"
 #include "App/Document.h"
 #include "App/DocumentObject.h"
+#include "App/FileHistory.h"
 #include "App/PropertyLinks.h"
 #include "Base/Exception.h"
 #include <src/App/InitApplication.h>
@@ -62,7 +63,8 @@ protected:
         }
     }
 
-    /// Makes `link` lead to the folder `real`; false where that cannot be done
+    /// Makes `link` lead to the folder `real`; false where that cannot be done.
+    /// One that was made and is not told for that folder is a failure
     static bool linkFolder(const std::string& real, const std::string& link)
     {
         const auto native = [](const std::string& path) {
@@ -71,6 +73,7 @@ protected:
         };
         std::error_code error;
         std::filesystem::remove(native(link), error);
+        error.clear();
 #ifdef _WIN32
         // A junction needs no right of its own, a symbolic link does
         const std::wstring command = L"cmd.exe /c mklink /J \"" + native(link).wstring() + L"\" \""
@@ -81,8 +84,12 @@ protected:
 #else
         std::filesystem::create_directory_symlink(native(real), native(link), error);
 #endif
-        return QDir(QString::fromUtf8(link.c_str())).canonicalPath()
-            == QString::fromUtf8(real.c_str());
+        if (error || !std::filesystem::exists(native(link), error)) {
+            return false;
+        }
+        EXPECT_TRUE(App::FileHistory::samePath(real, link))
+            << link << " leads to " << real << " and is told for another folder";
+        return true;
     }
 
     static App::PropertyXLink* linkOf(App::Document* doc)

@@ -24,6 +24,7 @@
 import FreeCAD, os, sys, unittest, tempfile
 import contextlib
 import shutil
+import subprocess
 
 
 # What the tests below used to save straight into the system's temporary
@@ -17425,6 +17426,286 @@ class SaveAsOtherSpellingCases(unittest.TestCase):
         os.rename(away, os.path.join(real, "sub"))
         doc = FreeCAD.openDocument(other)
         self.reads(doc)
+
+
+class OneFileOneDocumentCases(unittest.TestCase):
+    # One file is one document, whatever way leads to it (registers 1100 and
+    # 1094): a link to it or to its folder, and on Windows a junction, a drive
+    # made by subst, or a short name. Opened a second time by another way it
+    # was a second document: one change in each, both saved, and the first was
+    # gone without a word. And a folder document reached through a junction or
+    # a subst drive was in two places for its own saves.
+
+    def setUp(self):
+        self.dir = os.path.realpath(tempfile.mkdtemp(prefix="fc-one-file-"))
+        self.real = os.path.join(self.dir, "the folder itself")
+        os.makedirs(self.real)
+        self.drives = []
+
+    def tearDown(self):
+        self.closeAll()
+        for drive in self.drives:
+            subprocess.call(["subst", drive, "/D"])
+        # a junction by itself: what it leads to is not to go with it
+        for name in os.listdir(self.dir):
+            way = os.path.join(self.dir, name)
+            if name.startswith("by a ") and os.path.isdir(way):
+                if os.path.islink(way):
+                    os.unlink(way)
+                else:
+                    os.rmdir(way)
+        shutil.rmtree(self.dir, True)
+
+    def closeAll(self):
+        for name, doc in list(FreeCAD.listDocuments().items()):
+            # made here, or opened from a file of these names
+            if name.startswith(("OneFile", "Doc", "Second", "by_a_hard", "looked_at")):
+                FreeCAD.closeDocument(name)
+
+    def byALink(self):
+        way = os.path.join(self.dir, "by a link")
+        try:
+            os.symlink(self.real, way, target_is_directory=True)
+        except OSError as e:
+            return None, "no right to make a symbolic link here: %s" % e
+        return way, ""
+
+    def byAJunction(self):
+        if os.name != "nt":
+            return None, "Windows only"
+        way = os.path.join(self.dir, "by a junction")
+        subprocess.check_call(["cmd", "/c", "mklink", "/J", way, self.real],
+                              stdout=subprocess.DEVNULL)
+        return way, ""
+
+    def byADrive(self):
+        if os.name != "nt":
+            return None, "Windows only"
+        for letter in "QRSTUVWXYZ":
+            drive = letter + ":"
+            if not os.path.exists(drive + "\\"):
+                subprocess.check_call(["subst", drive, self.real])
+                self.drives.append(drive)
+                return drive + "\\", ""
+        return None, "no drive letter is free"
+
+    def byAShortName(self):
+        if os.name != "nt":
+            return None, "Windows only"
+        import ctypes
+
+        short = ctypes.create_unicode_buffer(1024)
+        ctypes.windll.kernel32.GetShortPathNameW(self.real, short, 1024)
+        if not short.value or short.value.lower() == self.real.lower():
+            return None, "this volume gives no short name"
+        return short.value, ""
+
+    WAYS = ("byALink", "byAJunction", "byADrive", "byAShortName")
+
+    def each(self, claim):
+        """`claim` for each way there is here, a file and a folder document"""
+        ran = []
+        for way in self.WAYS:
+            for form in ("file", "folder"):
+                other, why = getattr(self, way)()
+                if other is None:
+                    FreeCAD.Console.PrintMessage("INFO %s, not run: %s\n" % (way, why))
+                    break
+                # Made, it has to lead there: or a claim would say nothing
+                self.assertTrue(os.path.samefile(other, self.real), way)
+                ran.append(way)
+                with self.subTest(way=way, form=form):
+                    claim(form == "folder", other)
+                self.tearDown()
+                self.setUp()
+        if not ran:
+            self.skipTest("no second way to a folder can be made here")
+
+    def saved(self, folder, at=None, name="Doc"):
+        path = os.path.join(at or self.real, name + ("" if folder else ".FCStd"))
+        if folder:
+            os.makedirs(path)
+        doc = FreeCAD.newDocument("OneFile" + name)
+        doc.UndoMode = 1
+        doc.addObject("App::FeatureTest", "A").Integer = 1
+        doc.addObject("App::FeatureTest", "B").Integer = 1
+        doc.recompute()
+        doc.saveAs(path)
+        return doc, os.path.basename(path)
+
+    def change(self, doc, name, value):
+        doc.openTransaction("change " + name)
+        doc.getObject(name).Integer = value
+        doc.commitTransaction()
+
+    def inTheFile(self, path):
+        """The two values the file at `path` has, by a copy of it"""
+        copy = os.path.join(self.dir, "looked at" + os.path.splitext(path)[1])
+        if os.path.isdir(path):
+            shutil.copytree(path, copy)
+        else:
+            shutil.copyfile(path, copy)
+        doc = FreeCAD.openDocument(copy)
+        try:
+            return doc.A.Integer, doc.B.Integer
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+            if os.path.isdir(copy):
+                shutil.rmtree(copy)
+            else:
+                os.remove(copy)
+
+    def testAnOpenByAnotherWayGivesBackTheOpenDocument(self):
+        self.each(self.givenBack)
+
+    def givenBack(self, folder, other):
+        doc, name = self.saved(folder)
+        self.change(doc, "A", 5)
+        again = FreeCAD.openDocument(os.path.join(other, name))
+        self.assertEqual(again.Name, doc.Name)
+        # as it is, the change in it not saved and not lost
+        self.assertEqual(again.A.Integer, 5)
+        self.assertEqual(sum(n.startswith("OneFile") or n.startswith("Doc")
+                             for n in FreeCAD.listDocuments()), 1)
+
+    def testAChangeByEachWayBothAreInTheFile(self):
+        self.each(self.bothThere)
+
+    def bothThere(self, folder, other):
+        doc, name = self.saved(folder)
+        again = FreeCAD.openDocument(os.path.join(other, name))
+        self.change(doc, "A", 5)
+        self.change(again, "B", 7)
+        doc.save()
+        again.save()
+        self.assertEqual(self.inTheFile(os.path.join(self.real, name)), (5, 7))
+        for d in {doc.Name, again.Name}:
+            FreeCAD.closeDocument(d)
+
+    def testWhatAnotherDocumentSavedThereIsNotSavedOver(self):
+        # Two documents of one file: only a script can make them now
+        for folder in (False, True):
+            with self.subTest(form="folder" if folder else "file"):
+                doc, name = self.saved(folder)
+                second, _ = self.saved(folder, self.dir, "Second")
+                path = os.path.join(self.real, name)
+                second.FileName = path
+                self.change(doc, "A", 5)
+                doc.save()
+                self.change(second, "B", 7)
+                with self.assertRaises(Exception) as refused:
+                    second.save()
+                self.assertIn("Not saved", str(refused.exception))
+                self.assertEqual(self.inTheFile(path), (5, 1))
+                # the one whose file it is saves on
+                self.change(doc, "A", 6)
+                doc.save()
+                self.assertEqual(self.inTheFile(path), (6, 1))
+            self.tearDown()
+            self.setUp()
+
+    def testACopyElsewhereIsAnotherDocument(self):
+        doc, name = self.saved(False)
+        elsewhere = os.path.join(self.dir, "elsewhere")
+        os.makedirs(elsewhere)
+        copy = os.path.join(elsewhere, name)
+        shutil.copyfile(os.path.join(self.real, name), copy)
+        self.twoFiles(doc, os.path.join(self.real, name), copy)
+
+    def testAHardLinkIsAnotherDocument(self):
+        # A save puts a new file in the place of the old: the two names part
+        # with the first one, and each has its own change
+        doc, name = self.saved(False)
+        other = os.path.join(self.real, "by a hard link.FCStd")
+        try:
+            os.link(os.path.join(self.real, name), other)
+        except OSError as e:
+            self.skipTest("no hard link can be made here: %s" % e)
+        self.twoFiles(doc, os.path.join(self.real, name), other)
+
+    def twoFiles(self, doc, path, other):
+        again = FreeCAD.openDocument(other)
+        try:
+            self.assertNotEqual(again.Name, doc.Name)
+            self.change(doc, "A", 5)
+            self.change(again, "B", 7)
+            doc.save()
+            again.save()
+            self.assertEqual(self.inTheFile(path), (5, 1))
+            self.assertEqual(self.inTheFile(other), (1, 7))
+        finally:
+            FreeCAD.closeDocument(again.Name)
+
+    written = SaveAsKeepsLinksCases.written
+
+    def testALinkToAFileBesideIsSaidFromTheFolder(self):
+        # Register 1095, by the ways only Windows has too: the document by the
+        # one way, the file it links to by the other
+        self.each(self.saidFromTheFolder)
+
+    def saidFromTheFolder(self, folder, other):
+        part, _ = self.saved(False, self.real, "Part")
+        doc = FreeCAD.newDocument("OneFileAsm")
+        path = os.path.join(other, "Asm" + ("" if folder else ".FCStd"))
+        if folder:
+            os.makedirs(path)
+        doc.saveAs(path)
+        doc.addObject("App::Link", "L").LinkedObject = part.A
+        doc.save()
+        self.assertEqual(self.written(path), {"Part.FCStd"})
+
+    def testAFolderDocumentByAnotherWayWritesWhatChanged(self):
+        for way in self.WAYS:
+            other, why = getattr(self, way)()
+            if other is None:
+                continue
+            with self.subTest(way=way):
+                doc, name = self.saved(True, other)
+                self.change(doc, "A", 5)
+                doc.save()
+                last = doc.getLastFolderSave()
+                self.assertEqual((last["written"], last["kept"]), (1, 1), last)
+            self.tearDown()
+            self.setUp()
+
+    def testAnIncludedFileComesBackByUndoAfterASaveByAnotherWay(self):
+        # Register 1094: the save took the old file away and kept no copy of
+        # it, since its folder was not told for the document's own
+        for way in self.WAYS:
+            other, why = getattr(self, way)()
+            if other is None:
+                continue
+            with self.subTest(way=way):
+                doc, name = self.saved(True, other)
+                files = []
+                for text in ("the first", "the second"):
+                    path = os.path.join(self.dir, text + ".txt")
+                    with open(path, "w") as f:
+                        f.write(text)
+                    files.append(path)
+                doc.openTransaction("the file")
+                doc.A.addProperty("App::PropertyFileIncluded", "File")
+                doc.A.File = files[0]
+                doc.commitTransaction()
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                doc = FreeCAD.openDocument(os.path.join(other, name))
+                doc.UndoMode = 1
+                doc.openTransaction("another file")
+                doc.A.File = files[1]
+                doc.commitTransaction()
+                doc.save()
+                doc.undo()
+                with open(doc.A.File) as f:
+                    self.assertEqual(f.read(), "the first")
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                doc = FreeCAD.openDocument(os.path.join(self.real, name))
+                with open(doc.A.File) as f:
+                    self.assertEqual(f.read(), "the first")
+                FreeCAD.closeDocument(doc.Name)
+            self.tearDown()
+            self.setUp()
 
 
 class RecoveredLinksCases(unittest.TestCase):

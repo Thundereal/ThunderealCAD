@@ -2875,3 +2875,66 @@ class TestSpreadsheetXlsxImport(unittest.TestCase):
         main = self.sheet("Main")
         self.assertEqual((main.A1, main.B1, main.B2, main.B3), ("Length", 25, 12.5, 312.5))
         self.assertEqual(main.getContents("B3"), "=B1 * B2")
+
+
+class TestSpreadsheetValuesKeptByAScript(unittest.TestCase):
+    """What a script keeps of a sheet -- its cells, column widths, row heights --
+    after the sheet is gone (register 1177). The kept object was not told: the
+    next look at a cell read freed memory.
+    """
+
+    KEPT = ("cells", "columnWidths", "rowHeights")
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("SheetKept")
+        self.addCleanup(self.close)
+
+    def close(self):
+        if "SheetKept" in FreeCAD.listDocuments():
+            FreeCAD.closeDocument("SheetKept")
+
+    def sheet(self, undo):
+        self.doc.UndoMode = 1 if undo else 0
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        sheet.set("A1", "42")
+        self.doc.recompute()
+        kept = {name: getattr(sheet, name) for name in self.KEPT}
+        self.assertEqual(kept["cells"]["A1"], 42)
+        return kept
+
+    def checkGone(self, kept):
+        # over what was given back, for whoever still reads it
+        junk = [b"\xee" * n for n in range(64, 8192, 16) for _ in range(4)]
+        with self.assertRaises(ReferenceError):
+            kept["cells"]["A1"]
+        for name in self.KEPT:
+            with self.subTest(name=name), self.assertRaises(ReferenceError):
+                repr(kept[name])
+        del junk
+
+    def testSheetDeleted(self):
+        kept = self.sheet(False)
+        self.doc.removeObject("Sheet")
+        # which gives the sheet back
+        self.doc.recompute()
+        self.checkGone(kept)
+
+    def testDocumentClosed(self):
+        kept = self.sheet(True)
+        FreeCAD.closeDocument("SheetKept")
+        self.checkGone(kept)
+
+    def testDeletedInAStep(self):
+        """The undo step keeps the sheet, and what was kept of it goes on; it
+        goes when the step does"""
+        kept = self.sheet(True)
+        self.doc.openTransaction("Delete")
+        self.doc.removeObject("Sheet")
+        self.doc.commitTransaction()
+        self.assertEqual(kept["cells"]["A1"], 42)
+        self.doc.undo()
+        self.assertEqual(kept["cells"]["A1"], 42)
+        self.assertIs(self.doc.Sheet.cells, kept["cells"])
+        self.doc.redo()
+        self.doc.clearUndos()
+        self.checkGone(kept)

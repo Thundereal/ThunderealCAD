@@ -1559,22 +1559,28 @@ void PropertyLinkList::setValues(std::vector<DocumentObject*> &&lValue) {
         if(obj == parent)
             FC_THROWM(Base::ValueError, "self linking in " << getFullName());
     }
-    if (holdsMembers(parent, *this)) {
-        // Those it has are not asked for: a group that has one that makes a
-        // cycle, by a file from before it was refused, has to let go of others
-        std::vector<DocumentObject*> added;
-        std::set<DocumentObject*> has(this->getValues().begin(), this->getValues().end());
-        std::copy_if(lValue.begin(), lValue.end(), std::back_inserter(added),
-                     [&has](DocumentObject *obj) { return !has.count(obj); });
-        if (!added.empty())
-            LinkBaseExtension::refuseCycle(parent, added, true);
-    }
     // Filling a group (or any other link list) appends one object at a time,
     // which arrives here as a new list holding the old one as its prefix. Both
     // the name map and the back links can be carried over in that case; redoing
     // them for the whole list would cost O(size) on every single append.
     const bool append = lValue.size() >= this->getValues().size()
         && std::equal(this->getValues().begin(), this->getValues().end(), lValue.begin());
+
+    if (holdsMembers(parent, *this)) {
+        // Those it has are not asked for: a group that has one that makes a
+        // cycle, by a file from before it was refused, has to let go of others
+        const auto &has = this->getValues();
+        std::vector<DocumentObject*> added;
+        if (append)
+            added.assign(lValue.begin() + has.size(), lValue.end());
+        else {
+            std::set<DocumentObject*> hasSet(has.begin(), has.end());
+            std::copy_if(lValue.begin(), lValue.end(), std::back_inserter(added),
+                         [&hasSet](DocumentObject *obj) { return !hasSet.count(obj); });
+        }
+        if (!added.empty())
+            LinkBaseExtension::refuseCycle(parent, added, true);
+    }
 
     // Consumers that keep per-element state can skip the prefix too
     declareUnchangedPrefix(append ? (int)this->getValues().size() : -1);

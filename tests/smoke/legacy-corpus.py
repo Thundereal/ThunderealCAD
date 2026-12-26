@@ -96,7 +96,7 @@ def flush_log():
 
 # --- check 2: dialogs -------------------------------------------------------
 
-MIGRATION = "Recompution required"
+MIGRATION = "Recompute required"
 
 
 def sweep_dialogs():

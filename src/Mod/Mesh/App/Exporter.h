@@ -26,7 +26,10 @@
 #include <map>
 #include <memory>
 #include <ostream>
+#include <string>
 #include <vector>
+
+#include <CXX/Objects.hxx>
 
 #include "MeshFeature.h"
 #include "Core/MeshIO.h"
@@ -51,11 +54,17 @@ public:
     Exporter();
     virtual ~Exporter() = default;
 
+    /// Take what an object, its subobjects and links etc. show, before any of it is
+    /// meshed: a helper process may do that, with Python's lock let go, and the document
+    /// may be changed or closed meanwhile. The object is not touched after.
+    void prepare(App::DocumentObject* obj);
+
     /// Add object and all subobjects and links etc. Returns the number of stuff added.
     /*!
      * @param obj The object to export. If this is a group like object, its
      *            sub-objects will be added.
      * @param tol The tolerance/accuracy with which to generate the triangle mesh
+     * @throw  What one of them cannot be meshed for, with its label
      * @return The number of objects/subobjects that was exported from the document;
      *         one with no facet is not.
                See the parameter `accuracy` of ComplexGeoData::getFaces
@@ -79,6 +88,19 @@ protected:
 
     std::map<const App::DocumentObject*, std::vector<std::string>> subObjectNameCache;
     std::map<const App::DocumentObject*, MeshObject> meshCache;
+
+private:
+    /// One mesh to be added: what object's it is, where, and its label
+    struct Piece
+    {
+        const App::DocumentObject* source;
+        Base::Matrix4D matrix;
+        std::string label;
+    };
+    /// By the object given; the objects are no more than keys
+    std::map<const App::DocumentObject*, std::vector<Piece>> prepared;
+    /// The geometry of those that are no mesh, until it is meshed
+    std::map<const App::DocumentObject*, Py::Object> geometry;
 };
 
 /// Creates a single mesh, in a file, from one or more objects

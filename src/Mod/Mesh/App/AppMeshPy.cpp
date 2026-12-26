@@ -296,11 +296,18 @@ private:
             // An empty file in the place of a good one is never what was wanted
             int count = 0;
             std::string nothing;
+            // All of what is read of the document first: it may be changed, or
+            // closed, while one of them is meshed (Exporter::prepare())
+            std::vector<std::string> labels;
             for (auto it : objectList) {
-                const int added = exporter->addObject(it, fTolerance);
+                exporter->prepare(it);
+                labels.emplace_back(it->Label.getValue());
+            }
+            for (std::size_t i = 0; i < objectList.size(); ++i) {
+                const int added = exporter->addObject(objectList[i], fTolerance);
                 count += added;
                 if (added == 0) {
-                    nothing += (nothing.empty() ? "" : ", ") + std::string(it->Label.getValue());
+                    nothing += (nothing.empty() ? "" : ", ") + labels[i];
                 }
             }
             if (count == 0) {

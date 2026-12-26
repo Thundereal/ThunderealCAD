@@ -64,7 +64,11 @@ QString EscapeEndsEditNotice::text()
     const QString dialog = QCoreApplication::translate("Gui::Dialog::DlgPreferences", "Preferences");
 
     QString key;
+    QString cancel;
     QString command;
+    if (Command* cmd = Application::Instance->commandManager().getCommandByName("Std_CancelEdit")) {
+        cancel = QKeySequence(cmd->getShortcut()).toString(QKeySequence::NativeText);
+    }
     if (Command* cmd = Application::Instance->commandManager().getCommandByName("Std_ResetEdit")) {
         // the key as it is now: the user may have bound End edit to another
         key = QKeySequence(cmd->getShortcut()).toString(QKeySequence::NativeText);
@@ -74,6 +78,10 @@ QString EscapeEndsEditNotice::text()
         else {
             command = plain(QCoreApplication::translate(cmd->className(), cmd->getMenuText()));
         }
+    }
+    if (!key.isEmpty() && !cancel.isEmpty()) {
+        return tr("Esc does not end the edit. Press %1 to keep the changes, %2 to cancel them, or tick '%3' in %4 > %5 > %6.")
+            .arg(key, cancel, box, dialog, group, page);
     }
     if (!key.isEmpty()) {
         return tr("Esc does not end the edit. Press %1, or tick '%2' in %3 > %4 > %5.")

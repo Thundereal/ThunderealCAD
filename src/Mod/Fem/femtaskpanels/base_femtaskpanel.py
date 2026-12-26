@@ -91,7 +91,7 @@ class _BaseTaskPanel:
     def let_go(self):
         """
         Gives back what the open panel holds, called once the panel is removed,
-        by OK, by Cancel or without them -- the edit ended by Shift+Esc, another
+        by OK, by Cancel or without them -- the edit ended by itself, another
         panel in its place, the document closed
         """
         widgets = self._selection_widgets()

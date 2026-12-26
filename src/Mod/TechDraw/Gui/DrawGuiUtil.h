@@ -85,8 +85,8 @@ class TechDrawGuiExport DrawGuiUtil {
     }
     /** Show a command's panel that makes or changes something: it works
      * as an edit (Gui::TaskView::TaskDialog::setEditLike) -- Escape ends
-     * nothing and says what does, End edit (Shift+Esc) ends it with OK --
-     * as an edit's panel does, and as PartDesign's do.
+     * nothing and says what does, End edit and Cancel edit end it with its
+     * OK and its Cancel (Gui::EditEnd) -- as an edit's panel does, and as PartDesign's do.
      */
     static void showCreationDialog(Gui::TaskView::TaskDialog* dlg);
 

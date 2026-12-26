@@ -298,6 +298,10 @@ public:
 
     void showHints(const std::list<InputHint>& hints = {});
     void hideHints();
+    /// Look again at what ends the edit in progress (Gui::EditEnd::hints()).
+    /// The status bar says it behind a tool's own hints, and by itself while
+    /// no tool has any; a tool's alone where there is no room for both.
+    void updateEditHints();
 
     /** @name Status bar items
      *

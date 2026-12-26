@@ -228,7 +228,13 @@ void Action::setVisible(bool visible)
 
 void Action::setShortcut(const QString & key)
 {
-    _action->setShortcut(key);
+    const QKeySequence sequence(key);
+    QList<QKeySequence> keys {sequence};
+    // Enter is Enter: the number block's too, which is a key of its own
+    if (sequence.count() == 1 && sequence[0].key() == Qt::Key_Return) {
+        keys << QKeySequence(QKeyCombination(sequence[0].keyboardModifiers(), Qt::Key_Enter));
+    }
+    _action->setShortcuts(keys);
     setToolTip(_tooltip, _title);
 }
 

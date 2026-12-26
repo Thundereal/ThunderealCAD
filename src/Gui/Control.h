@@ -168,6 +168,9 @@ public:
     void accept(const TaskOwner &owner);
     void reject(const TaskOwner &owner);
     void closeDialog(const TaskOwner &owner);
+    /// The button of \a dlg that keeps what was done (OK) or takes it back
+    /// (Cancel): TaskView::TaskView::endButton()
+    QAbstractButton *endButton(const Gui::TaskView::TaskDialog *dlg, bool keep) const;
     /** Close \a dlg once the event handled now is done, after \a msec: that
      * dialog and no other, and nothing if it is closed by then.
      *

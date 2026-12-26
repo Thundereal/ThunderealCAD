@@ -9,8 +9,8 @@ pay for it ("less desired").
 
 A document with steps, the panel docked at the right of a wide window. Claims:
   1. its least width is no more than LEAST;
-  2. docked 566, 300 and at its least, the bar at the bottom is no higher than docked 700,
-     where it is in two lines: no line more;
+  2. docked 566, 300 and at its least, the bar at the bottom is in two lines at most (docked
+     700 it is in one or in two, by the machine's font): no line more;
   3. what has no room is under the row's ">>" button, the controls themselves, by a click
      and by Tab and Space, and works there: "Differences only" is set, the slider moves,
      Escape closes and everything is back when the panel is wider;
@@ -124,7 +124,8 @@ def narrow(dock, log):
     snapshot = next(b for b in log.findChildren(QtWidgets.QPushButton) if b.text() == "Snapshot")
     field = log.findChild(QtWidgets.QLineEdit)
     got = wide(dock, 700)
-    two, one = bar.height(), status.height()
+    one = status.height()
+    line = log.findChild(QtWidgets.QPushButton, "diffAdd").height()
     check("3. docked %d: every control in its row, no button" % got,
           all(whole(c, compare) for c in controls) and not more(compare).isVisible(),
           [n for n, c in zip(names, controls) if not whole(c, compare)])
@@ -136,7 +137,9 @@ def narrow(dock, log):
         note("INFO docked %s: bar %dx%d; under the button: %s; the filter %d wide, the status "
              "%dx%d" % (what, bar.width(), bar.height(), out, field.width(), status.width(),
                         status.height()))
-        check("2. docked %s: no line more" % what, bar.height() <= two, (bar.height(), two))
+        # Two lines and the gap between them; a third would make it three and more
+        check("2. docked %s: no line more" % what, bar.height() < 2.5 * line,
+              (bar.height(), line))
         check("6. docked %s: the status is one line, all of it in its tooltip" % what,
               status.height() == one and status.toolTip().split("\n")[0] == status.text(),
               (status.height(), one, status.toolTip()))

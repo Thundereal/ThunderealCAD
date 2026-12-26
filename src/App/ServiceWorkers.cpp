@@ -1360,6 +1360,7 @@ void ServiceWorkers::stop()
 
 int ServiceWorkers::serve()
 {
+    WorkerPool::endWithTheParent();
     WorkerCrash::install();
 #ifdef __linux__
     // Should the kernel run out of memory all the same, it takes this process

@@ -364,6 +364,34 @@ class MeshServiceTest(unittest.TestCase):
         self.assertEqual(res["its"], res["fresh"], res)
         self.assertGreater(min(res["its"]), 10 * res["few"], res)
 
+    @unittest.skipUnless(os.name == "posix", "it sees its parent go on Linux and macOS")
+    def testAHelperInALongMeshGoesWithItsProgram(self):
+        """A program killed while its helper makes a long mesh: the helper is
+        gone within two seconds, not when its mesh is made"""
+        import time
+
+        res = self.consoleRun(
+            "import os, signal, time\n"
+            "App.ensureCoreApplication()\n"
+            "Part.meshShape(Part.makeBox(1, 1, 1), 0.1, 0.5, 'worker')\n"
+            "pid = Part.meshServiceInfo()['Pids'][0]\n"
+            "s = Part.makeSphere(10)\n"
+            "t = threading.Thread(target=lambda: Part.meshShape(s, 0.002, 0.015, 'worker'))\n"
+            "t.start()\n"
+            "time.sleep(2)\n"
+            "print('RESULT ' + json.dumps({'pid': pid, 'under': t.is_alive()}), flush=True)\n"
+            "os.kill(os.getpid(), signal.SIGKILL)\n"
+        )[0]
+        self.assertTrue(res["under"], "the case did not arise")
+        began = time.monotonic()
+        while time.monotonic() - began < 60:
+            try:
+                os.kill(res["pid"], 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        self.assertLess(time.monotonic() - began, 2)
+
     def testALargeReplysRoomIsNotKept(self):
         """The receive buffer a helper's reply came in keeps no more than
         HeldMost once the reply is taken: erase() kept the room of the

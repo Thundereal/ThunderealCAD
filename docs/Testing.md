@@ -1883,6 +1883,30 @@ hatch test reads its strip where the view draws it`). A test that maps
 scene or widget points into a `grab()` of a scroll area takes the
 viewport's offset in it, which is the style's frame width.
 
+**The text and width rows once at 125 %** (2026-12-26, registers 1186 and
+1200). Because of the above no row ever stood at a fractional scale, and the
+user's monitor has one. A text that just fits, a width taken in whole pixels
+and a centred text's first pixel come out otherwise there. So in each batch's
+round on Windows these rows run once more so:
+
+```
+set QT_ENABLE_HIGHDPI_SCALING=1
+set QT_SCALE_FACTOR=1.25
+```
+
+before `gui-test.cmd` or `gui-test-suite.py`, which keep both; the first is
+needed, as `gui-test.cmd` sets it to 0 where it is not given. The fonts stay
+at 96 dpi, and so the monitor's own scale does not come on top: the window's
+`devicePixelRatioF()` read 1.25 so, and 1.5 with 1.5. The rows are the
+`GuiPanelTexts*`, `GuiPanelNumbersWhole*`, `GuiTaskPanelWidth*`, `GuiTaskBox*`,
+`GuiTaskDock*`, `GuiTaskFormLeastWidth`, `GuiPdPanelWidthsStickyColumn`,
+`GuiTdTaskPanelWidth`, `GuiPMIPanelWidth`, `GuiTxnPanelNarrow`,
+`GuiDocksFitTheScreen`, `GuiEditToolbarPlainWidth` and
+`GuiTdProjGroupPrimaryFieldFits`. Run what is red again by itself: with six at
+a time three of twenty were red that passed alone. A test that compares
+pictures of a text must know the text at each fraction of a pixel it can begin
+at (`panel-texts-whole-or-dotted-by-ink.py`).
+
 **A TechDraw page on its GL viewport cannot be read by `grab()`**
 (2026-12-19, register 666). With the page renderer's composite on and a
 device that shares Qt's GL (Linux), the page's viewport is a

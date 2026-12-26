@@ -4,7 +4,7 @@ for every edit, the sketch's and the assembly's included.
 
 Through the real Preferences dialog. Claims:
   - the page has the checkbox, unticked by default, its tooltip naming
-    Shift+Esc (End edit); it is the only one: no other page (Sketcher's
+    End edit and Cancel edit; it is the only one: no other page (Sketcher's
     had one) holds a checkbox for the parameter;
   - ticked and OK: the parameter is on, and a plain Escape in a sketch edit
     ends it, with no status bar notice;
@@ -184,8 +184,8 @@ def run():
         check("no other page holds one (the Sketcher page's is gone)", not others, others)
         check("its text", b.text() == "Escape ends the edit", b.text())
         check("unticked by default", not b.isChecked())
-        check("its tooltip names Shift+Esc (End edit)",
-              "Shift+Esc" in b.toolTip() and "End edit" in b.toolTip(), b.toolTip())
+        check("its tooltip names End edit and Cancel edit",
+              "End edit" in b.toolTip() and "Cancel edit" in b.toolTip(), b.toolTip())
 
         # -- 2: ticked -> Escape ends the edit -------------------------------
         b.setChecked(True)

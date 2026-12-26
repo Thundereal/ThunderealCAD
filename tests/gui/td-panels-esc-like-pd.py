@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""TechDraw's task panels take Escape and Shift+Escape as PartDesign's do.
+"""TechDraw's task panels take Escape, Shift+Enter and Shift+Escape as PartDesign's do.
 
 Register 465, the user: "make techdraw edit task panel react the same as
 PartDesign to ESC/Shift+ESC with instruction in status bar and all."
@@ -10,8 +10,9 @@ Line command, which makes a line and is no edit. Claims, for each, with
 "Escape ends the edit" off (the default):
   - a plain Escape in the panel, and on the page: the panel stays, and the
     status bar says what ends it -- PartDesign's words;
-  - Shift+Escape (End edit) in the panel, and on the page: the panel closes,
-    its change kept (the dimension's format, the new line), one undo step.
+  - Shift+Enter (End edit) in the panel, and on the page: the panel closes,
+    its change kept (the dimension's format, the new line), one undo step;
+  - Shift+Escape (Cancel edit): it closes, the format back, no line.
 With "Escape ends the edit" ticked:
   - a plain Escape in the panel cancels (the format back, no line);
   - on the page it ends the panel keeping the change.
@@ -147,6 +148,11 @@ def shift_escape(target):
     settle(1.0)
 
 
+def shift_enter(target):
+    QtTest.QTest.keyClick(target, QtCore.Qt.Key_Return, QtCore.Qt.ShiftModifier)
+    settle(1.0)
+
+
 def make():
     doc = FreeCAD.newDocument(DOC)
     doc.UndoMode = 1
@@ -236,9 +242,9 @@ def dim_rows(doc, dim):
               (panel_open(), gdoc().getInEdit() is not None))
         check("... the status bar says what ends it, as in PartDesign",
               len(said_since(mark)) >= 1, state["said"][mark:])
-        # Shift+Escape, in the same place: ends it, the change kept
-        shift_escape(to_panel("leFormatSpecifier") if where == "panel" else to_page())
-        check("dimension, Shift+Esc in the %s: the panel closed, the edit ended" % where,
+        # Shift+Enter, in the same place: ends it, the change kept
+        shift_enter(to_panel("leFormatSpecifier") if where == "panel" else to_page())
+        check("dimension, Shift+Enter in the %s: the panel closed, the edit ended" % where,
               not panel_open() and gdoc().getInEdit() is None,
               (panel_open(), gdoc().getInEdit() is not None))
         check("... the format kept, one undo step",
@@ -248,6 +254,13 @@ def dim_rows(doc, dim):
         dim.FormatSpec = first
         doc.recompute()
         settle(0.5)
+        # Shift+Escape: takes it back
+        if start_dim(dim) is not None:
+            shift_escape(to_panel("leFormatSpecifier") if where == "panel" else to_page())
+            check("dimension, Shift+Esc in the %s: cancelled, the format back" % where,
+                  not panel_open() and gdoc().getInEdit() is None and dim.FormatSpec == first,
+                  (panel_open(), dim.FormatSpec))
+        end_any()
 
     # "Escape ends the edit" ticked
     VIEW.SetBool("EscapeEndsEdit", True)
@@ -284,11 +297,17 @@ def line_rows(doc, view):
         check("... the status bar says what ends it, as in PartDesign",
               len(said_since(mark)) >= 1, state["said"][mark:])
         steps = doc.UndoCount
-        shift_escape(to_panel() if where == "panel" else to_page())
-        check("cosmetic line, Shift+Esc in the %s: the panel closed, the line made" % where,
+        shift_enter(to_panel() if where == "panel" else to_page())
+        check("cosmetic line, Shift+Enter in the %s: the panel closed, the line made" % where,
               not panel_open() and lines(view) == before + 1,
               (panel_open(), before, lines(view)))
         check("... one undo step", doc.UndoCount == steps + 1, (steps, doc.UndoCount))
+        end_any()
+        before = lines(view)
+        if start_line(view):
+            shift_escape(to_panel() if where == "panel" else to_page())
+            check("cosmetic line, Shift+Esc in the %s: cancelled, no line" % where,
+                  not panel_open() and lines(view) == before, (panel_open(), lines(view)))
         end_any()
 
     VIEW.SetBool("EscapeEndsEdit", True)

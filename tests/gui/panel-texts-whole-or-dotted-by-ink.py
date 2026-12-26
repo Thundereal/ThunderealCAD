@@ -16,9 +16,10 @@ after the other, which have all the fractions of these scales.
 
 Claims, in Classic, Light and Dark, for each of the three:
   - at each width the text is whole, or a shorter one that ends in "..." is;
-  - it is whole wherever the twin's is, a push button's from the next pixel on: it
-    is centred, and the air on both sides may just do where the figures do not say
-    so ("Reversed" on Linux). On a display scaled by a fraction, from
+  - it is whole wherever the twin's is, on Linux and macOS a push button's from the
+    next pixel on: it is centred, and the air on both sides may just do where the
+    figures do not say so ("Reversed" on Linux). On Windows they say so to the pixel,
+    and one more would be a fault. On a display scaled by a fraction, from
     the next pixel on, a push button from the one after: the text's start and the
     button's edge fall between two pixels of the screen there and are put on one
     or the other by where the button stands. One that just fits in this picture,
@@ -26,6 +27,7 @@ Claims, in Classic, Light and Dark, for each of the three:
     1200).
 """
 import os
+import sys
 import time
 import traceback
 
@@ -138,7 +140,8 @@ def look(theme, panel, kind, text):
     # both ends of a push button's text, which is centred, and one of the others'
     careful = 2 if kind is QtWidgets.QPushButton else 1
     if float(w.devicePixelRatioF()).is_integer():
-        careful -= 1
+        # Exact on Windows, where the figures and the picture agree at whole scales
+        careful = 0 if sys.platform == "win32" else careful - 1
     for width in range(least, hint + 3):
         there = ink(w, text, width)
         fits = ink(twin, text, width) in wholes

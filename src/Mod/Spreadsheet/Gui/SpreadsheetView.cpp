@@ -35,6 +35,7 @@
 #include <App/DocumentObject.h>
 #include <App/AutoTransaction.h>
 #include <App/Range.h>
+#include <Base/Interpreter.h>
 #include <Base/Tools.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
@@ -165,6 +166,11 @@ SheetView::~SheetView()
     delete ui;
     delete model;
     delete delegate;
+    // What a script asked for (ActiveView) goes under Python's lock: a view
+    // closed by its tab has no Python call around it. MDIView tells it that the
+    // view is gone (register 1177)
+    Base::PyGILStateLocker lock;
+    pythonObject = Py::None();
 }
 
 bool SheetView::onMsg(const char *pMsg, const char **ppReturn)

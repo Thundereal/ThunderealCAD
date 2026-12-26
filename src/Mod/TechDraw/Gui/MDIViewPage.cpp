@@ -48,6 +48,7 @@
 #include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <Base/Console.h>
+#include <Base/Interpreter.h>
 #include <Base/Stream.h>
 #include <Base/Tools.h>
 #include <Gui/Application.h>
@@ -149,6 +150,11 @@ MDIViewPage::~MDIViewPage()
 {
     connectDeletedObject.disconnect();
     delete m_pagePrinter;
+    // What a script asked for (ActiveView) goes under Python's lock: a view
+    // closed by its tab has no Python call around it. MDIView tells it that the
+    // view is gone (register 1177)
+    Base::PyGILStateLocker lock;
+    pythonObject = Py::None();
 }
 
 void MDIViewPage::setScene(QGSPage* scene, QGVPage* viewWidget)

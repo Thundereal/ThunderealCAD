@@ -27,6 +27,7 @@
 # include <cassert>
 #endif
 
+#include <Base/Interpreter.h>
 #include <Base/PyObjectBase.h>
 
 #include "Extension.h"
@@ -56,6 +57,9 @@ using namespace App;
 Extension::~Extension()
 {
     if (!ExtensionPythonObject.is(Py::_None())){
+        // An undo step dropped, a document closed from the event queue: no
+        // Python call need be around this (register 1177)
+        Base::PyGILStateLocker lock;
         // Remark: The API of Py::Object has been changed to set whether the wrapper owns the passed
         // Python object or not. In the constructor we forced the wrapper to own the object so we need
         // not to dec'ref the Python object any more.
@@ -64,6 +68,9 @@ Extension::~Extension()
         Base::PyObjectBase* obj = static_cast<Base::PyObjectBase*>(ExtensionPythonObject.ptr());
         // Call before decrementing the reference counter, otherwise a heap error can occur
         obj->setInvalid();
+        // Here and not with the members, where the lock is gone again. Not by
+        // Base::releasePythonTwin(): the twin is the derived class's pointer
+        ExtensionPythonObject = Py::None();
     }
 }
 

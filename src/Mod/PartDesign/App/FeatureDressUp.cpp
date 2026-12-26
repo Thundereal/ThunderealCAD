@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 #ifndef _PreComp_
 #include <algorithm>
+#include <cmath>
 #include <BRep_Builder.hxx>
 #include <TopoDS_Compound.hxx>
 #include <BRep_Tool.hxx>
@@ -30,6 +31,9 @@
 #include <TopoDS.hxx>
 #include <TopoDS_Edge.hxx>
 #include <TopExp_Explorer.hxx>
+#include <TopoDS_Iterator.hxx>
+#include <BRepGProp.hxx>
+#include <GProp_GProps.hxx>
 #endif
 
 
@@ -48,6 +52,7 @@
 #include <Base/Console.h>
 #include <App/Document.h>
 #include <Base/Exception.h>
+#include <Base/Sequencer.h>
 #include <App/ElementNamingUtils.h>
 
 FC_LOG_LEVEL_INIT("PartDesign",true,true)
@@ -548,6 +553,9 @@ void DressUp::onChanged(const App::Property* prop)
             AddSubShape.setValue(Part::TopoShape());
         }
     }
+    if (prop == &Shape || prop == &AddSubShape) {
+        addSubChecked = false;
+    }
 
     Feature::onChanged(prop);
 
@@ -561,72 +569,245 @@ void DressUp::onBaseFeatureRerouted(App::DocumentObject* oldBase, App::DocumentO
     relinkToMatchingSubElements(Base, oldBase, newBase);
 }
 
+FeatureAddSub* DressUp::getAddSubSupport() const
+{
+    if (!SupportTransform.getValue()) {
+        return nullptr;
+    }
+    // SupportTransform means transform the support together with
+    // the dressing. So we need to find the previous support
+    // feature (which must be of type FeatureAddSub), and skipping
+    // any consecutive DressUp in-between.
+    FeatureAddSub* base = nullptr;
+    for (const Feature* current = this;; current = base) {
+        base = Base::freecad_dynamic_cast<FeatureAddSub>(current->getBaseObject(true));
+        if (!base) {
+            FC_THROWM(Base::CADKernelError,
+                      "Cannot find additive or subtractive support for " << getFullName());
+        }
+        if (!base->isDerivedFrom(DressUp::getClassTypeId())) {
+            break;
+        }
+    }
+    return base;
+}
+
+Part::TopoShape DressUp::getAddSubBase(FeatureAddSub* support) const
+{
+    Part::TopoShape baseShape;
+    if (support) {
+        baseShape = support->getBaseShape(true);
+        baseShape.move(support->getLocation().Inverted());
+    }
+    else {
+        baseShape = getBaseShape();
+        baseShape.move(getLocation().Inverted());
+    }
+    return baseShape;
+}
+
+Part::TopoShape DressUp::makeAddSubShape(double tol) const
+{
+    std::vector<Part::TopoShape> shapes;
+    Part::TopoShape shape = Shape.getShape();
+    shape.setPlacement(Base::Placement());
+
+    FeatureAddSub* base = getAddSubSupport();
+    Part::TopoShape baseShape = getAddSubBase(base);
+    if (base) {
+        if (base->getAddSubType() == Additive) {
+            if (!baseShape.isNull() && baseShape.hasSubShape(TopAbs_SOLID)) {
+                shapes.push_back(shape.makECut(baseShape, nullptr, tol));
+            }
+            else {
+                shapes.push_back(shape);
+            }
+        }
+        else {
+            BRep_Builder builder;
+            TopoDS_Compound comp;
+            builder.MakeCompound(comp);
+            // push an empty compound to indicate null additive shape
+            shapes.emplace_back(comp);
+            if (!baseShape.isNull() && baseShape.hasSubShape(TopAbs_SOLID)) {
+                shapes.push_back(baseShape.makECut(shape, nullptr, tol));
+            }
+            else {
+                shapes.push_back(shape);
+            }
+        }
+    }
+    else {
+        shapes.push_back(shape.makECut(baseShape, nullptr, tol));
+        shapes.push_back(baseShape.makECut(shape, nullptr, tol));
+    }
+
+    // Make a compound to contain both additive and subtractive shape,
+    // bceause a dressing (e.g. a fillet) can either be additive or
+    // subtractive. And the dressup feature can contain mixture of both.
+    return Part::TopoShape().makECompound(shapes);
+}
+
+namespace
+{
+// The volume, summed up from origin: of a scrap that is not quite closed it
+// grows with the way there, and a part of 8559 with one 4000 away had 57 too
+// much
+double volumeOf(const TopoDS_Shape& shape, const gp_Pnt& origin)
+{
+    if (shape.IsNull()) {
+        return 0.0;
+    }
+    GProp_GProps props(origin);
+    BRepGProp::VolumeProperties(shape, props);
+    return props.Mass();
+}
+
+TopoDS_Shape partOf(const Part::TopoShape& addsub, int index)
+{
+    TopoDS_Iterator it(addsub.getShape());
+    for (; it.More() && index > 0; it.Next()) {
+        --index;
+    }
+    return it.More() ? it.Value() : TopoDS_Shape();
+}
+}  // namespace
+
+std::string DressUp::checkAddSubShape(const Part::TopoShape& addsub) const
+{
+    // The result and its base lie on each other but for the dress-up's own
+    // faces, and a boolean of two such shapes may take a part for the whole:
+    // a mirror of a fillet then made the part a second time, or left nothing
+    // of it, and said nothing. Of 1719 fillets of one edge on 23 parts, each
+    // cut from its base both ways, 51 were wrong. At 44 of them at most
+    // 0.0005 of the part was left by one of the cuts, where the others left
+    // all but the fillet; and at 30 of those both cuts gave the whole part,
+    // so that the volumes added up. At the other 7 they do not: by more than
+    // 1e-6 of the part, which is what they are known to, and by more than a
+    // hundredth of what the fillet changes.
+    if (addsub.isNull() || addsub.getShape().ShapeType() != TopAbs_COMPOUND) {
+        return std::string();
+    }
+    FeatureAddSub* support = getAddSubSupport();
+    const Part::TopoShape base = getAddSubBase(support);
+    if (base.isNull() || !base.hasSubShape(TopAbs_SOLID)) {
+        return std::string();
+    }
+    Part::TopoShape shape = Shape.getShape();
+    shape.setPlacement(Base::Placement());
+    const Base::Vector3d centre = base.getBoundBox().GetCenter();
+    const gp_Pnt origin(centre.x, centre.y, centre.z);
+    const double before = volumeOf(base.getShape(), origin);
+    const double after = volumeOf(shape.getShape(), origin);
+    const double smaller = std::min(before, after);
+    if (smaller <= 0.0) {
+        return std::string();
+    }
+    const double noise = 1e-6 * std::max(before, after);
+    // with the support, one of the two alone is made
+    const bool adds = !support || support->getAddSubType() == Additive;
+    const bool takes = !support || !adds;
+    const double added = adds ? volumeOf(partOf(addsub, 0), origin) : 0.0;
+    const double taken = takes ? volumeOf(partOf(addsub, 1), origin) : 0.0;
+    if (added < -noise || taken < -noise) {
+        return "a boolean gave a shape inside out";
+    }
+    // what the two shapes have in common, by the one cut and the other
+    if (keepsBase()
+        && ((adds && after - added < 0.1 * smaller) || (takes && before - taken < 0.1 * smaller))) {
+        return "a boolean took nearly the whole part for what the feature changes";
+    }
+    const double slack = std::max(noise, 0.01 * (added + taken));
+    const double excess = added - taken - (after - before);
+    if (support ? (adds ? excess < -slack : excess > slack) : std::fabs(excess) > slack) {
+        return "what the feature adds and takes away is not its change of volume";
+    }
+    return std::string();
+}
+
 void DressUp::getAddSubShape(std::vector<std::pair<Part::TopoShape, Type> > &addsubshapes)
 {
     Part::TopoShape res = AddSubShape.getShape();
 
     if(res.isNull()) {
+        if (!SupportTransform.getValue() && Suppress.getValue()) {
+            return;
+        }
         try {
-            std::vector<Part::TopoShape> shapes;
-            Part::TopoShape shape = Shape.getShape();
-            shape.setPlacement(Base::Placement());
-
-            FeatureAddSub *base = nullptr;
-            if(SupportTransform.getValue()) {
-                // SupportTransform means transform the support together with
-                // the dressing. So we need to find the previous support
-                // feature (which must be of type FeatureAddSub), and skipping
-                // any consecutive DressUp in-between.
-                for(Feature *current=this; ;current=static_cast<DressUp*>(base)) {
-                    base = Base::freecad_dynamic_cast<FeatureAddSub>(current->getBaseObject(true));
-                    if(!base)
-                        FC_THROWM(Base::CADKernelError,
-                                "Cannot find additive or subtractive support for " << getFullName());
-                    if(!base->isDerivedFrom(DressUp::getClassTypeId()))
-                        break;
-                }
-            } else if (Suppress.getValue())
-                return;
-
-            Part::TopoShape baseShape;
-            if(base) {
-                baseShape = base->getBaseShape(true);
-                baseShape.move(base->getLocation().Inverted());
-                if (base->getAddSubType() == Additive) {
-                    if(!baseShape.isNull() && baseShape.hasSubShape(TopAbs_SOLID))
-                        shapes.push_back(shape.makECut(baseShape));
-                    else
-                        shapes.push_back(shape);
-                } else {
-                    BRep_Builder builder;
-                    TopoDS_Compound comp;
-                    builder.MakeCompound(comp);
-                    // push an empty compound to indicate null additive shape
-                    shapes.emplace_back(comp);
-                    if(!baseShape.isNull() && baseShape.hasSubShape(TopAbs_SOLID))
-                        shapes.push_back(baseShape.makECut(shape));
-                    else
-                        shapes.push_back(shape);
-                }
-            } else {
-                baseShape = getBaseShape();
-                baseShape.move(getLocation().Inverted());
-                shapes.push_back(shape.makECut(baseShape));
-                shapes.push_back(baseShape.makECut(shape));
-            }
-
-            // Make a compound to contain both additive and subtractive shape,
-            // bceause a dressing (e.g. a fillet) can either be additive or
-            // subtractive. And the dressup feature can contain mixture of both.
-            AddSubShape.setValue(Part::TopoShape().makECompound(shapes));
-
+            AddSubShape.setValue(makeAddSubShape(0.0));
         } catch (Standard_Failure &e) {
             FC_THROWM(Base::CADKernelError, "Failed to calculate AddSub shape: "
                     << e.GetMessageString());
         }
         res = AddSubShape.getShape();
     }
+    splitAddSubShape(res, addsubshapes);
+}
 
+void DressUp::getAddSubShape(std::vector<std::pair<Part::TopoShape, Type>>& addsubshapes,
+                             bool again,
+                             std::string& wrong)
+{
+    wrong.clear();
+    std::vector<std::pair<Part::TopoShape, Type>> first;
+    getAddSubShape(first);
+    if (AddSubShape.getShape().isNull()) {
+        return;  // suppressed
+    }
+    if (!addSubChecked) {
+        try {
+            addSubWrong = checkAddSubShape(AddSubShape.getShape());
+        }
+        catch (Standard_Failure&) {
+            addSubWrong.clear();
+        }
+        catch (Base::Exception&) {
+            // no base to look at any more, for shapes the file brought
+            addSubWrong.clear();
+        }
+        addSubAgain = Part::TopoShape();
+        addSubTriedAgain = false;
+        addSubChecked = true;
+    }
+    if (again && !addSubWrong.empty() && !addSubTriedAgain) {
+        addSubTriedAgain = true;
+        // no more than a tenth of the fillet, which a cut would not see then
+        const double size = getDressUpSize();
+        const double largest = size > 0.0 ? 0.1 * size : 0.01;
+        for (double tol : {0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03}) {
+            if (tol > largest) {
+                break;
+            }
+            Base::Sequencer().checkAbort();
+            try {
+                Part::TopoShape res = makeAddSubShape(tol);
+                if (checkAddSubShape(res).empty()) {
+                    FC_LOG(getFullName() << ": added and removed shapes made with tolerance " << tol
+                                         << ", without it " << addSubWrong);
+                    addSubAgain = res;
+                    break;
+                }
+            }
+            catch (Base::AbortException&) {
+                throw;
+            }
+            catch (Standard_Failure&) {
+            }
+            catch (Base::Exception&) {
+            }
+        }
+    }
+    if (again && !addSubAgain.isNull()) {
+        splitAddSubShape(addSubAgain, addsubshapes);
+        return;
+    }
+    wrong = addSubWrong;
+    addsubshapes.insert(addsubshapes.end(), first.begin(), first.end());
+}
+
+void DressUp::splitAddSubShape(const Part::TopoShape& res,
+                               std::vector<std::pair<Part::TopoShape, Type>>& addsubshapes)
+{
     if(res.isNull())
         THROWM(Part::NullShapeException, "Null AddSub shape");
 
@@ -648,5 +829,4 @@ void DressUp::getAddSubShape(std::vector<std::pair<Part::TopoShape, Type> > &add
         }
     }
 }
-
 }

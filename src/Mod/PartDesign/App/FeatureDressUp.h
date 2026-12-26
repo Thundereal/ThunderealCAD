@@ -79,6 +79,32 @@ public:
 
     void getAddSubShape(std::vector<std::pair<Part::TopoShape, Type> > &shapes) override;
 
+    /** As getAddSubShape(), looked at before a pattern takes it: the shapes
+     * come from cutting the dress-up's result and its base from each other,
+     * and the two lie on each other all over, which is where a boolean goes
+     * wrong. \a wrong says what is wrong with them, empty where nothing is.
+     * With \a again the cuts are tried again with small tolerances, and
+     * \a shapes are of the first that is right; the shapes getAddSubShape()
+     * gives stay.
+     */
+    void getAddSubShape(std::vector<std::pair<Part::TopoShape, Type>>& shapes,
+                        bool again,
+                        std::string& wrong);
+
+    /// Whether the result keeps the greater part of the base, as a fillet
+    /// does and a thickness made outwards does not
+    virtual bool keepsBase() const
+    {
+        return true;
+    }
+
+    /// The size of what the dress-up changes, a fillet's radius; 0 where
+    /// there is none
+    virtual double getDressUpSize() const
+    {
+        return 0.0;
+    }
+
     static const std::string &addsubElementPrefix();
 
     void setPauseRecompute(bool) override {
@@ -161,8 +187,27 @@ protected:
                                                             const std::vector<std::string> &names);
 
 private:
+    /// The feature SupportTransform has a pattern take with the dress-up,
+    /// null without it
+    FeatureAddSub* getAddSubSupport() const;
+    /// The base the dress-up's shapes are cut from, in the result's frame
+    Part::TopoShape getAddSubBase(FeatureAddSub* support) const;
+    /// The result and the base cut from each other, with \a tol: a compound
+    /// of what the dress-up adds and what it takes away
+    Part::TopoShape makeAddSubShape(double tol) const;
+    /// What is wrong with such a compound, empty for nothing
+    std::string checkAddSubShape(const Part::TopoShape& addsub) const;
+    static void splitAddSubShape(const Part::TopoShape& addsub,
+                                 std::vector<std::pair<Part::TopoShape, Type>>& shapes);
+
     /// The faces of each edge's dress-up as last made, by the edge's name
     std::map<std::string, TopoDS_Shape> madeFaces;
+    /// Whether AddSubShape was looked at, what is wrong with it, and with
+    /// what the second try gave; until AddSubShape or Shape changes
+    bool addSubChecked = false;
+    bool addSubTriedAgain = false;
+    std::string addSubWrong;
+    Part::TopoShape addSubAgain;
 };
 
 } //namespace PartDesign

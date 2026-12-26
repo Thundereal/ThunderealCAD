@@ -322,8 +322,12 @@ std::shared_ptr<FileHistory> FileHistory::openFile(const std::string& path, std:
             const QDir root(QString::fromStdString(path));
             QDirIterator it(root.path(), QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot,
                             QDirIterator::Subdirectories);
-            while (it.hasNext())
-                names.push_back(root.relativeFilePath(it.next()).toStdString());
+            while (it.hasNext()) {
+                const std::string name = root.relativeFilePath(it.next()).toStdString();
+                // An archive unpacked by hand has the text in front as a file
+                if (name != Base::archiveNoteName())
+                    names.push_back(name);
+            }
         }
         else {
             zip = std::make_unique<zipios::ZipFile>(path);

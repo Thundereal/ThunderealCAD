@@ -15763,7 +15763,9 @@ class FolderSaveCases(unittest.TestCase):
         z = zipfile.ZipFile(arch)
         blobs = [i for i in z.infolist() if i.filename.startswith("blobs/")]
         self.assertTrue(blobs)
-        self.assertEqual({i.compress_type for i in z.infolist()}, {zipfile.ZIP_DEFLATED})
+        # All but the text for other programs, which is stored: any tool reads that too
+        self.assertEqual({i.compress_type for i in z.infolist()[1:]}, {zipfile.ZIP_DEFLATED})
+        self.assertEqual(z.infolist()[0].compress_type, zipfile.ZIP_STORED)
         there = os.path.join(self.dir, "DeflatedByHand")
         z.extractall(there)
         doc = self.track(FreeCAD.openDocument(there))

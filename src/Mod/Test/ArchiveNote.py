@@ -41,6 +41,9 @@ def withNote(source, target, alone=False):
         data = f.read()
     with zipfile.ZipFile(source) as archive:
         infos = [] if alone else archive.infolist()
+    if infos and infos[0].filename == NAME:
+        # A compact file has one of its own
+        infos = infos[1:]
     entries = [(NAME.encode(), zipfile.ZIP_STORED, zlib.crc32(TEXT), len(TEXT), TEXT)]
     for info in infos:
         at = info.header_offset
@@ -240,6 +243,23 @@ class CompactFileCases(unittest.TestCase):
         self.assertAlmostEqual(again.Box.Shape.Volume, 1000, 6)
         for version in again.getTransactionVersions():
             self.assertNotIn(NAME, [name for name, _ in version["manifest"]])
+
+    def testUnpackedByHandItIsAFolderThatOpens(self):
+        """... with the text as a file in it, which is no part of the document"""
+        self.doc.BlobCompression = "Deflate"
+        self.doc.saveAs(self.path("packed.TStd"))
+        FreeCAD.closeDocument(self.doc.Name)
+        folder = self.path("unpacked")
+        with zipfile.ZipFile(self.path("packed.TStd")) as archive:
+            archive.extractall(folder)
+        self.assertIn(NAME, os.listdir(folder))
+        version = FreeCAD.openFileVersion(folder, 1, False)
+        self.assertEqual([o.Name for o in version.Objects], ["Box"])
+        for one in version.getTransactionVersions():
+            self.assertNotIn(NAME, [name for name, _ in one["manifest"]])
+        FreeCAD.closeDocument(version.Name)
+        again = FreeCAD.openDocument(folder)
+        self.assertAlmostEqual(again.Box.Shape.Volume, 1000, 6)
 
     def testAStandardFileHasNone(self):
         self.doc.SaveSchemaVersion = 4

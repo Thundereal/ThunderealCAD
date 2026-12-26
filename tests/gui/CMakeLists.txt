@@ -905,6 +905,12 @@ fc_add_gui_test(GuiSpreadsheetScrollBarsBesideOverlay_tests_run spreadsheet-scro
 fc_add_gui_test(GuiOverlayDockAutoScrollBars_tests_run overlay-dock-auto-scroll-bars.py
                 --timeout 200)
 
+# The element colours' panel lets go of what it put on top as it closes, not as it is
+# deleted: the line that printed ended the program where the console is overlaid
+# (register 1212)
+fc_add_gui_test(GuiElementColoursPanelGoes_tests_run element-colours-panel-goes.py
+                --timeout 120)
+
 # A dock's row of controls never leaves a control out of reach: what does not
 # fit goes under an overflow button, docked or as an overlay (363).
 fc_add_gui_test(GuiControlRowOverflow_tests_run control-row-overflow.py

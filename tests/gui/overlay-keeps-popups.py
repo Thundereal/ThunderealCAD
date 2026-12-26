@@ -21,7 +21,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtGui, QtWidgets
+from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
 OUT = os.environ["GT_OUT"]
@@ -107,7 +107,21 @@ def look_of(popup):
             popup.testAttribute(Qt.WA_NoSystemBackground))
 
 
-def stays(what, name, opener, docked, shown=popups, popup=True, escape=True):
+def point_at(w):
+    """The pointer on the middle of `w`. Set for the overlays, not the system's: on a hidden
+    desktop, where the tests go on Windows, that one cannot be moved, and is the user's"""
+    at = w.mapToGlobal(w.rect().center())
+    FreeCADGui._setOverlayTestPointer(at.x(), at.y())
+
+
+def stays(*args, **kwargs):
+    try:
+        stays_open(*args, **kwargs)
+    finally:
+        FreeCADGui._setOverlayTestPointer()
+
+
+def stays_open(what, name, opener, docked, shown=popups, popup=True, escape=True):
     """The window that `opener` opens, a popup or what `shown` gives, in the panel `name`. The
     panel is asked for each time: its Python object does not outlive the changes it goes
     through here"""
@@ -123,7 +137,7 @@ def stays(what, name, opener, docked, shown=popups, popup=True, escape=True):
     for turn in range(1, turns + 1):
         # nothing of it at the panel: it has the look it has at rest
         view = FreeCADGui.getMainWindow().centralWidget()
-        QtGui.QCursor.setPos(view.mapToGlobal(view.rect().center()))
+        point_at(view)
         FreeCADGui.getMainWindow().activateWindow()
         view.setFocus()
         pump(1.5)
@@ -134,8 +148,7 @@ def stays(what, name, opener, docked, shown=popups, popup=True, escape=True):
             break
         opened = shown()[0]
         if not popup:
-            panel = dock(name)
-            QtGui.QCursor.setPos(panel.mapToGlobal(panel.rect().center()))
+            point_at(dock(name))
         pump(2)
         still = opened.isVisible()
         changed += 1 if looks.seen else 0

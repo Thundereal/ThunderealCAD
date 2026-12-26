@@ -4391,6 +4391,11 @@ fc_add_gui_test(GuiViewHandlesSayWhatTheyDo_tests_run
                 view-handles-say-what-they-do.py
                 --timeout 180)
 
+# A recovered document has the tabs it had, not more (register 1202).
+fc_add_gui_test(GuiRecoveredTabs_tests_run
+                recovered-tabs.py
+                --timeout 180)
+
 # Splitting, closing and maximizing a view by the keyboard (964).
 fc_add_gui_test(GuiViewSplitKeys_tests_run
                 view-split-keys.py

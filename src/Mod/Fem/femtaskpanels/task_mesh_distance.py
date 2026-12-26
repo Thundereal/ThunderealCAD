@@ -120,6 +120,10 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel, base_fempreviewpanel._TaskPan
         # add the preview widget
         ui.layout().addWidget(self.preview_widget())
 
+    def let_go(self):
+        super().let_go()
+        self.stop_preview()
+
     def accept(self):
         self.obj.References = self.selection_widget.references
         self.selection_widget.finish_selection()

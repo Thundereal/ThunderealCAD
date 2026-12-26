@@ -82,6 +82,31 @@ class _BaseTaskPanel:
         self._mesh.ViewObject.Visibility = mesh_visible
         self._part.ViewObject.Visibility = self._part_visible
 
+    def let_go(self):
+        """
+        Gives back what the open panel holds, called once the panel is removed,
+        by OK, by Cancel or without them -- the edit ended by Shift+Esc, another
+        panel in its place, the document closed. After Cancel has taken its step
+        back and not before: what is shown and hidden here would go with it
+        """
+        widgets = self._selection_widgets()
+        for widget in widgets:
+            # all of them before the rest, which may find its objects gone
+            widget.detachSelection()
+        for widget in widgets:
+            widget.finish_selection()
+        self._restore_visibility()
+
+    def closed(self):
+        """
+        Called by the task view as the panel is removed, however that came
+        """
+        try:
+            self.let_go()
+        except (ReferenceError, RuntimeError):
+            # its document or its widgets are gone already
+            pass
+
     def accept(self):
         gui_doc = self.obj.ViewObject.Document
         gui_doc.Document.recompute()

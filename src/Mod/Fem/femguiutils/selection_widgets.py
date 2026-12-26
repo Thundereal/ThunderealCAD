@@ -621,9 +621,10 @@ class GeometryElementsSelection(QtGui.QWidget):
         return True
 
     def finish_selection(self):
-        self.setback_listobj_visibility()
         if self.sel_server:
             FreeCADGui.Selection.removeObserver(self.sel_server)
+            self.sel_server = None
+        self.setback_listobj_visibility()
 
     def show_mesh_without_shape(self):
         """Says that the mesh of the analysis has no geometry to select on"""

@@ -213,6 +213,11 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel, base_fempreviewpanel._TaskPan
         if (obj in self.obj.Refinements) and (prop == "Suppressed"):
             self._update_field_list()
 
+    def let_go(self):
+        FreeCAD.removeDocumentObserver(self)
+        super().let_go()
+        self.stop_preview()
+
     def accept(self):
         FreeCAD.removeDocumentObserver(self)
         self.obj.References = self.selection_widget.references

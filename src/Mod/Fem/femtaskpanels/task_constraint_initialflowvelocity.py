@@ -142,7 +142,6 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
 
     def reject(self):
         self._selectionWidget.finish_selection()
-        self._restore_visibility()
         return super().reject()
 
     def accept(self):
@@ -150,7 +149,6 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
             self.obj.References = self._selectionWidget.references
         self._applyWidgetChanges()
         self._selectionWidget.finish_selection()
-        self._restore_visibility()
         return super().accept()
 
     def _initParamWidget(self):

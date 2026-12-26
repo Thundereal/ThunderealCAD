@@ -434,12 +434,14 @@ class BlobPersistenceCases(BlobTestCase):
             self.assertContent(reopened.getObject("File%d" % index), b"payload %d" % index)
 
     def testArchiveLayout(self):
-        """Document.xml first, then the blob entries, then everything else."""
+        """The text for other programs (register 1220), Document.xml, then the blob entries,
+        then everything else."""
         doc = self.newDocument()
         self.fileObject(doc, "File1", b"layout")
         project = self.projectPath()
         doc.saveAs(project)
         names = zipfile.ZipFile(project).namelist()
+        self.assertEqual(names.pop(0), "README.txt")
         self.assertEqual(names[0], "Document.xml")
         self.assertTrue(names[1].startswith(BLOB_DIR + "/"))
         tail = [n for n in names[2:] if n.startswith(BLOB_DIR + "/")]

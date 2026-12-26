@@ -178,6 +178,84 @@ class ArchiveNoteCases(unittest.TestCase):
         self.each(claim)
 
 
+class CompactFileCases(unittest.TestCase):
+    """Every compact file begins with the text, whatever its ending and whoever writes it, the
+    same bytes each time; a standard one, and one saved as a folder, has none"""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="compact-files-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.doc = FreeCAD.newDocument("CompactFile")
+        self.addCleanup(self.closeAll, set(FreeCAD.listDocuments()) - {self.doc.Name})
+        self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+
+    def closeAll(self, others):
+        for name in set(FreeCAD.listDocuments()) - others:
+            FreeCAD.closeDocument(name)
+
+    def path(self, name):
+        return os.path.join(self.root, name)
+
+    def text(self, path):
+        """The first entry, stored as it is: a look at the file's first bytes shows it too"""
+        with zipfile.ZipFile(path) as archive:
+            info = archive.infolist()[0]
+            self.assertEqual((info.filename, info.compress_type, info.header_offset),
+                             (NAME, zipfile.ZIP_STORED, 0))
+            self.assertEqual(archive.namelist()[1], "Document.xml")
+            self.assertEqual(archive.namelist().count(NAME), 1)
+            return archive.read(NAME)
+
+    def testEveryCompactFileBeginsWithIt(self):
+        texts = []
+        for name in ("own.TStd", "common.FCStd"):
+            self.doc.saveAs(self.path(name))
+            texts.append(self.text(self.path(name)))
+        self.doc.Box.Length = 12
+        self.doc.recompute()
+        self.doc.save()
+        texts.append(self.text(self.path("common.FCStd")))
+        self.doc.saveCopy(self.path("copy.TStd"))
+        texts.append(self.text(self.path("copy.TStd")))
+        self.doc.saveCopy(self.path("bare.TStd"), False)
+        texts.append(self.text(self.path("bare.TStd")))
+        # Into the file's history only: the archive is written again from the one there
+        self.doc.saveToLog("kept")
+        texts.append(self.text(self.path("common.FCStd")))
+        self.doc.exportLinkedSet(self.path("set"))
+        texts.append(self.text(os.path.join(self.root, "set", "common.FCStd")))
+        self.assertEqual(len(set(texts)), 1, texts)
+        said = texts[0].decode("ascii")
+        self.assertIn(FreeCAD.ConfigGet("ExeName"), said)
+        for word in ("compact format", "Save As", "Standard"):
+            self.assertIn(word, said)
+
+    def testItOpensAgainWhole(self):
+        path = self.path("again.TStd")
+        self.doc.saveAs(path)
+        FreeCAD.closeDocument(self.doc.Name)
+        again = FreeCAD.openDocument(path)
+        self.assertEqual([o.Name for o in again.Objects], ["Box"])
+        self.assertAlmostEqual(again.Box.Shape.Volume, 1000, 6)
+        for version in again.getTransactionVersions():
+            self.assertNotIn(NAME, [name for name, _ in version["manifest"]])
+
+    def testAStandardFileHasNone(self):
+        self.doc.SaveSchemaVersion = 4
+        self.doc.saveAs(self.path("standard.FCStd"))
+        with zipfile.ZipFile(self.path("standard.FCStd")) as archive:
+            self.assertEqual(archive.namelist()[0], "Document.xml")
+            self.assertNotIn(NAME, archive.namelist())
+
+    def testAFolderHasNone(self):
+        folder = self.path("folder")
+        os.makedirs(folder)
+        self.doc.saveAs(folder)
+        self.assertIn("Document.xml", os.listdir(folder))
+        self.assertNotIn(NAME, os.listdir(folder))
+
+
 SAVES = r"""
 import FreeCAD, os
 root = os.environ["COMPACT_NAMES"]

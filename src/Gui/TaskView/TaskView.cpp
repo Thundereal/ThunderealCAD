@@ -41,6 +41,7 @@
 
 #include <optional>
 
+#include <App/AutoTransaction.h>
 #include <App/Document.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
@@ -2104,6 +2105,8 @@ void TaskView::reject(TaskDialog *dlg)
     dlg->setProperty("taskview_accept_or_reject", true);
     bool success = false;
     try {
+        // What the panel takes back can be redone
+        App::CancelledStepsKept kept;
         success = dlg->reject();
     }
     catch (...) {

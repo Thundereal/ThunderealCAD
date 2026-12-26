@@ -139,6 +139,30 @@ private:
     bool recordVObj;
 };
 
+/** For as long as one is there, an aborted step can be redone.
+ *
+ * What a task panel's Cancel stands in (Gui::TaskView::TaskView::reject()):
+ * the panel aborts its open step, and its user expects of what was cancelled
+ * what every undo gives, that Redo brings it again (register 1191). So
+ * Application::closeActiveTransaction(true) closes the step in place of
+ * throwing it away, and undoes it. What the step holds then counts: a panel's
+ * helpers made and removed in it are not in it any more, and one with nothing
+ * in it is no step. An abort anywhere else throws the step away, as ever.
+ */
+class AppExport CancelledStepsKept
+{
+public:
+    CancelledStepsKept();
+    ~CancelledStepsKept();
+    CancelledStepsKept(const CancelledStepsKept&) = delete;
+    CancelledStepsKept& operator=(const CancelledStepsKept&) = delete;
+
+    static bool isActive();
+
+    /// Private new operator to prevent heap allocation
+    void* operator new(std::size_t) = delete;
+};
+
 } // namespace App
 
 #endif // APP_AUTOTRANSACTION_H

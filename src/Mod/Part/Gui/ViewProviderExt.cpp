@@ -74,6 +74,7 @@
 # include <QApplication>
 # include <QAction>
 # include <QCoreApplication>
+# include <QPointer>
 # include <QTimer>
 # include <QMenu>
 # include <deque>
@@ -6103,15 +6104,23 @@ bool s_washing = false;
 
 void schedulePendingRebuildTick()
 {
-    static bool posted = false;
-    if (posted) {
-        return;
+    // One timer, and a coarse one. QTimer::singleShot() makes a precise one each time:
+    // on Windows its start and its end both ask for the resolution of the computer's
+    // timer, and on a busy computer that call held the window for up to half a second
+    // (register 1230). A single shot, so that it can be started again from its own
+    // tick, and runs in an event loop inside of it.
+    static QPointer<QTimer> timer;
+    if (!timer) {
+        timer = new QTimer(QCoreApplication::instance());
+        timer->setObjectName(QStringLiteral("PendingRebuildTick"));
+        timer->setTimerType(Qt::CoarseTimer);
+        timer->setSingleShot(true);
+        timer->setInterval(30);
+        QObject::connect(timer, &QTimer::timeout, timer, []() { pendingRebuildTick(); });
     }
-    posted = true;
-    QTimer::singleShot(30, []() {
-        posted = false;
-        pendingRebuildTick();
-    });
+    if (!timer->isActive()) {
+        timer->start();
+    }
 }
 
 void pendingRebuildTick()

@@ -7375,7 +7375,7 @@ fc_add_gui_test(GuiOtherPanelsLetGo_tests_run other-panels-let-go.py
                 --timeout 300)
 
 # FEM's panels that pick geometry give back what they hold however they go, and
-# open on a mesh without a shape (registers 1159, 1174, 1158)
+# open on a mesh without a shape (registers 1159, 1158)
 fc_add_gui_test(GuiFemPanelsLetGo_tests_run fem-panels-let-go.py
                 --timeout 600)
 

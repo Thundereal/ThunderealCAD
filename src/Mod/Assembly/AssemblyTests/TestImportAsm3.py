@@ -505,7 +505,7 @@ class TestImportAsm3(unittest.TestCase):
         App.closeDocument(self.doc.Name)
         # The sample's shapes carry an older version of the element names, so
         # in a window its open asks whether to recompute for the migration
-        # and waits for the answer (Gui/Application.cpp, "Recompution
+        # and waits for the answer (Gui/Application.cpp, "Recompute
         # required"); under a test nobody gives one, and the suite sat there
         # until its timeout. Not asked is what the console does and what the
         # answer "No" leaves: the file as it was saved, which is what is

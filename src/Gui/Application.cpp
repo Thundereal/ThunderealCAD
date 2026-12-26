@@ -883,7 +883,7 @@ Application::Application(bool GUIenabled)
             }
             WaitCursor wc;
             wc.restoreCursor();
-            auto res = QMessageBox::warning(getMainWindow(), QObject::tr("Recompution required"),
+            auto res = QMessageBox::warning(getMainWindow(), QObject::tr("Recompute required"),
                 QObject::tr("Some document(s) require recomputation for migration purpose. "
                             "It is highly recommended to perform a recomputation before "
                             "any modification to avoid compatibility problem.\n\n"

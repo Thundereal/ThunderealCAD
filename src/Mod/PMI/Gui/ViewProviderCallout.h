@@ -197,9 +197,13 @@ public:
     {
         return _lit;
     }
-    /// The pointer is over its strokes while it is edited: the view lights
-    /// nothing of an edited object, so it lights itself
+    /// The pointer is over its strokes while it is edited, where the view may
+    /// light nothing of it: it lights itself, unless the view does
     void setHovered(bool on);
+    /// The view lights it, selected or under the pointer: it is then drawn in
+    /// its own colour, which the view makes its highlight distinct from. Lit
+    /// by itself as well it would come out in a third (register 1211)
+    void setLitByView(bool on);
 
 private:
     void refresh();
@@ -222,6 +226,9 @@ private:
     Base::Color ownColor() const;
     void colourOutline();
     bool _hovered = false;
+    bool _litByView = false;
+    /// How it lights itself: not at all where the view does
+    Light litByItself() const;
 
     /// This one in edit and the panel gone on to another: that one, which
     /// the pointer is about; else null

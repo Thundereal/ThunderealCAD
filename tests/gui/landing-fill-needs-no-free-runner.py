@@ -147,11 +147,20 @@ def run():
     def climbs():
         return one.ViewObject.getLevelJobStats()
 
-    # what the plates themselves asked for, out of the way
+    # what the plates themselves asked for, out of the way: none more is asked for
+    # and none is out. On a loaded computer one was still out after 2 s at rest, and
+    # its landing in the middle of the edits was taken for the ball's
+    def out(stats):
+        return stats["started"] - stats["landed"] - stats["dropped"] - stats["refused"]
+
     before = None
-    while before != climbs():
+    end = time.monotonic() + 90
+    while time.monotonic() < end and (before != climbs() or out(before) > 0):
         before = climbs()
         pump(2)
+    if not check("precondition: the plates' own finer meshes have landed", out(before) <= 0,
+                 before):
+        return
     with open(HOLD, "w", encoding="utf-8") as f:
         f.write("a level build waits while this file is here\n")
     try:

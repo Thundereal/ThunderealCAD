@@ -58,11 +58,13 @@ class Turns(QtCore.QObject):
 turns = Turns()
 
 
-def do(name, what, wait):
-    """One step with the thread's eye on it"""
+def do(name, what, wait, rest=None):
+    """One step with the thread's eye on it, waited for until it is at rest"""
     step["name"], step["since"] = name, time.time()
     what()
     settle(wait)
+    if rest is not None and not rest():
+        until(rest, 3)
     step["since"] = None
 
 
@@ -158,6 +160,13 @@ def widths(f, wraps):
         do("the axis button pressed", button.click, 0.5)
     area.viewport().installEventFilter(turns)
     restless, across, wide, missed, held, loose = [], [], [], [], 0, 0
+
+    def fits():
+        # a bar across may show for a moment as the button is held wider, 27 ms at most
+        # where it was measured, and longer where few frames are composed
+        return (not area.horizontalScrollBar().isVisible()
+                and area.widget().width() <= area.viewport().width())
+
     last = max(by_itself, least + 60)
     for width in range(least, last + 1):
         name = tag + "dock %d" % width
@@ -167,10 +176,10 @@ def widths(f, wraps):
         for what in ("begins to blink", "stops"):
             turns.count = 0
             if what == "begins to blink":
-                do("%s, the axis button %s" % (name, what), lambda: begin(button), 0.3)
+                do("%s, the axis button %s" % (name, what), lambda: begin(button), 0.3, fits)
                 held += held_wide(button)
             else:
-                do("%s, the axis button %s" % (name, what), button.click, 0.25)
+                do("%s, the axis button %s" % (name, what), button.click, 0.25, fits)
                 loose += not held_wide(button)
             view = area.viewport().width()
             if turns.count > TURNS:

@@ -95,6 +95,15 @@ def settle(seconds):
         time.sleep(0.02)
 
 
+def until(so, limit):
+    """Until it is so in two looks, one after the other: what a panel does after a change
+    waits for windows to paint, and is slow where few frames are composed (register 1208)"""
+    end, looks = time.time() + limit, 0
+    while looks < 2 and time.time() < end:
+        looks = looks + 1 if so() else 0
+        settle(0.05)
+
+
 def mw():
     return FreeCADGui.getMainWindow()
 
@@ -458,6 +467,7 @@ def longer(f, phase):
         was = label.text()
         label.setText("Length measured along the axis")
         settle(1.5)
+        until(lambda: not cut(), 6)
         items = cut()
         wide = holder().width()
         check("%s: a text made longer during the edit is whole too" % phase, not items,
@@ -607,6 +617,10 @@ def wait_for_pick(tag, dragged_narrow=False):
     check("%s: waiting for the pick, nothing in the panel changes its width at a blink" % tag,
           not moved, (len(moved), {k: v[:4] for k, v in list(moved.items())[:4]}))
     for name, seen in labels.items():
+        # it takes its place for the text it shows first, before the other shows; where few
+        # frames are composed that is later than the first look
+        while len(seen) > 1 and seen[0][0] == seen[1][0]:
+            seen.pop(0)
         check("%s: waiting for the pick, the label %r is held at one width for both its texts"
               % (tag, name), len(set(least for _, least in seen)) == 1, seen[:6])
     if not labels:

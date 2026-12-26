@@ -2199,6 +2199,8 @@ View3DInventorViewer::~View3DInventorViewer()
     delete viewerEventFilter;
 
     if (_viewerPy) {
+        // A view closed by its tab has no Python call around it (register 1187)
+        Base::PyGILStateLocker lock;
         static_cast<View3DInventorViewerPy*>(_viewerPy)->_viewer = nullptr;
         Py_DECREF(_viewerPy);
     }

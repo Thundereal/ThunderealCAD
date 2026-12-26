@@ -74,10 +74,18 @@
 #include <QLoggingCategory>
 
 #include <set>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#if defined(__GLIBC__)
+#include <pthread.h>
+#include <unistd.h>
+#endif
 #include <App/UnreadAtOpening.h>
 #include <App/Document.h>
 #include <App/ParamRegistry.h>
 #include <App/SaveTrigger.h>
+#include <App/TransactionLog.h>
 #include <App/Transactions.h>
 #include <optional>
 #include <App/ViewObjectRequest.h>
@@ -4255,6 +4263,92 @@ QStyle* createPlatformStyle()
 
 } // anonymous namespace
 
+namespace
+{
+#if defined(__GLIBC__)
+/** Ends the process as it is, as a crash does: nothing is closed or taken down
+ *
+ * What is waited for, two seconds at most, is the transaction logs' writes: the
+ * next start has the documents back from them, with their last step. The lock
+ * file stays, by which it finds the session. An alarm ends what does not answer.
+ */
+[[noreturn]] void endAsItIs(int code)
+{
+    static volatile std::sig_atomic_t endCode = 0;
+    endCode = code;
+    std::signal(SIGALRM, [](int) { _exit(endCode); });
+    sigset_t alarmOnly;
+    sigemptyset(&alarmOnly);
+    sigaddset(&alarmOnly, SIGALRM);
+    pthread_sigmask(SIG_UNBLOCK, &alarmOnly, nullptr);
+    alarm(5);
+    std::fflush(stdout);
+    std::fputs("Ended by exit() with the main window open\n", stderr);
+    try {
+        App::TransactionLog::flushLiveLogs(2.0);
+    }
+    catch (...) {
+    }
+    _exit(code);
+}
+
+/** Ends the process when exit() is called while the main window is there
+ *
+ * The X library does so when the display goes away: a session closed under the
+ * program, a lost "ssh -X". The waiting deletes, the statics' destructors and
+ * the atexit handlers then ran inside whatever had called it, documents and
+ * views open: they waited for ever for the graphics driver's lock, or crashed
+ * (register 1182).
+ *
+ * exit() destroys the calling thread's own objects first, the newest first. Qt's
+ * is older than this one and delivers the waiting deletes: they are taken out
+ * here. A handler put in from here is the next to run after these, before any
+ * that was made earlier, and is told the code.
+ */
+struct ExitUnderMainWindow
+{
+    bool windowIsThere = false;
+    ~ExitUnderMainWindow()
+    {
+        if (windowIsThere) {
+            QCoreApplication::removePostedEvents(nullptr);
+            on_exit([](int code, void*) { endAsItIs(code); }, nullptr);
+        }
+    }
+};
+thread_local ExitUnderMainWindow exitUnderMainWindow;
+
+/// Whether the X server this program was shown on is gone. Qt leaves the event
+/// loop then, by QCoreApplication::exit(1)
+bool displayIsGone()
+{
+#if QT_CONFIG(xcb)
+    auto x11 = qApp->nativeInterface<QNativeInterface::QX11Application>();
+    if (x11 && x11->connection()) {
+        // the library Qt's plugin has loaded, not one more to link
+        if (void* xcb = dlopen("libxcb.so.1", RTLD_NOLOAD | RTLD_LAZY)) {
+            auto hasError = reinterpret_cast<int (*)(xcb_connection_t*)>(
+                dlsym(xcb, "xcb_connection_has_error"));
+            return hasError && hasError(x11->connection()) != 0;
+        }
+    }
+#endif
+    return false;
+}
+
+struct MainWindowIsThere
+{
+    MainWindowIsThere() { exitUnderMainWindow.windowIsThere = true; }
+    ~MainWindowIsThere() { exitUnderMainWindow.windowIsThere = false; }
+};
+#else
+struct MainWindowIsThere
+{
+    MainWindowIsThere() {}
+};
+#endif
+}  // namespace
+
 void Application::runApplication(void)
 {
     preAppSetup();
@@ -4310,6 +4404,8 @@ void Application::runApplication(void)
     styleInEffect.style = new ApplicationStyle(QApplication::style());
     QApplication::setStyle(styleInEffect.style);
 
+    // before both, so that it outlives them
+    MainWindowIsThere windowIsThere;
     Application app(true);
     MainWindow mw;
     mw.setProperty("QuitOnClosed", true);
@@ -4349,6 +4445,14 @@ void Application::runApplication(void)
 
         Base::Console().Log("Init: Executing event loop...\n");
         mainApp.exec();
+
+#if defined(__GLIBC__)
+        // Not closed one by one below: a closed document's folder goes, and
+        // with it what the next start would have it back from
+        if (displayIsGone()) {
+            endAsItIs(1);
+        }
+#endif
 
         // The loop can end without the main window ever having been
         // asked to close -- QCoreApplication::exit from a script -- and

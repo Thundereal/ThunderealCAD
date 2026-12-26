@@ -49,6 +49,7 @@
 #include "FeatureTransformed.h"
 #include "Body.h"
 #include "FeatureAddSub.h"
+#include "FeatureDressUp.h"
 #include "FeatureMirrored.h"
 #include "FeaturePattern.h"
 #include "FeatureSketchBased.h"
@@ -487,7 +488,28 @@ App::DocumentObjectExecReturn *Transformed::execute()
             if(feature->Suppress.getValue())
                 continue;
             std::vector<std::pair<Part::TopoShape, Type> > addsubshapes;
-            feature->getAddSubShape(addsubshapes);
+            auto dressup = Base::freecad_dynamic_cast<DressUp>(feature);
+            if (!dressup) {
+                feature->getAddSubShape(addsubshapes);
+            }
+            else {
+                // Two booleans of shapes that lie on each other give these,
+                // and may give them wrong. A pattern made from _Version 6 on
+                // has them tried again, and does not take wrong ones; one
+                // from before keeps the shape it had, and says so.
+                std::string wrong;
+                dressup->getAddSubShape(addsubshapes, _Version.getValue() > 5, wrong);
+                if (!wrong.empty() && _Version.getValue() > 5) {
+                    std::string msg("Cannot make the shapes to repeat of ");
+                    msg += feature->Label.getValue();
+                    msg += ": " + wrong;
+                    return new App::DocumentObjectExecReturn(msg);
+                }
+                if (!wrong.empty()) {
+                    FC_WARN(getFullName() << ": the pattern of " << feature->Label.getValue()
+                                          << " may be wrong: " << wrong);
+                }
+            }
             if (addsubshapes.empty())
                 continue;
             for (auto &v : addsubshapes) {
@@ -1062,7 +1084,7 @@ void Transformed::onChanged(const App::Property *prop) {
 void Transformed::setupObject () {
     FeatureAddSub::setupObject();
     CopyShape.setValue(false);
-    _Version.setValue(5);
+    _Version.setValue(6);
 }
 
 bool Transformed::isElementGenerated(const TopoShape &shape, const Data::MappedName &name) const

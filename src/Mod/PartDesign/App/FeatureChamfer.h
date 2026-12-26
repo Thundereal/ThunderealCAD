@@ -72,6 +72,10 @@ public:
     App::DocumentObjectExecReturn *execute() override;
     short mustExecute() const override;
     void setupObject() override;
+    double getDressUpSize() const override
+    {
+        return Size.getValue();
+    }
     /// returns the type name of the view provider
     const char* getViewProviderName() const override {
         return "PartDesignGui::ViewProviderChamfer";

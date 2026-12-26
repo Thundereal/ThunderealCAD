@@ -548,13 +548,107 @@ FileBlobManager& FileHistory::blobs()
     return *_blobs;
 }
 
+#ifdef FC_OS_WIN32
+namespace {
+
+/// `path`, clean and absolute, is on another computer: a share, or a drive
+/// connected to one. By Windows' own table: the network is not asked
+bool onNetwork(const QString& path)
+{
+    if (path.startsWith(QStringLiteral("//")))
+        return true;
+    const std::wstring root = QDir::toNativeSeparators(path.left(3)).toStdWString();
+    return GetDriveTypeW(root.c_str()) == DRIVE_REMOTE;
+}
+
+struct FileHandle
+{
+    /// To ask about the file or folder, not to read it: one that another
+    /// program has locked answers too
+    explicit FileHandle(const QString& path)
+        : handle(CreateFileW(QDir::toNativeSeparators(path).toStdWString().c_str(), 0,
+                             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                             OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr))
+    {}
+    ~FileHandle()
+    {
+        if (valid())
+            CloseHandle(handle);
+    }
+    FileHandle(const FileHandle&) = delete;
+    FileHandle& operator=(const FileHandle&) = delete;
+    bool valid() const { return handle != INVALID_HANDLE_VALUE; }
+    HANDLE handle;
+};
+
+/// Where Windows has the file or folder `path`; empty where it is not there,
+/// or on a volume that has no letter
+QString finalPath(const QString& path)
+{
+    const FileHandle file(path);
+    if (!file.valid())
+        return {};
+    std::wstring out(MAX_PATH, L'\0');
+    DWORD size = 0;
+    // Too small a buffer is answered with the size it takes
+    while ((size = GetFinalPathNameByHandleW(file.handle, out.data(),
+                                             static_cast<DWORD>(out.size()), 0)) >= out.size())
+        out.resize(size + 1);
+    if (!size)
+        return {};
+    out.resize(size);
+    QString res = QString::fromStdWString(out);
+    const QString share = QStringLiteral("\\\\?\\UNC\\"), local = QStringLiteral("\\\\?\\");
+    if (res.startsWith(share))
+        res = QStringLiteral("\\\\") + res.mid(share.size());
+    else if (res.startsWith(local))
+        res = res.mid(local.size());
+    return QDir::fromNativeSeparators(res);
+}
+
+/// finalPath() of the nearest folder of `path` that is there, and the rest as
+/// given: a save-as's target is known by one name before it is there and after
+QString physicalPath(const QString& path)
+{
+    QString head = path, tail;
+    for (;;) {
+        QString found = finalPath(head);
+        if (!found.isEmpty()) {
+            if (!tail.isEmpty() && found.endsWith(QLatin1Char('/')))
+                found.chop(1);
+            return found + tail;
+        }
+        const int cut = head.lastIndexOf(QLatin1Char('/'));
+        if (cut < 2 || head.size() <= 3)   // "D:/" itself has no answer
+            return {};
+        tail = head.mid(cut) + tail;
+        head.truncate(cut == 2 ? 3 : cut);
+    }
+}
+
+}   // namespace
+#endif
+
 std::string FileHistory::canonicalPath(const std::string& path)
 {
-    // Qt's canonical form, the one the rest of App compares and makes links
-    // relative by. It keeps a Windows 8.3 short name (TEMP may be one); a
-    // long form here alone mixed the two spellings into saved links.
     if (path.empty())
         return path;
+#ifdef FC_OS_WIN32
+    // Qt goes through a symbolic link here, and not through a junction or a
+    // subst drive, and it keeps an 8.3 short name (TEMP may be one); a save
+    // asks std::filesystem, which goes through all of them. So a document
+    // saved through a junction was in two places at once (register 1094).
+    // A server is not asked for more than Qt asks it
+    const QString given =
+        QDir::cleanPath(QFileInfo(QString::fromUtf8(path.c_str())).absoluteFilePath());
+    if (!onNetwork(given)) {
+        const QString physical = physicalPath(given);
+        if (!physical.isEmpty())
+            return physical.toUtf8().constData();
+    }
+#endif
+    // Qt's canonical form, the one the rest of App compares and makes links
+    // relative by.
     QFileInfo info(QDir::cleanPath(QString::fromUtf8(path.c_str())));
     QString canonical = info.canonicalFilePath();
     if (canonical.isEmpty()) {
@@ -600,14 +694,67 @@ QString longForm(const QString& canonical)
 #endif
 
 namespace {
+#ifdef FC_OS_WIN32
+/// `path` by the share its drive's letter stands for, if it does. From
+/// Windows' own table, such as \Device\Mup\;LanmanRedirector\;Z:0123\server\share
+QString byShare(const QString& path)
+{
+    if (path.size() < 2 || path[1] != QLatin1Char(':') || !onNetwork(path))
+        return path;
+    const std::wstring drive = path.left(2).toStdWString();
+    wchar_t buffer[1024];
+    if (!QueryDosDeviceW(drive.c_str(), buffer, 1024))
+        return path;
+    const QString device = QString::fromWCharArray(buffer);
+    const int mark = device.lastIndexOf(QStringLiteral("\\;") + path.left(2), -1,
+                                        Qt::CaseInsensitive);
+    const int cut = mark < 0 ? -1 : device.indexOf(QLatin1Char('\\'), mark + 1);
+    if (cut < 0)
+        return path;
+    return QStringLiteral("/") + QDir::fromNativeSeparators(device.mid(cut)) + path.mid(2);
+}
+
+/// Whether `folder` has "a" and "A" as two files, as a user may set it for one
+/// (Windows Subsystem for Linux does). Asked once
+bool tellsCaseApart(const QString& folder)
+{
+    static std::mutex mutex;
+    static std::map<QString, bool> known;
+    std::lock_guard<std::mutex> lock(mutex);
+    auto it = known.find(folder);
+    if (it != known.end())
+        return it->second;
+    const FileHandle file(folder);
+    if (!file.valid())
+        return false;
+    // FileCaseSensitiveInfo, FILE_CS_FLAG_CASE_SENSITIVE_DIR: not in every SDK
+    ULONG flags = 0;
+    const bool res = GetFileInformationByHandleEx(
+                         file.handle, static_cast<FILE_INFO_BY_HANDLE_CLASS>(23), &flags,
+                         sizeof(flags)) && (flags & 1);
+    known.emplace(folder, res);
+    return res;
+}
+#endif
+
 /// One key for one file, however a canonical path of it is spelled: on
-/// Windows the long form, case folded. The registry keys by it.
+/// Windows by the share, the long form, and case folded but for the file's
+/// own name where its folder tells cases apart. The registry keys by it.
 std::string identityKey(const std::string& canonical)
 {
 #ifdef FC_OS_WIN32
     if (canonical.empty())
         return canonical;
-    return longForm(QString::fromUtf8(canonical.c_str())).toLower().toUtf8().constData();
+    QString key = QString::fromUtf8(canonical.c_str());
+    if (onNetwork(key)) {
+        // No more asked of a server than its long names, as ever
+        return byShare(longForm(key)).toLower().toUtf8().constData();
+    }
+    const int cut = key.lastIndexOf(QLatin1Char('/'));
+    const QString low = key.toLower();
+    if (cut > 0 && low.mid(cut) != key.mid(cut) && tellsCaseApart(key.left(cut)))
+        return (low.left(cut) + key.mid(cut)).toUtf8().constData();
+    return low.toUtf8().constData();
 #else
     return canonical;
 #endif
@@ -616,10 +763,6 @@ std::string identityKey(const std::string& canonical)
 
 bool FileHistory::samePath(const std::string& a, const std::string& b)
 {
-    // canonicalPath keeps an 8.3 short name (TEMP may be one) where
-    // std::filesystem's canonical form, which the save writes by, is long:
-    // two spellings of one file, which the folder save never kept from
-    // (TransactionLogJournal.md sec 38.12).
     const std::string ca = canonicalPath(a);
     const std::string cb = canonicalPath(b);
     if (ca == cb)

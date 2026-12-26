@@ -500,9 +500,12 @@ private:
                 unlight(ViewProviderCallout::Light::Hovered);
                 break;
             case Gui::SelectionChanges::AddSelection:
+            case Gui::SelectionChanges::SetPreselect:
+                // The view lights it from here on (register 1211)
+                leaveToView(msg.Object.getSubObject());
+                break;
             case Gui::SelectionChanges::RmvSelection:
             case Gui::SelectionChanges::SetSelection:
-            case Gui::SelectionChanges::SetPreselect:
                 break;
             default:
                 return;
@@ -510,6 +513,18 @@ private:
         if (!_pending) {
             _pending = true;
             QTimer::singleShot(0, [this]() { update(); });
+        }
+    }
+
+    /// Lit by the view now, it no longer lights itself
+    void leaveToView(App::DocumentObject* obj)
+    {
+        auto callout = freecad_cast<PMI::Callout*>(obj);
+        auto vp = callout ? calloutView(callout) : nullptr;
+        if (vp) {
+            vp->setLitByView(true);
+            // Looked at again in update(), which may find it let go of since
+            _outlined.emplace_back(callout);
         }
     }
 
@@ -588,12 +603,14 @@ private:
             if (obj && !outlined.count(obj)) {
                 if (auto vp = calloutView(obj)) {
                     vp->showFaces(Light::None);
+                    vp->setLitByView(false);
                 }
             }
         }
         _outlined.clear();
         for (auto obj : outlined) {
             if (auto vp = calloutView(obj)) {
+                vp->setLitByView(true);
                 vp->showFaces(hoverOutlined.count(obj) ? Light::Hovered : Light::Selected);
                 _outlined.emplace_back(obj);
             }
@@ -764,19 +781,47 @@ void ViewProviderCallout::colourOutline()
     _outline.setColor(c.r, c.g, c.b);
 }
 
+ViewProviderCallout::Light ViewProviderCallout::litByItself() const
+{
+    if (_litByView) {
+        return Light::None;
+    }
+    return _hovered ? Light::Hovered : _lit;
+}
+
 void ViewProviderCallout::setLit(Light how)
 {
-    if (_lit != how) {
-        _lit = how;
+    const Light was = litByItself();
+    _lit = how;
+    if (litByItself() != was) {
+        refresh();
+    }
+}
+
+void ViewProviderCallout::setLitByView(bool on)
+{
+    const Light was = litByItself();
+    _litByView = on;
+    if (litByItself() != was) {
         refresh();
     }
 }
 
 void ViewProviderCallout::setHovered(bool on)
 {
-    if (_hovered != on) {
-        _hovered = on;
-        hoveredInEdit = on ? App::DocumentObjectT(getObject()) : App::DocumentObjectT();
+    if (_hovered == on) {
+        return;
+    }
+    const Light was = litByItself();
+    _hovered = on;
+    if (on) {
+        hoveredInEdit = App::DocumentObjectT(getObject());
+    }
+    else if (hoveredInEdit.getObject() == getObject()) {
+        // Not where the pointer went on to another one, which is on record now
+        hoveredInEdit = App::DocumentObjectT();
+    }
+    if (litByItself() != was) {
         refresh();
     }
 }
@@ -837,10 +882,10 @@ void ViewProviderCallout::refresh()
     }
     Base::Color own = ownColor();
     colourOutline();
-    // Lit by itself: under the pointer in its edit, where the view lights
-    // nothing, and by a PMI view it is in. In the colours the view lights
-    // with, each made distinct from its own where the two are close
-    const Light how = _hovered ? Light::Hovered : _lit;
+    // Lit by itself: under the pointer in its edit, and by a PMI view it is
+    // in, unless the view lights it. In the colours the view lights with,
+    // each made distinct from its own where the two are close
+    const Light how = litByItself();
     if (how != Light::None) {
         own = lightColor(how, &own);
     }
@@ -1428,10 +1473,10 @@ bool ViewProviderCallout::mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext
                     viewer->setEditingCursor(QCursor(Qt::SizeAllCursor));
                 }
             }
-            // and it is lit there, in the colour of what the pointer is over
+            // and it is lit there, in the colour of what the pointer is over,
+            // by the view or else by itself
             setHovered(on);
             if (host && host != this) {
-                // The view lights nothing of that one either
                 host->setHovered(next == host);
             }
         }

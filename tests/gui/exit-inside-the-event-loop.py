@@ -34,6 +34,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
+from freecad import hiddenprocess
 from PySide import QtCore
 
 OUT = os.environ.get("GT_OUT", ".")
@@ -225,7 +226,7 @@ def a_display():
     for number in range(200 + os.getpid() % 300, 600):
         if answers(number) or os.path.exists("/tmp/.X%d-lock" % number):
             continue
-        server = subprocess.Popen(
+        server = hiddenprocess.Popen(
             ["Xvfb", ":%d" % number, "-screen", "0", "1280x1024x24", "-nolisten", "tcp"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -255,7 +256,7 @@ def launch(code, name, work, env):
         f.write(code)
     program = os.path.join(FreeCAD.getHomePath(), "bin", "FreeCAD")
     with open(os.path.join(work, name + ".log"), "wb") as f:
-        return subprocess.Popen(
+        return hiddenprocess.Popen(
             [program, script], env=env, cwd=work, stdout=f, stderr=subprocess.STDOUT
         )
 

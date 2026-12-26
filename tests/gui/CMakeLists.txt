@@ -3352,6 +3352,12 @@ fc_add_gui_test(GuiCaptureWaitsForPendingRebuild_tests_run
 fc_add_gui_test(GuiPendingLandingFillsOnPool_tests_run
                 pending-landing-fills-on-pool.py
                 --timeout 500)
+# ... and does not wait for a worker to come free of the level builds: with the
+# only one kept in a finer mesh, an edit's new picture is there within seconds
+# of its mesh (register 1179)
+fc_add_gui_test(GuiLandingFillNeedsNoFreeRunner_tests_run
+                landing-fill-needs-no-free-runner.py
+                --timeout 400)
 # a pending rebuild's polls -- its tick, a picture's wait -- take its shape's
 # faces and edges once, not once a poll (register 740 (c))
 fc_add_gui_test(GuiPendingPollsWalkOnce_tests_run pending-polls-walk-once.py --timeout 300)

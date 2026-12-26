@@ -57,6 +57,7 @@
 #include <App/PropertyStandard.h>
 #include <App/ServiceWorkers.h>
 #include <Base/Console.h>
+#include <Base/FileInfo.h>
 #include <TopExp_Explorer.hxx>
 #include <Base/Interpreter.h>
 #include <Base/ThreadPool.h>
@@ -696,6 +697,30 @@ void queueLandingFromWorker(std::function<void()> fn, uint64_t gen = 0,
 
 void dispatchLevelJobs();
 
+/// The tests' way to keep a level build out for as long as they like
+/// (tests/gui/landing-fill-needs-no-free-runner.py): while the file that
+/// FC_TEST_LEVEL_HOLD names is there, a build waits before it meshes. Asked
+/// for once, at the first build; not set, it does nothing. The shutdown does
+/// not wait for the file.
+void holdForTest()
+{
+    static const std::string name = [] {
+        const char *env = std::getenv("FC_TEST_LEVEL_HOLD");
+        return std::string(env ? env : "");
+    }();
+    if (name.empty())
+        return;
+    const Base::FileInfo file(name);
+    while (file.exists()) {
+        {
+            std::lock_guard<std::mutex> lock(s_refineMutex);
+            if (s_refineStop)
+                return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+}
+
 /// One job, on a thread of the compute pool. \a twin is the private copy
 /// the GUI thread made of the job's shape when it handed the job out
 /// (null for a decimation job, which reads no shape at all).
@@ -761,6 +786,7 @@ void runLevelJob(RefineJob job, const std::shared_ptr<Part::MeshTwin> &twin)
         settleDescent(job);
         return;
     }
+    holdForTest();
     bool outOfMemory = false;
     // The twin, and nothing of the document's: the copy was made on
     // the GUI thread when this job was handed out, and its mesh is

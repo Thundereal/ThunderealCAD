@@ -7524,6 +7524,87 @@ class TestWorkerExport(unittest.TestCase):
         self.assertEqual(result["Status"], "Unfit", result)
         self.assertFalse(os.path.exists(os.path.join(self.dir, "x.step")))
 
+    @staticmethod
+    def childrenOf(pid):
+        """The processes `pid` started that still run"""
+        import subprocess
+
+        out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,stat=,comm="], capture_output=True,
+                             text=True, check=True).stdout
+        rows = [line.split(None, 3) for line in out.splitlines()]
+        return [int(r[0]) for r in rows if int(r[1]) == pid and not r[2].startswith("Z")
+                and len(r) > 3 and not r[3].strip().endswith("ps")]
+
+    def exportBall(self, tolerance):
+        """The export of a sphere there is not the memory for at 0.002 mm"""
+        path = os.path.join(self.dir, "ball-%s.stl" % tolerance)
+        job = self.pool.submit("export", {"module": "Mesh", "objects": ["Ball"], "file": path,
+                                          "keywords": {"tolerance": tolerance}},
+                               tag="export", pinned=True)
+        self.assertGreater(job, 0, self.pool.info()["Reason"])
+        return job, path
+
+    def ball(self):
+        import Part
+
+        ball = self.doc.addObject("Part::Feature", "Ball")
+        ball.Label = "The ball"
+        ball.Shape = Part.makeSphere(10)
+        self.doc.recompute()
+
+    def testAnExportTooFineForTheMemoryIsAnErrorInWords(self):
+        """What File > Export has a worker write is as fine as asked or an
+        error in words, as an export here (sec 127); the worker lives, and its
+        helper is gone when the job is over"""
+        os.environ["FC_TEST_HELPER_ROOM_MB"] = "700"
+        self.addCleanup(os.environ.pop, "FC_TEST_HELPER_ROOM_MB", None)
+        self.ball()
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        for tolerance, status in ((0.01, "Done"), (0.002, "Failed"), (0.01, "Done")):
+            with self.subTest(tolerance=tolerance, status=status):
+                job, path = self.exportBall(tolerance)
+                self.assertTrue(self.pool.wait(180), self.pool.info())
+                result = self.pool.result(job)
+                self.assertEqual(result["Status"], status, result)
+                self.assertFalse(result["Died"], result)
+                self.assertEqual(os.path.exists(path), status == "Done")
+                if status == "Failed":
+                    self.assertIn("'The ball'", result["Error"])
+                    self.assertIn("Not enough memory to mesh", result["Error"])
+                if os.name == "posix":
+                    workers = self.childrenOf(os.getpid())
+                    self.assertTrue(workers)
+                    self.assertEqual([self.childrenOf(w) for w in workers], [[]] * len(workers))
+
+    @unittest.skipUnless(os.name == "posix", "it sees its parent go on Linux and macOS")
+    def testAnExportsHelperGoesWithItsWorker(self):
+        """The worker killed in the middle of an export: its helper is gone
+        within two seconds, not when its mesh is made"""
+        import signal
+
+        self.ball()
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        self.exportBall(0.002)
+        pair = None
+        end = time.time() + 30
+        while not pair and time.time() < end:
+            self.pool.poll(50)
+            for worker in self.childrenOf(os.getpid()):
+                for helper in self.childrenOf(worker):
+                    pair = worker, helper
+        self.assertIsNotNone(pair, "the export's mesh is made by no helper")
+        time.sleep(1)  # in its mesh, which takes some 15 s
+        os.kill(pair[0], signal.SIGKILL)
+        began = time.monotonic()
+        while time.monotonic() - began < 60:
+            try:
+                os.kill(pair[1], 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        self.assertLess(time.monotonic() - began, 2)
+        self.pool.stop("the test is over")
+
 
 class TestWorkerCheck(unittest.TestCase):
     """Kind "part.check" (docs/WorkerProcess.md sec 25): Part_CheckGeometry's

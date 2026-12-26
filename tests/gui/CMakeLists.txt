@@ -3533,6 +3533,10 @@ fc_add_gui_test(GuiWorkersUnavailableSaid_tests_run workers-unavailable-said.py
 # until sec 89's run found it.
 fc_add_gui_test(GuiExportByWorker_tests_run export-by-worker.py
                 --timeout 300)
+# Std_Export of a mesh there is not the memory for: a box that names the object,
+# by a worker and here, and the file that was there kept (register 1203)
+fc_add_gui_test(GuiExportTooFine_tests_run export-too-fine.py
+                --timeout 400)
 
 # Part_CheckGeometry checks in a worker, by default, and here when the setting
 # says no; the panel lists the same either way.

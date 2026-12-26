@@ -646,7 +646,8 @@ class TaskAssemblyInsertLink(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
                 menu.exec_(event.globalPos())
                 return True
 
-        return super().eventFilter(watched, event)
+        # Not super()'s, which says no more and raises for a widget being deleted
+        return False
 
     def fullyLoadDocument(self, doc_to_load):
         """Closes and re-opens a document to load it fully."""

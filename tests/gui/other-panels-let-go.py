@@ -4,11 +4,11 @@
 Four panels took their observer off as OK or Cancel was pressed, one of them at
 OK alone: Assembly's mass properties and Insert component, the structure panel's
 "Extend Nodes" and "Connect Nodes", the dogbone dress-up. A panel also goes
-without either -- the edit ended by Shift+Esc, a macro's closeDialog(), another
+without either -- the edit ended as such, a macro's closeDialog(), another
 panel in its place -- and what the document or the user did next was then told
 to a panel that is gone.
 
-Claims, for each, ended by OK, Cancel, Shift+Esc's command where it is an edit
+Claims, for each, ended by OK, Cancel, the edit's own end where it is an edit
 and Control.closeDialog():
   - no observer of the panel's is left and no step of its is open;
   - no selection gate of its is left: a face can be picked;
@@ -28,7 +28,7 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 ONLY = [s for s in os.environ.get("GT_ONLY", "").split(",") if s]
-WAYS = ("OK", "Cancel", "Shift+Esc", "closeDialog()")
+WAYS = ("OK", "Cancel", "the edit's end", "closeDialog()")
 
 
 def note(msg):
@@ -176,7 +176,7 @@ def however_they_go():
     for part, what, opens, is_edit, buttons in PANELS:
         if ONLY and part not in ONLY:
             continue
-        for way in buttons + (("Shift+Esc",) if is_edit else ()) + ("closeDialog()",):
+        for way in buttons + (("the edit's end",) if is_edit else ()) + ("closeDialog()",):
             name = "%s, %s" % (what, way)
             before = list(observers.held)
             opens()
@@ -195,8 +195,8 @@ def however_they_go():
                 close_all()
                 continue
             note("INFO now " + name)
-            if way == "Shift+Esc":
-                FreeCADGui.runCommand("Std_ResetEdit", 0)
+            if way == "the edit's end":
+                FreeCADGui.activeDocument().resetEdit()
             elif way == "closeDialog()":
                 FreeCADGui.Control.closeDialog()
             else:

@@ -12,7 +12,8 @@ checked:
     and neither switches the dimension's automatic position off;
   - Cancel puts back what the panel changed and leaves no undo step;
   - Esc and Shift+Esc do what they do in every edit of the program: a plain
-    Esc leaves the panel up, Shift+Esc (End edit) ends it keeping the change
+    Esc leaves the panel up, Shift+Enter (End edit) ends it keeping the change,
+    Shift+Esc (Cancel edit) taking it back
     as one undo step, and with "Escape ends the edit" ticked Esc cancels;
   - a new note opens its panel at once with its text selected, ready to
     type: OK is one undo step for the note and its text, Cancel takes the
@@ -155,8 +156,8 @@ def press(which):
     return False
 
 
-def escape(target, modifier=Qt.NoModifier):
-    """Esc, or Shift+Esc, typed with the keys going to target"""
+def escape(target, modifier=Qt.NoModifier, key=Qt.Key_Escape):
+    """Esc, or Shift+Esc, or another key, typed with the keys going to target"""
     target.setFocus()
     if modifier == Qt.NoModifier:
         for kind in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress,
@@ -164,7 +165,7 @@ def escape(target, modifier=Qt.NoModifier):
             QtWidgets.QApplication.sendEvent(
                 target, QtGui.QKeyEvent(kind, Qt.Key_Escape, Qt.NoModifier))
     else:
-        QtTest.QTest.keyClick(target, Qt.Key_Escape, modifier)
+        QtTest.QTest.keyClick(target, key, modifier)
     pump(40)
 
 
@@ -439,8 +440,8 @@ def run():
                 check("a plain Esc leaves the panel up, as in every edit of the program",
                       panel() is not None and near(dia.TextHeight.Value, 7.0),
                       (panel() is not None, dia.TextHeight))
-                escape(height, Qt.ShiftModifier)
-                check("Shift+Esc ends the edit and keeps the change, one undo step",
+                escape(height, Qt.ShiftModifier, Qt.Key_Return)
+                check("Shift+Enter ends the edit and keeps the change, one undo step",
                       panel() is None and near(dia.TextHeight.Value, 7.0)
                       and doc.UndoCount == steps + 1,
                       (panel() is None, dia.TextHeight, steps, doc.UndoCount))
@@ -450,6 +451,15 @@ def run():
                 pump(20)
                 check("which one undo puts back", near(dia.TextHeight.Value, was[0]),
                       dia.TextHeight)
+                double_click_object(dia)
+                height = field(QtWidgets.QDoubleSpinBox, "textHeight")
+                height.setValue(7.0)
+                pump(10)
+                escape(height, Qt.ShiftModifier)
+                check("Shift+Esc ends the edit and takes the change back, no undo step",
+                      panel() is None and near(dia.TextHeight.Value, was[0])
+                      and doc.UndoCount == steps,
+                      (panel() is None, dia.TextHeight, steps, doc.UndoCount))
             steps = doc.UndoCount
             VIEW.SetBool("EscapeEndsEdit", True)
             double_click_object(dia)

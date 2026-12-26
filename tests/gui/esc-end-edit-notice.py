@@ -2,12 +2,12 @@
 message, each time (338; the user: "show it whenever the user press ESC
 with nothing to cancel while edit task is open").
 
-Escape stopped ending edits; Shift+Esc (End edit) does. The in-view notice
+Escape stopped ending edits; End edit and Cancel edit do. The in-view notice
 that said so (once per edit, three times in all, two buttons) is gone; the
 status bar says it instead, every time Escape in an edit found nothing to
 cancel:
-  "Esc does not end the edit. Press <End edit's key>, or tick '<the
-  checkbox>' in <Preferences> > <Display> > <Navigation>."
+  "Esc does not end the edit. Press <End edit's key> to keep the changes,
+  <Cancel edit's key> to cancel them, or tick '<the checkbox>' in <Preferences> > <Display> > <Navigation>."
 and, End edit bound to no key, "Use <Edit> > <End edit>, ..." in place of
 the key. Every name in it is read here from the real thing -- the key from
 Std_ResetEdit, the checkbox's text, its page's and group's titles and the
@@ -240,14 +240,14 @@ def real_names():
     return names
 
 
-def key_text():
-    seq = FreeCADGui.Command.get("Std_ResetEdit").getShortcut()
-    return QtGui.QKeySequence(seq).toString(QtGui.QKeySequence.NativeText)
+def key_texts():
+    seqs = [FreeCADGui.Command.get(n).getShortcut() for n in ("Std_ResetEdit", "Std_CancelEdit")]
+    return [QtGui.QKeySequence(s).toString(QtGui.QKeySequence.NativeText) for s in seqs]
 
 
 def names_all(msg, names, keyed):
     want = [names["box"], names["dialog"], names["group"], names["page"]]
-    want += [key_text()] if keyed else [names["menu"], names["command"]]
+    want += key_texts() if keyed else [names["menu"], names["command"]]
     missing = [w for w in want if not w or w not in msg]
     return not missing, missing
 
@@ -264,7 +264,7 @@ def run():
         mw.statusBar().messageChanged.connect(heard)
         names = real_names()
         state["names"] = names
-        note("INFO the real names: %s; the key %r" % (names, key_text()))
+        note("INFO the real names: %s; the key %r" % (names, key_texts()))
         check("the real names are all found",
               all(names.get(k) for k in ("box", "dialog", "group", "page", "menu", "command")),
               names)

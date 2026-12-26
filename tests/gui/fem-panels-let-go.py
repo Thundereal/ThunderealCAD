@@ -1,7 +1,7 @@
 """What a FEM panel holds is given back however the panel goes, and the panels of
 constraints open on a mesh that has no shape (registers 1159 and 1158).
 
-A FEM edit ended by Shift+Esc closes its panel without OK and without Cancel,
+A FEM edit ended as such closes its panel without OK and without Cancel,
 which alone took the panel's selection observer off -- and, of the advanced
 mesh refinement, its document observer. Every later pick was then handed to a
 panel that is gone, and the part shown for the panel stayed shown.
@@ -11,13 +11,13 @@ made from. One read from a file has none: the panel did not open, with an error
 in the report view.
 
 Claims, for each panel that picks geometry, with "Add" pressed in each of its
-lists, ended by OK, Cancel, Shift+Esc's command, Control.closeDialog() and the
+lists, ended by OK, Cancel, the edit's end, Control.closeDialog() and the
 closing of the document:
   - no observer of the panel's is left;
   - the part, shown for the panel in place of the mesh, is as visible as before;
 for the eight that show the part in place of the mesh, opened as a user does it,
 by the command or by a double click in the tree, the mesh shown and the part not:
-  - Cancel leaves both as they were; OK and Shift+Esc leave the part hidden;
+  - Cancel leaves both as they were; OK and the edit's end leave the part hidden;
   - undone, both are as they were, and redone as after the edit;
 and for the eight on a mesh without a shape:
   - the panel opens and says that there is no shape to select on;
@@ -37,7 +37,7 @@ from PySide import QtCore, QtGui, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 ONLY = [s for s in os.environ.get("GT_ONLY", "").split(",") if s]
-WAYS = ("OK", "Cancel", "Shift+Esc", "closeDialog()", "closing the document")
+WAYS = ("OK", "Cancel", "the edit's end", "closeDialog()", "closing the document")
 NEW_MESH = ("Region", "BoundaryLayer", "Distance", "Manipulate", "Advanced")
 NEW_MESH += ("Group", "TransfiniteCurve", "TransfiniteSurface", "TransfiniteVolume")
 ON_SHAPE = ("BodyHeatSource", "CurrentDensity", "ElectricChargeDensity", "Electromagnetic")
@@ -161,8 +161,8 @@ def end(way, doc):
         press(QtWidgets.QDialogButtonBox.Ok)
     elif way == "Cancel":
         press(QtWidgets.QDialogButtonBox.Cancel)
-    elif way == "Shift+Esc":
-        FreeCADGui.runCommand("Std_ResetEdit", 0)
+    elif way == "the edit's end":
+        FreeCADGui.getDocument(doc.Name).resetEdit()
     elif way == "closeDialog()":
         FreeCADGui.Control.closeDialog()
     else:
@@ -237,8 +237,8 @@ def what_is_shown():
     import FemGui
 
     first = (True, False)
-    cases = [(n, "command", way) for n in ON_SHAPE for way in ("OK", "Cancel", "Shift+Esc")]
-    cases += [("InitialPressure", "double click", way) for way in ("OK", "Cancel", "Shift+Esc")]
+    cases = [(n, "command", way) for n in ON_SHAPE for way in ("OK", "Cancel", "the edit's end")]
+    cases += [("InitialPressure", "double click", way) for way in ("OK", "Cancel", "the edit's end")]
     for panel, opened, way in cases:
         name = "%s by its %s, %s" % (panel, opened, way)
         doc, analysis, mesh, part = scene(True)

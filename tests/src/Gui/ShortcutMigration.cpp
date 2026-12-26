@@ -72,6 +72,24 @@ TEST_F(ShortcutMigration, anEscChosenAfterTheMoveIsKept)
     EXPECT_EQ(stored(), "Esc");
 }
 
+// End edit's key is Shift+Enter, Shift+Esc is Cancel edit's (1190)
+TEST_F(ShortcutMigration, aStoredShiftEscOfEndEditIsRemoved)
+{
+    shortcuts->SetASCII("Std_ResetEdit", "Shift+Esc");
+    Gui::ShortcutManager::migrateStoredDefaults(shortcuts);
+    EXPECT_EQ(shortcuts->GetASCII("Std_ResetEdit", "<none>"), "<none>");
+    shortcuts->SetASCII("Std_ResetEdit", "Shift+Esc");  // the user's choice
+    Gui::ShortcutManager::migrateStoredDefaults(shortcuts);
+    EXPECT_EQ(shortcuts->GetASCII("Std_ResetEdit", "<none>"), "Shift+Esc");
+}
+
+TEST_F(ShortcutMigration, anotherKeyOfEndEditIsKept)
+{
+    shortcuts->SetASCII("Std_ResetEdit", "Ctrl+J");
+    Gui::ShortcutManager::migrateStoredDefaults(shortcuts);
+    EXPECT_EQ(shortcuts->GetASCII("Std_ResetEdit", "<none>"), "Ctrl+J");
+}
+
 TEST_F(ShortcutMigration, otherCommandsAreLeftAlone)
 {
     shortcuts->SetASCII("Std_ViewFitAll", "Esc");

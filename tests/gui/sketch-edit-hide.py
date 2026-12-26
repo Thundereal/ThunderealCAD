@@ -23,6 +23,7 @@ is still drawn" fail.
 """
 import os
 import re
+import time
 import traceback
 import zipfile
 
@@ -62,9 +63,16 @@ def ink(view, pt, source, tag, red=False):
     FreeCADGui.getMainWindow().setActiveWindow(view)
     settle()
     path = os.path.join(OUT, "%s.png" % tag)
-    view.saveRenderDump(path, source)
-    img = QtGui.QImage(path)
-    if (img.width(), img.height()) != tuple(view.getSize()):
+    # A view still growing -- the window just maximized, a panel just closed --
+    # has a frame of the size before: the point is then somewhere else in it
+    for _ in range(20):
+        view.saveRenderDump(path, source)
+        img = QtGui.QImage(path)
+        if (img.width(), img.height()) == tuple(view.getSize()):
+            break
+        time.sleep(0.1)
+        settle()
+    else:
         note("%s: frame %sx%s, view %s" % (tag, img.width(), img.height(), view.getSize()))
     x, y = view.getPointOnViewport(pt)
     x, y = int(x), int(img.height() - 1 - y)

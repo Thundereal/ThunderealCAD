@@ -353,6 +353,14 @@ def resized():
              "%s -> %s" % (STATE["view"], view)):
         box = at_edge("the view made taller again (%dx%d)" % (view.width(), view.height()), view)
         first = STATE.get("first")
+        if box and view.size() != STATE["view"].size() and not STATE.get("again"):
+            # The window came back with a larger view than it began with, as on
+            # a Mac: the bar's place is another there. Once more, from this one
+            note("INFO the view is %s now, it was %s: made shorter and taller once more"
+                 % (view, STATE["view"]))
+            STATE.update(view=view, first=box, again=True)
+            resized()
+            return
         if box and first:
             check("... the bar within a pixel of where it was first",
                   abs(box[0] - first[0]) <= 1 and abs(box[1] - first[1]) <= 1,

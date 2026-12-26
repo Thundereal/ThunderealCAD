@@ -170,9 +170,12 @@ def step_text():
 
 
 def to_window(x, y):
+    """A pixel of the view, y up, in the main window's coordinates: Qt's units,
+    of which one is two pixels on a screen of twice the resolution"""
     width, height = view().getSize()
     w = viewer_widget()
-    local = QtCore.QPoint(int(round(x)), int(round(height - 1 - y)))
+    ratio = w.devicePixelRatioF()
+    local = QtCore.QPoint(int(round(x / ratio)), int(round((height - 1 - y) / ratio)))
     g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
     return mw().mapFromGlobal(g)
 
@@ -414,11 +417,8 @@ def pad_part():
     btn = menu_button()
     at = label_pixel()
     if btn is not None and at is not None:
-        width, height = view().getSize()
-        vp = viewer_widget().viewport() if hasattr(viewer_widget(), "viewport") \
-            else viewer_widget()
         centre = btn.mapToGlobal(QtCore.QPoint(btn.width() // 2, btn.height() // 2))
-        label = vp.mapToGlobal(QtCore.QPoint(int(at[0]), int(height - 1 - at[1])))
+        label = mw().mapToGlobal(to_window(*at))
         check("... in the top row, right of the menu button",
               label.x() > centre.x() + btn.width() // 2
               and abs(label.y() - centre.y()) <= btn.height(),
@@ -549,15 +549,19 @@ def pad_part():
 
 
 def rotation_handle_pixel():
-    from pivy import coin
+    # Coarse first, then closely about what that found: every other pixel of a
+    # large view is a million picks, a quarter of an hour
+    def scan(x0, x1, y0, y1, step):
+        return [(x, y) for y in range(max(0, y0), min(h, y1), step)
+                for x in range(max(0, x0), min(w, x1), step)
+                if dragger_at(x, y, "RotationDraggerContainer")]
 
-    rm = view().getViewer().getSoRenderManager()
     w, h = view().getSize()
-    hits = []
-    for y in range(0, h, 2):
-        for x in range(0, w, 2):
-            if dragger_at(x, y, "RotationDraggerContainer"):
-                hits.append((x, y))
+    step = int(8 * viewer_widget().devicePixelRatioF())
+    hits = scan(0, w, 0, h, step)
+    if hits:
+        xs, ys = [p[0] for p in hits], [p[1] for p in hits]
+        hits = scan(min(xs) - step, max(xs) + step, min(ys) - step, max(ys) + step, 2)
     return (hits[len(hits) // 2] if hits else None), len(hits)
 
 

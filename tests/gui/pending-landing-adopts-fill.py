@@ -157,6 +157,13 @@ def image(view, path):
     return QtGui.QImage(path)
 
 
+def green(c):
+    """Whether a mean colour is a green, the selection's: by its hue. How far
+    green stands over red goes with how much light the face has in the view"""
+    q = QtGui.QColor(*c)
+    return q.hsvSaturation() >= 40 and 80 <= q.hsvHue() <= 170
+
+
 def colour(img, xy, r=4):
     x, y = xy
     y = img.height() - 1 - y
@@ -262,7 +269,7 @@ def run():
     check("the plate selected as the tree does while the fill is out is kept, and drawn in"
           " the selection colour after the landing",
           "Plate" in during[0] and landed and "Plate" in selected()
-          and c is not None and c[1] > c[0] + 60, "selection %s, pixel %s" % (selected(), c))
+          and c is not None and green(c), "selection %s, pixel %s" % (selected(), c))
     picked = view.getObjectInfo(xy)
     check("after the landing the plate is pickable again",
           picked is not None and picked.get("Object") == "Plate", picked)

@@ -753,18 +753,21 @@ def run():
           lambda: view.getObjectInfo(xy),
           lambda info: not info or info.get("Object") != "Plate", lambda info: info)
     if w is not None:
-        wy = xy[1] if not flip else w.height() - 1 - xy[1]
+        # the view's pixel in Qt's units, which the pointer goes by
+        ratio = w.devicePixelRatioF()
+        wx = xy[0] / ratio
+        wy = xy[1] / ratio if not flip else w.height() - (1 + xy[1]) / ratio
 
         def hover():
-            mouse(w, QtCore.QEvent.MouseMove, (xy[0], wy), QtCore.Qt.NoButton,
+            mouse(w, QtCore.QEvent.MouseMove, (wx, wy), QtCore.Qt.NoButton,
                   QtCore.Qt.NoButton)
             pump(0.2)
             return FreeCADGui.Selection.getPreselection().ObjectName
 
         def click():
-            mouse(w, QtCore.QEvent.MouseButtonPress, (xy[0], wy), QtCore.Qt.LeftButton,
+            mouse(w, QtCore.QEvent.MouseButtonPress, (wx, wy), QtCore.Qt.LeftButton,
                   QtCore.Qt.LeftButton)
-            mouse(w, QtCore.QEvent.MouseButtonRelease, (xy[0], wy), QtCore.Qt.LeftButton,
+            mouse(w, QtCore.QEvent.MouseButtonRelease, (wx, wy), QtCore.Qt.LeftButton,
                   QtCore.Qt.NoButton)
             pump(0.2)
             return selected_objects()

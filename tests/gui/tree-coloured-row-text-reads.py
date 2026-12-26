@@ -113,7 +113,9 @@ def contrast(a, b):
 
 def name_columns(img, ground):
     """The columns the name is in: from the right end of the row's colour to
-    the left, the ink up to the first gap of 4 columns, the icons' distance"""
+    the left, the ink up to the first gap of 4 columns, the icons' distance
+    -- 4 of Qt's units: the picture has the screen's pixels"""
+    wide = 4 * img.devicePixelRatio()
     of = [sum(1 for y in range(img.height()) if img.pixelColor(x, y).rgb() == ground.rgb())
           for x in range(img.width())]
     coloured = [x for x, n in enumerate(of) if n * 2 > img.height()]
@@ -126,7 +128,7 @@ def name_columns(img, ground):
             gap = 0
         elif ink:
             gap += 1
-            if gap >= 4:
+            if gap >= wide:
                 break
     return ink
 
@@ -144,10 +146,11 @@ def reads(where, obj, key, default):
         return False
     columns = name_columns(img, want)
     fm = tree().fontMetrics()
+    name = len(columns) / img.devicePixelRatio()
     if not check("%s: the name is found in it" % where,
-                 abs(len(columns) - fm.horizontalAdvance("88888888")) <= 14,
-                 "%d columns of ink, %d the name's width"
-                 % (len(columns), fm.horizontalAdvance("88888888"))):
+                 abs(name - fm.horizontalAdvance("88888888")) <= 14,
+                 "%d wide the ink, %d the name's width"
+                 % (name, fm.horizontalAdvance("88888888"))):
         return False
     ink = [img.pixelColor(x, y) for x in columns for y in range(1, img.height() - 1)]
     best = max(ink, key=lambda c: contrast(c, want))

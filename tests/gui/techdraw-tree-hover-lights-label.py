@@ -79,9 +79,11 @@ def dark_near(gv, scene_pt, half, name):
     img = viewport_image(gv)
     img.save(os.path.join(OUT, name + ".png"))
     c = gv.mapFromScene(QtCore.QPointF(*scene_pt))
+    # Qt's units in the picture's pixels
+    r = img.width() / float(gv.viewport().width())
     count = 0
-    for y in range(c.y() - half[1], c.y() + half[1]):
-        for x in range(c.x() - half[0], c.x() + half[0]):
+    for y in range(int((c.y() - half[1]) * r), int((c.y() + half[1]) * r)):
+        for x in range(int((c.x() - half[0]) * r), int((c.x() + half[0]) * r)):
             if 0 <= x < img.width() and 0 <= y < img.height():
                 p = QtGui.QColor(img.pixel(x, y))
                 if p.red() + p.green() + p.blue() < 160:

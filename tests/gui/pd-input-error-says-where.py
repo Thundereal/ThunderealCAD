@@ -6,6 +6,7 @@ is no sheet metal. Claims: the box says that the feature is in the tree and that
 a double click opens it; it is there, in error; and a double click opens it.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -16,6 +17,8 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 said = []
+# macOS shows no title on a message box, and Qt gives it back empty
+TITLES = ("Input error", "") if sys.platform == "darwin" else ("Input error",)
 
 
 def note(msg):
@@ -75,7 +78,7 @@ def run():
                 break
         settle(1.5)
         check("OK says what is wrong, and where the feature is",
-              len(said) == 1 and said[0][0] == "Input error" and "sheet metal" in said[0][1]
+              len(said) == 1 and said[0][0] in TITLES and "sheet metal" in said[0][1]
               and "in the tree" in said[0][1] and "double click" in said[0][1], said)
         check("it is there, in error", feature in body.Group and not feature.isValid(),
               feature.State)

@@ -24,6 +24,7 @@ import traceback
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import numpy
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
 
@@ -79,20 +80,22 @@ def picture():
     return viewport().grab().toImage()
 
 
+def pixels(image):
+    """Every other pixel of every other row, its blue, green and red. Read as
+    one: pixel by pixel this test took longer than its 300 s on a large view"""
+    image = image.convertToFormat(QtGui.QImage.Format_RGB32)
+    rows = numpy.frombuffer(image.constBits(), dtype=numpy.uint8)
+    rows = rows.reshape(image.height(), image.bytesPerLine())
+    return rows[::2, :image.width() * 4].reshape(-1, image.width(), 4)[:, ::2, :3].astype(int)
+
+
 def near(image, colour):
-    n = 0
-    for y in range(0, image.height(), 2):
-        for x in range(0, image.width(), 2):
-            c = image.pixelColor(x, y)
-            if (abs(c.red() - colour.red()) + abs(c.green() - colour.green())
-                    + abs(c.blue() - colour.blue())) < 60:
-                n += 1
-    return n
+    want = (colour.blue(), colour.green(), colour.red())
+    return int((abs(pixels(image) - want).sum(axis=2) < 60).sum())
 
 
 def differ(a, b):
-    return sum(1 for y in range(0, a.height(), 2) for x in range(0, a.width(), 2)
-               if a.pixel(x, y) != b.pixel(x, y))
+    return int((pixels(a) != pixels(b)).any(axis=2).sum())
 
 
 def run():
@@ -218,19 +221,20 @@ def colours(name, colour, docname):
     pump(40)
     port = viewport()
     spot = None
-    for step in range(4, 40):
-        for q in ((x, y) for y in range(20, port.height() - 20, 24) for x in (step * 20,)):
-            if q[0] >= port.width() - 10:
-                continue
-            QtTest.QTest.mouseMove(port, QtCore.QPoint(*q))
-            pump(1)
-            if near(picture(), colour) > near(rest, colour) + 300:
-                spot = q
-                break
-        if spot:
+    # its strokes are where the picture of it lit has the colour and the one at
+    # rest has not: a hundred places among those, not the whole view searched
+    lit = [(abs(pixels(image) - (colour.blue(), colour.green(), colour.red())).sum(axis=2) < 60)
+           for image in (plain, rest)]
+    ys, xs = numpy.nonzero(lit[0] & ~lit[1])
+    ratio = plain.width() / float(port.width())
+    for k in range(0, len(xs), max(1, len(xs) // 100)):
+        q = (int(2 * xs[k] / ratio), int(2 * ys[k] / ratio))
+        QtTest.QTest.mouseMove(port, QtCore.QPoint(*q))
+        pump(1)
+        if near(picture(), colour) > near(rest, colour) + 300:
+            spot = q
             break
-    note("INFO %s: its strokes under the pointer at %s" % (name, spot))
-    if spot:
+    if check("%s: precondition, its strokes light under the pointer" % name, spot, spot):
         for w in (port, port.parentWidget(), port.parentWidget().parentWidget()):
             QtWidgets.QApplication.sendEvent(w, QtCore.QEvent(QtCore.QEvent.Leave))
         most, _ = light()

@@ -46,7 +46,7 @@ LABELS = {
     "Constraint4": ("distance below its line", (0, 18, 40, 28), "DISTANCE", -8.0),
 }
 MIN_FILL = 0.95
-# pixels the hit rectangle may differ from the text's size by
+# Qt's pixels the hit rectangle may differ from the text's size by
 SIZE_SLACK = 2
 
 
@@ -143,8 +143,9 @@ def check_label(view, name, tag=""):
         return
     w, h = box[2] - box[0] + 1, box[3] - box[1] + 1
     sizes = state["sizes"].get(dtype, [])
+    slack = SIZE_SLACK * view.graphicsView().viewport().devicePixelRatioF()
     check("%sand over the whole of its text" % tag,
-          any(abs(w - tw) <= SIZE_SLACK and abs(h - th) <= SIZE_SLACK for tw, th in sizes),
+          any(abs(w - tw) <= slack and abs(h - th) <= slack for tw, th in sizes),
           "hit %dx%d, text %s" % (w, h, sizes))
 
 

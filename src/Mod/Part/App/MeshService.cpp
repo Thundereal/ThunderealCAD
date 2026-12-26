@@ -763,6 +763,8 @@ struct Ask
     double deflection = 0;
     double angle = 0;
     bool relative = false;
+    /// The bytes there were for it, over the floor
+    std::size_t room = 0;
 
     explicit Ask(const IMeshTools_Parameters& p)
         : deflection(p.Deflection)
@@ -794,13 +796,24 @@ struct ClientState
         std::vector<Ask> asks;
     };
     std::unordered_map<const TopoDS_TShape*, Hungry> hungry;
-    /// Whether an ask no finer did not get its memory. Under the lock
+    /// Whether an ask no finer did not get its memory, and there is not half
+    /// as much again now: how much it would have taken nobody knows. Under
+    /// the lock
     bool tooMuch(const TopoDS_Shape& shape, const Ask& ask) const
     {
         auto it = hungry.find(shape.TShape().get());
-        return it != hungry.end()
-            && std::any_of(it->second.asks.begin(), it->second.asks.end(),
-                           [&](const Ask& had) { return ask.asMuchAs(had); });
+        if (it == hungry.end()) {
+            return false;
+        }
+        std::size_t had = 0;
+        bool found = false;
+        for (auto& a : it->second.asks) {
+            if (ask.asMuchAs(a)) {
+                found = true;
+                had = std::max(had, a.room);
+            }
+        }
+        return found && App::ServiceWorkers::room() < had + had / 2;
     }
     bool saidFallBack = false;
 };
@@ -1008,14 +1021,16 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
             // The ask is remembered, not the shape: a coarser mesh of it can
             // still be made. Not made here either, where the memory is the
             // same and what it takes with it is the application
-            FC_WARN("meshing " << name << ": " << reply.error
-                               << "; not enough memory at this detail, not meshed");
+            // Said to the user by the view that shows less for it
+            FC_LOG("meshing " << name << ": " << reply.error
+                              << "; not enough memory at this detail, not meshed");
             if (noMemory) {
                 *noMemory = true;
             }
             std::lock_guard<std::mutex> lock(client().lock);
             ++client().stats.noMemory;
-            const Ask ask(params);
+            Ask ask(params);
+            ask.room = std::max<std::size_t>(reply.room, 1);
             auto& of = client().hungry[key.TShape().get()];
             of.shape = key.TShape();
             // Those it answers for go

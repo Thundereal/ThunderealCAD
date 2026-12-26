@@ -8284,3 +8284,62 @@ marked.
 Tests: `AssemblyTests.TestExplodedView.TestExplodedViewAtSteps.testDrawnAgainAfterAWorker`,
 `TestWorkerRecompute.testWhatAPutInLeavesDueIsMadeAfterItOnce`,
 `testWhatIsMadeAfterAPutInGoesWhereAnyResultGoes`.
+
+## 126. The mesh helpers leave the machine its memory (register 1201, 2026-12-26)
+
+A plate of 3000 holes at a deviation of 0.02 and an angle of 2 degrees, and
+four shapes more, grew three helpers to 9.0, 5.6 and 5.3 GB beside the
+program's 2.6; `systemd-oomd` ended the user's session with it, and the other
+programs open in it. The floor there was (`LevelMemoryFloorMB`, a sixteenth of
+the memory and 512 MB at least) kept a finer mesh from being started; nothing
+looked at what a helper grew to, and neither the pre-mesh nor a view's own build
+asked at all.
+
+Measured, one helper alone: memory grows by 0.4 to 0.6 GB a second. A plate of
+200 faces at 0.05 mm and 0.1 rad takes 330 MB, one of 326 faces at 0.02 mm and
+0.035 rad 3.6 GB in 55 s, one of 1006 faces at 0.05 mm and 0.1 rad 4.1 GB in 62 s:
+the size of a request says little of it.
+
+`ServiceWorkers`, so for every caller:
+
+- **While calls are out**, the owners' threads look at the memory: the machine's
+  and, on Linux, that of each control group this process is in
+  (`Base::availableMemory()`), and each helper's own (`Base::processMemory()`).
+  Every second at most, and down to 0.05 s the less there is over the floor. Under
+  the floor -- or under twice the floor with the system saying "critically low" --
+  the helper that grew the most over its call is ended, then it is looked at again.
+  Where the helpers' growth is small another program has the memory, and none is
+  ended.
+- **Before a call goes out** beside others there must be room for it: 64 MB for a
+  small request, 512 MB for one past 64 KB (some 85 faces), and what the others may still take of
+  theirs. Without it the call waits. The only call never does: nothing would make
+  the room, and an ordinary part takes little. Nor does one from the application's
+  thread or with Python's lock: it goes at once, and the looks are what bounds it.
+- **The reply says `noMemory`**, not `died`. So does that of a helper killed from
+  outside (SIGKILL: the kernel, for its memory) or out of memory in itself. The
+  helpers ask the kernel to be taken before the program (`oom_score_adj`).
+
+`Part::meshShape()` keeps the ask, not the shape: the same deviation and angle or a
+finer one is refused at once until there is half as much room again as it had; a
+coarser one is made. Before, a helper killed for its memory was taken for one the
+shape had crashed, and the shape was refused at every deviation for the rest of the
+session. A view shows such a shape at the ladder's coarsest mesh, the report view
+says so once a session, and a level's build that was not made is no longer landed
+as if it had been (`meshForLevel()` dropped the answer).
+
+Only what is drawn may be coarser than asked. An export, `tessellate()`, a measure
+and a saved mesh do not go through a helper: they mesh in this process, as fine as
+asked, and nothing here bounds what they take (register 1203). Nor is a recompute
+worker ended for its memory: it counts in what is taken. Known besides: OCCT's
+mesher takes a failed allocation for a face it could not mesh
+(`BRepMesh_BaseMeshAlgo`), so where the system refuses memory rather than
+overcommit it, a face can come back without a mesh and nothing says why.
+
+`FC_TEST_HELPER_ROOM_MB` has the helpers live as in a machine with that much free.
+Tests: `MeshServiceTest` (`testAMeshThatTakesTheFreeMemoryIsEnded`,
+`testLargeMeshesWaitForRoomBesideEachOther`,
+`testTheApplicationsThreadDoesNotWaitForRoom`, `testASmallMachineDrawsOrdinaryParts`,
+`testWhatIsNoPictureIsNeverCoarser`,
+`testAShapeWhoseHelperRanOutOfMemoryIsMadeCoarser`,
+`testTheSameAskIsNotMadeAgainAfterItRanOutOfMemory`), `GroupMemoryTest`,
+`tests/gui/meshes-keep-to-the-memory.py`, `tests/gui/level-mesh-not-made.py`.

@@ -52,6 +52,14 @@ namespace App
  * however long they are idle; the processes of the others end once idle
  * for ServiceIdleSeconds (30), and are started again when wanted
  * (docs/WorkerProcess.md sec 71).
+ *
+ * They do not take the machine's memory from it (sec 126). Under a floor
+ * (LevelMemoryFloorMB of Preferences/View/Render) the helper that grew the
+ * most over its call is ended, and its call is one of Reply::noMemory. And a
+ * call is given to a helper only where there is room for what it may take
+ * beside the others, or when it is the only one: until then it waits, unless
+ * its thread is one that must not -- the application's, or one that came with
+ * Python's lock.
  */
 class AppExport ServiceWorkers
 {
@@ -69,6 +77,8 @@ public:
         /// ended by the system for it. Not `died`: nothing is wrong with
         /// the request, and one that takes less may be made
         bool noMemory = false;
+        /// Of `noMemory`: the bytes there were to be had for it, over the floor
+        std::size_t room = 0;
         /// Why not ok; for a death how it ended, and the crash's first frames
         std::string error;
         std::string body;     ///< the handler's
@@ -102,8 +112,13 @@ public:
         std::size_t received = 0;  ///< bytes of replies
         std::vector<long> pids;
         std::string directory;  ///< the helpers' logs
+        long memoryEnded = 0;   ///< ended for the machine's memory
+        long waited = 0;        ///< calls that waited for room
+        std::size_t most = 0;   ///< the most the helpers held at once, as seen
     };
     static Info info();
+    /// The bytes that can be had now with the floor kept: 0 for none
+    static std::size_t room();
     /// The most room a receive buffer keeps once its message is taken; one
     /// with more is emptied to none (docs/WorkerProcess.md sec 91)
     static constexpr std::size_t HeldMost = std::size_t(1) << 20;

@@ -1249,6 +1249,9 @@ private:
         d.setItem("Spawned", Py::Long(s.spawned));
         d.setItem("Limit", Py::Long(s.limit));
         d.setItem("IdleEnded", Py::Long(s.idleEnded));
+        d.setItem("MemoryEnded", Py::Long(s.memoryEnded));
+        d.setItem("Waited", Py::Long(s.waited));
+        d.setItem("Most", Py::Long(static_cast<long>(s.most >> 10)));  // KB
         Py::List pids;
         for (long pid : s.pids)
             pids.append(Py::Long(pid));

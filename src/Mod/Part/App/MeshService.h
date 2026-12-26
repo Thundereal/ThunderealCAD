@@ -65,8 +65,9 @@ PartExport bool meshInWorker();
  *
  * Any thread, on a shape that thread may write (as the mesher would).
  * False where the shape is not meshed: its helper died making it, or it
- * killed one before, or there was not the memory for it, then or at an ask
- * no finer than this one: `noMemory`, if given, says which. `what` names it in the report; `standsFor` is the
+ * killed one before, or there was not the memory for it, now or at an ask
+ * no finer than this one, and there is not half as much again since:
+ * `noMemory`, if given, says which. `what` names it in the report; `standsFor` is the
  * shape a twin or a copy is meshed for, which a death is put down to so
  * the next twin of it is not sent again. A helper that cannot be had at
  * all -- no program, no start -- meshes it here, said once.

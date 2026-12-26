@@ -214,46 +214,6 @@ double memoryUse()
     return 100.0 * (1.0 - static_cast<double>(available) / static_cast<double>(total));
 }
 
-/// The system's own word on its memory: 0 none, 1 low, 2 critically low.
-/// macOS: the kernel's pressure level (warn, critical). Linux: the pressure
-/// stall information, 10 % or more of the last 10 s stalled on memory by
-/// some task (low) or by all (critical). Windows: the low-memory resource
-/// notification (critical); it has no warning before that
-int memoryPressure()
-{
-#if defined(_WIN32)
-    static HANDLE low = CreateMemoryResourceNotification(LowMemoryResourceNotification);
-    BOOL state = FALSE;
-    if (low && QueryMemoryResourceNotification(low, &state) && state) {
-        return 2;
-    }
-    return 0;
-#elif defined(__APPLE__)
-    int level = 0;
-    size_t len = sizeof(level);
-    if (sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &len, nullptr, 0) != 0) {
-        return 0;
-    }
-    return level >= 4 ? 2 : level >= 2 ? 1 : 0;
-#else
-    int level = 0;
-    if (std::FILE* f = std::fopen("/proc/pressure/memory", "r")) {
-        char line[160];
-        while (std::fgets(line, sizeof(line), f)) {
-            double avg10 = 0;
-            if (std::sscanf(line, "full avg10=%lf", &avg10) == 1 && avg10 >= 10.0) {
-                level = std::max(level, 2);
-            }
-            else if (std::sscanf(line, "some avg10=%lf", &avg10) == 1 && avg10 >= 10.0) {
-                level = std::max(level, 1);
-            }
-        }
-        std::fclose(f);
-    }
-    return level;
-#endif
-}
-
 /** Whether a document's last idle worker may keep its copy open past
  * IdleSeconds (docs/WorkerProcess.md sec 70), by Preferences/Workers:
  * KeepOpen on; the machine's memory in use below KeepOpenMemoryUse percent;
@@ -291,7 +251,7 @@ bool keepOpenAllowed(std::string* why = nullptr)
         return false;
     }
     const long at = App::WorkerParams::getKeepOpenPressure();
-    const int level = memoryPressure();
+    const int level = Base::memoryPressure();
     if (at > 0 && level >= at) {
         if (why) {
             *why = std::string("the system says its memory is ")
@@ -5246,7 +5206,7 @@ WorkerPool::MemoryInfo WorkerPool::memory()
 {
     MemoryInfo info;
     info.use = memoryUse();
-    info.pressure = memoryPressure();
+    info.pressure = Base::memoryPressure();
     info.keepOpen = keepOpenAllowed(&info.why);
     return info;
 }

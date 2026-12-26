@@ -9392,6 +9392,7 @@ bool ViewProviderPartExt::captureVisualFill(const TopoDS_Shape &cShape,
                 if (!Part::meshShape(cShape, meshParams, "a shape a view shows", nullptr,
                                      Part::MeshWhere::Setting, false, &noMemory)
                         && noMemory) {
+                    sayLessDetailForMemory();
                     // There is not the memory for this much detail: the
                     // ladder's coarsest mesh, so that the shape is seen
                     Bnd_Box box;

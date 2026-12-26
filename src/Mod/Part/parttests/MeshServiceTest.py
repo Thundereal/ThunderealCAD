@@ -181,6 +181,189 @@ class MeshServiceTest(unittest.TestCase):
         # another shape is not held to it
         self.assertTrue(Part.meshShape(Part.makeSphere(11), 0.01, 0.2, "worker"))
 
+    def withRoom(self, body, room, floor=512, timeout=300):
+        """`body` run by a console process whose helpers live as in a machine
+        with `room` MB free, `floor` of them to be left; what it prints as
+        RESULT. After the prelude: a plate(holes), and peak(f), which gives
+        f() and the most the helpers held together over it, in MB"""
+        lines = (
+            "import math, os, sys, time\n"
+            "App.ensureCoreApplication()\n"
+            "render = App.ParamGet('User parameter:BaseApp/Preferences/View/Render')\n"
+            "render.SetInt('LevelMemoryFloorMB', %d)\n"
+            "def plate(holes, pitch=10.0):\n"
+            "    V = App.Vector\n"
+            "    side = int(math.ceil(math.sqrt(holes)))\n"
+            "    size = pitch * (side + 1)\n"
+            "    wires = [Part.makePolygon([V(0, 0, 0), V(size, 0, 0), V(size, size, 0),\n"
+            "                               V(0, size, 0), V(0, 0, 0)])]\n"
+            "    for k in range(holes):\n"
+            "        at = V(pitch * (k %% side + 1), pitch * (k // side + 1), 0)\n"
+            "        hole = Part.Wire([Part.Circle(at, V(0, 0, 1), pitch * 0.3).toShape()])\n"
+            "        hole.reverse()\n"
+            "        wires.append(hole)\n"
+            "    return Part.Face(wires).extrude(V(0, 0, 2))\n"
+            "def held():\n"
+            "    if not sys.platform.startswith('linux'):\n"
+            "        return Part.meshServiceInfo()['Most'] / 1024.0\n"
+            "    kb = 0\n"
+            "    for pid in Part.meshServiceInfo()['Pids']:\n"
+            "        try:\n"
+            "            with open('/proc/%%d/status' %% pid) as f:\n"
+            "                kb += sum(int(l.split()[1]) for l in f\n"
+            "                          if l.startswith(('RssAnon', 'VmSwap')))\n"
+            "        except OSError:\n"
+            "            pass\n"
+            "    return kb / 1024.0\n"
+            "def peak(f):\n"
+            "    out, most = [], [0]\n"
+            "    t = threading.Thread(target=lambda: out.append(f()))\n"
+            "    t.start()\n"
+            "    while t.is_alive():\n"
+            "        most[0] = max(most[0], held())\n"
+            "        time.sleep(0.02)\n"
+            "    return out[0], most[0]\n"
+            "def triangles(shape):\n"
+            "    return int(Part.meshDigest(shape).split()[3])\n"
+            "try:\n" % floor
+        )
+        body = "".join("    " + l + "\n" for l in body.splitlines())
+        end = "finally:\n    render.RemInt('LevelMemoryFloorMB')\n"
+        env = {"FC_TEST_HELPER_ROOM_MB": str(room)}
+        return self.consoleRun(lines + body + end, env, timeout)[0]
+
+    def testAMeshThatTakesTheFreeMemoryIsEnded(self):
+        """A mesh that would go under the floor is ended with its helper: the
+        helpers never held more than was free over it, and little more for the
+        time it takes to see it. A coarser mesh of the shape is made; the same
+        ask is refused at once, until there is half as much room again"""
+        res = self.withRoom(
+            "s = Part.makeSphere(10)\n"
+            "ask = lambda: Part.meshShape(s, 0.0005, 0.1, 'worker')\n"
+            "fine, most = peak(ask)\n"
+            "none = triangles(s)\n"
+            "coarse = Part.meshShape(s, 0.5, 0.5, 'worker')\n"
+            "few = triangles(s)\n"
+            "sent = Part.meshServiceInfo()['Sent']\n"
+            "again = ask()\n"
+            "info = Part.meshServiceInfo()\n"
+            "os.environ['FC_TEST_HELPER_ROOM_MB'] = '3000'\n"
+            "later = ask()\n"
+            "print('RESULT ' + json.dumps({'fine': fine, 'most': most, 'none': none,\n"
+            "    'coarse': coarse, 'few': few, 'again': again, 'later': later,\n"
+            "    'sent': info['Sent'] - sent, 'many': triangles(s), 'here': info['Here'],\n"
+            "    'died': info['Died'], 'ended': info.get('MemoryEnded')}), flush=True)\n",
+            room=800,
+        )
+        self.assertFalse(res["fine"], res)
+        # 288 MB over the floor; whole, it is some 750
+        self.assertLess(res["most"], 560, res)
+        self.assertEqual((res["none"], res["here"], res["died"]), (0, 0, 0), res)
+        self.assertTrue(res["coarse"], res)
+        self.assertGreater(res["few"], 0, res)
+        self.assertFalse(res["again"], res)
+        self.assertEqual(res["sent"], 0, res)
+        self.assertEqual(res["ended"], 1, res)
+        self.assertTrue(res["later"], res)
+        self.assertGreater(res["many"], 100 * res["few"], res)
+
+    def testLargeMeshesWaitForRoomBesideEachOther(self):
+        """Two shapes of many faces asked for at once where there is room for
+        one: the second waits for the first, and both are made. Side by side
+        one of them would be ended"""
+        res = self.withRoom(
+            "work = [plate(194), plate(194)]\n"
+            "def both():\n"
+            "    done = []\n"
+            "    mesh = lambda s: done.append(Part.meshShape(s, 0.05, 0.1, 'worker'))\n"
+            "    ts = [threading.Thread(target=mesh, args=(s,)) for s in work]\n"
+            "    [t.start() for t in ts]\n"
+            "    [t.join() for t in ts]\n"
+            "    return done\n"
+            "done, most = peak(both)\n"
+            "info = Part.meshServiceInfo()\n"
+            "print('RESULT ' + json.dumps({'done': done, 'most': most,\n"
+            "    'ended': info.get('MemoryEnded'), 'waited': info.get('Waited')}), flush=True)\n",
+            room=1212,
+        )
+        self.assertEqual(res["done"], [True, True], res)
+        self.assertLess(res["most"], 600, res)
+        self.assertEqual(res["ended"], 0, res)
+        self.assertGreaterEqual(res["waited"], 1, res)
+
+    def testTheApplicationsThreadDoesNotWaitForRoom(self):
+        """A call from the main thread is not held for room: the window would
+        stand for as long as another's mesh takes"""
+        res = self.withRoom(
+            "a, b = plate(194), plate(194)\n"
+            "t = threading.Thread(target=lambda: Part.meshShape(a, 0.05, 0.1, 'worker'))\n"
+            "t.start()\n"
+            "time.sleep(1.5)\n"
+            "out = t.is_alive()\n"
+            "made = Part.meshShape(b, 5.0, 1.0, 'worker')\n"
+            "still = t.is_alive()\n"
+            "t.join()\n"
+            "info = Part.meshServiceInfo()\n"
+            "print('RESULT ' + json.dumps({'out': out, 'still': still, 'made': made,\n"
+            "    'waited': info.get('Waited')}), flush=True)\n",
+            room=1100,
+        )
+        self.assertTrue(res["out"], "the case did not arise: %s" % res)
+        self.assertTrue(res["still"], "it waited for the other's mesh: %s" % res)
+        self.assertTrue(res["made"], res)
+        self.assertEqual(res["waited"], 0, res)
+
+    def testASmallMachineDrawsOrdinaryParts(self):
+        """With 2 GB free in all, a part of 200 faces is meshed whole at the
+        display's own deviation, and so are eight of them asked for at once"""
+        res = self.withRoom(
+            "work = [plate(194) for i in range(9)]\n"
+            "size = work[0].BoundBox\n"
+            "d = (size.XLength + size.YLength + size.ZLength) / 300.0 * 0.5\n"
+            "mesh = lambda s: Part.meshShape(s, d, math.radians(28.5), 'worker')\n"
+            "one = mesh(work[0])\n"
+            "done = []\n"
+            "ts = [threading.Thread(target=lambda s=s: done.append(mesh(s))) for s in work[1:]]\n"
+            "[t.start() for t in ts]\n"
+            "[t.join() for t in ts]\n"
+            "faces = [int(Part.meshDigest(s).split()[1]) for s in work]\n"
+            "info = Part.meshServiceInfo()\n"
+            "print('RESULT ' + json.dumps({'one': one, 'done': done, 'faces': faces,\n"
+            "    'ended': info.get('MemoryEnded')}), flush=True)\n",
+            room=2048,
+        )
+        self.assertTrue(res["one"], res)
+        self.assertEqual(res["done"], [True] * 8, res)
+        self.assertEqual(res["faces"], [200] * 9, res)
+        self.assertEqual(res["ended"], 0, res)
+
+    def testWhatIsNoPictureIsNeverCoarser(self):
+        """A shape shown in less detail for want of memory is still exported,
+        tessellated and meshed as fine as it is asked for: only a picture may
+        be coarser than asked"""
+        res = self.withRoom(
+            "import Mesh, MeshPart, tempfile\n"
+            "s, fresh = Part.makeSphere(10), Part.makeSphere(10)\n"
+            "fine, most = peak(lambda: Part.meshShape(s, 0.0005, 0.1, 'worker'))\n"
+            "coarse = Part.meshShape(s, 0.5, 0.5, 'worker')\n"
+            "def stl(shape):\n"
+            "    path = os.path.join(tempfile.mkdtemp(), 'x.stl')\n"
+            "    shape.exportStl(path, 0.01)\n"
+            "    return Mesh.Mesh(path).CountFacets\n"
+            "def count(shape):\n"
+            "    c = shape.copy(True, True)\n"
+            "    mesh = MeshPart.meshFromShape(Shape=c, LinearDeflection=0.01,\n"
+            "                                  AngularDeflection=0.5)\n"
+            "    return [stl(shape.copy(True, True)),\n"
+            "            len(shape.copy(True, True).tessellate(0.01)[1]), mesh.CountFacets]\n"
+            "print('RESULT ' + json.dumps({'fine': fine, 'coarse': coarse, 'few': triangles(s),\n"
+            "    'its': count(s), 'fresh': count(fresh)}), flush=True)\n",
+            room=800,
+        )
+        self.assertEqual((res["fine"], res["coarse"]), (False, True), res)
+        self.assertEqual(res["its"], res["fresh"], res)
+        self.assertGreater(min(res["its"]), 10 * res["few"], res)
+
     def testALargeReplysRoomIsNotKept(self):
         """The receive buffer a helper's reply came in keeps no more than
         HeldMost once the reply is taken: erase() kept the room of the

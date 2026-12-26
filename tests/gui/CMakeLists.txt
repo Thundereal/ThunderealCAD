@@ -3306,6 +3306,12 @@ fc_add_gui_test(GuiKilledShapeLevelTwins_tests_run killed-shape-level-twins.py
 # copy landed as the exact mesh (register 1201)
 fc_add_gui_test(GuiLevelMeshNotMade_tests_run level-mesh-not-made.py
                 --timeout 400)
+# Meshes finer than the memory allows: the helpers keep to it and the picture
+# stays (register 1201). What a helper holds is read from /proc
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    fc_add_gui_test(GuiMeshesKeepToTheMemory_tests_run meshes-keep-to-the-memory.py
+                    --timeout 400)
+endif()
 # The same ends with an instanced compound's leaves claimed (register 298
 # step 3): Nest is [[A, B], [A moved]] (GT_NEST=nested)
 fc_add_gui_test(GuiDrainClaimStalenessNested_tests_run drain-claim-staleness.py

@@ -7392,6 +7392,11 @@ set_property(TEST GuiEditEndedAsItStarts_tests_run APPEND PROPERTY ENVIRONMENT
 fc_add_gui_test(GuiGateGoesWithItsEdit_tests_run gate-goes-with-its-edit.py
                 --timeout 120)
 
+# Assembly's mass properties and Insert Component, BIM's structure and CAM's
+# dogbone panel give their observers back however they go (register 1159)
+fc_add_gui_test(GuiOtherPanelsLetGo_tests_run other-panels-let-go.py
+                --timeout 300)
+
 # The range of a property (a path's Start Index, a FEM filter's clip value) dies
 # with its object, and the undo's copy of the property outlives that (register
 # 1172). Freed memory is written over, for a read of it to be seen on Linux too

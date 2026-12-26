@@ -86,6 +86,7 @@
 # include <mach/mach.h>
 # include <pthread.h>
 # include <sys/sysctl.h>
+# include <unistd.h>
 #elif defined(_WIN32)
 # include <windows.h>
 # include <psapi.h>
@@ -5519,8 +5520,32 @@ bool WorkerPool::serving()
     return worker;
 }
 
+namespace
+{
+#if defined(FC_OS_LINUX) || defined(FC_OS_MACOSX)
+/** Ends a worker whose program is gone, in the middle of a job too
+ *
+ * The socket's end is read between two jobs only: a worker making a long one went
+ * on with it for nobody, minutes or hours, after a program that crashed or was
+ * ended (register 1182). Another process is the parent then.
+ */
+void endWithTheProgram()
+{
+    std::thread([program = getppid()] {
+        while (getppid() == program) {
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+        }
+        _exit(3);
+    }).detach();
+}
+#endif
+}  // namespace
+
 int WorkerPool::serve()
 {
+#if defined(FC_OS_LINUX) || defined(FC_OS_MACOSX)
+    endWithTheProgram();
+#endif
     Application::ensureCoreApplication();
     // A crash says where it was, what was on the stack, to the pool (sec 35)
     WorkerCrash::install();

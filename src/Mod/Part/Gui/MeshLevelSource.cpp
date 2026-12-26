@@ -74,6 +74,7 @@
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
 #include <Gui/ViewParams.h>
+#include <Mod/Part/App/MeshService.h>
 #include <Mod/Part/App/MeshTwin.h>
 
 #include "MeshLevelSource.h"
@@ -756,6 +757,15 @@ void runLevelJob(RefineJob job, const std::shared_ptr<Part::MeshTwin> &twin)
         // exactly as much as the floor is missing and no more.
         Render::MeshSourceRegistry::instance().observeMemoryCeiling(
             floor - avail);
+        if (climb)
+            s_climbsRefused.fetch_add(1, std::memory_order_relaxed);
+        settleDescent(job);
+        return;
+    }
+    if (Part::meshRefusedForMemory(twin->original(), job.st->params.exactDeflection,
+                                   job.st->params.exactAngle)) {
+        // This ask has met the end of the memory before: that was said to
+        // the plan then, and is no new ceiling
         if (climb)
             s_climbsRefused.fetch_add(1, std::memory_order_relaxed);
         settleDescent(job);

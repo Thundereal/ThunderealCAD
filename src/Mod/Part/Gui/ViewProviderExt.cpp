@@ -5538,10 +5538,15 @@ bool ViewProviderPartExt::buildInstanced()
         key.tshape = leaf.TShape().get();
         key.orientation = int(leaf.Orientation());
         // The ask, from the LOCAL-frame geometry box (instancedLeafAsk)
-        const InstLeafAsk ask = instancedLeafAsk(leafBox(leaf.Located(TopLoc_Location())),
-                                                 Deviation.getValue(),
-                                                 AngularDeflection.getValue(),
-                                                 coarseLvl);
+        InstLeafAsk ask = instancedLeafAsk(leafBox(leaf.Located(TopLoc_Location())),
+                                           Deviation.getValue(),
+                                           AngularDeflection.getValue(),
+                                           coarseLvl);
+        // Coarse first where the memory did not do for full detail before
+        if (coarseLvl < 0 && Part::meshRefusedForMemory(leaf, ask.deflection, ask.angle))
+            ask = instancedLeafAsk(leafBox(leaf.Located(TopLoc_Location())),
+                                   Deviation.getValue(),
+                                   AngularDeflection.getValue(), 0);
         Standard_Real defl = ask.deflection;
         Standard_Real useAngDefl = ask.angle;
         const Standard_Real exactDefl = ask.exactDeflection;
@@ -8873,8 +8878,13 @@ void ViewProviderPartExt::updateVisual()
         // already started a different TShape over, so the claim is
         // about this shape or it is gone.
         const bool exactResident = meshLadder.exactResident;
-        const int coarseLvl = exactResident
+        int coarseLvl = exactResident
             ? -1 : coarseTessellationLevel(pcObject ? pcObject->getDocument() : nullptr);
+        // Full detail met the end of the memory before: coarse first, and
+        // the ladder asks for the rest when it can be had
+        if (coarseLvl < 0 && !exactResident
+                && Part::meshRefusedForMemory(cShape, deflection, AngDeflectionRads))
+            coarseLvl = 0;
         double shapeDiag = 0.0;
         if (coarseLvl >= 0) {
             double dx = xMax - xMin, dy = yMax - yMin, dz = zMax - zMin;
@@ -9378,7 +9388,30 @@ bool ViewProviderPartExt::captureVisualFill(const TopoDS_Shape &cShape,
                 // Here, or in a helper when Workers/MeshInWorker says so
                 // (Part::meshShape, docs/WorkerProcess.md sec 65)
                 const auto meshStart = std::chrono::steady_clock::now();
-                Part::meshShape(cShape, meshParams, "a shape a view shows");
+                bool noMemory = false;
+                if (!Part::meshShape(cShape, meshParams, "a shape a view shows", nullptr,
+                                     Part::MeshWhere::Setting, false, &noMemory)
+                        && noMemory) {
+                    // There is not the memory for this much detail: the
+                    // ladder's coarsest mesh, so that the shape is seen
+                    Bnd_Box box;
+                    PartGui::meshingBounds(cShape, box);
+                    if (!box.IsVoid()) {
+                        const double diagonal =
+                            std::sqrt(box.SquareExtent());
+                        meshParams.Deflection = std::max(deflection,
+                            PartGui::meshLevelDeflection(diagonal, 0));
+                        meshParams.Angle = std::max(AngDeflectionRads,
+                            PartGui::meshLevelAngle(0));
+                        if (Part::meshShape(cShape, meshParams, "a shape a view shows")
+                                && ladder && ladder->anchor == cShape.TShape().get()
+                                && ladder->coarseLevel < 0) {
+                            // what the ladder arms the climb by
+                            ladder->coarseLevel = 0;
+                            ladder->shapeDiag = diagonal;
+                        }
+                    }
+                }
                 // what the next edit's rebuild expects of its shape
                 // (register 298 step 2)
                 {

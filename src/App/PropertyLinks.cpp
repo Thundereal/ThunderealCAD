@@ -25,6 +25,7 @@
 
 #include <optional>
 #include <algorithm>
+#include <limits>
 
 #include <QDir>
 #include <QFileInfo>
@@ -4223,6 +4224,64 @@ public:
         return QString();
     }
 
+    /// How often `way` goes up from the folder it starts in; one that is no
+    /// way from there at all, to another drive, goes further than any
+    static int climbs(const QString& way)
+    {
+        if (!QFileInfo(way).isRelative())
+            return std::numeric_limits<int>::max();
+        int up = 0;
+        for (const QString& name : way.split(QLatin1Char('/'))) {
+            if (name != QStringLiteral(".."))
+                break;
+            ++up;
+        }
+        return up;
+    }
+
+    /// The way from `folder` to the file `path`. It is made from the text of
+    /// the two, and where they are spelled apart -- one through a link to a
+    /// folder the other is reached without -- it goes up to where the
+    /// spellings part and down by the other one: the names of folders of this
+    /// computer in the document, and the file not found once they are copied
+    /// to another. So a folder above the file that is `folder`, or above it,
+    /// by another spelling is taken for that one, and the way goes from there
+    /// (register 1095). It is taken where it climbs less and leads to the file
+    /// from the folder as that is spelled. Below that folder the way stays as
+    /// it was given: a link there may be one its user turns elsewhere, for
+    /// the documents to follow. The disk is asked only for a way that climbs
+    static QString wayFrom(const QDir& folder, const QString& path)
+    {
+        const QString way = QDir::cleanPath(folder.relativeFilePath(path));
+        const int up = climbs(way);
+        if (up == 0)
+            return way;
+        auto real = [](const QString& dir) {
+            return QString::fromUtf8(
+                FileHistory::canonicalPath(dir.toUtf8().constData()).c_str());
+        };
+        const QString own = real(folder.absolutePath());
+        const QFileInfo file(path);
+        QString rest = file.fileName();
+        QString at = file.absolutePath();
+        // The root, of a drive or a share, is the folder that is its own parent
+        for (QString next; (next = QFileInfo(at).absolutePath()) != at; at = next) {
+            const QString above = real(at);
+            if (own == above || own.startsWith(above + QLatin1Char('/'))) {
+                const QString other =
+                    QDir::cleanPath(QDir(own).relativeFilePath(QDir(above).filePath(rest)));
+                const QString there = QDir::cleanPath(folder.absoluteFilePath(other));
+                if (climbs(other) < up
+                    && FileHistory::samePath(there.toUtf8().constData(),
+                                             path.toUtf8().constData()))
+                    return other;
+                break;
+            }
+            rest = QFileInfo(at).fileName() + QLatin1Char('/') + rest;
+        }
+        return way;
+    }
+
     static std::string getDocPath(const char *filename,
                                   App::Document *pDoc,
                                   PropertyXLink::PathResolveMode mode,
@@ -4302,10 +4361,9 @@ public:
         } else if (mode == PropertyXLink::PathResolveMode::Canonical) {
             return QFileInfo(path).canonicalFilePath().toUtf8().constData();
         } else if (mode == PropertyXLink::PathResolveMode::Relative) {
-            return QDir::cleanPath(docDir.relativeFilePath(path)).toUtf8().constData();
+            return wayFrom(docDir, path).toUtf8().constData();
         } else if (mode == PropertyXLink::PathResolveMode::RelativeCanonical) {
-            path = QDir::cleanPath(QDir(docDir.canonicalPath()).relativeFilePath(path));
-            return path.toUtf8().constData();
+            return wayFrom(QDir(docDir.canonicalPath()), path).toUtf8().constData();
         }
 
         // Here we are converting absolute path to dynamic resolving relative
@@ -4319,7 +4377,9 @@ public:
         // b) If both can, then Prefer the current path, because otherwise,
         //    loading the owner document from the same path may resolve to a
         //    different path due to the search order in resolvePath().
-        path = QDir::cleanPath(docDir.relativeFilePath(path));
+        //
+        // Where the two folders are spelled apart, wayFrom() has a word first.
+        path = wayFrom(docDir, path);
         if (!QFileInfo(path).isRelative()) {
             QString altPath = QDir::cleanPath(
                     QDir(docDir.canonicalPath()).relativeFilePath(path));

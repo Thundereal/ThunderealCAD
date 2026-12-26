@@ -22,11 +22,13 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <new>
 #include <sstream>
 #include <type_traits>
 #include <unordered_map>
@@ -51,6 +53,7 @@
 #include <Poly_PolygonOnTriangulation.hxx>
 #include <Poly_Triangulation.hxx>
 #include <Poly_TriangulationParameters.hxx>
+#include <Standard_OutOfMemory.hxx>
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
@@ -646,7 +649,12 @@ bool meshHandler(const std::string& request, std::string& reply, std::string& er
         before3D.push_back(ownPolygon3D(e));
     }
 
-    BRepMesh_IncrementalMesh(shape, params);
+    try {
+        BRepMesh_IncrementalMesh(shape, params);
+    }
+    catch (const Standard_OutOfMemory&) {
+        throw std::bad_alloc();  // what the helper's loop knows
+    }
 
     Out o;
     o.put(ReplyMagic);
@@ -749,6 +757,27 @@ bool meshHandler(const std::string& request, std::string& reply, std::string& er
 
 // --- the client's side
 
+/// What a mesh was asked at
+struct Ask
+{
+    double deflection = 0;
+    double angle = 0;
+    bool relative = false;
+
+    explicit Ask(const IMeshTools_Parameters& p)
+        : deflection(p.Deflection)
+        , angle(p.Angle)
+        , relative(p.Relative)
+    {}
+    /// Takes no less memory than `other` did: as fine or finer in both
+    bool asMuchAs(const Ask& other) const
+    {
+        constexpr double Same = 1 + 1e-9;
+        return relative == other.relative && deflection <= other.deflection * Same
+            && angle <= other.angle * Same;
+    }
+};
+
 /// What the client keeps: never destroyed, as a pre-mesh thread can still
 /// be meshing while the process exits
 struct ClientState
@@ -758,6 +787,21 @@ struct ClientState
     /// Shapes that killed a helper: never sent again, never meshed here
     std::unordered_set<const TopoDS_TShape*> killers;
     std::vector<Handle(TopoDS_TShape)> killersHeld;
+    /// The asks there was not the memory for, by the shape
+    struct Hungry
+    {
+        Handle(TopoDS_TShape) shape;  ///< held: an address is not used again
+        std::vector<Ask> asks;
+    };
+    std::unordered_map<const TopoDS_TShape*, Hungry> hungry;
+    /// Whether an ask no finer did not get its memory. Under the lock
+    bool tooMuch(const TopoDS_Shape& shape, const Ask& ask) const
+    {
+        auto it = hungry.find(shape.TShape().get());
+        return it != hungry.end()
+            && std::any_of(it->second.asks.begin(), it->second.asks.end(),
+                           [&](const Ask& had) { return ask.asMuchAs(had); });
+    }
     bool saidFallBack = false;
 };
 
@@ -899,8 +943,11 @@ bool Part::meshInWorker()
 
 bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
                      const char* what, const TopoDS_Shape* standsFor, MeshWhere where,
-                     bool crashForTest)
+                     bool crashForTest, bool* noMemory)
 {
+    if (noMemory) {
+        *noMemory = false;
+    }
     if (shape.IsNull()) {
         return true;
     }
@@ -919,6 +966,13 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
         std::lock_guard<std::mutex> lock(client().lock);
         if (client().killers.count(key.TShape().get())) {
             ++client().stats.refused;
+            return false;
+        }
+        if (client().tooMuch(key, Ask(params))) {
+            ++client().stats.tooFine;
+            if (noMemory) {
+                *noMemory = true;
+            }
             return false;
         }
     }
@@ -948,6 +1002,27 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
             // (PartGui's stopPreMesh, shutdownMeshLevelWorkers). Nothing is
             // wrong with the shape: not counted against it.
             FC_LOG("meshing " << name << ": " << reply.error << "; not meshed");
+            return false;
+        }
+        if (reply.noMemory) {
+            // The ask is remembered, not the shape: a coarser mesh of it can
+            // still be made. Not made here either, where the memory is the
+            // same and what it takes with it is the application
+            FC_WARN("meshing " << name << ": " << reply.error
+                               << "; not enough memory at this detail, not meshed");
+            if (noMemory) {
+                *noMemory = true;
+            }
+            std::lock_guard<std::mutex> lock(client().lock);
+            ++client().stats.noMemory;
+            const Ask ask(params);
+            auto& of = client().hungry[key.TShape().get()];
+            of.shape = key.TShape();
+            // Those it answers for go
+            of.asks.erase(std::remove_if(of.asks.begin(), of.asks.end(),
+                                         [&](const Ask& had) { return had.asMuchAs(ask); }),
+                          of.asks.end());
+            of.asks.push_back(ask);
             return false;
         }
         if (reply.died) {
@@ -1004,6 +1079,19 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
         ++client().stats.fellBack;
     }
     return ok ? true : meshHere(shape, params);
+}
+
+bool Part::meshRefusedForMemory(const TopoDS_Shape& shape, double deflection, double angle)
+{
+    if (shape.IsNull()) {
+        return false;
+    }
+    IMeshTools_Parameters params;
+    params.Deflection = deflection;
+    params.Angle = angle;
+    params.Relative = Standard_False;
+    std::lock_guard<std::mutex> lock(client().lock);
+    return client().tooMuch(shape, Ask(params));
 }
 
 MeshServiceInfo Part::meshServiceInfo()

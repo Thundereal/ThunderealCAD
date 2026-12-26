@@ -31,6 +31,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <random>
 #include <set>
 #include <sstream>
@@ -56,6 +57,7 @@
 #include <xercesc/framework/MemBufFormatTarget.hpp>
 
 #include <Base/Console.h>
+#include <Base/Exception.h>
 #include <Base/FileInfo.h>
 #include <Base/Interpreter.h>
 #include <Base/Parameter.h>
@@ -792,6 +794,20 @@ private:
         return how;
     }
 
+    /// Whether a helper that is gone, and that nothing here ended, was ended
+    /// by a SIGKILL: no crash of its own ends it so. It is how the system
+    /// takes memory back
+    static bool killedFromOutside(const Helper& h)
+    {
+#ifdef FC_OS_WIN32
+        (void)h;
+        return false;
+#else
+        return h.process && h.process->state() == QProcess::NotRunning
+            && h.process->exitStatus() == QProcess::CrashExit && h.process->exitCode() == SIGKILL;
+#endif
+    }
+
     void finish(Owner& me, const Helper& h, const std::shared_ptr<Call>& c)
     {
         std::lock_guard<std::mutex> lock(m);
@@ -946,11 +962,20 @@ private:
                 c->reply.ok = header.value("ok", false);
                 c->reply.error = header.value("error", "");
                 c->reply.handler = header.value("seconds", 0.0);
+                c->reply.noMemory = header.value("noMemory", false);
                 c->reply.body = std::move(body);
                 std::lock_guard<std::mutex> lock(m);
                 received += c->reply.body.size();
             }
-            else {
+            if (got == Got::Message && c->reply.noMemory) {
+                // Ended, for the memory it still holds of what it tried
+                h.process->kill();
+                h.process->waitForFinished(2000);
+                h = Helper();
+                std::lock_guard<std::mutex> lock(m);
+                me.pid = 0;
+            }
+            else if (got != Got::Message) {
                 if (got == Got::Timeout || got == Got::Broken) {
                     h.process->kill();
                 }
@@ -960,6 +985,10 @@ private:
                                           + " s and was ended"
                                       : "the helper " + howEnded(h))
                     + " making " + c->kind;
+                if (got == Got::Gone && killedFromOutside(h)) {
+                    c->reply.died = false;
+                    c->reply.noMemory = true;
+                }
                 h = Helper();
                 std::lock_guard<std::mutex> lock(m);
                 me.pid = 0;
@@ -1161,8 +1190,16 @@ int ServiceWorkers::serve()
             try {
                 reply["ok"] = handler(body, out, error);
             }
+            catch (Base::MemoryException& e) {
+                error = e.what();
+                reply["noMemory"] = true;
+            }
             catch (Base::Exception& e) {
                 error = e.what();
+            }
+            catch (std::bad_alloc&) {
+                error = "not enough memory";
+                reply["noMemory"] = true;
             }
             catch (std::exception& e) {
                 error = e.what();

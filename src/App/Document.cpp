@@ -160,6 +160,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 #include "WorkerRecompute.h"
 
 #include <nlohmann/json.hpp>
+#include <zlib.h>
 
 #ifdef _MSC_VER
 #include <zipios++/zipios-config.h>
@@ -4909,6 +4910,19 @@ static std::string documentKind(int schema)
         + " Document";
 }
 
+/// What a compact file begins with, for the programs that can not read it
+/// (Base::archiveNoteName()): the same bytes in every file
+static std::string compactFileNote()
+{
+    const std::string name = App::Application::getExecutableName();
+    return "This is a " + name + " document in the compact format.\r\n"
+           "\r\n"
+           "Open it with " + name + ". No other FreeCAD reads this format.\r\n"
+           "\r\n"
+           "For a file that every FreeCAD opens: open this one in " + name + ", choose\r\n"
+           "File > Save As, and pick \"Standard\" as the document format.\r\n";
+}
+
 static std::string documentBanner(int schema)
 {
     if (schema < 5 || !isRebranded()) {
@@ -9224,6 +9238,17 @@ void Document::save(Base::Writer &writer, bool archive) const {
     collectFileBlobs();
     const double tCollect = phaseSplit();
 
+    if (archive && writer.getSchemaVersion() >= 5) {
+        const std::string note = compactFileNote();
+        Base::Writer::RawEntry raw;
+        raw.method = zipios::STORED;
+        raw.crc = crc32(0, reinterpret_cast<const Bytef*>(note.data()),
+                        static_cast<uInt>(note.size()));
+        raw.size = note.size();
+        raw.data = note.data();
+        raw.compressedSize = note.size();
+        writer.putRawEntry(Base::archiveNoteName(), raw);
+    }
     writer.putNextEntry("Document.xml");
 
     if (PreferBinary.getValue()) {

@@ -1622,23 +1622,17 @@ bool TaskDlgCallout::reject()
 {
     _ended = true;
     _widget->endPick();
-    if (_steps.empty()) {
-        Gui::Command::abortCommand();
-        Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
-    }
-    else {
-        // Everything since the panel opened, the present one's too: by
-        // their ids, so that a step of somebody else's in between stays, and
-        // as one from then on, so that a redo brings back all or nothing
-        auto host = this->host();
-        auto gdoc =
-            host ? Gui::Application::Instance->getDocument(host->getDocument()) : nullptr;
-        endStep();
-        Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
-        if (gdoc) {
-            gdoc->undoOwnSteps(_steps);
-            gdoc->getDocument()->groupSteps(_steps);
-        }
+    // Everything since the panel opened, the present one's too: by their
+    // ids, so that a step of somebody else's in between stays, and as one
+    // from then on, so that a redo brings back all or nothing. Undone and
+    // not aborted: what was cancelled is offered for Redo (1190)
+    auto host = this->host();
+    auto gdoc = host ? Gui::Application::Instance->getDocument(host->getDocument()) : nullptr;
+    endStep();
+    Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
+    if (gdoc && !_steps.empty()) {
+        gdoc->undoOwnSteps(_steps);
+        gdoc->getDocument()->groupSteps(_steps);
     }
     auto obj = _obj.getObject();
     if (!obj) {

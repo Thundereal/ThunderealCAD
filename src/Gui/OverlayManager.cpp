@@ -287,7 +287,10 @@ public:
         const bool own = read >= Readable || OverlayManager::contrast(text, button) <= read;
         QColor disabled = themeColour(
             "TextDisabledColor", palette.color(QPalette::Disabled, QPalette::ButtonText));
-        if (disabledButtonOpacity() < 0.5) {
+        // Midway between the two that let the ground through: Windows 11's style
+        // draws a button that is off at 0.30 in its light look (0.04 in the dark
+        // one), macOS at 0.50. The other styles draw theirs solid
+        if (disabledButtonOpacity() < 0.4) {
             // more than half of it: the film takes some of the contrast
             disabled = sheetText;
             disabled.setAlpha(160);

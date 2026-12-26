@@ -31,9 +31,11 @@
 # include <QCoreApplication>
 # include <QElapsedTimer>
 # include <QHelpEvent>
+# include <QImage>
 # include <QLabel>
 # include <QLayout>
 # include <QLineEdit>
+# include <QPainter>
 # include <QPushButton>
 # include <QRadioButton>
 # include <QScrollArea>
@@ -69,6 +71,8 @@ namespace
 constexpr const char* FewKey = "fitMinWidth";
 /// The least width a number field has from here, that of its value
 constexpr const char* NumberKey = "taskNumberWidth";
+/// What lostByStyle() found for a button, until its look changes
+constexpr const char* LostKey = "taskTextLost";
 /// ElideLabel keeps this much free on either side of its text
 constexpr int ElideLabelPadding = 4;
 /// A room in which no text is whole
@@ -140,6 +144,62 @@ int iconRoom(const QStyleOptionButton& opt)
 {
     // the 4 px a style puts between an icon and the text
     return opt.icon.isNull() ? 0 : opt.iconSize.width() + 4;
+}
+
+/** How much less of a button's text its style draws than its contents have room
+ * for. Windows 11's own style cuts 3 px more off a check box' or a radio
+ * button's text and 12 off a push button's: "Tapered" read "Taperec", taken for
+ * whole, and with no "..." (register 1186). No style says so, so it is seen by a
+ * line of underscores too long for the button: as long as it is drawn, as much
+ * room is there. Drawn once for each button and look.
+ */
+int lostByStyle(const QWidget* widget, const Drawn& drawn)
+{
+    const QVariant known = widget->property(LostKey);
+    if (known.isValid()) {
+        return known.toInt();
+    }
+    constexpr int wide = 200;
+    QStyleOptionButton opt = drawn.opt;
+    opt.rect = QRect(0, 0, wide, std::max(widget->height(), opt.fontMetrics.height() + 8));
+    // an icon would move with the text
+    opt.icon = QIcon();
+    opt.state |= QStyle::State_Enabled;
+    // nor is anything to begin to move by it
+    opt.styleObject = nullptr;
+    const qreal ratio = widget->devicePixelRatioF();
+    const auto picture = [&](const QString& text) {
+        QImage image(opt.rect.size() * ratio, QImage::Format_ARGB32_Premultiplied);
+        image.setDevicePixelRatio(ratio);
+        image.fill(widget->palette().color(widget->backgroundRole()));
+        QPainter painter(&image);
+        painter.setFont(widget->font());
+        opt.text = text;
+        widget->style()->drawControl(drawn.control, &opt, &painter, widget);
+        return image;
+    };
+    const QImage bare = picture(QStringLiteral(" "));
+    const QImage line = picture(QString(wide, QLatin1Char('_')));
+    int first = line.width();
+    int last = -1;
+    for (int y = 0; y < line.height(); ++y) {
+        const auto* a = reinterpret_cast<const QRgb*>(bare.constScanLine(y));
+        const auto* b = reinterpret_cast<const QRgb*>(line.constScanLine(y));
+        for (int x = 0; x < line.width(); ++x) {
+            if (a[x] != b[x]) {
+                first = std::min(first, x);
+                last = std::max(last, x);
+            }
+        }
+    }
+    int lost = 0;
+    if (last >= first) {
+        const int shown = static_cast<int>((last - first + 1) / ratio);
+        lost = std::max(
+            0, widget->style()->subElementRect(drawn.contents, &opt, widget).width() - shown);
+    }
+    const_cast<QWidget*>(widget)->setProperty(LostKey, lost);
+    return lost;
 }
 
 /// The edit a number field shows its value in
@@ -273,7 +333,7 @@ Room textRoom(const QWidget* widget)
         return {};
     }
     const QRect contents = widget->style()->subElementRect(drawn.contents, &drawn.opt, widget);
-    return {contents.width() - iconRoom(drawn.opt),
+    return {contents.width() - iconRoom(drawn.opt) - lostByStyle(widget, drawn),
             fm.horizontalAdvance(plainText(drawn.opt.text))};
 }
 
@@ -290,19 +350,19 @@ int wholeTextWidth(const QWidget* widget, int more = 0)
     if (qobject_cast<const QAbstractSpinBox*>(widget) || qobject_cast<const QComboBox*>(widget)) {
         return room.takes + widget->width() - room.has;
     }
-    // never less than Qt would have it; an Elide widget's own is the short one
-    const int own = widget->minimumSizeHint().width();
     Drawn drawn;
     if (!drawnAs(widget, drawn)) {
-        return std::max(room.takes + widget->width() - room.has, own);
+        // never less than Qt would have it; an Elide widget's own is the short one
+        return std::max(room.takes + widget->width() - room.has,
+                        widget->minimumSizeHint().width());
     }
     // What the style puts round the text, asked at a width of its own: the
     // button may be narrower than its frame now
     drawn.opt.rect = QRect(0, 0, 1000, std::max(widget->height(), 1));
-    const int whole = room.takes + iconRoom(drawn.opt) + drawn.opt.rect.width()
+    // Not Qt's own hint, which has a few px of air more: with them a text that
+    // fits was cut in a page that had room for it and not for them (1186)
+    return room.takes + iconRoom(drawn.opt) + lostByStyle(widget, drawn) + drawn.opt.rect.width()
         - widget->style()->subElementRect(drawn.contents, &drawn.opt, widget).width();
-    // but a push button's, which is a width of the style's for any text
-    return drawn.control == QStyle::CE_PushButton ? whole : std::max(whole, own);
 }
 
 }  // namespace
@@ -754,6 +814,15 @@ bool TaskTextFit::eventFilter(QObject* watched, QEvent* event)
             }
             else if (qobject_cast<QAbstractSpinBox*>(watched) && !busy) {
                 timer->start();  // its edit has the new size after this event
+            }
+            break;
+        case QEvent::StyleChange:
+        case QEvent::FontChange:
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+        case QEvent::DevicePixelRatioChange:
+#endif
+            if (watched->property(LostKey).isValid()) {
+                watched->setProperty(LostKey, QVariant());
             }
             break;
         case QEvent::DynamicPropertyChange:

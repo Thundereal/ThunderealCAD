@@ -148,6 +148,38 @@ def plain(w):
     return w.text().replace("&", "")
 
 
+losses = {}
+
+
+def lost(w, opt, what, control):
+    """What the style draws less of a button's text than its contents have room
+    for, seen by a line of underscores too long for it (register 1186)"""
+    app = QtWidgets.QApplication.instance()
+    key = (control, app.style().objectName(), app.styleSheet(), w.font().toString())
+    if key not in losses:
+        opt.rect = QtCore.QRect(0, 0, 200, max(w.height(), w.fontMetrics().height() + 8))
+        opt.icon = QtGui.QIcon()
+        opt.state |= QtWidgets.QStyle.State_Enabled
+        pictures = []
+        for text in (" ", "_" * 200):
+            image = QtGui.QImage(opt.rect.size(), QtGui.QImage.Format_ARGB32_Premultiplied)
+            image.fill(w.palette().color(w.backgroundRole()))
+            painter = QtGui.QPainter(image)
+            painter.setFont(w.font())
+            opt.text = text
+            w.style().drawControl(control, opt, painter, w)
+            painter.end()
+            pictures.append(image)
+        bare, line = pictures
+        seen = [x for x in range(200) if any(bare.pixel(x, y) != line.pixel(x, y)
+                                             for y in range(line.height()))]
+        shown = seen[-1] - seen[0] + 1 if seen else 200
+        losses[key] = max(0, w.style().subElementRect(what, opt, w).width() - shown)
+        note("INFO the style draws %d px less of a %s's text than it has room for"
+             % (losses[key], type(w).__name__))
+    return losses[key]
+
+
 def room_and_text(w):
     """The width the widget has for its text, and the text's own"""
     fm = w.fontMetrics()
@@ -163,12 +195,16 @@ def room_and_text(w):
         if w.autoDefault():
             opt.features |= QtWidgets.QStyleOptionButton.AutoDefaultButton
         what = QtWidgets.QStyle.SE_PushButtonContents
+        control = QtWidgets.QStyle.CE_PushButton
     elif isinstance(w, QtWidgets.QRadioButton):
         what = QtWidgets.QStyle.SE_RadioButtonContents
+        control = QtWidgets.QStyle.CE_RadioButton
     else:
         what = QtWidgets.QStyle.SE_CheckBoxContents
+        control = QtWidgets.QStyle.CE_CheckBox
     icon = 0 if w.icon().isNull() else w.iconSize().width() + 4
-    return (w.style().subElementRect(what, opt, w).width() - icon,
+    room = w.style().subElementRect(what, opt, w).width() - icon
+    return (room - lost(w, opt, what, control),
             fm.horizontalAdvance(plain(w)))
 
 

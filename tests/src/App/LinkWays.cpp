@@ -5,11 +5,13 @@
 
 #include "gtest/gtest.h"
 
+#include <cstdlib>
+#include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <QDir>
-#include <QFile>
 #include <QString>
 #include <QTemporaryDir>
 
@@ -58,6 +60,29 @@ protected:
         for (const std::string& name : names) {
             App::GetApplication().closeDocument(name.c_str());
         }
+    }
+
+    /// Makes `link` lead to the folder `real`; false where that cannot be done
+    static bool linkFolder(const std::string& real, const std::string& link)
+    {
+        const auto native = [](const std::string& path) {
+            return std::filesystem::path(QString::fromUtf8(path.c_str()).toStdU16String())
+                .make_preferred();
+        };
+        std::error_code error;
+        std::filesystem::remove(native(link), error);
+#ifdef _WIN32
+        // A junction needs no right of its own, a symbolic link does
+        const std::wstring command = L"cmd.exe /c mklink /J \"" + native(link).wstring() + L"\" \""
+            + native(real).wstring() + L"\" >nul";
+        if (_wsystem(command.c_str()) != 0) {
+            return false;
+        }
+#else
+        std::filesystem::create_directory_symlink(native(real), native(link), error);
+#endif
+        return QDir(QString::fromUtf8(link.c_str())).canonicalPath()
+            == QString::fromUtf8(real.c_str());
     }
 
     static App::PropertyXLink* linkOf(App::Document* doc)
@@ -144,10 +169,7 @@ protected:
         // short name on Windows is the Python test's, Document.py)
         const std::string real = _dir + "/a";
         const std::string other = _dir + "/by a link";
-        QFile::remove(QString::fromUtf8(other.c_str()));
-        if (!QFile::link(QString::fromUtf8(real.c_str()), QString::fromUtf8(other.c_str()))
-            || QDir(QString::fromUtf8(other.c_str())).canonicalPath()
-                   != QString::fromUtf8(real.c_str())) {
+        if (!linkFolder(real, other)) {
             return false;
         }
         App::Document* target = App::GetApplication().newDocument("LinkWaysPart");
@@ -182,6 +204,76 @@ protected:
             EXPECT_EQ(std::string(link->getFilePath()), has);
         }
         return true;
+    }
+
+    /// The way a link in `mode` has that is made in the document `doc` to the
+    /// file `part`, both below the test's folder, and that it is found again;
+    /// "none" where no link to a folder can be made. "by a link" leads to
+    /// folder a, "e/up" to folder c, "e/turn" to a/sub
+    /// `first`: where the document is saved before it has the link and is then
+    /// saved as `doc`; "" for a link made before the document's first save
+    std::string made(Mode mode, const std::string& doc, const std::string& part)
+    {
+        return made(mode, doc, part, doc);
+    }
+
+    std::string made(Mode mode, const std::string& doc, const std::string& part,
+                     const std::string& first)
+    {
+        try {
+            return madeBySpelling(mode, _dir + "/" + doc, _dir + "/" + part,
+                                  first.empty() ? first : _dir + "/" + first);
+        }
+        catch (const Base::Exception& e) {
+            ADD_FAILURE() << e.what();
+            return {};
+        }
+    }
+
+    std::string madeBySpelling(Mode mode, const std::string& file, const std::string& part,
+                               const std::string& first)
+    {
+        closeAll();
+        QDir(QString::fromUtf8(_dir.c_str())).mkpath(QStringLiteral("a/sub"));
+        const std::vector<std::pair<std::string, std::string>> links {
+            {"/by a link", "/a"}, {"/e/up", "/c"}, {"/e/turn", "/a/sub"}};
+        for (const auto& [name, folder] : links) {
+            if (!linkFolder(_dir + folder, _dir + name)) {
+                return "none";
+            }
+        }
+        App::Document* target = App::GetApplication().newDocument("LinkWaysPart");
+        App::DocumentObject* obj = target->addObject("App::FeaturePython", "Obj");
+        target->saveAs(part.c_str());
+
+        App::Document* doc = App::GetApplication().newDocument("LinkWaysAsm");
+        if (!first.empty()) {
+            doc->saveAs(first.c_str());
+        }
+        doc->addObject("App::Link", "L");
+        App::PropertyXLink* link = linkOf(doc);
+        EXPECT_NE(link, nullptr);
+        if (!link) {
+            return {};
+        }
+        link->setPathResolveMode(mode);
+        link->setValue(obj);
+        if (first == file) {
+            doc->save();
+        }
+        else {
+            doc->saveAs(file.c_str());
+        }
+        const std::string has = link->getFilePath();
+
+        closeAll();
+        doc = App::GetApplication().openDocument(file.c_str());
+        link = linkOf(doc);
+        EXPECT_NE(link, nullptr);
+        if (link) {
+            EXPECT_NE(link->getValue(), nullptr) << "way " << has;
+        }
+        return has;
     }
 
     QTemporaryDir _made;
@@ -224,4 +316,81 @@ TEST_F(LinkWaysTest, savedBesideByAnotherSpellingOfTheFolderAWayStays)
         EXPECT_FALSE(had.empty());
         EXPECT_EQ(has, had);
     }
+}
+
+TEST_F(LinkWaysTest, aFileInTheDocumentsFolderIsSaidFromThereHoweverItIsSpelled)
+{
+    // Register 1095: the way was made from the text of two spellings of one
+    // folder, up to where they part and down by the other one
+    for (Mode mode : {Mode::Dynamic, Mode::Relative, Mode::RelativeCanonical}) {
+        SCOPED_TRACE(static_cast<int>(mode));
+        const std::string beside = made(mode, "by a link/Asm.FCStd", "a/Part.FCStd");
+        if (beside == "none") {
+            GTEST_SKIP() << "no link to a folder can be made here";
+        }
+        EXPECT_EQ(beside, "Part.FCStd");
+        EXPECT_EQ(made(mode, "a/Asm.FCStd", "by a link/Part.FCStd"), "Part.FCStd");
+        EXPECT_EQ(made(mode, "by a link/Asm.FCStd", "a/sub/Part.FCStd"), "sub/Part.FCStd");
+        EXPECT_EQ(made(mode, "a/Asm.FCStd", "by a link/sub/Part.FCStd"), "sub/Part.FCStd");
+        EXPECT_EQ(made(mode, "by a link/sub/Asm.FCStd", "a/Part.FCStd"), "../Part.FCStd");
+    }
+}
+
+TEST_F(LinkWaysTest, aSaveIntoTheFilesFolderByAnotherSpellingSaysItFromThere)
+{
+    // ... with the link made before the first save, and by a Save As into
+    // the folder from elsewhere (register 1095)
+    for (Mode mode : {Mode::Dynamic, Mode::Relative, Mode::RelativeCanonical}) {
+        for (const char* first : {"", "e/f/Asm.FCStd"}) {
+            SCOPED_TRACE(std::to_string(static_cast<int>(mode)) + " first " + first);
+            const std::string way = made(mode, "by a link/Asm.FCStd", "a/Part.FCStd", first);
+            if (way == "none") {
+                GTEST_SKIP() << "no link to a folder can be made here";
+            }
+            EXPECT_EQ(way, "Part.FCStd");
+            EXPECT_EQ(made(mode, "a/Asm.FCStd", "by a link/Part.FCStd", first), "Part.FCStd");
+        }
+    }
+}
+
+TEST_F(LinkWaysTest, aWayThroughALinkThatIsNoLongerThanTheOtherStays)
+{
+    // Folder up is a link its user made and may turn elsewhere: a way by it
+    // that climbs no further than the one without it is kept as given
+    for (Mode mode : {Mode::Dynamic, Mode::Relative}) {
+        SCOPED_TRACE(static_cast<int>(mode));
+        const std::string below = made(mode, "e/Asm.FCStd", "e/up/Part.FCStd");
+        if (below == "none") {
+            GTEST_SKIP() << "no link to a folder can be made here";
+        }
+        EXPECT_EQ(below, "up/Part.FCStd");
+        EXPECT_EQ(made(mode, "e/f/Asm.FCStd", "e/up/Part.FCStd"), "../up/Part.FCStd");
+    }
+}
+
+TEST_F(LinkWaysTest, aWayByALinkThatLeadsBelowTheDocumentStays)
+{
+    // Folder turn leads to a/sub today: whose user turns it to another folder
+    // wants the documents that link by it to follow
+    for (Mode mode : {Mode::Dynamic, Mode::Relative, Mode::RelativeCanonical}) {
+        SCOPED_TRACE(static_cast<int>(mode));
+        const std::string way = made(mode, "a/Asm.FCStd", "e/turn/Part.FCStd");
+        if (way == "none") {
+            GTEST_SKIP() << "no link to a folder can be made here";
+        }
+        EXPECT_EQ(way, "../e/turn/Part.FCStd");
+        // ... a document in the very folder it leads to has the file beside it
+        EXPECT_EQ(made(mode, "a/sub/Asm.FCStd", "e/turn/Part.FCStd"), "Part.FCStd");
+    }
+}
+
+TEST_F(LinkWaysTest, aWayThatLeadsElsewhereFromTheOtherSpellingIsNotTaken)
+{
+    // From folder up, which is folder c, the shorter way ../a leads to e/a,
+    // which is not there: the way as spelled does lead to the file
+    const std::string way = made(Mode::Relative, "e/up/Asm.FCStd", "a/Part.FCStd");
+    if (way == "none") {
+        GTEST_SKIP() << "no link to a folder can be made here";
+    }
+    EXPECT_EQ(way, "../../a/Part.FCStd");
 }

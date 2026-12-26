@@ -566,7 +566,10 @@ void sayOnceSettled(const QString& text, int tries = 0)
         return;
     }
     if (tries < 120 && Base::SequencerManager::activeCount() > 0) {
-        QTimer::singleShot(250, mw, [text, tries]() { sayOnceSettled(text, tries + 1); });
+        // coarse, for it asks again and again (register 1230)
+        QTimer::singleShot(250, Qt::CoarseTimer, mw, [text, tries]() {
+            sayOnceSettled(text, tries + 1);
+        });
         return;
     }
     QTimer::singleShot(400, mw, [text]() {

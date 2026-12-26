@@ -506,7 +506,8 @@ void scheduleLandingPoll()
     if (s_landingPollScheduled)
         return;
     s_landingPollScheduled = true;
-    QTimer::singleShot(50, QCoreApplication::instance(), []() {
+    // coarse, for it looks again and again (register 1230)
+    QTimer::singleShot(50, Qt::CoarseTimer, QCoreApplication::instance(), []() {
         s_landingPollScheduled = false;
         if (!s_landingScheduled)
             pumpLandings();

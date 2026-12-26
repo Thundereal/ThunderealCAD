@@ -1698,12 +1698,12 @@ class StructureTaskPanel(ArchComponent.ComponentOptionsTaskPanel):
     def extendNodes(self, other=None):
 
         if not other:
+            self.removeObserver()
             self.observer = StructSelectionObserver(self.extendNodes)
             FreeCADGui.Selection.addObserver(self.observer)
             FreeCAD.Console.PrintMessage(translate("Arch", "Choose another Structure object:"))
         else:
-            FreeCADGui.Selection.removeObserver(self.observer)
-            self.observer = None
+            self.removeObserver()
             if Draft.getType(other) != "Structure":
                 FreeCAD.Console.PrintError(
                     translate("Arch", "The chosen object is not a Structure") + "\n"
@@ -1748,12 +1748,12 @@ class StructureTaskPanel(ArchComponent.ComponentOptionsTaskPanel):
     def connectNodes(self, other=None):
 
         if not other:
+            self.removeObserver()
             self.observer = StructSelectionObserver(self.connectNodes)
             FreeCADGui.Selection.addObserver(self.observer)
             FreeCAD.Console.PrintMessage(translate("Arch", "Choose another Structure object:"))
         else:
-            FreeCADGui.Selection.removeObserver(self.observer)
-            self.observer = None
+            self.removeObserver()
             if Draft.getType(other) != "Structure":
                 FreeCAD.Console.PrintError(
                     translate("Arch", "The chosen object is not a Structure") + "\n"
@@ -1874,14 +1874,34 @@ class StructureTaskPanel(ArchComponent.ComponentOptionsTaskPanel):
         )
         self.selectToolButton.setText(QtGui.QApplication.translate("Arch", "Select Tool", None))
 
-    def accept(self):
+    def removeObserver(self):
         if self.observer:
             FreeCADGui.Selection.removeObserver(self.observer)
+            self.observer = None
+
+    def letGo(self):
+        """Gives back what the open panel holds, once"""
+        self.removeObserver()
         if self.nodevis:
             self.toggleNodes()
 
+    def accept(self):
+        self.letGo()
+
         # Trigger the generic property-saving logic in ComponentOptionsTaskPanel
         return super().accept()
+
+    def reject(self):
+        self.letGo()
+        return super().reject()
+
+    def closed(self):
+        """Called by the task view as the panel is removed, however that came"""
+        try:
+            self.letGo()
+        except (ReferenceError, RuntimeError):
+            # its document is gone already
+            pass
 
 
 class StructSelectionObserver:

@@ -3626,6 +3626,9 @@ fc_add_gui_test(GuiElementTakeIn_tests_run element-take-in.py
 # tree before, 4 of the 8 checks.
 fc_add_gui_test(GuiActiveViewActiveCell_tests_run active-view-active-cell.py
                 --timeout 200)
+# ... and a view opened or made active while another window has the keyboard
+# still is the active one when the main window has it back (register 1210)
+fc_add_gui_test(GuiOpenedViewStaysActive_tests_run opened-view-stays-active.py --timeout 120)
 
 # A file opened through a command arrives whole: File > Open and the recent
 # list run the load under the command's own UserEditGuard, the load marks

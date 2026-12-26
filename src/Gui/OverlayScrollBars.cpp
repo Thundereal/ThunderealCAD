@@ -180,6 +180,9 @@ OverlayScrollBars::OverlayScrollBars(QAbstractScrollArea* scrollArea)
     });
     idle.setSingleShot(true);
     connect(&idle, &QTimer::timeout, this, &OverlayScrollBars::fadeOut);
+    placeLater.setSingleShot(true);
+    placeLater.setInterval(0);
+    connect(&placeLater, &QTimer::timeout, this, &OverlayScrollBars::place);
 
     area->installEventFilter(this);
     bindViewport();
@@ -283,7 +286,11 @@ void OverlayScrollBars::follow(QScrollBar* own, QScrollBar* ours)
     copy();
     connect(own, &QScrollBar::rangeChanged, this, [this, copy]() {
         copy();
-        place();
+        // Not here: place() goes through the widgets of the docks, and a range
+        // changes at any time -- a line printed as a panel was being deleted
+        // had it meet the gap that one's child had left, and the program ended
+        // (register 1212)
+        placeLater.start();
     });
     connect(own, &QScrollBar::valueChanged, this, [this, ours](int value) {
         ours->setValue(value);

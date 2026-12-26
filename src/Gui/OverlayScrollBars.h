@@ -126,6 +126,8 @@ private:
     Qt::ScrollBarPolicy ownHPolicy = Qt::ScrollBarAsNeeded;
     QVariantAnimation* fade = nullptr;
     QTimer idle;
+    /// place() at the next turn of the event loop, once for many changes
+    QTimer placeLater;
     QRect vrect;
     QRect hrect;
     QRegion clear;

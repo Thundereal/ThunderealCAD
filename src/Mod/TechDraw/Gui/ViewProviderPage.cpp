@@ -312,9 +312,13 @@ void ViewProviderPage::show(void)
 {
     // The restored Visibility opens nothing: the views open at the save are
     // what the document reopens (Gui::Document's layout records), and a
-    // file without them is answered in finishRestoring()
+    // file without them is answered in finishRestoring(). Nor while those
+    // records wait to be applied: the document shows the page again then
     if (!isRestoring() && !m_finishingRestore) {
-        showMDIViewPage();
+        Gui::Document* doc = getDocument();
+        if (!doc || !doc->holdObjectView(this)) {
+            showMDIViewPage();
+        }
     }
     ViewProviderDocumentObject::show();
 }

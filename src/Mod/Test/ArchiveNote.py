@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A document's archive may begin with a text, README.txt, and Document.xml comes after it
+(register 1220).
+
+A FreeCAD that does not know our compact format opens such a file as an empty document under
+the same name, says so in one line of the report view, and its Save writes the empty document
+over the file. An archive whose first entry is no XML it refuses, and leaves alone. So the text
+is there for the programs that can not read the rest; this one passes over it.
+
+The archives are made by hand here: a saved one with the text put in front, every other entry
+as it was, byte for byte. Claims, for a compact document and a standard one, with the archive
+read through its index and walked forward:
+  - it opens whole: objects, values, shapes and an included file;
+  - the text is not taken for a part of the document: no version of it lists it, and a version
+    is read out of the closed file;
+  - its objects are merged into another document;
+  - an archive that holds the text alone is damaged: the open says so and leaves no document;
+  - only the first entry is meant: an included file of that very name stays.
+"""
+import os
+import shutil
+import struct
+import tempfile
+import unittest
+import zipfile
+import zlib
+
+import FreeCAD
+
+PARAMS = "User parameter:BaseApp/Preferences/Document"
+NAME = "README.txt"
+TEXT = b"This is a document of another program.\r\n"
+
+
+def withNote(source, target, alone=False):
+    """`source` with the text in front: the other entries are copied as they are stored, for
+    zipfile can not write each method an archive of ours has"""
+    with open(source, "rb") as f:
+        data = f.read()
+    with zipfile.ZipFile(source) as archive:
+        infos = [] if alone else archive.infolist()
+    entries = [(NAME.encode(), zipfile.ZIP_STORED, zlib.crc32(TEXT), len(TEXT), TEXT)]
+    for info in infos:
+        at = info.header_offset
+        nameLen, extraLen = struct.unpack("<HH", data[at + 26:at + 30])
+        at += 30 + nameLen + extraLen
+        entries.append((info.filename.encode(), info.compress_type, info.CRC, info.file_size,
+                        data[at:at + info.compress_size]))
+    out, directory = bytearray(), bytearray()
+    for name, method, crc, size, stored in entries:
+        offset = len(out)
+        common = struct.pack("<HHHHIIIH", 0, method, 0, 0x5B9B, crc, len(stored), size, len(name))
+        out += b"PK\x03\x04" + struct.pack("<H", 20) + common + struct.pack("<H", 0)
+        out += name + stored
+        directory += b"PK\x01\x02" + struct.pack("<HH", 20, 20) + common
+        directory += struct.pack("<HHHHII", 0, 0, 0, 0, 0, offset) + name
+    end = struct.pack("<HHHHIIH", 0, 0, len(entries), len(entries), len(directory), len(out), 0)
+    with open(target, "wb") as f:
+        f.write(out + directory + b"PK\x05\x06" + end)
+
+
+class ArchiveNoteCases(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="archive-note-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.before = set(FreeCAD.listDocuments())
+        self.addCleanup(self.closeNew)
+        self.params = FreeCAD.ParamGet(PARAMS)
+        self.addCleanup(self.params.RemBool, "ArchiveRandomAccess")
+        self.files = {}
+        for kind, schema in (("compact", 5), ("standard", 4)):
+            doc = FreeCAD.newDocument("Note" + kind)
+            doc.SaveSchemaVersion = schema
+            box = doc.addObject("Part::Box", "Box")
+            box.Length = 23
+            box.addProperty("App::PropertyFileIncluded", "Kept")
+            box.addProperty("App::PropertyFileIncluded", "Named")
+            for prop, name, text in (("Kept", "kept.txt", "kept"), ("Named", NAME, "its own")):
+                path = os.path.join(self.root, name)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+                setattr(box, prop, path)
+            doc.recompute()
+            path = os.path.join(self.root, "plain-%s.FCStd" % kind)
+            doc.saveAs(path)
+            FreeCAD.closeDocument(doc.Name)
+            self.files[kind] = os.path.join(self.root, kind + ".FCStd")
+            withNote(path, self.files[kind])
+            with zipfile.ZipFile(self.files[kind]) as archive:
+                self.assertEqual(archive.namelist()[:2], [NAME, "Document.xml"])
+                self.assertIsNone(archive.testzip() if kind == "standard" else None)
+
+    def closeNew(self):
+        for name in set(FreeCAD.listDocuments()) - self.before:
+            FreeCAD.closeDocument(name)
+
+    def each(self, claim):
+        """claim(kind, path) for every kind of file, read both ways"""
+        for index in (True, False):
+            self.params.SetBool("ArchiveRandomAccess", index)
+            for kind, path in self.files.items():
+                with self.subTest(kind=kind, index=index):
+                    claim(kind, path)
+                self.closeNew()
+
+    def assertWhole(self, box):
+        self.assertEqual(box.Length.Value, 23)
+        self.assertAlmostEqual(box.Shape.Volume, 23 * 10 * 10, 6)
+        for prop, text in (("Kept", "kept"), ("Named", "its own")):
+            with open(getattr(box, prop), encoding="utf-8") as f:
+                self.assertEqual(f.read(), text)
+
+    def testItOpensWhole(self):
+        def claim(kind, path):
+            doc = FreeCAD.openDocument(path)
+            self.assertEqual([o.Name for o in doc.Objects], ["Box"])
+            self.assertTrue(doc.Box.isValid())
+            self.assertWhole(doc.Box)
+
+        self.each(claim)
+
+    def testItIsNoPartOfAVersion(self):
+        def claim(kind, path):
+            doc = FreeCAD.openDocument(path)
+            doc.Box.Length = 24
+            doc.recompute()
+            versions = doc.getTransactionVersions()
+            self.assertTrue(versions, "the file as found is no version")
+            for version in versions:
+                # A standard file's included files are entries of the archive too, this one's
+                # by the same name: its content is another
+                names = [name for name, _ in version["manifest"]]
+                self.assertIn("Document.xml", names)
+                self.assertLessEqual(names.count(NAME), 1 if kind == "standard" else 0, names)
+
+        self.each(claim)
+
+    def testAVersionOfAClosedFileOpens(self):
+        """Its history is read out of the archive, with no document of it open"""
+        path = self.files["compact"]
+        doc = FreeCAD.openFileVersion(path, 1, False)
+        self.assertEqual([o.Name for o in doc.Objects], ["Box"])
+        self.assertEqual(doc.Box.Length.Value, 23)
+        for version in doc.getTransactionVersions():
+            self.assertNotIn(NAME, [name for name, _ in version["manifest"]])
+
+    def testItsObjectsAreMerged(self):
+        def claim(kind, path):
+            doc = FreeCAD.newDocument("NoteInto")
+            doc.mergeProject(path)
+            self.assertEqual([o.Name for o in doc.Objects], ["Box"])
+            self.assertWhole(doc.Box)
+
+        self.each(claim)
+
+    def testTheTextAloneIsADamagedFile(self):
+        alone = os.path.join(self.root, "alone.FCStd")
+        withNote(self.files["compact"], alone, alone=True)
+        for index in (True, False):
+            self.params.SetBool("ArchiveRandomAccess", index)
+            with self.subTest(index=index):
+                with self.assertRaises(Exception) as said:
+                    FreeCAD.openDocument(alone)
+                self.assertIn("incomplete or damaged", str(said.exception))
+                self.assertEqual(set(FreeCAD.listDocuments()), self.before)
+
+    def testItIsSavedAndOpenedAgain(self):
+        def claim(kind, path):
+            again = os.path.join(self.root, "again-%s.FCStd" % kind)
+            shutil.copy(path, again)
+            doc = FreeCAD.openDocument(again)
+            doc.save()
+            FreeCAD.closeDocument(doc.Name)
+            self.assertWhole(FreeCAD.openDocument(again).Box)
+
+        self.each(claim)

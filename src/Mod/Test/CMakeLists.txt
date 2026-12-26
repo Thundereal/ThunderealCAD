@@ -12,6 +12,7 @@ SET(Test_SRCS
     WorkerViewProbe.py
     TestWorkerBuiltIns.py
     ArchiveMembers.py
+    ArchiveNote.py
     CrashRecovery.py
     FileBlobs.py
     InputProperty.py

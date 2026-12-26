@@ -240,7 +240,10 @@ void handWaitingOver(App::Document* doc, unsigned serial)
     // between steps, no worker would be given it and nothing could be made
     // here either. Again once that is over
     if (doc->testStatus(App::Document::Recomputing) || doc->isPerformingTransaction()) {
-        QTimer::singleShot(100, qApp, [doc, serial]() { handWaitingOver(doc, serial); });
+        // coarse, for it asks again and again (register 1230)
+        QTimer::singleShot(100, Qt::CoarseTimer, qApp, [doc, serial]() {
+            handWaitingOver(doc, serial);
+        });
         return;
     }
     const Waiting kept = std::move(it->second);

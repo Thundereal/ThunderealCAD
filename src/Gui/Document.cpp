@@ -5143,7 +5143,8 @@ void Document::scheduleDeferredRestore(int delayMs)
     // then, and a name that no longer answers means nothing to do.
     std::string name = d->_pcDocument->getName();
     const unsigned load = d->_deferLoad;
-    QTimer::singleShot(delayMs, QCoreApplication::instance(), [name, load]() {
+    // coarse, for it asks again and again while a box is up (register 1230)
+    QTimer::singleShot(delayMs, Qt::CoarseTimer, QCoreApplication::instance(), [name, load]() {
         auto doc = Application::Instance->getDocument(name.c_str());
         // Gone, or loaded again since: an earlier load's timer, its drain
         // over or dropped. Starting the drain of the load parked now would
@@ -5218,7 +5219,7 @@ void Document::runDeferredRestoreSlice()
         // commit whose own sequencer pumps (report 293): looked at again
         // shortly
         static void buryWhenFree(Document* guiDoc, App::Document* appDoc) {
-            QTimer::singleShot(appDoc->isInUse() ? 50 : 0,
+            QTimer::singleShot(appDoc->isInUse() ? 50 : 0, Qt::CoarseTimer,
                                QCoreApplication::instance(), [guiDoc, appDoc]() {
                 if (appDoc->isInUse()) {
                     buryWhenFree(guiDoc, appDoc);

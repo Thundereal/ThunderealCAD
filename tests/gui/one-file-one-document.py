@@ -20,6 +20,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtWidgets
+from freecad import hiddenprocess
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -55,8 +56,8 @@ def sweep():
 
 def link_to(real, way):
     if os.name == "nt":
-        subprocess.check_call(["cmd", "/c", "mklink", "/J", way, real],
-                              stdout=subprocess.DEVNULL)
+        hiddenprocess.run(["cmd", "/c", "mklink", "/J", way, real],
+                          stdout=subprocess.DEVNULL, check=True)
     else:
         os.symlink(real, way)
 

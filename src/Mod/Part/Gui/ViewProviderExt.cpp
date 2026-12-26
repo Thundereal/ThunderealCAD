@@ -10507,7 +10507,8 @@ bool ViewProviderPartExt::queueVisualFillOnPool(const TopoDS_Shape &cShape,
                             data->workerSec, applySec, data->numFaces);
                 }
             };
-        });
+        },
+        /*fill*/ true);
     return true;
 }
 

@@ -2246,6 +2246,15 @@ worker, with `BRepBuilderAPI_Copy` (`meshLevelExactCopy`). Now:
   runner that had to ask the GUI thread for each job would stand idle
   exactly when that thread is landing the others' results). A descent goes
   ahead of the climbs standing ready, as it does in the queue.
+- One runner stands beyond `LevelThreads`, for the pooled visual fill alone
+  (`RefineJob::fill`, register 1179): the arrays of an edit's new picture,
+  whose mesh is there already. First in the line was not enough -- nothing
+  gives way to it, and with every runner in a level build of a large shape
+  the edited object kept its old picture until one was through, once 79 s.
+  It is called on only when more stands ready than there are runners, and takes
+  fills one after another. Its thread is its own, since the pool's can all be
+  out in the same builds; it ends after 5 s without a fill, and the shutdown
+  joins it.
 - Spent closures are destroyed by a pool task. The shutdown drops what is
   queued and ready and waits for the runners and for those.
 

@@ -36,6 +36,7 @@
 # include <TopoDS_Shape.hxx>
 #endif
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <optional>
@@ -47,6 +48,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -153,6 +155,12 @@ struct RefineJob {
     /// memory outranks spending more (the climb hard gate refuses new
     /// climbs anyway, but jobs already queued should not starve it).
     bool descent = false;
+    /// The arrays of an edit's or a landing's new picture, with its mesh
+    /// there already: short, meshing nothing, and what is shown until it is
+    /// through is the old picture. It does not wait for a runner to come
+    /// free of a level build (fillRunner). A mark of its own, not the class:
+    /// a decimation is of the same class and can be long.
+    bool fill = false;
     /// A climb that gives its object its FIRST picture -- the coarse mesh
     /// of a shape drawn as a bounding box until now -- and not the
     /// refinement of one it has (docs/DocumentLoad.md sec 18.11). Ahead
@@ -215,6 +223,15 @@ uint64_t s_refineCounter = 0;
 /// Under s_refineMutex.
 int s_refineRunners = 0;
 int s_reaping = 0;
+/// The one runner beyond the cap, which takes fills alone (fillRunner), is
+/// there, at work or waiting for the next: waited for by the shutdown as the
+/// others are. Under s_refineMutex.
+bool s_fillRunner = false;
+/// Its thread, joined by the next one's start or by the shutdown, on the GUI
+/// thread. Leaked as the mutex is, for an exit that never ran the shutdown.
+std::thread &s_fillThread = *new std::thread;
+/// Wakes it: a fill stands ready, or the shutdown has come.
+std::condition_variable &s_fillCv = *new std::condition_variable;
 /// Set once by the shutdown, under s_refineMutex: a job not started
 /// does nothing, and nothing enqueues after it.
 bool s_refineStop = false;
@@ -919,6 +936,31 @@ int inViewFirstsOutstanding()
     return n;
 }
 
+/// The next fill in the ready line. Under s_refineMutex.
+std::deque<ReadyJob>::iterator readyFill()
+{
+    return std::find_if(s_refineReady.begin(), s_refineReady.end(),
+                        [](const ReadyJob &ready) { return ready.job.fill; });
+}
+
+/// Take the job at \a it out of the ready line into \a next: false for one
+/// canceled while it stood there. Under s_refineMutex.
+bool takeReady(std::deque<ReadyJob>::iterator it, ReadyJob &next)
+{
+    next = std::move(*it);
+    s_refineReady.erase(it);
+    // Counted as it leaves the line, under the lock the count of
+    // the line is read with: never in neither
+    if (levelJobClass(next.job) == 1 && !next.job.inView)
+        next.job.inView = std::make_shared<InViewFirst>();
+    s_refineReadyParts -= std::min(s_refineReadyParts, next.parts);
+    auto live = s_refineTokens.find(next.job.tag);
+    if (live != s_refineTokens.end() && live->second == next.job.token)
+        return true;
+    settleDescent(next.job);
+    return false;
+}
+
 /// A task of the compute pool: run ready jobs until there is none.
 void levelRunner()
 {
@@ -930,19 +972,8 @@ void levelRunner()
                 --s_refineRunners;
                 break;
             }
-            next = std::move(s_refineReady.front());
-            s_refineReady.pop_front();
-            // Counted as it leaves the line, under the lock the count of
-            // the line is read with: never in neither
-            if (levelJobClass(next.job) == 1 && !next.job.inView)
-                next.job.inView = std::make_shared<InViewFirst>();
-            s_refineReadyParts -= std::min(s_refineReadyParts, next.parts);
-            auto it = s_refineTokens.find(next.job.tag);
-            if (it == s_refineTokens.end() || it->second != next.job.token) {
-                // canceled while it stood ready
-                settleDescent(next.job);
+            if (!takeReady(s_refineReady.begin(), next))
                 continue;
-            }
         }
         // Its place in the line is free
         requestLevelDispatch();
@@ -950,6 +981,67 @@ void levelRunner()
     }
     s_refineCv.notify_all();
     requestLevelDispatch();
+}
+
+/// The runner beyond the cap: run ready fills, one after another, and leave
+/// the rest of the line to the others. On a thread of its own, not the
+/// compute pool's: those can all be out in the same level builds and a load's
+/// pre-meshes, and a task posted there then waits as it would for a runner.
+/// Gone after some seconds with no fill; the next one starts another.
+void fillRunner()
+{
+    const auto idle = std::chrono::seconds(5);
+    std::unique_lock<std::mutex> lock(s_refineMutex);
+    while (s_fillCv.wait_for(lock, idle, [] {
+        return s_refineStop || readyFill() != s_refineReady.end();
+    })) {
+        if (s_refineStop)
+            break;
+        ReadyJob next;
+        if (!takeReady(readyFill(), next))
+            continue;
+        lock.unlock();
+        requestLevelDispatch();
+        try {
+            runLevelJob(std::move(next.job), next.twin);
+        }
+        catch (const std::exception &e) {
+            // as the pool does for a task of its: the thread goes on
+            Base::Console().Error("visual fill: %s\n", e.what());
+        }
+        // what it held is let go of outside the lock
+        next = ReadyJob();
+        lock.lock();
+    }
+    s_fillRunner = false;
+    lock.unlock();
+    s_refineCv.notify_all();
+    requestLevelDispatch();
+}
+
+/// GUI thread: a fill stands ready and every runner the cap allows is out.
+void startFillRunner()
+{
+    {
+        std::lock_guard<std::mutex> lock(s_refineMutex);
+        if (s_fillRunner) {
+            s_fillCv.notify_one();
+            return;
+        }
+        s_fillRunner = true;
+    }
+    // the one before is through but for its last lines
+    if (s_fillThread.joinable())
+        s_fillThread.join();
+    try {
+        s_fillThread = std::thread(fillRunner);
+    }
+    catch (const std::system_error &e) {
+        // no thread to be had: the fill waits for a runner, as any job
+        Base::Console().Warning("visual fill: no thread for it: %s\n", e.what());
+        std::lock_guard<std::mutex> lock(s_refineMutex);
+        s_fillRunner = false;
+    }
 }
 
 /// GUI thread: move queued jobs to the ready line while it has room, and
@@ -975,13 +1067,20 @@ void dispatchLevelJobs()
             // job for the view out until a runner has taken one of them.
             if (s_refineStop || s_refineQueue.empty())
                 break;
+            // A fill holds no shape and has a runner of its own: it goes in
+            // however heavy the line is.
+            auto at = s_refineQueue.begin();
             if (int(s_refineReady.size()) >= cap
                 && s_refineReadyParts >= kReadyParts
                 && !(levelJobClass(s_refineReady.back().job) == 3
-                     && levelJobClass(s_refineQueue.front()) < 3))
-                break;
-            job = std::move(s_refineQueue.front());
-            s_refineQueue.pop_front();
+                     && levelJobClass(*at) < 3)) {
+                at = std::find_if(at, s_refineQueue.end(),
+                                  [](const RefineJob &queued) { return queued.fill; });
+                if (at == s_refineQueue.end())
+                    break;
+            }
+            job = std::move(*at);
+            s_refineQueue.erase(at);
             auto it = s_refineTokens.find(job.tag);
             if (it == s_refineTokens.end() || it->second != job.token) {
                 // canceled while queued
@@ -1022,17 +1121,25 @@ void dispatchLevelJobs()
         s_refineReady.insert(at, ReadyJob{std::move(job), std::move(twin), parts});
     }
     int start = 0;
+    bool startFills = false;
     {
         std::lock_guard<std::mutex> lock(s_refineMutex);
         if (!s_refineStop) {
-            const int want = std::min(
-                cap, s_refineRunners + int(s_refineReady.size()));
+            const int all = s_refineRunners + int(s_refineReady.size());
+            const int want = std::min(cap, all);
             start = std::max(0, want - s_refineRunners);
             s_refineRunners += start;
+            // More stands ready than there will be runners for, and a fill
+            // is in it: the one runner beyond the cap, for the fills. One
+            // alone -- ten objects edited at once are ten short jobs in a
+            // row, not ten threads.
+            startFills = all > cap && readyFill() != s_refineReady.end();
         }
     }
     for (int i = 0; i < start; ++i)
         Base::ThreadPool::compute().post([]() { levelRunner(); });
+    if (startFills)
+        startFillRunner();
 }
 
 /// Arm shutdownMeshLevelWorkers() for the application's exit: on
@@ -1183,6 +1290,7 @@ void PartGui::shutdownMeshLevelWorkers()
         released.emplace();
     std::unique_lock<std::mutex> lock(s_refineMutex);
     s_refineStop = true;
+    s_fillCv.notify_all();
     for (const auto &job : s_refineQueue)
         settleDescent(job);
     s_refineQueue.clear();
@@ -1196,7 +1304,9 @@ void PartGui::shutdownMeshLevelWorkers()
     // a few seconds the helpers are stopped, and such a call comes back
     // at once, unmeshed; a build meshing in this process is still waited
     // for to its end.
-    auto done = [] { return s_refineRunners == 0 && s_reaping == 0; };
+    auto done = [] {
+        return s_refineRunners == 0 && !s_fillRunner && s_reaping == 0;
+    };
     if (!s_refineCv.wait_for(lock, std::chrono::seconds(5), done)) {
         lock.unlock();
         Base::Console().Warning("mesh levels: builds still out 5 s into the quit; the "
@@ -1205,6 +1315,9 @@ void PartGui::shutdownMeshLevelWorkers()
         lock.lock();
     }
     s_refineCv.wait(lock, done);
+    lock.unlock();
+    if (s_fillThread.joinable())
+        s_fillThread.join();
 }
 
 namespace {
@@ -1335,7 +1448,7 @@ void PartGui::queueMeshLevelBuild(const void *tag,
 
 void PartGui::queueMeshDescentWork(const void *tag,
                                    std::function<std::function<void()>()>
-                                       work)
+                                       work, bool fill)
 {
     if (!tag || !work)
         return;
@@ -1343,6 +1456,7 @@ void PartGui::queueMeshDescentWork(const void *tag,
     job.tag = tag;
     job.work = std::move(work);
     job.descent = true;
+    job.fill = fill;
     enqueueLevelJob(std::move(job));
 }
 

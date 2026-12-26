@@ -8,6 +8,7 @@ A helper that dies over a shape costs only itself: the shape is left
 unmeshed, is not sent again, and the next shape is meshed by a new one.
 """
 
+import os
 import unittest
 
 import FreeCAD as App
@@ -120,6 +121,65 @@ class MeshServiceTest(unittest.TestCase):
         self.assertTrue(Part.meshShape(shape, 0.1, 0.5, "worker"))
         self.assertFalse(Part.meshDigest(shape).startswith("faces 0 "))
         self.assertGreater(Part.meshServiceInfo()["Spawned"], info["Spawned"])
+
+    def meshAndKillIt(self, shape, deflection, angle):
+        """Mesh `shape` in the one helper there is, killed with SIGKILL as it
+        makes it, as the system does when memory runs out; the answer"""
+        import os
+        import signal
+        import threading
+        import time
+
+        self.setting("Int", "ServiceWorkersKept", 1)
+        self.setting("Float", "ServiceIdleSeconds", 0.3)
+        self.assertTrue(Part.meshShape(Part.makeBox(1, 1, 1), 0.1, 0.5, "worker"))
+        self.assertEqual(self.idleDownTo(1), 1, Part.meshServiceInfo())
+        pid = Part.meshServiceInfo()["Pids"][0]
+        # stopped first: it is in the call for certain when it is killed
+        os.kill(pid, signal.SIGSTOP)
+        answers = []
+        thread = threading.Thread(
+            target=lambda: answers.append(Part.meshShape(shape, deflection, angle, "worker"))
+        )
+        thread.start()
+        time.sleep(0.5)
+        os.kill(pid, signal.SIGKILL)
+        thread.join(60)
+        self.assertEqual(len(answers), 1, "the call did not end")
+        return answers[0]
+
+    @unittest.skipIf(os.name == "nt", "the system ends no process for memory there")
+    def testAShapeWhoseHelperRanOutOfMemoryIsMadeCoarser(self):
+        """A helper killed by the system for its memory says nothing against
+        the shape: a coarser mesh of it is made. It was taken for a shape
+        that crashes the mesher, refused at every deviation for the rest of
+        the session"""
+        shape = Part.makeSphere(10)
+        before = Part.meshServiceInfo()
+        self.assertFalse(self.meshAndKillIt(shape, 0.01, 0.2))
+        info = Part.meshServiceInfo()
+        self.assertTrue(Part.meshDigest(shape).startswith("faces 0 "))
+        self.assertEqual(info["Here"], before["Here"], "meshed in this process instead")
+        self.assertTrue(Part.meshShape(shape, 0.5, 0.5, "worker"), "coarser, and refused")
+        self.assertFalse(Part.meshDigest(shape).startswith("faces 0 "))
+        self.assertEqual(info["Died"], before["Died"])
+        self.assertEqual(info["NoMemory"], before["NoMemory"] + 1)
+
+    @unittest.skipIf(os.name == "nt", "the system ends no process for memory there")
+    def testTheSameAskIsNotMadeAgainAfterItRanOutOfMemory(self):
+        """The ask there was not the memory for, or a finer one, is refused
+        at once: no helper is sent it, and it is not made here"""
+        shape = Part.makeSphere(11)
+        self.assertFalse(self.meshAndKillIt(shape, 0.01, 0.2))
+        before = Part.meshServiceInfo()
+        for deflection, angle in ((0.01, 0.2), (0.005, 0.2), (0.01, 0.1)):
+            self.assertFalse(Part.meshShape(shape, deflection, angle, "worker"))
+        info = Part.meshServiceInfo()
+        self.assertEqual(info["Sent"], before["Sent"])
+        self.assertEqual(info["Here"], before["Here"])
+        self.assertEqual(info["TooFine"], before["TooFine"] + 3)
+        # another shape is not held to it
+        self.assertTrue(Part.meshShape(Part.makeSphere(11), 0.01, 0.2, "worker"))
 
     def testALargeReplysRoomIsNotKept(self):
         """The receive buffer a helper's reply came in keeps no more than

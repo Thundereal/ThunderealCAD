@@ -42,7 +42,9 @@ TEST(CrashLog, anEntryWrittenAtTheVeryEndGoesToItsFile)
     // as deep as a user's folder is, so that the path is not kept in the string
     const std::string name = Base::FileInfo::getTempFileName("CrashLogAtTheVeryEnd");
     const std::string dir = name + ".d/";
-    ASSERT_TRUE(fs::create_directories(dir));
+    // its answer is no sign: libc++ says false for a path that ends in "/"
+    fs::create_directories(dir);
+    ASSERT_TRUE(fs::is_directory(dir));
 
     EXPECT_EXIT(crashAtTheVeryEnd(dir), testing::ExitedWithCode(0), "at the very end");
 

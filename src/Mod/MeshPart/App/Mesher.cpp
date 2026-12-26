@@ -24,7 +24,6 @@
 #ifndef _PreComp_
 #include <algorithm>
 
-#include <BRepTools.hxx>
 #include <Standard_Version.hxx>
 #include <TopoDS_Shape.hxx>
 #endif
@@ -325,14 +324,11 @@ Mesher::~Mesher() = default;
 
 Mesh::MeshObject* Mesher::createStandard() const
 {
-    if (!shape.IsNull()) {
-        BRepTools::Clean(shape);
-        Part::meshShapeExactly(shape, deflection, relative, angularDeflection, false,
-                               "a shape a mesh is made of");
-    }
+    const TopoDS_Shape meshed = Part::meshedCopy(shape, deflection, relative, angularDeflection,
+                                                 false, "a shape a mesh is made of");
 
     std::vector<Part::TopoShape::Domain> domains;
-    Part::TopoShape(shape).getDomains(domains);
+    Part::TopoShape(meshed).getDomains(domains);
 
     BrepMesh brepmesh(this->segments, this->colors);
     return brepmesh.create(domains);

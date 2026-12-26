@@ -50,6 +50,7 @@
 #include <BRep_Tool.hxx>
 #include <Geom_Line.hxx>
 #include <Geom_Plane.hxx>
+#include <BRepBuilderAPI_Copy.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <Poly_Polygon3D.hxx>
 #include <Poly_PolygonOnTriangulation.hxx>
@@ -1144,6 +1145,49 @@ bool ofItsCorners(const TopoDS_Shape& shape)
     return true;
 }
 
+/// meshShapeExactly(); what becomes of it is noted of `key`, the shape a view
+/// has
+void meshWhole(const TopoDS_Shape& shape, const TopoDS_Shape& key,
+               const IMeshTools_Parameters& params, const char* what, bool crashForTest)
+{
+    const std::string name = what ? what : "a shape asked for";
+    countCall(name);
+    if (shape.IsNull() || !meshInWorker() || !App::ServiceWorkers::ready()
+        || ofItsCorners(shape)) {
+        meshHere(shape, params);
+        return;
+    }
+    std::string error;
+    switch (meshThere(shape, params, name, key, crashForTest, true, &error)) {
+        case Came::Made:
+            return;
+        case Came::NoMemory: {
+            // It has no constructor for words of ours, which THROWM() wants
+            Base::MemoryException e;
+            e.setMessage("Not enough memory to mesh the shape this finely. "
+                         "Use a larger deviation, or close other programs.");
+            e.setDebugInformation(__FILE__, __LINE__, __func__);
+            throw e;
+        }
+        case Came::Stopped:
+            THROWM(Base::AbortException, "The mesh was not made: the program is closing.");
+        case Came::Refused:
+        case Came::Died:
+            THROWM(Base::CADKernelError,
+                   "The shape cannot be meshed: the mesher crashed on it (" + error + ").");
+    }
+}
+
+IMeshTools_Parameters asked(double deflection, bool relative, double angle, bool parallel)
+{
+    IMeshTools_Parameters params;
+    params.Deflection = deflection;
+    params.Relative = relative;
+    params.Angle = angle;
+    params.InParallel = parallel;
+    return params;
+}
+
 }  // namespace
 
 bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
@@ -1172,43 +1216,27 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
 void Part::meshShapeExactly(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
                             const char* what, bool crashForTest)
 {
-    const std::string name = what ? what : "a shape asked for";
-    countCall(name);
-    if (shape.IsNull() || !meshInWorker() || !App::ServiceWorkers::ready()
-        || ofItsCorners(shape)) {
-        meshHere(shape, params);
-        return;
-    }
-    std::string error;
-    switch (meshThere(shape, params, name, shape, crashForTest, true, &error)) {
-        case Came::Made:
-            return;
-        case Came::NoMemory: {
-            // It has no constructor for words of ours, which THROWM() wants
-            Base::MemoryException e;
-            e.setMessage("Not enough memory to mesh the shape this finely. "
-                         "Use a larger deviation, or close other programs.");
-            e.setDebugInformation(__FILE__, __LINE__, __func__);
-            throw e;
-        }
-        case Came::Stopped:
-            THROWM(Base::AbortException, "The mesh was not made: the program is closing.");
-        case Came::Refused:
-        case Came::Died:
-            THROWM(Base::CADKernelError,
-                   "The shape cannot be meshed: the mesher crashed on it (" + error + ").");
-    }
+    meshWhole(shape, shape, params, what, crashForTest);
 }
 
 void Part::meshShapeExactly(const TopoDS_Shape& shape, double deflection, bool relative,
                             double angle, bool parallel, const char* what)
 {
-    IMeshTools_Parameters params;
-    params.Deflection = deflection;
-    params.Relative = relative;
-    params.Angle = angle;
-    params.InParallel = parallel;
-    meshShapeExactly(shape, params, what);
+    meshWhole(shape, shape, asked(deflection, relative, angle, parallel), what, false);
+}
+
+TopoDS_Shape Part::meshedCopy(const TopoDS_Shape& shape, double deflection, bool relative,
+                              double angle, bool parallel, const char* what)
+{
+    if (shape.IsNull()) {
+        return shape;
+    }
+    // Its own handle: the caller's may be changed while a helper meshes
+    const TopoDS_Shape key = shape;
+    // The topology alone. A face with no surface is its mesh: that one stays
+    const TopoDS_Shape copy = BRepBuilderAPI_Copy(key, false, false).Shape();
+    meshWhole(copy, key, asked(deflection, relative, angle, parallel), what, false);
+    return copy;
 }
 
 bool Part::meshRefusedForMemory(const TopoDS_Shape& shape, double deflection, double angle)

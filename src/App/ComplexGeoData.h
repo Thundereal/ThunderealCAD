@@ -174,7 +174,14 @@ public:
     /** Get lines from object with given accuracy */
     virtual void getLines(std::vector<Base::Vector3d> &Points,std::vector<Line> &lines,
         double Accuracy, uint16_t flags=0) const;
-    /** Get faces from object with given accuracy */
+    /// Flag of getFaces(): the faces of the geometry alone, at the accuracy
+    /// asked, whatever mesh of it is there; and none is left on it
+    static constexpr uint16_t FreshFaces = 1;
+    /** Get faces from object with given accuracy
+     *
+     * A shape gives the mesh it has where that was made for no more than this
+     * accuracy, at whatever angle, unless FreshFaces is asked for.
+     */
     virtual void getFaces(std::vector<Base::Vector3d> &Points,std::vector<Facet> &faces,
         double Accuracy, uint16_t flags=0) const;
     /** Get the center of gravity

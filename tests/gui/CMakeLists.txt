@@ -4647,6 +4647,9 @@ fc_add_gui_test(GuiPanelTextsCutOnlyWhereTheyMust_tests_run
 # ... and it comes to rest at each width, its page's height at the scroll bar's
 # edge and its axis button beginning to blink (register 1178)
 fc_add_gui_test(GuiPanelTextsSettle_tests_run panel-texts-settle-at-each-width.py --timeout 480)
+# ... and a button's text is whole or ends in "...", by what is drawn and not by a
+# reckoning (register 1186)
+fc_add_gui_test(GuiPanelTextsByInk_tests_run panel-texts-whole-or-dotted-by-ink.py)
 # ... and a number in it is never cut, docked, in an overlay, dragged narrow, in
 # Classic and Dark: the names give way (register 953)
 fc_add_gui_test(GuiPanelNumbersWholeClassic_tests_run panel-numbers-whole.py --timeout 600)

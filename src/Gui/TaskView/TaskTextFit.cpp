@@ -169,7 +169,12 @@ double textWidth(const QWidget* widget, const QString& text)
         return 0;
     }
     const QFontMetricsF fm(widget->font());
-    const double end = fm.horizontalAdvance(text) - std::max(0.0, fm.rightBearing(text.back()));
+    // Qt cuts a text at both ends of its room as soon as its figures say that it
+    // is wider: one that begins before its place, as the "T" of "Tapered" does by
+    // a pixel in Linux's fonts, loses by that, whatever air is after its last
+    // letter (register 1214)
+    const double after = fm.leftBearing(text.front()) < 0 ? 0 : fm.rightBearing(text.back());
+    const double end = fm.horizontalAdvance(text) - std::max(0.0, after);
     const double ratio = widget->devicePixelRatioF();
     return std::ceil(end * ratio - 1e-6) / ratio;
 }
@@ -357,6 +362,22 @@ Room textRoom(const QWidget* widget)
     const QRect contents = widget->style()->subElementRect(drawn.contents, &drawn.opt, widget);
     return {contents.width() - iconRoom(drawn.opt) - lostByStyle(widget, drawn),
             textWidth(widget, plainText(drawn.opt.text))};
+}
+
+/// `text` with "..." for the end of it, whole in `room`. QFontMetrics counts in
+/// whole pixels, and one it finds to fit may lack a part of one
+QString shortened(const QWidget* widget, const QString& text, int room, int flags)
+{
+    const QFontMetrics fm(widget->font());
+    QString cut;
+    for (int less = 0; less < 4; ++less) {
+        cut = fm.elidedText(text, Qt::ElideRight, std::max(room - less, 0), flags);
+        const QString shown = flags & Qt::TextShowMnemonic ? plainText(cut) : cut;
+        if (textWidth(widget, shown) <= room + Room::Slack) {
+            break;
+        }
+    }
+    return cut;
 }
 
 /// The width the widget takes to show its text whole; 0 for one that shows no
@@ -882,7 +903,6 @@ bool TaskTextFit::paintCut(QWidget* widget)
     if (room.fits()) {
         return false;
     }
-    const QFontMetrics fm(widget->font());
     if (auto label = qobject_cast<QLabel*>(widget)) {
         if (label->frameShape() != QFrame::NoFrame) {
             return false;
@@ -894,18 +914,18 @@ bool TaskTextFit::paintCut(QWidget* widget)
         painter.drawPrimitive(QStyle::PE_Widget, opt);
         const int margin = label->margin();
         const QRect rect = label->contentsRect().adjusted(margin, margin, -margin, -margin);
-        painter.drawItemText(rect,
-                             static_cast<int>((label->alignment() & Qt::AlignVertical_Mask)
-                                              | Qt::AlignLeft),
-                             label->palette(), label->isEnabled(),
-                             fm.elidedText(labelText(label), Qt::ElideRight, room.has),
-                             label->foregroundRole());
+        painter.drawItemText(
+            rect,
+            static_cast<int>((label->alignment() & Qt::AlignVertical_Mask) | Qt::AlignLeft),
+            label->palette(),
+            label->isEnabled(),
+            shortened(label, labelText(label), room.has, 0),
+            label->foregroundRole());
         return true;
     }
     Drawn drawn;
     drawnAs(widget, drawn);
-    drawn.opt.text = fm.elidedText(drawn.opt.text, Qt::ElideRight, std::max(room.has, 0),
-                                   Qt::TextShowMnemonic);
+    drawn.opt.text = shortened(widget, drawn.opt.text, room.has, Qt::TextShowMnemonic);
     QStylePainter(widget).drawControl(drawn.control, drawn.opt);
     return true;
 }

@@ -56,6 +56,7 @@ Pictures of each, texts-<panel>-<phase>.png, go to notes.
 Run through scripts/gui-test.cmd (Windows, hidden desktop) or
 scripts/gui-test.sh (xvfb).
 """
+import math
 import os
 import time
 import traceback
@@ -161,8 +162,10 @@ def lost(w, opt, what, control):
         opt.icon = QtGui.QIcon()
         opt.state |= QtWidgets.QStyle.State_Enabled
         pictures = []
+        ratio = w.devicePixelRatioF()
         for text in (" ", "_" * 200):
-            image = QtGui.QImage(opt.rect.size(), QtGui.QImage.Format_ARGB32_Premultiplied)
+            image = QtGui.QImage(opt.rect.size() * ratio, QtGui.QImage.Format_ARGB32_Premultiplied)
+            image.setDevicePixelRatio(ratio)
             image.fill(w.palette().color(w.backgroundRole()))
             painter = QtGui.QPainter(image)
             painter.setFont(w.font())
@@ -171,21 +174,34 @@ def lost(w, opt, what, control):
             painter.end()
             pictures.append(image)
         bare, line = pictures
-        seen = [x for x in range(200) if any(bare.pixel(x, y) != line.pixel(x, y)
+        seen = [x for x in range(line.width()) if any(bare.pixel(x, y) != line.pixel(x, y)
                                              for y in range(line.height()))]
-        shown = seen[-1] - seen[0] + 1 if seen else 200
-        losses[key] = max(0, w.style().subElementRect(what, opt, w).width() - shown)
+        shown = (seen[-1] - seen[0] + 1) / ratio if seen else 200
+        losses[key] = max(0, int(w.style().subElementRect(what, opt, w).width() - shown + 0.02))
         note("INFO the style draws %d px less of a %s's text than it has room for"
              % (losses[key], type(w).__name__))
     return losses[key]
 
 
+def text_width(w, text):
+    """To the end of the last letter, up to a pixel of the screen (register 1200)"""
+    fm = QtGui.QFontMetricsF(w.font())
+    end = fm.horizontalAdvance(text) - max(0.0, fm.rightBearing(text[-1]))
+    ratio = w.devicePixelRatioF()
+    return math.ceil(end * ratio - 1e-6) / ratio
+
+
 def room_and_text(w):
-    """The width the widget has for its text, and the text's own"""
-    fm = w.fontMetrics()
+    """The width the widget has for its text, and the text's own: in whole
+    pixels, up, and one that fits as wide as its room at the most"""
+    has, takes = room_and_exact(w)
+    return has, has if takes <= has + 0.02 else max(has + 1, math.ceil(takes - 0.02))
+
+
+def room_and_exact(w):
     if isinstance(w, QtWidgets.QLabel):
         pad = 8 if cls(w) == "Gui::ElideLabel" else 0
-        return (w.contentsRect().width() - 2 * w.margin() - pad, fm.horizontalAdvance(w.text()))
+        return (w.contentsRect().width() - 2 * w.margin() - pad, text_width(w, w.text()))
     opt = QtWidgets.QStyleOptionButton()
     opt.initFrom(w)
     opt.text = w.text()
@@ -205,7 +221,7 @@ def room_and_text(w):
     icon = 0 if w.icon().isNull() else w.iconSize().width() + 4
     room = w.style().subElementRect(what, opt, w).width() - icon
     return (room - lost(w, opt, what, control),
-            fm.horizontalAdvance(plain(w)))
+            text_width(w, plain(w)))
 
 
 def texts():

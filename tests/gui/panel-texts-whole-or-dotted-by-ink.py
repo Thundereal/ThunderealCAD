@@ -16,7 +16,12 @@ after the other, which have all the fractions of these scales.
 
 Claims, in Classic, Light and Dark, for each of the three:
   - at each width the text is whole, or a shorter one that ends in "..." is;
-  - it is whole wherever the twin's is.
+  - it is whole wherever the twin's is. On a display scaled by a fraction, from
+    the next pixel on, a push button from the one after: the text's start and the
+    button's edge fall between two pixels of the screen there and are put on one
+    or the other by where the button stands. One that just fits in this picture,
+    drawn from 0, would lose its edge in another place of the window (register
+    1200).
 """
 import os
 import time
@@ -127,6 +132,10 @@ def look(theme, panel, kind, text):
     few = pictures(twin, text[:3] + DOTS, wide)
     least = next(x for x in range(FEW_WIDTH, hint) if ink(twin, text[:3] + DOTS, x) in few)
     cut, dotted, first = [], [], None
+    # both ends of a push button's text, which is centred, and one of the others'
+    careful = 2 if kind is QtWidgets.QPushButton else 1
+    if float(w.devicePixelRatioF()).is_integer():
+        careful = 0
     for width in range(least, hint + 3):
         there = ink(w, text, width)
         fits = ink(twin, text, width) in wholes
@@ -134,7 +143,7 @@ def look(theme, panel, kind, text):
             first = width
         if there not in wholes and there not in short:
             cut.append((width, len(there)))
-        if fits and there not in wholes:
+        if fits and there not in wholes and width >= first + careful:
             dotted.append(width)
     w.setText(text)
     twin.setText(text)

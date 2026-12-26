@@ -563,8 +563,8 @@ Mouse tilting is not disabled by this setting.</string>
           <property name="toolTip">
            <string>Let a plain Esc end the edit in progress (a sketch, an assembly,
 a feature's panel), the way it used to, once it has nothing left to
-cancel. Off: Esc only cancels what goes on inside the edit, and
-Shift+Esc (Edit &gt; End edit) ends it.</string>
+cancel. Off: Esc only cancels what goes on inside the edit;
+Edit &gt; End edit and Edit &gt; Cancel edit end it.</string>
           </property>
           <property name="text">
            <string>Escape ends the edit</string>

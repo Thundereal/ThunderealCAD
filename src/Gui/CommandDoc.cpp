@@ -66,6 +66,7 @@
 #include "FileDialog.h"
 #include "MainWindow.h"
 #include "OpenEdits.h"
+#include "EditEnd.h"
 #include "Selection.h"
 #include "ExpressionEditorView.h"
 #include "DlgObjectSelection.h"
@@ -2226,88 +2227,89 @@ bool StdCmdEdit::isActive()
 //===========================================================================
 // Std_ResetEdit
 //===========================================================================
-DEF_STD_CMD_A(StdCmdResetEdit)
-
-StdCmdResetEdit::StdCmdResetEdit()
-  : Command("Std_ResetEdit")
+/// One of the two commands ending an edit (Gui::EditEnd, register 1190)
+class StdCmdEndEdit : public Command
 {
-    sGroup        = "Edit";
-    sMenuText     = QT_TR_NOOP("E&nd edit");
-    sToolTipText  = QT_TR_NOOP("Ends the edit in progress in the current view.\n"
-                               "Plain Escape no longer does, unless 'Escape ends the edit'\n"
-                               "is ticked (Preferences > Display > Navigation).");
-    sWhatsThis    = "Std_ResetEdit";
-    sStatusTip    = sToolTipText;
-    // Shift+Esc is also the 3D view's own selection clear
-    // (View3DInventorViewer::processSoEvent). A disabled action's shortcut
-    // is not matched, so outside an edit the key still reaches the view;
-    // in one it ends the edit, and clears the selection along with it.
-    sAccel        = "Shift+Esc";
-    sPixmap       = "edit-edit";
-    eType         = ForEdit;
-}
-
-/// The current view's document, if an edit runs in that view: a 3D view
-/// in edit, or a view an edit runs in of its own, a TechDraw page
-static Gui::Document *editingDocumentOfCurrentView()
-{
-    Gui::MDIView* view = Gui::getMainWindow()->activeWindow();
-    Gui::Document* doc = view ? view->getGuiDocument() : nullptr;
-    if (!doc)
-        return nullptr;
-    if (auto view3d = Base::freecad_dynamic_cast<Gui::View3DInventor>(view))
-        return view3d->getViewer()->isEditingViewProvider() ? doc : nullptr;
-    return doc->editViewProviderIn(view) ? doc : nullptr;
-}
-
-/// The current task panel, if it works as an edit without being one
-/// (TaskView::TaskDialog::setEditLike)
-static Gui::TaskView::TaskDialog *editLikeDialog()
-{
-    Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
-    return dlg && dlg->isEditLike() ? dlg : nullptr;
-}
-
-void StdCmdResetEdit::activated(int iMsg)
-{
-    Q_UNUSED(iMsg);
-    Gui::Document* doc = editingDocumentOfCurrentView();
-    if (!doc) {
-        // A panel working as an edit ends as an edit does, its changes
-        // kept: with OK. An OK the panel refuses leaves it open.
-        if (Gui::TaskView::TaskDialog* dlg = editLikeDialog())
-            Gui::Control().accept(dlg->owner());
-        return;
+public:
+    StdCmdEndEdit(const char* name, EditEnd::How how)
+        : Command(name)
+        , how(how)
+    {
+        sGroup = "Edit";
+        eType = ForEdit;
     }
-    Gui::MDIView* view = Gui::getMainWindow()->activeWindow();
-    auto view3d = Base::freecad_dynamic_cast<Gui::View3DInventor>(view);
-    if (!view3d) {
-        // An edit running in a view of its own -- a TechDraw page -- ends
-        // with its panel's OK, its changes kept as when the next edit
-        // starts; an OK the panel refuses (its input not valid) leaves it
-        // in edit, and the panel says why. With no panel, it ends.
-        if (Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog(Gui::TaskOwner(view)))
-            Gui::Control().accept(dlg->owner());
-        else
-            doc->resetEditIn(view);
-        return;
-    }
-    // Not under a held mouse button: the edit's dragger may still hold it
-    // (the Coin bug ViewProvider's Escape handler keeps away from), so the
-    // edit stays and says why, as the plain Escape that ended edits did.
-    if (view3d->getViewer()->isMouseButtonDown()) {
-        FC_WARN("Please release all mouse buttons before exiting editing");
-        return;
-    }
-    doCommand(Command::Gui, "Gui.getDocument('%s').resetEdit()",
-              doc->getDocument()->getName());
-    Selection().clearSelection();
-}
 
-bool StdCmdResetEdit::isActive()
+protected:
+    void activated(int iMsg) override
+    {
+        Q_UNUSED(iMsg);
+        EditEnd::run(how);
+    }
+
+    bool isActive() override
+    {
+        return EditEnd::possible();
+    }
+
+    Action* createAction() override
+    {
+        // One press, one level: a key held down must not end the edit it
+        // comes back to as well
+        Action* action = Command::createAction();
+        action->action()->setAutoRepeat(false);
+        return action;
+    }
+
+private:
+    EditEnd::How how;
+};
+
+class StdCmdResetEdit : public StdCmdEndEdit
 {
-    return editingDocumentOfCurrentView() != nullptr || editLikeDialog() != nullptr;
-}
+public:
+    StdCmdResetEdit()
+        : StdCmdEndEdit("Std_ResetEdit", EditEnd::How::Keep)
+    {
+        sMenuText     = QT_TR_NOOP("E&nd edit");
+        sToolTipText  = QT_TR_NOOP("Ends the edit in progress in the current view and keeps the\n"
+                                   "changes, as OK in its panel does.\n"
+                                   "Plain Escape does not end it, unless 'Escape ends the edit'\n"
+                                   "is ticked (Preferences > Display > Navigation).");
+        sWhatsThis    = "Std_ResetEdit";
+        sStatusTip    = sToolTipText;
+        // With the number block's Enter: Action::setShortcut()
+        sAccel        = "Shift+Return";
+        sPixmap       = "edit-edit";
+    }
+
+    const char* className() const override
+    { return "StdCmdResetEdit"; }
+};
+
+class StdCmdCancelEdit : public StdCmdEndEdit
+{
+public:
+    StdCmdCancelEdit()
+        : StdCmdEndEdit("Std_CancelEdit", EditEnd::How::Cancel)
+    {
+        sMenuText     = QT_TR_NOOP("Cancel edit");
+        sToolTipText  = QT_TR_NOOP("Ends the edit in progress in the current view and takes its\n"
+                                   "changes back, as Cancel in its panel does. An edit with nothing\n"
+                                   "to cancel ends and keeps them.");
+        sWhatsThis    = "Std_CancelEdit";
+        sStatusTip    = sToolTipText;
+        // Shift+Esc is also the 3D view's own selection clear
+        // (View3DInventorViewer::processSoEvent). A disabled action's shortcut
+        // is not matched, so outside an edit the key still reaches the view.
+        sAccel        = "Shift+Esc";
+        // No step of its own, as a click on Cancel makes none: what ending the
+        // edit touched would be a "Cancel edit" for Undo and Redo to go through
+        eType        |= NoTransaction;
+    }
+
+    const char* className() const override
+    { return "StdCmdCancelEdit"; }
+};
 
 //======================================================================
 // StdCmdExpression
@@ -2476,6 +2478,7 @@ void CreateDocCommands()
     rcCmdMgr.addCommand(new StdCmdAlignment());
     rcCmdMgr.addCommand(new StdCmdEdit());
     rcCmdMgr.addCommand(new StdCmdResetEdit());
+    rcCmdMgr.addCommand(new StdCmdCancelEdit());
     rcCmdMgr.addCommand(new StdCmdExpression());
     rcCmdMgr.addCommand(new StdCmdExpressionEdit("Std_ExpressionEditSelected",
         ExpressionEditorView::Scope::Selection,

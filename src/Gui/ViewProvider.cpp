@@ -347,8 +347,8 @@ void ViewProvider::eventCallback(void * ud, SoEventCallback * node)
 
                         // Escape ends the edit only where the user asked
                         // for it back (docs/HandsOnQueue.md entry 203):
-                        // the edit's end is Std_ResetEdit, Shift+Esc by
-                        // default. One preference for every edit, the
+                        // the edit's end is Std_ResetEdit and
+                        // Std_CancelEdit (Gui::EditEnd). One preference for every edit, the
                         // sketch's and the assembly's included.
                         Gui::Document* doc = ViewParams::getEscapeEndsEdit()
                             ? viewer->getDocument() : nullptr;

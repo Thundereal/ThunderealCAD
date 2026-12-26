@@ -109,6 +109,7 @@
 #include "Command.h"
 #include "DockWindowManager.h"
 #include "DownloadManager.h"
+#include "EditEnd.h"
 #include "FileDialog.h"
 #include "MenuManager.h"
 #include "OverlayWidgets.h"
@@ -319,6 +320,10 @@ struct MainWindowP
     DimensionWidget* sizeLabel;
     QLabel* actionLabel;
     InputHintWidget* hintLabel;
+    /// What a tool says of its keys, and what the edit says of its end
+    std::list<InputHint> toolHints;
+    std::list<InputHint> editHints;
+    void showAllHints();
     QTimer* actionTimer;
     // True while showMessage() or the action timer announce the action
     // label's text through QStatusBar::messageChanged, so that
@@ -382,6 +387,23 @@ struct MainWindowP
     void restoreWindowState(const QByteArray &);
     void applyOverrideIcons(const QStringList &icons);
 };
+
+void MainWindowP::showAllHints()
+{
+    if (toolHints.empty() || editHints.empty()) {
+        hintLabel->showHints(toolHints.empty() ? editHints : toolHints);
+        return;
+    }
+    std::list<InputHint> all = toolHints;
+    all.insert(all.end(), editHints.begin(), editHints.end());
+    hintLabel->showHints(all);
+    // The label is as wide as its text, and the status bar no narrower than
+    // the label: the edit's go where the two would take most of it
+    QWidget* bar = hintLabel->parentWidget();
+    if (bar && hintLabel->sizeHint().width() * 5 > bar->width() * 3) {
+        hintLabel->showHints(toolHints);
+    }
+}
 
 class MDITabbar : public QTabBar
 {
@@ -2824,6 +2846,7 @@ void MainWindow::_updateActions()
         FC_LOG("update actions");
         d->activityTimer->stop();
         Application::Instance->commandManager().testActive();
+        updateEditHints();
     }
     d->actionUpdateDelay = 0;
 }
@@ -3923,12 +3946,24 @@ QString MainWindow::shownMessage() const
 
 void MainWindow::showHints(const std::list<InputHint>& hints)
 {
-    d->hintLabel->showHints(hints);
+    d->toolHints = hints;
+    d->showAllHints();
 }
 
 void MainWindow::hideHints()
 {
-    d->hintLabel->clearHints();
+    d->toolHints.clear();
+    d->showAllHints();
+}
+
+void MainWindow::updateEditHints()
+{
+    std::list<InputHint> hints = EditEnd::hints();
+    if (hints == d->editHints) {
+        return;
+    }
+    d->editHints = std::move(hints);
+    d->showAllHints();
 }
 
 namespace

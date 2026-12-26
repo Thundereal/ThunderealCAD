@@ -7416,6 +7416,10 @@ fc_add_gui_test(GuiOtherPanelsLetGo_tests_run other-panels-let-go.py
 # open on a mesh without a shape (registers 1159, 1158)
 fc_add_gui_test(GuiFemPanelsLetGo_tests_run fem-panels-let-go.py
                 --timeout 600)
+# What a FEM constraint's panel changes is one step of Undo: OK can be undone, Cancel
+# takes it back, Redo brings it again (register 1192)
+fc_add_gui_test(GuiFemPanelsMakeUndoSteps_tests_run fem-panels-make-undo-steps.py
+                --timeout 200)
 
 # New PartDesign features cancelled one after the other: each Cancel takes its
 # feature away and leaves the body as it was

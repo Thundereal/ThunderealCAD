@@ -39,9 +39,14 @@ std::string MaterialTreeWidgetPy::representation() const
     return str.str();
 }
 
-PyObject* MaterialTreeWidgetPy::PyMake(struct _typeobject*, PyObject*, PyObject*)  // Python wrapper
+PyObject* MaterialTreeWidgetPy::PyMake(struct _typeobject*, PyObject* args, PyObject*)  // Python wrapper
 {
-    // never create such objects with the constructor
+    // Given a list, PyInit() takes that one or refuses it. One made here too stayed
+    // for good, each time a panel with a list opened (register 1226). Nor may it be
+    // deleted there: a list that goes saves its state as the user's
+    if (args && PyTuple_Check(args) && PyTuple_Size(args) > 0) {
+        return new MaterialTreeWidgetPy(nullptr);
+    }
     return new MaterialTreeWidgetPy(new MaterialTreeWidget());
 }
 

@@ -7444,6 +7444,13 @@ foreach(_row IN ITEMS GuiUndoOutlivesARange_tests_run GuiEditDeletedAsItEnds_tes
     set_property(TEST ${_row} APPEND PROPERTY ENVIRONMENT "MALLOC_PERTURB_=165")
 endforeach()
 
+# exit() called inside the event loop, as the X library does when the display
+# goes away, ends the program with its code, no crash and no wait (register 1182)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    fc_add_gui_test(GuiExitInsideTheEventLoop_tests_run exit-inside-the-event-loop.py
+                    --timeout 600)
+endif()
+
 # The rows that claim a time, or read frames as they go by: on a box that other
 # work keeps busy they go red by themselves. A round runs them apart from the
 # rest: "ctest -LE timed" first, "ctest -L timed -j2" with nothing beside it.

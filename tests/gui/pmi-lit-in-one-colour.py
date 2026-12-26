@@ -221,6 +221,12 @@ def colours(name, colour, docname):
     pump(40)
     port = viewport()
     spot = None
+    # both pictures again: the panel can take some of the view's width, and then
+    # the annotation stands elsewhere in it
+    dark()
+    rest = picture()
+    _most, plain = light()
+    dark()
     # its strokes are where the picture of it lit has the colour and the one at
     # rest has not: a hundred places among those, not the whole view searched
     lit = [(abs(pixels(image) - (colour.blue(), colour.green(), colour.red())).sum(axis=2) < 60)
@@ -229,8 +235,10 @@ def colours(name, colour, docname):
     ratio = plain.width() / float(port.width())
     for k in range(0, len(xs), max(1, len(xs) // 100)):
         q = (int(2 * xs[k] / ratio), int(2 * ys[k] / ratio))
-        QtTest.QTest.mouseMove(port, QtCore.QPoint(*q))
-        pump(1)
+        # sent to the window: on Windows none that is sent to the viewport arrives
+        main = Gui.getMainWindow()
+        QtTest.QTest.mouseMove(main.windowHandle(), port.mapTo(main, QtCore.QPoint(*q)))
+        pump(3)
         if near(picture(), colour) > near(rest, colour) + 300:
             spot = q
             break

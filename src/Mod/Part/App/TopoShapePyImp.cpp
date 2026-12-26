@@ -41,7 +41,6 @@
 # include <BRepFilletAPI_MakeChamfer.hxx>
 # include <BRepFilletAPI_MakeFillet.hxx>
 # include <BRepGProp.hxx>
-# include <BRepMesh_IncrementalMesh.hxx>
 # include <BRepProj_Projection.hxx>
 # include <BRepTools.hxx>
 # include <Geom_Plane.hxx>
@@ -108,6 +107,7 @@
 #include <Mod/Part/App/TopoShapeVertexPy.h>
 #include <Mod/Part/App/TopoShapeWirePy.h>
 
+#include "MeshService.h"
 #include "OCCError.h"
 #include "PartPyCXX.h"
 
@@ -448,19 +448,25 @@ PyObject* TopoShapePy::writeInventor(PyObject * args, PyObject * keywds) const
         faceColors = prop.getValues();
     }
 
-    std::stringstream result;
-    BRepMesh_IncrementalMesh(getTopoShapePtr()->getShape(),dev);
-    if (mode == 0) {
-        getTopoShapePtr()->exportFaceSet(dev, angle, faceColors, result);
-    }
-    else if (mode == 1) {
-        getTopoShapePtr()->exportLineSet(result);
-    }
-    else {
-        getTopoShapePtr()->exportFaceSet(dev, angle, faceColors, result);
-        getTopoShapePtr()->exportLineSet(result);
-    }
-    return Py::new_reference_to(Py::String(result.str()));
+    try {
+        std::stringstream result;
+        // Of a shape of its own: this one may be changed while a helper meshes
+        const TopoShape shape(getTopoShapePtr()->getShape());
+        const IMeshTools_Parameters usual;
+        meshShapeExactly(shape.getShape(), dev, false, usual.Angle, false,
+                         "a shape written for Inventor");
+        if (mode == 0) {
+            shape.exportFaceSet(dev, angle, faceColors, result);
+        }
+        else if (mode == 1) {
+            shape.exportLineSet(result);
+        }
+        else {
+            shape.exportFaceSet(dev, angle, faceColors, result);
+            shape.exportLineSet(result);
+        }
+        return Py::new_reference_to(Py::String(result.str()));
+    } PY_CATCH_OCC
 }
 
 PyObject*  TopoShapePy::exportIges(PyObject *args) const

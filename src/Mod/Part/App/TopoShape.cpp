@@ -66,7 +66,6 @@
 # include <BRepLib.hxx>
 # include <BRepLib_FindSurface.hxx>
 # include <BRepLProp_SLProps.hxx>
-# include <BRepMesh_IncrementalMesh.hxx>
 # include <BRepOffsetAPI_MakeOffset.hxx>
 # include <BRepOffsetAPI_MakeOffsetShape.hxx>
 # include <BRepOffsetAPI_MakePipe.hxx>
@@ -183,6 +182,7 @@
 #include <Base/WriteWhole.h>
 #include "FaceMakerBullseye.h"
 #include "Interface.h"
+#include "MeshService.h"
 #include "modelRefine.h"
 #include "PartParams.h"
 #include "PartPyCXX.h"
@@ -1061,12 +1061,13 @@ void TopoShape::dump(std::ostream& out) const
 void TopoShape::exportStl(const char *filename, double deflection) const
 {
     StlAPI_Writer writer;
-    BRepMesh_IncrementalMesh aMesh(this->_Shape, deflection,
-                                   /*isRelative*/ Standard_False,
-                                   /*theAngDeflection*/
-                                   defaultAngularDeflection(deflection),
-                                   /*isInParallel*/ true);
-    writer.Write(this->_Shape,encodeFilename(filename).c_str());
+    // Its own handle: this one's may be changed meanwhile (meshShapeExactly())
+    const TopoDS_Shape shape = this->_Shape;
+    meshShapeExactly(shape, deflection,
+                     /*isRelative*/ false,
+                     /*theAngDeflection*/ defaultAngularDeflection(deflection),
+                     /*isInParallel*/ true, "a shape to be exported");
+    writer.Write(shape,encodeFilename(filename).c_str());
 }
 
 void TopoShape::exportFaceSet(double dev, double ca,
@@ -1077,19 +1078,20 @@ void TopoShape::exportFaceSet(double dev, double ca,
     builder.beginSeparator();
     TopExp_Explorer ex;
     std::size_t numFaces = 0;
-    for (ex.Init(this->_Shape, TopAbs_FACE); ex.More(); ex.Next()) {
+    // Its own handle: this one's may be changed meanwhile (meshShapeExactly())
+    const TopoDS_Shape shape = this->_Shape;
+    for (ex.Init(shape, TopAbs_FACE); ex.More(); ex.Next()) {
         numFaces++;
     }
 
     bool supportFaceColors = (numFaces == colors.size());
 
     std::size_t index=0;
-    BRepMesh_IncrementalMesh MESH(this->_Shape, dev,
-                                  /*isRelative*/ Standard_False,
-                                  /*theAngDeflection*/
-                                  defaultAngularDeflection(dev),
-                                  /*isInParallel*/ true);
-    for (ex.Init(this->_Shape, TopAbs_FACE); ex.More(); ex.Next(), index++) {
+    meshShapeExactly(shape, dev,
+                     /*isRelative*/ false,
+                     /*theAngDeflection*/ defaultAngularDeflection(dev),
+                     /*isInParallel*/ true, "a shape written for Inventor");
+    for (ex.Init(shape, TopAbs_FACE); ex.More(); ex.Next(), index++) {
         // get the shape and mesh it
         const TopoDS_Face& aFace = TopoDS::Face(ex.Current());
         std::vector<gp_Pnt> points;
@@ -3261,11 +3263,8 @@ void TopoShape::meshShape(double linearDeflection,
         angularDeflection = std::max(PartParams::getMeshAngularDeflection(),
                                      PartParams::getMinimumAngularDeflection());
     try {
-      BRepMesh_IncrementalMesh aMesh(_Shape,
-                                    linearDeflection,
-                                    relative ? Standard_True : Standard_False,
-                                    angularDeflection,
-                                    parallel ? Standard_True : Standard_False);
+      const TopoDS_Shape shape = _Shape;
+      meshShapeExactly(shape, linearDeflection, relative, angularDeflection, parallel);
     } catch (Standard_Failure &e) {
       FC_THROWM(Base::CADKernelError,"Shape meshing failed: " << e.GetMessageString());
     }
@@ -3460,14 +3459,15 @@ void TopoShape::getFaces(std::vector<Base::Vector3d> &aPoints,
     if (this->_Shape.IsNull())
         return;
 
-    // get the meshes of all faces and then merge them
-    BRepMesh_IncrementalMesh aMesh(this->_Shape, accuracy,
-                                   /*isRelative*/ Standard_False,
-                                   /*theAngDeflection*/
-                                   defaultAngularDeflection(accuracy),
-                                   /*isInParallel*/ true);
+    // get the meshes of all faces and then merge them. Of a shape of its own:
+    // this one may be changed meanwhile (meshShapeExactly())
+    const TopoShape shape(this->_Shape);
+    meshShapeExactly(shape.getShape(), accuracy,
+                     /*isRelative*/ false,
+                     /*theAngDeflection*/ defaultAngularDeflection(accuracy),
+                     /*isInParallel*/ true, "a shape's faces asked for");
     std::vector<Domain> domains;
-    getDomains(domains);
+    shape.getDomains(domains);
     getFacesFromDomains(domains, aPoints, aTopo);
 }
 

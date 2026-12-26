@@ -24,7 +24,6 @@
 #ifndef _PreComp_
 #include <algorithm>
 
-#include <BRepMesh_IncrementalMesh.hxx>
 #include <BRepTools.hxx>
 #include <Standard_Version.hxx>
 #include <TopoDS_Shape.hxx>
@@ -33,6 +32,7 @@
 #include <Base/Console.h>
 #include <Base/Tools.h>
 #include <Mod/Mesh/App/Mesh.h>
+#include <Mod/Part/App/MeshService.h>
 #include <Mod/Part/App/TopoShape.h>
 
 #include "Mesher.h"
@@ -327,7 +327,8 @@ Mesh::MeshObject* Mesher::createStandard() const
 {
     if (!shape.IsNull()) {
         BRepTools::Clean(shape);
-        BRepMesh_IncrementalMesh aMesh(shape, deflection, relative, angularDeflection);
+        Part::meshShapeExactly(shape, deflection, relative, angularDeflection, false,
+                               "a shape a mesh is made of");
     }
 
     std::vector<Part::TopoShape::Domain> domains;

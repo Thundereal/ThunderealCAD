@@ -482,6 +482,10 @@ public:
     static int serve();
     /// Whether this process is a worker of another one's pool
     static bool serving();
+    /// In a process that works for this program, a worker or a helper: ended
+    /// within a moment of its parent, in the middle of a job too (register
+    /// 1182, 1203). Linux and macOS
+    static void endWithTheParent();
 
     /// FreeCAD.workerPool(doc): a handle on the pool of `doc`, new reference
     static ::_object* pyObject(Document& doc);

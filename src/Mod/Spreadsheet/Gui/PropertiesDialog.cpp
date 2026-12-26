@@ -28,6 +28,7 @@
 #include <App/PropertyUnits.h>
 #include <App/Range.h>
 #include <Base/Tools.h>
+#include <Gui/Application.h>
 #include <Gui/CommandT.h>
 
 #include "PropertiesDialog.h"
@@ -37,6 +38,26 @@
 using namespace App;
 using namespace Spreadsheet;
 using namespace SpreadsheetGui;
+
+namespace
+{
+
+/// Writes the field in red, or as any other. By a style sheet of its own: a colour
+/// in its palette has no say where the theme has a sheet (register 1225). The reds
+/// are those of the field for a cell's name above the table
+void markWrong(QLineEdit* field, bool wrong)
+{
+    QString style;
+    if (wrong) {
+        style = Gui::Application::isDarkTheme() ? QStringLiteral("color:rgb(255,90,90)")
+                                                : QStringLiteral("color:rgb(200,0,0)");
+    }
+    if (field->styleSheet() != style) {
+        field->setStyleSheet(style);
+    }
+}
+
+}  // namespace
 
 PropertiesDialog::PropertiesDialog(Sheet* _sheet,
                                    const std::vector<Range>& _ranges,
@@ -222,12 +243,15 @@ void PropertiesDialog::styleChanged()
 void PropertiesDialog::displayUnitChanged(const QString& text)
 {
     if (text.isEmpty()) {
+        // none is right too: nothing is left of a wrong one before it
         displayUnit = DisplayUnit();
-        ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(true);
+        displayUnitOk = true;
+        markWrong(ui->displayUnit, false);
+        ui->displayUnit->setToolTip(QString());
+        ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(aliasOk);
         return;
     }
 
-    QPalette palette = ui->displayUnit->palette();
     try {
         auto expr = App::Expression::parseUnit(sheet, text.toUtf8().constData());
         auto e = static_cast<UnitExpression*>(expr.get());
@@ -255,35 +279,31 @@ void PropertiesDialog::displayUnitChanged(const QString& text)
         }
 
         displayUnit = DisplayUnit(text.toUtf8().constData(), e->getUnit(), e->getScaler());
-        palette.setColor(QPalette::Text, Qt::black);
+        markWrong(ui->displayUnit, false);
         ui->displayUnit->setToolTip(QString());
         displayUnitOk = true;
     }
     catch (Base::Exception& e) {
         displayUnit = DisplayUnit();
-        palette.setColor(QPalette::Text, Qt::red);
+        markWrong(ui->displayUnit, true);
         ui->displayUnit->setToolTip(QString::fromUtf8(e.what()));
         displayUnitOk = false;
     }
     catch (...) {
         displayUnit = DisplayUnit();
-        palette.setColor(QPalette::Text, text.size() == 0 ? Qt::black : Qt::red);
+        markWrong(ui->displayUnit, !text.isEmpty());
         ui->displayUnit->setToolTip(QString());
         displayUnitOk = false;
     }
     ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(displayUnitOk && aliasOk);
-    ui->displayUnit->setPalette(palette);
 }
 
 void PropertiesDialog::aliasChanged(const QString& text)
 {
-    QPalette palette = ui->alias->palette();
-
     aliasOk = text.isEmpty() || sheet->isValidAlias(Base::Tools::toStdString(text));
 
     alias = aliasOk ? Base::Tools::toStdString(text) : "";
-    palette.setColor(QPalette::Text, aliasOk ? Qt::black : Qt::red);
-    ui->alias->setPalette(palette);
+    markWrong(ui->alias, !aliasOk);
     ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(displayUnitOk && aliasOk);
 }
 

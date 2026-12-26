@@ -111,9 +111,9 @@ def run():
                 settle(3)
                 ok = w.findChild(QtWidgets.QDialogButtonBox).button(QtWidgets.QDialogButtonBox.Ok)
                 seen["ok"] = ok.isEnabled()
-                seen["red"] = edit.palette().color(QtGui.QPalette.Text) == QtGui.QColor(
-                    QtCore.Qt.red
-                )
+                # which red goes by the theme
+                r, g, b, _alpha = edit.palette().color(QtGui.QPalette.Text).getRgb()
+                seen["red"] = r > g + 60 and r > b + 60
                 seen["tip"] = edit.toolTip()
                 w.reject()
 

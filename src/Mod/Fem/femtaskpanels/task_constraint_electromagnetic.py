@@ -38,7 +38,6 @@ import FreeCAD
 import FreeCADGui
 from femguiutils import selection_widgets
 
-from femtools import membertools
 from . import base_femtaskpanel
 
 
@@ -60,15 +59,7 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
         # form made from param and selection widget
         self.form = [self.parameter_widget, self._selectionWidget]
 
-        analysis = obj.getParentGroup()
-        self._mesh = None
-        self._part = None
-        if analysis is not None:
-            self._mesh = membertools.get_single_member(analysis, "Fem::FemMeshObject")
-        if self._mesh is not None:
-            self._part = self._mesh.Shape
-        self._partVisible = None
-        self._meshVisible = None
+        self._find_part()
 
         QtCore.QObject.connect(
             self.parameter_widget.ckb_electromagnetic,
@@ -231,14 +222,10 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
         self.init_parameter_widget()
 
     def open(self):
-        if self._mesh is not None and self._part is not None:
-            self._meshVisible = self._mesh.ViewObject.isVisible()
-            self._partVisible = self._part.ViewObject.isVisible()
-            self._mesh.ViewObject.hide()
-            self._part.ViewObject.show()
+        self._show_part()
 
     def reject(self):
-        self._restoreVisibility()
+        self._restore_visibility()
         self._selectionWidget.finish_selection()
         return super().reject()
 
@@ -247,19 +234,8 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
             self.obj.References = self._selectionWidget.references
         self._set_params()
         self._selectionWidget.finish_selection()
-        self._restoreVisibility()
+        self._restore_visibility()
         return super().accept()
-
-    def _restoreVisibility(self):
-        if self._mesh is not None and self._part is not None:
-            if self._meshVisible:
-                self._mesh.ViewObject.show()
-            else:
-                self._mesh.ViewObject.hide()
-            if self._partVisible:
-                self._part.ViewObject.show()
-            else:
-                self._part.ViewObject.hide()
 
     def _get_params(self):
         self.potential = self.obj.Potential

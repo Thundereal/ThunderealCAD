@@ -305,6 +305,16 @@ class GeometryElementsSelection(QtGui.QWidget):
             "<b>", self.sel_elem_text, "</b>"
         )
         self.lb_help.setText(selectHelpText)
+        # said where the mesh was not made from a shape
+        self.lb_no_shape = QtGui.QLabel(
+            self.tr(
+                "The mesh of this analysis was not made from a shape. "
+                "Select the geometry on another object that has one."
+            )
+        )
+        self.lb_no_shape.setObjectName("lb_no_shape")
+        self.lb_no_shape.setWordWrap(True)
+        self.lb_no_shape.hide()
         # list
         self.list_References = QtGui.QListWidget()
         # radiobutton down the list
@@ -324,6 +334,7 @@ class GeometryElementsSelection(QtGui.QWidget):
         # main layout
         mainLayout = QtGui.QVBoxLayout()
         mainLayout.addWidget(self.lb_help)
+        mainLayout.addWidget(self.lb_no_shape)
         mainLayout.addLayout(subLayout)
         mainLayout.addWidget(self.list_References)
 
@@ -613,6 +624,10 @@ class GeometryElementsSelection(QtGui.QWidget):
         self.setback_listobj_visibility()
         if self.sel_server:
             FreeCADGui.Selection.removeObserver(self.sel_server)
+
+    def show_mesh_without_shape(self):
+        """Says that the mesh of the analysis has no geometry to select on"""
+        self.lb_no_shape.show()
 
 
 class FemSelectionObserver:

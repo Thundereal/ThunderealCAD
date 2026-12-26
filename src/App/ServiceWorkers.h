@@ -111,9 +111,12 @@ public:
                       Need need = Need::Best);
 
     /// Whether a call can go to a helper with nothing made for it first:
-    /// there is a Qt application, and this process is no recompute worker,
-    /// which starts none of its own
+    /// there is a Qt application, and this process is no worker, which starts
+    /// none of its own but for an export
     static bool ready();
+    /// In a worker: from here on it makes an export, whose meshes helpers
+    /// make as in the program; false once it is made, and they are ended
+    static void setForAnExport(bool on);
 
     struct Info
     {

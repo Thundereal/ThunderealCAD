@@ -117,10 +117,16 @@ def _export(doc, inputs, out):
     module = importlib.import_module(inputs["module"])
     options = inputs.get("options")
     keywords = inputs.get("keywords") or {}
-    if options is None:
-        module.export(objs, inputs["file"], **keywords)
-    else:
-        module.export(objs, inputs["file"], options, **keywords)
+    # Its meshes are as fine as the user asked, which nothing here bounds: made
+    # by helpers of this worker's own, for this job alone (sec 127)
+    App._setForAnExport(True)
+    try:
+        if options is None:
+            module.export(objs, inputs["file"], **keywords)
+        else:
+            module.export(objs, inputs["file"], options, **keywords)
+    finally:
+        App._setForAnExport(False)
     return {"file": inputs["file"]}
 
 

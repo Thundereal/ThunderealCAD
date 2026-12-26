@@ -8,12 +8,18 @@ once a script had asked for them. That crashes now and then and lives most
 often, so it is counted: a library in front of the program tells of every Python
 object freed without the lock (tests/gui/unlocked-frees-shim.c).
 
-Claims, for a sheet's view, a page's view and a document with a link and a group:
+The same of every document object deleted, whose undo step goes as the list of
+steps is full, and of a 3D view's viewer (register 1187).
+
+Claims, for a sheet's view, a page's view, a 3D view, a document with a link and
+a group, and objects that go with their undo step:
   - closed from the event queue, the program goes on, and nothing is freed
     without the lock (Linux, where the library can be put in front);
   - what the script kept of a view says that the view is gone.
 
-GT_ONLY names the parts to run: sheet, page, document.
+  - a Proxy's __del__ that reads its object as that goes harms nothing.
+
+GT_ONLY names the parts to run: sheet, page, view, document, step.
 """
 
 import ctypes
@@ -123,6 +129,77 @@ def a_document(area):
         told(name)
 
 
+def a_3d_view(area):
+    """Beside another, asked for its viewer"""
+    for i in range(3):
+        name = "a 3D view asked for its viewer, %d" % i
+        doc = FreeCAD.newDocument("Views")
+        doc.saveAs(os.path.join(OUT, "Views.FCStd"))
+        FreeCADGui.runCommand("Std_ViewCreate", 0)
+        settle(0.3)
+        viewer = FreeCADGui.getMainWindow().getActiveWindow().getViewer()
+        check(name + ": it has one", viewer is not None)
+        viewer = None
+        before = len(area.subWindowList())
+        note("INFO now " + name)
+        close_the_tab(area)
+        settle(0.4)
+        check(name + ": it is closed", len(area.subWindowList()) < before)
+        told(name)
+        if "Views" in FreeCAD.listDocuments():
+            FreeCAD.closeDocument("Views")
+
+
+class Reader:
+    """A Proxy that reads its object as it goes itself"""
+
+    said = []
+
+    def __init__(self, obj):
+        self.obj = obj
+        obj.Proxy = self
+
+    def __del__(self):
+        try:
+            Reader.said.append(str(self.obj.Name))
+        except Exception as err:
+            Reader.said.append(type(err).__name__)
+
+
+def an_undo_step():
+    """Deleted in a step, which goes as the list of steps is full: with the event
+    that ends the newest one"""
+    for i in range(2):
+        name = "objects that go with their undo step, %d" % i
+        doc = FreeCAD.newDocument("Steps")
+        doc.UndoMode = 1
+        for type_, name_ in (
+            ("Part::Box", "Box"),
+            ("App::Part", "Group"),
+            ("Sketcher::SketchObject", "Sketch"),
+            ("App::FeaturePython", "Read"),
+            ("App::FeaturePython", "Stays"),
+        ):
+            doc.addObject(type_, name_)
+        Reader(doc.Read)
+        doc.recompute()
+        settle(0.2)
+        # asked for, so that they have Python objects, theirs alone from here on
+        check(name + ": they are there", len([o.Label for o in doc.Objects]) >= 5)
+        for each in ("Box", "Group", "Sketch", "Read"):
+            doc.removeObject(each)
+        settle(0.2)
+        del Reader.said[:]
+        note("INFO now " + name)
+        for step in range(30):
+            doc.Stays.Label = "Label %d" % step
+            settle(0.05)
+        check(name + ": their step is dropped", len(Reader.said) == 1, Reader.said)
+        told(name)
+        FreeCAD.closeDocument("Steps")
+        settle(0.1)
+
+
 def answer_boxes():
     box = QtWidgets.QApplication.activeModalWidget()
     if box is not None:
@@ -179,6 +256,10 @@ def run():
                 told(name)
         if not ONLY or "document" in ONLY:
             a_document(area)
+        if not ONLY or "view" in ONLY:
+            a_3d_view(area)
+        if not ONLY or "step" in ONLY:
+            an_undo_step()
         check("all done", True)
     except Exception:
         check("ran", False, traceback.format_exc())

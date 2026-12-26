@@ -16,7 +16,9 @@ after the other, which have all the fractions of these scales.
 
 Claims, in Classic, Light and Dark, for each of the three:
   - at each width the text is whole, or a shorter one that ends in "..." is;
-  - it is whole wherever the twin's is. On a display scaled by a fraction, from
+  - it is whole wherever the twin's is, a push button's from the next pixel on: it
+    is centred, and the air on both sides may just do where the figures do not say
+    so ("Reversed" on Linux). On a display scaled by a fraction, from
     the next pixel on, a push button from the one after: the text's start and the
     button's edge fall between two pixels of the screen there and are put on one
     or the other by where the button stands. One that just fits in this picture,
@@ -75,10 +77,11 @@ def drawn(w, text, width):
 
 def ink(w, text, width):
     """The columns of the picture that have the text in them, blank ones on either side left
-    out"""
+    out. Where the text is counts, and not its colours: at the least widths the "T" of a push
+    button stands on the button's frame in Classic, and is another grey there (register 1214)"""
     image, bare = drawn(w, text, width), drawn(w, " ", width)
-    columns = [tuple(image.pixel(x, y) if image.pixel(x, y) != bare.pixel(x, y) else 0
-                     for y in range(image.height())) for x in range(image.width())]
+    columns = [tuple(image.pixel(x, y) != bare.pixel(x, y) for y in range(image.height()))
+               for x in range(image.width())]
     seen = [x for x, column in enumerate(columns) if any(column)]
     return tuple(columns[seen[0]:seen[-1] + 1]) if seen else ()
 
@@ -135,7 +138,7 @@ def look(theme, panel, kind, text):
     # both ends of a push button's text, which is centred, and one of the others'
     careful = 2 if kind is QtWidgets.QPushButton else 1
     if float(w.devicePixelRatioF()).is_integer():
-        careful = 0
+        careful -= 1
     for width in range(least, hint + 3):
         there = ink(w, text, width)
         fits = ink(twin, text, width) in wholes

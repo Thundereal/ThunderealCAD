@@ -756,6 +756,83 @@ class ParamRegistryTestCase(unittest.TestCase):
             self.assertTrue(rows[0]["title"], "%s/%s has no title" % (path, entry))
 
 
+class ObjectSearchTestCase(unittest.TestCase):
+    """FreeCAD.searchObjects() and FreeCAD.listErrors(): what the omni search's
+    "/" and "/error" find, for a script (docs/OmniSearch.md 3.2)."""
+
+    class Fails:
+        def __init__(self, obj):
+            obj.Proxy = self
+
+        def execute(self, _obj):
+            raise RuntimeError("it fails on purpose")
+
+        def dumps(self):
+            return None
+
+        def loads(self, _state):
+            return None
+
+    def setUp(self):
+        self.docs = []
+        for name in ("SearchA", "SearchB"):
+            doc = FreeCAD.newDocument(name)
+            doc.UndoMode = 1
+            self.docs.append(doc.Name)
+            self.addCleanup(FreeCAD.closeDocument, doc.Name)
+        a, b = (FreeCAD.getDocument(n) for n in self.docs)
+        a.addObject("App::FeatureTest", "Wheel").Label = "Front left"
+        a.addObject("App::DocumentObjectGroup", "Wheels")
+        b.addObject("App::FeatureTest", "Wheel")
+        self.Fails(b.addObject("App::FeaturePython", "Broken"))
+        a.recompute()
+        b.recompute()
+
+    def rows(self, *args, **kwargs):
+        return [(r["document"], r["name"]) for r in FreeCAD.searchObjects(*args, **kwargs)]
+
+    def testObjectsAreFound(self):
+        a, b = self.docs
+        self.assertEqual(self.rows("wheel"), [(a, "Wheel"), (a, "Wheels"), (b, "Wheel")])
+        self.assertEqual(self.rows("LEFT front"), [(a, "Wheel")])
+        self.assertEqual(self.rows("documentobjectgroup"), [(a, "Wheels")])
+        self.assertEqual(self.rows("wheel nosuchword"), [])
+        self.assertEqual(self.rows("wheel", b), [(b, "Wheel")])
+        self.assertEqual(self.rows(document=a), [(a, "Wheel"), (a, "Wheels")])
+        self.assertEqual(
+            FreeCAD.searchObjects("left"),
+            [{"document": a, "name": "Wheel", "label": "Front left",
+              "type": "App::FeatureTest", "error": ""}],
+        )
+
+    def testErrorsAreListed(self):
+        a, b = self.docs
+        rows = FreeCAD.listErrors()
+        self.assertEqual([(r["document"], r["name"], r["label"]) for r in rows],
+                         [(b, "Broken", "Broken")])
+        self.assertIn("it fails on purpose", rows[0]["error"])
+        self.assertEqual(FreeCAD.listErrors(b), rows)
+        self.assertEqual(FreeCAD.listErrors(document=a), [])
+        self.assertEqual(FreeCAD.searchObjects("broken")[0]["error"], rows[0]["error"])
+
+    def testADocumentNotOpenIsAnError(self):
+        for ask in (lambda: FreeCAD.searchObjects("", "Nowhere"),
+                    lambda: FreeCAD.listErrors("Nowhere")):
+            with self.assertRaises(NameError):
+                ask()
+
+    def testNothingIsChanged(self):
+        def state():
+            return [(d.Name, d.UndoNames, [(o.Name, o.State) for o in d.Objects])
+                    for d in map(FreeCAD.getDocument, self.docs)]
+
+        before = state()
+        FreeCAD.searchObjects()
+        FreeCAD.searchObjects("wheel")
+        FreeCAD.listErrors()
+        self.assertEqual(state(), before)
+
+
 class AlgebraTestCase(unittest.TestCase):
     def setUp(self):
         pass

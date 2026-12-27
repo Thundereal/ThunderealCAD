@@ -3584,6 +3584,11 @@ fc_add_gui_test(GuiDraftOneUndoStep_tests_run draft-one-undo-step.py
 fc_add_gui_test(GuiToolPreviewsNotSaved_tests_run tool-previews-not-saved.py
                 --timeout 300)
 
+# Trimex cancelled leaves no object and no step, and done it is one step, which
+# one Undo takes back whole (1292): it made a "Face" as soon as it began.
+fc_add_gui_test(GuiDraftTrimexOneStep_tests_run draft-trimex-one-step.py
+                --timeout 240)
+
 # What built-in code does to views in its execute() is the same made by a
 # worker as made here (docs/WorkerProcess.md sec 73): Mod/Test/
 # WorkerViewProbe.py shows and hides a base, takes its size from a view

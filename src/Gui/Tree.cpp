@@ -1971,7 +1971,17 @@ void TreeWidget::Private::setupSelectingGroupAction(QMenu &menu,
                                                     std::string &&subname)
 {
     menu.addSeparator();
-    menu.addAction(tr("Toggle selecting group"),
+    // Not every menu this goes into shows tooltips by itself
+    menu.setToolTipsVisible(true);
+    const QString on = subname == "*"
+        ? tr("On: a click in the 3D view selects the whole group or body at the top of the tree. "
+             "Click again for the face or edge.")
+        : tr("On: a click in the 3D view on a group or body directly inside this one selects "
+             "all of it. Click again for the face or edge.");
+    const QString off = tr("Off: a click selects the face or edge at once.\n\n"
+                           "While it is on, this line has a coloured background in the tree. "
+                           "Choose it again to turn it off.");
+    QAction *action = menu.addAction(tr("Toggle selecting group"),
         [doc, subname]() {
             auto prop = Base::freecad_dynamic_cast<App::PropertyString>(
             doc->getPropertyByName("SelectingGroup"));
@@ -1984,6 +1994,7 @@ void TreeWidget::Private::setupSelectingGroupAction(QMenu &menu,
                                 "App::PropertyString", "SelectingGroup"));
             prop->setValue(subname);
         });
+    action->setToolTip(wrapToolTip(on + QLatin1Char('\n') + off));
 }
 
 void TreeWidget::contextMenuEvent (QContextMenuEvent * e)

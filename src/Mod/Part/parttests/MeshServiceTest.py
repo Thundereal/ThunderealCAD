@@ -298,7 +298,8 @@ class MeshServiceTest(unittest.TestCase):
             "a, b = plate(194), plate(194)\n"
             "t = threading.Thread(target=lambda: Part.meshShape(a, 0.05, 0.1, 'worker'))\n"
             "t.start()\n"
-            "time.sleep(1.5)\n"
+            # on its way, and far from done: a quick machine makes it in 1.8 s
+            "time.sleep(0.5)\n"
             "out = t.is_alive()\n"
             "made = Part.meshShape(b, 5.0, 1.0, 'worker')\n"
             "still = t.is_alive()\n"

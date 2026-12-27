@@ -23,7 +23,8 @@ a group of commands, an object and a property of it: the marked row's ground is
 told from the list's, it is the style's own mark where the style paints one that
 is seen and the palette's Highlight where not, and what is written on it, and a
 group's arrow, stand out from it by 3 or more. The Down key takes the mark to
-the next row and leaves the first as it was.
+the next row and leaves the first as it was. What is no command, an object or a
+property, is offered no shortcut on its marked row.
 """
 import os
 import time
@@ -190,6 +191,9 @@ def mark(tag, what, text, enabled=True, group=False):
         end = -(ARROW + 4) if group else 0
         parts += [("the description", 38, 200, middle + 4, high - 3),
                   ("the shortcut", end - 24, end - 3, 4, middle - 1)]
+    else:
+        ink = stands_out(view, marked, -90, -3, 4, middle - 1, on)
+        check(say + "no shortcut is offered", ink < 1.1, "%.1f" % ink)
     if group:
         parts += [("the arrow", -ARROW, -4, middle - 8, middle + 8)]
     for part, left, right, top, bottom in parts:

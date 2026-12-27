@@ -42,9 +42,11 @@ enum : int
     tProjGroup = base + 113,
     tAnnotation = base + 120,
     tClip = base + 123,
+    tCustomText = base + 130,
     tBalloon = base + 140,
     tBalloonLabel = base + 141,
     tSectionLine = base + 172,
+    tHighlight = base + 176,  // a detail's circle and its reference letter
     tCenterLine = base + 174,
     tAreaLeaderHandle = base + 181,  // an area dimension's leader end (542)
     tDimLines = base + 175,
@@ -209,6 +211,17 @@ bool onFrameLine(const QGraphicsItem* item, const QPointF& scenePos)
     return nearest <= reach;
 }
 
+// A detail's reference letter (1279): the text of its highlight, whose other
+// part, the circle, is an edge of its own. The letter has no place in the
+// order -- Steer lets it keep what comes to it where it is drawn on top -- but
+// the pointer on it is on something: counted as on nothing, a dimension's line
+// passing the letter took it from 5 px away.
+bool isDetailLetter(const QGraphicsItem* item)
+{
+    return item->type() == tCustomText && item->parentItem()
+        && item->parentItem()->type() == tHighlight;
+}
+
 // The pointer is on the item itself, not only within its pick band: a line's
 // or a point's ink (QGIPrimPath::onInk), anything without a band where Qt
 // found it -- a label's box. An item that only gathers its parts' shapes (a
@@ -284,6 +297,10 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
     // pointer is on something itself -- not a face, which only lies under
     // everything -- only such items are picked from, in the order; the bands
     // decide among near misses only when it is on nothing.
+    // The order here has one more: a detail's reference letter, a label (1279).
+    auto kindIn = [](const QGraphicsItem* item) {
+        return isDetailLetter(item) ? Kind::Label : kindOf(item);
+    };
     std::vector<bool> direct;
     direct.reserve(under.size());
     bool anyDirect = false;
@@ -293,7 +310,7 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
     // whether it is directly on a dimension's text or label (694)
     bool directDimensionLabel = false;
     for (QGraphicsItem* item : under) {
-        const Kind kind = item->isVisible() && !switchedOff(item) ? kindOf(item) : Kind::None;
+        const Kind kind = item->isVisible() && !switchedOff(item) ? kindIn(item) : Kind::None;
         const bool on = kind != Kind::None && kind != Kind::Face
             && onItself(item, under, scenePos);
         direct.push_back(on);
@@ -342,7 +359,7 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
         if (!item->isVisible() || switchedOff(item)) {
             continue;
         }
-        const Kind kind = kindOf(item);
+        const Kind kind = kindIn(item);
         if (kind == Kind::None || (best && kind > bestKind)) {
             continue;
         }

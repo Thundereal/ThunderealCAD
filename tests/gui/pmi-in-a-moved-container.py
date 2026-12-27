@@ -6,6 +6,7 @@ component moved in an assembly, in one component inside another, and a Body
 behind a link:
 
   - a datum target lies at the point picked, not in the middle of its face;
+  - a dimension's reader is the way to the user in the part's coordinates;
   - the panel's pick takes another edge;
   - "What applies" lists the dimension on that edge;
   - dragged, the dimension goes with the pointer;
@@ -218,6 +219,13 @@ def one(how, kind):
     if not check(said + "a dimension on an edge", dim is not None, asked[-1:]):
         App.closeDocument(doc.Name)
         return
+    out = view.getCameraOrientation().multVec(V(0, 0, 1))
+    wanted = seen.Rotation.inverted().multVec(out)
+    check(said + "it is read from where the user looks",
+          dim.Reader.isEqual(wanted, 1e-4)
+          and dim.Plane.Rotation.multVec(V(0, 0, 1)).isEqual(V(0, -1, 0), 1e-6),
+          (dim.Reader, wanted, dim.Plane.Rotation.multVec(V(0, 0, 1))))
+
     button = shown("PMITaskCallout")
     button = button and button.findChild(QtWidgets.QAbstractButton, "pick0")
     if check(said + "its panel has its pick button", button is not None):

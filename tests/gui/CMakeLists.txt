@@ -5082,6 +5082,9 @@ fc_add_gui_test(GuiPMIReattach_tests_run pmi-reattach.py --timeout 200)
 # Picked onto an edge that goes another way a dimension turns with it: placed by
 # the program, moved by hand, and under one moved by hand (register 1142).
 fc_add_gui_test(GuiPMIRepickTurns_tests_run pmi-repick-turns.py --timeout 200)
+# A dimension just made is read from where the user looks, the PMI view's or the 3D
+# view's: the plane that faces them, never from behind; turned to elsewhere it stays (1273).
+fc_add_gui_test(GuiPMIPlaneByTheReader_tests_run pmi-plane-by-the-reader.py --timeout 200)
 # Dragged with its panel up: the pointer's shape says where to press; a dimension's
 # value goes along its line under the pointer, past an arrow too; in the Gesture
 # style a left drag on its strokes moves it and the view stays; an annotation of a

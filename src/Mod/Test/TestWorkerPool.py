@@ -397,11 +397,11 @@ class _Polygon:
 
 
 class _Adding:
-    """Puts a box in its Part when executed, and a script object linking it
-    (register 1286)"""
+    """Puts what it is given in its Part when executed (register 1286)"""
 
     def __init__(self, obj):
         obj.addProperty("App::PropertyLinkGlobal", "Part")
+        obj.addProperty("App::PropertyLinkGlobal", "Member")
         obj.addProperty("App::PropertyInteger", "Input")
         obj.Proxy = self
 
@@ -412,10 +412,8 @@ class _Adding:
         return None
 
     def execute(self, obj):
-        if obj.Input and not obj.Document.getObject("Made"):
-            made = obj.Document.addObject("Part::Box", "Made")
-            made.recompute()
-            obj.Part.addObject(made)
+        if obj.Input and obj.Member not in obj.Part.Group:
+            obj.Part.addObject(obj.Member)
 
 
 class _Follower(_Counted):
@@ -2656,15 +2654,21 @@ class TestWorkerRecompute(unittest.TestCase):
         adding = self.doc.addObject("App::FeaturePython", "Adding")
         _Adding(adding)
         adding.Part = part
-        self.doc.recompute([adding])
+        # There already: a recompute that makes objects is not a worker's
+        adding.Member = self.doc.addObject("Part::Box", "Late")
+        adding.Member.Length = 33  # not the other box over again: that counts as one
+        self.doc.recompute([adding.Member, adding])
         # Made after what adds the member
         compound.addProperty("App::PropertyLinkGlobal", "After")
         compound.After = adding
         adding.Input = 1
         compound.touch()
-        self.byWorker()
-        self.assertEqual([o.Name for o in part.Group], ["Box", "Measure", "Made"])
-        self.assertEqual(len(compound.Shape.Solids), 2)
+        info = self.byWorker()
+        self.assertEqual((info["Unfit"], info["ExecutedHere"]), (0, 0), info)
+        self.assertEqual([o.Name for o in part.Group], ["Box", "Measure", "Late"])
+        # By the worker's list: this process has no view providers either, and
+        # makes its own as the member comes in
+        self.assertEqual([round(s.Volume) for s in compound.Shape.Solids], [1000, 3300])
 
     def testAClassAWorkerCannotRestoreMakesTheRecomputeUnfit(self):
         """The copy's restore could not make a Python object: the copy is

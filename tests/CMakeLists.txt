@@ -399,6 +399,11 @@ add_test(NAME TestsGuiSuiteReadsRows_tests_run
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_suite_reads_rows_test.py
                  ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${_fc_gui_rows_expected})
+# No GUI test reads the screen itself: on Windows, where they run on a hidden
+# desktop, that is the user's (register 1269). Reads the scripts, runs none
+add_test(NAME TestsGuiReadNoScreen_tests_run
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_tests_read_no_screen_test.py)
 
 if(FC_TESTS_CARRY_DLL_PATH)
     # Last, so that every add_test() in the tree above has run.

@@ -8236,6 +8236,8 @@ void View3DInventorViewer::renderScene()
                 }
                 if (manager->getDeferredCaptureCount() > 0 || holdStale)
                     _pimpl->renderer->holdFrameDump();
+                // What is lit is in this picture too, where it changed
+                manager->relight();
             }
         }
         // render() publishes on the way past when something is listening

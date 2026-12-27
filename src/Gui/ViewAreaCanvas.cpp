@@ -52,6 +52,7 @@
 #include "ViewProviderDocumentObject.h"
 #include "SoFCUnifiedSelection.h"
 #include "Inventor/SoFCOwnDisplayModeElement.h"
+#include "Inventor/SoFCRenderCacheManager.h"
 #include "RenderParams.h"
 #include "Utilities.h"
 #include "View3DInventor.h"
@@ -857,6 +858,9 @@ void ViewAreaCanvas::paintGL()
         // cells are drawn by one call
         if (SoCamera *cam = feeder->getSoRenderManager()->getCamera())
             _renderer->setFocalDistance(cam->focalDistance.getValue());
+        // What is lit is in this picture too, where it changed
+        if (auto manager = feeder->getRenderCacheManager())
+            manager->relight();
         _renderer->prepareSubViews(col, subs.data(), int(subs.size()));
         drawn = _renderer->renderSubViews(col, subs.data(), int(subs.size()));
     }

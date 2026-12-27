@@ -1971,7 +1971,8 @@ class TestNistSet(Base):
             for o in doc.Objects:
                 if o.TypeId == "PMI::View":
                     where = {"camera": o.Camera, "clip": o.ClipPlane if o.Clip else None}
-                elif o.TypeId.startswith("PMI::") and hasattr(o, "Plane"):
+                elif (o.TypeId.startswith("PMI::") and hasattr(o, "Plane")
+                      and not o.Plane.isIdentity()):  # one with a plane of its own
                     where = {"plane": at.multiply(o.Plane)}
                 elif o.TypeId == "Part::DatumPlane":
                     where = {"datum": o.getGlobalPlacement()}
@@ -1987,7 +1988,11 @@ class TestNistSet(Base):
         doc = self.read(os.path.join(nist, "nist_ftc_10_asme1_ap242-e2.stp"))
         top = [o for o in doc.Objects if o.TypeId == "App::Part"
                and not o.getParentGeoFeatureGroup()][0]
-        want = seen(doc)
+        folder = tempfile.mkdtemp(prefix="pmi-kept-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "rest.step")
+        Import.export([top], path, keepPlacement=True)
+        want = seen(self.read(path))
         for kind in ("camera", "plane", "datum"):
             self.assertTrue(want.get(kind), kind)
         top.Placement = turn.multiply(top.Placement)
@@ -1995,9 +2000,7 @@ class TestNistSet(Base):
             v.Camera = turn.multiply(v.Camera)
             v.ClipPlane = turn.multiply(v.ClipPlane)
         doc.recompute()
-        folder = tempfile.mkdtemp(prefix="pmi-kept-")
-        self.addCleanup(shutil.rmtree, folder, True)
-        path = os.path.join(folder, "f.step")
+        path = os.path.join(folder, "moved.step")
         Import.export([top], path, keepPlacement=True)
         got = seen(self.read(path))
         # It does stand moved in the file

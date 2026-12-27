@@ -376,28 +376,52 @@ private:
             return nullptr;
         }
         Part::TopoShape placed = Part::Feature::getTopoShape(part);
+        const auto* baked = _info.bakedAt ? _info.bakedAt(proto) : nullptr;
         for (auto type : {TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX}) {
             NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> map;
             TopExp::MapShapes(shape, type, map);
+            // A copy the export baked a placement into -- the part's own, or that of
+            // a container written as one shape -- shares no element with the
+            // document's: those of the shape before stand for its
+            NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> before;
+            if (baked) {
+                TopExp::MapShapes(baked->before, type, before);
+            }
             for (int i = 1; i <= map.Extent(); ++i) {
                 ex.elements.emplace(map(i).TShape().get(), map(i));
+                if (i <= before.Extent()) {
+                    ex.elements.emplace(before(i).TShape().get(), map(i));
+                }
                 ex.byIndex.emplace(std::make_pair(type, i), map(i));
             }
             NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> mine;
             TopExp::MapShapes(placed.getShape(), type, mine);
             for (int i = 1; i <= mine.Extent(); ++i) {
                 ex.placedIndex.emplace(mine(i).TShape().get(), std::make_pair(type, i));
+                // Its own element, not the one of that index: the label's shape may
+                // hold more than the part
+                auto found = ex.elements.find(mine(i).TShape().get());
+                if (found != ex.elements.end()) {
+                    ex.byIndex[std::make_pair(type, i)] = found->second;
+                }
             }
         }
         // The same face as placed and as exported: what moves one to the
-        // other. A copy the export baked the placement into shares none, and
-        // is placed as the part is.
+        // other, and then what was baked in
+        std::map<const TopoDS_TShape*, TopLoc_Location> faces;
+        for (TopExp_Explorer xp(baked ? baked->before : shape, TopAbs_FACE); xp.More();
+             xp.Next()) {
+            faces.emplace(xp.Current().TShape().get(), xp.Current().Location());
+        }
         gp_Trsf placedToLabel;
         for (TopExp_Explorer xp(placed.getShape(), TopAbs_FACE); xp.More(); xp.Next()) {
-            auto found = ex.elements.find(xp.Current().TShape().get());
-            if (found != ex.elements.end()) {
-                placedToLabel = found->second.Location().Transformation()
+            auto found = faces.find(xp.Current().TShape().get());
+            if (found != faces.end()) {
+                placedToLabel = found->second.Transformation()
                     * xp.Current().Location().Transformation().Inverted();
+                if (baked) {
+                    placedToLabel = baked->placement * placedToLabel;
+                }
                 break;
             }
         }

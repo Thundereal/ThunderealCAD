@@ -1305,7 +1305,12 @@ bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbV
         return false;
     }
     if (!pressed) {
-        return endDrag();
+        const Drag was = _drag;
+        const bool moved = endDrag();
+        if (was.pressed && !was.moving) {
+            clicked(was.lit, was.toggles);
+        }
+        return moved;
     }
     _drag = Drag();
     auto callout = freecad_cast<PMI::Callout*>(getObject());
@@ -1329,6 +1334,15 @@ bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbV
         // Its plane seen edge on: the pointer is on no point of it
         return false;
     }
+    _drag.lit = Gui::Selection().getPreselection().Object;
+    if (_drag.lit.getSubObject() != callout) {
+        // Not lit, with the lighting switched off: by the way through its part
+        const auto parents = callout->getParents();
+        _drag.lit = parents.empty()
+            ? App::SubObjectT(callout, "")
+            : App::SubObjectT(parents.front().first, parents.front().second.c_str());
+    }
+    _drag.toggles = QApplication::keyboardModifiers() & Qt::ControlModifier;
     _drag.moved = App::DocumentObjectT(moved);
     _drag.at = cursorPos;
     _drag.pressed = true;
@@ -1356,6 +1370,38 @@ ViewProviderCallout::SelectionOff::~SelectionOff()
     }
 }
 
+void ViewProviderCallout::clicked(const App::SubObjectT& lit, bool toggles)
+{
+    if (!lit.getSubObject()) {
+        return;
+    }
+    const std::string doc = lit.getDocumentName();
+    const std::string obj = lit.getObjectName();
+    const std::string sub = lit.getSubNameNoElement();
+    auto& selection = Gui::Selection();
+    const bool selected =
+        selection.isSelected(doc.c_str(), obj.c_str(), sub.c_str(), Gui::ResolveMode::NoResolve);
+    if (toggles && selected) {
+        selection.rmvSelection(doc.c_str(), obj.c_str(), sub.c_str());
+        return;
+    }
+    if (!toggles) {
+        if (selected && selection.getCompleteSelection(Gui::ResolveMode::NoResolve).size() == 1) {
+            // The press on it selected it, as another one than the panel's
+            return;
+        }
+        selection.clearSelection();
+    }
+    selection.addSelection(doc.c_str(), obj.c_str(), sub.c_str());
+}
+
+bool ViewProviderCallout::isEditingPickSelectable(const std::string& subname) const
+{
+    (void)subname;
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    return !mine || mine->host() != getObject() || !mine->isPicking();
+}
+
 bool ViewProviderCallout::endDrag()
 {
     const bool moved = _drag.moving;
@@ -1372,7 +1418,9 @@ bool ViewProviderCallout::endDrag()
 bool ViewProviderCallout::grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const
 {
     auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
-    return mine && mine->object() == getObject() && isUnder(cursorPos, viewer);
+    // Waiting for a pick the press is for what lies under it
+    return mine && mine->object() == getObject() && !mine->isPicking()
+        && isUnder(cursorPos, viewer);
 }
 
 bool ViewProviderCallout::isUnder(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const
@@ -1453,8 +1501,7 @@ bool ViewProviderCallout::mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext
         return other->mouseMove(cursorPos, viewer);
     }
     if (!_drag.pressed) {
-        // While it is edited the view lights nothing of it under the pointer,
-        // so the pointer's shape says where a press takes it. The view is told
+        // The pointer's shape says where a press takes it. The view is told
         // that the edit has the pointer there and nowhere else: a navigation
         // style whose left drag turns the view (Gesture) leaves that press to
         // the edit, and turns the view as ever beside the strokes

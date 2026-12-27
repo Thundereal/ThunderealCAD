@@ -70,7 +70,8 @@ def to_window(x, y):
     # a view point (origin bottom left) to main window coordinates
     width, height = view().getSize()
     viewport = view().graphicsView().viewport()
-    g = viewport.mapToGlobal(QtCore.QPoint(int(round(x)), int(round(height - 1 - y))))
+    r = viewport.devicePixelRatioF()  # the view's pixels are the screen's
+    g = viewport.mapToGlobal(QtCore.QPoint(int(round(x / r)), int(round((height - 1 - y) / r))))
     return mw().mapFromGlobal(g)
 
 

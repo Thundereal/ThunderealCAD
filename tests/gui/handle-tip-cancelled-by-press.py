@@ -155,7 +155,8 @@ def to_window(x, y):
     """A viewport pixel as a point of the main window"""
     width, height = view().getSize()
     w = viewer_widget()
-    local = QtCore.QPoint(int(x), int(height - 1 - y))
+    r = w.devicePixelRatioF()  # a viewport pixel is one of the screen's
+    local = QtCore.QPoint(int(round(x / r)), int(round((height - 1 - y) / r)))
     g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
     return mw().mapFromGlobal(g)
 

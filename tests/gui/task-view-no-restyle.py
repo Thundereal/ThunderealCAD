@@ -11,9 +11,14 @@ clone of the reporter's profile GuiSketchSymmetricElement ran out of its
 
 Counted here, not timed, so it holds whatever the machine and the sheet:
 the StyleChange events Qt delivers while a sketch goes into edit and while
-it leaves it, three sketches, the main loop running between them. Each
-count stays under 1500. Before the change: about 2900 to enter and 3300 to
-leave.
+it leaves it, three sketches, the main loop running between them. The
+count stays under 1500 to enter and 1800 to leave. Before the change: about
+2900 to enter and 3300 to leave.
+
+To leave it is more since the closed panel is taken out of the window before
+it is deleted (register 1236): Qt restyles what gets another parent, a
+sketch's panel in some 200 changes, once, 1408 before and 1608 with it. The
+time was the same within its scatter.
 """
 import os
 import time
@@ -26,6 +31,7 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 LIMIT = 1500
+LEAVE_LIMIT = 1800
 state = {"done": False, "n": 0, "doc": None}
 
 
@@ -83,7 +89,7 @@ def step():
         check("sketch %d: entering the edit: fewer than %d style changes" % (n, LIMIT),
               enter < LIMIT, "%d style changes, %.2f s" % (enter, t_enter))
         leave, t_leave = counted(lambda: FreeCADGui.ActiveDocument.resetEdit())
-        check("sketch %d: and leaving it" % n, leave < LIMIT,
+        check("sketch %d: and leaving it, than %d" % (n, LEAVE_LIMIT), leave < LEAVE_LIMIT,
               "%d style changes, %.2f s" % (leave, t_leave))
         state["n"] += 1
         if state["n"] < 3:

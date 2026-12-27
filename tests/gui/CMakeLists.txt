@@ -7594,6 +7594,11 @@ fc_add_gui_test(GuiFemElementSetOfItsDocument_tests_run fem-element-set-of-its-d
 fc_add_gui_test(GuiPdNewFeaturesCancelled_tests_run pd-new-features-cancelled.py
                 --timeout 300)
 
+# A new feature hides the one before it in its solid, in its panel and after OK; Undo
+# and Cancel bring that back (1259)
+fc_add_gui_test(GuiPdNewFeatureHidesTheOneBefore_tests_run
+                pd-new-feature-hides-the-one-before.py --timeout 120)
+
 # The range of a property (a path's Start Index, a FEM filter's clip value) dies
 # with its object, and the undo's copy of the property outlives that (register
 # 1172). Freed memory is written over, for a read of it to be seen on Linux too

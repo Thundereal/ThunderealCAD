@@ -24,7 +24,9 @@ told from the list's, it is the style's own mark where the style paints one that
 is seen and the palette's Highlight where not, and what is written on it, and a
 group's arrow, stand out from it by 3 or more. The Down key takes the mark to
 the next row and leaves the first as it was. What is no command, an object or a
-property, is offered no shortcut on its marked row.
+property, is offered no shortcut, on its marked row and on the one under the
+pointer, and a click where a command has it picks the row; a command is offered one
+under the pointer.
 """
 import os
 import time
@@ -33,6 +35,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+from PySide6.QtTest import QTest
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -147,6 +150,39 @@ def styles_own(view, enabled):
     return image.pixel(24, 22) & 0xFFFFFF
 
 
+def pointed(say, edit, view, ground, command):
+    """The first row under the pointer and not marked, at its right end"""
+    port = view.viewport()
+    first = view.model().index(0, 0)
+    name = str(first.data())
+    rect = view.visualRect(first)
+    at = QtCore.QPoint(rect.right() - 12, rect.top() + rect.height() // 2 - 4)
+    view.clearSelection()
+    for place in (QtCore.QPoint(rect.left() + 60, at.y()), at):
+        move = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(place),
+                                 QtCore.QPointF(port.mapToGlobal(place)), Qt.NoButton,
+                                 Qt.NoButton, Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(port, move)
+        settle(0.1)
+    image = grab(view)
+    # the row's own ground there: the style may have one for the row under the pointer
+    under = spot(view, image, 0)
+    ink = stands_out(view, image, -90, -3, 4, rect.height() // 2 - 1, under)
+    hand = port.cursor().shape() == Qt.PointingHandCursor
+    if command:
+        check(say + "under the pointer a shortcut is offered", ink >= READABLE and hand,
+              "%.1f, hand %s" % (ink, hand))
+        return
+    check(say + "under the pointer no shortcut is offered", ink < 1.1 and not hand,
+          "%.1f, hand %s" % (ink, hand))
+    QTest.mouseClick(port, Qt.LeftButton, Qt.NoModifier, at)
+    settle(0.5)
+    panel = widget("OmniShortcutPanel")
+    check(say + "a click there picks the row",
+          edit.text().endswith(name) and not (panel and panel.isVisible()),
+          "'%s', the text is '%s'" % (name, edit.text()))
+
+
 def mark(tag, what, text, enabled=True, group=False):
     """The list that comes for text, its first row marked and not"""
     say = "%s, %s: " % (tag, what)
@@ -210,6 +246,8 @@ def mark(tag, what, text, enabled=True, group=False):
               view.currentIndex().row() == 1 and contrast(now[0], off) < 1.05
               and contrast(now[1], off) >= SEEN,
               "row %d, #%06x and #%06x" % (view.currentIndex().row(), now[0], now[1]))
+    if not group and enabled:
+        pointed(say, edit, view, off, text.startswith("/cmd"))
     put_away(edit)
 
 
@@ -223,7 +261,7 @@ def marks(tag):
     doc.addObject("Part::Box", "Crate2")
     doc.recompute()
     settle(0.5)
-    mark(tag, "an object", "/ Crate")
+    mark(tag, "an object", "/ Crat")
     mark(tag, "a property", "/ Crate.")
     FreeCAD.closeDocument(doc.Name)
     settle(0.5)

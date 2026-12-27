@@ -702,6 +702,51 @@ class TestWorkerViewObject(unittest.TestCase):
         self.assertTrue(self.same(self.box.LineColor, (0.0, 1.0, 0.0)), self.box.LineColor)
         self.assertEqual(self.gui.faked(), before)
 
+    def testAViewWithNoProxyIsAskedNothing(self):
+        """What a worker's execute asked of a view's proxy is asked of it here:
+        not of a view with none, as the execute would not have either, and
+        that is not said. A proxy that fails is (register 1281)"""
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+
+        asked, said = [], []
+
+        class Proxy:
+            def redraw(self, *args):
+                asked.append(args)
+
+            def fails(self):
+                raise RuntimeError("asked to fail")
+
+        objects = {
+            name: SimpleNamespace(FullName=name, ViewObject=SimpleNamespace(Proxy=proxy))
+            for name, proxy in (("Bare", None), ("Whole", Proxy()))
+        }
+        doc = SimpleNamespace(getObject=objects.get)
+
+        def listen(notifier, message, level):
+            if "what a worker did to its view" in message:
+                said.append(message)
+
+        App.Console.AttachObserver(listen)
+        self.addCleanup(App.Console.DetachObserver, listen)
+
+        def replay(name, *calls):
+            ops = [{"op": "proxy", "name": call, "args": args} for call, args in calls]
+            with mock.patch.object(App, "getDocument", return_value=doc):
+                self.gui.replay("Any", json.dumps([{"object": name, "ops": ops}]))
+
+        replay("Whole", ("redraw", [1]))
+        self.assertEqual((asked, said), ([(1,)], []))
+        replay("Bare", ("redraw", [2]))
+        self.assertEqual((asked, said), ([(1,)], []))
+        replay("Whole", ("fails", []), ("missing", []), ("redraw", [3]))
+        self.assertEqual(asked, [(1,), (3,)])
+        self.assertEqual(len(said), 2, said)
+        self.assertIn("asked to fail", said[0])
+        self.assertIn("missing", said[1])
+
     def testWhatIsTheViewsOwnIsAFake(self):
         before = self.gui.faked()
         self.view.LineWidth = 3.0

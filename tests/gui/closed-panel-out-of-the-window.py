@@ -15,6 +15,10 @@ then.
 Claims: as soon as it is closed the panel is no part of the main window; it is not shown
 as a window of its own; the search is made, as the panel is deleted, and the program is
 still there; a form its script takes out as it closes can be shown again.
+
+And the same of the boxes the Tasks panel shows while no dialog is open, which a
+workbench puts there, cleared and replaced by others, with the keyboard in one of them;
+and of the solver messages of an assembly in edit, as the edit ends.
 """
 
 import os
@@ -151,6 +155,96 @@ def close_ways(where):
               listener.windows)
 
 
+def content():
+    """A form with a label that has the window searched as it is deleted"""
+    form = QtWidgets.QWidget()
+    form.setObjectName(NAME)
+    outer = QtWidgets.QVBoxLayout(form)
+    edit = QtWidgets.QLineEdit(form)
+    outer.addWidget(edit)
+    for text in ("Goes first", "Goes after it"):
+        label = QtWidgets.QLabel(text, form)
+        outer.addWidget(label)
+        if text == "Goes first":
+            label.destroyed.connect(search)
+    return form, edit
+
+
+class Watcher:
+    """A box of the Tasks panel, as a workbench written in Python has them"""
+
+    def __init__(self, form):
+        self.title = "Watcher"
+        self.widgets = [form]
+
+    def shouldShow(self):
+        return True
+
+
+def watcher_boxes():
+    doc = App.newDocument("Watchers")
+    yield 400
+    for how in ("cleared", "replaced"):
+        name = "a watcher's box, " + how
+        form, edit = content()
+        Gui.Control.addTaskWatcher([Watcher(form)])
+        yield 500
+        check(name + ": precondition, it is shown in the main window",
+              form.isVisible() and in_window() == 1, in_window())
+        edit.setFocus()
+        yield 100
+        note("INFO %s: the keyboard was with %s" % (name, focused()))
+        del form, edit
+        del searched[:]
+        listener = Shown()
+        QtWidgets.QApplication.instance().installEventFilter(listener)
+        if how == "cleared":
+            Gui.Control.clearTaskWatcher()
+        else:
+            other = QtWidgets.QLabel("Another")
+            Gui.Control.addTaskWatcher([Watcher(other)])
+        check(name + ": it is no part of the main window any more", in_window() == 0, in_window())
+        at = focused()
+        check(name + ": the keyboard stays with the Tasks panel",
+              at == "Gui::TaskView::TaskView", at)
+        yield 500
+        QtWidgets.QApplication.instance().removeEventFilter(listener)
+        check(name + ": the window's widgets were searched as it was deleted",
+              len(searched) == 1, searched)
+        check(name + ": it is deleted", not anywhere(), len(anywhere()))
+        check(name + ": and was no window of its own",
+              not [c for c in listener.windows if "Task" in c or c == "QWidget"],
+              listener.windows)
+    check("the box put in its place is shown", other.isVisible())
+    del other
+    Gui.Control.clearTaskWatcher()
+    yield 300
+    App.closeDocument(doc.Name)
+
+
+def solver_messages():
+    found = lambda: [w for w in Gui.getMainWindow().findChildren(QtWidgets.QWidget)
+                     if w.metaObject().className() == "AssemblyGui::TaskAssemblyMessages"]
+    Gui.activateWorkbench("AssemblyWorkbench")
+    doc = App.newDocument("Solver")
+    asm = doc.addObject("Assembly::AssemblyObject", "Assembly")
+    doc.recompute()
+    yield 400
+    gdoc = Gui.getDocument(doc.Name)
+    for turn in (1, 2):
+        name = "an assembly's messages (%d)" % turn
+        gdoc.setEdit(asm.Name)
+        yield 400
+        check(name + ": precondition, shown", len(found()) == 1 and found()[0].isVisible(),
+              len(found()))
+        gdoc.resetEdit()
+        check(name + ": no part of the main window as the edit has ended", not found(),
+              len(found()))
+        yield 400
+    App.closeDocument(doc.Name)
+    yield 200
+
+
 def steps():
     for where, in_view in (("in the dock", False), ("in its view", True)):
         VIEW.SetBool("TaskPanelInView", in_view)
@@ -171,6 +265,10 @@ def steps():
     yield 300
     check("and can be shown again", kept[0].isVisible())
     kept[0].close()
+    App.closeDocument("Panels")
+    yield 300
+    yield from watcher_boxes()
+    yield from solver_messages()
 
 
 def finish():

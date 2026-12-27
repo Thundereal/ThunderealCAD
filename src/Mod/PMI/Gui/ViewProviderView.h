@@ -150,6 +150,10 @@ public:
     void saveCurrentCamera();
 
 private:
+    /// Its eye put off by hand, with a click or a command: where some of its
+    /// annotations stay, since another view with its eye on has them, that is
+    /// said, once the click or the command is through (register 1256)
+    void sayWhatStays() const;
     void letGo();
     /// The annotations' eyes after its own
     void showMembers(bool on);

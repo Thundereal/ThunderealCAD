@@ -991,7 +991,7 @@ CmdPMIView::CmdPMIView()
     sToolTipText = QT_TR_NOOP("A saved look at the part that shows only its own annotations, "
                               "and becomes a view of a drawing. Made from the 3D view as it "
                               "is turned now, with the annotations selected, or else those "
-                              "that face you; what is annotated while it is active joins it. "
+                              "that face you and are in no PMI view yet; what is annotated while it is active joins it. "
                               "Double-click it to activate it or let it go.");
     sWhatsThis = "PMI_View";
     sStatusTip = sToolTipText;
@@ -1136,9 +1136,11 @@ void CmdPMIView::activated(int)
     if (std::max({std::fabs(toward.x), std::fabs(toward.y), std::fabs(toward.z)}) < 1 - 1e-6) {
         doCommand(Doc, "_obj.AnnotationPlane = False");
     }
-    // With what is selected; else with what faces the reader
+    // With what is selected; else with what faces the reader and is in no
+    // view yet: one in two views is hidden by neither's eye alone, and the
+    // first view's did nothing any more (register 1256)
     if (chosen.empty()) {
-        doCommand(Doc, "PMI.show(_obj)");
+        doCommand(Doc, "PMI.show(_obj, [a for a in PMI.facing(_obj) if not a.Views])");
     }
     else {
         std::string names;
@@ -1163,16 +1165,37 @@ void CmdPMIView::activated(int)
         all += obj && obj->isDerivedFrom<PMI::Callout>() ? 1 : 0;
     }
     const int in = int(made->members().size());
+    // Those that face it and were left to the views they are in
+    const int elsewhere = chosen.empty() ? int(PMI::Api::facing(made).size()) - in : 0;
     const QString name = QString::fromUtf8(made->Label.getValue());
     QString text;
     if (!all) {
         text = QObject::tr("%1 has no annotation yet: those you make now are shown in it.")
                    .arg(name);
     }
+    else if (!in && elsewhere > 0) {
+        text = elsewhere == 1
+            ? QObject::tr("%1 is empty: the annotation that faces you is in another PMI view. To "
+                          "have it in this one too, right-click it and choose %1 under PMI views.")
+                  .arg(name)
+            : QObject::tr("%1 is empty: the %2 annotations that face you are in other PMI views. "
+                          "To have one in this one too, right-click it and choose %1 under PMI "
+                          "views.")
+                  .arg(name)
+                  .arg(elsewhere);
+    }
     else if (!in) {
         text = QObject::tr("%1 is empty: none of the part's %2 annotations faces you. To put one "
                            "in it, right-click the annotation and choose it under PMI views.")
                    .arg(name)
+                   .arg(all);
+    }
+    else if (elsewhere > 0) {
+        text = QObject::tr("%1 shows %2 of the part's %3 annotations: those that face you and are "
+                           "in no other PMI view. To put another in it, right-click the "
+                           "annotation and choose it under PMI views.")
+                   .arg(name)
+                   .arg(in)
                    .arg(all);
     }
     else if (chosen.empty()) {

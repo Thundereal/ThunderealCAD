@@ -449,7 +449,8 @@ public:
     /// Tell a save which content this list refers to. One referrer name per
     /// SLOT, so the files land under readable names, and once per DISTINCT
     /// hash, because shared content is one file with several referrers.
-    void noteTextureBlobs(FileBlobManager &manager, const BlobReferrer &referrer) const;
+    /// False where something named is not held, so that the save lacks it.
+    bool noteTextureBlobs(FileBlobManager &manager, const BlobReferrer &referrer) const;
     /// Take a restored blob into whichever slots name its hash. Idempotent.
     void assignRestoredBlob(const FileBlobHandle &blob);
     /// Whether content is held for every hash the palette names, which is

@@ -587,6 +587,7 @@ public:
     /// file with several referrers -- which is why the appearance names its
     /// own referrers here instead of handing the collect pass one handle.
     void collectBlobs(FileBlobManager &manager, const DocumentObject *object) const override;
+    bool namesLostContent() const override { return _namesLost; }
     /** Take hold of the stored content the value names
      *
      * A card applied to the base (followMaterial) brings a MaterialX
@@ -784,6 +785,8 @@ private:
     /// view unregisters itself when Python drops it, and this property
     /// detaches every one of them on the way out.
     std::vector<MaterialListPy *> _views;
+    /// namesLostContent()
+    mutable bool _namesLost {false};
 
     /// Restored from the companion element, waiting for the materials to land
     std::vector<SurfaceFinish> _pendingFinish;

@@ -3665,7 +3665,7 @@ std::string PropertyAppearanceList::getTextureFile(const std::string &hash) cons
 void PropertyAppearanceList::collectBlobs(FileBlobManager &manager,
                                         const DocumentObject *object) const
 {
-    _list.noteTextureBlobs(manager, FileBlobManager::referrerOf(this, object));
+    _namesLost = !_list.noteTextureBlobs(manager, FileBlobManager::referrerOf(this, object));
 }
 
 void PropertyAppearanceList::assignRestoredBlob(const FileBlobHandle &blob)

@@ -407,14 +407,19 @@ std::string AppearanceList::getTextureFile(const std::string &hash) const
     return it == rd().textureBlobs.end() ? std::string() : it->second->path();
 }
 
-void AppearanceList::noteTextureBlobs(FileBlobManager &manager,
+bool AppearanceList::noteTextureBlobs(FileBlobManager &manager,
                                             const BlobReferrer &referrer) const
 {
     ensureNormalized();
+    bool whole = true;
     for (const auto &value : textureRecords()) {
         for (uint8_t slot = 0; slot < SurfaceTexture::SlotCount; ++slot) {
             const auto it = rd().textureBlobs.find(value.maps[slot]);
-            if (value.maps[slot].empty() || it == rd().textureBlobs.end()) {
+            if (value.maps[slot].empty()) {
+                continue;
+            }
+            if (it == rd().textureBlobs.end()) {
+                whole = false;
                 continue;
             }
             // The referrer NAMES the file, so each slot passes its own --
@@ -436,6 +441,7 @@ void AppearanceList::noteTextureBlobs(FileBlobManager &manager,
     for (const auto &hash : materialXHashes()) {
         const auto it = rd().textureBlobs.find(hash);
         if (it == rd().textureBlobs.end()) {
+            whole = false;
             continue;
         }
         BlobReferrer named = referrer;
@@ -450,7 +456,11 @@ void AppearanceList::noteTextureBlobs(FileBlobManager &manager,
         }
         for (const auto &file : manifest.files) {
             const auto child = rd().textureBlobs.find(file.hash);
-            if (file.hash.empty() || child == rd().textureBlobs.end()) {
+            if (file.hash.empty()) {
+                continue;
+            }
+            if (child == rd().textureBlobs.end()) {
+                whole = false;
                 continue;
             }
             // Named after what the document calls the file, so an unpacked
@@ -466,6 +476,7 @@ void AppearanceList::noteTextureBlobs(FileBlobManager &manager,
             manager.noteReferenced(child->second, entry);
         }
     }
+    return whole;
 }
 
 std::vector<SurfaceTexture> AppearanceList::textureRecords() const

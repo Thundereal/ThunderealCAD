@@ -210,6 +210,9 @@ struct DocumentP
     /// a link (WorkerPool::runsByALink(), register 437). A user's save, and
     /// every other version, write exactly what they wrote before.
     bool snapshotForWorkers {false};
+    /// The objects said to name content the document has not
+    /// (collectFileBlobs()), by id: each once while the document is open
+    std::set<long> lostContentSaid;
     /// Document::DrainPumpScope depth: inside the event pump of this
     /// document's view-provider drain (report 293)
     int drainPumping {0};

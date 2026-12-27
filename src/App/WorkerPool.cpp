@@ -37,7 +37,7 @@
 //                  ids {first, count}                  the answer to ids
 //                  quit
 // A worker says:   hello {token, pid}
-//                  ready {resident, moved, seconds} | unfit {error}
+//                  ready {resident, moved, seconds, lacks} | unfit {error}
 //                  ids                                 more string ids, in
 //                                                      a job (sec 15)
 //                  result {job, ok, unfit, error, output, seconds, resident}
@@ -1734,6 +1734,12 @@ struct WorkerPool::Private
     void readStranger(Stranger& s);
     void read(Proc& proc);
     void handle(Proc& proc, const json& header);
+    /// No worker can work on the copy, and why: said, and its jobs handed
+    /// back Unfit, for this process to do
+    void cannotWork(const std::string& why);
+    /// Of the files a worker says its copy lacks, `{hash: [Object.Property]}`,
+    /// the first property whose file this document has; empty for none
+    std::string lackedOfOurs(const json& lacks) const;
     void finished(Proc& proc);
     /// How `proc`'s process ended, once it has
     static std::string endedHow(const Proc& proc);
@@ -3407,11 +3413,45 @@ void WorkerPool::Private::read(Proc& proc)
     }
 }
 
+void WorkerPool::Private::cannotWork(const std::string& why)
+{
+    Base::Console().warning("%s: %s; done in this process\n", doc.Label.getValue(), why.c_str());
+    pool.stop(why, true);
+}
+
+std::string WorkerPool::Private::lackedOfOurs(const json& lacks) const
+{
+    auto log = doc.getTransactionLog();
+    for (const auto& [hash, properties] : lacks.items()) {
+        const bool ours = doc.getFileBlobManager().find(hash)
+            || (log && log->store().hasEntity(hash));
+        if (!ours) {
+            continue;
+        }
+        if (properties.is_array() && !properties.empty() && properties.front().is_string()) {
+            return properties.front().get<std::string>();
+        }
+        return "a property";
+    }
+    return {};
+}
+
 void WorkerPool::Private::handle(Proc& proc, const json& header)
 {
     proc.heardAt = now();
     const std::string type = header.value("type", "");
     if (type == "ready") {
+        // Its copy lacks a file this document has (register 1280): what it
+        // would make is not what the document gives, and another worker reads
+        // the same copy. Where the document has no such file either, both
+        // would work from the same nothing
+        if (auto lacks = header.find("lacks"); lacks != header.end() && lacks->is_object()) {
+            const std::string property = lackedOfOurs(*lacks);
+            if (!property.empty()) {
+                cannotWork("a worker's copy lacks the file of " + property);
+                return;
+            }
+        }
         proc.resident = header.value("resident", std::size_t(0));
         resident = std::max(resident, proc.resident);
         proc.ready = true;
@@ -3512,11 +3552,8 @@ void WorkerPool::Private::handle(Proc& proc, const json& header)
         // jobs are the clients' to do, as a job answered unfit is -- handed
         // back Cancelled, a recompute asked in the GUI was left undone, the
         // document touched (docs/WorkerProcess.md sec 72)
-        std::string why = header.value("error", std::string());
-        why = why.empty() ? std::string("a worker cannot work on the document") : why;
-        Base::Console().warning("%s: %s; done in this process\n", doc.Label.getValue(),
-                                why.c_str());
-        pool.stop(why, true);
+        const std::string why = header.value("error", std::string());
+        cannotWork(why.empty() ? std::string("a worker cannot work on the document") : why);
     }
     else if (type == "result") {
         const JobId id = header.value("job", JobId(0));
@@ -6024,6 +6061,12 @@ int WorkerPool::serve()
                 }
                 if (kept) {
                     ready["kept"] = kept;
+                }
+                if (doc) {
+                    const auto lacks = doc->getFileBlobManager().takeUnserved();
+                    if (!lacks.empty()) {
+                        ready["lacks"] = lacks;
+                    }
                 }
                 relay->flush();
                 send(socket, ready);

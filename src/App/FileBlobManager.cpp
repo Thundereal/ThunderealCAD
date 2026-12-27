@@ -33,6 +33,7 @@
 #include <system_error>
 #include <sstream>
 #include <tuple>
+#include <utility>
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -73,6 +74,7 @@
 #include "DocumentObject.h"
 #include "DocumentParams.h"
 #include "PropertyFile.h"
+#include "PropertyHistory.h"
 #include <Base/Parameter.h>
 
 FC_LOG_LEVEL_INIT("App", true, 2, true)
@@ -2613,9 +2615,31 @@ void FileBlobManager::hold(FileBlobHandle blob)
     slot = std::move(blob);
 }
 
+namespace
+{
+/// Object.Property, as the restore records name a referrer
+std::string nameOfReferrer(BlobReferrerProperty* referrer)
+{
+    auto prop = dynamic_cast<Property*>(referrer);
+    if (!prop) {
+        return "a property";
+    }
+    auto obj = Base::freecad_dynamic_cast<DocumentObject>(prop->getContainer());
+    const char* object = obj ? obj->getNameInDocument() : nullptr;
+    return (object ? std::string(object) + "." : std::string())
+        + (prop->getName() ? prop->getName() : "");
+}
+}  // namespace
+
 void FileBlobManager::setSource(std::function<FileBlobHandle(const std::string&)> source)
 {
     _source = std::move(source);
+}
+
+std::map<std::string, std::vector<std::string>> FileBlobManager::takeUnserved()
+{
+    std::lock_guard<std::mutex> guard(_mutex);
+    return std::exchange(_unserved, {});
 }
 
 void FileBlobManager::noteRestored(BlobReferrerProperty* referrer, const FileBlobHandle& blob)
@@ -2660,6 +2684,7 @@ void FileBlobManager::addPendingReferrer(const std::string& hash, BlobReferrerPr
         // leave the property empty without a word, which is how this went
         // unnoticed once already.
         FC_WARN("Included file " << hash << " requested after the restore closed");
+        _unserved[hash].push_back(nameOfReferrer(prop));
         return;
     }
     _pending.emplace_back(hash, prop);
@@ -2752,6 +2777,13 @@ void FileBlobManager::dispatchPending()
             ++counts.first;
             if (entry.second->blobUnavailable()) {
                 ++counts.second;
+            }
+            else if (!dynamic_cast<PropertyHistory*>(entry.second)) {
+                // Not the property that is the file's history, which a copy is
+                // without: nothing is made from it. By its type, whatever its
+                // name or size
+                std::lock_guard<std::mutex> guard(_mutex);
+                _unserved[entry.first].push_back(nameOfReferrer(entry.second));
             }
         }
     }

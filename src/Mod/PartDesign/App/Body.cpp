@@ -394,8 +394,15 @@ Body::newObjectAt(const char *type,
             setTip(obj);
     }
     auto siblings = getSiblings(obj);
-    if (siblings.empty() || siblings.back() == obj)
-        obj->Visibility.setValue(true);
+    if (siblings.empty() || siblings.back() == obj) {
+        // One made is visible already, and a value set again is no change:
+        // Feature::onChanged() hears nothing, and the features before it in
+        // its solid stayed shown beside it
+        if (obj->Visibility.getValue())
+            obj->Visibility.touch();
+        else
+            obj->Visibility.setValue(true);
+    }
     return obj;
 }
 

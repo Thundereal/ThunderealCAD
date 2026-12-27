@@ -234,12 +234,31 @@ void Feature::onNewSolidChanged()
         auto body = getFeatureBody();
         if (body) {
             auto prev = body->getPrevSolidFeature(this);
-            if (prev)
+            if (prev) {
                 BaseFeature.setValue(prev);
+                // One solid now: seen through this feature alone
+                if (Visibility.getValue())
+                    Visibility.touch();
+            }
         }
     }
-    else if(NewSolid.getValue() && BaseFeature.getValue())
+    else if(NewSolid.getValue() && BaseFeature.getValue()) {
+        auto base = BaseFeature.getValue();
         BaseFeature.setValue(nullptr);
+        // The solid before it was hidden for this feature, which was taken for
+        // its next one: it is another solid, and shown again
+        auto body = getFeatureBody();
+        if (body && Visibility.getValue() && body->isSolidFeature(base)) {
+            auto siblings = body->getSiblings(base);
+            auto solid = body->getSolidBody(base);
+            const bool seen = (solid && solid->Visibility.getValue())
+                || std::any_of(siblings.begin(), siblings.end(), [](App::DocumentObject* obj) {
+                       return obj->Visibility.getValue();
+                   });
+            if (!seen)
+                base->Visibility.setValue(true);
+        }
+    }
 }
 
 const gp_Pnt Feature::getPointFromFace(const TopoDS_Face& f)

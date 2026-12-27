@@ -4113,6 +4113,7 @@ void ViewProviderPartExt::getDrawnColors(
         for (int i = 0; i < count; ++i)
             out.emplace_back(values[i][0], values[i][1], values[i][2]);
     };
+    read(pcShapeMaterial, colors["Face"]);
     read(pcLineMaterial, colors["Edge"]);
     read(pcPointMaterial, colors["Vertex"]);
 }

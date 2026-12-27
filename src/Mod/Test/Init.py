@@ -58,5 +58,6 @@ FreeCAD.__unit_test__ += [
     "CrashExit",
     "TruncatedDocument",
     "ArchiveNote",
+    "OwnFileNames",
     "PyCxxExceptions",
 ]

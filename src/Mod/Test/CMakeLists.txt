@@ -13,6 +13,7 @@ SET(Test_SRCS
     TestWorkerBuiltIns.py
     ArchiveMembers.py
     ArchiveNote.py
+    OwnFileNames.py
     CrashRecovery.py
     FileBlobs.py
     InputProperty.py

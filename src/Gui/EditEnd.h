@@ -33,8 +33,8 @@ class TaskOwner;
 
 /** Ending an edit by a key: kept, or taken back (register 1190).
  *
- * Std_ResetEdit (Shift+Enter) keeps the changes and Std_CancelEdit
- * (Shift+Esc) takes them back, each by pressing the button the edit's panel
+ * Std_ResetEdit (Shift+Esc) keeps the changes and Std_CancelEdit
+ * (Ctrl+Shift+X) takes them back, each by pressing the button the edit's panel
  * has for it, so that a key does what the button does: an OK the panel
  * refuses leaves the edit on and says why. Where there is nothing to press
  * -- an edit with no panel, or a panel that only closes -- both end the

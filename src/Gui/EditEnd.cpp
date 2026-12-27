@@ -179,8 +179,8 @@ bool isTypedIn(const QAbstractButton* button)
     });
 }
 
-/// Shift+Esc kept the changes until register 1190: said the first times it
-/// took some back, or closed a panel that had not given them yet
+/// A key that ends an edit without its changes is new (register 1190): said the
+/// first times it took some back, or closed a panel that had not given them yet
 void noteCancelled(bool redo)
 {
     auto group =

@@ -9392,6 +9392,8 @@ void ViewProviderSketch::getDrawnColors(
         std::map<std::string, std::vector<App::Color>> &colors) const
 {
     inherited::getDrawnColors(colors);
+    // Its faces are the internal view's, not its own shape's
+    colors.erase("Face");
     if (pInternalView) {
         App::Color face = pInternalView->ShapeColor.getValue();
         face.a = pInternalView->Transparency.getValue() / 100.f;

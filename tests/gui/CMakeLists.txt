@@ -7570,6 +7570,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     --timeout 600)
 endif()
 
+# A tick at one of the user's toolbars in Customize leaves the others in the
+# settings (register 1246)
+fc_add_gui_test(GuiToolbarsKeptByATick_tests_run toolbars-kept-by-a-tick.py --timeout 600)
+
 # The rows that claim a time, or read frames as they go by: on a box that other
 # work keeps busy they go red by themselves. A round runs them apart from the
 # rest: "ctest -LE timed" first, "ctest -L timed -j2" with nothing beside it.

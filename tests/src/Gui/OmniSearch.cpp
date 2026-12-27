@@ -86,7 +86,7 @@ private Q_SLOTS:
         QCOMPARE(in.objectQuery, QStringLiteral("P"));
 
         // A keyword in full is the keyword
-        for (const char *full : {"/cmd", "/param", "/error"}) {
+        for (const char *full : {"/cmd", "/param", "/key", "/error"}) {
             in = parseInput(QString::fromLatin1(full));
             QCOMPARE(in.mode, Mode::Chooser);
             QVERIFY(!in.withObjects);
@@ -124,6 +124,15 @@ private Q_SLOTS:
         QCOMPARE(in.mode, Mode::Param);
         QCOMPARE(in.query, QString());
         QCOMPARE(in.offset, 7);
+
+        // a command, by its shortcut (register 1234)
+        in = parseInput(QStringLiteral("/key ctrl+n"));
+        QCOMPARE(in.mode, Mode::Key);
+        QCOMPARE(in.query, QStringLiteral("ctrl+n"));
+        QCOMPARE(in.offset, 5);
+        in = parseInput(QStringLiteral("/ key"));
+        QCOMPARE(in.mode, Mode::Object);
+        QCOMPARE(in.query, QStringLiteral("key"));
 
         // the objects in error (docs/HandsOnQueue.md entry 165)
         in = parseInput(QStringLiteral("/error <<Box"));

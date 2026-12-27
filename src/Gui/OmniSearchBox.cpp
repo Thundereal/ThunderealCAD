@@ -42,12 +42,15 @@
 # include <QMouseEvent>
 # include <QPainter>
 # include <QPushButton>
+# include <QRegularExpression>
 # include <QShowEvent>
 # include <QStandardItemModel>
 # include <QStyle>
 # include <QStyledItemDelegate>
 # include <QTimer>
 # include <QToolButton>
+# include <QToolTip>
+# include <QTreeWidget>
 # include <QVBoxLayout>
 #endif
 
@@ -76,8 +79,11 @@
 #include "QuantitySpinBox.h"
 #include "Selection/Selection.h"
 #include "Selection/SelectionView.h"
+#include "ShortcutEditor.h"
+#include "ShortcutManager.h"
 #include "Tree.h"
 #include "ViewProviderDocumentObject.h"
+#include "Widgets.h"
 #include "propertyeditor/PropertyItem.h"
 
 using namespace Gui;
@@ -100,6 +106,60 @@ public:
     explicit OmniItemDelegate(QObject *parent)
         : QStyledItemDelegate(parent)
     {}
+
+    /** The shortcut on a command's row is a thing to click (register 1234):
+     * drawn as a link under the pointer, and offered as "Set shortcut" where
+     * there is none, on the row that is marked or under the pointer.
+     */
+    struct Pointer {
+        QPersistentModelIndex row;  ///< under the pointer
+        bool onShortcut = false;    ///< on its shortcut
+    };
+    Pointer pointer;
+
+    static QByteArray command(const QModelIndex &index)
+    {
+        return index.data(CommandListModel::CommandNameRole).toByteArray();
+    }
+
+    /// What stands for the shortcut of a row, empty where nothing does
+    QString shortcutText(const QModelIndex &index, bool marked) const
+    {
+        const QString keys = index.data(ShortcutRole).toString();
+        if (!keys.isEmpty() || command(index).isEmpty() || !(marked || pointer.row == index))
+            return keys;
+        return OmniSearchEdit::tr("Set shortcut");
+    }
+
+    static QFont smallFont(QFont font)
+    {
+        font.setPointSizeF(font.pointSizeF() * 0.9);
+        return font;
+    }
+
+    /** Where a click is one on the shortcut: as wide as its text and as high
+     * as the row. On a group's row it ends before the arrow's own place.
+     */
+    QRect shortcutRect(const QAbstractItemView *view, const QModelIndex &index) const
+    {
+        if (command(index).isEmpty())
+            return {};
+        const QRect row = view->visualRect(index);
+        const QString text = shortcutText(index, view->selectionModel()->isSelected(index));
+        if (text.isEmpty())
+            return {};
+        const int width = std::max(24, QFontMetrics(smallFont(view->font())).horizontalAdvance(text)
+                                           + 2 * Margin);
+        const int right = isGroup(index) ? arrowHitRect(row).left() - 1 : row.right();
+        return QRect(right - width + 1, row.top(), width, row.height());
+    }
+
+    /// Where a click is one on a group's arrow: the end of the row, as high
+    static QRect arrowHitRect(const QRect &itemRect)
+    {
+        const int left = arrowRect(itemRect).left() - Margin;
+        return QRect(left, itemRect.top(), itemRect.right() - left + 1, itemRect.height());
+    }
 
     static QRect arrowRect(const QRect &itemRect)
     {
@@ -205,9 +265,7 @@ public:
     {
         int text = QFontMetrics(option.font).height();
         if (!index.data(DescriptionRole).toString().isEmpty()) {
-            QFont small = option.font;
-            small.setPointSizeF(small.pointSizeF() * 0.9);
-            text += QFontMetrics(small).height();
+            text += QFontMetrics(smallFont(option.font)).height();
         }
         int h = std::max(text, IconSize) + 2 * Margin;
         return QSize(option.rect.width(), h);
@@ -267,13 +325,12 @@ public:
         if (title.isEmpty())
             title = index.data(Qt::DisplayRole).toString();
         QString desc = index.data(DescriptionRole).toString();
-        QString right = index.data(ShortcutRole).toString();
+        QString right = shortcutText(index, selected);
 
         QFont titleFont = opt.font;
-        QFont smallFont = opt.font;
-        smallFont.setPointSizeF(smallFont.pointSizeF() * 0.9);
+        const QFont descFont = smallFont(opt.font);
         QFontMetrics titleFM(titleFont);
-        QFontMetrics smallFM(smallFont);
+        QFontMetrics smallFM(descFont);
 
         int textHeight = titleFM.height() + (desc.isEmpty() ? 0 : smallFM.height());
         int top = r.top() + (r.height() - textHeight) / 2;
@@ -282,8 +339,17 @@ public:
 
         painter->save();
         if (!right.isEmpty()) {
-            painter->setFont(smallFont);
-            painter->setPen(dimColor);
+            const bool link = pointer.onShortcut && pointer.row == index;
+            QFont rightFont = descFont;
+            rightFont.setUnderline(link);
+            painter->setFont(rightFont);
+            QColor rightColor = dimColor;
+            if (link) {
+                rightColor = opt.palette.color(QPalette::Normal, QPalette::Link);
+                if (selected || contrast(rightColor, opt.palette.color(QPalette::Base)) < 3.0)
+                    rightColor = textColor;
+            }
+            painter->setPen(rightColor);
             int w = smallFM.horizontalAdvance(right) + Margin;
             QRect rightRect(titleRect.right() - w, titleRect.top(), w, titleRect.height());
             painter->drawText(rightRect, Qt::AlignRight | Qt::AlignVCenter, right);
@@ -294,7 +360,7 @@ public:
         painter->drawText(titleRect, Qt::AlignLeft | Qt::AlignVCenter,
                           titleFM.elidedText(title, Qt::ElideRight, titleRect.width()));
         if (!desc.isEmpty()) {
-            painter->setFont(smallFont);
+            painter->setFont(descFont);
             painter->setPen(dimColor);
             painter->drawText(descRect, Qt::AlignLeft | Qt::AlignVCenter,
                               smallFM.elidedText(desc, Qt::ElideRight, descRect.width()));
@@ -649,6 +715,24 @@ private:
     size_t count = 0;
 };
 
+/** The colour of a panel's quiet lines, as a style sheet. A disabled label
+ * takes the style's disabled grey, which on Classic's ground is 1.6:1 (#bebebe
+ * on #efefef). Two thirds of the way from the box's ground to the title's
+ * text reads in every theme (665). The title's, not the line's own: the
+ * line's is what this writes.
+ */
+static QString quietSheet(const QLabel *title)
+{
+    const QColor ink = title->palette().color(QPalette::WindowText);
+    const QWidget *window = title->window();
+    const QColor ground = window->palette().color(window->backgroundRole());
+    auto mix = [](int a, int b) { return b + (a - b) * 2 / 3; };
+    const QColor grey(mix(ink.red(), ground.red()),
+                      mix(ink.green(), ground.green()),
+                      mix(ink.blue(), ground.blue()));
+    return QStringLiteral("color: %1;").arg(grey.name());
+}
+
 /// The editor of a chosen parameter, built from its proxy, applying as it changes
 class OmniParamPanel : public QWidget
 {
@@ -733,21 +817,10 @@ public:
             editor->setFocus();
     }
 
-    /** The "default:" line is greyed by its colour, not by disabling it: a
-     * disabled label takes the style's disabled grey, which on Classic's
-     * ground is 1.6:1 (#bebebe on #efefef). Two thirds of the way from the
-     * box's ground to the title's text reads in every theme (665). The
-     * title's, not the line's own: the line's is what this writes.
-     */
+    /// The "default:" line is greyed by its colour, not by disabling it
     void greyDefaultLine()
     {
-        const QColor ink = label->palette().color(QPalette::WindowText);
-        const QColor ground = window()->palette().color(window()->backgroundRole());
-        auto mix = [](int a, int b) { return b + (a - b) * 2 / 3; };
-        const QColor grey(mix(ink.red(), ground.red()),
-                          mix(ink.green(), ground.green()),
-                          mix(ink.blue(), ground.blue()));
-        const QString sheet = QStringLiteral("color: %1;").arg(grey.name());
+        const QString sheet = quietSheet(label);
         if (pathLabel->styleSheet() != sheet)
             pathLabel->setStyleSheet(sheet);
     }
@@ -788,6 +861,312 @@ private:
     const ParamInfo *info = nullptr;
 };
 
+// ---------------------------------------------------------------------------
+// The shortcut's editor, shown for a command row (register 1234)
+
+/** The field that takes the new keys.
+ *
+ * As the parameters' editors do, it ends with Return, which closes the box,
+ * and is left with Tab; Escape closes the box too. Those three alone are no
+ * shortcut's here; with a modifier they are, as every other key is. Qt has a
+ * line edit give up Shift+Tab as well, and calls its key Backtab: it is
+ * recorded as the Shift+Tab a shortcut is written as.
+ */
+class OmniShortcutKeys : public AccelLineEdit
+{
+    Q_OBJECT
+public:
+    using AccelLineEdit::AccelLineEdit;
+
+Q_SIGNALS:
+    void entered();
+    void escaped();
+    void left();
+
+protected:
+    bool event(QEvent *e) override
+    {
+        if (e->type() == QEvent::KeyPress) {
+            auto ke = static_cast<QKeyEvent*>(e);
+            const bool alone = !(ke->modifiers() & ~Qt::KeypadModifier);
+            switch (ke->key()) {
+            case Qt::Key_Return:
+            case Qt::Key_Enter:
+                if (!alone)
+                    break;
+                e->accept();
+                Q_EMIT entered();
+                return true;
+            case Qt::Key_Escape:
+                if (!alone)
+                    break;
+                Q_EMIT escaped();
+                e->ignore();  // the box's
+                return true;
+            case Qt::Key_Tab:
+            case Qt::Key_Backtab: {
+                if (alone)
+                    break;
+                QKeyEvent tab(QEvent::KeyPress, Qt::Key_Tab, ke->modifiers());
+                keyPressEvent(&tab);
+                e->accept();
+                return true;
+            }
+            default:
+                break;
+            }
+        }
+        return AccelLineEdit::event(e);
+    }
+
+    void focusInEvent(QFocusEvent *e) override
+    {
+        restart();
+        AccelLineEdit::focusInEvent(e);
+    }
+
+    void focusOutEvent(QFocusEvent *e) override
+    {
+        AccelLineEdit::focusOutEvent(e);
+        if (e->reason() != Qt::PopupFocusReason)
+            Q_EMIT left();
+    }
+};
+
+/** The shortcut of a command, applied without a button as a parameter is. Not
+ * at each key, though: two keys one after the other are one shortcut ("P, J"),
+ * and only the user knows whether another is to come. So they are the
+ * command's once the field is left or ended with Return, or four are pressed,
+ * the most there can be.
+ */
+class OmniShortcutPanel : public QWidget
+{
+    Q_OBJECT
+public:
+    explicit OmniShortcutPanel(QWidget *parent)
+        : QWidget(parent)
+    {
+        auto layout = new QVBoxLayout(this);
+        layout->setContentsMargins(0, 0, 0, 0);
+
+        auto head = new QHBoxLayout;
+        layout->addLayout(head);
+        icon = new QLabel(this);
+        head->addWidget(icon);
+        title = new QLabel(this);
+        title->setObjectName(QStringLiteral("OmniShortcutTitle"));
+        title->setTextFormat(Qt::PlainText);
+        title->setWordWrap(true);
+        head->addWidget(title, 1);
+        now = new QLabel(this);
+        now->setObjectName(QStringLiteral("OmniShortcutNow"));
+        now->setTextFormat(Qt::PlainText);
+        layout->addWidget(now);
+
+        auto row = new QHBoxLayout;
+        layout->addLayout(row);
+        keys = new OmniShortcutKeys(this);
+        keys->setObjectName(QStringLiteral("OmniShortcutKeys"));
+        row->addWidget(keys, 1);
+        reset = button(tr("Reset"), QStringLiteral("OmniShortcutReset"), row);
+        reset->setToolTip(tr("Give the command its default shortcut again"));
+
+        hint = new QLabel(this);
+        hint->setObjectName(QStringLiteral("OmniShortcutHint"));
+        hint->setTextFormat(Qt::PlainText);
+        hint->setWordWrap(true);
+        layout->addWidget(hint);
+
+        others = new QWidget(this);
+        auto othersLayout = new QVBoxLayout(others);
+        othersLayout->setContentsMargins(0, 0, 0, 0);
+        othersLabel = new QLabel(others);
+        othersLabel->setObjectName(QStringLiteral("OmniShortcutOthersLabel"));
+        othersLabel->setTextFormat(Qt::PlainText);
+        othersLabel->setWordWrap(true);
+        othersLayout->addWidget(othersLabel);
+        auto listRow = new QHBoxLayout;
+        othersLayout->addLayout(listRow);
+        list = new QTreeWidget(others);
+        list->setObjectName(QStringLiteral("OmniShortcutOthers"));
+        list->setRootIsDecorated(false);
+        list->setColumnCount(2);
+        listRow->addWidget(list, 1, Qt::AlignTop);
+        auto order = new QVBoxLayout;
+        listRow->addLayout(order);
+        up = button(tr("Up"), QStringLiteral("OmniShortcutUp"), order);
+        down = button(tr("Down"), QStringLiteral("OmniShortcutDown"), order);
+        up->setEnabled(false);
+        down->setEnabled(false);
+        order->addStretch(1);
+        layout->addWidget(others);
+
+        editor = new ShortcutEditor({nullptr, keys, reset}, this);
+        // What else has the keys is said at once, before they are the command's
+        ShortcutEditor::initOrderList(list, up, down, [this]() { return keys->text(); });
+        connect(keys, &QLineEdit::textChanged, this, [this]() {
+            if (strokes() == MaxStrokes)
+                editor->apply();
+            refresh();
+        });
+        connect(ShortcutManager::instance(), &ShortcutManager::priorityChanged,
+                this, &OmniShortcutPanel::refresh);
+        connect(editor, &ShortcutEditor::done, this, &OmniShortcutPanel::refresh);
+        connect(keys, &OmniShortcutKeys::left, this, [this]() { editor->apply(); });
+        connect(keys, &OmniShortcutKeys::escaped, this, [this]() { keys->setText(editor->keys()); });
+        connect(keys, &OmniShortcutKeys::entered, this, [this]() {
+            editor->apply();
+            Q_EMIT finished();
+        });
+    }
+
+    void setCommand(const QByteArray &name)
+    {
+        // The list of who has the keys knows the commands with an action only
+        if (!actionsMade) {
+            actionsMade = true;
+            ShortcutEditor::makeActions(this);
+        }
+        clearCommand();
+        auto cmd = Application::Instance->commandManager().getCommandByName(name.constData());
+        if (!cmd)
+            return;
+        editor->setCommand(name);
+        keys->restart();
+        before = editor->keys();
+        const int size = style()->pixelMetric(QStyle::PM_SmallIconSize, nullptr, this);
+        const QIcon pixmap = cmd->getPixmap() ? BitmapFactory().iconFromTheme(cmd->getPixmap())
+                                              : QIcon();
+        icon->setPixmap(pixmap.pixmap(QSize(size, size), devicePixelRatioF()));
+        icon->setVisible(!pixmap.isNull());
+        title->setText(Action::commandMenuText(cmd));
+        title->setToolTip(Action::commandToolTip(cmd));
+        byDefault = QKeySequence(QString::fromUtf8(cmd->getAccel()))
+                        .toString(QKeySequence::NativeText);
+        greyQuietLines();
+        refresh();
+    }
+
+    void clearCommand()
+    {
+        editor->apply();  // the field is left
+        editor->setCommand(QByteArray());
+        list->clear();
+    }
+
+    void focusEditor() { keys->setFocus(); }
+
+    void greyQuietLines()
+    {
+        const QString sheet = quietSheet(title);
+        for (auto label : {now, hint}) {
+            if (label->styleSheet() != sheet)
+                label->setStyleSheet(sheet);
+        }
+    }
+
+Q_SIGNALS:
+    /// Done with, whether anything was set or not
+    void finished();
+    /// It shows more or less than before
+    void resized();
+
+protected:
+    // macOS has Tab pass over buttons, unless the user set it otherwise. Here
+    // it is the way to them, on every system.
+    bool focusNextPrevChild(bool next) override
+    {
+        // The keys are set first: that may be what enables the next stop
+        if (keys->hasFocus())
+            editor->apply();
+        const std::vector<QWidget*> stops {keys, reset, list, up, down};
+        const int count = static_cast<int>(stops.size());
+        int at = -1;
+        for (int i = 0; i < count; ++i) {
+            if (stops[i]->hasFocus())
+                at = i;
+        }
+        for (int i = at + (next ? 1 : -1); at >= 0 && i >= 0 && i < count; i += next ? 1 : -1) {
+            if (stops[i]->isEnabled() && stops[i]->isVisible()) {
+                stops[i]->setFocus(next ? Qt::TabFocusReason : Qt::BacktabFocusReason);
+                return true;
+            }
+        }
+        return QWidget::focusNextPrevChild(next);
+    }
+
+private:
+    template<class Layout>
+    QPushButton *button(const QString &text, const QString &name, Layout *layout)
+    {
+        auto b = new QPushButton(text, this);
+        b->setObjectName(name);
+        b->setAutoDefault(true);  // Return on it is a press, as in a dialog
+        layout->addWidget(b);
+        return b;
+    }
+
+    static constexpr int MaxStrokes = 4;
+    int strokes() const { return QKeySequence(keys->text()).count(); }
+
+    void refresh()
+    {
+        if (editor->commandName().isEmpty())
+            return;
+        auto said = [](const QString &text) { return text.isEmpty() ? tr("none") : text; };
+        // What it had before stays to be read: an edit here is not undone
+        now->setText(QKeySequence(editor->keys()) == QKeySequence(before)
+                ? tr("default: %1").arg(said(byDefault))
+                : tr("was %1    default: %2").arg(said(before), said(byDefault)));
+
+        ShortcutEditor::fillOrderList(list, keys->text());
+        bool other = false;
+        bool itself = false;
+        for (int i = 0; i < list->topLevelItemCount(); ++i) {
+            if (list->topLevelItem(i)->data(0, Qt::UserRole).toByteArray() != editor->commandName())
+                other = true;
+            else
+                itself = true;
+        }
+        const QString shown = QKeySequence(keys->text()).toString(QKeySequence::NativeText);
+        othersLabel->setText((itself ? tr("On %1, the first one runs:")
+                                     : tr("Also on %1, the first one runs:")).arg(shown));
+        others->setVisible(other);
+        // One alone, before the keys are this command's too, is in no order
+        up->setVisible(list->topLevelItemCount() > 1);
+        down->setVisible(list->topLevelItemCount() > 1);
+        // up to four rows, and no more room taken than there are
+        const int rows = std::clamp(list->topLevelItemCount(), 1, 4);
+        const int height = std::max(list->sizeHintForRow(0), fontMetrics().height());
+        list->setFixedHeight(rows * height + 2 * list->frameWidth() + 2);
+
+        if (!editor->isPending())
+            hint->setText(tr("Press the new keys, or Backspace for none."));
+        else if (keys->isNone())
+            hint->setText(tr("No shortcut: Enter or Tab sets that, Escape leaves it as it was."));
+        else
+            hint->setText(tr("%1, ... another key makes a sequence. Enter or Tab sets it, "
+                             "Escape leaves it as it was.").arg(shown));
+        Q_EMIT resized();
+    }
+
+    QLabel *icon = nullptr;
+    QLabel *title = nullptr;
+    QLabel *now = nullptr;
+    QLabel *hint = nullptr;
+    QLabel *othersLabel = nullptr;
+    QWidget *others = nullptr;
+    QTreeWidget *list = nullptr;
+    OmniShortcutKeys *keys = nullptr;
+    QPushButton *reset = nullptr;
+    QPushButton *up = nullptr;
+    QPushButton *down = nullptr;
+    ShortcutEditor *editor = nullptr;
+    QString before;     ///< the command's keys as the editor opened
+    QString byDefault;
+    bool actionsMade = false;
+};
+
 } // namespace Gui
 
 // ---------------------------------------------------------------------------
@@ -796,10 +1175,11 @@ private:
 OmniSearchEdit::OmniSearchEdit(QWidget *parent)
     : QLineEdit(parent)
 {
-    setPlaceholderText(tr("/name objects and properties, /cmd commands, /param parameters"));
+    setPlaceholderText(tr("/name objects and properties, /cmd commands, /param parameters, /key shortcuts"));
     setupChooser();
     setupCommands();
     setupParams();
+    setupKeys();
     setupMembers();
     setupErrors();
     connect(this, &QLineEdit::textEdited, this, &OmniSearchEdit::onTextEdited);
@@ -828,9 +1208,11 @@ void OmniSearchEdit::setupChooser()
     chooser->setCompletionMode(QCompleter::UnfilteredPopupCompletion);
     chooser->setCaseSensitivity(Qt::CaseInsensitive);
     // room for the modes and every recent item without scrolling
-    chooser->setMaxVisibleItems(4 + MaxRecentItems);
+    chooser->setMaxVisibleItems(5 + MaxRecentItems);
     makePopup(chooser);
     chooser->popup()->installEventFilter(this);
+    chooser->popup()->viewport()->setMouseTracking(true);
+    chooser->popup()->viewport()->installEventFilter(this);
     connect(chooser, qOverload<const QModelIndex&>(&QCompleter::activated),
             this, [this](const QModelIndex &index) {
                 const bool recent = index.data(ChooserRecentModeRole).isValid();
@@ -912,6 +1294,7 @@ void OmniSearchEdit::appendRecentRows()
                 const QString title = index.data(TitleRole).toString();
                 item = std::make_unique<QStandardItem>(title);
                 item->setData(title, TitleRole);
+                item->setData(name, CommandListModel::CommandNameRole);
                 item->setData(index.data(DescriptionRole), DescriptionRole);
                 item->setData(index.data(ShortcutRole), ShortcutRole);
                 item->setData(index.data(IsActiveRole), IsActiveRole);
@@ -986,6 +1369,7 @@ void OmniSearchEdit::fillChooser()
         {Mode::Object, "/", tr("Documents, objects, sub-objects and properties")},
         {Mode::Command, "/cmd", tr("Commands")},
         {Mode::Param, "/param", tr("Application parameters")},
+        {Mode::Key, "/key", tr("Commands by their shortcut")},
         {Mode::Error, "/error", tr("Objects in error")},
     };
     for (const auto &row : rows) {
@@ -1045,6 +1429,7 @@ void OmniSearchEdit::setupCommands()
     cmdCompleter->setCompletionMode(QCompleter::UnfilteredPopupCompletion);
     makePopup(cmdCompleter);
     cmdCompleter->popup()->installEventFilter(this);
+    cmdCompleter->popup()->viewport()->setMouseTracking(true);
     cmdCompleter->popup()->viewport()->installEventFilter(this);
     connect(cmdCompleter, qOverload<const QModelIndex&>(&QCompleter::activated),
             this, [this](const QModelIndex &index) {
@@ -1075,6 +1460,58 @@ void OmniSearchEdit::setupParams()
 // The members of a document ("#.") or of one of its views ("#.View1."):
 // the expression completer's model has no row for either, so their tails
 // are completed from OmniSearch::documentMembers() instead.
+namespace {
+
+/** The commands that have a shortcut, found by it and by nothing else: as it
+ * is written on this system and by the plain names of the keys, "ctrl+n".
+ * "V, F" is one shortcut of two keys, so its space parts no words.
+ */
+class ShortcutFilterModel : public KeywordFilterModel
+{
+public:
+    using KeywordFilterModel::KeywordFilterModel;
+
+    static QString joined(QString text)
+    {
+        static const QRegularExpression comma(QStringLiteral("\\s*,\\s*"));
+        return text.replace(comma, QStringLiteral(","));
+    }
+
+protected:
+    bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override
+    {
+        const QModelIndex index = sourceModel()->index(sourceRow, 0, sourceParent);
+        const QKeySequence keys(index.data(ShortcutRole).toString());
+        if (keys.isEmpty())
+            return false;
+        const QString text = joined(keys.toString(QKeySequence::NativeText)) + QLatin1Char(' ')
+            + joined(keys.toString(QKeySequence::PortableText));
+        return keywords().empty()
+            || ParamRegistry::matchKeywords(text.toUtf8().constData(), keywords());
+    }
+};
+
+} // namespace
+
+void OmniSearchEdit::setupKeys()
+{
+    keyFilter = new ShortcutFilterModel(this);
+    keyFilter->setSourceModel(cmdModel);
+    keyCompleter = new QCompleter(keyFilter, this);
+    keyCompleter->setWidget(this);
+    keyCompleter->setCompletionMode(QCompleter::UnfilteredPopupCompletion);
+    makePopup(keyCompleter);
+    keyCompleter->popup()->installEventFilter(this);
+    keyCompleter->popup()->viewport()->setMouseTracking(true);
+    keyCompleter->popup()->viewport()->installEventFilter(this);
+    connect(keyCompleter, qOverload<const QModelIndex&>(&QCompleter::activated),
+            this, [this](const QModelIndex &index) {
+                justActivated = true;
+                if (index.data(IsActiveRole).toBool())
+                    Q_EMIT commandChosen(index.data(CommandListModel::CommandNameRole).toByteArray());
+            });
+}
+
 void OmniSearchEdit::setupMembers()
 {
     memberModel = new QStandardItemModel(this);
@@ -1346,6 +1783,8 @@ QCompleter *OmniSearchEdit::activeCompleter() const
         return cmdCompleter;
     case Mode::Param:
         return paramCompleter;
+    case Mode::Key:
+        return keyCompleter;
     case Mode::Error:
         return errorCompleter;
     }
@@ -1355,7 +1794,7 @@ QCompleter *OmniSearchEdit::activeCompleter() const
 bool OmniSearchEdit::popupVisible() const
 {
     for (auto c : {chooser, static_cast<QCompleter*>(objCompleter), cmdCompleter, paramCompleter,
-                   memberCompleter, errorCompleter}) {
+                   keyCompleter, memberCompleter, errorCompleter}) {
         if (c && c->popup()->isVisible())
             return true;
     }
@@ -1365,7 +1804,7 @@ bool OmniSearchEdit::popupVisible() const
 void OmniSearchEdit::hidePopups()
 {
     for (auto c : {chooser, static_cast<QCompleter*>(objCompleter), cmdCompleter, paramCompleter,
-                   memberCompleter, errorCompleter}) {
+                   keyCompleter, memberCompleter, errorCompleter}) {
         if (c)
             c->popup()->hide();
     }
@@ -1386,6 +1825,8 @@ int OmniSearchEdit::filteredRowCount() const
         return cmdFilter->rowCount();
     case Mode::Param:
         return paramFilter->rowCount();
+    case Mode::Key:
+        return keyFilter->rowCount();
     case Mode::Error:
         return errorFilter->rowCount();
     default:
@@ -1400,6 +1841,8 @@ QModelIndex OmniSearchEdit::filteredRow(int row) const
         return cmdFilter->index(row, 0);
     case Mode::Param:
         return paramFilter->index(row, 0);
+    case Mode::Key:
+        return keyFilter->index(row, 0);
     case Mode::Error:
         return errorFilter->index(row, 0);
     default:
@@ -1471,6 +1914,14 @@ void OmniSearchEdit::onTextEdited(const QString &text)
             showListPopup(paramCompleter, popupRect());
         else
             paramCompleter->popup()->hide();
+        break;
+    case Mode::Key:
+        cmdModel->update();
+        keyFilter->setKeywords(ShortcutFilterModel::joined(input.query));
+        if (keyFilter->rowCount())
+            showListPopup(keyCompleter, popupRect());
+        else
+            keyCompleter->popup()->hide();
         break;
     case Mode::Error:
         // Made on entering the mode and once per showing of the box, not
@@ -1695,6 +2146,7 @@ bool OmniSearchEdit::chooseCurrentRow()
         }
         break;
     case Mode::Command:
+    case Mode::Key:
         if (index.data(IsActiveRole).toBool())
             Q_EMIT commandChosen(index.data(CommandListModel::CommandNameRole).toByteArray());
         break;
@@ -1709,11 +2161,76 @@ bool OmniSearchEdit::chooseCurrentRow()
     return true;
 }
 
+/* The pointer on the shortcut of a command's row, in any list of commands:
+ * shown as a link under it, and a click there -- pressed and let go -- asks
+ * for the editor. The row is not picked by that, so it is there on a greyed
+ * one too.
+ */
+bool OmniSearchEdit::shortcutEvent(QAbstractItemView *popup, QEvent *event)
+{
+    auto delegate = static_cast<OmniItemDelegate*>(popup->itemDelegate());
+    auto point = [&](const QModelIndex &row, const QPoint *pos) {
+        // the row first: it is offered a shortcut for being pointed at
+        const OmniItemDelegate::Pointer was = delegate->pointer;
+        delegate->pointer.row = row;
+        delegate->pointer.onShortcut =
+            pos && row.isValid() && delegate->shortcutRect(popup, row).contains(*pos);
+        if (was.row != delegate->pointer.row || was.onShortcut != delegate->pointer.onShortcut) {
+            if (delegate->pointer.onShortcut)
+                popup->viewport()->setCursor(Qt::PointingHandCursor);
+            else
+                popup->viewport()->unsetCursor();
+            popup->viewport()->update();
+        }
+    };
+    switch (event->type()) {
+    case QEvent::Leave:
+    case QEvent::Hide:
+        point({}, nullptr);
+        shortcutPressed = false;
+        return false;
+    case QEvent::MouseMove:
+    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonRelease: {
+        auto me = static_cast<QMouseEvent*>(event);
+        const QPoint pos = me->pos();
+        const QModelIndex row = popup->indexAt(pos);
+        const bool offered = delegate->pointer.row == row
+            || popup->selectionModel()->isSelected(row);
+        point(row, &pos);
+        if (event->type() == QEvent::MouseMove || me->button() != Qt::LeftButton)
+            return shortcutPressed;
+        if (event->type() == QEvent::MouseButtonPress) {
+            // A finger comes down on a row that offered nothing yet: that is
+            // a tap on the row
+            shortcutPressed = delegate->pointer.onShortcut
+                && (offered || !row.data(ShortcutRole).toString().isEmpty());
+            return shortcutPressed;
+        }
+        if (!shortcutPressed)
+            return false;
+        shortcutPressed = false;
+        if (delegate->pointer.onShortcut)
+            Q_EMIT shortcutClicked(OmniItemDelegate::command(row));
+        return true;
+    }
+    case QEvent::ToolTip:
+        if (!delegate->pointer.onShortcut)
+            return false;
+        QToolTip::showText(static_cast<QHelpEvent*>(event)->globalPos(),
+                           tr("Click to change the shortcut"), popup->viewport(),
+                           delegate->shortcutRect(popup, delegate->pointer.row));
+        return true;
+    default:
+        return false;
+    }
+}
+
 bool OmniSearchEdit::expandGroupAt(const QModelIndex &index)
 {
     if (!index.isValid() || !index.data(IsGroupRole).toBool())
         return false;
-    auto popup = cmdCompleter->popup();
+    auto popup = activeCompleter()->popup();
     QRect r = popup->visualRect(index);
     QRect global(popup->viewport()->mapToGlobal(r.topLeft()), r.size());
     Q_EMIT groupExpandRequested(index.data(CommandListModel::CommandNameRole).toByteArray(), global);
@@ -1739,24 +2256,33 @@ bool OmniSearchEdit::eventFilter(QObject *obj, QEvent *event)
             return true;
         }
     }
-    // The command popup: the arrow of a group row expands it
-    if (cmdCompleter && obj == cmdCompleter->popup()->viewport()
-            && event->type() == QEvent::MouseButtonPress) {
-        auto me = static_cast<QMouseEvent*>(event);
-        auto popup = cmdCompleter->popup();
-        QModelIndex index = popup->indexAt(me->pos());
-        if (index.isValid() && OmniItemDelegate::isGroup(index)
-                && OmniItemDelegate::arrowRect(popup->visualRect(index)).contains(me->pos())) {
-            expandGroupAt(index);
-            return true;
-        }
-    }
-    if (cmdCompleter && obj == cmdCompleter->popup() && event->type() == QEvent::KeyPress) {
-        auto ke = static_cast<QKeyEvent*>(event);
-        if (ke->key() == Qt::Key_Right && ke->modifiers() == Qt::NoModifier) {
-            if (expandGroupAt(cmdCompleter->popup()->currentIndex()))
+    // The lists of commands: the shortcut on a row is one to click, the arrow
+    // of a group row expands it
+    for (auto c : {cmdCompleter, keyCompleter, chooser}) {
+        if (!c || (obj != c->popup()->viewport() && obj != c->popup()))
+            continue;
+        auto popup = c->popup();
+        if (obj == popup->viewport()) {
+            if (shortcutEvent(popup, event))
                 return true;
+            if (c != chooser && event->type() == QEvent::MouseButtonPress) {
+                auto me = static_cast<QMouseEvent*>(event);
+                QModelIndex index = popup->indexAt(me->pos());
+                if (index.isValid() && OmniItemDelegate::isGroup(index)
+                        && OmniItemDelegate::arrowHitRect(popup->visualRect(index)).contains(me->pos())) {
+                    expandGroupAt(index);
+                    return true;
+                }
+            }
         }
+        else if (c != chooser && event->type() == QEvent::KeyPress) {
+            auto ke = static_cast<QKeyEvent*>(event);
+            if (ke->key() == Qt::Key_Right && ke->modifiers() == Qt::NoModifier) {
+                if (expandGroupAt(popup->currentIndex()))
+                    return true;
+            }
+        }
+        break;
     }
     // The object popup: ExpressionCompleter swallows Return into the list
     // view, so the box never hears it; take it here.
@@ -1836,10 +2362,14 @@ OmniSearchBox::OmniSearchBox(QWidget *parent)
     propertyPanel->setObjectName(QStringLiteral("OmniPropertyPanel"));
     paramPanel = new OmniParamPanel(panelHost);
     paramPanel->setObjectName(QStringLiteral("OmniParamPanel"));
+    shortcutPanel = new OmniShortcutPanel(panelHost);
+    shortcutPanel->setObjectName(QStringLiteral("OmniShortcutPanel"));
     panelLayout->addWidget(propertyPanel);
     panelLayout->addWidget(paramPanel);
+    panelLayout->addWidget(shortcutPanel);
     propertyPanel->hide();
     paramPanel->hide();
+    shortcutPanel->hide();
     panelHost->hide();
     layout->addWidget(panelHost);
 
@@ -1853,6 +2383,12 @@ OmniSearchBox::OmniSearchBox(QWidget *parent)
     connect(lineEdit, &OmniSearchEdit::enterPressed, this, &OmniSearchBox::onEnterPressed);
     connect(propertyPanel, &OmniPropertyPanel::finished, this, &OmniSearchBox::dismiss);
     connect(paramPanel, &OmniParamPanel::finished, this, &OmniSearchBox::dismiss);
+    connect(lineEdit, &OmniSearchEdit::shortcutClicked, this, &OmniSearchBox::onShortcutClicked);
+    connect(shortcutPanel, &OmniShortcutPanel::finished, this, &OmniSearchBox::dismiss);
+    connect(shortcutPanel, &OmniShortcutPanel::resized, this, [this]() {
+        if (shortcutPanel->isVisible())
+            adjustSize();
+    });
 }
 
 OmniSearchBox::~OmniSearchBox()
@@ -1963,6 +2499,7 @@ void OmniSearchBox::followTheme()
         setPalette(pal);  // a PaletteChange: queued above, and then equal
     }
     paramPanel->greyDefaultLine();
+    shortcutPanel->greyQuietLines();
 }
 
 void OmniSearchBox::hideEvent(QHideEvent *event)
@@ -1992,7 +2529,8 @@ void OmniSearchBox::place()
 
 void OmniSearchBox::showPanel(QWidget *panel)
 {
-    for (auto p : {static_cast<QWidget*>(propertyPanel), static_cast<QWidget*>(paramPanel)})
+    for (auto p : {static_cast<QWidget*>(propertyPanel), static_cast<QWidget*>(paramPanel),
+                   static_cast<QWidget*>(shortcutPanel)})
         p->setVisible(p == panel);
     panelHost->show();
     adjustSize();
@@ -2002,8 +2540,10 @@ void OmniSearchBox::hidePanels()
 {
     propertyPanel->clear();
     paramPanel->clear();
+    shortcutPanel->clearCommand();
     propertyPanel->hide();
     paramPanel->hide();
+    shortcutPanel->hide();
     panelHost->hide();
     if (isVisible())
         adjustSize();
@@ -2197,6 +2737,14 @@ void OmniSearchBox::onParamChosen(const ParamInfo *info)
     paramPanel->focusEditor();
 }
 
+void OmniSearchBox::onShortcutClicked(const QByteArray &name)
+{
+    lineEdit->hidePopups();
+    shortcutPanel->setCommand(name);
+    showPanel(shortcutPanel);
+    shortcutPanel->focusEditor();
+}
+
 void OmniSearchBox::onEnterPressed()
 {
     switch (lineEdit->mode()) {
@@ -2215,6 +2763,7 @@ void OmniSearchBox::onEnterPressed()
         break;
     }
     case Mode::Command:
+    case Mode::Key:
         if (lineEdit->filteredRowCount() == 1) {
             auto index = lineEdit->filteredRow(0);
             if (index.data(IsActiveRole).toBool())

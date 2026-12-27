@@ -69,6 +69,8 @@ const char *OmniSearch::modePrefix(Mode mode)
         return "/cmd ";
     case Mode::Param:
         return "/param ";
+    case Mode::Key:
+        return "/key ";
     case Mode::Error:
         return "/error ";
     case Mode::Chooser:
@@ -79,7 +81,7 @@ const char *OmniSearch::modePrefix(Mode mode)
 
 const std::vector<const char*> &OmniSearch::modeKeywords()
 {
-    static const std::vector<const char*> keywords{"cmd", "param", "error"};
+    static const std::vector<const char*> keywords{"cmd", "param", "key", "error"};
     return keywords;
 }
 
@@ -104,6 +106,8 @@ const char *recentWord(OmniSearch::Mode mode)
     // An error row is confirmed as the object it names, a Mode::Object
     // item; nothing is stored under the error mode itself
     case OmniSearch::Mode::Error:
+    // Nor under "/key": what is run from there is a command, as from "/cmd"
+    case OmniSearch::Mode::Key:
     case OmniSearch::Mode::Chooser:
         break;
     }
@@ -174,7 +178,7 @@ OmniSearch::Input OmniSearch::parseInput(const QString &text)
         res.offset = 0;
         return res;
     }
-    for (Mode mode : {Mode::Command, Mode::Param, Mode::Error, Mode::Object}) {
+    for (Mode mode : {Mode::Command, Mode::Param, Mode::Key, Mode::Error, Mode::Object}) {
         QString prefix = QString::fromLatin1(modePrefix(mode));
         if (text.startsWith(prefix)) {
             res.mode = mode;

@@ -34,6 +34,7 @@
 
 #include "OmniSearch.h"
 
+class QAbstractItemView;
 class QCompleter;
 class QStandardItemModel;
 class QVBoxLayout;
@@ -49,6 +50,7 @@ class ExpressionCompleter;
 class KeywordFilterModel;
 class OmniParamPanel;
 class OmniPropertyPanel;
+class OmniShortcutPanel;
 class ParamListModel;
 class TreeWidget;
 
@@ -123,6 +125,8 @@ Q_SIGNALS:
     void groupExpandRequested(const QByteArray &name, const QRect &rect);
     /// A parameter row was chosen
     void paramChosen(const App::ParamInfo *info);
+    /// The shortcut on a command's row was clicked, to be changed
+    void shortcutClicked(const QByteArray &name);
     /// Return pressed with no popup row to take it
     void enterPressed();
 
@@ -142,6 +146,7 @@ private:
     void activateChooserRow(const QModelIndex &index);
     void setupCommands();
     void setupParams();
+    void setupKeys();
     void setupMembers();
     void setupErrors();
     void fillErrors();
@@ -156,6 +161,7 @@ private:
     QRect popupRect() const;
     QCompleter *activeCompleter() const;
     bool expandGroupAt(const QModelIndex &index);
+    bool shortcutEvent(QAbstractItemView *popup, QEvent *event);
 
     OmniSearch::Input input;
     App::DocumentObjectT ownerObj;
@@ -174,6 +180,9 @@ private:
     QCompleter *paramCompleter = nullptr;
     ParamListModel *paramModel = nullptr;
     KeywordFilterModel *paramFilter = nullptr;
+    // "/key": the commands again, found by their shortcut alone
+    QCompleter *keyCompleter = nullptr;
+    KeywordFilterModel *keyFilter = nullptr;
     // The "#." tails: a document's or its view's members
     QCompleter *memberCompleter = nullptr;
     QStandardItemModel *memberModel = nullptr;
@@ -188,6 +197,8 @@ private:
     bool completing = false;
     bool justActivated = false;
     bool byTab = false;
+    /// The button went down on a row's shortcut and is not up yet
+    bool shortcutPressed = false;
     /// What requestInput() was asked to type and the focus has not come for
     QString pendingInput;
     App::Property *resolvedProp = nullptr;
@@ -241,6 +252,7 @@ private Q_SLOTS:
     void onCommandChosen(const QByteArray &name);
     void onGroupExpandRequested(const QByteArray &name, const QRect &rect);
     void onParamChosen(const App::ParamInfo *info);
+    void onShortcutClicked(const QByteArray &name);
     void onEnterPressed();
 
 private:
@@ -264,6 +276,7 @@ private:
     QVBoxLayout *panelLayout = nullptr;
     OmniPropertyPanel *propertyPanel = nullptr;
     OmniParamPanel *paramPanel = nullptr;
+    OmniShortcutPanel *shortcutPanel = nullptr;
     /// The tree view the box was opened from, while it is open
     QPointer<TreeWidget> launchTree;
     bool menuRunning = false;

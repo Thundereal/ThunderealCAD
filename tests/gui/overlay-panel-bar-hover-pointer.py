@@ -23,6 +23,7 @@ Claims, each bar faded first:
     panel in it, the bar is clear of that too.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -98,27 +99,27 @@ def overlay_of(w):
 
 def screen_shot(area, bar):
     r = bar.geometry()
-    g = area.mapToGlobal(r.topLeft())
-    screen = QtGui.QGuiApplication.screenAt(g) or QtGui.QGuiApplication.primaryScreen()
-    sg = screen.geometry()
-    return screen.grabWindow(0, g.x() - sg.x(), g.y() - sg.y(), r.width(), r.height()).toImage()
+    top = area.window()
+    at = area.mapTo(top, r.topLeft())
+    return top.screen().grabWindow(int(top.winId()), at.x(), at.y(), r.width(),
+                                   r.height()).toImage()
 
 
 def screen_shows_window():
     """Whether the screen shows this window: its menu bar there as the window
     draws it. A window of another program can be in front -- which widgetAt()
     does not know, it asks Qt's windows only -- and on a desktop not on
-    display (gui-test.cmd's hidden one, its default) a screen read hands out
-    the pixels of the desktop that is, the user's, and the system pointer is
-    not there to move."""
+    display (gui-test.cmd's hidden one, its default) the system pointer is not
+    there to move: told by where the run was put, nothing is read for it."""
+    if sys.platform == "win32" and os.environ.get("GT_DESKTOP", "").lower() != "screen":
+        return False
     bar = mw().menuBar()
     if bar is None or not bar.isVisible() or bar.width() < 40:
         return True
     own = bar.grab().toImage()
-    g = bar.mapToGlobal(QtCore.QPoint(0, 0))
-    screen = QtGui.QGuiApplication.screenAt(g) or QtGui.QGuiApplication.primaryScreen()
-    sg = screen.geometry()
-    shot = screen.grabWindow(0, g.x() - sg.x(), g.y() - sg.y(), bar.width(), bar.height()).toImage()
+    at = bar.mapTo(mw(), QtCore.QPoint(0, 0))
+    shot = mw().screen().grabWindow(int(mw().winId()), at.x(), at.y(), bar.width(),
+                                    bar.height()).toImage()
     if shot.size() != own.size():
         shot = shot.scaled(own.size())
     y = bar.height() // 2

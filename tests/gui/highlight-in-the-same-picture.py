@@ -12,6 +12,9 @@ and without:
     of what the pointer is over, and it moves;
   - the button up and the pointer gone, no picture has that colour, all the selection's;
   - a box whose length a script sets, the pointer resting on its top: no picture without it.
+Accepted, and not claimed against: the box NOT selected, its first picture after the change
+may have the new light over the old shape, the shape's own drawing coming a picture later
+(register 1255).
 Said beside them: the time a move takes.
 
   scripts/gui-test.sh tests/gui/highlight-in-the-same-picture.py /tmp/highlight-same-picture

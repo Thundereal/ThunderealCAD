@@ -5143,6 +5143,11 @@ fc_add_gui_test(GuiPMIViewsTree_tests_run pmi-views-tree.py --timeout 400)
 # The PMI tools while an annotation is in edit, and a new one open in edit (1254)
 fc_add_gui_test(GuiPMIToolsWhileInEdit_tests_run pmi-tools-while-in-edit.py --timeout 300)
 
+# An annotation made while an assembly is in edit gives that its edit back (1254)
+fc_add_gui_test(GuiPMIToolsBesideAssembly_tests_run
+                pmi-tools-beside-assembly.py
+                --timeout 180)
+
 # "Toggle selecting group" in the tree's menus says what it does, and does so (1257)
 fc_add_gui_test(GuiSelectingGroupSays_tests_run selecting-group-says.py --timeout 120)
 

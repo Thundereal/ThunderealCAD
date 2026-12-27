@@ -280,6 +280,13 @@ def run():
         check("on one hole there is no list, and the kinds a hole has",
               panel() is not None and lines() is None and kinds() == ["Diameter", "Radius"],
               (lines(), kinds()))
+        # The user: "what's the difference between this and the + button beside" (1258)
+        tip = " ".join(pick_button().toolTip().split())
+        check("Pick's tooltip has its name and says that it replaces",
+              tip.startswith("Pick Put it on") and "takes the place" in tip, tip)
+        tip = " ".join(field(QtWidgets.QToolButton, "addElement").toolTip().split())
+        check("the plus's says that it adds, and names Pick for the other",
+              "is added" in tip and "use Pick" in tip, tip)
         pick_button().click()
         pump(10)
         click_face(*walls[1], modifier=Qt.ControlModifier)

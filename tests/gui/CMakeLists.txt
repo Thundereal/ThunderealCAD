@@ -5103,6 +5103,9 @@ fc_add_gui_test(GuiPMIViewsFilled_tests_run pmi-views-filled.py --timeout 300)
 # alone; its two camera entries; what a deletion leaves (1127)
 fc_add_gui_test(GuiPMIViewsTree_tests_run pmi-views-tree.py --timeout 400)
 
+# "Toggle selecting group" in the tree's menus says what it does, and does so (1257)
+fc_add_gui_test(GuiSelectingGroupSays_tests_run selecting-group-says.py --timeout 120)
+
 # A PMI view made active in a browser's own view, from a callout's menu: its
 # hides in that client's visibility, the client asked to take its camera and
 # to restore it, on a view-only connection, no 3D view opened on the host.

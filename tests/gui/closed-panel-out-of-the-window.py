@@ -264,9 +264,11 @@ def steps():
     kept[0].show()
     yield 300
     check("and can be shown again", kept[0].isVisible())
-    kept[0].close()
+    # It is this script's to delete, or the watchers' claims would find it
+    kept.pop().deleteLater()
     App.closeDocument("Panels")
     yield 300
+    check("and is gone, deleted by who took it", not anywhere(), len(anywhere()))
     yield from watcher_boxes()
     yield from solver_messages()
 

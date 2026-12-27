@@ -2573,14 +2573,17 @@ class TestWorkerRecompute(unittest.TestCase):
         measures is the split, not a worker's start (docs/WorkerProcess.md
         sec 83). Jobs long enough that each new worker is up in time to
         take one. The pool grows by one at a time, once each worker has
-        made a job, so it goes round until n have"""
-        for _ in range(n + 1):
+        made a job, so it goes round until n have. It starts none while the
+        machine's free memory is under its reserve either, which passes on
+        one with other work: a minute for it"""
+        deadline = time.time() + 60
+        while True:
             jobs = [self.pool.submit("test.sleep", {"Seconds": 1.5}, module=MODULE)
                     for _ in range(n)]
             self.assertTrue(all(j > 0 for j in jobs), self.pool.info()["Reason"])
             self.assertTrue(self.pool.wait(120), self.pool.info())
             pids = {self.pool.result(j)["Output"]["Pid"] for j in jobs}
-            if len(pids) == n:
+            if len(pids) == n or time.time() > deadline:
                 break
         self.assertEqual(len(pids), n, self.pool.info())
         self.assertGreaterEqual(self.pool.info()["Workers"], n, self.pool.info())

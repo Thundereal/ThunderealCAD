@@ -585,6 +585,13 @@ public:
      * here.
      */
     void keepEditStepsApart(const ViewProvider *vp);
+    /** \a steps are \a vp's edit's as well: undo and redo in its view, which
+     * offer nothing but the edit's own, offer them. For a panel that knows of
+     * steps no change of the object in edit tells: of another object it went
+     * on to, or of the edit before, where that one's object is gone. Nothing
+     * when \a vp is not in edit here (register 1241).
+     */
+    void addEditSteps(const ViewProvider *vp, const std::vector<int> &steps);
     /// The view \a vp is in edit in, null for none
     ViewerContext *editingViewerOf(const ViewProvider *vp) const;
     /** The window \a vp is in edit in: its 3D view's, or the view of its

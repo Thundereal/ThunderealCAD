@@ -2024,6 +2024,18 @@ void Document::keepEditStepsApart(const ViewProvider *vp)
     }
 }
 
+void Document::addEditSteps(const ViewProvider *vp, const std::vector<int> &steps)
+{
+    for (auto &s : d->_editSessions) {
+        if (s->viewProvider != vp)
+            continue;
+        for (int step : steps) {
+            if (step && std::find(s->steps.begin(), s->steps.end(), step) == s->steps.end())
+                s->steps.push_back(step);
+        }
+    }
+}
+
 namespace {
 const ViewProvider *editStepOwner = nullptr;
 bool editStepSet = false;

@@ -38,16 +38,19 @@
 #include <QListWidget>
 #include <QMouseEvent>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTimer>
 #include <QToolButton>
 
+#include <App/AutoTransaction.h>
 #include <App/Document.h>
 #include <App/ElementNamingUtils.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
+#include <Gui/Control.h>
 #include <Gui/Document.h>
 #include <Gui/ElideLabel.h>
 #include <Gui/TaskView/TaskView.h>
@@ -63,6 +66,7 @@
 #include <Mod/PMI/App/Dimension.h>
 #include <Mod/PMI/App/GeometricTolerance.h>
 #include <Mod/PMI/App/Note.h>
+#include <Mod/PMI/App/View.h>
 
 #include <Mod/PMI/Gui/PMIGuiParams.h>
 
@@ -71,6 +75,7 @@
 #include "TaskCallout.h"
 #include "TaskGeometricTolerance.h"
 #include "ViewProviderCallout.h"
+#include "ViewProviderView.h"
 
 using namespace PMIGui;
 
@@ -1443,11 +1448,19 @@ TaskDlgCallout::TaskDlgCallout(PMI::Callout* obj, bool made)
     if (made) {
         // The step of the command that made it is still open: the panel
         // goes on in it
+        App::GetApplication().getActiveTransaction(&_step, obj->getDocument());
         _widget->typeText();
     }
     else {
         openStep();
     }
+    // An undo or a redo closes the open step: what is changed after it is
+    // Cancel's too
+    auto stepClosed = [this](const App::Document&) {
+        goOnLater();
+    };
+    _undone = obj->getDocument()->signalUndo.connect(stepClosed);
+    _redone = obj->getDocument()->signalRedo.connect(stepClosed);
     // The edited one deleted, the document ends its edit; another shown is
     // the panel's own to look after
     _deleted = obj->getDocument()->signalDeletedObject.connect(
@@ -1504,6 +1517,181 @@ void TaskDlgCallout::openStep()
     Gui::Command::openCommand(object() && object()->isDerivedFrom<PMI::GeometricTolerance>()
                                   ? QT_TRANSLATE_NOOP("Command", "Edit geometric tolerance")
                                   : QT_TRANSLATE_NOOP("Command", "Edit annotation"));
+    _step = 0;
+    if (auto host = this->host()) {
+        App::GetApplication().getActiveTransaction(&_step, host->getDocument());
+    }
+}
+
+void TaskDlgCallout::addStep(int step)
+{
+    if (step && std::find(_steps.begin(), _steps.end(), step) == _steps.end()) {
+        _steps.push_back(step);
+    }
+}
+
+void TaskDlgCallout::holdStep()
+{
+    auto host = this->host();
+    if (_ended || !host) {
+        return;
+    }
+    int now = 0;
+    App::GetApplication().getActiveTransaction(&now, host->getDocument());
+    if (now && now == _step && std::find(_steps.begin(), _steps.end(), now) == _steps.end()) {
+        return;
+    }
+    addStep(_step);
+    openStep();
+}
+
+void TaskDlgCallout::takeStep()
+{
+    auto host = this->host();
+    if (_ended || !host) {
+        return;
+    }
+    int now = 0;
+    App::GetApplication().getActiveTransaction(&now, host->getDocument());
+    addStep(_step);
+    addStep(now);
+    // A step of its own, also once the edit is over
+    if (auto gdoc = Gui::Application::Instance->getDocument(host->getDocument())) {
+        gdoc->keepEditStepsApart(Gui::Application::Instance->getViewProvider(host));
+    }
+    goOnLater();
+}
+
+void TaskDlgCallout::goOnLater()
+{
+    if (_goingOn || _ended) {
+        return;
+    }
+    _goingOn = true;
+    QTimer::singleShot(0, this, [this]() {
+        _goingOn = false;
+        auto host = this->host();
+        if (_ended || !host) {
+            return;
+        }
+        if (App::TransactionLocker::isLocked()
+            || host->getDocument()->testStatus(App::Document::Recomputing)) {
+            // In the middle of it still: a question asked, a recompute
+            QTimer::singleShot(20, this, [this]() { goOnLater(); });
+            return;
+        }
+        holdStep();
+    });
+}
+
+PMI::Callout* TaskDlgCallout::nextOf(PMI::Callout* from, const Gui::ViewerContext* viewer,
+                                     const std::vector<App::DocumentObject*>& going)
+{
+    auto set = from->getSet();
+    if (!set) {
+        return nullptr;
+    }
+    const std::vector<App::DocumentObject*> group = set->Group.getValues();
+    // In the group's order, which the tree has under a view too
+    auto next = [&](const PMI::View* view) -> PMI::Callout* {
+        auto takes = [&](App::DocumentObject* obj) -> PMI::Callout* {
+            auto callout = freecad_cast<PMI::Callout*>(obj);
+            return callout && callout != from && !callout->isFreezed()
+                    && (!view || callout->inView(view))
+                    && std::find(going.begin(), going.end(), obj) == going.end()
+                ? callout
+                : nullptr;
+        };
+        const auto at = std::find(group.begin(), group.end(), from);
+        for (auto it = at; it != group.end(); ++it) {
+            if (auto callout = takes(*it)) {
+                return callout;
+            }
+        }
+        for (auto it = std::make_reverse_iterator(at); it != group.rend(); ++it) {
+            if (auto callout = takes(*it)) {
+                return callout;
+            }
+        }
+        return nullptr;
+    };
+    // The view the 3D view shows, else the first it is in
+    const PMI::View* view = viewer ? ViewProviderView::activeIn(viewer) : nullptr;
+    if (!view || !from->inView(view)) {
+        view = nullptr;
+        for (auto obj : group) {
+            auto one = freecad_cast<PMI::View*>(obj);
+            if (one && from->inView(one)) {
+                view = one;
+                break;
+            }
+        }
+    }
+    auto found = view ? next(view) : nullptr;
+    return found ? found : next(nullptr);
+}
+
+void TaskDlgCallout::makeWay(const std::vector<App::DocumentObject*>& going)
+{
+    auto goes = [&](App::DocumentObject* obj) {
+        return std::find(going.begin(), going.end(), obj) != going.end();
+    };
+    auto host = freecad_cast<PMI::Callout*>(this->host());
+    auto now = freecad_cast<PMI::Callout*>(object());
+    auto gdoc = host ? Gui::Application::Instance->getDocument(host->getDocument()) : nullptr;
+    if (_ended || !gdoc || !now || (!goes(host) && !goes(now))) {
+        return;
+    }
+    _widget->endPick();
+    // What is typed and not confirmed is taken as the panel goes on
+    holdStep();
+    auto hostView = Gui::Application::Instance->getViewProvider(host);
+    auto next = goes(now) ? nextOf(now, hostView->getEditViewer(), going) : now;
+    if (next && !goes(host)) {
+        setObject(next);
+        ViewProviderCallout::select(next);
+        return;
+    }
+    gdoc->keepEditStepsApart(hostView);
+    if (!next) {
+        gdoc->resetEditOf(hostView);
+        return;
+    }
+    // The keyboard stays where it is, in the tree or the 3D view: Delete goes on
+    QPointer<QWidget> keys = QApplication::focusWidget();
+    if (keys && (_box->isAncestorOf(keys) || _frameBox->isAncestorOf(keys))) {
+        keys = nullptr;
+    }
+    takeHeight();
+    endStep();
+    _ended = true;
+    if (auto shown =
+            freecad_cast<ViewProviderCallout*>(Gui::Application::Instance->getViewProvider(now))) {
+        shown->letGo();
+    }
+    const std::vector<int> steps = _steps;
+    const double height = _height;
+    // This panel is gone before the next one opens, which would be refused
+    // beside it; deleted it is later
+    gdoc->resetEditOf(hostView);
+    if (Gui::Control().activeDialog() == this) {
+        Gui::Control().closeDialog();
+    }
+    ViewProviderCallout::select(next);
+    gdoc->setEdit(Gui::Application::Instance->getViewProvider(next));
+    auto dlg = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    if (dlg && dlg != this && dlg->host() == next) {
+        dlg->_steps = steps;
+        if (dlg->_height <= 0.0) {
+            dlg->_height = height;
+        }
+    }
+    else if (height > 0.0) {
+        PMIGuiParams::setTextHeight(height);
+    }
+    if (keys && keys->isVisible()) {
+        keys->setFocus();
+    }
 }
 
 void TaskDlgCallout::endStep()
@@ -1524,9 +1712,8 @@ void TaskDlgCallout::endStep()
         App::GetApplication().getActiveTransaction(&step, obj->getDocument());
     }
     Gui::Command::commitCommand();
-    if (step) {
-        _steps.push_back(step);
-    }
+    addStep(_step);
+    addStep(step);
 }
 
 void TaskDlgCallout::setObject(PMI::Callout* next)

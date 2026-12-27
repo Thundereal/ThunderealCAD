@@ -450,6 +450,7 @@ SET(Command_CPP_SRCS
     CommandPyImp.cpp
     ShortcutManager.cpp
     RenamedCommands.cpp
+    ShortcutEditor.cpp
     CommandCompleter.cpp
     OmniSearch.cpp
     OmniSearchBox.cpp
@@ -464,6 +465,7 @@ SET(Command_SRCS
     CommandT.h
     ShortcutManager.h
     RenamedCommands.h
+    ShortcutEditor.h
     CommandCompleter.h
     OmniSearch.h
     OmniSearchBox.h

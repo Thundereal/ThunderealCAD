@@ -42,6 +42,7 @@
 #include "Command.h"
 #include "Window.h"
 #include "PrefWidgets.h"
+#include "ShortcutEditor.h"
 #include "ShortcutManager.h"
 #include "CommandCompleter.h"
 
@@ -83,16 +84,9 @@ DlgCustomKeyboardImp::DlgCustomKeyboardImp( QWidget* parent  )
 
     widgetStates->addSplitter(ui->splitter);
 
-    // Force create actions for all commands with shortcut to register with ShortcutManager
-    for (auto cmd : Application::Instance->commandManager().getAllCommands()) {
-        if (cmd->getShortcut().size())
-            cmd->initAction();
-    }
-    QObject::connect(ShortcutManager::instance(), &ShortcutManager::shortcutChanged, this,
-        [](const char *cmdName) {
-            if (auto cmd = Application::Instance->commandManager().getCommandByName(cmdName))
-                cmd->initAction();
-        });
+    ShortcutEditor::makeActions(this);
+    editor = new ShortcutEditor({ui->accelLineEditShortcut, ui->editShortcut,
+                                 ui->buttonReset, ui->buttonAssign, ui->buttonClear}, this);
 
     conn = initCommandWidgets(ui->commandTreeWidget,
                               nullptr,
@@ -116,16 +110,8 @@ void DlgCustomKeyboardImp::setupConnections()
             this, &DlgCustomKeyboardImp::onCategoryBoxActivated);
     connect(ui->commandTreeWidget, &QTreeWidget::currentItemChanged,
             this, &DlgCustomKeyboardImp::onCommandTreeWidgetCurrentItemChanged);
-    connect(ui->buttonAssign, &QPushButton::clicked,
-            this, &DlgCustomKeyboardImp::onButtonAssignClicked);
-    connect(ui->buttonClear, &QPushButton::clicked,
-            this, &DlgCustomKeyboardImp::onButtonClearClicked);
-    connect(ui->buttonReset, &QPushButton::clicked,
-            this, &DlgCustomKeyboardImp::onButtonResetClicked);
     connect(ui->buttonResetAll, &QPushButton::clicked,
             this, &DlgCustomKeyboardImp::onButtonResetAllClicked);
-    connect(ui->editShortcut, &AccelLineEdit::textChanged,
-            this, &DlgCustomKeyboardImp::onEditShortcutTextChanged);
 }
 
 void DlgCustomKeyboardImp::initCommandCompleter(QLineEdit *edit,
@@ -243,51 +229,6 @@ DlgCustomKeyboardImp::initCommandList(QTreeWidget *commandTreeWidget,
     });
 }
 
-void DlgCustomKeyboardImp::initPriorityList(QTreeWidget *priorityList,
-                                            QAbstractButton *buttonUp,
-                                            QAbstractButton *buttonDown)
-{
-    QStringList labels;
-    labels << tr("Name") << tr("Title");
-    priorityList->setHeaderLabels(labels);
-    priorityList->header()->hide();
-    priorityList->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    priorityList->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-
-    auto updatePriorityList = [priorityList](bool up) {
-        auto item = priorityList->currentItem();
-        if (!item)
-            return;
-
-        int index = priorityList->indexOfTopLevelItem(item);
-        if (index < 0)
-            return;
-        if ((index == 0 && up)
-                || (index == priorityList->topLevelItemCount()-1 && !up))
-            return;
-
-        std::vector<QByteArray> actions;
-        for (int i=0; i<priorityList->topLevelItemCount(); ++i) {
-            auto item = priorityList->topLevelItem(i);
-            actions.push_back(item->data(0, Qt::UserRole).toByteArray());
-        }
-
-        auto it = actions.begin() + index;
-        auto itNext = up ? it - 1 : it + 1;
-        std::swap(*it, *itNext);
-        ShortcutManager::instance()->setPriorities(actions);
-    };
-
-    QObject::connect(buttonUp, &QAbstractButton::clicked, [=](){updatePriorityList(true);});
-    QObject::connect(buttonDown, &QAbstractButton::clicked, [=](){updatePriorityList(false);});
-    QObject::connect(priorityList, &QTreeWidget::currentItemChanged,
-        [=](QTreeWidgetItem *item){
-            buttonUp->setEnabled(item!=nullptr);
-            buttonDown->setEnabled(item!=nullptr);
-        }
-    );
-}
-
 fastsignals::connection
 DlgCustomKeyboardImp::initCommandWidgets(QTreeWidget *commandTreeWidget,
                                          QTreeWidgetItem *separatorItem,
@@ -303,62 +244,18 @@ DlgCustomKeyboardImp::initCommandWidgets(QTreeWidget *commandTreeWidget,
     auto conn = initCommandList(commandTreeWidget, separatorItem, comboGroups);
 
     if (priorityList && buttonUp && buttonDown) {
-        initPriorityList(priorityList, buttonUp, buttonDown);
-
-        auto timer = new QTimer(priorityList);
-        timer->setSingleShot(true);
-        if (currentShortcut) {
-            QObject::connect(currentShortcut, &QLineEdit::textChanged, timer, [timer]() {
-                timer->start(200);
+        auto fill = ShortcutEditor::initOrderList(priorityList, buttonUp, buttonDown,
+            [editShortcut, currentShortcut]() {
+                if (!editShortcut->isNone())
+                    return editShortcut->text();
+                return currentShortcut ? currentShortcut->text() : QString();
             });
-        }
-        QObject::connect(editShortcut, &QLineEdit::textChanged, timer, [timer]() {
-            timer->start(200);
-        });
-        QObject::connect(ShortcutManager::instance(), &ShortcutManager::priorityChanged, timer, [timer](){
-            timer->start(200);
-        });
-        QObject::connect(timer, &QTimer::timeout, [=]() {
-            populatePriorityList(priorityList, editShortcut, currentShortcut);
-        });
+        if (currentShortcut)
+            QObject::connect(currentShortcut, &QLineEdit::textChanged, priorityList, fill);
+        QObject::connect(editShortcut, &QLineEdit::textChanged, priorityList, fill);
     }
 
     return conn;
-}
-
-void DlgCustomKeyboardImp::populatePriorityList(QTreeWidget *priorityList,
-                                                Gui::AccelLineEdit *editor,
-                                                Gui::AccelLineEdit *curShortcut)
-{
-    QByteArray current;
-    if (auto currentItem = priorityList->currentItem())
-        current = currentItem->data(0, Qt::UserRole).toByteArray();
-
-    priorityList->clear();
-    QString sc;
-    if (!editor->isNone() && editor->text().size())
-        sc = editor->text();
-    else if (curShortcut && !curShortcut->isNone())
-        sc = curShortcut->text();
-
-    auto actionList = ShortcutManager::instance()->getActionsByShortcut(sc);
-    QTreeWidgetItem *currentItem = nullptr;
-    for (const auto &info : actionList) {
-        if (!info.second)
-            continue;
-        QTreeWidgetItem* item = new QTreeWidgetItem(priorityList);
-        item->setText(0, QString::fromUtf8(info.first));
-        item->setText(1, Action::cleanTitle(info.second->text()));
-        item->setToolTip(0, info.second->toolTip());
-        item->setIcon(0, info.second->icon());
-        item->setData(0, Qt::UserRole, info.first);
-        if (current == info.first)
-            currentItem = item;
-    }
-    priorityList->resizeColumnToContents(0);
-    priorityList->resizeColumnToContents(1);
-    if (currentItem)
-        priorityList->setCurrentItem(currentItem);
 }
 
 void DlgCustomKeyboardImp::populateCommandGroups(QComboBox *combo)
@@ -416,87 +313,13 @@ void DlgCustomKeyboardImp::onCommandTreeWidgetCurrentItemChanged(QTreeWidgetItem
     if (!item)
         return;
 
-    QVariant data = item->data(1, Qt::UserRole);
-    QByteArray name = data.toByteArray(); // command name
-
-    CommandManager & cCmdMgr = Application::Instance->commandManager();
-    Command* cmd = cCmdMgr.getCommandByName(name.constData());
-    if (cmd) {
-        QKeySequence ks = ShortcutManager::instance()->getShortcut(
-                cmd->getName(), cmd->getAccel());
-        QKeySequence ks2 = QString::fromUtf8(cmd->getAccel());
-        QKeySequence ks3 = ui->editShortcut->text();
-        if (ks.isEmpty())
-            ui->accelLineEditShortcut->clear();
-        else
-            ui->accelLineEditShortcut->setText(ks.toString(QKeySequence::NativeText));
-
-        ui->buttonAssign->setEnabled(!ui->editShortcut->text().isEmpty() && (ks != ks3));
-        ui->buttonReset->setEnabled((ks != ks2));
-    }
+    editor->setCommand(item->data(1, Qt::UserRole).toByteArray());
 }
 
 /** Shows all commands of this category */
 void DlgCustomKeyboardImp::onCategoryBoxActivated(int)
 {
-    ui->buttonAssign->setEnabled(false);
-    ui->buttonReset->setEnabled(false);
-    ui->accelLineEditShortcut->clear();
-    ui->editShortcut->clear();
-}
-
-void DlgCustomKeyboardImp::setShortcutOfCurrentAction(const QString& accelText)
-{
-    QTreeWidgetItem* item = ui->commandTreeWidget->currentItem();
-    if (!item)
-        return;
-
-    QVariant data = item->data(1, Qt::UserRole);
-    QByteArray name = data.toByteArray(); // command name
-
-    QString nativeText;
-    if (!accelText.isEmpty()) {
-        QKeySequence shortcut = accelText;
-        nativeText = shortcut.toString(QKeySequence::NativeText);
-        ui->accelLineEditShortcut->setText(accelText);
-        ui->editShortcut->clear();
-    }
-    else {
-        ui->accelLineEditShortcut->clear();
-        ui->editShortcut->clear();
-    }
-    ShortcutManager::instance()->setShortcut(name, nativeText.toUtf8());
-
-    ui->buttonAssign->setEnabled(false);
-    ui->buttonReset->setEnabled(true);
-}
-
-/** Assigns a new accelerator to the selected command. */
-void DlgCustomKeyboardImp::onButtonAssignClicked()
-{
-    setShortcutOfCurrentAction(ui->editShortcut->text());
-}
-
-/** Clears the accelerator of the selected command. */
-void DlgCustomKeyboardImp::onButtonClearClicked()
-{
-    setShortcutOfCurrentAction(QString());
-}
-
-/** Resets the accelerator of the selected command to the default. */
-void DlgCustomKeyboardImp::onButtonResetClicked()
-{
-    QTreeWidgetItem* item = ui->commandTreeWidget->currentItem();
-    if (!item)
-        return;
-
-    QVariant data = item->data(1, Qt::UserRole);
-    QByteArray name = data.toByteArray(); // command name
-    ShortcutManager::instance()->reset(name);
-
-    QString txt = ShortcutManager::instance()->getShortcut(name);
-    ui->accelLineEditShortcut->setText(txt);
-    ui->buttonReset->setEnabled( false );
+    editor->setCommand(QByteArray());
 }
 
 /** Resets the accelerator of all commands to the default. */
@@ -504,26 +327,6 @@ void DlgCustomKeyboardImp::onButtonResetAllClicked()
 {
     ShortcutManager::instance()->resetAll();
     ui->buttonReset->setEnabled(false);
-}
-
-/** Checks for an already occupied shortcut. */
-void DlgCustomKeyboardImp::onEditShortcutTextChanged(const QString& )
-{
-    QTreeWidgetItem* item = ui->commandTreeWidget->currentItem();
-    if (item) {
-        QVariant data = item->data(1, Qt::UserRole);
-        QByteArray name = data.toByteArray(); // command name
-
-        CommandManager & cCmdMgr = Application::Instance->commandManager();
-        Command* cmd = cCmdMgr.getCommandByName(name.constData());
-
-        if (!ui->editShortcut->isNone())
-            ui->buttonAssign->setEnabled(true);
-        else {
-            if (cmd && cmd->getAction() && cmd->getAction()->shortcut().isEmpty())
-                ui->buttonAssign->setEnabled(false); // both key sequences are empty
-        }
-    }
 }
 
 void DlgCustomKeyboardImp::onAddMacroAction(const QByteArray&)

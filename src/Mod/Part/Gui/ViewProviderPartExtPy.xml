@@ -37,9 +37,11 @@ sourceDoc: the document of the source object in case the shape comes from anothe
             <UserDocu>
 getDrawnColors() -> dict(kind: [(r, g, b, a), ...])
 
-The colours on the screen, by kind ('Edge', 'Vertex', and 'Face' for a
-sketch's faces, whose a is their transparency). They need not be what the
-colour properties say: a sketch under AutoColor is drawn in the theme's.
+The colours on the screen, by kind: 'Face', 'Edge' and 'Vertex'. One for
+all of a kind, or one each. A sketch has 'Face' only while it shows faces,
+and there a is their transparency. They need not be what the colour
+properties say: a sketch under AutoColor is drawn in the theme's, a face
+that a task panel tints in the panel's.
             </UserDocu>
         </Documentation>
     </Methode>

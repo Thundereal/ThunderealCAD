@@ -258,6 +258,29 @@ public:
         return best;
     }
 
+    /* `color` as it lands on `ground`, taken towards `ink` as far as it has to
+     * be to read there: 3 to 1. The palettes' dim colours are for a word in an
+     * empty field, black at a quarter in Classic, 1.8 on white; the rows have
+     * their descriptions in it, and shortcuts to be clicked.
+     */
+    static QColor readableOn(const QColor &color, const QColor &ground, const QColor &ink)
+    {
+        auto over = [](const QColor &c, const QColor &below, double a) {
+            return QColor::fromRgbF(c.redF() * a + below.redF() * (1 - a),
+                                    c.greenF() * a + below.greenF() * (1 - a),
+                                    c.blueF() * a + below.blueF() * (1 - a));
+        };
+        const QColor landed = over(color, ground, color.alphaF());
+        const QColor full = over(ink, ground, ink.alphaF());
+        constexpr int Steps = 20;
+        for (int i = 0; i < Steps; ++i) {
+            const QColor taken = over(full, landed, double(i) / Steps);
+            if (contrast(taken, ground) >= 3.0)
+                return taken;
+        }
+        return full;
+    }
+
     // A row without a description is one line high. The object completer's
     // rows have one since docs/HandsOnQueue.md entry 165 (the <<label>> and
     // the old tooltip); its properties and the rest have none.
@@ -320,6 +343,14 @@ public:
         QColor dimColor = selected ? textColor : opt.palette.color(cg, QPalette::PlaceholderText);
         if (!dimColor.isValid())
             dimColor = textColor;
+        if (!selected) {
+            const QColor ground = opt.palette.color(QPalette::Normal, QPalette::Base);
+            const QColor ink = opt.palette.color(QPalette::Normal, QPalette::Text);
+            dimColor = readableOn(dimColor, ground, ink);
+            // not paler than what stands under it
+            if (!active)
+                textColor = readableOn(textColor, ground, ink);
+        }
 
         QString title = index.data(TitleRole).toString();
         if (title.isEmpty())

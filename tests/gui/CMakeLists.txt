@@ -4273,6 +4273,12 @@ fc_add_gui_test(GuiShortcutOfACommandNothingShows_tests_run
                 --timeout 180)
 set_property(TEST GuiShortcutOfACommandNothingShows_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/shortcut-of-a-command-nothing-shows.user.cfg")
+# So does a macro, whose keys are all the user's, as it is added, replaced and removed
+fc_add_gui_test(GuiShortcutOfAMacroNothingShows_tests_run
+                shortcut-of-a-macro-nothing-shows.py
+                --timeout 180)
+set_property(TEST GuiShortcutOfAMacroNothingShows_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/shortcut-of-a-macro-nothing-shows.user.cfg")
 
 # The Display style menu: the styles as one combo box, the anti-aliasing,
 # and the lights of the active view (stored in the view, or in every open

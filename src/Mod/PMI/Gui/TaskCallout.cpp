@@ -1581,6 +1581,21 @@ void TaskDlgCallout::takeStep()
     goOnLater();
 }
 
+void TaskDlgCallout::stepEnds(bool whole)
+{
+    auto host = this->host();
+    if (_ended || !host) {
+        return;
+    }
+    int now = 0;
+    App::GetApplication().getActiveTransaction(&now, host->getDocument());
+    // Once, however many are deleted
+    if (whole && now && now == _step) {
+        endStep();
+    }
+    goOnLater();
+}
+
 void TaskDlgCallout::goOnLater()
 {
     if (_goingOn || _ended) {
@@ -1661,9 +1676,6 @@ void TaskDlgCallout::makeWay(const std::vector<App::DocumentObject*>& going)
     if (_ended || !gdoc || !now || (!goes(host) && !goes(now))) {
         return;
     }
-    _widget->endPick();
-    // What is typed and not confirmed is taken as the panel goes on
-    holdStep();
     auto hostView = Gui::Application::Instance->getViewProvider(host);
     auto next = goes(now) ? nextOf(now, hostView->getEditViewer(), going) : now;
     if (next && !goes(host)) {

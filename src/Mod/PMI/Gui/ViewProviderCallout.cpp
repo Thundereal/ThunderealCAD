@@ -1389,10 +1389,11 @@ bool ViewProviderCallout::acceptDeletionInEdit(const App::DocumentObject* obj)
     if (!mine || mine->host() != getObject()) {
         return false;
     }
-    // Refused or not, Delete closed the panel's undo step
-    mine->goOnLater();
-    return obj && obj->isDerivedFrom<PMI::Callout>()
+    const bool accepted = obj && obj->isDerivedFrom<PMI::Callout>()
         && obj->getDocument() == getObject()->getDocument();
+    // Refused or not, Delete closes the panel's undo step
+    mine->stepEnds(accepted);
+    return accepted;
 }
 
 void ViewProviderCallout::makeWayForDeletion(const std::vector<App::DocumentObject*>& objs)

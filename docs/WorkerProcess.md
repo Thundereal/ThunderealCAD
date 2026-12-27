@@ -8499,3 +8499,23 @@ dimension or label still takes the solid it links out of the part (register 1287
 Tests: `TestWorkerRecompute.testAWorkerKeepsThePartsListItWasSent`,
 `testAMemberAWorkerAddsJoinsTheListItWasSent`,
 `PartGroupModeTest.aPlainGroupClaimsItsMembersOnly`, `tests/gui/part-list-by-worker.py`.
+
+## 130. A copy that lacks a file of the document (register 1280, 2026-12-28)
+
+A worker recomputed from a property its copy had left with nothing, and the result was
+put in: with `PreferBinary`, a compound of a box came back empty and valid. Why the file
+was not there is docs/TransactionLogJournal.md sec 39.18. Whatever the cause is next time, a
+worker now says so. `FileBlobManager::takeUnserved()` has the content that restores left
+properties without, and which properties; one that had something to stand in for it (a
+material card of the library) is not in it, nor is the file's history, which a copy never
+has. The worker sends it with `ready`, as `lacks`.
+
+The pool compares it with its own document. Where the document has the content, no job is
+made on that copy: another worker would read the same one. The jobs go back `Unfit`, the
+recompute is done in this process, and the report view names the property: "a worker's copy
+lacks the file of Given.Shape; done in this process". Where the document has no such
+content either, the worker goes on: this process would work from the same nothing, and a
+document with a file gone is no reason to lose what a worker is there for.
+
+Tests: `TestWorkerRecompute.testACopyLackingAFileOfTheDocumentIsNotWorkedOn`,
+`testAFileTheDocumentLacksTooLeavesTheWorkersResult`.

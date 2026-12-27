@@ -467,6 +467,15 @@ public:
      * content under whatever it was first stored as (register 1280).
      */
     void setSource(std::function<FileBlobHandle(const std::string& hash)> source);
+    /** Which content the restores since the last call left properties
+     * without, and which properties: by hash, each as Object.Property. One
+     * that had something to stand in for it is not listed
+     * (BlobReferrerProperty::blobUnavailable()).
+     *
+     * What a worker says of its copy of a document: what it makes from a
+     * property left with nothing is not what the document would give.
+     */
+    std::map<std::string, std::vector<std::string>> takeUnserved();
     /** Drop the manager's own hold on restored content.
      *
      * Restored blobs are held from the moment they are read until the last
@@ -701,6 +710,8 @@ private:
     void noteRestored(BlobReferrerProperty* referrer, const FileBlobHandle& blob);
     /// setSource(), used by the thread that restores
     std::function<FileBlobHandle(const std::string&)> _source;
+    /// takeUnserved(), under _mutex.
+    std::map<std::string, std::vector<std::string>> _unserved;
     /// What each of them is, for the ones nothing gets to name: the
     /// extension of the first referrer that offered one. A file named by
     /// its hash still has to say what it holds -- a stored environment

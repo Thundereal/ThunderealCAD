@@ -4,7 +4,8 @@ While it is up, an annotation selected in the tree or clicked in the view is the
 it shows; several selected, or a face, leave it as it is, and so does a selection while
 a pick waits. Another annotation pressed on in the view is taken at once, and dragged
 once the pointer went the platform's drag distance: a press that only shook a little
-moves nothing. Each one is an undo step of its own, one only looked at is none.
+moves nothing. Each one is an undo step of its own, one only looked at is none. The tree
+marks the one the panel shows, and none once it is closed.
 """
 
 import os
@@ -227,6 +228,18 @@ def click_line(obj, modifier=Qt.NoModifier, double=False):
     settle(0.4)
 
 
+def marked():
+    """The lines the tree marks as in edit, by their background"""
+    out = []
+    it = QtWidgets.QTreeWidgetItemIterator(tree())
+    while it.value():
+        item = it.value()
+        if item.background(0).style() != Qt.NoBrush and item.text(0) not in ("Body", "PMI"):
+            out.append(item.text(0))
+        it += 1
+    return sorted(out)
+
+
 def selected():
     return sorted(s.Object.Name for s in Gui.Selection.getSelectionEx())
 
@@ -341,7 +354,9 @@ def run():
         check("with no panel up a click opens none", panel() is None)
         double_click_object(width)
         ended = Resets.count
+        check("the tree marks the one in edit", marked() == ["Width"], marked())
         click_line(deep)
+        check("the mark goes with the panel", marked() == ["Depth"], marked())
         check("one selected in the tree is the panel's", shows(deep) and selected() == ["Depth"],
               (panel() is not None and panel().property("annotation"), selected()))
         check("the edit goes on", Resets.count == ended, Resets.count - ended)
@@ -354,6 +369,7 @@ def run():
               shows(text) and near(deep.Upper.Value, 0.2), deep.Upper)
         click_line(width, Qt.ControlModifier)
         check("two selected: the panel stays", shows(text) and len(selected()) == 2, selected())
+        check("and the mark with it", marked() == ["Note"], marked())
         click_line(box)
         check("something else selected: it stays", shows(text), selected())
         click_line(deep, double=True)
@@ -406,9 +422,11 @@ def run():
               shows(text) and moved(text.Plane, was["Note"]),
               (text.Plane.Base, was["Note"].Base))
         check("the one before did not", not moved(width.Plane, was["Width"]))
+        check("the tree marks the one taken in the view", marked() == ["Note"], marked())
         check("the edit never ended", Resets.count == ended, Resets.count - ended)
         press(QtWidgets.QDialogButtonBox.Ok)
         settle(0.3)
+        check("OK: the tree marks none", marked() == [], marked())
         check("OK: the drag is one undo step", doc.UndoCount == steps + 1, doc.UndoNames)
         Gui.runCommand("Std_Undo")
         settle(0.2)
@@ -426,9 +444,31 @@ def run():
         upper().setValue(0.4)
         press(QtWidgets.QDialogButtonBox.Cancel)
         settle(0.3)
+        check("Cancel: the tree marks none", marked() == [], marked())
         check("Cancel takes back everything since it opened",
               near(width.Upper.Value, 0.0) and near(deep.Upper.Value, 0.2)
               and doc.UndoCount == 0, (width.Upper, deep.Upper, doc.UndoNames))
+
+        # ---- a new one made in the panel ----
+        def line_of(name):
+            return tree().findItems(name, Qt.MatchExactly | Qt.MatchRecursive, 0)[0]
+
+        fonts = {n: line_of(n).font(0).toString() for n in ("Body", "PMI", "Width")}
+        double_click_object(width)
+        had = set(doc.Objects)
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(solid, face_at(solid.Shape, V(5, 5, 10)))
+        Gui.runCommand("PMI_Note")
+        settle(0.4)
+        new = [o for o in doc.Objects if o not in had]
+        check("a new one is the panel's, and the tree marks it",
+              len(new) == 1 and shows(new[0]) and marked() == [new[0].Label],
+              ([o.Name for o in new], marked()))
+        press(QtWidgets.QDialogButtonBox.Cancel)
+        settle(0.3)
+        check("cancelled, the tree marks none, and the lines look as before",
+              marked() == [] and fonts == {n: line_of(n).font(0).toString() for n in fonts},
+              (marked(), fonts))
 
         # ---- how a drag begins ----
         doc.recompute()

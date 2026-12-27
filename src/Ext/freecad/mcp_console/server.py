@@ -78,6 +78,16 @@ class SearchResult(TypedDict):
     truncated: bool  # more matches existed than the limit
 
 
+class OmniResult(TypedDict):
+    """Structured result of an ``omni_search`` call."""
+
+    kind: str                 # object / cmd / key / param / error / choose
+    resolved: Optional[dict]  # object queries: what the text names exactly
+    matches: list[dict]       # the rows, as many as the limit allows
+    total: int                # how many there are without the limit
+    truncated: bool           # rows were left out
+
+
 class LogResult(TypedDict):
     """Structured result of a ``get_log`` call."""
 
@@ -471,6 +481,27 @@ def _search_api(query: str, modules=None, limit: int = 30) -> SearchResult:
     return {"matches": matches, "truncated": truncated}
 
 
+_OMNI_SEARCH_DESCRIPTION = """\
+Search the running program as its own search box ("/") does: commands,
+settings, objects and properties, objects in error. It only reads.
+
+The text is what a user types there:
+  "/cmd fillet"      commands by title, name, description or shortcut, in the
+                     program's language or in English. run_python with
+                     FreeCADGui.runCommand(name) runs one.
+  "/key ctrl+n"      commands by their shortcut
+  "/param grid"      settings: path, title, type, default, what they do
+  "/error"           the objects whose recompute failed, with the reason; a
+                     mode's word needs no blank after it when nothing follows
+  "/Box", "Box"      objects by name, label or type. `resolved` is what the
+  "Box.Length"       text names exactly, if anything: document, object,
+  "<<My box>>"       subname, property and the path to its value
+  "/"                the modes there are
+Every word must match, whatever the case. `total` counts all matches and
+`truncated` says that rows were left out: raise `limit` or add a word.
+With `active`, each command returned says whether it can run now.
+"""
+
 _SEARCH_API_DESCRIPTION = """\
 Keyword-search the LIVE FreeCAD Python API by name and docstring.
 
@@ -557,6 +588,63 @@ main thread is busy in a long recompute or wedged.
 The same lines are appended to a file on disk (see the 'path' field), which
 outlives the process -- read that if FreeCAD died.
 """
+
+
+_OMNI_MODES = (
+    ("/ ", "objects and their properties"),
+    ("/cmd ", "commands"),
+    ("/param ", "settings"),
+    ("/key ", "commands by their shortcut"),
+    ("/error ", "objects in error"),
+)
+
+
+def _omni_search(text: str, limit: int = 30, active: bool = False) -> OmniResult:
+    """What the search box finds for *text*, as plain data (docs/OmniSearch.md).
+
+    The box's own parser reads the text, so there is one grammar.
+    """
+    import FreeCAD
+    import FreeCADGui
+
+    # A mode's whole word is still being typed in the box, which waits for the
+    # space after it; here nothing more comes
+    word = text.strip().lower()
+    if word != "/" and word + " " in [prefix for prefix, _finds in _OMNI_MODES]:
+        text = word + " "
+    kind, query, objects = FreeCADGui._omniInput(text)
+    resolved = None
+    if kind == "object":
+        resolved = FreeCADGui.resolveName(query)
+        rows = FreeCAD.searchObjects(query)
+    elif kind == "cmd":
+        rows = FreeCADGui.searchCommands(query)
+    elif kind == "key":
+        rows = FreeCADGui._commandsByKey(query)
+    elif kind == "param":
+        rows = [{"path": p["displayPath"], "title": p["title"], "type": p["type"],
+                 "default": p["default"], "doc": p["doc"]}
+                for p in FreeCAD.listParams(query)]
+    elif kind == "error":
+        # the marks of a name as the box writes it, "Doc#Box", "<<My box>>"
+        words = query.lower().translate({ord(c): " " for c in "#<>"}).split()
+        # marks alone name nothing; no text at all asks for every error
+        rows = [row for row in FreeCAD.listErrors()
+                if (words or not query.strip())
+                and all(w in " ".join(row.values()).lower() for w in words)]
+    else:
+        word = query.strip().lstrip("/").lower()
+        rows = [{"prefix": prefix, "finds": finds} for prefix, finds in _OMNI_MODES
+                if prefix[1:].strip().startswith(word)]
+        if objects is not None:
+            rows += FreeCAD.searchObjects(objects)
+    shown = rows[:max(0, int(limit))]
+    if active and kind in ("cmd", "key"):
+        # of these alone: it runs an add-on's code for the add-on's commands
+        for row in shown:
+            row["active"] = bool(FreeCADGui.Command.get(row["name"]).isActive())
+    return {"kind": kind, "resolved": resolved, "matches": shown, "total": len(rows),
+            "truncated": len(shown) < len(rows)}
 
 
 def _bind(host: str, port: int, attempts: int = _PORT_ATTEMPTS):
@@ -1067,6 +1155,10 @@ def start(host: str = _DEFAULT_HOST, port: int = _DEFAULT_PORT,
         # On the main thread too: it may import workbench modules.
         return _executor.run_on_main(
             lambda: _search_api(query, modules, limit))
+
+    @_mcp.tool(name="omni_search", description=_OMNI_SEARCH_DESCRIPTION)
+    def omni_search(text: str, limit: int = 30, active: bool = False) -> OmniResult:
+        return _executor.run_on_main(lambda: _omni_search(text, limit, active))
 
     @_mcp.tool(name="get_log", description=_GET_LOG_DESCRIPTION)
     def get_log_tool(limit: int = 200,

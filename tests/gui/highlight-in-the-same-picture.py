@@ -6,8 +6,10 @@ before the scene is gone through, and only that lit anew what a change had put o
 first picture after each move had the selection's colour alone.
 
 The screen is read after every turn of the event loop, in the two colours of the preferences,
-set far from each other and from everything else. Claims, with what is selected shown on top
-and without:
+set far from each other and from everything else. On Windows the window's own grab is read and
+never the screen, which is the user's there (window_picture.py). A grab is a picture drawn for
+it: so that the first one after a change is not missed, the view draws nothing during the change
+and the grab is that first one. Claims, with what is selected shown on top and without:
   - a dimension in edit, selected, the pointer on it, dragged: no picture without the colour
     of what the pointer is over, and it moves;
   - the button up and the pointer gone, no picture has that colour, all the selection's;
@@ -34,6 +36,7 @@ from PySide6 import QtTest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from navi_cube_box import viewport_point  # noqa: E402
+from window_picture import reads_screen, widget_image  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -89,9 +92,7 @@ def move(p):
 def colours():
     """How many pixels of the 3D view on the screen are in the pointer's colour, and in
     the selection's"""
-    at = port().mapToGlobal(QtCore.QPoint(0, 0))
-    image = port().screen().grabWindow(0, at.x(), at.y(), port().width(), port().height())
-    image = image.toImage().convertToFormat(QtGui.QImage.Format_RGB32)
+    image = widget_image(port())
     rows = numpy.frombuffer(image.constBits(), dtype=numpy.uint8)
     rows = rows.reshape(image.height(), image.bytesPerLine())[:, : image.width() * 4]
     b, g, r = (rows[:, i::4].astype(int) for i in (0, 1, 2))
@@ -126,9 +127,14 @@ def film(change, times):
     seen, dark, took = 0, 0, []
     for i in range(1, times + 1):
         start = time.monotonic()
+        if not reads_screen():
+            port().setUpdatesEnabled(False)
         change(i)
+        if not reads_screen():
+            port().setUpdatesEnabled(True)
         for turn in range(6):
-            QtWidgets.QApplication.processEvents()
+            if turn or reads_screen():
+                QtWidgets.QApplication.processEvents()
             if turn == 0:
                 took.append(time.monotonic() - start)
             seen += 1

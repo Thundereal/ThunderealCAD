@@ -219,10 +219,8 @@ void ShortcutManager::storeDefault(const char *cmd, const char *accel)
 
 void ShortcutManager::reachUserShortcuts()
 {
-    for (const auto &v : hShortcuts->GetASCIIMap()) {
-        if (auto cmd = Application::Instance->commandManager().getCommandByName(v.first.c_str()))
-            reachUserShortcut(cmd);
-    }
+    for (auto cmd : Application::Instance->commandManager().getAllCommands())
+        reachUserShortcut(cmd);
 }
 
 void ShortcutManager::reachUserShortcut(Command *cmd)
@@ -237,7 +235,10 @@ void ShortcutManager::reachUserShortcut(Command *cmd)
     // today; once one has, storeDefault() stores its default as if the user
     // had given it, and a reset one is then reached by that.
     std::string accel;
-    if (storedShortcut(cmd->getName(), accel) && !accel.empty()) {
+    const bool given = dynamic_cast<MacroCommand*>(cmd)
+        ? !getShortcut(cmd->getName(), cmd->getAccel()).isEmpty()
+        : storedShortcut(cmd->getName(), accel) && !accel.empty();
+    if (given) {
         cmd->initAction();
         auto action = cmd->getAction() ? cmd->getAction()->action() : nullptr;
         // One action, whatever shows it besides: its key is heard once
@@ -247,9 +248,15 @@ void ShortcutManager::reachUserShortcut(Command *cmd)
         }
         return;
     }
+    letGoOf(cmd);
+}
+
+void ShortcutManager::letGoOf(const Command *cmd)
+{
     auto it = reached.find(cmd->getName());
     if (it != reached.end()) {
-        if (it->second)
+        auto mainWindow = getMainWindow();
+        if (it->second && mainWindow)
             mainWindow->removeAction(it->second);
         reached.erase(it);
     }

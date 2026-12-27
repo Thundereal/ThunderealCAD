@@ -348,8 +348,10 @@ void DlgCustomActionsImp::onButtonReplaceActionClicked()
     ui->pixmapLabel->clear();
     m_sPixmap.clear();
 
+    // As for a new one: a key stored before is not to win over this
     if (!ui->actionAccel->text().isEmpty()) {
-        macro->setAccel(ui->actionAccel->text().toUtf8());
+        ShortcutManager::instance()->setShortcut(
+                actionName.constData(), ui->actionAccel->text().toUtf8().constData());
     }
     ui->actionAccel->clear();
 

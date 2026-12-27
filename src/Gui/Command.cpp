@@ -2352,6 +2352,9 @@ void CommandManager::addCommand(Command* pCom)
     else
         hGrp->RemoveASCII(pCom->getName());
     CmdMacroPreselectCommands::instance()->add(pCom);
+    // A macro made while the program runs: its key was given before it was here
+    if (getMainWindow() && dynamic_cast<MacroCommand*>(pCom))
+        ShortcutManager::instance()->reachUserShortcut(pCom);
     signalChanged();
 }
 
@@ -2363,6 +2366,9 @@ void CommandManager::removeCommand(Command* pCom)
     if (It != _sCommands.end()) {
         CmdMacroPreselectCommands::instance()->remove(pCom);
         ++_revision;
+        // Its action outlives it, and would run a command that is gone
+        if (getMainWindow())
+            ShortcutManager::instance()->letGoOf(pCom);
         delete It->second;
         _sCommands.erase(It);
         signalChanged();

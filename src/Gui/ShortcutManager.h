@@ -85,9 +85,14 @@ public:
      * the main window hears the key for it. To be called once the main window
      * is there; a key given or taken later is seen to as it is.
      * Not for a workbench's command, which is silent outside of what shows it:
-     * the same key is often another workbench's too.
+     * the same key is often another workbench's too. Any key of a macro is the
+     * user's, one in the macro's own entry (Command::getAccel()) too.
      */
     void reachUserShortcuts();
+    /// The same for one command, made since or given another key of its own
+    void reachUserShortcut(Command *cmd);
+    /// The command is about to be deleted: the main window hears its key no more
+    void letGoOf(const Command *cmd);
 
     /// Return actions having a given shortcut in order of decreasing priority
     std::vector<std::pair<QByteArray, QAction*>> getActionsByShortcut(const QKeySequence &shortcut);
@@ -122,8 +127,6 @@ protected:
     void onTimer();
 
 private:
-    void reachUserShortcut(Command *cmd);
-
     /// Whether the user has a shortcut for the command, also none: by its name, or
     /// by one it had in an older version, the first of the two that is there
     bool storedShortcut(const char *cmd, std::string &accel) const;

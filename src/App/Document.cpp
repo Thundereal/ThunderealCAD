@@ -2897,6 +2897,14 @@ bool Document::stepListed(const Transaction& step) const
     return !view || view->sees(step);
 }
 
+bool Document::_openStepIsMine() const
+{
+    const Transaction* step = d->activeUndoTransaction;
+    // Without a log no step is another's (sec 30.10), as undo(id) has it
+    return !step || !d->transactionLog
+        || (sameUser(step->Author.get(), ActorScope::current().get()) && stepListed(*step));
+}
+
 bool Document::_runNeedsLog(const std::vector<Transaction*>& run) const
 {
     if (!d->transactionLog)

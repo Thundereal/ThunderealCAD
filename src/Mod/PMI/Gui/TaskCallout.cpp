@@ -594,7 +594,7 @@ void TaskCallout::addElements(QFormLayout* form)
     _elements->setObjectName(QStringLiteral("elements"));
     _elements->setToolTip(tr("What it is on. With a line selected, Pick puts another in its "
                              "place."));
-    _elements->setTextElideMode(Qt::ElideRight);
+    PanelWidth::giveWay(_elements);
     _elements->setMouseTracking(true);
     _elements->installEventFilter(this);
     _elements->viewport()->installEventFilter(this);
@@ -706,7 +706,9 @@ void TaskCallout::showElements()
     lightOff();
     _elements->clear();
     for (auto& name : names) {
-        _elements->addItem(elementText(name));
+        // Its name whole, which a narrow list cuts
+        auto item = new QListWidgetItem(elementText(name), _elements);
+        item->setToolTip(item->text() + QLatin1Char('\n') + _elements->toolTip());
     }
     // One is said by its row, and so are the two of a distance
     const bool several = names.size() > 1 && !between;

@@ -96,7 +96,8 @@ def at(world):
     """A world point's place in the main window's coordinates"""
     x, y = view3d().getPointOnViewport(world)
     h = view3d().getSize()[1]
-    g = gl().mapToGlobal(QtCore.QPoint(int(round(x)), int(round(h - 1 - y))))
+    r = gl().devicePixelRatioF()  # the view's pixels are the screen's
+    g = gl().mapToGlobal(QtCore.QPoint(int(round(x / r)), int(round((h - 1 - y) / r))))
     return FreeCADGui.getMainWindow().mapFromGlobal(g)
 
 

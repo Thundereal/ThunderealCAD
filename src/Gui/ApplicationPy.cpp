@@ -2088,14 +2088,15 @@ PyObject* Application::sActivateWorkbenchHandler(PyObject * /*self*/, PyObject *
         return nullptr;
 
     // search for workbench handler from the dictionary
-    PyObject* pcWorkbench = PyDict_GetItemString(Instance->_pcWorkbenchDictionary, psKey);
+    const std::string name = Instance->workbenchName(psKey);
+    PyObject* pcWorkbench = PyDict_GetItemString(Instance->_pcWorkbenchDictionary, name.c_str());
     if (!pcWorkbench) {
         PyErr_Format(PyExc_KeyError, "No such workbench '%s'", psKey);
         return nullptr;
     }
 
     try {
-        bool ok = Instance->activateWorkbench(psKey);
+        bool ok = Instance->activateWorkbench(name.c_str());
         return Py::new_reference_to(Py::Boolean(ok));
     }
     catch (const Base::Exception& e) {
@@ -2357,7 +2358,8 @@ PyObject* Application::sGetWorkbenchHandler(PyObject * /*self*/, PyObject *args)
         return nullptr;
 
     // get the python workbench object from the dictionary
-    PyObject* pcWorkbench = PyDict_GetItemString(Instance->_pcWorkbenchDictionary, psKey);
+    PyObject* pcWorkbench = PyDict_GetItemString(Instance->_pcWorkbenchDictionary,
+                                                 Instance->workbenchName(psKey).c_str());
     if (!pcWorkbench) {
         PyErr_Format(PyExc_KeyError, "No such workbench '%s'", psKey);
         return nullptr;
@@ -2675,7 +2677,7 @@ PyObject* Application::sRunCommand(PyObject * /*self*/, PyObject *args)
         Py_Return;
     }
     else {
-        PyErr_Format(Base::PyExc_FC_GeneralError, "No such command '%s'", pName);
+        PyErr_SetString(Base::PyExc_FC_GeneralError, CommandManager::noSuchCommand(pName).c_str());
         return nullptr;
     }
 }

@@ -56,6 +56,12 @@
 
 using namespace Gui::Dialog;
 
+namespace
+{
+/// The name a command has in the user's settings, where that is an older version's
+constexpr int StoredNameRole = Qt::UserRole + 1;
+}  // namespace
+
 /* TRANSLATOR Gui::Dialog::DlgCustomToolbars */
 
 /**
@@ -338,7 +344,12 @@ void DlgCustomToolbars::importCustomToolbars(const QByteArray& name)
                     QTreeWidgetItem* item = new QTreeWidgetItem(toplevel);
                     item->setText(0, Action::commandMenuText(pCmd));
                     item->setToolTip(0, Action::commandToolTip(pCmd));
-                    item->setData(0, Qt::UserRole, QByteArray(it2.first.c_str()));
+                    item->setData(0, Qt::UserRole, QByteArray(pCmd->getName()));
+                    if (it2.first != pCmd->getName()) {
+                        // by the name an older version had, which is kept in the settings
+                        item->setData(0, StoredNameRole, QByteArray(it2.first.c_str()));
+                        item->setData(0, Qt::WhatsThisPropertyRole, QByteArray(it2.second.c_str()));
+                    }
                     if (pCmd->getPixmap())
                         item->setIcon(0, BitmapFactory().iconFromTheme(pCmd->getPixmap()));
                 }
@@ -398,7 +409,12 @@ void DlgCustomToolbars::exportCustomToolbars(const QByteArray& workbench, QTreeW
             }
             else {
                 Command* pCmd = rMgr.getCommandByName(commandName);
-                if (pCmd) {
+                const QByteArray storedName = child->data(0, StoredNameRole).toByteArray();
+                if (pCmd && !storedName.isEmpty()) {
+                    hToolGrp->SetASCII(storedName,
+                                       child->data(0, Qt::WhatsThisPropertyRole).toByteArray());
+                }
+                else if (pCmd) {
                     hToolGrp->SetASCII(pCmd->getName(), pCmd->getAppModuleName());
                 }
                 else {

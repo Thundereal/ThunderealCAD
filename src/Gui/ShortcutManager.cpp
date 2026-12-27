@@ -38,8 +38,15 @@
 #include "Command.h"
 #include "Window.h"
 #include "Action.h"
+#include "RenamedCommands.h"
 
 using namespace Gui;
+
+namespace
+{
+/// No shortcut anybody has: what is asked for where nothing is stored
+constexpr const char* NotStored = "\x01";
+}  // namespace
 
 ShortcutManager::ShortcutManager()
 {
@@ -132,10 +139,11 @@ void ShortcutManager::OnChange(Base::Subject<const char*> &src, const char *reas
         auto accel = cmd->getAccel();
         if (!accel) accel = "";
         QKeySequence oldShortcut = cmd->getShortcut();
-        QKeySequence newShortcut = getShortcut(reason, accel);
+        // by its own name: `reason` may be one it had in an older version
+        QKeySequence newShortcut = getShortcut(cmd->getName(), accel);
         if (oldShortcut != newShortcut) {
             cmd->setShortcut(newShortcut.toString());
-            shortcutChanged(reason, oldShortcut);
+            shortcutChanged(cmd->getName(), oldShortcut);
         }
     }
 }
@@ -144,7 +152,8 @@ void ShortcutManager::reset(const char *cmd)
 {
     if (cmd && cmd[0]) {
         QKeySequence oldShortcut = getShortcut(cmd);
-        hShortcuts->RemoveASCII(cmd);
+        auto command = Application::Instance->commandManager().getCommandByName(cmd);
+        storeDefault(cmd, command ? command->getAccel() : nullptr);
         if (oldShortcut != getShortcut(cmd))
             shortcutChanged(cmd, oldShortcut);
 
@@ -173,6 +182,35 @@ void ShortcutManager::resetAll()
     priorityChanged("", 0);
 }
 
+bool ShortcutManager::storedByOldName(const char *cmd, std::string &accel) const
+{
+    for (const auto &old : RenamedCommands::before(cmd)) {
+        // an add-on's own command has that name, and the shortcut with it
+        if (Application::Instance->commandManager().isRegistered(old.c_str()))
+            continue;
+        accel = hShortcuts->GetASCII(old.c_str(), NotStored);
+        if (accel != NotStored)
+            return true;
+    }
+    return false;
+}
+
+bool ShortcutManager::storedShortcut(const char *cmd, std::string &accel) const
+{
+    accel = hShortcuts->GetASCII(cmd, NotStored);
+    return accel != NotStored || storedByOldName(cmd, accel);
+}
+
+void ShortcutManager::storeDefault(const char *cmd, const char *accel)
+{
+    // Nothing stored is the default, unless one by an old name would come back
+    std::string old;
+    if (storedByOldName(cmd, old))
+        hShortcuts->SetASCII(cmd, accel ? accel : "");
+    else
+        hShortcuts->RemoveASCII(cmd);
+}
+
 QString ShortcutManager::getShortcut(const char *cmdName, const char *accel)
 {
     if (!accel) {
@@ -183,8 +221,9 @@ QString ShortcutManager::getShortcut(const char *cmdName, const char *accel)
         }
     }
     QString shortcut;
-    if (cmdName)
-        shortcut = QString::fromUtf8(hShortcuts->GetASCII(cmdName, accel).c_str());
+    std::string stored;
+    if (cmdName && storedShortcut(cmdName, stored))
+        shortcut = QString::fromUtf8(stored.c_str());
     else
         shortcut = QString::fromUtf8(accel);
     return QKeySequence(shortcut).toString(QKeySequence::NativeText);
@@ -201,7 +240,7 @@ void ShortcutManager::setShortcut(const char *cmdName, const char *accel)
             if (!defaultAccel)
                defaultAccel = "";
            if (QKeySequence(QString::fromUtf8(accel)) == QKeySequence(QString::fromUtf8(defaultAccel))) {
-                hShortcuts->RemoveASCII(cmdName);
+                storeDefault(cmdName, defaultAccel);
                 return;
            }
         }

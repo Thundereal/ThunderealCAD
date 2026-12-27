@@ -413,7 +413,12 @@ QStringList DlgSettingsWorkbenchesImp::getEnabledWorkbenches()
     workbenches.sort();
 
     //First we add the wb that are ordered.
-    for(auto& wbName : wbs_ordered_list) {
+    for(auto& stored : wbs_ordered_list) {
+        const QString wbName = QString::fromStdString(
+            Application::Instance->workbenchName(stored.toStdString()));
+        if (enabled_wbs_list.contains(wbName)) {
+            continue;  // by its old name and by today's
+        }
         if (workbenches.contains(wbName) && !disabled_wbs_list.contains(wbName)) { //Some wb may have been removed
             enabled_wbs_list.append(wbName);
         }
@@ -448,7 +453,12 @@ QStringList DlgSettingsWorkbenchesImp::getDisabledWorkbenches()
 
     QStringList workbenches = Application::Instance->workbenches();
 
-    for (auto& wbName : unfiltered_disabled_wbs_list) {
+    for (auto& stored : unfiltered_disabled_wbs_list) {
+        const QString wbName = QString::fromStdString(
+            Application::Instance->workbenchName(stored.toStdString()));
+        if (disabled_wbs_list.contains(wbName)) {
+            continue;  // by its old name and by today's
+        }
         if (workbenches.contains(wbName)) { //Some wb may have been removed
             disabled_wbs_list.append(wbName);
         }

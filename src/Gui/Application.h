@@ -357,6 +357,11 @@ public:
     QString workbenchToolTip(const QString&) const;
     QString workbenchMenuText(const QString&) const;
     QStringList workbenches() const;
+    /** The name to find a workbench by: today's for one an older version had
+     * (RenamedCommands), unless a workbench is registered by the old one; any other
+     * as it is, whether there is such a workbench or not
+     */
+    std::string workbenchName(const std::string& name) const;
     void setupContextMenu(const char* recipient, MenuItem*) const;
     //@}
 

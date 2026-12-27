@@ -123,6 +123,7 @@
 #include "AxisOriginPy.h"
 #include "BitmapFactory.h"
 #include "Command.h"
+#include "RenamedCommands.h"
 #include "SandboxGui.h"
 #include "Fw/FwPy.h"
 #include "CommandActionPy.h"
@@ -2240,8 +2241,28 @@ bool Application::setUserEditMode(const std::string &mode)
     return false;
 }
 
-bool Application::initializeWorkbench(const char *name)
+std::string Application::workbenchName(const std::string& name) const
 {
+    const std::string today = RenamedCommands::workbenchToday(name);
+    if (today.empty()) {
+        return name;
+    }
+    Base::PyGILStateLocker lock;
+    if (PyDict_GetItemString(_pcWorkbenchDictionary, name.c_str())
+        || !PyDict_GetItemString(_pcWorkbenchDictionary, today.c_str())) {
+        return name;
+    }
+    static std::set<std::string> told;
+    if (told.insert(name).second) {
+        Base::Console().Log("The workbench '%s' is '%s' now\n", name.c_str(), today.c_str());
+    }
+    return today;
+}
+
+bool Application::initializeWorkbench(const char *given)
+{
+    const std::string asked = workbenchName(given);
+    const char* name = asked.c_str();
     Workbench* wb = WorkbenchManager::instance()->getWorkbench(name);
     if (wb)
         return true; // already initialized
@@ -2388,8 +2409,10 @@ std::string Application::initializeWorkbench(const char *name, Py::Object handle
  * The old workbench gets deactivated before. If the workbench to the handler is already
  * active or if the switch fails false is returned.
  */
-bool Application::activateWorkbench(const char* name)
+bool Application::activateWorkbench(const char* given)
 {
+    const std::string asked = workbenchName(given);
+    const char* name = asked.c_str();
     bool ok = false;
     Workbench* oldWb = WorkbenchManager::instance()->active();
     if (oldWb && oldWb->name() == name)
@@ -3989,21 +4012,12 @@ void postMainWindowSetup(MainWindow &mw)
     else {
         start = autoload;
     }
-    // if the auto workbench is not visible then force to use the default workbech
-    // and replace the wrong entry in the parameters
+    // The settings keep what they say, whether it is an older version's name or that
+    // of an add-on that is away today: only the user sets another (register 1227)
+    start = Application::Instance->workbenchName(start);
     QStringList wb = Application::Instance->workbenches();
     if (!wb.contains(QString::fromUtf8(start.c_str()))) {
         start = App::Application::Config()["StartWorkbench"];
-        if ("$LastModule" == autoload) {
-            App::GetApplication()
-                .GetParameterGroupByPath("User parameter:BaseApp/Preferences/General")
-                ->SetASCII("LastModule", start.c_str());
-        }
-        else {
-            App::GetApplication()
-                .GetParameterGroupByPath("User parameter:BaseApp/Preferences/General")
-                ->SetASCII("AutoloadModule", start.c_str());
-        }
     }
 
     hGrp = App::GetApplication().GetParameterGroupByPath(
@@ -4094,9 +4108,11 @@ void postMainWindowSetup(MainWindow &mw)
     std::vector<std::string> backgroundAutoloadedModules;
     std::stringstream stream(autoloadCSV);
     std::string workbench;
-    while (std::getline(stream, workbench, ','))
+    while (std::getline(stream, workbench, ',')) {
+        workbench = Application::Instance->workbenchName(workbench);
         if (wb.contains(QString::fromUtf8(workbench.c_str())))
             Application::Instance->initializeWorkbench(workbench.c_str());
+    }
 
     _ApplicationStartUp = false;
 

@@ -111,6 +111,13 @@ protected:
     void onTimer();
 
 private:
+    /// Whether the user has a shortcut for the command, also none: by its name, or
+    /// by one it had in an older version, the first of the two that is there
+    bool storedShortcut(const char *cmd, std::string &accel) const;
+    bool storedByOldName(const char *cmd, std::string &accel) const;
+    /// Go back to the command's own default
+    void storeDefault(const char *cmd, const char *accel);
+
     ParameterGrp::handle hShortcuts;
     ParameterGrp::handle hPriorities;
     ParameterGrp::handle hSetting;

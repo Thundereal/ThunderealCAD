@@ -1793,6 +1793,51 @@ void TaskDlgCallout::setObject(PMI::Callout* next)
     openStep();
 }
 
+TaskDlgCallout* TaskDlgCallout::takingNew(const App::Document* doc)
+{
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    auto host = mine ? mine->host() : nullptr;
+    return host && !mine->_ended && host->getDocument() == doc && !mine->isPicking() ? mine
+                                                                                    : nullptr;
+}
+
+void TaskDlgCallout::aboutToMake()
+{
+    if (_ended) {
+        return;
+    }
+    takeHeight();
+    endStep();
+}
+
+void TaskDlgCallout::made(PMI::Callout* obj, int step)
+{
+    auto host = this->host();
+    if (_ended || !host || !obj) {
+        return;
+    }
+    addStep(step);
+    if (auto gdoc = Gui::Application::Instance->getDocument(host->getDocument())) {
+        gdoc->keepEditStepsApart(Gui::Application::Instance->getViewProvider(host));
+    }
+    if (obj != object()) {
+        setObject(obj);
+    }
+    else {
+        holdStep();
+    }
+    if (obj->isDerivedFrom<PMI::Note>()) {
+        _widget->typeText();
+    }
+}
+
+void TaskDlgCallout::madeNone()
+{
+    if (!_ended) {
+        holdStep();
+    }
+}
+
 void TaskDlgCallout::onSelectionChanged(const Gui::SelectionChanges& msg)
 {
     if (_ended || _following || isPicking()

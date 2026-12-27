@@ -327,6 +327,24 @@ public:
     /// the document's recompute is in it, and no step of its own after it. A
     /// step is open again once the command is over
     void stepEnds(bool whole);
+
+    /** The panel up now, where the PMI commands may make an annotation beside
+     * it (register 1254): one of \a doc, that waits for no pick. Else null
+     */
+    static TaskDlgCallout* takingNew(const App::Document* doc);
+    /// A command is about to make one, in a step of its own: what is typed and
+    /// not confirmed is taken first, and the present step ends
+    void aboutToMake();
+    /// It made \a obj in step \a step, which is ended: Cancel's to take back,
+    /// and the panel goes on to the new one
+    void made(PMI::Callout* obj, int step);
+    /// It made nothing: the panel goes on with the one it has
+    void madeNone();
+    /// The text height given in the panel, for one made while it is up; 0: none
+    double givenHeight() const
+    {
+        return _height;
+    }
     QDialogButtonBox::StandardButtons getStandardButtons() const override
     {
         return QDialogButtonBox::Ok | QDialogButtonBox::Cancel;

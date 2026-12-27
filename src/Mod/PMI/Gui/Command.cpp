@@ -30,6 +30,7 @@
 #include <set>
 
 #include <QMessageBox>
+#include <QPointer>
 
 #include <Bnd_Box.hxx>
 #include <BRepBndLib.hxx>
@@ -76,6 +77,7 @@
 
 #include <Mod/PMI/Gui/PMIGuiParams.h>
 
+#include "TaskCallout.h"
 #include "TaskQuery.h"
 #include "ViewProviderCallout.h"
 #include "ViewProviderView.h"
@@ -309,7 +311,13 @@ void offerTools()
 /// (PMIGuiParams::TextHeight)
 void sized(Gui::Command* cmd, const char* var)
 {
-    const double height = PMIGui::PMIGuiParams::getTextHeight();
+    double height = PMIGui::PMIGuiParams::getTextHeight();
+    auto gdoc = cmd->getActiveGuiDocument();
+    auto panel = gdoc ? PMIGui::TaskDlgCallout::takingNew(gdoc->getDocument()) : nullptr;
+    if (panel && panel->givenHeight() > 0.0) {
+        // Given in the panel that is up, which keeps it with OK
+        height = panel->givenHeight();
+    }
     if (height > 0.0) {
         cmd->doCommand(Gui::Command::Doc, "%s.TextHeight = %.17g", var, height);
     }
@@ -342,16 +350,95 @@ void settle(Gui::Command* cmd)
     cmd->doCommand(Gui::Command::Gui, "Gui.Selection.addSelection(_obj)");
 }
 
-void finish(Gui::Command* cmd)
+/** The step of a command that makes an annotation (register 1254), while an
+ * annotation's panel is up or not. It goes through a panel that is up, which
+ * goes on to the new one; with none the new one's panel opens. Either way it
+ * is a step of its own, that Cancel in the panel takes back with the rest.
+ * The panel is not in the recorded macro: replayed, it is not to open.
+ */
+class Making
 {
-    settle(cmd);
-    cmd->commitCommand();
-    offerTools();
-}
+public:
+    Making(Gui::Command* cmd, const char* name)
+        : cmd(cmd)
+        , gdoc(cmd->getActiveGuiDocument())
+        , panel(gdoc ? PMIGui::TaskDlgCallout::takingNew(gdoc->getDocument()) : nullptr)
+    {
+        if (panel) {
+            panel->aboutToMake();
+        }
+        cmd->openCommand(name);
+    }
+
+    ~Making()
+    {
+        // Thrown out of: the panel that is up has a step again all the same
+        if (!over && panel) {
+            panel->madeNone();
+        }
+    }
+
+    Making(const Making&) = delete;
+    Making& operator=(const Making&) = delete;
+
+    void none()
+    {
+        over = true;
+        cmd->abortCommand();
+        if (panel) {
+            panel->madeNone();
+        }
+    }
+
+    void done()
+    {
+        settle(cmd);
+        over = true;
+        int step = 0;
+        App::GetApplication().getActiveTransaction(&step, gdoc->getDocument());
+        cmd->commitCommand();
+        offerTools();
+        const auto made = Gui::Selection().getObjectsOfType<PMI::Callout>();
+        if (made.empty()) {
+            if (panel) {
+                panel->madeNone();
+            }
+            return;
+        }
+        if (!panel) {
+            gdoc->setEdit(Gui::Application::Instance->getViewProvider(made.front()));
+            panel = PMIGui::TaskDlgCallout::takingNew(gdoc->getDocument());
+        }
+        if (panel) {
+            panel->made(made.front(), step);
+        }
+    }
+
+    bool hasPanel() const
+    {
+        return !panel.isNull();
+    }
+
+private:
+    Gui::Command* cmd;
+    Gui::Document* gdoc;
+    QPointer<PMIGui::TaskDlgCallout> panel;
+    bool over = false;
+};
 
 bool haveDocument(Gui::Command* cmd)
 {
     return cmd->getActiveGuiDocument() != nullptr;
+}
+
+/// Whether an annotation may be made now: with no panel up, or beside that of
+/// an annotation of the same document (register 1254)
+bool mayMake(Gui::Command* cmd)
+{
+    auto gdoc = cmd->getActiveGuiDocument();
+    return gdoc
+        && (!Gui::Control().activeDialog()
+            || PMIGui::TaskDlgCallout::takingNew(gdoc->getDocument()));
 }
 }  // namespace
 
@@ -369,14 +456,16 @@ CmdPMIDatum::CmdPMIDatum()
     sWhatsThis = "PMI_Datum";
     sStatusTip = sToolTipText;
     sPixmap = "PMI_Datum";
+    // Beside an annotation's panel too: isActive() says when
+    eType |= ForEdit;
 }
 
 void CmdPMIDatum::activated(int)
 {
-    openCommand(QT_TRANSLATE_NOOP("Command", "PMI datum"));
+    Making making(this, QT_TRANSLATE_NOOP("Command", "PMI datum"));
     auto picks = pickedFaces(this, "Datum");
     if (picks.empty()) {
-        abortCommand();
+        making.none();
         return;
     }
     // A cylinder's datum is its axis
@@ -386,12 +475,12 @@ void CmdPMIDatum::activated(int)
     doCommand(Doc, "_obj.Letter = PMI.nextDatumLetter(_set, %s)",
               pyObject(picks[0].solid).c_str());
     refer(this, picks, kind);
-    finish(this);
+    making.done();
 }
 
 bool CmdPMIDatum::isActive()
 {
-    return haveDocument(this);
+    return mayMake(this);
 }
 
 // ---- PMI_DatumTarget ----
@@ -464,6 +553,8 @@ CmdPMIDatumTarget::CmdPMIDatumTarget()
     sWhatsThis = "PMI_DatumTarget";
     sStatusTip = sToolTipText;
     sPixmap = "PMI_DatumTarget";
+    // Beside an annotation's panel too: isActive() says when
+    eType |= ForEdit;
 }
 
 void CmdPMIDatumTarget::activated(int)
@@ -495,15 +586,15 @@ void CmdPMIDatumTarget::activated(int)
         Gui::Selection().rmvSelection(obj->getDocument()->getName(), obj->getNameInDocument(),
                                       sub.empty() ? nullptr : sub.c_str());
     }
-    openCommand(QT_TRANSLATE_NOOP("Command", "PMI datum target"));
+    Making making(this, QT_TRANSLATE_NOOP("Command", "PMI datum target"));
     auto picks = pickedFaces(this, "Datum target");
     if (picks.empty()) {
-        abortCommand();
+        making.none();
         return;
     }
     Base::Placement at;
     if (!targetOn(picks[0], at)) {
-        abortCommand();
+        making.none();
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("PMI"),
                              QObject::tr("Datum target: no point on the picked face"));
         return;
@@ -529,12 +620,12 @@ void CmdPMIDatumTarget::activated(int)
     }
     doCommand(Doc, "_obj.Number = max([t.Number for t in _datum.Targets] + [0]) + 1");
     doCommand(Doc, "_datum.Targets = _datum.Targets + [_obj]");
-    finish(this);
+    making.done();
 }
 
 bool CmdPMIDatumTarget::isActive()
 {
-    return haveDocument(this);
+    return mayMake(this);
 }
 
 // ---- PMI_GeometricTolerance ----
@@ -553,14 +644,16 @@ CmdPMIGeometricTolerance::CmdPMIGeometricTolerance()
     sWhatsThis = "PMI_GeometricTolerance";
     sStatusTip = sToolTipText;
     sPixmap = "PMI_GeometricTolerance";
+    // Beside an annotation's panel too: isActive() says when
+    eType |= ForEdit;
 }
 
 void CmdPMIGeometricTolerance::activated(int)
 {
-    openCommand(QT_TRANSLATE_NOOP("Command", "PMI geometric tolerance"));
+    Making making(this, QT_TRANSLATE_NOOP("Command", "PMI geometric tolerance"));
     auto picks = pickedFaces(this, "Geometric tolerance");
     if (picks.empty()) {
-        abortCommand();
+        making.none();
         return;
     }
     const auto type = picks[0].surface.type;
@@ -598,14 +691,12 @@ void CmdPMIGeometricTolerance::activated(int)
         doCommand(Doc, "_obj.Characteristic = 'ProfileOfSurface'");
     }
     refer(this, picks, kind);
-    finish(this);
-    // Then its frame is built in the panel
-    doCommand(Gui, "Gui.ActiveDocument.setEdit(_obj)");
+    making.done();
 }
 
 bool CmdPMIGeometricTolerance::isActive()
 {
-    return haveDocument(this);
+    return mayMake(this);
 }
 
 // ---- PMI_Dimension ----
@@ -625,14 +716,16 @@ CmdPMIDimension::CmdPMIDimension()
     sWhatsThis = "PMI_Dimension";
     sStatusTip = sToolTipText;
     sPixmap = "PMI_Dimension";
+    // Beside an annotation's panel too: isActive() says when
+    eType |= ForEdit;
 }
 
 void CmdPMIDimension::activated(int)
 {
-    openCommand(QT_TRANSLATE_NOOP("Command", "PMI dimension"));
+    Making making(this, QT_TRANSLATE_NOOP("Command", "PMI dimension"));
     auto picks = pickedFaces(this, "Dimension");
     if (picks.empty()) {
-        abortCommand();
+        making.none();
         return;
     }
     // What the elements have: a size, a distance or an angle between two
@@ -655,7 +748,7 @@ void CmdPMIDimension::activated(int)
                               "or the faces of a slot; pick two elements for the distance "
                               "between them")
                       .arg(int(picks.size())));
-        abortCommand();
+        making.none();
         return;
     }
     const auto& choice = choices.front();
@@ -672,12 +765,12 @@ void CmdPMIDimension::activated(int)
     else {
         refer(this, picks, nullptr);
     }
-    finish(this);
+    making.done();
 }
 
 bool CmdPMIDimension::isActive()
 {
-    return haveDocument(this);
+    return mayMake(this);
 }
 
 // ---- PMI_Note ----
@@ -694,25 +787,35 @@ CmdPMINote::CmdPMINote()
     sWhatsThis = "PMI_Note";
     sStatusTip = sToolTipText;
     sPixmap = "PMI_Note";
+    // Beside an annotation's panel too: isActive() says when
+    eType |= ForEdit;
 }
 
 void CmdPMINote::activated(int)
 {
-    openCommand(QT_TRANSLATE_NOOP("Command", "PMI note"));
+    Making making(this, QT_TRANSLATE_NOOP("Command", "PMI note"));
     auto picks = pickedFaces(this, "Note");
     if (picks.empty()) {
-        abortCommand();
+        making.none();
         return;
     }
     makeSet(this, picks);
     addToSet(this, "Note", "Note");
     doCommand(Doc, "_obj.Text = ['NOTE']");
     refer(this, picks, nullptr);
+    if (making.hasPanel()) {
+        making.done();
+        return;
+    }
     // Its text is typed in its panel, which opens at once and inside this
     // step: OK ends the step with the text, Cancel takes the note away again
     settle(this);
     PMIGui::ViewProviderCallout::editAsMade(true);
-    doCommand(Gui, "Gui.ActiveDocument.setEdit(_obj)");
+    const auto made = Gui::Selection().getObjectsOfType<PMI::Callout>();
+    if (!made.empty()) {
+        getActiveGuiDocument()->setEdit(
+            Gui::Application::Instance->getViewProvider(made.front()));
+    }
     PMIGui::ViewProviderCallout::editAsMade(false);
     auto gdoc = getActiveGuiDocument();
     if (!gdoc || !gdoc->getInEdit()) {
@@ -724,7 +827,7 @@ void CmdPMINote::activated(int)
 
 bool CmdPMINote::isActive()
 {
-    return haveDocument(this);
+    return mayMake(this);
 }
 
 // ---- PMI_Reattach ----

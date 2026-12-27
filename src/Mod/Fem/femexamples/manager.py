@@ -220,7 +220,10 @@ def run_analysis(doc, base_name, analysis=None, filepath="", run_solver=False,  
         return
 
     # a file name is needed for the besides dir to work
-    save_fc_file = join(filepath, (base_name + ".FCStd"))
+    # the ending goes with the format: under .FCStd another FreeCAD opens a compact
+    # file as an empty document, and saves that over it (register 1224)
+    ending = ".TStd" if doc.SaveSchemaVersion >= 5 else ".FCStd"
+    save_fc_file = join(filepath, base_name + ending)
     FreeCAD.Console.PrintMessage(f"Save FreeCAD file for {base_name} analysis to {save_fc_file}\n.")
     doc.saveAs(save_fc_file)
 

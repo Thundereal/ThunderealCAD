@@ -436,6 +436,9 @@ class ToolBitShape(Asset):
         try:
             # Create a new temporary document
             doc = FreeCAD.newDocument("TemporaryShapeDoc", hidden=True)
+            # The bytes go into a tool library, which one shares with FreeCAD: the
+            # standard format, and not this program's own (register 1224)
+            doc.SaveSchemaVersion = 4
 
             # Add the shape's body to the temporary document
             self.make_body(doc)

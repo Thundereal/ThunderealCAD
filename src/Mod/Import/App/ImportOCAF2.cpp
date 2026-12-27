@@ -1257,6 +1257,12 @@ App::Document* ImportOCAF2::getDocument(App::Document* doc, TDF_Label label)
     auto newDoc = App::GetApplication().newDocument(name.c_str(), name.c_str(), false);
     myNewDocuments.push_back(newDoc);
     newDoc->setUndoMode(0);
+    // In the format of the document they are linked from, under that format's
+    // ending: a compact file by the name of .fcstd is one every FreeCAD takes for
+    // its own, opens empty and saves over (registers 1220, 1224)
+    newDoc->SaveSchemaVersion.setValue(doc->getSaveSchemaVersion());
+    const std::string ending =
+        std::string(".") + App::Document::getFileExtension(newDoc->getSaveSchemaVersion());
 
     std::ostringstream ss;
     Base::FileInfo fi(doc->FileName.getValue());
@@ -1291,7 +1297,7 @@ App::Document* ImportOCAF2::getDocument(App::Document* doc, TDF_Label label)
         ss << path << '/' << fname;
         if(i>0) 
             ss << '_' << std::setfill('0') << std::setw(3) << i;
-        ss << ".fcstd";
+        ss << ending;
         Base::FileInfo fi(ss.str());
         if(!fi.exists()) {
             // No way to be sure the file name is legal, so just create one.
@@ -1312,7 +1318,7 @@ App::Document* ImportOCAF2::getDocument(App::Document* doc, TDF_Label label)
         ss << path << '/' << newDoc->getName();
         if(i>0)
             ss << '_' << std::setfill('0') << std::setw(3) << i;
-        ss << ".fcstd";
+        ss << ending;
         Base::FileInfo fi(ss.str());
         if (!fi.exists()) {
             if (!newDoc->saveAs(fi.filePath().c_str())) {

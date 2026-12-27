@@ -2637,6 +2637,154 @@ class TestView(Base):
                             self.assertEqual(PMI.solidReference(top, way), wanted, (top.Name, way))
                 self.assertEqual(PMI.solidReference(outer, "Inner.Plain.Face3"), (plain, "Face3"))
 
+    def edge_at(self, middle):
+        for i, e in enumerate(self.solid.Shape.Edges):
+            if (e.CenterOfMass - middle).Length < 1e-6:
+                return "Edge%d" % (i + 1)
+        raise AssertionError("no edge at %s" % middle)
+
+    def length(self, name, middle, reader):
+        return self.add("Dimension", name, Type="CurveLength", Reader=reader,
+                        References=[(self.solid, [self.edge_at(middle)])])
+
+    def test_of_planes_as_good_it_takes_one_its_reader_sees(self):
+        # An edge is square to two planes and is read from either side of each
+        # (1273). The first, from where the user's dimension was made: the
+        # front faces him by 0.616, the top by 0.547, and it lay in the top's
+        aside, back = V(0.567, -0.616, 0.547), V(-0.567, 0.616, 0.547)
+        front_top, back_top, left_front = V(20, 0, 10), V(20, 20, 10), V(0, 0, 5)
+        for name, middle, reader, z in (
+                ("Made", front_top, aside, V(0, -1, 0)),
+                # Nobody looked: a script, an older file
+                ("Script", front_top, V(), V(0, 0, 1)),
+                # Three faces alike: always the first
+                ("Isometric", front_top, V(1, -1, 1).normalize(), V(0, 0, 1)),
+                ("Nearly", front_top, V(1, -1.02, 1).normalize(), V(0, 0, 1)),
+                # Never from behind
+                ("BackHeight", V(40, 20, 5), back, V(0, 1, 0)),
+                ("FromBelow", V(20, 0, 0), V(0.3, -0.2, -0.93).normalize(), V(0, 0, -1)),
+                # Read from below it would lie at the bottom's height, over the
+                # front: above the front it lies beside the part
+                ("BelowOver", front_top, V(0.3, -0.5, -0.8).normalize(), V(0, -1, 0)),
+                # Beside the part before on it, though the right faces more
+                ("Beside", left_front, V(0.66, -0.5, 0.56).normalize(), V(0, -1, 0)),
+                # But not where it is too flat to read
+                ("Flat", left_front, V(0.98, -0.1, 0.17).normalize(), V(1, 0, 0))):
+            with self.subTest(name=name):
+                dim = self.length(name, middle, reader)
+                self.recompute()
+                self.assertTrue(self.z(dim.Plane).isEqual(z, 1e-9), (name, self.z(dim.Plane)))
+                self.assertTrue(dim.AutoPlace)
+                # upright: its text reads to the right or up as seen from there
+                y = dim.Plane.Rotation.multVec(V(0, 1, 0))
+                x = dim.Plane.Rotation.multVec(V(1, 0, 0))
+                self.assertGreater(max(y.z, y.y, x.z, x.y), 0.9)
+                self.doc.removeObject(dim.Name)
+
+    def test_the_plane_once_chosen_stays(self):
+        aside = V(0.66, -0.5, 0.56).normalize()
+        dim = self.length("Kept", V(20, 0, 10), V(0.567, -0.616, 0.547))
+        high = self.length("High", V(0, 0, 5), aside)
+        self.recompute()
+        was = [self.z(o.Plane) for o in (dim, high)]
+        self.assertEqual(tuple(dim.PlacedBy), tuple(dim.Reader))
+        # A larger text, another part: nothing turns
+        for change in (lambda: setattr(high, "TextHeight", 12),
+                       lambda: setattr(self.box, "Length", 200),
+                       lambda: setattr(self.box, "Height", 60),
+                       lambda: dim.touch()):
+            change()
+            self.recompute()
+            for o, z in zip((dim, high), was):
+                self.assertTrue(self.z(o.Plane).isEqual(z, 1e-9), (o.Name, self.z(o.Plane)))
+        self.box.Length, self.box.Height = 40, 10
+        self.recompute()
+        # Saved and opened, and in a copy, as it is
+        copy = self.doc.copyObject(dim)
+        self.set.addObject(copy)
+        self.recompute()
+        self.assertTrue(copy.Reader.isEqual(dim.Reader, 1e-12))
+        self.assertTrue(self.z(copy.Plane).isEqual(was[0], 1e-9))
+        folder = tempfile.mkdtemp()
+        try:
+            path = os.path.join(folder, "Kept.FCStd")
+            self.doc.saveCopy(path)
+            again = App.openDocument(path)
+            try:
+                for name, z in (("Kept", was[0]), ("High", was[1])):
+                    o = again.getObject(name)
+                    self.assertTrue(self.z(o.Plane).isEqual(z, 1e-9), name)
+                    o.touch()
+                again.recompute()
+                self.assertTrue(self.z(again.Kept.Plane).isEqual(was[0], 1e-9))
+                self.assertTrue(self.z(again.High.Plane).isEqual(was[1], 1e-9))
+            finally:
+                App.closeDocument(again.Name)
+        finally:
+            shutil.rmtree(folder)
+        App.setActiveDocument(self.doc.Name)
+        # Put on another edge from elsewhere it is chosen anew, and one Undo
+        # has both back
+        self.doc.UndoMode = 1
+        reader = V(dim.Reader)
+        self.doc.openTransaction("pick")
+        dim.Reader = V(-0.567, 0.616, 0.547)
+        dim.References = [(self.solid, [self.edge_at(V(20, 20, 0))])]
+        self.recompute()
+        self.doc.commitTransaction()
+        self.assertTrue(self.z(dim.Plane).isEqual(V(0, 1, 0), 1e-9), self.z(dim.Plane))
+        self.doc.undo()
+        self.assertTrue(dim.Reader.isEqual(reader, 1e-12), dim.Reader)
+        self.assertTrue(self.z(dim.Plane).isEqual(was[0], 1e-9), self.z(dim.Plane))
+        self.recompute()
+        self.assertTrue(self.z(dim.Plane).isEqual(was[0], 1e-9), self.z(dim.Plane))
+
+    def test_the_side_of_an_angle_a_hole_and_a_face(self):
+        # What has the one plane is read from its reader's side of it (1273)
+        aside, back = V(0.567, -0.616, 0.547), V(-0.567, 0.616, 0.547)
+        below = V(0.5, -0.5, -0.7).normalize()
+
+        def side(name, reader, z, **props):
+            obj = self.add("Note" if "Text" in props else "Dimension", name,
+                           Reader=reader, **props)
+            self.recompute()
+            self.assertTrue(self.z(obj.Plane).isEqual(z, 1e-9), (name, self.z(obj.Plane)))
+            self.doc.removeObject(obj.Name)
+
+        def corner():
+            return dict(Type="Angle", Features=[self.feature(LEFT), self.feature(TOP)])
+
+        side("AngleScript", V(), V(0, -1, 0), **corner())
+        side("AngleFront", aside, V(0, -1, 0), **corner())
+        side("AngleBack", back, V(0, 1, 0), **corner())
+        for kind, props in (("Dia", dict(Type="Diameter")), ("Note", dict(Text=["REAM"]))):
+            def on(point=HOLE):
+                key = "Feature" if "Text" in props else "Features"
+                feature = self.feature(point)
+                return dict(props, **{key: feature if key == "Feature" else [feature]})
+            side(kind + "Above", aside, V(0, 0, 1), **on())
+            side(kind + "Below", below, V(0, 0, -1), **on())
+        # A blind hole's from its open end, wherever the reader is
+        self.hole.Height = 6
+        self.recompute()
+        side("BlindBelow", aside, V(0, 0, -1), Type="Diameter",
+             Features=[self.feature(V(23, 10, 3))])
+        self.hole.Height = 10
+        pocket = self.doc.addObject("PartDesign::SubtractiveCylinder", "Pocket")
+        pocket.Radius, pocket.Height = 2, 6
+        pocket.AttachmentSupport = [(self.box, "Face6")]
+        pocket.MapMode = "FlatFace"
+        pocket.AttachmentOffset = App.Placement(V(8, 10, -6), App.Rotation())
+        self.body.addObject(pocket)
+        self.recompute()
+        side("BlindAbove", below, V(0, 0, 1), Type="Diameter",
+             Features=[self.feature(V(10, 10, 7))])
+        # What lies in its face stays there
+        side("Face", below, V(0, 0, 1), Text=["TOP"], Feature=self.feature(TOP))
+        # A text on an edge
+        side("EdgeBack", back, V(0, 1, 0), Text=["DEBURR"],
+             References=[(self.solid, [self.edge_at(V(0, 20, 5))])])
+
     def turned(self, name, angle=30.0, holder=False):
         """The part turned about z and moved, alone or in an App::Part that is
         too; a PMI view looking square at its front. Where it stands, the view"""

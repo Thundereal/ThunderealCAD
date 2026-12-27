@@ -55,6 +55,7 @@ class QToolButton;
 
 namespace Gui
 {
+class ViewerContext;
 class WidgetBlinker;
 }
 
@@ -303,6 +304,19 @@ public:
     void refill();
     /// Reattach from the menu: the panel waits for a pick at once
     void startPick();
+    /** \a going are about to be deleted (register 1241). The panel goes on
+     * first where the annotation it shows is one of them: to the next one of
+     * the same PMI view, in the tree's order, behind the last to the one before
+     * it, then the same in the group; with none left it closes, as by OK. The
+     * edit is another one's then where the one it was opened on goes: that has
+     * a panel of its own, which takes over this one's steps, for its Cancel
+     */
+    void makeWay(const std::vector<App::DocumentObject*>& going);
+    /// The undo step open now is one of those Cancel takes back: a deletion
+    /// while the panel is up
+    void takeStep();
+    /// Once what runs now is over, a step is open again for what is changed next
+    void goOnLater();
     QDialogButtonBox::StandardButtons getStandardButtons() const override
     {
         return QDialogButtonBox::Ok | QDialogButtonBox::Cancel;
@@ -315,6 +329,13 @@ private:
     /// The boxes for \a obj: the frame builder for a tolerance alone
     void show(PMI::Callout* obj);
     void openStep();
+    /// The panel's own step is the one open; one closed by a command is
+    /// Cancel's to take back all the same
+    void holdStep();
+    void addStep(int step);
+    /// Of those not in \a going, the one the panel goes on to from \a from
+    static PMI::Callout* nextOf(PMI::Callout* from, const Gui::ViewerContext* viewer,
+                                const std::vector<App::DocumentObject*>& going);
     /// What was given to the annotation shown: one undo step, none where
     /// nothing was changed
     void endStep();
@@ -330,8 +351,13 @@ private:
     App::DocumentObjectT _host;
     /// The steps ended so far: Cancel's to take back
     std::vector<int> _steps;
+    /// The one opened last, which any command may have closed since
+    int _step = 0;
+    bool _goingOn = false;
     double _height = 0.0;
     fastsignals::scoped_connection _deleted;
+    fastsignals::scoped_connection _undone;
+    fastsignals::scoped_connection _redone;
     bool _ended = false;
     bool _following = false;
 };

@@ -1337,10 +1337,7 @@ bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbV
     _drag.lit = Gui::Selection().getPreselection().Object;
     if (_drag.lit.getSubObject() != callout) {
         // Not lit, with the lighting switched off: by the way through its part
-        const auto parents = callout->getParents();
-        _drag.lit = parents.empty()
-            ? App::SubObjectT(callout, "")
-            : App::SubObjectT(parents.front().first, parents.front().second.c_str());
+        _drag.lit = pathTo(callout);
     }
     _drag.toggles = QApplication::keyboardModifiers() & Qt::ControlModifier;
     _drag.moved = App::DocumentObjectT(moved);
@@ -1368,6 +1365,50 @@ ViewProviderCallout::SelectionOff::~SelectionOff()
     if (_was && !_alive.expired()) {
         _viewer->setSelectionEnabled(true);
     }
+}
+
+App::SubObjectT ViewProviderCallout::pathTo(const App::DocumentObject* obj)
+{
+    const auto parents = obj->getParents();
+    return parents.empty()
+        ? App::SubObjectT(obj, "")
+        : App::SubObjectT(parents.front().first, parents.front().second.c_str());
+}
+
+void ViewProviderCallout::select(const App::DocumentObject* obj)
+{
+    clicked(pathTo(obj), false);
+}
+
+bool ViewProviderCallout::acceptDeletionInEdit(const App::DocumentObject* obj)
+{
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    if (!mine || mine->host() != getObject()) {
+        return false;
+    }
+    // Refused or not, Delete closed the panel's undo step
+    mine->goOnLater();
+    return obj && obj->isDerivedFrom<PMI::Callout>()
+        && obj->getDocument() == getObject()->getDocument();
+}
+
+void ViewProviderCallout::makeWayForDeletion(const std::vector<App::DocumentObject*>& objs)
+{
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    if (mine && mine->host() == getObject()) {
+        mine->makeWay(objs);
+    }
+}
+
+bool ViewProviderCallout::onDelete(const std::vector<std::string>& subs)
+{
+    // By the panel that is up now: Cancel in it brings this one back
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    auto host = mine ? mine->host() : nullptr;
+    if (host && getObject() && host->getDocument() == getObject()->getDocument()) {
+        mine->takeStep();
+    }
+    return ViewProviderDocumentObject::onDelete(subs);
 }
 
 void ViewProviderCallout::clicked(const App::SubObjectT& lit, bool toggles)

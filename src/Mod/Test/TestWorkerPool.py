@@ -2738,6 +2738,75 @@ class TestWorkerRecompute(unittest.TestCase):
                     self.assertEqual(by_worker, here)
                     self.assertEqual({state for _, state in here.values()}, {"Valid"})
 
+    def withoutTheFileOf(self, path, name):
+        """The archive at `path` without the files of property `name`"""
+        members = ArchiveMembers.members(path)
+        left = [m for m in members if not m[0].filename.startswith("blobs/" + name)]
+        self.assertLess(len(left), len(members), [m[0].filename for m in members])
+        with zipfile.ZipFile(path, "w") as archive:
+            for member, data in left:
+                archive.writestr(member, data)
+
+    def testACopyLackingAFileOfTheDocumentIsNotWorkedOn(self):
+        """What a worker makes from a property its copy left with nothing is
+        not what the document gives: the recompute is done here, and the
+        property named (register 1280)"""
+        import Part
+
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetBool("FromLog", False)  # the copy a file, to take one out of
+        self.addCleanup(group.RemBool, "FromLog")
+        given = self.doc.addObject("Part::Feature", "Given")
+        given.Shape = Part.makeBox(1, 2, 3)
+        reads = self.doc.addObject("Part::Compound", "Reads")
+        reads.Links = [given]
+        said = []
+
+        def listen(notifier, message, level):
+            if "lacks the file" in message:
+                said.append(message)
+
+        App.Console.AttachObserver(listen)
+        self.addCleanup(App.Console.DetachObserver, listen)
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        folder = self.pool.info()["Copy"]
+        copies = [n for n in os.listdir(folder) if n.startswith(self.doc.Name + ".")]
+        self.assertEqual(len(copies), 1, os.listdir(folder))
+        self.withoutTheFileOf(os.path.join(folder, copies[0]), "Given.Shape")
+        before = self.pool.recomputeInfo()["Applied"]
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["Unfit"], info["Applied"]), (1, before), info)
+        self.assertIn("Given.Shape", info["Reason"])
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("Given.Shape", said[0])
+        self.assertTrue(reads.Shape.isNull(), "nothing of it is put in")
+        self.doc.recompute()
+        self.assertAlmostEqual(reads.Shape.Volume, 6.0)
+
+    def testAFileTheDocumentLacksTooLeavesTheWorkersResult(self):
+        """Neither has the content: both work from the same nothing, and a
+        worker makes it as any other (register 1280)"""
+        import Part
+
+        path = os.path.join(_temp.mkdtemp(), "lacking.FCStd")
+        given = self.doc.addObject("Part::Feature", "Given")
+        given.Shape = Part.makeBox(1, 2, 3)
+        whole = self.doc.addObject("Part::Feature", "Whole")
+        whole.Shape = Part.makeBox(1, 1, 5)
+        reads = self.doc.addObject("Part::Compound", "Reads")
+        self.doc.saveAs(path)
+        App.closeDocument(self.doc.Name)
+        self.withoutTheFileOf(path, "Given.Shape")
+        self.doc = App.openDocument(path)
+        self.pool = App.workerPool(self.doc)
+        self.assertTrue(self.doc.Given.Shape.isNull())
+        self.doc.Reads.Links = [self.doc.Whole]
+        info = self.byWorker()
+        self.assertEqual((info["Unfit"], info["ExecutedHereNames"]), (0, []), info)
+        self.assertAlmostEqual(self.doc.Reads.Shape.Volume, 5.0)
+
     def testAClassAWorkerCannotRestoreMakesTheRecomputeUnfit(self):
         """The copy's restore could not make a Python object: the copy is
         not worked on, the recompute answered unfit -- not cancelled, which

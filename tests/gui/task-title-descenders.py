@@ -11,9 +11,11 @@ one titled in letters that go below the line and one in letters that do not. Cla
   - each title is drawn over as many rows of pixels as with all the room it wants, its header
     made 60 high;
   - so it is in letters a fifth larger;
-  - in letters of the usual size the header is as high as it was, 25.
+  - in letters of the usual size the header is as high as it was: what the platform's panel
+    scheme says (headerSize in src/Gui/QSint/actionpanel), 28 on a Mac and 25 elsewhere.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -24,6 +26,7 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 THEME = os.environ.get("GT_THEME", "Light")
+HEADER = 28 if sys.platform == "darwin" else 25
 TITLES = ("Edge type, page gypqj", "Move the Box")
 
 
@@ -89,8 +92,8 @@ def body():
         if not check("the title '%s' is there" % text, button is not None):
             continue
         header = button.parentWidget()
-        check("'%s': the header is as high as it was" % text, header.height() == 25,
-              header.height())
+        check("'%s': the header is as high as it was" % text, header.height() == HEADER,
+              "%d, not %d" % (header.height(), HEADER))
         header.grab().save(os.path.join(OUT, "title-%s-%d.png" % (THEME, TITLES.index(text))))
         for size in ("usual", "larger"):
             if size == "larger":

@@ -544,6 +544,8 @@ def replay(doc_name, text):
                 elif kind == "call":
                     getattr(view, op["name"])()
                 elif kind == "proxy":
+                    if view.Proxy is None:
+                        continue  # a view with no class of its own: nobody to ask
                     getattr(view.Proxy, op["name"])(*[arg(a, view) for a in op.get("args", [])])
             except Exception as e:  # pylint: disable=broad-except
                 App.Console.PrintWarning("%s: what a worker did to its view not done here: "

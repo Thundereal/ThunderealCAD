@@ -11,9 +11,9 @@ checked:
   - OK is one undo step: one undo puts all of it back, one redo sets it again,
     and neither switches the dimension's automatic position off;
   - Cancel puts back what the panel changed and leaves no undo step;
-  - Esc and Shift+Esc do what they do in every edit of the program: a plain
-    Esc leaves the panel up, Shift+Enter (End edit) ends it keeping the change,
-    Shift+Esc (Cancel edit) taking it back
+  - Esc and the two keys do what they do in every edit of the program: a plain
+    Esc leaves the panel up, Shift+Esc (End edit) ends it keeping the change,
+    Cancel edit's key taking it back
     as one undo step, and with "Escape ends the edit" ticked Esc cancels;
   - a new note opens its panel at once with its text selected, ready to
     type: OK is one undo step for the note and its text, Cancel takes the
@@ -459,8 +459,8 @@ def run():
                 check("a plain Esc leaves the panel up, as in every edit of the program",
                       panel() is not None and near(dia.TextHeight.Value, 7.0),
                       (panel() is not None, dia.TextHeight))
-                escape(height, Qt.ShiftModifier, Qt.Key_Return)
-                check("Shift+Enter ends the edit and keeps the change, one undo step",
+                escape(height, Qt.ShiftModifier)
+                check("Shift+Esc ends the edit and keeps the change, one undo step",
                       panel() is None and near(dia.TextHeight.Value, 7.0)
                       and doc.UndoCount == steps + 1,
                       (panel() is None, dia.TextHeight, steps, doc.UndoCount))
@@ -474,8 +474,9 @@ def run():
                 height = field(QtWidgets.QDoubleSpinBox, "textHeight")
                 height.setValue(7.0)
                 pump(10)
-                escape(height, Qt.ShiftModifier)
-                check("Shift+Esc ends the edit and takes the change back, no undo step",
+                cancel = QtGui.QKeySequence(Gui.Command.get("Std_CancelEdit").getShortcut())[0]
+                escape(height, cancel.keyboardModifiers(), cancel.key())
+                check("Cancel edit's key ends the edit and takes the change back, no undo step",
                       panel() is None and near(dia.TextHeight.Value, was[0])
                       and doc.UndoCount == steps,
                       (panel() is None, dia.TextHeight, steps, doc.UndoCount))

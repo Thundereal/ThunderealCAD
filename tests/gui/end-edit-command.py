@@ -2,8 +2,8 @@
 entry 203).
 
 Escape no longer ends an edit by default: Std_ResetEdit ("End edit",
-Shift+Enter unless the user rebinds it) does, keeping the changes, and
-Std_CancelEdit (Shift+Esc) taking them back (ok-and-cancel-keys.py); both are
+Shift+Esc unless the user rebinds it) does, keeping the changes, and
+Std_CancelEdit (Ctrl+Shift+X) taking them back (ok-and-cancel-keys.py); both are
 active only while the current view is in edit. View/EscapeEndsEdit brings the old Escape back,
 for every edit alike: the Sketcher's own LeaveSketchWithEscape is gone, and
 one left in a configuration changes nothing (2026-12-09). A task dialog

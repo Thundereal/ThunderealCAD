@@ -21067,9 +21067,11 @@ void Document::collectFileBlobs(const std::vector<App::DocumentObject*>& objs) c
 {
     auto &manager = getFileBlobManager();
 
+    // The property that names content it has not, if one does
     auto collect = [&manager](const PropertyContainer *container) {
+        const Property* lost = nullptr;
         if (!container) {
-            return;
+            return lost;
         }
         std::vector<Property*> props;
         container->getPropertyList(props);
@@ -21080,8 +21082,11 @@ void Document::collectFileBlobs(const std::vector<App::DocumentObject*>& objs) c
             // left off it loses its content silently.
             if (auto owner = dynamic_cast<BlobReferrerProperty*>(prop)) {
                 owner->collectBlobs(manager, nullptr);
+                if (!lost && owner->namesLostContent())
+                    lost = prop;
             }
         }
+        return lost;
     };
 
     collect(this);
@@ -21095,7 +21100,12 @@ void Document::collectFileBlobs(const std::vector<App::DocumentObject*>& objs) c
         if (d->saveSeq) {
             d->saveSeq->next();
         }
-        collect(obj);
+        // Said, or a save would be without it and nobody told (register 1290)
+        const Property* lost = collect(obj);
+        if (lost && d->lostContentSaid.insert(obj->getID()).second) {
+            FC_WARN(obj->Label.getValue() << ": an image its " << lost->getName()
+                    << " names is not in the document, and is not in what is saved");
+        }
     }
 
     // The view tier answers for itself: its properties are written later than

@@ -2007,6 +2007,13 @@ void PropertyElementAppearance::collectBlobs(FileBlobManager &manager,
     }
 }
 
+bool PropertyElementAppearance::namesLostContent() const
+{
+    return std::any_of(std::begin(_held), std::end(_held), [](const auto &held) {
+        return held && held->list.namesLostContent();
+    });
+}
+
 void PropertyElementAppearance::assignRestoredBlob(const FileBlobHandle &blob)
 {
     // Each list asks for its own content and is answered itself; this is

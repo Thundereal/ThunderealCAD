@@ -223,6 +223,11 @@ public:
      */
     virtual void collectBlobs(FileBlobManager& manager, const DocumentObject* object) const = 0;
 
+    /** Whether the last collectBlobs() found the value naming content that is
+     * not held: the save then is without it, which the document says.
+     */
+    virtual bool namesLostContent() const { return false; }
+
     /** Whether the content this property refers to is LOST when the save
      * writes no store.
      *

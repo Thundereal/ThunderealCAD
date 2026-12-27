@@ -313,6 +313,8 @@ void DlgCustomToolbars::importCustomToolbars(const QByteArray& name)
 
         if (ToolBarManager::isCustomToolBarName(h->GetGroupName()))
             id = ToolBarManager::generateToolBarID(name.constData(), h->GetGroupName());
+        else
+            id = toolbarName;
 
         auto toolbar = getMainWindow()->findChild<QToolBar*>(id);
         if (toolbar)
@@ -619,8 +621,9 @@ void DlgCustomToolbars::onDeleteButtonClicked()
     QTreeWidgetItem* item = ui->toolbarTreeWidget->currentItem();
     if (item && !item->parent() && item->isSelected()) {
         int index = ui->toolbarTreeWidget->indexOfTopLevelItem(item);
-        ui->toolbarTreeWidget->takeTopLevelItem(index);
+        // While it is listed: one of another program's is found by its title
         removeCustomToolbar(item->data(0, Qt::UserRole).toString());
+        ui->toolbarTreeWidget->takeTopLevelItem(index);
         delete item;
     }
 
@@ -649,8 +652,9 @@ void DlgCustomToolbars::onRenameButtonClicked()
                 }
             }
 
-            item->setText(0, text);
+            // Found by its old title, where that is what it goes by
             renameCustomToolbar(item->data(0, Qt::UserRole).toString(), text);
+            item->setText(0, text);
             renamed = true;
         }
     }
@@ -853,6 +857,17 @@ bool DlgCustomToolbars::checkWorkbench(QString *id) const
     if (id && ToolBarManager::isCustomToolBarName(id->toUtf8().constData()))
         *id = QStringLiteral("Custom_%1_%2").arg(
                 QString::fromUtf8(data.constData()), *id);
+    else if (id) {
+        // "Custom_1", as FreeCAD's own dialog and the Addon Manager name one:
+        // the toolbar goes by its title (Workbench::setupCustomToolbars())
+        for (int i = 0; i < ui->toolbarTreeWidget->topLevelItemCount(); i++) {
+            const QTreeWidgetItem* item = ui->toolbarTreeWidget->topLevelItem(i);
+            if (item->data(0, Qt::UserRole).toString() == *id) {
+                *id = item->text(0);
+                break;
+            }
+        }
+    }
     return true;
 }
 
@@ -866,8 +881,12 @@ void DlgCustomToolbarsImp::renameCustomToolbar(QString id, const QString& new_na
 {
     if (checkWorkbench(&id)) {
         auto tb = getMainWindow()->findChild<QToolBar*>(id);
-        if (tb)
+        if (tb) {
+            // One that goes by its title goes by the new one
+            if (tb->objectName() == tb->windowTitle())
+                tb->setObjectName(new_name);
             tb->setWindowTitle(new_name);
+        }
     }
 }
 

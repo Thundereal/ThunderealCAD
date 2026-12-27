@@ -20,6 +20,8 @@ Claims:
     workbench not opened yet, and the workbenches are found by theirs;
   - a name with no command of today's is refused, saying what comes nearest;
   - the user's settings are as they were;
+  - a toolbar stored as "Custom_1", as FreeCAD's dialog and the Addon Manager name
+    one, follows the Customize dialog at once: its buttons, name, tick, and end;
   - a command an add-on registers by an old name is the one that name gives;
   - GT_AWAY: the program starts in the usual workbench, and the setting still names
     the add-on's, so that it is there again with the add-on.
@@ -122,6 +124,93 @@ class OfAnAddon:
         OfAnAddon.ran += 1
 
 
+def customize():
+    """The Customize dialog's own buttons on the toolbar "Custom_1", as FreeCAD and the
+    Addon Manager name one: the toolbar on the screen follows at once (register 1242)"""
+    FreeCADGui.runCommand("Std_DlgCustomize")
+    settle(1.0)
+    page = [w for w in QtWidgets.QApplication.allWidgets()
+            if w.metaObject().className() == "Gui::Dialog::DlgCustomToolbarsImp"][0]
+    tabs = page.parentWidget()
+    while not isinstance(tabs, QtWidgets.QTabWidget):
+        tabs = tabs.parentWidget()
+    tabs.setCurrentWidget(page)
+    settle(0.5)
+    tree = page.findChild(QtWidgets.QTreeWidget, "toolbarTreeWidget")
+    benches = page.findChild(QtWidgets.QComboBox, "workbenchBox")
+    benches.setCurrentIndex(benches.findData("Global"))
+    settle(0.3)
+
+    def top(title):
+        found = [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())
+                 if tree.topLevelItem(i).text(0) == title]
+        return found[0] if found else None
+
+    def pick(title, text=None):
+        # held while its child is used: PySide lets go of both else
+        bar = top(title)
+        bar.setExpanded(True)
+        lines = [bar.child(i) for i in range(bar.childCount())]
+        tree.setCurrentItem([x for x in lines if text in x.text(0)][0] if text else bar)
+        settle(0.2)
+
+    def press(name):
+        page.findChild(QtWidgets.QAbstractButton, name).click()
+        settle(0.3)
+
+    def shown(title):
+        bars = FreeCADGui.getMainWindow().findChildren(QtWidgets.QToolBar)
+        return any(b.isVisible() for b in bars if b.windowTitle() == title)
+
+    def answer(text):
+        box = QtWidgets.QApplication.activeModalWidget()
+        box.findChild(QtWidgets.QLineEdit).setText(text)
+        box.accept()
+
+    everywhere = "Mine everywhere"
+    was = buttons(everywhere)
+    pick(everywhere, "Pocket")
+    press("moveActionUpButton")
+    check("Customize: a button moved up is so in the toolbar at once",
+          buttons(everywhere) == [was[0], was[2], was[1]], (was, buttons(everywhere)))
+    press("moveActionDownButton")
+    check("and moved down again", buttons(everywhere) == was, buttons(everywhere))
+    press("moveActionLeftButton")
+    check("taken out, it is gone from the toolbar at once", buttons(everywhere) == was[:2],
+          buttons(everywhere))
+
+    QtCore.QTimer.singleShot(500, lambda: answer("Another name"))
+    pick(everywhere)
+    press("renameButton")
+    check("given another name, the toolbar has it", buttons("Another name") == was[:2]
+          and buttons(everywhere) is None, (buttons("Another name"), buttons(everywhere)))
+    pick("Another name", "Job")
+    press("moveActionLeftButton")
+    check("and a button taken out of it then is gone too",
+          buttons("Another name") == was[:1], buttons("Another name"))
+
+    QtCore.QTimer.singleShot(500, lambda: answer("A second one"))
+    press("newButton")
+    group = FreeCAD.ParamGet(BASE + "Workbench/Global/Toolbar")
+    check("a second one made: both are stored", len(group.GetGroups()) == 2, group.GetGroups())
+    top("Another name").setCheckState(0, QtCore.Qt.Unchecked)
+    settle(0.3)
+    check("its tick taken away, the toolbar is hidden",
+          not shown("Another name") and shown("A second one"),
+          (shown("Another name"), shown("A second one")))
+    top("Another name").setCheckState(0, QtCore.Qt.Checked)
+    settle(0.3)
+    check("ticked again it is shown", shown("Another name"))
+
+    pick("Another name")
+    press("deleteButton")
+    check("deleted, it is gone, and the other is not",
+          not shown("Another name") and shown("A second one") and len(group.GetGroups()) == 1,
+          (buttons("Another name"), group.GetGroups()))
+    page.window().close()
+    settle(0.5)
+
+
 def away():
     general = FreeCAD.ParamGet(BASE + "Preferences/General")
     check("it starts in the usual workbench",
@@ -206,6 +295,8 @@ def run():
     command.resetShortcut()
     check("its default put back is not Path_Job's old one", shortcut("CAM_Job") not in (
         "Ctrl+Alt+J", "Ctrl+Alt+M"), (shortcut("CAM_Job"), default))
+
+    customize()
 
     FreeCADGui.addCommand("Path_Job", OfAnAddon())
     FreeCADGui.runCommand("Path_Job")

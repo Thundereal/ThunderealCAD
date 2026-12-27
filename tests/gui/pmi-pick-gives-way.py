@@ -10,6 +10,7 @@ Classic and Dark. Claims, at every step:
   - the panel's least width is the same whichever the button shows, and does not grow;
 and at the least width:
   - the button still arms the pick, and says what it does in its tooltip;
+  - its icon reads as a text would: many a pixel stands out of the button by 4.5 to 1;
   - the name's tooltip is the whole of it.
 """
 import os
@@ -126,6 +127,28 @@ def look(panel, i):
                      or not row.rect().contains(pick.geometry()))}
 
 
+def light_of(colour):
+    """The relative luminance of WCAG 2"""
+    def part(v):
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return (0.2126 * part(colour.redF()) + 0.7152 * part(colour.greenF())
+            + 0.0722 * part(colour.blueF()))
+
+
+def reads(button):
+    """How many of the pixels in the middle of the button stand out of its ground, 4.5 to 1"""
+    image = button.grab().toImage()
+    ratio = image.devicePixelRatio()
+    edge = int(4 * ratio)
+    ground = light_of(image.pixelColor(edge, edge))
+    count = 0
+    for x in range(edge, image.width() - edge):
+        for y in range(edge, image.height() - edge):
+            a, b = sorted((ground, light_of(image.pixelColor(x, y))))
+            count += (b + 0.05) / (a + 0.05) >= 4.5
+    return int(count / ratio / ratio)
+
+
 def sweep(panel, dock, where):
     main = Gui.getMainWindow()
     seen = []
@@ -182,6 +205,9 @@ def run():
             check("%s: the button says what it does" % theme,
                   "Pick" in pick.toolTip() and "Pick" in (pick.accessibleName() or pick.text()),
                   (pick.toolTip(), pick.accessibleName()))
+            clear = reads(pick)
+            check("%s: its icon reads" % theme, not pick.text() and clear >= 40,
+                  "%d pixels stand out" % clear)
             pick.click()
             settle(0.2)
             check("%s: and does it" % theme, pick.isChecked())

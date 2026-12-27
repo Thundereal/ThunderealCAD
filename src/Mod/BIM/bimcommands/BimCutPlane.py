@@ -88,7 +88,9 @@ class CutPlaneTaskPanel:
         )
         FreeCADGui.doCommand("sels = FreeCADGui.Selection.getSelectionEx('', 0)")
 
-        self.previewObj = FreeCAD.ActiveDocument.addObject("Part::Feature", "PreviewCutVolume")
+        self.previewObj = FreeCAD.ActiveDocument.addObject(
+            "Part::Feature", "PreviewCutVolume", preview=True
+        )
         self.previewObj.ViewObject.ShapeColor = (1.00, 0.00, 0.00)
         self.previewObj.ViewObject.Transparency = 75
 

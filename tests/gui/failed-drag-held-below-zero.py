@@ -93,18 +93,18 @@ def run():
     doc.recompute()
     edit(pad)
 
-    # ---- the tolerance: ten times itself on this profile, and from -3 on it fails ----
+    # ---- the tolerance: from -3 on it fails ----
     cam = view().getCameraNode()
-    cam.height.setValue(110)
+    cam.height.setValue(30)
     pump(40)
     line = None
-    for at, out in ((V(10, 3, 0), V(1, 0, 0)), (V(0, 3, 0), V(-1, 0, 0))):
+    for at, out in ((V(5, 0, 0), V(0, -1, 0)), (V(5, 6, 0), V(0, 1, 0))):
         x, y = view().getPointOnViewport(at)
         if dragger_at(x, y, "LinearDraggerContainer"):
             line = (at, out)
     if check("the tolerance's handle is on the outline", line is not None):
         at, out = line
-        way = [0, -36, -37, -38, -39, -40, -41, 4, 8]
+        way = [0, -4, -4.3, -4.6, -4.9, -5.2, -5.5, 1, 2]
         judge("the tolerance", pad,
               go([view().getPointOnViewport(at + out * d) for d in way], lambda: pad.Fit.Value), 2)
     leave()

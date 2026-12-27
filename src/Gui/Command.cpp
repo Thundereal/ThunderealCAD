@@ -72,6 +72,7 @@
 #include "WorkbenchManager.h"
 #include "Workbench.h"
 #include "PieMenu.h"
+#include "RenamedCommands.h"
 #include "ShortcutManager.h"
 #include "SceneControl.h"
 
@@ -2464,6 +2465,60 @@ std::vector <Command*> CommandManager::getGroupCommands(const char *sGrpName) co
 
 Command* CommandManager::getCommandByName(const char* sName) const
 {
+    if (Command* cmd = findCommand(sName)) {
+        return cmd;
+    }
+    const std::string today = RenamedCommands::today(sName);
+    if (today.empty()) {
+        return nullptr;
+    }
+    Command* cmd = findCommand(today.c_str());
+    if (!cmd) {
+        cmd = findIn(RenamedCommands::broughtBy(sName), today.c_str());
+    }
+    if (cmd) {
+        static std::set<std::string> told;
+        if (told.insert(sName).second) {
+            Base::Console().Log("The command '%s' is '%s' now\n", sName, today.c_str());
+        }
+    }
+    return cmd;
+}
+
+bool CommandManager::isRegistered(const char* sName) const
+{
+    return _sCommands.count(sName) != 0;
+}
+
+std::string CommandManager::noSuchCommand(const char* sName)
+{
+    std::string text = std::string("No such command '") + sName + "'";
+    const std::string nearest = RenamedCommands::nearest(sName);
+    if (!nearest.empty()) {
+        text += ", it is gone; what comes nearest: " + nearest;
+    }
+    return text;
+}
+
+Command* CommandManager::findIn(const std::string& workbench, const char* sName) const
+{
+    if (workbench.empty()) {
+        return nullptr;
+    }
+    // as in findCommand(): not again from inside its own initialization
+    const char* initializing = Application::Instance->initializingWorkbench();
+    if ((initializing && workbench == initializing)
+        || !_sPendingWorkbench.insert(workbench).second) {
+        return nullptr;
+    }
+    Application::Instance->initializeWorkbench(workbench.c_str());
+    _sPendingWorkbench.erase(workbench);
+    auto it = _sCommands.find(sName);
+    return it == _sCommands.end() ? nullptr : it->second;
+}
+
+Command* CommandManager::findCommand(const char* sName) const
+{
     std::map<std::string,Command*>::const_iterator it = _sCommands.find( sName );
     if ( it == _sCommands.end() ) {
         static ParameterGrp::handle hGrp;
@@ -2489,7 +2544,10 @@ Command* CommandManager::getCommandByName(const char* sName) const
         _sPendingWorkbench.erase(workbench);
         it = _sCommands.find(sName);
         if (it == _sCommands.end()) {
-            hGrp->RemoveASCII(sName);
+            // an older version may still read its own (register 1227)
+            if (RenamedCommands::today(sName).empty()) {
+                hGrp->RemoveASCII(sName);
+            }
             return nullptr;
         }
     }

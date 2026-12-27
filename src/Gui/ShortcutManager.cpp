@@ -36,6 +36,7 @@
 #include "ShortcutManager.h"
 #include "Application.h"
 #include "Command.h"
+#include "MainWindow.h"
 #include "Window.h"
 #include "Action.h"
 #include "RenamedCommands.h"
@@ -138,13 +139,17 @@ void ShortcutManager::OnChange(Base::Subject<const char*> &src, const char *reas
     if (cmd) {
         auto accel = cmd->getAccel();
         if (!accel) accel = "";
+        // Without an action a command has no other shortcut than the stored
+        // one, the new one already: that it changed is said all the same
+        const bool hadAction = cmd->getAction() != nullptr;
         QKeySequence oldShortcut = cmd->getShortcut();
         // by its own name: `reason` may be one it had in an older version
         QKeySequence newShortcut = getShortcut(cmd->getName(), accel);
-        if (oldShortcut != newShortcut) {
+        if (oldShortcut != newShortcut)
             cmd->setShortcut(newShortcut.toString());
+        reachUserShortcut(cmd);
+        if (oldShortcut != newShortcut || !hadAction)
             shortcutChanged(cmd->getName(), oldShortcut);
-        }
     }
 }
 
@@ -176,6 +181,7 @@ void ShortcutManager::resetAll()
                 if (!accel) accel = "";
                 cmd->setShortcut(getShortcut(nullptr, accel));
             }
+            reachUserShortcut(cmd);
         }
     }
     shortcutChanged("", QKeySequence());
@@ -209,6 +215,44 @@ void ShortcutManager::storeDefault(const char *cmd, const char *accel)
         hShortcuts->SetASCII(cmd, accel ? accel : "");
     else
         hShortcuts->RemoveASCII(cmd);
+}
+
+void ShortcutManager::reachUserShortcuts()
+{
+    for (const auto &v : hShortcuts->GetASCIIMap()) {
+        if (auto cmd = Application::Instance->commandManager().getCommandByName(v.first.c_str()))
+            reachUserShortcut(cmd);
+    }
+}
+
+void ShortcutManager::reachUserShortcut(Command *cmd)
+{
+    // The program's own commands, and the user's macros, are named so
+    if (!boost::starts_with(cmd->getName(), "Std_"))
+        return;
+    auto mainWindow = getMainWindow();
+    if (!mainWindow)
+        return;
+    // By its name, or one it had in an older version. No Std_ command has one
+    // today; once one has, storeDefault() stores its default as if the user
+    // had given it, and a reset one is then reached by that.
+    std::string accel;
+    if (storedShortcut(cmd->getName(), accel) && !accel.empty()) {
+        cmd->initAction();
+        auto action = cmd->getAction() ? cmd->getAction()->action() : nullptr;
+        // One action, whatever shows it besides: its key is heard once
+        if (action && !action->associatedObjects().contains(mainWindow)) {
+            mainWindow->addAction(action);
+            reached[cmd->getName()] = action;
+        }
+        return;
+    }
+    auto it = reached.find(cmd->getName());
+    if (it != reached.end()) {
+        if (it->second)
+            mainWindow->removeAction(it->second);
+        reached.erase(it);
+    }
 }
 
 QString ShortcutManager::getShortcut(const char *cmdName, const char *accel)

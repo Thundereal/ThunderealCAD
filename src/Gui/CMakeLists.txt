@@ -449,6 +449,7 @@ SET(Command_CPP_SRCS
     AnimationCamera.cpp
     CommandPyImp.cpp
     ShortcutManager.cpp
+    ShortcutEditor.cpp
     CommandCompleter.cpp
     OmniSearch.cpp
     OmniSearchBox.cpp
@@ -462,6 +463,7 @@ SET(Command_SRCS
     Command.h
     CommandT.h
     ShortcutManager.h
+    ShortcutEditor.h
     CommandCompleter.h
     OmniSearch.h
     OmniSearchBox.h

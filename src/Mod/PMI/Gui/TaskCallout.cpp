@@ -214,6 +214,11 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
     bold.setBold(true);
     _name->setFont(bold);
     form->addRow(_name);
+    _hidden = new QLabel(this);
+    _hidden->setObjectName(QStringLiteral("hiddenNote"));
+    _hidden->setWordWrap(true);
+    _hidden->hide();
+    form->addRow(_hidden);
     if (obj->isDerivedFrom<PMI::Datum>()) {
         addLetter(form);
     }
@@ -333,6 +338,19 @@ PMI::Callout* TaskCallout::object() const
     return freecad_cast<PMI::Callout*>(_obj.getObject());
 }
 
+void TaskCallout::sayHidden()
+{
+    auto obj = object();
+    const PMI::View* view = obj && ViewProviderView::seen(obj) == 0
+        ? ViewProviderView::active(obj->getDocument())
+        : nullptr;
+    if (view) {
+        _hidden->setText(
+            tr("Hidden in the PMI view %1").arg(QString::fromUtf8(view->Label.getValue())));
+    }
+    _hidden->setVisible(view != nullptr);
+}
+
 void TaskCallout::fill()
 {
     auto obj = object();
@@ -343,6 +361,7 @@ void TaskCallout::fill()
     const QString name = QString::fromUtf8(obj->Label.getValue());
     _name->setText(name);
     _name->setToolTip(name);
+    sayHidden();
     if (auto datum = freecad_cast<PMI::Datum*>(obj)) {
         const QString letter = QString::fromUtf8(datum->Letter.getValue());
         if (_letter->text() != letter && !_letter->hasFocus()) {
@@ -1775,6 +1794,14 @@ void TaskDlgCallout::follow()
 void TaskDlgCallout::refill()
 {
     _widget->fill();
+}
+
+void TaskDlgCallout::eyesChanged(const App::Document* doc)
+{
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    if (mine && !mine->_ended && mine->object() && mine->object()->getDocument() == doc) {
+        mine->_widget->sayHidden();
+    }
 }
 
 void TaskDlgCallout::startPick()

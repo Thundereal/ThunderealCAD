@@ -345,6 +345,19 @@ def run():
               and near(doc.Plan2.Upper.Value, 0.2), now())
         check("it is there to press for what the panel did before",
               Gui.Command.get("Std_Undo").isActive(), now())
+        for _ in range(3):
+            Gui.runCommand("Std_Undo")
+            settle(0.4)
+        check("Undo on, back past where the panel went on: all is as it was, and the panel whole",
+              left() == every and near(doc.Plan1.Upper.Value, 0.0)
+              and near(doc.Plan2.Upper.Value, 0.0) and shows(doc.Plan3) and edited() == "Plan3",
+              (now(), doc.Plan1.Upper, doc.Plan2.Upper))
+        for _ in range(3):
+            Gui.runCommand("Std_Redo")
+            settle(0.4)
+        check("Redo as many: the first one deleted again, the second changed",
+              left() == but("Plan1") and near(doc.Plan2.Upper.Value, 0.2) and shows(doc.Plan3),
+              (now(), doc.Plan2.Upper, doc.RedoNames))
         lines = field(QtWidgets.QPlainTextEdit, "text")
         lines.setPlainText("CHANGED")
         pump(5)

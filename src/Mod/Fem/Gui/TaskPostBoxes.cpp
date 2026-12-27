@@ -28,6 +28,8 @@
 
 #include <sstream>
 #include <limits>
+#include <utility>
+
 #include <QApplication>
 #include <QMessageBox>
 #include <QMetaMethod>
@@ -416,6 +418,18 @@ bool TaskDlgPost::reject()
     Gui::cmdGuiDocument(getDocumentName(), "resetEdit()");
 
     return true;
+}
+
+void TaskDlgPost::closed()
+{
+    for (auto& widget : Content) {
+        if (auto task_box = dynamic_cast<Gui::TaskView::TaskBox*>(widget)) {
+            auto widget = task_box->groupLayout()->itemAt(0)->widget();
+            if (auto post_widget = dynamic_cast<TaskPostWidget*>(widget)) {
+                post_widget->letGo();
+            }
+        }
+    }
 }
 
 void TaskDlgPost::recompute()
@@ -1184,13 +1198,23 @@ TaskPostDataAtPoint::TaskPostDataAtPoint(ViewProviderFemPostDataAtPoint* view, Q
 
 TaskPostDataAtPoint::~TaskPostDataAtPoint()
 {
-    App::Document* doc = getDocument();
-    if (doc) {
+    // Done as the dialog closed; the page may be deleted without
+    letGoViewer();
+}
+
+void TaskPostDataAtPoint::letGo()
+{
+    letGoViewer();
+    if (App::Document* doc = getDocument()) {
         doc->recompute();
     }
-    if (viewer) {
-        viewer->setEditing(false);
-        viewer->removeEventCallback(SoMouseButtonEvent::getClassTypeId(), pointCallback, this);
+}
+
+void TaskPostDataAtPoint::letGoViewer()
+{
+    if (auto view = std::exchange(viewer, nullptr)) {
+        view->setEditing(false);
+        view->removeEventCallback(SoMouseButtonEvent::getClassTypeId(), pointCallback, this);
     }
 }
 

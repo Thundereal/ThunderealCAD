@@ -158,6 +158,10 @@ public:
     // executed when the apply button is pressed in the task dialog
     virtual void apply() {};
 
+    // executed once as the task dialog closes, before it is deleted: what is
+    // to be put back or recomputed belongs here and not in the destructor
+    virtual void letGo() {};
+
     // returns if the widget shall be collapsed when opening the task dialog
     virtual bool initiallyCollapsed()
     {
@@ -233,6 +237,8 @@ public:
     bool accept() override;
     /// is called by the framework if the dialog is rejected (Cancel)
     bool reject() override;
+    /// is called by the framework when the dialog is closed
+    void closed() override;
     /// is called by the framework if the user presses the help button
     bool isAllowedAlterDocument() const override
     {
@@ -397,6 +403,7 @@ public:
     ~TaskPostDataAtPoint() override;
 
     void applyPythonCode() override;
+    void letGo() override;
     static void pointCallback(void* ud, SoEventCallback* n);
 
 Q_SIGNALS:
@@ -408,6 +415,7 @@ protected:
 
 private:
     void setupConnections();
+    void letGoViewer();
     void onSelectPointClicked();
     void onFieldActivated(int i);
     void centerChanged(double);

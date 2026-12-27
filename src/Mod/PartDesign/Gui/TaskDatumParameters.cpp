@@ -60,9 +60,14 @@ TaskDatumParameters::TaskDatumParameters(ViewProviderDatum *ViewProvider,QWidget
 
 TaskDatumParameters::~TaskDatumParameters()
 {
+    TaskDatumParameters::letGo();
+}
+
+void TaskDatumParameters::letGo()
+{
     if(this->ViewProvider && this->ViewProvider->isDerivedFrom(ViewProviderDatum::getClassTypeId()))
         static_cast<ViewProviderDatum*>(this->ViewProvider)->setPickable(true);
-    Gui::Selection().rmvSelectionGate();
+    PartGui::TaskAttacher::letGo();
 }
 
 

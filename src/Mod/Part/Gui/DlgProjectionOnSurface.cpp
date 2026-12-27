@@ -21,6 +21,8 @@
  ***************************************************************************/
 
 #include "PreCompiled.h"
+
+#include <utility>
 #ifndef _PreComp_
 # include <TopTools_IndexedMapOfShape.hxx>
 # include <TopTools_HSequenceOfShape.hxx>
@@ -182,14 +184,21 @@ DlgProjectionOnSurface::DlgProjectionOnSurface(QWidget *parent)
 
 DlgProjectionOnSurface::~DlgProjectionOnSurface()
 {
+  letGo();
   delete ui;
+}
+
+void PartGui::DlgProjectionOnSurface::letGo()
+{
+  if (std::exchange(m_letGo, true))
+    return;
   for (const auto& it : m_projectionSurfaceVec)
   {
     try {
       higlight_object(it.partFeature, it.partName, false, 0);
     }
     catch (Standard_NoSuchObject& e) {
-      Base::Console().Warning("DlgProjectionOnSurface::~DlgProjectionOnSurface: %s", e.GetMessageString());
+      Base::Console().Warning("DlgProjectionOnSurface::letGo: %s", e.GetMessageString());
     }
     PartGui::ViewProviderPartExt* vp = dynamic_cast<PartGui::ViewProviderPartExt*>(Gui::Application::Instance->getViewProvider(it.partFeature));
     if (vp)
@@ -204,10 +213,13 @@ DlgProjectionOnSurface::~DlgProjectionOnSurface()
       higlight_object(it.partFeature, it.partName, false, 0);
     }
     catch (Standard_NoSuchObject& e) {
-      Base::Console().Warning("DlgProjectionOnSurface::~DlgProjectionOnSurface: %s", e.GetMessageString());
+      Base::Console().Warning("DlgProjectionOnSurface::letGo: %s", e.GetMessageString());
     }
   }
   Gui::Selection().rmvSelectionGate();
+  filterEdge = nullptr;
+  filterFace = nullptr;
+  detachSelection();
 }
 
 void PartGui::DlgProjectionOnSurface::setupConnections()
@@ -252,6 +264,13 @@ void PartGui::DlgProjectionOnSurface::slotDeletedObject(const App::DocumentObjec
 {
   if (m_projectionObject == &Obj) {
     m_projectionObject = nullptr;
+  }
+  // Nothing to put back of one that is gone
+  for (auto store : {&m_shapeVec, &m_projectionSurfaceVec}) {
+    for (auto& it : *store) {
+      if (it.partFeature == &Obj)
+        it.partFeature = nullptr;
+    }
   }
 }
 
@@ -1121,6 +1140,11 @@ bool TaskProjectionOnSurface::reject()
 {
   widget->reject();
   return true;
+}
+
+void TaskProjectionOnSurface::closed()
+{
+  widget->letGo();
 }
 
 void TaskProjectionOnSurface::clicked(int id)

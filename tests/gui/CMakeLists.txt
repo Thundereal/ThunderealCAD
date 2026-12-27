@@ -2360,6 +2360,16 @@ fc_add_gui_test(GuiMigrationPromptHidden_tests_run
                 migration-prompt-hidden.py
                 --timeout 120)
 
+# What a user has by the names commands and workbenches had in an older version:
+# toolbars, shortcuts, macros, the workbench to start in (register 1227) ...
+fc_add_gui_test(GuiOldCommandNames_tests_run old-command-names.py --timeout 240)
+set_property(TEST GuiOldCommandNames_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/old-command-names.user.cfg")
+# ... and a workbench to start in that is away today is not forgotten
+fc_add_gui_test(GuiStartWorkbenchAway_tests_run old-command-names.py --timeout 120)
+set_property(TEST GuiStartWorkbenchAway_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_AWAY=1" "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/start-workbench-away.user.cfg")
+
 # An old file spells digests once its user accepts the migration recompute.
 fc_add_gui_test(GuiMigrationSpellsDigests_tests_run
                 migration-spells-digests.py

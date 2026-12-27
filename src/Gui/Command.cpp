@@ -1984,6 +1984,8 @@ PythonGroupCommand::PythonGroupCommand(const char* name, PyObject * pcPyCommand)
             type += int(ForEdit);
         if (cmdType.find("OwnWindowOnly") != std::string::npos)
             type += int(OwnWindowOnly);
+        if (cmdType.find("NoTransaction") != std::string::npos)
+            type += int(NoTransaction);
         eType = type;
     }
 

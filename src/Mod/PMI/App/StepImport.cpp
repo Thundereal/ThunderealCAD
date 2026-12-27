@@ -2726,7 +2726,9 @@ private:
         v->Standard.setValue(long(View::Custom));
         // A saved view shows; its callouts keep the planes the file gives them
         v->AnnotationPlane.setValue(false);
-        v->Camera.setValue(part->Placement.getValue() * local);
+        // In the document's coordinates, wherever what the part is in stands
+        const Base::Placement at = App::GeoFeature::getGlobalPlacement(part);
+        v->Camera.setValue(at * local);
         v->Perspective.setValue(obj->Type() == XCAFView_ProjectionType_Central);
         if (obj->WindowVerticalSize() > Precision::Confusion()) {
             v->Height.setValue(obj->WindowVerticalSize());
@@ -2752,7 +2754,7 @@ private:
                                                                        vec(cy.XYZ()),
                                                                        vec(cz.XYZ()),
                                                                        "ZXY"));
-                v->ClipPlane.setValue(part->Placement.getValue() * cut);
+                v->ClipPlane.setValue(at * cut);
                 v->Clip.setValue(true);
             }
             if (planes.Length() > 1) {

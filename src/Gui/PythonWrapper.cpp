@@ -315,8 +315,14 @@ private:
             if (key != wrappers.end()) {
                 Base::PyGILStateLocker lock;
                 for (const auto& it : key->second) {
-                    auto value = it.ptr();
-                    Shiboken::Object::setValidCpp(reinterpret_cast<SbkObject*>(value), false);
+                    auto value = reinterpret_cast<SbkObject*>(it.ptr());
+                    Shiboken::Object::setValidCpp(value, false);
+                    // The address is free for another object, which was given
+                    // this wrapper as its own while somebody held it (register
+                    // 1252). Shiboken has forgotten it already where Python
+                    // made the object: it has no address then.
+                    if (Shiboken::Object::cppPointer(value, Py_TYPE(it.ptr())))
+                        Shiboken::BindingManager::instance().releaseWrapper(value);
                 }
 
                 wrappers.erase(key);

@@ -910,6 +910,10 @@ fc_add_gui_test(GuiOverlayDockAutoScrollBars_tests_run overlay-dock-auto-scroll-
 # (register 1212)
 fc_add_gui_test(GuiElementColoursPanelGoes_tests_run element-colours-panel-goes.py
                 --timeout 120)
+# A closed task panel is out of the main window before anything in it is deleted: what
+# goes through the window's widgets then never meets one half gone (register 1236)
+fc_add_gui_test(GuiClosedPanelOutOfTheWindow_tests_run closed-panel-out-of-the-window.py
+                --timeout 200)
 
 # A dock's row of controls never leaves a control out of reach: what does not
 # fit goes under an overflow button, docked or as an overlay (363).

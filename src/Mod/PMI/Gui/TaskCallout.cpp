@@ -1539,6 +1539,10 @@ void TaskDlgCallout::openStep()
     _step = 0;
     if (auto host = this->host()) {
         App::GetApplication().getActiveTransaction(&_step, host->getDocument());
+        // Undo is offered for it also where it changes another than the host
+        if (auto gdoc = Gui::Application::Instance->getDocument(host->getDocument())) {
+            gdoc->addEditSteps(Gui::Application::Instance->getViewProvider(host), {_step});
+        }
     }
 }
 
@@ -1546,6 +1550,14 @@ void TaskDlgCallout::addStep(int step)
 {
     if (step && std::find(_steps.begin(), _steps.end(), step) == _steps.end()) {
         _steps.push_back(step);
+    }
+    // Undo in the view offers the edit's own steps alone, and knows only
+    // those that change the annotation in edit for that
+    auto host = this->host();
+    auto gdoc = host && !_ended ? Gui::Application::Instance->getDocument(host->getDocument())
+                                : nullptr;
+    if (step && gdoc) {
+        gdoc->addEditSteps(Gui::Application::Instance->getViewProvider(host), {step});
     }
 }
 
@@ -1713,6 +1725,10 @@ void TaskDlgCallout::makeWay(const std::vector<App::DocumentObject*>& going)
     auto dlg = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
     if (dlg && dlg != this && dlg->host() == next) {
         dlg->_steps = steps;
+        // Undo goes on past the edit's beginning, each step one of its own
+        auto nextView = Gui::Application::Instance->getViewProvider(next);
+        gdoc->addEditSteps(nextView, steps);
+        gdoc->keepEditStepsApart(nextView);
         if (dlg->_height <= 0.0) {
             dlg->_height = height;
         }

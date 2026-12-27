@@ -994,6 +994,11 @@ public:
         now->setObjectName(QStringLiteral("OmniShortcutNow"));
         now->setTextFormat(Qt::PlainText);
         layout->addWidget(now);
+        place = new QLabel(this);
+        place->setObjectName(QStringLiteral("OmniShortcutPlace"));
+        place->setTextFormat(Qt::PlainText);
+        place->setWordWrap(true);
+        layout->addWidget(place);
 
         auto row = new QHBoxLayout;
         layout->addLayout(row);
@@ -1033,7 +1038,7 @@ public:
         order->addStretch(1);
         layout->addWidget(others);
 
-        editor = new ShortcutEditor({nullptr, keys, reset}, this);
+        editor = new ShortcutEditor({nullptr, keys, reset, nullptr, nullptr, place}, this);
         // What else has the keys is said at once, before they are the command's
         ShortcutEditor::initOrderList(list, up, down, [this]() { return keys->text(); });
         connect(keys, &QLineEdit::textChanged, this, [this]() {
@@ -1091,7 +1096,7 @@ public:
     void greyQuietLines()
     {
         const QString sheet = quietSheet(title);
-        for (auto label : {now, hint}) {
+        for (auto label : {now, place, hint}) {
             if (label->styleSheet() != sheet)
                 label->setStyleSheet(sheet);
         }
@@ -1185,6 +1190,7 @@ private:
     QLabel *icon = nullptr;
     QLabel *title = nullptr;
     QLabel *now = nullptr;
+    QLabel *place = nullptr;
     QLabel *hint = nullptr;
     QLabel *othersLabel = nullptr;
     QWidget *others = nullptr;

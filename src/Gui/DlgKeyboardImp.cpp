@@ -86,7 +86,9 @@ DlgCustomKeyboardImp::DlgCustomKeyboardImp( QWidget* parent  )
 
     ShortcutEditor::makeActions(this);
     editor = new ShortcutEditor({ui->accelLineEditShortcut, ui->editShortcut,
-                                 ui->buttonReset, ui->buttonAssign, ui->buttonClear}, this);
+                                 ui->buttonReset, ui->buttonAssign, ui->buttonClear,
+                                 ui->labelPlace}, this);
+    ui->labelPlace->hide();
 
     conn = initCommandWidgets(ui->commandTreeWidget,
                               nullptr,

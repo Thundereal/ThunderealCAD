@@ -481,8 +481,13 @@ void TaskCallout::addSides(QFormLayout* form)
         row.pick = new QPushButton(tr("Pick"), this);
         row.pick->setObjectName(QStringLiteral("pick%1").arg(i));
         row.pick->setCheckable(true);
-        row.pick->setToolTip(tr("Pick the face, edge or point in the 3D view.\nCtrl adds one, "
-                                "or takes it out. Esc ends."));
+        row.pick->setToolTip(
+            tr("Pick\n"
+               "Put it on something else: click this button, then a face, edge or\n"
+               "point in the 3D view. What you click takes the place of what is\n"
+               "named here.\n\n"
+               "With several lines in the list and one of them selected, only that\n"
+               "line is replaced. Ctrl+click adds one, or takes it out. Esc ends picking."));
         auto line = new PanelWidth::NameAndButton(
             row.label, row.pick, Gui::BitmapFactory().iconFromTheme("view-select"), this);
         row.row = line;
@@ -491,8 +496,12 @@ void TaskCallout::addSides(QFormLayout* form)
             _add->setObjectName(QStringLiteral("addElement"));
             _add->setText(QStringLiteral("+"));
             _add->setCheckable(true);
-            _add->setToolTip(tr("Add: each face, edge or point clicked in the 3D view is added. "
-                                "Esc ends."));
+            _add->setToolTip(
+                tr("Add to what it is on: click this button, then a face, edge or point\n"
+                   "in the 3D view. What is in the list stays, and each one you click is\n"
+                   "added to it, for example a second hole of the same size: 2X.\n"
+                   "Esc ends picking.\n\n"
+                   "To replace what is there instead, use Pick."));
             line->add(_add);
             connect(_add, &QToolButton::toggled, this, [this](bool on) {
                 // Its own way of waiting: the pick of the first row, that adds

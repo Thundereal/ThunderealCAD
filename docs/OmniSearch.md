@@ -15,13 +15,14 @@ floating box.
 ## 1. Using it
 
 Press `/` with the 3D view or the tree focused. A box opens at the top centre
-of the active view with `/` already typed and four suggestions:
+of the active view with `/` already typed and five suggestions:
 
 | prefix    | mode      | what the rest of the line means                         |
 |-----------|-----------|---------------------------------------------------------|
 | `/ `      | objects   | a document, object, sub-object or property path         |
 | `/cmd `   | commands  | keywords over every registered command                  |
 | `/param ` | params    | keywords over every generated application parameter     |
+| `/key `   | shortcuts | the keys of the command wanted, `/key ctrl+n`           |
 | `/error ` | errors    | keywords over the objects in error, every open document |
 
 Pick one (Enter, Tab or click) or type the prefix; the space ends it. Text
@@ -62,7 +63,7 @@ box only: the browser's has no such list.
 
 The space after the slash is optional for an object: a word that is not a
 keyword is an object query as it stands, so `/Box.Length` is `/ Box.Length`.
-The keywords are `cmd`, `param` and `error` (the browser viewer has `cmd`
+The keywords are `cmd`, `param`, `key` and `error` (the browser viewer has `cmd`
 only). A
 keyword in full is the keyword -- `/cmd` shows that one mode, and an object
 called `cmd` is asked for with the space, `/ cmd`. The beginning of a keyword
@@ -175,6 +176,34 @@ one for its value type. Edits apply immediately (the generated observer
 classes refresh their caches, so the effect is visible at once); Reset
 removes the stored value so the default applies again.
 
+**Shortcuts.** The shortcut at the right of a command's row is a thing to
+click, in every list of commands, the recent items among them (register 1234):
+under the pointer it is drawn as a link, and a click on it opens its editor
+under the line. A command without one offers "Set shortcut" in that place, on
+the row that is marked or under the pointer. A click anywhere else on the row,
+and Enter, run the command as ever. A greyed command's shortcut can be clicked
+too. On a group's row the end of the row is the arrow's and the place left of
+it the shortcut's. `/key ` finds commands by their shortcut and by nothing
+else: `/key ctrl+n` lists what has it, `/key ctrl` all with Ctrl, `/key v, f`
+the sequence; without a word it lists every command that has one.
+
+The editor has the command's title, its default, its keys in a field, and
+Reset. The keys pressed go to the field, whatever command has them.
+There is no button to assign them: as with a parameter, what is entered is
+applied -- when the field is left (Tab, a click elsewhere) or ended with
+Enter, which closes the box, and not at each key, since `P, J` is one shortcut
+of two keys and nothing but the user knows whether a second is to come. The
+fourth key is the last there can be and applies at once. An empty field
+(Backspace) is no shortcut. Escape closes the box, and what was not applied
+yet is not. Enter, Tab and Escape alone therefore cannot be made a shortcut
+here; with a modifier they can. An edit is not undone by Undo: the editor says
+what the command had before ("was Ctrl+A").
+
+The rules are those of Customize > Keyboard, and so is the code
+(`ShortcutEditor`): several commands may have the same keys, and the one they
+were given to last runs first. As the keys are pressed the other commands that
+have them are listed, in the order they run, with Up and Down to change it.
+
 **Errors.** `/error ` lists every object marked with a recompute error
 (`DocumentObject::isError()`) in every open document
 (`docs/HandsOnQueue.md` entry 165): the object's icon, its name --
@@ -205,6 +234,7 @@ Gui::OmniSearch               src/Gui/OmniSearch.*           grammar, resolve, s
 Gui::ParamListModel, Gui::KeywordFilterModel                 (same file)
 Gui::CommandListModel         src/Gui/CommandCompleter.*     the command list, lifted out of the completer
 Gui::OmniSearchBox, Gui::OmniSearchEdit   src/Gui/OmniSearchBox.*   the floating box
+Gui::ShortcutEditor           src/Gui/ShortcutEditor.*       a command's shortcut, shared with Customize > Keyboard
 Std_OmniSearch                src/Gui/CommandStd.cpp, Workbench.cpp (Tools menu)
 Gui::OmniControl              src/Gui/OmniControl.*         the ops of the browser mirror (section 6)
                               src/Gui/SceneControlP.h       the descriptor shared with SceneControl.cpp

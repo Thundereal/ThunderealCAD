@@ -146,6 +146,8 @@ class GuiExport AccelLineEdit : public QLineEdit
 public:
     AccelLineEdit(QWidget * parent=nullptr);
     bool isNone() const;
+    /// The next key begins a new shortcut, in place of what stands there
+    void restart() { keyPressedCount = 0; }
 
     std::string displayText() const {
         return std::string(text().toUtf8().constData());

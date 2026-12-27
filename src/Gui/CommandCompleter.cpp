@@ -126,7 +126,8 @@ QVariant CommandListModel::data(const QModelIndex & index, int role) const
         return Action::commandToolTip(info.cmd, false);
 
     case ShortcutRole:
-        return info.cmd->getShortcut();
+        // getShortcut() has the plain names once the command has an action
+        return QKeySequence(info.cmd->getShortcut()).toString(QKeySequence::NativeText);
 
     case IsGroupRole:
         // Without forcing the action into being: a command that has been

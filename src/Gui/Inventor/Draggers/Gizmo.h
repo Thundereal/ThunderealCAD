@@ -325,6 +325,12 @@ public:
      * feature now has it. False where the feature cannot turn now.
      */
     bool toggleTurn();
+    /// Whether a drag past the start turns the feature (setReverseCallback()).
+    /// The value of a handle that never does has its sign itself
+    bool canTurn() const
+    {
+        return static_cast<bool>(reverseCallback);
+    }
     //@}
 
 protected:

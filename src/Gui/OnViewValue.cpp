@@ -417,11 +417,14 @@ void OnViewValueSet::dragRecomputed(bool failed)
         // the start (a Pad's 0.0 turned) given back its length alone was
         // that length the other way round, a shape that never recomputed
         // as working (notes' call, 2026-11-29)
-        const bool goodTurned = dragGood < 0.0;
+        // A value that turns nothing is negative itself, a tolerance or a
+        // start offset: -28 went back to 28 (register 1260)
+        const bool turns = dragTurnHandle ? dragTurnHandle->canTurn() : dragTurned;
+        const bool goodTurned = turns && dragGood < 0.0;
         if (goodTurned != dragTurned && dragTurnHandle && dragTurnHandle->toggleTurn()) {
             dragTurned = goodTurned;
         }
-        box->setValue(std::abs(dragGood));
+        box->setValue(turns ? std::abs(dragGood) : dragGood);
         // still settling: the write back's own recompute comes next
         return;
     }

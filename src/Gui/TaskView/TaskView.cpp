@@ -1899,6 +1899,12 @@ void TaskView::removeDialog(TaskDialog *dlg)
         if (wasShown && watchersShown())
             Q_EMIT shownDialogClosed();
         remove->emitDestructionSignal();
+        // Out of the window before anything in it is deleted. A widget being
+        // deleted leaves a gap in its parent until the rest has gone too, and
+        // a search through the main window that something in the panel sets off
+        // as it goes -- by a command, a line printed, a signal -- would meet it
+        // (registers 1212, 1236). Hidden above, so it is no window of its own.
+        page->setParent(nullptr);
         if (getMainWindow()->isClosingAll())
             delete remove;
         else

@@ -396,6 +396,28 @@ class _Polygon:
         return None
 
 
+class _Adding:
+    """Puts a box in its Part when executed, and a script object linking it
+    (register 1286)"""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyLinkGlobal", "Part")
+        obj.addProperty("App::PropertyInteger", "Input")
+        obj.Proxy = self
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+    def execute(self, obj):
+        if obj.Input and not obj.Document.getObject("Made"):
+            made = obj.Document.addObject("Part::Box", "Made")
+            made.recompute()
+            obj.Part.addObject(made)
+
+
 class _Follower(_Counted):
     """A _Counted whose Result follows its Source's, read through a link the
     recompute does not follow (NoRecompute): a change of the Source alone is
@@ -2587,6 +2609,62 @@ class TestWorkerRecompute(unittest.TestCase):
                 break
         self.assertEqual(len(pids), n, self.pool.info())
         self.assertGreaterEqual(self.pool.info()["Workers"], n, self.pool.info())
+
+    def partWithAMeasure(self):
+        """An App::Part of a box and of an object that links the box without
+        claiming it, its list as the window makes it -- which alone knows that
+        from the view providers -- and a compound of the Part"""
+        import Part  # noqa: F401
+
+        box = self.doc.addObject("Part::Box", "Box")
+        measure = self.doc.addObject("App::FeaturePython", "Measure")
+        measure.addProperty("App::PropertyLink", "Of")
+        measure.Of = box
+        part = self.doc.addObject("App::Part", "Whole")
+        part.Group = [box, measure]
+        self.doc.recompute()
+        part._ExportChildren = [box, measure]
+        compound = self.doc.addObject("Part::Compound", "All")
+        compound.Links = [part]
+        self.doc.recompute([compound])
+        self.assertEqual(len(compound.Shape.Solids), 1)
+        return part, box, measure, compound
+
+    def testAWorkerKeepsThePartsListItWasSent(self):
+        """What of an App::Part is in its shape is said by the list the window
+        made. The worker, with no view providers, made its own by the links: a
+        solid with a Draft dimension on it was out, and a compound, a cut or a
+        drawing of the Part came back without it, unsaid (register 1286)"""
+        part, box, measure, compound = self.partWithAMeasure()
+        for time_, change in (
+            ("on a new copy", lambda: compound.touch()),
+            ("on one moved along", lambda: setattr(box, "Length", 12)),
+            ("the Part recomputed too", lambda: (part.touch(), compound.touch())),
+        ):
+            with self.subTest(time_):
+                change()
+                info = self.byWorker()
+                self.assertEqual(info["ExecutedHere"], 0, info)
+                self.assertEqual(len(compound.Shape.Solids), 1)
+                self.assertAlmostEqual(compound.Shape.Volume, box.Shape.Volume)
+                self.assertEqual([o.Name for o in part._ExportChildren], ["Box", "Measure"])
+
+    def testAMemberAWorkerAddsJoinsTheListItWasSent(self):
+        """An execute() run in the worker puts a member in: that one is judged
+        there, the others stay as they were sent (register 1286)"""
+        part, box, measure, compound = self.partWithAMeasure()
+        adding = self.doc.addObject("App::FeaturePython", "Adding")
+        _Adding(adding)
+        adding.Part = part
+        self.doc.recompute([adding])
+        # Made after what adds the member
+        compound.addProperty("App::PropertyLinkGlobal", "After")
+        compound.After = adding
+        adding.Input = 1
+        compound.touch()
+        self.byWorker()
+        self.assertEqual([o.Name for o in part.Group], ["Box", "Measure", "Made"])
+        self.assertEqual(len(compound.Shape.Solids), 2)
 
     def testAClassAWorkerCannotRestoreMakesTheRecomputeUnfit(self):
         """The copy's restore could not make a Python object: the copy is

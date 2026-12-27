@@ -4971,7 +4971,7 @@ fc_add_gui_test(GuiPMIPanelNext_tests_run pmi-panel-next.py --timeout 300)
 fc_add_gui_test(GuiPMIPanelFollows_tests_run pmi-panel-follows.py --timeout 300)
 # In edit an annotation is lit and selected as any other, not the face behind it; a click
 # moves nothing, a drag selects nothing, a waiting Pick goes through to the face (1240)
-fc_add_gui_test(GuiPMISelectInEdit_tests_run pmi-select-in-edit.py --timeout 300)
+fc_add_gui_test(GuiPMISelectInEdit_tests_run pmi-select-in-edit.py --timeout 500)
 # Reattach: an annotation's panel says what it is on and has a Pick button for each
 # side; a face picked is taken at once, the annotations on the same place along; one
 # that does not suit is refused; one undo step; from the menu on a missing one (975)

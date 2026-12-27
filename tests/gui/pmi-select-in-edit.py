@@ -4,7 +4,8 @@ The user: "when a pmi dimension is in edit, it cannot be selected"; "when not in
 edit, select or preselect it will highlight the dimension togenter with the associated
 edge. but when in edit, it highlights a face together with the dimension". The view
 passed over the one in edit and took what lies behind it. What is checked, on a length
-dimension on one edge of a box, drawn over the box's face:
+dimension on one edge of a box, drawn over the box's face, for a box that is a part of
+its own, as the user's was, and for one in a Body:
 
   - out of edit the pointer on its strokes lights it, and a click selects it;
   - with its panel up the same: it is lit and no face behind it, a click selects it,
@@ -26,6 +27,7 @@ import traceback
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
+import PMI
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
 
@@ -259,131 +261,148 @@ def over(at):
     return lit()
 
 
+def claims(kind):
+    """On a PartDesign Body, which has the annotations in it, or on a part, beside
+    which they stand: the view comes to them by another way there"""
+
+    def check(name, cond, detail=""):
+        return globals()["check"](kind + ": " + name, cond, detail)
+
+    doc = App.newDocument("PMISelectInEdit")
+    doc.UndoMode = 1
+    if kind == "a Body":
+        body = doc.addObject("PartDesign::Body", "Body")
+        box = body.newObjectAt("PartDesign::AdditiveBox", "Box")
+    else:
+        body = box = doc.addObject("Part::Box", "Box")
+    box.Length, box.Width, box.Height = 40, 20, 10
+    doc.recompute()
+    pmi = PMI.getSet(body)
+    doc.recompute()
+    solid = body.SolidBodies[0] if kind == "a Body" else box
+
+    def edge_at(point):
+        for i, edge in enumerate(solid.Shape.Edges):
+            if edge.distToShape(Part.Vertex(point))[0] < 1e-6:
+                return "Edge%d" % (i + 1)
+        raise AssertionError("no edge at %s" % point)
+
+    def add(name, elements, **props):
+        obj = doc.addObject("PMI::Dimension", name)
+        pmi.addObject(obj)
+        for key, value in props.items():
+            setattr(obj, key, value)
+        obj.References = [(solid, elements)]
+        return obj
+
+    # One on an edge at the back of the top face, laid in front of that face by
+    # hand; the other beside the box
+    length = add("Length", [edge_at(V(20, 20, 10))], Type="CurveLength")
+    deep = add("Depth", [face_at(solid.Shape, V(5, 0, 5)), face_at(solid.Shape, V(5, 20, 5))],
+               Type="Width")
+    doc.recompute()
+    length.Plane = App.Placement(V(20, 8, 12), App.Rotation())
+    length.AutoPlace = False
+    doc.recompute()
+    doc.clearUndos()
+    view = Gui.ActiveDocument.ActiveView
+    view.viewTop()
+    Gui.SendMsgToActiveView("ViewFit")
+    settle(0.5)
+
+    # ---- out of edit ----
+    inside = [p for p in strokes(length) if 1 < p.x < 39 and 1 < p.y < 19]
+    at = next((p for p in inside if over(p)[0] == "Length"), None)
+    if not check("out of edit the pointer on its strokes, over the box, lights it",
+                 at is not None, (len(inside), [over(p) for p in inside[:3]])):
+        App.closeDocument(doc.Name)
+        return
+    beside = next((V(x, y, 10) for x in (4, 36) for y in (3, 17)
+                   if over(V(x, y, 10))[1].startswith("Face")), None)
+    check("and beside them the face is", beside is not None)
+    tap_at = lambda p, **k: (hover(p), tap(p, **k))
+    tap_at(at)
+    check("a click selects it", selected() == ["Length"], selected())
+    Gui.Selection.clearSelection()
+    settle(0.2)
+
+    # ---- with its panel up ----
+    double_click_object(length)
+    Gui.Selection.clearSelection()
+    settle(0.2)
+    was = App.Placement(length.Plane)
+    check("its panel is up", shows(length))
+    check("in edit the pointer on its strokes lights it, and no face behind",
+          over(at)[0] == "Length", lit())
+    check("beside them the face is lit, as ever",
+          beside is not None and over(beside)[1].startswith("Face"), lit())
+    tap_at(at)
+    check("in edit a click selects it", selected() == ["Length"], selected())
+    check("the panel stays, nothing moved, no undo step",
+          shows(length) and length.Plane.isSame(was, 1e-9) and doc.UndoCount == 0,
+          (length.Plane, doc.UndoNames))
+    tap_at(at, modifier=Qt.ControlModifier)
+    check("with Ctrl it is taken out", selected() == [], selected())
+    tap_at(at, modifier=Qt.ControlModifier)
+    check("and with Ctrl put in", selected() == ["Length"], selected())
+    far = QtWidgets.QApplication.startDragDistance()
+    Gui.Selection.clearSelection()
+    tap_at(at, by=far - 3)
+    check("a press that shook a little is a click",
+          selected() == ["Length"] and length.Plane.isSame(was, 1e-9),
+          (selected(), length.Plane))
+    if beside is not None:
+        tap_at(beside)
+        check("a click beside it selects the part, and the panel stays",
+              selected() != ["Length"] and selected() != [] and shows(length), selected())
+    Gui.Selection.clearSelection()
+    click_line(length)
+    check("its line in the tree selects it", selected() == ["Length"] and shows(length),
+          selected())
+
+    # ---- while a pick waits ----
+    pick = field(QtWidgets.QPushButton, "pick0")
+    pick.click()
+    pump(10)
+    check("while a pick waits the face behind is lit", over(at)[1].startswith("Face"), lit())
+    pick.click()
+    pump(10)
+    Gui.Selection.clearSelection()
+    check("the pick over, it is lit again", over(at)[0] == "Length", lit())
+
+    # ---- dragged ----
+    drag(at, QtCore.QPoint(0, 25))
+    check("pressed and dragged it moves", moved(length.Plane, was), length.Plane.Base)
+    check("and nothing is selected by it", selected() == [], selected())
+
+    # ---- the panel gone on ----
+    click_line(deep)
+    check("the panel is another one's", shows(deep))
+    other = spot(deep)
+    check("that is lit", other is not None)
+    Gui.Selection.clearSelection()
+    if other is not None:
+        tap_at(other)
+        check("and a click selects it", selected() == ["Depth"] and shows(deep), selected())
+    here = next((p for p in strokes(length) if over(p)[0] == "Length"), None)
+    check("the one the edit began on is lit", here is not None)
+    if here is not None:
+        tap_at(here)
+        check("a click on it selects it, and the panel is its",
+              selected() == ["Length"] and shows(length), selected())
+    press(QtWidgets.QDialogButtonBox.Cancel)
+    settle(0.3)
+    check("Cancel puts it back", not moved(length.Plane, was) and panel() is None,
+          length.Plane.Base)
+    App.closeDocument(doc.Name)
+    settle(0.3)
+
+
 def run():
     try:
         App.Console.AttachObserver(observe)
-        doc = App.newDocument("PMISelectInEdit")
-        doc.UndoMode = 1
-        body = doc.addObject("PartDesign::Body", "Body")
-        box = body.newObjectAt("PartDesign::AdditiveBox", "Box")
-        box.Length, box.Width, box.Height = 40, 20, 10
-        pmi = doc.addObject("PMI::AnnotationSet", "PMI")
-        body.addObject(pmi)
-        doc.recompute()
-        solid = body.SolidBodies[0]
-
-        def edge_at(point):
-            for i, edge in enumerate(solid.Shape.Edges):
-                if edge.distToShape(Part.Vertex(point))[0] < 1e-6:
-                    return "Edge%d" % (i + 1)
-            raise AssertionError("no edge at %s" % point)
-
-        def add(name, elements, **props):
-            obj = doc.addObject("PMI::Dimension", name)
-            pmi.addObject(obj)
-            for key, value in props.items():
-                setattr(obj, key, value)
-            obj.References = [(solid, elements)]
-            return obj
-
-        # One on an edge at the back of the top face, laid in front of that face by
-        # hand; the other beside the box
-        length = add("Length", [edge_at(V(20, 20, 10))], Type="CurveLength")
-        deep = add("Depth", [face_at(solid.Shape, V(5, 0, 5)), face_at(solid.Shape, V(5, 20, 5))],
-                   Type="Width")
-        doc.recompute()
-        length.Plane = App.Placement(V(20, 8, 12), App.Rotation())
-        length.AutoPlace = False
-        doc.recompute()
-        doc.clearUndos()
-        view = Gui.ActiveDocument.ActiveView
-        view.viewTop()
-        Gui.SendMsgToActiveView("ViewFit")
-        settle(0.5)
-
-        # ---- out of edit ----
-        inside = [p for p in strokes(length) if 1 < p.x < 39 and 1 < p.y < 19]
-        at = next((p for p in inside if over(p)[0] == "Length"), None)
-        if not check("out of edit the pointer on its strokes, over the box, lights it",
-                     at is not None, (len(inside), [over(p) for p in inside[:3]])):
-            return
-        beside = next((V(x, y, 10) for x in (4, 36) for y in (3, 17)
-                       if over(V(x, y, 10))[1].startswith("Face")), None)
-        check("and beside them the face is", beside is not None)
-        tap_at = lambda p, **k: (hover(p), tap(p, **k))
-        tap_at(at)
-        check("a click selects it", selected() == ["Length"], selected())
-        Gui.Selection.clearSelection()
-        settle(0.2)
-
-        # ---- with its panel up ----
-        double_click_object(length)
-        Gui.Selection.clearSelection()
-        settle(0.2)
-        was = App.Placement(length.Plane)
-        check("its panel is up", shows(length))
-        check("in edit the pointer on its strokes lights it, and no face behind",
-              over(at)[0] == "Length", lit())
-        check("beside them the face is lit, as ever",
-              beside is not None and over(beside)[1].startswith("Face"), lit())
-        tap_at(at)
-        check("in edit a click selects it", selected() == ["Length"], selected())
-        check("the panel stays, nothing moved, no undo step",
-              shows(length) and length.Plane.isSame(was, 1e-9) and doc.UndoCount == 0,
-              (length.Plane, doc.UndoNames))
-        tap_at(at, modifier=Qt.ControlModifier)
-        check("with Ctrl it is taken out", selected() == [], selected())
-        tap_at(at, modifier=Qt.ControlModifier)
-        check("and with Ctrl put in", selected() == ["Length"], selected())
-        far = QtWidgets.QApplication.startDragDistance()
-        Gui.Selection.clearSelection()
-        tap_at(at, by=far - 3)
-        check("a press that shook a little is a click",
-              selected() == ["Length"] and length.Plane.isSame(was, 1e-9),
-              (selected(), length.Plane))
-        if beside is not None:
-            tap_at(beside)
-            check("a click beside it selects the part, and the panel stays",
-                  selected() != ["Length"] and selected() != [] and shows(length), selected())
-        Gui.Selection.clearSelection()
-        click_line(length)
-        check("its line in the tree selects it", selected() == ["Length"] and shows(length),
-              selected())
-
-        # ---- while a pick waits ----
-        pick = field(QtWidgets.QPushButton, "pick0")
-        pick.click()
-        pump(10)
-        check("while a pick waits the face behind is lit", over(at)[1].startswith("Face"), lit())
-        pick.click()
-        pump(10)
-        Gui.Selection.clearSelection()
-        check("the pick over, it is lit again", over(at)[0] == "Length", lit())
-
-        # ---- dragged ----
-        drag(at, QtCore.QPoint(0, 25))
-        check("pressed and dragged it moves", moved(length.Plane, was), length.Plane.Base)
-        check("and nothing is selected by it", selected() == [], selected())
-
-        # ---- the panel gone on ----
-        click_line(deep)
-        check("the panel is another one's", shows(deep))
-        other = spot(deep)
-        check("that is lit", other is not None)
-        Gui.Selection.clearSelection()
-        if other is not None:
-            tap_at(other)
-            check("and a click selects it", selected() == ["Depth"] and shows(deep), selected())
-        here = next((p for p in strokes(length) if over(p)[0] == "Length"), None)
-        check("the one the edit began on is lit", here is not None)
-        if here is not None:
-            tap_at(here)
-            check("a click on it selects it, and the panel is its",
-                  selected() == ["Length"] and shows(length), selected())
-        press(QtWidgets.QDialogButtonBox.Cancel)
-        settle(0.3)
-        check("Cancel puts it back", not moved(length.Plane, was) and panel() is None,
-              length.Plane.Base)
+        for kind in ("a Body", "a part"):
+            claims(kind)
         check("nothing was reported as an error", not reported, reported[:3])
     except Exception:
         note("FAIL exception | " + traceback.format_exc())

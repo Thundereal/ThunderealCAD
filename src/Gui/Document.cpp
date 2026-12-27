@@ -1935,6 +1935,10 @@ bool Document::isStartingEdit() const
 
 bool Document::undoOwnSteps(const std::vector<int>& tids)
 {
+    // The document is going, its view with the panel in it: nothing to take
+    // back, and no question whose event loop would run in the middle of that
+    if (d->_isClosing)
+        return true;
     App::Document *doc = getDocument();
     std::set<int> mine;
     for (int tid : tids) {

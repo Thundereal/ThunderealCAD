@@ -520,6 +520,7 @@ TaskView::TaskView(QWidget *parent)
 
 TaskView::~TaskView()
 {
+    goingAway = true;
     connectApplicationActiveDocument.disconnect();
     connectApplicationDeleteDocument.disconnect();
     connectApplicationUndoDocument.disconnect();
@@ -1978,12 +1979,33 @@ void TaskView::onUpdateWatcher(void)
 void TaskView::addTaskWatcher(const std::vector<TaskWatcher*> &Watcher)
 {
     // remove and delete the old set of TaskWatcher
-    for (TaskWatcher* tw : ActiveWatcher)
+    for (TaskWatcher* tw : ActiveWatcher) {
+        for (QWidget* w : tw->getWatcherContent())
+            takeOut(w);
         tw->deleteLater();
+    }
 
     ActiveWatcher = Watcher;
     if (watchersShown())
         addTaskWatcher();
+}
+
+void TaskView::takeOut(QWidget *widget)
+{
+    // With the task view itself its content goes as its children do: on its
+    // own it would be left to the end of the program
+    if (!widget || goingAway)
+        return;
+    // The keyboard stays here: hidden with it inside, Qt would hand it on, to
+    // another view maybe (see removeTaskWatcher())
+    QWidget *focus = QApplication::focusWidget();
+    if (focus && (focus == widget || widget->isAncestorOf(focus)))
+        this->setFocus();
+    // Hidden first, so that it is no window of its own
+    widget->hide();
+    if (auto in = qobject_cast<QSint::ActionPanel*>(widget->parentWidget()))
+        in->removeWidget(widget);
+    widget->setParent(nullptr);
 }
 
 void TaskView::takeTaskWatcher(TaskView *other)
@@ -2201,9 +2223,8 @@ void TaskView::removeContextualPanel(QWidget* panel, App::Document* doc)
     if (!panel || it == contextualPanels.end())
         return;
 
-    if (auto in = qobject_cast<QSint::ActionPanel*>(panel->parentWidget()))
-        in->removeWidget(panel);
     contextualPanels.erase(it);
+    takeOut(panel);
     panel->deleteLater();
     triggerMinimumSizeHint();
     Q_EMIT taskUpdate();

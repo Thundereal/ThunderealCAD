@@ -147,10 +147,15 @@ public:
     /// left button and dragged, it moves in its own plane, the stroke staying
     /// under the pointer. What it is stacked with goes along, its automatic
     /// position is off from then on, and all of it is part of the panel's
-    /// undo step. A click without a drag moves nothing
+    /// undo step. A click without a drag moves nothing and selects it, with
+    /// Ctrl beside what is selected or out of it (register 1240)
     bool mouseButtonPressed(int button, bool pressed, const SbVec2s& cursorPos,
                             const Gui::ViewerContext* viewer) override;
     bool mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext* viewer) override;
+    /// In edit it is lit and selected by the view as any other: passed over,
+    /// as the view does with what is in edit, the face behind it was (register
+    /// 1240). Not while its panel waits for a pick, which is for what it covers
+    bool isEditingPickSelectable(const std::string& subname) const override;
     /// The panel goes on to another annotation: no drag, nothing lit, the
     /// pointer as it was
     void letGo();
@@ -245,6 +250,10 @@ private:
     /// up: where a press takes it for a drag
     bool grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const;
 
+    /// A click on its strokes, a press and a release without a drag: what the
+    /// view's own click does, which is off from the press on (SelectionOff)
+    static void clicked(const App::SubObjectT& lit, bool toggles);
+
     /// The drag ended: whether it moved anything. The panel says what a move
     /// left (its automatic position off)
     bool endDrag();
@@ -282,6 +291,8 @@ private:
         bool pressed = false;        ///< the button is down on its strokes
         bool moving = false;         ///< and the pointer went far enough for a drag
         SbVec2s at;                  ///< where it was pressed, in the view
+        App::SubObjectT lit;         ///< it, by the way the view has it: a click's
+        bool toggles = false;        ///< pressed with Ctrl
         App::DocumentObjectT moved;  ///< the annotation whose Plane is moved
         Base::Placement plane;       ///< its Plane at the press
         Base::Placement world;       ///< the same plane as the view has it

@@ -7569,6 +7569,11 @@ fc_add_gui_test(GuiDressUpPicksBesidePreview_tests_run dressup-picks-beside-prev
 fc_add_gui_test(GuiEditDeletedAsItEnds_tests_run edit-deleted-as-it-ends.py
                 --timeout 300)
 
+# A deleted widget's Python wrapper is not given to the next one made at its
+# address, and an edit whose start raises leaves no panel (register 1252)
+fc_add_gui_test(GuiPythonWrapperLetGo_tests_run python-wrapper-let-go.py --timeout 180)
+fc_add_gui_test(GuiEditStartThatRaises_tests_run edit-start-that-raises.py --timeout 120)
+
 # An edit that ends while it still starts -- its edit mode ends it, or starts
 # another -- and one whose end closes a document (register 1171). Freed memory
 # is overwritten for the run (glibc's MALLOC_PERTURB_), as what was read there

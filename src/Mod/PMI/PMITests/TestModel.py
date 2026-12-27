@@ -2547,6 +2547,64 @@ class TestView(Base):
         self.recompute()
         self.assertTrue(self.z(gt.Plane).isEqual(V(0, -1, 0), 1e-9), self.z(gt.Plane))
 
+    def test_a_view_saved_straight_from_a_slant_gives_its_plane(self):
+        # Made from a slant a view gives its plane to nothing; saved looking
+        # straight at the part it does, else a width that is as square to the
+        # top as to the front lies on edge in it (1272)
+        def camera(which):
+            return App.Placement(V(), App.Rotation(V(1, 0, 0), which))
+
+        front, slant = camera(90), camera(40)
+        self.doc.UndoMode = 1
+        view = self.add("View", "View", AnnotationPlane=False, Camera=slant)
+        aslant = self.add("View", "Aslant", AnnotationPlane=False, Camera=slant)
+        top = self.add("View", "Top", Standard="Top")
+
+        def width(name, views):
+            return self.add("Dimension", name, Type="Width",
+                            Features=[self.feature(LEFT, RIGHT)], Views=views)
+
+        alone, beside = width("Alone", [view]), width("Beside", [aslant, view])
+        ontop = width("OnTop", [view, top])
+        byhand = width("ByHand", [view])
+        self.recompute()
+        byhand.AutoPlace = False
+        self.recompute()
+        every = (alone, beside, ontop, byhand)
+        for o in every:
+            self.assertTrue(self.z(o.Plane).isEqual(V(0, 0, 1), 1e-9), (o.Name, o.Plane))
+        self.doc.clearUndos()
+        self.doc.openTransaction("Camera")
+        self.assertEqual(PMI.lookFrom(view, front), 2)
+        self.recompute()
+        self.doc.commitTransaction()
+        self.assertTrue(view.AnnotationPlane)
+        for o in (alone, beside):
+            self.assertTrue(self.z(o.Plane).isEqual(V(0, -1, 0), 1e-6), (o.Name, o.Plane))
+            self.assertTrue(o.AutoPlace, o.Name)
+        for o in (ontop, byhand):
+            self.assertTrue(self.z(o.Plane).isEqual(V(0, 0, 1), 1e-9), (o.Name, o.Plane))
+        self.assertTrue(ontop.AutoPlace)
+        self.assertEqual(set(ontop.Views), {view, top})
+        # One step takes it all back
+        self.assertEqual(self.doc.UndoCount, 1)
+        self.doc.undo()
+        self.assertFalse(view.AnnotationPlane)
+        self.assertEqual(ontop.Views, [view, top])
+        for o in every:
+            self.assertTrue(self.z(o.Plane).isEqual(V(0, 0, 1), 1e-9), (o.Name, o.Plane))
+        # Straight and off before: somebody's choice, and kept
+        view.Camera = camera(0)
+        self.recompute()
+        self.assertEqual(PMI.lookFrom(view, front), 0)
+        self.recompute()
+        self.assertFalse(view.AnnotationPlane)
+        self.assertTrue(self.z(alone.Plane).isEqual(V(0, 0, 1), 1e-9), alone.Plane)
+        # The switch itself does it as well
+        view.AnnotationPlane = True
+        self.recompute()
+        self.assertTrue(self.z(alone.Plane).isEqual(V(0, -1, 0), 1e-6), alone.Plane)
+
     def turned(self, name, angle=30.0, holder=False):
         """The part turned about z and moved, alone or in an App::Part that is
         too; a PMI view looking square at its front. Where it stands, the view"""

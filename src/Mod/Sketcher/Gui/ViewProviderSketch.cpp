@@ -10463,6 +10463,10 @@ void ViewProviderSketch::cancelEditing()
     // while an undo runs through it.
     resetOwnEdit();
     App::GetApplication().closeActiveTransaction();
+    // One still open is found below as a step, where the undo counts it as
+    // none if it is implicit, and takes the edit before this one for it
+    if (doc->hasPendingTransaction())
+        doc->commitTransaction();
 
     // How many undos back to where the edit began; -1 when the history no
     // longer reaches there (it keeps MaxUndoSize steps) or keeps none.

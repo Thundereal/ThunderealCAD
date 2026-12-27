@@ -1882,12 +1882,19 @@ QModelIndex OmniSearchEdit::filteredRow(int row) const
     }
 }
 
-static void showListPopup(QCompleter *completer, const QRect &rect)
+// The current row, which Return takes, is selected too: the completer makes it
+// current alone, so nothing marked it, and an unfiltered one spent the first
+// Down on selecting it. Not with `mark` false: a member is written into the
+// line when its row is selected.
+static void showListPopup(QCompleter *completer, const QRect &rect, bool mark = true)
 {
     completer->complete(rect);
     auto popup = completer->popup();
     if (!popup->currentIndex().isValid() && completer->completionModel()->rowCount())
         popup->setCurrentIndex(completer->completionModel()->index(0, 0));
+    const QModelIndex current = popup->currentIndex();
+    if (mark && current.isValid() && !popup->selectionModel()->isSelected(current))
+        popup->selectionModel()->select(current, QItemSelectionModel::ClearAndSelect);
 }
 
 void OmniSearchEdit::onTextEdited(const QString &text)
@@ -1918,12 +1925,6 @@ void OmniSearchEdit::onTextEdited(const QString &text)
             popup->setCurrentIndex(first);
             popup->selectionModel()->select(first, QItemSelectionModel::ClearAndSelect);
         }
-        // The first row selected, not merely current: an unfiltered
-        // completer spends the first Down on selecting the current row,
-        // and the key would seem to do nothing.
-        if (popup->currentIndex().isValid() && !popup->selectionModel()->hasSelection())
-            popup->selectionModel()->select(popup->currentIndex(),
-                                            QItemSelectionModel::ClearAndSelect);
         break;
     }
     case Mode::Object:
@@ -2006,7 +2007,7 @@ void OmniSearchEdit::runObjectQuery()
         }
         memberFilter->setKeywords(tail);
         if (memberFilter->rowCount())
-            showListPopup(memberCompleter, popupRect());
+            showListPopup(memberCompleter, popupRect(), false);
         else
             memberCompleter->popup()->hide();
         resolveObjectQuery();

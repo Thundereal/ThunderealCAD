@@ -39,6 +39,8 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPointer>
+#include <QStringList>
+#include <QTimer>
 
 #include <Inventor/nodes/SoCamera.h>
 #include <Inventor/nodes/SoOrthographicCamera.h>
@@ -659,8 +661,96 @@ void ViewProviderView::show()
     }
 }
 
+namespace
+{
+/// Whether a command that hides what is selected runs from its menu entry,
+/// button or key: not one a script runs
+bool hidesByHand()
+{
+    for (auto name : {"Std_ToggleVisibility", "Std_HideSelection"}) {
+        auto cmd = Gui::Application::Instance->commandManager().getCommandByName(name);
+        if (cmd && cmd->triggerSource() != Gui::Command::TriggerNone) {
+            return true;
+        }
+    }
+    return false;
+}
+
+QString labelOf(const App::DocumentObject* obj)
+{
+    return QString::fromUtf8(obj->Label.getValue());
+}
+
+/// What of \a view, its eye off, shows still by another view's; empty: nothing
+QString whatStays(const PMI::View* view)
+{
+    auto shows = [](const App::DocumentObject* obj) {
+        auto vp = Gui::Application::Instance->getViewProvider(obj);
+        return vp && vp->isShow();
+    };
+    int count = 0;
+    std::vector<const App::DocumentObject*> owners;
+    for (auto obj : view->members()) {
+        auto callout = freecad_cast<PMI::Callout*>(obj);
+        if (!callout || !shows(callout)) {
+            continue;
+        }
+        bool kept = false;
+        for (auto other : callout->Views.getValues()) {
+            if (other && other != view && shows(other)) {
+                kept = true;
+                if (std::find(owners.begin(), owners.end(), other) == owners.end()) {
+                    owners.push_back(other);
+                }
+            }
+        }
+        count += kept ? 1 : 0;
+    }
+    if (!count) {
+        return {};
+    }
+    QStringList names;
+    for (auto owner : owners) {
+        names << labelOf(owner);
+    }
+    const QString where = names.join(QStringLiteral(", "));
+    return count == 1
+        ? QObject::tr("1 annotation of %1 stays visible: it is in %2 too.")
+              .arg(labelOf(view), where)
+        : QObject::tr("%1 annotations of %2 stay visible: they are in %3 too.")
+              .arg(QString::number(count), labelOf(view), where);
+}
+}  // namespace
+
+void ViewProviderView::sayWhatStays() const
+{
+    // Several views may go off by one click or key: said when all are
+    static std::vector<App::DocumentObjectT> off;
+    if (off.empty()) {
+        QTimer::singleShot(0, qApp, []() {
+            const auto views = std::exchange(off, {});
+            for (auto& which : views) {
+                auto view = freecad_cast<PMI::View*>(which.getObject());
+                auto vp = view ? Gui::Application::Instance->getViewProvider(view) : nullptr;
+                const QString text = vp && !vp->isShow() ? whatStays(view) : QString();
+                if (!text.isEmpty()) {
+                    Gui::TranslatedNotification(view->getDocument(), QObject::tr("PMI view"),
+                                                text + QLatin1Char('\n'));
+                }
+            }
+        });
+    }
+    const App::DocumentObjectT me(getObject());
+    if (std::find(off.begin(), off.end(), me) == off.end()) {
+        off.push_back(me);
+    }
+}
+
 void ViewProviderView::hide()
 {
+    if (hidesByHand()) {
+        sayWhatStays();
+    }
     if (Visibility.testStatus(App::Property::User2) || !ViewProviderView::see(getObject(), false)) {
         ViewProviderDocumentObject::hide();
     }
@@ -668,11 +758,16 @@ void ViewProviderView::hide()
 
 bool ViewProviderView::iconMouseEvent(QMouseEvent* event, const QByteArray& tag)
 {
-    // The tree would set Visibility by itself
     if (tag == Gui::treeVisibilityIconTag() && event->button() == Qt::LeftButton
-        && !(event->modifiers() & Qt::AltModifier) && ViewProviderView::seen(getObject()) >= 0) {
-        ViewProviderView::see(getObject(), !isShow());
-        return true;
+        && !(event->modifiers() & Qt::AltModifier)) {
+        if (event->type() == QEvent::MouseButtonPress && isShow()) {
+            sayWhatStays();
+        }
+        // The tree would set Visibility by itself
+        if (ViewProviderView::seen(getObject()) >= 0) {
+            ViewProviderView::see(getObject(), !isShow());
+            return true;
+        }
     }
     return ViewProviderDocumentObject::iconMouseEvent(event, tag);
 }

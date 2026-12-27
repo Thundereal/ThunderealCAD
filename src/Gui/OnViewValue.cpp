@@ -445,8 +445,8 @@ double OnViewValueSet::heldDragValue(Gizmo* handle, double value)
     // nothing of the other way, which the pointer has reached; a turned
     // value that fails too goes back to the last working state again, its
     // turn with it (dragRecomputed()). A drag that never turns is held as
-    // before
-    if ((value < 0.0) != (dragGood < 0.0)) {
+    // before: its value is negative itself, a tolerance or a taper (1260)
+    if (handle->canTurn() && (value < 0.0) != (dragGood < 0.0)) {
         dragHoldSide = 0;
         return value;
     }

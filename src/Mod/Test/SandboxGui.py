@@ -243,6 +243,24 @@ class SandboxGuiTest(unittest.TestCase):
         ops = S.stats()["ops"]
         self.assertEqual(ops.get("gui.cmd.add"), 6, ops)
 
+    def test_the_omni_search_is_closed(self):
+        """What the search tells of the program and of every open document is
+        not for a guest (docs/OmniSearch.md 3.2)"""
+        for module, name in (
+            ("FreeCADGui", "searchCommands"),
+            ("FreeCADGui", "resolveName"),
+            ("FreeCADGui", "_omniInput"),
+            ("FreeCADGui", "_commandsByKey"),
+            ("FreeCAD", "searchObjects"),
+            ("FreeCAD", "listErrors"),
+        ):
+            with self.subTest(name=name):
+                with self.assertRaises(Exception) as cm:
+                    self.S.evaluate(
+                        self.owner, "import %s; %s.%s('Owner')" % (module, module, name), self.opts
+                    )
+                self.assertIn(name, str(cm.exception))
+
     def test_document_principal_is_refused(self):
         with self.assertRaises(Exception) as cm:
             self.S.evaluate(

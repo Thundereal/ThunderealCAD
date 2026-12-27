@@ -4305,6 +4305,12 @@ fc_add_gui_test(GuiOmniSearchRecentItems_tests_run
                 omni-search-recent-items.py
                 --timeout 180)
 
+# The omni search asked from Python and by an agent (1249): what it finds, and
+# that asking changes nothing
+fc_add_gui_test(GuiOmniSearchApi_tests_run
+                omni-search-api.py
+                --timeout 180)
+
 # A command's shortcut is set from the omni search (1234): a click on
 # it, on any row of a command, by the rules of Customize > Keyboard, whose
 # page shares the code and is held to what it did. "/key " finds by it. A field that takes a shortcut takes the keys, whatever command

@@ -29,6 +29,8 @@ the edit's panel has for it. Claims:
   - Cancel edit's key cancels with the keys going to a number field, to a line
     and to a text of several lines with all of it selected, to the tree and to
     the 3D view, and cuts nothing: the clipboard stays, Redo brings what was typed;
+  - an edit that follows another one: Cancel edit's key takes back what was done
+    in it and nothing of the edit before, also with nothing done in it;
   - what Cancel edit's key took back is said the first two times and not again.
 """
 import os
@@ -418,6 +420,50 @@ def run():
         check("... and cuts nothing", clipboard.text() == "AS BEFORE" and not changes,
               (clipboard.text(), changes))
         leave()
+
+        # ---- after an edit that was kept ----
+        doc.clearUndos()
+
+        def add_line(y):
+            doc.openTransaction("Add line")
+            sk.addGeometry(Part.LineSegment(V(0, y, 0), V(10, y, 0)), False)
+            doc.commitTransaction()
+            settle(0.3)
+            view_widget().setFocus()
+
+        enter(sk)
+        n = len(sk.Geometry)
+        add_line(50)
+        keep()
+        check("a sketch's line kept", edited() is None and len(sk.Geometry) == n + 1,
+              (edited(), len(sk.Geometry), doc.UndoNames))
+        enter(sk)
+        cancel()
+        check("... stays when the next edit is cancelled with nothing done in it",
+              edited() is None and len(sk.Geometry) == n + 1,
+              (edited(), len(sk.Geometry), doc.UndoNames, doc.RedoNames))
+        leave()
+        enter(sk)
+        add_line(60)
+        cancel()
+        check("... and when something was, which alone is taken back",
+              edited() is None and len(sk.Geometry) == n + 1,
+              (edited(), len(sk.Geometry), doc.UndoNames, doc.RedoNames))
+        leave()
+        enter(pad)
+        type_into("lengthEdit", "52")
+        keep()
+        steps = doc.UndoCount
+        for change in (None, "61"):
+            enter(pad)
+            if change:
+                type_into("lengthEdit", change)
+            cancel()
+            check("a Pad's length kept stays when the next edit is cancelled, %s"
+                  % ("changed" if change else "with nothing done in it"),
+                  edited() is None and pad.Length.Value == 52 and doc.UndoCount == steps,
+                  (edited(), pad.Length, steps, doc.UndoNames, doc.RedoNames))
+            leave()
 
         # ---- an edit with nothing to cancel ----
         if asm is not None:

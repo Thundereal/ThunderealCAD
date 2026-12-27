@@ -74,6 +74,8 @@ using namespace App;
 static PyObject *getProgressPy(PyObject *self, PyObject *args);
 static PyObject *registerParamPy(PyObject *self, PyObject *args, PyObject *kwd);
 static PyObject *listParamsPy(PyObject *self, PyObject *args);
+static PyObject *searchObjectsPy(PyObject *self, PyObject *args, PyObject *kwd);
+static PyObject *listErrorsPy(PyObject *self, PyObject *args, PyObject *kwd);
 static PyObject *getLibraryPathsPy(PyObject *self, PyObject *args);
 static PyObject *setLibraryPathPy(PyObject *self, PyObject *args);
 static PyObject *removeLibraryPathPy(PyObject *self, PyObject *args);
@@ -467,6 +469,19 @@ PyMethodDef Application::Methods[] = {
      "of the libraries loaded so far and those registered from Python, in the\n"
      "order they were registered. With a query, those whose path, name, title\n"
      "or documentation contain every word of it, whatever the case."},
+    {"searchObjects", (PyCFunction)(void(*)(void)) searchObjectsPy, METH_VARARGS | METH_KEYWORDS,
+     "searchObjects(query='', document='') -> list of dict\n"
+     "The objects whose name, label or type contain every word of the query,\n"
+     "whatever the case, in the order of the document. Of one document, by its\n"
+     "name, or of every open one. Nothing is changed by asking.\n"
+     "  document, name -- FreeCAD.getDocument(document).getObject(name) is it\n"
+     "  label, type    -- its label and its type, 'Part::Box'\n"
+     "  error          -- what its last recompute failed with, or ''\n"
+     "Document.findObjects() takes regular expressions and gives the objects."},
+    {"listErrors", (PyCFunction)(void(*)(void)) listErrorsPy, METH_VARARGS | METH_KEYWORDS,
+     "listErrors(document='') -> list of dict\n"
+     "The objects marked with a recompute error, of one document or of every\n"
+     "open one: document, name, label and error, the text of the error."},
     {"getLibraryPaths", (PyCFunction) getLibraryPathsPy, METH_VARARGS,
      "getLibraryPaths() -> dict\n"
      "The library paths of the settings: name -> folder. A link to a file\n"
@@ -2001,6 +2016,94 @@ static PyObject *registerParamPy(PyObject * /*self*/, PyObject *args, PyObject *
         }
 
         return Py::new_reference_to(Py::Boolean(ParamRegistry::instance().add(spec) != nullptr));
+    } PY_CATCH
+}
+
+namespace
+{
+
+/// The documents a search is of: the one named, or every open one. False with
+/// the exception set where there is none of that name.
+bool searchedDocuments(const char *name, std::vector<Document*> &docs)
+{
+    if (!name || !name[0]) {
+        docs = GetApplication().getDocuments();
+        return true;
+    }
+    if (auto doc = GetApplication().getDocument(name)) {
+        docs.push_back(doc);
+        return true;
+    }
+    PyErr_Format(PyExc_NameError, "Unknown document '%s'", name);
+    return false;
+}
+
+std::string errorOf(const DocumentObject &obj)
+{
+    return obj.isError() ? obj.getStatusString() : std::string();
+}
+
+} // namespace
+
+static PyObject *searchObjectsPy(PyObject * /*self*/, PyObject *args, PyObject *kwd)
+{
+    const char *query = "";
+    const char *name = "";
+    static const std::array<const char *, 3> kwlist {"query", "document", nullptr};
+    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "|ss", kwlist, &query, &name))
+        return nullptr;
+    PY_TRY {
+        std::vector<Document*> docs;
+        if (!searchedDocuments(name, docs))
+            return nullptr;
+        const auto keys = ParamRegistry::splitKeywords(query);
+        Py::List res;
+        for (auto doc : docs) {
+            for (auto obj : doc->getObjects()) {
+                if (!obj || !obj->isAttachedToDocument())
+                    continue;
+                const std::string objName = obj->getNameInDocument();
+                const std::string label = obj->Label.getStrValue();
+                const std::string type = obj->getTypeId().getName();
+                if (!ParamRegistry::matchKeywords(objName + ' ' + label + ' ' + type, keys))
+                    continue;
+                Py::Dict row;
+                row.setItem("document", Py::String(doc->getName()));
+                row.setItem("name", Py::String(objName));
+                row.setItem("label", Py::String(label));
+                row.setItem("type", Py::String(type));
+                row.setItem("error", Py::String(errorOf(*obj)));
+                res.append(row);
+            }
+        }
+        return Py::new_reference_to(res);
+    } PY_CATCH
+}
+
+static PyObject *listErrorsPy(PyObject * /*self*/, PyObject *args, PyObject *kwd)
+{
+    const char *name = "";
+    static const std::array<const char *, 2> kwlist {"document", nullptr};
+    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "|s", kwlist, &name))
+        return nullptr;
+    PY_TRY {
+        std::vector<Document*> docs;
+        if (!searchedDocuments(name, docs))
+            return nullptr;
+        Py::List res;
+        for (auto doc : docs) {
+            for (auto obj : doc->getObjects()) {
+                if (!obj || !obj->isAttachedToDocument() || !obj->isError())
+                    continue;
+                Py::Dict row;
+                row.setItem("document", Py::String(doc->getName()));
+                row.setItem("name", Py::String(obj->getNameInDocument()));
+                row.setItem("label", Py::String(obj->Label.getStrValue()));
+                row.setItem("error", Py::String(errorOf(*obj)));
+                res.append(row);
+            }
+        }
+        return Py::new_reference_to(res);
     } PY_CATCH
 }
 

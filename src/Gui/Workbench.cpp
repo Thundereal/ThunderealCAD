@@ -40,6 +40,7 @@
 #include "MenuManager.h"
 #include "OverlayWidgets.h"
 #include "PythonWorkbenchPy.h"
+#include "RenamedCommands.h"
 #include "Selection.h"
 #include "ToolBarManager.h"
 #include "ToolBoxManager.h"
@@ -236,6 +237,17 @@ void Workbench::setupCustomToolbars(ToolBarItem* root, const char* toolbar) cons
             setupCustomToolbars(root, name.c_str(), customToolbarGroup);
         }
     }
+    // ... and those made for it by the name an older version had for it
+    for (const auto& old : RenamedCommands::workbenchBefore(name)) {
+        if (Application::Instance->workbenchName(old) == name
+            && workbenchGroup->HasGroup(old.c_str())) {
+            const auto customGroup = workbenchGroup->GetGroup(old.c_str());
+            if (customGroup->HasGroup(toolbar)) {
+                const auto customToolbarGroup = customGroup->GetGroup(toolbar);
+                setupCustomToolbars(root, old.c_str(), customToolbarGroup);
+            }
+        }
+    }
 
     // for this workbench global toolbars are not allowed
     if (is<NoneWorkbench>()) {
@@ -310,7 +322,17 @@ void Workbench::setupCustomToolbars(ToolBarItem* root, const char *group, const 
                 }
 
                 if (pCmd) {
-                    *bar << item.first; // command name
+                    *bar << pCmd->getName(); // today's, if it was an older version's
+                }
+                else {
+                    // once, and not at each change of the workbench
+                    static std::set<std::string> told;
+                    if (told.insert(item.first).second) {
+                        Base::Console().Message(
+                            "A button of the toolbar '%s' is left out. %s\n",
+                            it->GetASCII("Name", it->GetGroupName()).c_str(),
+                            CommandManager::noSuchCommand(item.first.c_str()).c_str());
+                    }
                 }
             }
         }

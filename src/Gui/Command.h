@@ -963,10 +963,18 @@ public:
     std::vector <Command*> getGroupCommands(const char *sGrpName) const;
 
     /** Returns the command registered in the manager with the name sName
-     *  If nothing is found it returns a null pointer
+     *  If nothing is found it returns a null pointer. A name a command had in an
+     *  older version finds the one of today (RenamedCommands), unless a command
+     *  is registered by it: so the name of what is returned may be another one.
      *  @see Command
      */
     Command* getCommandByName(const char* sName) const;
+
+    /// Whether a command is registered by this very name now; loads nothing
+    bool isRegistered(const char* sName) const;
+
+    /// "No such command", with what comes nearest today to one that is gone
+    static std::string noSuchCommand(const char* sName);
 
     /**
      * Runs the command
@@ -1040,6 +1048,11 @@ private:
     CallbackMap _CallbackMap;
     std::map<int, CallbackMap::iterator> _Callbacks;
     int _CallbackId = 0;
+
+    /// The command of this very name, loading the workbench that brings it
+    Command* findCommand(const char* sName) const;
+    /// The command brought by this workbench, once that is initialized
+    Command* findIn(const std::string& workbench, const char* sName) const;
 
     mutable std::set<std::string> _sPendingWorkbench;
     int _revision = 0;

@@ -1658,21 +1658,6 @@ void StdCmdDelete::activated(int iMsg)
 
     std::map<App::Document*, std::vector<std::string>> docs;
     try {
-        openCommand(QT_TRANSLATE_NOOP("Command", "Delete"));
-        if (getGuiApplication()->sendHasMsgToFocusView(getName())) {
-            commitCommand();
-            return;
-        }
-
-        // Some code (e.g. DAGView) assumes any selection changes refers to
-        // existing object, and will crash if not. So must not delay
-        // notification.
-        //
-        // SelectionPauseNotification slock;
-
-        App::TransactionLocker tlock;
-
-        Gui::getMainWindow()->setUpdatesEnabled(false);
         // A view provider in edit normally intercepts deletion (e.g. deleting a
         // sub-element of the edited object), but it may opt in to normal
         // document deletion while in edit (e.g. Assembly).
@@ -1703,6 +1688,23 @@ void StdCmdDelete::activated(int iMsg)
                     edits.emplace_back(editDoc, vp);
             }
         }
+        // The edits are asked first: one that keeps an undo step open ends it
+        // itself, with what belongs to it, before the deletion's begins
+        openCommand(QT_TRANSLATE_NOOP("Command", "Delete"));
+        if (getGuiApplication()->sendHasMsgToFocusView(getName())) {
+            commitCommand();
+            return;
+        }
+
+        // Some code (e.g. DAGView) assumes any selection changes refers to
+        // existing object, and will crash if not. So must not delay
+        // notification.
+        //
+        // SelectionPauseNotification slock;
+
+        App::TransactionLocker tlock;
+
+        Gui::getMainWindow()->setUpdatesEnabled(false);
         if (intercepted) {
             // What is refused is said, naming the edit: a Delete that did
             // nothing and said nothing read as a broken key (register 405)

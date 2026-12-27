@@ -99,7 +99,8 @@ to several -- and `.Height` edits that property on all of them at once, the
 way the property view edits a multi-selection (one `PropertyItem` over
 every property, one transaction, the panel titled "N objects . Height").
 The first selected object is also what full paths are parsed against.
-With nothing selected the dot lists nothing and resolves nothing.
+With nothing selected the dot lists nothing and resolves nothing, and a
+property typed without its object (`/ Height`) names nothing either.
 
 An object is one row of the completer, whatever its label
 (`docs/HandsOnQueue.md` entry 165) -- in the box and in every expression

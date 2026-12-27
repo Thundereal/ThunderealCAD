@@ -180,8 +180,10 @@ struct ObjectMatch {
  * selection -- when locals is given: it resolves on the owner (which is
  * expected to be the first of them) and ObjectMatch::props collects the
  * property from every local object that has it with the same type; with
- * an empty list such a query resolves to nothing. Without locals the
- * owner is the local object, as in an expression.
+ * an empty list such a query resolves to nothing, and so does one that
+ * names no object at all ("Length"), which the owner would otherwise
+ * answer to. Without locals the owner is the local object, as in an
+ * expression.
  *
  * A '#' addresses a document: "#" alone the owner's, "Doc#" or "<<Label>>#"
  * a named one. "#.Comment" names a property of the document itself,

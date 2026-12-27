@@ -496,7 +496,8 @@ bool OmniSearch::resolveObject(const QString &query, App::DocumentObject *owner,
     out = ObjectMatch();
     if (!owner || !owner->isAttachedToDocument())
         return false;
-    return resolveQuery(query, owner->getDocument(), owner, out, locals, false);
+    // Nothing selected: the owner is any object, there to parse against
+    return resolveQuery(query, owner->getDocument(), owner, out, locals, locals && locals->empty());
 }
 
 bool OmniSearch::resolveInDocument(const QString &query, App::Document *doc, ObjectMatch &out)

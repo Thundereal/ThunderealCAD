@@ -145,7 +145,9 @@ def run():
     try:
         main = Gui.getMainWindow()
         main.showNormal()
-        main.resize(1600, 900)
+        # On the screen whole: nothing is under the pointer beyond it (xvfb's is 1280 wide)
+        room = main.screen().availableGeometry()
+        main.resize(min(1200, room.width()), min(900, room.height()))
         settle(0.5)
         for theme in ("Classic", "Dark"):
             Gui.applyTheme(theme)

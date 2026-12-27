@@ -1000,6 +1000,7 @@ void TaskCallout::picked(bool removed)
     App::DocumentObject* part = nullptr;
     std::vector<std::string> subs;
     std::string why;
+    std::unique_ptr<Base::Placement> space;
     for (auto& sel : Gui::Selection().getSelectionEx(nullptr,
                                                     App::DocumentObject::getClassTypeId(),
                                                     Gui::ResolveMode::NoResolve)) {
@@ -1014,6 +1015,16 @@ void TaskCallout::picked(bool removed)
                 refuse(tr("pick elements of one part"));
                 return;
             }
+            // The other side picked in this panel counts too
+            const Base::Placement at = PMI::Api::spaceAt(sel.getObject(), sub, solid);
+            const auto other = _seen.find(1 - _armed);
+            if ((space && !space->isSame(at, 1e-7))
+                || (other != _seen.end() && !other->second.isSame(at, 1e-7))) {
+                refuse(tr("this is one part seen in two places, and the annotation is of the "
+                          "part itself: pick on one of them"));
+                return;
+            }
+            space = std::make_unique<Base::Placement>(at);
             part = solid;
             if (std::find(subs.begin(), subs.end(), element) == subs.end()) {
                 subs.push_back(element);
@@ -1065,6 +1076,9 @@ void TaskCallout::picked(bool removed)
     if (wanted.empty()) {
         refuse(tr("one at least stays"));
         return;
+    }
+    if (space && between) {
+        _seen[_armed] = *space;
     }
     if (wanted == now) {
         _pickNote->hide();

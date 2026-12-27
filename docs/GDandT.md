@@ -2667,6 +2667,14 @@ the wrong number has the right one as it is opened.
 Tests: `PMITests.TestDrawing.TestImportModelAnnotations.test_a_part_in_a_moved_container`,
 `TDTest.DimensionInContainerTest`.
 
+**Annotating it there** (register 1275, 2026-12-28): a pick comes through what the part is in and
+its point is where it was seen. `Api::solidReference` compares the element from the part down, not
+as the container placed it, and `Api::spaceAt` tells where the annotations' coordinates were seen:
+through the container, an assembly's component or a link. A datum target's point goes by it. One
+part seen in two places (two components, two links) is one part: a dimension from one to the other
+is refused, by the command and by the panel's pick, since the part knows nothing of how the two
+stand to each other. Test: `tests/gui/pmi-in-a-moved-container.py`.
+
 ### 10.35 The annotations under their PMI views, and a view's eye (register 1127)
 
 **The tree.** A PMI view claims the annotations in it, in the set's order; one in two views stands

@@ -425,6 +425,13 @@ def run():
         pump(0.4)
         curvesButton = next(b for b in dock.findChildren(QtWidgets.QToolButton)
                             if b.text() == "Curves")
+        # The save above, a script's, was told of in the Report view, which came to
+        # the front of the timeline's dock for it (1220); not drawn, the curve
+        # view has no scale for a press to be measured by
+        dockwidget = dock
+        while not isinstance(dockwidget, QtWidgets.QDockWidget):
+            dockwidget = dockwidget.parentWidget()
+        dockwidget.raise_()
         curvesButton.setChecked(True)
         pump(0.2)
         layout = Layout(view, anim)

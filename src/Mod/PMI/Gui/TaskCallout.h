@@ -100,6 +100,10 @@ public:
     PMI::Callout* object() const;
     /// The fields from the annotation: after something else changed it
     void fill();
+    /// Said under its name while the PMI view active in the 3D view in front
+    /// does not show it: gone on to from the group, it would be looked for in
+    /// vain (register 1241)
+    void sayHidden();
     /// A note just made: its text selected and the keys going to it
     void typeText();
     /// The text height the user gave in this panel, typed or applied to all;
@@ -209,6 +213,7 @@ private:
     App::DocumentObjectT _obj;
     /// Whose panel it is, at its head
     QLabel* _name = nullptr;
+    QLabel* _hidden = nullptr;
     bool _filling = false;
     bool _heightGiven = false;
     std::vector<Side> _sides;
@@ -302,6 +307,9 @@ public:
     /// The annotation was changed from outside the panel (dragged in the
     /// view): the fields show what it has now
     void refill();
+    /// What shows of \a doc's annotations changed: another PMI view is active,
+    /// or an eye was clicked
+    static void eyesChanged(const App::Document* doc);
     /// Reattach from the menu: the panel waits for a pick at once
     void startPick();
     /** \a going are about to be deleted (register 1241). The panel goes on

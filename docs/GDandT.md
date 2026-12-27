@@ -2752,6 +2752,7 @@ boxes stay, what is in them is made anew, as each kind has its own rows.
   it closes, as by OK. Where the host goes the edit is ended and the next one's
   begun, whose panel takes over the steps. The deletion is a step of its own, and
   Cancel takes it back with the rest. The next one is selected, so Delete goes on.
+  One that the active PMI view hides is said to be, under its name.
 - **In the view (register 1240).** The one in edit is lit and selected as any other:
   the view passes over the picks of what is in edit, and took the face behind it
   (`isEditingPickSelectable()`). Not while a Pick button waits.

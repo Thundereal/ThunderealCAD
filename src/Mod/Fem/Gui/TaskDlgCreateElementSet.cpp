@@ -97,6 +97,11 @@ bool TaskDlgCreateElementSet::reject()
     return true;
 }
 
+void TaskDlgCreateElementSet::closed()
+{
+    param->panelClosed();
+}
+
 void TaskDlgCreateElementSet::helpRequested()
 {}
 

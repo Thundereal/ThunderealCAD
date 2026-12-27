@@ -25,6 +25,7 @@
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/Fem/App/FemSetElementNodesObject.h>
 #include <QMessageBox>
+#include <memory>
 
 
 class Ui_TaskCreateElementSet;
@@ -45,6 +46,11 @@ class ViewProvider;
 class ViewVolumeProjection;
 }  // namespace Gui
 
+namespace App
+{
+class DocumentObjectWeakPtrT;
+}
+
 namespace FemGui
 {
 
@@ -62,6 +68,10 @@ public:
     std::set<long> elementTempSet;
     ViewProviderFemMesh* MeshViewProvider;
     static std::string currentProject;
+
+    /// The panel is closed: the set that Restore was done with is taken away,
+    /// from its own document
+    void panelClosed();
 
 private Q_SLOTS:
     void Poly();
@@ -84,6 +94,7 @@ protected:
 private:
     QWidget* proxy;
     Ui_TaskCreateElementSet* ui;
+    std::unique_ptr<App::DocumentObjectWeakPtrT> spentSet;
 };
 
 }  // namespace FemGui

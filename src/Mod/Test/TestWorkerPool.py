@@ -2670,6 +2670,74 @@ class TestWorkerRecompute(unittest.TestCase):
         # makes its own as the member comes in
         self.assertEqual([round(s.Volume) for s in compound.Shape.Solids], [1000, 3300])
 
+    def testAWorkerReadsTheShapesThisProcessHas(self):
+        """A given shape read by a feature a worker makes, the document's
+        files text and binary: a shape's file may be the bytes of an
+        attachment the log has already, a compound with nothing in it always
+        (register 1280). The result is what this process makes of it"""
+        import Part
+
+        def described(shape):
+            if shape.isNull():
+                return "null"
+            return (
+                shape.ShapeType,
+                len(shape.Vertexes),
+                len(shape.Edges),
+                len(shape.Faces),
+                round(shape.Volume, 6),
+            )
+
+        said = []
+
+        def listen(notifier, message, level):
+            if "is missing from the document" in message:
+                said.append(message)
+
+        App.Console.AttachObserver(listen)
+        self.addCleanup(App.Console.DetachObserver, listen)
+        given = {
+            "box": lambda: Part.makeBox(1, 2, 3),
+            "line": lambda: Part.makeLine((0, 0, 0), (1, 2, 3)),
+            "empty": lambda: Part.makeCompound([]),
+        }
+        readers = {
+            "Compound": lambda obj, one, other: setattr(obj, "Links", [one]),
+            "MultiFuse": lambda obj, one, other: setattr(obj, "Shapes", [other, one]),
+            "Cut": lambda obj, one, other: (setattr(obj, "Base", other), setattr(obj, "Tool", one)),
+        }
+        for binary in (False, True):
+            for kind, shape in given.items():
+                App.closeDocument(self.doc.Name)
+                self.doc = App.newDocument("WorkerRecompute")
+                self.doc.PreferBinary = binary
+                self.pool = App.workerPool(self.doc)
+                one = self.doc.addObject("Part::Feature", "Given")
+                one.Shape = shape()
+                other = self.doc.addObject("Part::Feature", "Other")
+                other.Shape = Part.makeBox(3, 3, 3)
+                made = []
+                for name, link in readers.items():
+                    if kind == "line" and name != "Compound":
+                        continue
+                    obj = self.doc.addObject("Part::" + name, name)
+                    link(obj, one, other)
+                    made.append(obj)
+                del said[:]
+                info = self.byWorker()
+                by_worker = {o.Name: (described(o.Shape), o.getStatusString()) for o in made}
+                with self.subTest(binary=binary, given=kind, claim="a worker made it"):
+                    self.assertEqual(info["ExecutedHereNames"], [], info)
+                with self.subTest(binary=binary, given=kind, claim="its copy lacks no file"):
+                    self.assertEqual(said, [])
+                for obj in made:
+                    obj.touch()
+                self.doc.recompute()
+                here = {o.Name: (described(o.Shape), o.getStatusString()) for o in made}
+                with self.subTest(binary=binary, given=kind, claim="the same as here"):
+                    self.assertEqual(by_worker, here)
+                    self.assertEqual({state for _, state in here.values()}, {"Valid"})
+
     def testAClassAWorkerCannotRestoreMakesTheRecomputeUnfit(self):
         """The copy's restore could not make a Python object: the copy is
         not worked on, the recompute answered unfit -- not cancelled, which

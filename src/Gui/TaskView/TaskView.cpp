@@ -1897,6 +1897,7 @@ void TaskView::removeDialog(TaskDialog *dlg)
         // children as they were the one shared panel's.
         connect(remove, &QObject::destroyed, page, &QObject::deleteLater);
         remove->closed();
+        TaskDialogAttorney::endGates(remove);
         if (wasShown && watchersShown())
             Q_EMIT shownDialogClosed();
         remove->emitDestructionSignal();

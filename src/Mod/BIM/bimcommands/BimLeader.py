@@ -46,7 +46,6 @@ class BIM_Leader(gui_lines.Line):
             "ToolTip": QT_TRANSLATE_NOOP(
                 "BIM_Leader", "Creates a polyline with an arrow at its endpoint"
             ),
-            "CmdType": gui_lines.PREVIEW_CMD_TYPE,
         }
 
     def Activated(self):

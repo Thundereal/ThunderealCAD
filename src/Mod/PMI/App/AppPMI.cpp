@@ -138,7 +138,8 @@ public:
         add_varargs_method("lookFrom", &Module::lookFrom,
                            "lookFrom(view, Placement) -> how many annotations followed: the PMI "
                            "view's camera set, z toward the viewer; from a slant none does, and "
-                           "all stay as they stand");
+                           "all stay as they stand; from a slant to straight those placed "
+                           "automatically do");
         add_varargs_method("dimensionsOn", &Module::dimensionsOn,
                            "dimensionsOn(part, ['FaceN', ...]) -> (['Diameter', ...], why): what a "
                            "dimension on these can be, first what the command makes of them; "

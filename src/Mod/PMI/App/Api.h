@@ -159,6 +159,10 @@ PMIExport int hide(View* view, const std::vector<Callout*>& callouts);
  * plane do where it looks straight at the part. From a slant all stay as they
  * stand: the view gives its plane to nothing from then on, and the ones that
  * stood by it lose their automatic position.
+ * From a slant to straight it gives its plane again, as a view made there
+ * does: all that are placed automatically follow, but for those another of
+ * their views gives its plane (register 1272). A view that looked straight
+ * before and gives none keeps to that.
  */
 PMIExport int lookFrom(View* view, const Base::Placement& camera);
 

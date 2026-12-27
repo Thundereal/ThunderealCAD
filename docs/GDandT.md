@@ -2691,7 +2691,11 @@ gives the 3D view's answer while a PMI view is active there.
 **The camera.** Only making a view active turns it, and "Go to saved camera" in the view's menu,
 which makes nothing active. "Save current camera" gives the view the 3D view's (`PMI.lookFrom`):
 annotations that stand by the view's plane follow a camera that looks straight at the part, and
-stay as they stand from a slant.
+stay as they stand from a slant. A view made from a slant and then saved straight gives its plane
+from there on (register 1272): the automatically placed ones follow, but for those that another of
+their views gives its plane. A width equally square to top and front, made in such a view, lay in
+the top's plane and was seen on edge from the front. A straight view whose `AnnotationPlane` is
+off keeps it off.
 
 Test: `tests/gui/pmi-views-tree.py`.
 

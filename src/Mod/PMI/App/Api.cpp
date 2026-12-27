@@ -699,8 +699,34 @@ int Api::lookFrom(View* view, const Base::Placement& camera)
         }
     }
     const Base::Placement was = view->Camera.getValue();
+    const bool wasSlanted = slanted(view);
     view->Camera.setValue(camera);
     if (!slanted(view)) {
+        if (wasSlanted && !view->AnnotationPlane.getValue()) {
+            // As a view made from here has it: what lies on edge to the
+            // reader in it is of no use there. One that has its plane by
+            // another of its views keeps it, that view the first from now on
+            std::vector<std::pair<Callout*, gp_Dir>> stood;
+            for (auto callout : members) {
+                gp_Dir z;
+                if (callout->planeView()) {
+                    auto views = callout->Views.getValues();
+                    views.erase(std::remove(views.begin(), views.end(), view), views.end());
+                    views.push_back(view);
+                    if (views != callout->Views.getValues()) {
+                        callout->Views.setValues(views);
+                    }
+                }
+                else if (autoFacing(callout, z)) {
+                    stood.emplace_back(callout, z);
+                }
+            }
+            view->AnnotationPlane.setValue(true);
+            return int(std::count_if(stood.begin(), stood.end(), [](const auto& it) {
+                gp_Dir z;
+                return autoFacing(it.first, z) && !z.IsEqual(it.second, 1e-6);
+            }));
+        }
         return was.getRotation().isSame(camera.getRotation(), 1e-9) ? 0 : int(bound.size());
     }
     if (view->AnnotationPlane.getValue()) {

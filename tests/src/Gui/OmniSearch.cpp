@@ -195,6 +195,20 @@ private Q_SLOTS:
         // ... while a full path still resolves
         QVERIFY(resolveObject(QStringLiteral("GroupB.Label"), a, m, &none));
         QCOMPARE(m.props.size(), size_t(1));
+        // the owner too, by its name; nobody chose it, so a text that names
+        // no object is not about it (register 1267)
+        for (auto text : {"GroupA.Label", "#GroupA.Label", "<<First group>>.Label"}) {
+            QVERIFY2(resolveObject(QString::fromLatin1(text), a, m, &none), text);
+            QVERIFY2(m.prop == &a->Label, text);
+        }
+        for (auto text : {"Label", "#Label", "_self", "<<>>", "$"}) {
+            QVERIFY2(!resolveObject(QString::fromLatin1(text), a, m, &none), text);
+            QVERIFY2(!m.obj.getObject() && !m.prop && m.props.empty(), text);
+        }
+        // one selected: such a text is about that one, as it was
+        std::vector<App::DocumentObject*> one{a};
+        QVERIFY(resolveObject(QStringLiteral("Label"), a, m, &one));
+        QVERIFY(m.prop == &a->Label);
 
         // two locals: the property of both, owner first
         std::vector<App::DocumentObject*> both{a, b};

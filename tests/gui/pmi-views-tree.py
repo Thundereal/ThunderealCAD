@@ -38,6 +38,7 @@ import traceback
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtOpenGLWidgets, QtTest
 
@@ -546,6 +547,38 @@ def run():
         doc.undo()
         settle(0.3)
         check("undone, it looks as it did", top.Camera.isSame(old, 1e-9), top.Camera)
+
+        # ---- made from a slant, saved straight (1272) ----
+        face = [i + 1 for i, f in enumerate(tip.Shape.Faces)
+                if isinstance(f.Surface, Part.Plane) and abs(f.normalAt(0, 0).x) > 0.99]
+        aside = doc.addObject("PMI::View", "Aside")
+        pmi.addObject(aside)
+        aside.AnnotationPlane = False
+        aside.Camera = App.Placement(App.Vector(), camera())
+        across = doc.addObject("PMI::Dimension", "Across")
+        pmi.addObject(across)
+        across.Type = "Width"
+        across.References = [(tip, ["Face%d" % i for i in face])]
+        across.Views = [aside]
+        doc.recompute()
+
+        def toward():
+            return across.Plane.Rotation.multVec(App.Vector(0, 0, 1))
+
+        settle(0.3)
+        first = toward()
+        view.viewFront()
+        settle(0.6)
+        steps = doc.UndoCount
+        menu_of(items(aside)[0][1], "PMISaveCamera")
+        check("a view made from a slant and saved from the front: a width in it faces the reader",
+              across.Condition == "Ok" and first.isEqual(App.Vector(0, 0, 1), 1e-6)
+              and toward().isEqual(App.Vector(0, -1, 0), 1e-6) and doc.UndoCount == steps + 1,
+              (across.State, first, toward(), doc.UndoCount - steps))
+        doc.removeObject(across.Name)
+        doc.removeObject(aside.Name)
+        doc.recompute()
+        settle(0.3)
 
         # ---- lit from the tree ----
         t = tree()

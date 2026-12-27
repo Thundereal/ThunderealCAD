@@ -155,6 +155,16 @@ public:
      */
     static GuiExport std::vector<SelInfo> getSelection(App::Document *doc=nullptr);
 
+    /** The mark of an edit goes to the item of another object, in every tree
+     *
+     * For a panel that goes on to another object while the edit stays that of
+     * the one it began on. The mark goes with the edit's end as ever.
+     * @param edit: the one in edit
+     * @param shown: the one of the same document its panel shows now
+     */
+    static GuiExport void moveEditMark(const ViewProviderDocumentObject &edit,
+                                       const ViewProviderDocumentObject &shown);
+
     /** The lines being dropped, while a drop is carried out; none otherwise.
      *
      * The selection is the target's by then. What a drop takes an object out

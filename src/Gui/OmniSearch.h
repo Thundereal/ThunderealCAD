@@ -67,6 +67,8 @@ enum class Mode {
     Command,
     /// "/param query": generated application parameters
     Param,
+    /// "/key query": registered commands by their shortcut (register 1234)
+    Key,
     /** "/error query": the objects of every open document marked with a
      * recompute error (docs/HandsOnQueue.md entry 165)
      */

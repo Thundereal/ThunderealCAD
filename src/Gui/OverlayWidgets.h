@@ -351,6 +351,8 @@ protected:
      * which members ask for room without resizing the splitter.
      */
     void fitMembers();
+    /// What setupLayout() takes off the size across for the tabs: none for one
+    int tabRoom() const;
     /// fitMembers() once, at the next turn of the event loop, however many
     /// members moved in this one
     void queueFit();

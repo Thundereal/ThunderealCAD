@@ -1125,8 +1125,12 @@ void OverlayTabWidget::fitMembers()
                                       minimum.width() + whole - view->minimumSizeHint().width());
         }
     }
+    // What the layout leaves around the splitter, and not what is there now:
+    // in a drag the panel has its new width at once and the splitter only at
+    // the layout, 10 ms later, and what was read between the two was too
+    // little. The panel went below its limit and sprang back (register 1239)
     if (acrossNeed > 0)
-        acrossNeed += across ? height() - splitter->height() : width() - splitter->width();
+        acrossNeed += tabRoom();
     if (acrossNeed != _acrossNeed) {
         _acrossNeed = acrossNeed;
         OverlayManager::instance()->refresh();
@@ -2432,21 +2436,21 @@ void OverlayTabWidget::resizeEvent(QResizeEvent *ev)
         timer.start(10);
 }
 
+int OverlayTabWidget::tabRoom() const
+{
+    if (count() == 1)
+        return 0;
+    if (dockArea == Qt::LeftDockWidgetArea || dockArea == Qt::RightDockWidgetArea)
+        return tabBar()->width();
+    return tabBar()->height();
+}
+
 void OverlayTabWidget::setupLayout()
 {
     if (_state > State::Normal)
         return;
 
-    if(count() == 1)
-        tabSize = 0;
-    else {
-        int tsize;
-        if(dockArea==Qt::LeftDockWidgetArea || dockArea==Qt::RightDockWidgetArea)
-            tsize = tabBar()->width();
-        else
-            tsize = tabBar()->height();
-        tabSize = tsize;
-    }
+    tabSize = tabRoom();
     int titleBarSize = widgetMinSize(this, true);
     QRect rect, rectTitle;
     switch(tabPosition()) {

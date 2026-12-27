@@ -188,7 +188,7 @@ QString ShortcutEditor::whereItWorks(const Command *cmd)
     const QString wanted = prefix + QStringLiteral("Workbench");
     for (const QString &workbench : Application::Instance->workbenches()) {
         if (workbench.compare(wanted, Qt::CaseInsensitive) == 0)
-            return tr("Works while the %1 workbench is active.")
+            return tr("Works in the %1 workbench.")
                 .arg(Application::Instance->workbenchMenuText(workbench));
     }
     return {};

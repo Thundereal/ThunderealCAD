@@ -3001,6 +3001,39 @@ class TestStepExport(Base):
                 self.assertAlmostEqual(off.x, 4, places=6)
                 self.assertEqual(PMI.facing(got), objects(back, "GeometricTolerance"))
 
+    def test_a_tolerance_without_a_dimension_is_in_the_files_unit(self):
+        """A part with tolerances and no dimension: the file stated 0.05 mm as
+        0.05 m, 50 to who reads it, for want of the unit a dimension had found
+        (1284, mended in the OCCT fork)"""
+        for dimension in (False, True):
+            with self.subTest(dimension=dimension):
+                doc = App.newDocument("PMIUnit")
+                self.addCleanup(App.closeDocument, doc.Name)
+                box = doc.addObject("Part::Box", "Plain")
+                doc.recompute()
+                pmi = PMI.getSet(box)
+                feature = doc.addObject("PMI::TolerancedFeature", "Feature")
+                tolerance = doc.addObject("PMI::GeometricTolerance", "Tolerance")
+                pmi.addObject(feature)
+                pmi.addObject(tolerance)
+                feature.References = [(box, ["Face6"])]
+                tolerance.Characteristic, tolerance.Value = "Flatness", 0.05
+                tolerance.Feature = feature
+                if dimension:
+                    other = doc.addObject("PMI::TolerancedFeature", "Other")
+                    size = doc.addObject("PMI::Dimension", "Size")
+                    pmi.addObject(other)
+                    pmi.addObject(size)
+                    other.References = [(box, ["Face5"])]
+                    size.Type, size.Features = "Distance", [feature, other]
+                doc.recompute()
+                path = os.path.join(self.dir, "unit.step")
+                Import.export([box], path)
+                back = self.read(path)
+                self.assertEqual(len(objects(back, "Dimension")), int(dimension))
+                self.assertEqual([round(t.Value.Value, 9)
+                                  for t in objects(back, "GeometricTolerance")], [0.05])
+
     def test_views_written_and_read_back(self):
         origs = {v.Label: v for v in objects(self.doc, "View")}
 

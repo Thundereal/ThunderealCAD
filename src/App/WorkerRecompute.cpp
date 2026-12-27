@@ -3491,7 +3491,7 @@ State& stateFor(Document& doc)
     }));
     auto object = [&s](const char* what) {
         return [&s, what](const DocumentObject& obj) {
-            if (hasResult(s) && !s.applying) {
+            if (hasResult(s) && !s.applying && !obj.isPreview()) {
                 FC_LOG(s.doc.getName() << ": the result held dropped: "
                        << (obj.getNameInDocument() ? obj.getNameInDocument() : "?") << " "
                        << what << " (causes " << WriteScope::causes() << ")");
@@ -3517,20 +3517,22 @@ namespace
 /// What a recompute of `objs` -- none: of what is due, by the rule the
 /// recompute here goes by (DocumentObject::isDueForRecompute) -- reaches:
 /// them, and everything depending on them. An object only moved is due and
-/// not made, here or there, but passed for what reads it (register 1075)
+/// not made, here or there, but passed for what reads it (register 1075).
+/// Not a tool's preview, which is in no copy of the document (1232)
 std::set<DocumentObject*> reachOf(const Document& doc, const std::vector<DocumentObject*>& objs)
 {
     std::set<DocumentObject*> seeds;
     if (objs.empty()) {
         for (auto obj : doc.getObjects()) {
-            if (obj->isDueForRecompute()) {
+            if (!obj->isPreview() && obj->isDueForRecompute()) {
                 seeds.insert(obj);
             }
         }
     }
     else {
         for (auto obj : objs) {
-            if (obj && obj->isAttachedToDocument() && obj->getDocument() == &doc) {
+            if (obj && obj->isAttachedToDocument() && obj->getDocument() == &doc
+                && !obj->isPreview()) {
                 seeds.insert(obj);
             }
         }
@@ -3539,7 +3541,7 @@ std::set<DocumentObject*> reachOf(const Document& doc, const std::vector<Documen
     for (auto obj : seeds) {
         all.insert(obj);
         for (auto o : obj->getInListEx(true)) {
-            if (o && o->isAttachedToDocument() && o->getDocument() == &doc) {
+            if (o && o->isAttachedToDocument() && o->getDocument() == &doc && !o->isPreview()) {
                 all.insert(o);
             }
         }
@@ -4026,6 +4028,9 @@ std::string unmadeHere(const Document& doc)
 {
     std::vector<Property*> props;
     for (auto obj : doc.getObjects()) {
+        if (obj->isPreview()) {
+            continue;
+        }
         props.clear();
         obj->getPropertyList(props);
         for (auto prop : props) {
@@ -4087,6 +4092,16 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
     const std::set<DocumentObject*> all = reachOf(doc, objs);
     if (all.empty()) {
         return refuse("nothing to recompute");
+    }
+    // What reads a preview is made here: a worker's copy has none, and would
+    // make it as if it had no link
+    for (auto obj : all) {
+        for (auto linked : obj->getOutList()) {
+            if (linked && linked->isPreview()) {
+                return refuse(std::string("'") + obj->Label.getValue() + "' links to the preview '"
+                              + linked->Label.getValue() + "'");
+            }
+        }
     }
     // A Python object whose class this process could not make: made by
     // its base class here, and so by the worker, whose copy fails the same

@@ -1915,6 +1915,8 @@ void App::DocumentObject::_addBackLink(DocumentObject* newObj)
     //this removal would clear the object from the inlist, even though there may be other link properties 
     //from this object that link to us.
     _inList.push_back(newObj);
+    if (isPreview())
+        setStatus(ObjectStatus::PreviewLinked, true);
 #else
     (void)newObj;
 #endif //USE_OLD_DAG    

@@ -37,6 +37,9 @@ App::WriteTraits traits(const char* which, bool logOn = true)
             case 'u':
                 t.unsaved = true;
                 break;
+            case 'p':
+                t.preview = true;
+                break;
             case 'n':
                 t.noModify = true;
                 break;
@@ -273,6 +276,17 @@ TEST_F(WriteScopeTest, anEditIsSaidOnceByTheDocument)
     // NoModify: no edit, though it marks its object touched as it goes
     EXPECT_EQ(edits, 0);
     conn.disconnect();
+}
+
+TEST(WriteEffects, ofAPreviewNothing)
+{
+    // Not the object's, not its view provider's, not a touch of it, and
+    // whether the transaction log is on or not
+    for (const char* which : {"p", "pv", "pm", "pt", "pvU"}) {
+        EXPECT_EQ(fx(C::Edit, which), 0U) << which;
+        EXPECT_EQ(fx(C::Edit, which, false), 0U) << which;
+        EXPECT_EQ(fx(C::Recompute, which), 0U) << which;
+    }
 }
 
 TEST_F(WriteScopeTest, anAnimatedWriteIsInNoStepAndAnEditInsideItIs)

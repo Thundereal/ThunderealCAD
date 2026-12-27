@@ -1610,9 +1610,14 @@ public:
      * @param isNew       if false don't call the \c DocumentObject::setupObject() callback (default is true)
      * @param viewType    override object's view provider name
      * @param isPartial   indicate if this object is meant to be partially loaded
+     * @param preview     the object is what a tool shows of a thing not made
+     *                    yet, and removes when it is done: it is in no undo
+     *                    step, in no file and in no copy (register 1232). It
+     *                    can not be made one, or made a real one, later.
      */
     DocumentObject *addObject(const char* sType, const char* pObjectName=nullptr,
-            bool isNew=true, const char *viewType=nullptr, bool isPartial=false);
+            bool isNew=true, const char *viewType=nullptr, bool isPartial=false,
+            bool preview=false);
     /** Add a feature of the given type to the document.
      *
      * The typed form of the call above; the type name is taken from T's own
@@ -2374,6 +2379,11 @@ protected:
     /// checks if a valid transaction is open
     void _checkTransaction(DocumentObject* pcDelObj, const Property *What, int line);
     void breakDependency(DocumentObject* pcObject, bool clear);
+    /// Break the links an undo or a redo has written back to previews that
+    /// were removed since: their steps do not have the object
+    void dropLinksToGonePreviews();
+    static std::vector<DocumentObject*>
+        withoutPreviews(const std::vector<DocumentObject*>& objs);
     std::vector<App::DocumentObject*> readObjects(Base::XMLReader& reader);
     void writeObjects(const std::vector<App::DocumentObject*>&, Base::Writer &writer) const;
     bool saveToFile(const char* filename) const;

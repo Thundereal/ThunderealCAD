@@ -90,6 +90,9 @@ struct WriteTraits
     bool unsaved = false;
     /// Property::NoModify
     bool noModify = false;
+    /// Of a tool's preview (ObjectStatus::Preview), or of its view provider:
+    /// nothing of the document is changed
+    bool preview = false;
     /// Property::Legacy: a name over a value kept elsewhere
     bool legacy = false;
     /// The transaction log is on

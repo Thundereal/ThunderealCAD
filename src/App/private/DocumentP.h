@@ -76,6 +76,9 @@ struct DocumentP
 {
     // Array to preserve the creation order of created objects
     std::vector<DocumentObject*> objectArray;
+    /// Previews removed that an object linked to: a step may hold the link,
+    /// and an undo writes it back (Document::dropLinksToGonePreviews())
+    std::vector<std::unique_ptr<DocumentObject>> gonePreviews;
     std::unordered_set<App::DocumentObject*> touchedObjs;
     /// The ids of the objects the last restore read as touched -- the
     /// `Touched` attribute as saved, before the restore touched anything
@@ -678,6 +681,7 @@ struct DocumentP
     }
 
     void clearDocument() {
+        gonePreviews.clear();
         activeObject = nullptr;
         objectArray.clear();
         decltype(objectMap) map = std::move(objectMap);

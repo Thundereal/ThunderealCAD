@@ -131,7 +131,7 @@ there is none open.</UserDocu>
     </Methode>
     <Methode Name="addObject" Keyword="true">
       <Documentation>
-          <UserDocu>addObject(type, name=None, objProxy=None, viewProxy=None, attach=False, viewType=None)
+          <UserDocu>addObject(type, name=None, objProxy=None, viewProxy=None, attach=False, viewType=None, preview=False)
 
 Add an object to document
 
@@ -142,7 +142,10 @@ viewProxy (Object): the Python binding object to attach the view provider of thi
 attach (Boolean): if True, then bind the document object first before adding to the document
         to allow Python code to override view provider type. Once bound, and before adding to
         the document, it will try to call Python binding object's attach(obj) method.
-viewType (String): override the view provider type directly, only effective when attach is False.</UserDocu>
+viewType (String): override the view provider type directly, only effective when attach is False.
+preview (Boolean): if True, the object is what a tool shows of a thing not made yet. Undo leaves
+        it as it is, and it is not saved, not copied and not in a recovered session. The tool
+        removes it when it is done. Not with attach.</UserDocu>
       </Documentation>
       <Sandbox tier="call"/>
     </Methode>

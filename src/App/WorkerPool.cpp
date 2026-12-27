@@ -183,7 +183,7 @@ bool WorkerPool::runsByALink(const DocumentObject& obj)
 bool WorkerPool::anyRunsByALink(const Document& doc)
 {
     for (auto obj : doc.getObjects()) {
-        if (runsByALink(*obj)) {
+        if (!obj->isPreview() && runsByALink(*obj)) {
             return true;
         }
     }
@@ -2155,6 +2155,10 @@ void WorkerPool::Private::installCopy(const std::string& where, const std::strin
         Base::PyGILStateLocker lock;
         std::vector<Property*> props;
         for (auto obj : doc.getObjects()) {
+            // a tool's preview is not in the copy (register 1232)
+            if (obj->isPreview()) {
+                continue;
+            }
             auto proxy = freecad_cast<PropertyPythonObject*>(obj->getPropertyByName("Proxy"));
             if (proxy && !proxy->getValue().isNone()) {
                 proxies.emplace_back(obj->getNameInDocument());

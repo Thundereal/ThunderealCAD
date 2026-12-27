@@ -44,6 +44,10 @@ unsigned writeEffectsOf(unsigned causes, const WriteTraits& t)
     if (causes & WriteCause::DeferredLoad) {
         return 0;
     }
+    // Of a preview, a touch too: no part of the document
+    if (t.preview) {
+        return 0;
+    }
     // Played, not edited: in no step, no change to the file (a save writes
     // the rest values), not keyed
     const bool animated = (causes & WriteCause::Animation) != 0;

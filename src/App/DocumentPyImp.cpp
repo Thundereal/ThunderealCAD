@@ -424,17 +424,23 @@ PyObject*  DocumentPy::addObject(PyObject *args, PyObject *kwd)
     PyObject *obj = nullptr;
     PyObject *view = nullptr;
     PyObject *attach = Py_False;
-    static const std::array<const char *, 7> kwlist{"type", "name", "objProxy", "viewProxy", "attach", "viewType",
-                                                    nullptr};
-    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "s|sOOO!s",
-                                             kwlist, &sType, &sName, &obj, &view, &PyBool_Type, &attach, &sViewType)) {
+    PyObject *preview = Py_False;
+    static const std::array<const char *, 8> kwlist{"type", "name", "objProxy", "viewProxy", "attach", "viewType",
+                                                    "preview", nullptr};
+    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "s|sOOO!sO!",
+                                             kwlist, &sType, &sName, &obj, &view, &PyBool_Type, &attach, &sViewType,
+                                             &PyBool_Type, &preview)) {
+        return nullptr;
+    }
+    if (Base::asBoolean(preview) && obj && Base::asBoolean(attach)) {
+        PyErr_SetString(PyExc_ValueError, "a preview can not be made with attach=True");
         return nullptr;
     }
 
     DocumentObject *pcFtr = nullptr;
 
     if (!obj || !Base::asBoolean(attach)) {
-        pcFtr = getDocumentPtr()->addObject(sType,sName,true,sViewType);
+        pcFtr = getDocumentPtr()->addObject(sType,sName,true,sViewType,false,Base::asBoolean(preview));
     }
     else {
         Base::Type type = Base::Type::getTypeIfDerivedFrom(sType, DocumentObject::getClassTypeId(), true);

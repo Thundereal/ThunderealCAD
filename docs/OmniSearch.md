@@ -454,6 +454,64 @@ The line endings in this repository are frozen (`.gitattributes`), so check
 `git ls-files --eol` and match the index -- most generated files are LF,
 `Mod/Part/App/PartFeature.cpp` is CRLF.
 
+### 3.2 Asking from Python
+
+What the box finds, a script or an AI agent can ask for (register 1249). The
+functions give lists of plain dictionaries, nothing live, and only read: no
+command runs, nothing is selected, touched or noted as recent, and no command
+gets its action by being found. Each word of a query has to be found, whatever
+the case; an empty query is everything.
+
+    import FreeCAD, FreeCADGui
+
+    FreeCADGui.searchCommands("fillet")
+    # [{'name': 'PartDesign_Fillet', 'title': 'Fillet', 'description': ...,
+    #   'shortcut': '', 'group': False}, ...]
+
+    FreeCADGui.resolveName("<<My box>>.Placement.Base.x")
+    # {'document': 'Unnamed', 'object': 'Box', 'subname': '', 'view': '',
+    #  'property': 'Placement', 'path': 'Placement.Base.x'}
+
+    FreeCAD.searchObjects("box", document="Unnamed")
+    # [{'document': 'Unnamed', 'name': 'Box', 'label': 'My box',
+    #   'type': 'Part::Box', 'error': ''}, ...]
+
+    FreeCAD.listErrors()
+    # [{'document': 'Unnamed', 'name': 'Fillet', 'label': 'Fillet',
+    #   'error': 'Failed to create fillet'}]
+
+    FreeCAD.listParams("autosave")
+    # the settings, see 3.1
+
+- `searchCommands(query='', active=False)`: the commands registered so far, those
+  of a workbench once it was loaded. The words may be those of the program's
+  language or English; the box's `/cmd` list finds by both as well, one
+  command in one row. With `active=True` each row says whether the command can
+  run now. That asks every command found, which for an add-on's command runs
+  the add-on's code, so it is not done unasked.
+- `resolveName(text, document='')`: `OmniSearch::resolveInDocument()`, for a text as
+  typed after the slash; `None` when it names nothing, and a property with no
+  object before it ("Length") names nothing. `path` leads from the
+  object, the document or the view to the value. A text that begins with a dot
+  is of the selection in the box, and `None` here. While a document is being
+  loaded, a property of a view object that is not made yet is `None` too:
+  asking does not have it made.
+- `FreeCAD.searchObjects(query='', document='')` and
+  `FreeCAD.listErrors(document='')`: in the document named or every open one.
+  They need no Gui. `Document.findObjects()` is the one with regular
+  expressions, which gives the objects themselves.
+
+The MCP console (`freecad.mcp_console`) has them as one tool,
+`omni_search(text, limit=30, active=False)`: the text is what is typed in the
+box, read by the box's own `parseInput()`. An object query gives both what the
+text names (`resolved`) and every object with the words, since "Box" names Box
+while Box001 is there too. `total` and `truncated` say what the limit left out.
+A mode's whole word, "/error", needs no blank after it there: nothing more is
+coming.
+
+None of them is to be had in the sandbox: its `FreeCAD` and `FreeCADGui` are
+modules of their own with what was let in (docs/Sandbox.md).
+
 ## 4. Adding to it
 
 - A new parameter or proxy field: `params_utils.py` (`Param.registry_entry`,

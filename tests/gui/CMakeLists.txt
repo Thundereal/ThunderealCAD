@@ -5824,6 +5824,13 @@ fc_add_gui_test(GuiOkAndCancelKeys_tests_run
 set_property(TEST GuiOkAndCancelKeys_tests_run APPEND PROPERTY
              ENVIRONMENT "MALLOC_PERTURB_=165")
 
+# A sketch edit cancelled takes back its own changes and none of the edit
+# before it (register 1235).
+fc_add_gui_test(GuiSketchCancelKeepsTheEditBefore_tests_run
+                sketch-cancel-keeps-the-edit-before.py --timeout 420)
+set_property(TEST GuiSketchCancelKeepsTheEditBefore_tests_run APPEND PROPERTY
+             ENVIRONMENT "MALLOC_PERTURB_=165")
+
 # What a panel's Cancel takes back, Redo brings again, in every workbench
 # (register 1191).
 fc_add_gui_test(GuiCancelledEditsCanBeRedone_tests_run

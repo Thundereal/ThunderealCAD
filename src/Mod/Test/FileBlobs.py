@@ -1646,3 +1646,156 @@ class BlobPackStoreCases(BlobTestCase):
         FreeCAD.closeDocument(doc.Name)
         reopened = self.openDocument(project)
         self.assertAlmostEqual(reopened.getObject("Box19").Shape.Volume, 20 * 6.0)
+
+
+@unittest.skipUnless(HAS_PART, "Part module not available")
+class BlobAppearanceImageCases(BlobTestCase):
+    """The images an appearance names, those of the whole object as those of
+    one face: with it when the document is opened, and in the file again when
+    that is saved (register 1290)"""
+
+    SLOTS = ("basecolor", "metallic-roughness", "normal", "emissive", "occlusion")
+
+    def box(self, doc, name="Whole"):
+        obj = doc.addObject("Part::Feature", name)
+        obj.Shape = Part.makeBox(1, 1, 1)
+        return obj
+
+    def image(self, content):
+        self.sources += 1
+        return self.sourceFile("image%d.png" % self.sources, content)
+
+    def put(self, obj, content, slot="basecolor", face=None):
+        where = () if face is None else (face,)
+        obj.ShapeAppearance.setTextureFile(*where, slot, self.image(content))
+
+    def look(self, obj, slot="basecolor", face=0):
+        """The bytes of the image, None where none is named, "lost" where the
+        name has no content"""
+        looks = obj.ShapeAppearance
+        name = looks.getTexture(face).get(slot)
+        if not name:
+            return None
+        path = looks.getTextureFile(name)
+        if not path or not os.path.exists(path):
+            return "lost"
+        with open(path, "rb") as handle:
+            return handle.read()
+
+    def twice(self, doc, ext="FCStd"):
+        """Saved, opened, saved again with a change, and opened: each opened
+        document and its file"""
+        paths = [self.projectPath("%s%d.%s" % (doc.Name, n, ext)) for n in (1, 2)]
+        for path in paths:
+            doc.saveAs(path)
+            FreeCAD.closeDocument(doc.Name)
+            doc = self.openDocument(path)
+            yield doc, path
+            doc.Objects[0].Label = "changed"
+
+    def testAnImageOfTheWholeObjectIsKept(self):
+        for ext in ("FCStd", "TStd"):
+            doc = self.newDocument()
+            obj = self.box(doc)
+            for slot in self.SLOTS:
+                self.put(obj, slot.encode(), slot)
+            for n, (opened, path) in enumerate(self.twice(doc, ext)):
+                with self.subTest(ext=ext, opened=n + 1):
+                    whole = opened.getObject("Whole")
+                    self.assertEqual(
+                        [self.look(whole, slot) for slot in self.SLOTS],
+                        [slot.encode() for slot in self.SLOTS],
+                    )
+                    kept = [e for e in self.blobEntries(path) if ".ElementAppearance." in e]
+                    self.assertEqual(len(kept), len(self.SLOTS), kept)
+
+    def testFacesOfTheirOwnBesideTheWholeObjectsImage(self):
+        doc = self.newDocument()
+        obj = self.box(doc)
+        obj.ShapeAppearance = [
+            FreeCAD.Material(DiffuseColor=(1.0, 0.0, 0.0) if n == 1 else (0.5, 0.5, 0.5))
+            for n in range(6)
+        ]
+        self.put(obj, b"whole")
+        self.put(obj, b"one face", face=2)
+        expected = [b"whole", b"whole", b"one face", b"whole", b"whole", b"whole"]
+        self.assertEqual([self.look(obj, face=n) for n in range(6)], expected)
+        for n, (opened, _) in enumerate(self.twice(doc)):
+            with self.subTest(opened=n + 1):
+                whole = opened.getObject("Whole")
+                self.assertEqual([self.look(whole, face=n) for n in range(6)], expected)
+
+    def testTwoObjectsShareOneImage(self):
+        doc = self.newDocument()
+        for name in ("One", "Two"):
+            self.put(self.box(doc, name), b"shared")
+        for n, (opened, path) in enumerate(self.twice(doc)):
+            with self.subTest(opened=n + 1):
+                self.assertEqual(
+                    [self.look(opened.getObject(name)) for name in ("One", "Two")],
+                    [b"shared", b"shared"],
+                )
+                kept = [e for e in self.blobEntries(path) if ".ElementAppearance." in e]
+                self.assertEqual(len(kept), 1, kept)
+
+    def testTheFilesOfAMaterialXLookAreKept(self):
+        """Its manifest, and the files that names: asked for in a way of their
+        own, which the images are not to disturb"""
+        doc = self.newDocument()
+        obj = self.box(doc)
+        self.put(obj, b"an image beside it")
+        files = {"look.mtlx": b"<materialx/>", "map.png": b"a map"}
+        looks = obj.ShapeAppearance
+        names = {n: looks.insertTextureFile(self.image(c)) for n, c in files.items()}
+        lines = ["FreeCAD MaterialX 1", "document look.mtlx"]
+        lines += ["file %s %s" % (h, n) for n, h in names.items()]
+        manifest = ("\n".join(lines) + "\n").encode()
+        name = looks.insertTextureFile(self.image(manifest))
+        look = looks[0]
+        look.MaterialX = name
+        obj.ShapeAppearance = look
+        for n, (opened, _) in enumerate(self.twice(doc)):
+            with self.subTest(opened=n + 1):
+                whole = opened.getObject("Whole")
+                self.assertEqual(whole.ShapeAppearance[0].MaterialX, name)
+                for key, content in list(files.items()) + [(None, manifest)]:
+                    path = whole.ShapeAppearance.getTextureFile(names.get(key, name))
+                    self.assertTrue(path and os.path.exists(path), key or "the manifest")
+                    with open(path, "rb") as handle:
+                        self.assertEqual(handle.read(), content)
+                self.assertEqual(self.look(whole), b"an image beside it")
+
+    def testUndoToAnImageFromTheFile(self):
+        doc = self.newDocument()
+        self.put(self.box(doc), b"undone to")
+        path = self.projectPath()
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.openDocument(path)
+        doc.UndoMode = 1
+        obj = doc.getObject("Whole")
+        doc.openTransaction("no image")
+        obj.ShapeAppearance.clearTexture()
+        doc.commitTransaction()
+        self.assertIsNone(self.look(obj))
+        doc.undo()
+        self.assertEqual(self.look(obj), b"undone to")
+        again = self.projectPath("again.FCStd")
+        doc.saveAs(again)
+        FreeCAD.closeDocument(doc.Name)
+        self.assertEqual(self.look(self.openDocument(again).getObject("Whole")), b"undone to")
+
+    def testACopyInAnotherDocumentHasTheImage(self):
+        doc = self.newDocument()
+        self.put(self.box(doc), b"copied")
+        path = self.projectPath()
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.openDocument(path)
+        other = self.newDocument("Other")
+        copy = other.copyObject(doc.getObject("Whole"))
+        FreeCAD.closeDocument(doc.Name)
+        self.assertEqual(self.look(copy), b"copied")
+        for n, (opened, _) in enumerate(self.twice(other)):
+            with self.subTest(opened=n + 1):
+                self.assertEqual(self.look(opened.Objects[0]), b"copied")

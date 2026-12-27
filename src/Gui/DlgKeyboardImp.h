@@ -40,6 +40,7 @@ namespace Gui {
 
 class PrefWidgetStates;
 class AccelLineEdit;
+class ShortcutEditor;
 
 namespace Dialog {
 class Ui_DlgCustomKeyboard;
@@ -94,22 +95,14 @@ protected:
                                      QTreeWidget *treeWidget,
                                      QTreeWidgetItem *separatorItem);
     static fastsignals::connection initCommandList(QTreeWidget *, QTreeWidgetItem *, QComboBox *combo);
-    static void initPriorityList(QTreeWidget *, QAbstractButton *buttonUp, QAbstractButton *buttonDown);
     static void populateCommandGroups(QComboBox *);
     static void populateCommandList(QTreeWidget *, QTreeWidgetItem *, QComboBox *);
-    static void populatePriorityList(QTreeWidget *priorityList,
-                                     AccelLineEdit *editor,
-                                     AccelLineEdit *current);
     //@}
 protected:
     void setupConnections();
     void onCategoryBoxActivated(int index);
     void onCommandTreeWidgetCurrentItemChanged(QTreeWidgetItem*);
-    void onButtonAssignClicked();
-    void onButtonClearClicked();
-    void onButtonResetClicked();
     void onButtonResetAllClicked();
-    void onEditShortcutTextChanged(const QString&);
 
 protected Q_SLOTS:
     void onAddMacroAction(const QByteArray&) override;
@@ -119,11 +112,11 @@ protected Q_SLOTS:
 protected:
     void showEvent(QShowEvent* e) override;
     void changeEvent(QEvent *e) override;
-    void setShortcutOfCurrentAction(const QString&);
 
 private:
     std::unique_ptr<Ui_DlgCustomKeyboard> ui;
     std::unique_ptr<Gui::PrefWidgetStates> widgetStates;
+    Gui::ShortcutEditor *editor = nullptr;
     bool firstShow;
     fastsignals::scoped_connection conn;
 };

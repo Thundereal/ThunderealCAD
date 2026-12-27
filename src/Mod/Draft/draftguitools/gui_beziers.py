@@ -72,6 +72,7 @@ class BezCurve(gui_lines.Line):
                 "Draft_BezCurve",
                 "Creates an n-degree Bézier curve. The more points, the higher the degree.",
             ),
+            "CmdType": gui_lines.PREVIEW_CMD_TYPE,
         }
 
     def Activated(self):
@@ -267,6 +268,7 @@ class CubicBezCurve(gui_lines.Line):
                 "Draft_CubicBezCurve",
                 "Creates a Bézier curve made of 2nd degree (quadratic) and 3rd degree (cubic) segments. Clicking and dragging allows to define segments.\nControl points and properties of each knot can be edited after creation.",
             ),
+            "CmdType": gui_lines.PREVIEW_CMD_TYPE,
         }
 
     def Activated(self):
@@ -525,6 +527,7 @@ class BezierGroup:
             "ToolTip": QT_TRANSLATE_NOOP(
                 "Draft_BezierTools", "Tools to create various types of Bézier curves"
             ),
+            "CmdType": gui_lines.PREVIEW_CMD_TYPE,  # as those it holds
         }
 
     def GetCommands(self):

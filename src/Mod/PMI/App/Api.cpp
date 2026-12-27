@@ -161,7 +161,24 @@ bool Api::solidReference(App::DocumentObject* obj, const std::string& subname,
         candidates.push_back(owner ? owner : obj);
     }
     // Compared in the same coordinates: the solid body's shape as the pick
-    // was taken, both placed the same way
+    // was taken, both placed the same way. The pick may have come through
+    // what the part is in, moved or turned -- an App::Part, an assembly, a
+    // link: it is taken from the part down
+    if (App::DocumentObject* part = body ? static_cast<App::DocumentObject*>(body) : owner;
+        part && part != obj) {
+        std::vector<int> sizes;
+        const auto way = obj->getSubObjectList(subname.c_str(), &sizes);
+        auto at = std::find_if(way.begin(), way.end(), [part](App::DocumentObject* one) {
+            return one && (one == part || one->getLinkedObject(true) == part);
+        });
+        if (at != way.end()) {
+            const std::string rest = subname.substr(sizes[at - way.begin()]);
+            const auto down = Part::Feature::getTopoShape(part, rest.c_str(), true);
+            if (!down.isNull()) {
+                picked = down;
+            }
+        }
+    }
     for (auto cand : candidates) {
         Part::TopoShape shape = Part::Feature::getTopoShape(cand);
         if (body) {

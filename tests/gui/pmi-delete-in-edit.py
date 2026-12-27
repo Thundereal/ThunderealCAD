@@ -18,7 +18,8 @@ of the tree and in the 3D view, and the Delete key:
     Redo does all of it again, one Undo takes it back;
   - several selected, the one in edit among them: all go;
   - with the part selected too, nothing goes, and that is said;
-  - refused or not, what is changed after it is Cancel's too;
+  - Cancel after a refused Delete takes back what was changed before it and after it;
+  - the next one is one the active PMI view hides: the panel says so, as long as it is;
   - in a number field the key is the field's.
 
   scripts/gui-test.sh tests/gui/pmi-delete-in-edit.py /tmp/pmi-delete-in-edit
@@ -425,6 +426,31 @@ def run():
         settle(0.4)
         check("Cancel brings back all three", left() == every and doc.UndoCount == 0, now())
 
+        # ---- the next one hidden by the PMI view that is active ----
+        def hidden():
+            """What the panel says of it, or nothing"""
+            w = field(QtWidgets.QLabel, "hiddenNote")
+            return w.text() if w is not None and w.isVisible() else ""
+
+        doc.clearUndos()
+        open_on("Front1")
+        check("no PMI view is active: the panel says nothing", hidden() == "", hidden())
+        view.setActiveObject("pmiview", views["Front"])
+        settle(0.5)
+        check("its own view active: nothing either", on("Front1") and hidden() == "",
+              (hidden(), now()))
+        key_delete()
+        check("the only one of the active view deleted: the next of the group",
+              left() == but("Front1") and on("Plan2"), now())
+        check("which that view hides, and the panel says so", "Front" in hidden(), hidden())
+        view.setActiveObject("pmiview", None)
+        settle(0.5)
+        check("the view let go, the panel says it no more", on("Plan2") and hidden() == "",
+              (hidden(), now()))
+        press(QtWidgets.QDialogButtonBox.Cancel)
+        settle(0.4)
+        check("Cancel brings that one back too", left() == every, now())
+
         # ---- what is not deleted ----
         open_on("Plan1")
         upper().setValue(0.5)
@@ -437,12 +463,21 @@ def run():
               and whose() == "Plan1", now())
         check("and that is said", any("Delete is not available" in m for m in warned)
               or "Delete is not available" in said, (said, warned[-2:]))
+        press(QtWidgets.QDialogButtonBox.Cancel)
+        settle(0.4)
+        check("Cancel after a refused Delete takes back what was changed before it",
+              near(doc.Plan1.Upper.Value, 0.0) and doc.UndoCount == 0,
+              (doc.Plan1.Upper, doc.UndoNames))
+        open_on("Plan1")
+        click_line(box, Qt.ControlModifier)
+        key_delete()
         upper().setValue(0.6)
         pump(5)
         press(QtWidgets.QDialogButtonBox.Cancel)
         settle(0.4)
-        check("Cancel takes back what was changed before and after it",
-              near(doc.Plan1.Upper.Value, 0.0), doc.Plan1.Upper)
+        check("and what was changed after it",
+              near(doc.Plan1.Upper.Value, 0.0) and doc.UndoCount == 0,
+              (doc.Plan1.Upper, doc.UndoNames))
         open_on("Plan1")
         box_ = upper()
         box_.setFocus()

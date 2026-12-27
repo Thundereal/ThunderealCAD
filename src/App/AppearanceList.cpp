@@ -411,12 +411,7 @@ void AppearanceList::noteTextureBlobs(FileBlobManager &manager,
                                             const BlobReferrer &referrer) const
 {
     ensureNormalized();
-    // The base's record and the overriding faces': a uniform texture lives
-    // in the base and in no palette slot at all, so a save that walked only
-    // the palette would leave its files behind
-    std::vector<SurfaceTexture> named = rd().texturePalette;
-    named.push_back(rd().base.texture);
-    for (const auto &value : named) {
+    for (const auto &value : textureRecords()) {
         for (uint8_t slot = 0; slot < SurfaceTexture::SlotCount; ++slot) {
             const auto it = rd().textureBlobs.find(value.maps[slot]);
             if (value.maps[slot].empty() || it == rd().textureBlobs.end()) {
@@ -473,6 +468,13 @@ void AppearanceList::noteTextureBlobs(FileBlobManager &manager,
     }
 }
 
+std::vector<SurfaceTexture> AppearanceList::textureRecords() const
+{
+    std::vector<SurfaceTexture> records = rd().texturePalette;
+    records.push_back(rd().base.texture);
+    return records;
+}
+
 std::vector<std::string> AppearanceList::materialXHashes() const
 {
     std::vector<std::string> hashes;
@@ -524,9 +526,7 @@ void AppearanceList::assignRestoredBlob(const FileBlobHandle &blob)
 /// tells a restore it has nothing left queued
 bool AppearanceList::holdsEveryNamedBlob() const
 {
-    std::vector<SurfaceTexture> named = rd().texturePalette;
-    named.push_back(rd().base.texture);
-    for (const auto &value : named) {
+    for (const auto &value : textureRecords()) {
         for (const auto &hash : value.maps) {
             if (!hash.empty() && rd().textureBlobs.find(hash) == rd().textureBlobs.end()) {
                 return false;
@@ -580,10 +580,7 @@ void AppearanceList::pruneTextureBlobs()
         return;
     }
     std::set<std::string> named;
-    std::vector<SurfaceTexture> records = rd().texturePalette;
-    // The base's record names content exactly as an override's does
-    records.push_back(rd().base.texture);
-    for (const auto &value : records) {
+    for (const auto &value : textureRecords()) {
         for (const auto &hash : value.maps) {
             if (!hash.empty()) {
                 named.insert(hash);

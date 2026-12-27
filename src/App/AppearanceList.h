@@ -435,6 +435,12 @@ public:
      * the manifest first and for its children once it has arrived.
      */
     //@{
+    /** The records whose maps name content: the base's, which is the look of
+     * the whole object and in no palette slot, and those of the entries that
+     * have one of their own. What asks for the content, holds it, notes it
+     * for a save and lets go of it all go by this (register 1290).
+     */
+    std::vector<SurfaceTexture> textureRecords() const;
     /// Every manifest hash the base or an override names, once each.
     std::vector<std::string> materialXHashes() const;
     /// The content hashes a HELD manifest names; empty while it is not held.

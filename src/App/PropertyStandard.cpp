@@ -3737,11 +3737,8 @@ void PropertyAppearanceList::requestTextureBlobs()
         }
         requestMaterialXChildren(hash);
     }
-    if (_list.wd().texturePalette.empty()) {
-        return;
-    }
     FileBlobManager *manager = nullptr;
-    for (const auto &value : _list.wd().texturePalette) {
+    for (const auto &value : _list.textureRecords()) {
         for (const auto &hash : value.maps) {
             if (hash.empty() || _list.wd().textureBlobs.find(hash) != _list.wd().textureBlobs.end()) {
                 continue;

@@ -15,6 +15,15 @@ text on it stands out from what is painted behind it -- a contrast of 3 or
 more (WCAG's ratio; what it asks of large text); and the list comes up with
 its first row marked, as Return takes that one: it was current only, and
 looked as the others.
+
+And that the mark is seen (register 1278): Windows 11's own style, which
+Classic and a profile with no theme run under, paints none, and the marked row
+was as white as the others. For a command that is available and one that is not,
+a group of commands, an object and a property of it: the marked row's ground is
+told from the list's, it is the style's own mark where the style paints one that
+is seen and the palette's Highlight where not, and what is written on it, and a
+group's arrow, stand out from it by 3 or more. The Down key takes the mark to
+the next row and leaves the first as it was.
 """
 import os
 import time
@@ -28,6 +37,8 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 Qt = QtCore.Qt
 READABLE = 3.0
+SEEN = 1.15  # the contrast of a mark to the list that can be told
+ARROW = 4 + 16  # from a group's row's end to the start of its arrow
 
 
 def note(msg):
@@ -85,6 +96,135 @@ def main_window_active():
     return mw.isActiveWindow()
 
 
+def put_away(edit):
+    QtWidgets.QApplication.sendEvent(
+        edit, QtGui.QKeyEvent(QtCore.QEvent.KeyPress, Qt.Key_Escape, Qt.NoModifier))
+    settle(0.5)
+
+
+def grab(view):
+    settle(0.2)
+    return view.grab().toImage()
+
+
+def spot(view, image, row):
+    """A row's ground, right of its icon"""
+    rect = view.visualRect(view.model().index(row, 0))
+    at = view.viewport().mapTo(view, rect.topLeft()) + QtCore.QPoint(36, 2)
+    scale = image.devicePixelRatio()
+    return image.pixel(int(at.x() * scale), int(at.y() * scale)) & 0xFFFFFF
+
+
+def stands_out(view, image, left, right, top, bottom, ground):
+    """The most that anything drawn there stands out from the ground, x and y in
+    the first row's coordinates, x from its right end where negative"""
+    rect = view.visualRect(view.model().index(0, 0))
+    at = view.viewport().mapTo(view, rect.topLeft())
+    scale = image.devicePixelRatio()
+    x0, x1 = (at.x() + (x if x >= 0 else rect.width() + x) for x in (left, right))
+    seen = {image.pixel(x, y) & 0xFFFFFF
+            for y in range(int((at.y() + top) * scale), int((at.y() + bottom) * scale))
+            for x in range(int(x0 * scale), int(x1 * scale))}
+    return max(contrast(p, ground) for p in seen)
+
+
+def styles_own(view, enabled):
+    """What the style paints for a marked row, on the list's own ground"""
+    option = QtWidgets.QStyleOptionViewItem()
+    option.initFrom(view.viewport())
+    option.palette = view.palette()
+    option.rect = QtCore.QRect(0, 0, 48, 45)
+    option.showDecorationSelected = True
+    option.state = QtWidgets.QStyle.State_Selected | QtWidgets.QStyle.State_Active
+    if enabled:
+        option.state |= QtWidgets.QStyle.State_Enabled
+    image = QtGui.QImage(48, 45, QtGui.QImage.Format_ARGB32_Premultiplied)
+    image.fill(view.palette().color(QtGui.QPalette.Normal, QtGui.QPalette.Base))
+    painter = QtGui.QPainter(image)
+    view.style().drawPrimitive(QtWidgets.QStyle.PE_PanelItemViewItem, option, painter, view)
+    painter.end()
+    return image.pixel(24, 22) & 0xFFFFFF
+
+
+def mark(tag, what, text, enabled=True, group=False):
+    """The list that comes for text, its first row marked and not"""
+    say = "%s, %s: " % (tag, what)
+    main_window_active()
+    FreeCADGui.runCommand("Std_OmniSearch")
+    settle(0.6)
+    edit = widget("OmniSearchEdit")
+    edit.setText(text)
+    edit.setCursorPosition(len(text))
+    edit.textEdited.emit(text)
+    settle(0.8)
+    shown = [w for w in popup_lists() if w.isVisible()]
+    if not check(say + "a list comes", len(shown) == 1, "%d lists shown" % len(shown)):
+        put_away(edit)
+        return
+    view = shown[0]
+    first = view.model().index(0, 0)
+    # an object's list comes with none marked, as Return takes what is typed there.
+    # Marked and not current, which would write the row's name in the text
+    view.selectionModel().select(first, QtCore.QItemSelectionModel.ClearAndSelect)
+    marked = grab(view)
+    view.clearSelection()
+    plain = grab(view)
+    view.selectionModel().select(first, QtCore.QItemSelectionModel.ClearAndSelect)
+    on, off = spot(view, marked, 0), spot(view, plain, 0)
+    check(say + "the mark is seen", contrast(on, off) >= SEEN,
+          "'%s' #%06x, unmarked #%06x, contrast %.2f"
+          % (first.data(), on, off, contrast(on, off)))
+    own = styles_own(view, enabled)
+    if contrast(own, off) >= SEEN:
+        check(say + "it is the style's own", contrast(on, own) < 1.05,
+              "#%06x, the style's #%06x" % (on, own))
+    else:
+        highlight = view.palette().color(QtGui.QPalette.Active, QtGui.QPalette.Highlight)
+        check(say + "the style paints none that is seen: it is the palette's Highlight",
+              contrast(on, highlight.rgb() & 0xFFFFFF) < 1.05,
+              "#%06x, the style's #%06x, Highlight %s" % (on, own, highlight.name()))
+    high = view.visualRect(first).height()
+    middle = high // 2
+    parts = [("the title", 38, 200, 4, middle - 1)]
+    if text.startswith("/cmd"):
+        end = -(ARROW + 4) if group else 0
+        parts += [("the description", 38, 200, middle + 4, high - 3),
+                  ("the shortcut", end - 24, end - 3, 4, middle - 1)]
+    if group:
+        parts += [("the arrow", -ARROW, -4, middle - 8, middle + 8)]
+    for part, left, right, top, bottom in parts:
+        best = stands_out(view, marked, left, right, top, bottom, on)
+        check(say + part + " stands out from the mark", best >= READABLE, "%.1f" % best)
+    view.grab().save(os.path.join(OUT, "mark-%s-%s.png" % (tag, what)))
+    if view.model().rowCount() > 1:
+        view.setCurrentIndex(first)
+        QtWidgets.QApplication.sendEvent(
+            view, QtGui.QKeyEvent(QtCore.QEvent.KeyPress, Qt.Key_Down, Qt.NoModifier))
+        moved = grab(view)
+        now = [spot(view, moved, i) for i in (0, 1)]
+        check(say + "Down takes the mark to the second row",
+              view.currentIndex().row() == 1 and contrast(now[0], off) < 1.05
+              and contrast(now[1], off) >= SEEN,
+              "row %d, #%06x and #%06x" % (view.currentIndex().row(), now[0], now[1]))
+    put_away(edit)
+
+
+def marks(tag):
+    mark(tag, "a command", "/cmd Std_New")
+    mark(tag, "a command not available", "/cmd PartDesign_Pad", enabled=False)
+    mark(tag, "a group", "/cmd Std_DrawStyle", enabled=False, group=True)
+    mark(tag, "many commands", "/cmd view", enabled=False)
+    doc = FreeCAD.newDocument("Marks")
+    doc.addObject("Part::Box", "Crate")
+    doc.addObject("Part::Box", "Crate2")
+    doc.recompute()
+    settle(0.5)
+    mark(tag, "an object", "/ Crate")
+    mark(tag, "a property", "/ Crate.")
+    FreeCAD.closeDocument(doc.Name)
+    settle(0.5)
+
+
 def look(tag):
     note("INFO %s: the main window is active: %s" % (tag, main_window_active()))
     FreeCADGui.runCommand("Std_OmniSearch")
@@ -135,9 +275,7 @@ def look(tag):
             check("%s: the text of the highlighted row stands out from the row" % tag,
                   ratio >= READABLE,
                   "text #%06x on #%06x, contrast %.1f" % (ink, back, ratio))
-    QtWidgets.QApplication.sendEvent(
-        edit, QtGui.QKeyEvent(QtCore.QEvent.KeyPress, Qt.Key_Escape, Qt.NoModifier))
-    settle(0.5)
+    put_away(edit)
 
 
 def run():
@@ -147,10 +285,12 @@ def run():
         check("the profile has chosen no theme", mw.GetString("Theme", "") == "",
               mw.GetString("Theme", ""))
         look("no theme")
+        marks("no theme")
         for theme in ("Light", "Dark", "Classic"):
             if check("%s: the theme applies" % theme, FreeCADGui.applyTheme(theme)):
                 settle(3.0)
                 look(theme)
+                marks(theme)
     except Exception:
         note("FAIL the test ran | " + traceback.format_exc().replace("\n", " | "))
     finally:

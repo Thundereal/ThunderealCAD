@@ -3533,6 +3533,12 @@ fc_add_gui_test(GuiDraftBSplineReopen_tests_run draft-bspline-reopen.py
 fc_add_gui_test(GuiDraftOffsetPointer_tests_run draft-offset-pointer.py
                 --timeout 180)
 
+# A line drawn with Draft is one undo step, and one that was cancelled is
+# none (770): the commands' preview object was a step of its own, which stood
+# under the line's and ended what could be redone.
+fc_add_gui_test(GuiDraftOneUndoStep_tests_run draft-one-undo-step.py
+                --timeout 300)
+
 # What built-in code does to views in its execute() is the same made by a
 # worker as made here (docs/WorkerProcess.md sec 73): Mod/Test/
 # WorkerViewProbe.py shows and hides a base, takes its size from a view

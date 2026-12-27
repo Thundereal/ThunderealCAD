@@ -19,6 +19,11 @@ they all move.
     every platform. It is also the setting's default; said here so a
     changed default does not move the tests.
 
+  - Mod/BIM/FirstTime = false. BIM's welcome is a modal box, and it comes
+    with the workbench's first use in a new profile: a test that activates
+    BIM stood in it until its time was up (draft-one-undo-step on the Mac
+    mini, 300 s and no claim made).
+
   - View/UseNavigationAnimations = false. A camera move -- viewIsometric(),
     fitAll(), ViewFit -- is animated by default, and a test that pumped a
     fixed number of turns after it sometimes read the view mid-way on a
@@ -98,6 +103,10 @@ if "AntiAliasing" not in _view.GetInts():
 _dialog = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Dialog")
 if "DontUseNativeColorDialog" not in _dialog.GetBools():
     _dialog.SetBool("DontUseNativeColorDialog", True)
+
+_bim = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/BIM")
+if "FirstTime" not in _bim.GetBools():
+    _bim.SetBool("FirstTime", False)
 
 if os.environ.get("GT_CLONE"):
     # a run on a copy of the reporter's own profile: the camera as they have

@@ -28,11 +28,14 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <TDF_LabelSequence.hxx>
+#include <TopoDS_Shape.hxx>
 #include <TDocStd_Document.hxx>
 #include <XCAFDoc_LayerTool.hxx>
+#include <gp_Trsf.hxx>
 
 #include <App/MaterialAppearance.h>
 #include <Mod/Import/ImportGlobal.h>
@@ -67,6 +70,17 @@ struct ImportExport PostExport
     /// The label \a obj went to -- an assembly component, or the shape --
     /// or a null label
     std::function<TDF_Label(App::DocumentObject*)> labelOf;
+    /// A shape its placement was baked into: a copy, sharing no TShape with
+    /// the document's
+    struct Baked
+    {
+        /// The shape before, unplaced, its elements in the same order
+        TopoDS_Shape before;
+        /// What moved it
+        gp_Trsf placement;
+    };
+    /// How the shape \a label holds was baked, or null when it was not
+    std::function<const Baked*(const TDF_Label&)> bakedAt;
 };
 
 struct ImportExport ExportOCAFOptions
@@ -244,6 +258,8 @@ private:
     std::unordered_map<App::DocumentObject*, TDF_Label> myObjects;
     /// The children of a container written as one shape (OneShapeProperty): its label
     std::unordered_map<App::DocumentObject*, TDF_Label> myWithin;
+    /// The shapes a placement was baked into (PostExport::bakedAt)
+    std::vector<std::pair<TDF_Label, PostExport::Baked>> myBaked;
     /// setupObject() gives an object's own colours only, not its elements'
     bool myObjectColorsOnly = false;
 

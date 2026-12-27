@@ -143,6 +143,14 @@ void ExportOCAF2::runPostExport()
         it = myWithin.find(obj);
         return it == myWithin.end() ? TDF_Label() : it->second;
     };
+    info.bakedAt = [this](const TDF_Label& label) -> const PostExport::Baked* {
+        for (auto& [at, baked] : myBaked) {
+            if (at == label) {
+                return &baked;
+            }
+        }
+        return nullptr;
+    };
     for (auto& [name, pass] : postExports()) {
         try {
             pass(info);
@@ -789,6 +797,7 @@ void ExportOCAF2::exportObjects(std::vector<App::DocumentObject*>& objs, const c
     myObjects.clear();
     myNames.clear();
     mySetups.clear();
+    myBaked.clear();
     bool exported = false;
     if (!roots.empty()) {
         for (auto obj : roots) {
@@ -1085,6 +1094,7 @@ TDF_Label ExportOCAF2::exportObject(App::DocumentObject* parentObj,
                 }
                 return false;
             };
+            PostExport::Baked baked;
             if (!options.keepPlacement || shape.getPlacement() == Base::Placement()) {
                 shape.setShape(shape.getShape().Located(TopLoc_Location()));
             }
@@ -1094,7 +1104,9 @@ TDF_Label ExportOCAF2::exportObject(App::DocumentObject* parentObj,
             }
             else {
                 Base::Matrix4D mat = shape.getTransform();
+                baked.placement = shape.getShape().Location().Transformation();
                 shape.setShape(shape.getShape().Located(TopLoc_Location()));
+                baked.before = shape.getShape();
                 // Transform with copy to conceal the transformation
                 shape.transformShape(mat, true);
                 // Even if the shape has no transformation, TopoShape still sets
@@ -1102,6 +1114,9 @@ TDF_Label ExportOCAF2::exportObject(App::DocumentObject* parentObj,
                 shape.setShape(shape.getShape().Located(TopLoc_Location()));
             }
             label = aShapeTool->AddShape(shape.getShape(), Standard_False, Standard_False);
+            if (!baked.before.IsNull()) {
+                myBaked.emplace_back(label, baked);
+            }
             auto o = name ? parentObj : obj;
             if (o != linked) {
                 setupObject(label, linked, shape, prefix, nullptr, true);

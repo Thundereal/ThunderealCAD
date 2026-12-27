@@ -321,6 +321,13 @@ struct FollowingScope
 };
 }
 
+/// A tool's preview that was removed while a step still held a link to it: an
+/// undo or a redo writes the link without it (Document::dropLinksToGonePreviews())
+static bool isGonePreview(const DocumentObject *obj)
+{
+    return obj && !obj->isAttachedToDocument() && obj->isPreview();
+}
+
 void PropertyLinkBase::followElementReferences(const ElementEvidence &evidence)
 {
     if (!getContainer())
@@ -1814,7 +1821,9 @@ void PropertyLinkList::Paste(const Property &from)
         THROWM(Base::TypeError, "Incompatible property to paste to")
 
     LinkBaseExtension::AsItWas asItWas;
-    setValues(static_cast<const PropertyLinkList&>(from).getValues());
+    std::vector<DocumentObject*> links = static_cast<const PropertyLinkList&>(from).getValues();
+    links.erase(std::remove_if(links.begin(), links.end(), isGonePreview), links.end());
+    setValues(std::move(links));
 }
 
 unsigned int PropertyLinkList::getMemSize() const
@@ -2810,6 +2819,10 @@ void PropertyLinkSub::Paste(const Property &from)
     if(!from.isDerivedFrom(PropertyLinkSub::getClassTypeId()))
         THROWM(Base::TypeError, "Incompatible property to paste to")
     auto &link = static_cast<const PropertyLinkSub&>(from);
+    if (isGonePreview(link._pcLinkSub)) {
+        setValue(nullptr);
+        return;
+    }
     setValue(link._pcLinkSub, link._cSubList,
             std::vector<ShadowSub>(link._ShadowSubList));
 }
@@ -3892,6 +3905,22 @@ void PropertyLinkSubList::Paste(const Property &from)
     if(!from.isDerivedFrom(PropertyLinkSubList::getClassTypeId()))
         THROWM(Base::TypeError, "Incompatible property to paste to")
     auto &link = static_cast<const PropertyLinkSubList&>(from);
+    const auto &objs = link.getValues();
+    if (std::any_of(objs.begin(), objs.end(), isGonePreview)) {
+        std::vector<DocumentObject*> values;
+        std::vector<std::string> subs;
+        std::vector<ShadowSub> shadows;
+        for (std::size_t i = 0; i < objs.size(); ++i) {
+            if (isGonePreview(objs[i]))
+                continue;
+            values.push_back(objs[i]);
+            subs.push_back(i < link._lSubList.size() ? link._lSubList[i] : std::string());
+            shadows.push_back(i < link._ShadowSubList.size() ? link._ShadowSubList[i]
+                                                             : ShadowSub());
+        }
+        setValues(std::move(values), std::move(subs), std::move(shadows));
+        return;
+    }
     setValues(link.getValues(), link._lSubList,
               std::vector<ShadowSub>(link._ShadowSubList));
 }

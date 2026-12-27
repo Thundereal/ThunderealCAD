@@ -771,6 +771,8 @@ void Transaction::apply(Document &Doc, bool forward)
             info.second->applyNew(Doc, const_cast<TransactionalObject*>(info.first));
         for(auto &info : index) 
             info.second->applyChn(Doc, const_cast<TransactionalObject*>(info.first), forward);
+        // A link written back to a preview that is gone since
+        Doc.dropLinksToGonePreviews();
 
     }catch(Base::Exception &e) {
         e.ReportException();

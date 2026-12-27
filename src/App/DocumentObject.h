@@ -90,6 +90,12 @@ enum ObjectStatus {
     // is left to it (TechDraw::DrawView::leftToTheRecompute, register 297).
     // Set too on one passed over for waitsForInputs().
     RecomputePassed = 24,
+    // What a tool shows of a thing not made yet (Document::addObject()); set
+    // before the object is in the document and never changed. It is in no undo
+    // step, in no file and in no copy (register 1232).
+    Preview = 25,
+    // A preview another object has linked to: a step may hold that link
+    PreviewLinked = 26,
 };
 
 /** Return object for feature execution
@@ -273,6 +279,8 @@ public:
     void unfreeze(bool noRecompute=false);
     /// returns true if this object is frozen (upstream's spelling)
     bool isFreezed() const {return StatusBits.test(ObjectStatus::Freeze);}
+    /// Whether it is a tool's preview, no part of the design (ObjectStatus::Preview)
+    bool isPreview() const {return StatusBits.test(ObjectStatus::Preview);}
     /// return the status bits
     unsigned long getStatus() const {return StatusBits.to_ulong();}
     bool testStatus(ObjectStatus pos) const {return StatusBits.test(size_t(pos));}

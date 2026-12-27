@@ -3111,6 +3111,12 @@ void Document::_addOrRemoveProperty(TransactionalObject* obj, Property *prop, bo
         d->transactionLog->forgetProperties({prop->getID()});
     if (d->bookkeeping)
         return;
+    // Of a preview: no change to the document
+    auto owner = Base::freecad_dynamic_cast<const DocumentObject>(obj);
+    if (!owner && obj)
+        owner = obj->getTransactionOwner();
+    if (owner && owner->isPreview())
+        return;
     // A property never saved -- a cache like Part's shape cache, added when
     // a command's isActive() builds a link's shape -- is no change to the
     // document: it opens no transaction, where it opened the running
@@ -4302,6 +4308,9 @@ void Document::_dropSteps()
         _deleteTransaction(std::exchange(d->activeUndoTransaction, nullptr));
 
     _clearRedos();
+
+    // No step left that could hold a link to one
+    d->gonePreviews.clear();
 }
 
 int Document::getAvailableUndos(int id) const
@@ -4625,6 +4634,8 @@ void Document::onBeforeChangeProperty(const TransactionalObject *Who, const Prop
 void Document::onBeforeChangeFreeze(const DocumentObject *Who)
 {
     checkNotFrozen("freeze an object");
+    if (Who->isPreview())
+        return;
     // As a property change is recorded, so that freezing is undone
     if(!d->rollback) {
         _checkTransaction(nullptr, nullptr, __LINE__);
@@ -5044,8 +5055,10 @@ void Document::Save (Base::Writer &writer) const
     // Upstream's format keeps each object's UID as `_ObjectUUID` (sec
     // 36.7), there before the objects settle what they write.
     if (writer.getSchemaVersion() < 5) {
-        for (auto o : d->objectArray)
-            const_cast<Document*>(this)->carryObjectUid(o, o->getObjectUid());
+        for (auto o : d->objectArray) {
+            if (!o->isPreview())
+                const_cast<Document*>(this)->carryObjectUid(o, o->getObjectUid());
+        }
     }
     // The element maps each object's are numbered with, for a folder save
     // to compare with what its file holds (sec 38.14).
@@ -5061,6 +5074,8 @@ void Document::Save (Base::Writer &writer) const
         if (d->saveSeq) {
             d->saveSeq->next();
         }
+        if (o->isPreview())
+            continue;
         if (!folderIds) {
             o->beforeSave(writer);
             continue;
@@ -5100,7 +5115,7 @@ void Document::Save (Base::Writer &writer) const
             << tHasher << "s, document properties " << tOwn << "s");
 
     // writing the features types
-    writeObjects(d->objectArray, writer);
+    writeObjects(withoutPreviews(d->objectArray), writer);
 }
 
 void Document::Restore(Base::XMLReader &reader)
@@ -5406,6 +5421,7 @@ unsigned Document::writeEffects(const Property& what) const
         if (auto who = dynamic_cast<const TransactionalObject*>(container))
             owner = who->getTransactionOwner();
     }
+    t.preview = owner && owner->isPreview();
     t.viewMirror = obj && &what == &obj->ViewObject;
     short type = what.getType();
     if (container)
@@ -5448,7 +5464,7 @@ void Document::noteChanged(const Property& what)
 
 void Document::noteTouched(const DocumentObject& obj, bool purged)
 {
-    const unsigned fx = touchEffects();
+    const unsigned fx = obj.isPreview() ? 0U : touchEffects();
     if (purged)
         signalPurgeTouchedObject(obj);
     else
@@ -5755,7 +5771,19 @@ Document::ExportStatus Document::isExporting(const App::DocumentObject *obj) con
     return Document::NotExporting;
 }
 
-void Document::exportObjects(const std::vector<App::DocumentObject*>& obj, std::ostream& out) {
+std::vector<DocumentObject*>
+Document::withoutPreviews(const std::vector<DocumentObject*>& objs)
+{
+    std::vector<DocumentObject*> res;
+    res.reserve(objs.size());
+    std::copy_if(objs.begin(), objs.end(), std::back_inserter(res),
+                 [](const DocumentObject* obj) { return !obj || !obj->isPreview(); });
+    return res;
+}
+
+void Document::exportObjects(const std::vector<App::DocumentObject*>& all, std::ostream& out) {
+
+    const auto obj = withoutPreviews(all);
 
     // Links into a document never saved name its snapshot, set before the
     // objects are marked (docs/LibraryPaths.md sec 12). No file written
@@ -6379,6 +6407,21 @@ void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
             const auto &outList = o->getOutList(DocumentObject::OutListNoHidden
                                                 | DocumentObject::OutListNoXLinked);
             std::set<App::DocumentObject*> outSet(outList.begin(),outList.end());
+            for (auto it = outSet.begin(); it != outSet.end();) {
+                if (!*it || !(*it)->isPreview()) {
+                    ++it;
+                    continue;
+                }
+                // Not where the log or a worker is given a copy: that is no
+                // file of the user's
+                if (!d->snapshotting) {
+                    FC_WARN("'" << o->Label.getValue() << "' links to '"
+                            << (*it)->Label.getValue()
+                            << "', a preview of a tool that is running. A preview is not saved:"
+                               " the link will be missing in the file.");
+                }
+                it = outSet.erase(it);
+            }
             writer.Stream() << writer.ind() 
                 << "<" FC_ELEMENT_OBJECT_DEPS " " FC_ATTR_DEP_OBJ_NAME "=\""
                 << o->getNameInDocument() << "\" " FC_ATTR_DEP_COUNT "=\"" << outSet.size();
@@ -21095,6 +21138,8 @@ void Document::collectFileBlobs(const std::vector<App::DocumentObject*>& objs) c
         if (d->saveSeq) {
             d->saveSeq->next();
         }
+        if (obj && obj->isPreview())
+            continue;
         collect(obj);
     }
 
@@ -22460,7 +22505,8 @@ bool Document::recomputeFeature(DocumentObject* Feat, bool recursive)
 }
 
 DocumentObject * Document::addObject(const char* sType, const char* pObjectName,
-                                     bool isNew, const char* viewType, bool isPartial)
+                                     bool isNew, const char* viewType, bool isPartial,
+                                     bool preview)
 {
     // Creating or deleting an object is a change this document may not take
     // while it is still filling itself in (Document::UserEditGuard). Neither
@@ -22482,9 +22528,11 @@ DocumentObject * Document::addObject(const char* sType, const char* pObjectName,
     App::DocumentObject* pcObject = static_cast<App::DocumentObject*>(typeInstance);
 
     pcObject->setDocument(this);
+    pcObject->setStatus(ObjectStatus::Preview, preview);
 
-    // do no transactions if we do a rollback!
-    if (!d->rollback) {
+    // do no transactions if we do a rollback! Nor for a preview, which is in
+    // no step
+    if (!d->rollback && !preview) {
         // Undo stuff
         _checkTransaction(nullptr,nullptr,__LINE__);
         if (d->activeUndoTransaction)
@@ -22507,7 +22555,8 @@ DocumentObject * Document::addObject(const char* sType, const char* pObjectName,
     // generate object id and add to id map;
     pcObject->_Id = d->addObject(pcObject);
     _giveObjectUid(pcObject, d->freshId, ObjectName);
-    d->noteObjectName(ObjectName, pcObject->_Id);
+    if (!preview)
+        d->noteObjectName(ObjectName, pcObject->_Id);
     // cache the pointer to the name string in the Object (for performance of DocumentObject::getNameInDocument())
     pcObject->pcNameInDocument = &(d->objectMap.find(ObjectName)->first);
 
@@ -22536,7 +22585,7 @@ DocumentObject * Document::addObject(const char* sType, const char* pObjectName,
     signalNewObject(*pcObject);
 
     // do no transactions if we do a rollback!
-    if (!d->rollback && d->activeUndoTransaction) {
+    if (!d->rollback && !preview && d->activeUndoTransaction) {
         signalTransactionAppend(*pcObject, d->activeUndoTransaction);
     }
 
@@ -22943,11 +22992,14 @@ void Document::removeObject(const char* sName)
 
     TransactionLocker tlock;
 
-    _checkTransaction(pos->second,nullptr,__LINE__);
+    // A preview is in no step: it goes for good
+    const bool preview = pos->second->isPreview();
+    if (!preview)
+        _checkTransaction(pos->second,nullptr,__LINE__);
 
     // No transaction to keep it: the object is destroyed below
     std::vector<int64_t> goneIds;
-    if (d->transactionLog && !d->rollback && !d->activeUndoTransaction)
+    if (d->transactionLog && !d->rollback && (preview || !d->activeUndoTransaction))
         goneIds = destroyedIds(pos->second);
 
     if (d->activeObject == pos->second)
@@ -22963,7 +23015,7 @@ void Document::removeObject(const char* sName)
     signalDeletedObject(*(pos->second));
 
     // do no transactions if we do a rollback!
-    if (!d->rollback && d->activeUndoTransaction) {
+    if (!d->rollback && !preview && d->activeUndoTransaction) {
         // in this case transaction delete or save the object
         signalTransactionRemove(*pos->second, d->activeUndoTransaction);
     }
@@ -23003,7 +23055,7 @@ void Document::removeObject(const char* sName)
     std::unique_ptr<DocumentObject> tobedestroyed;
     if (!d->rollback) {
         // Undo stuff
-        if (d->activeUndoTransaction) {
+        if (d->activeUndoTransaction && !preview) {
             // in this case transaction delete or save the object
             d->activeUndoTransaction->addObjectNew(pos->second);
         }
@@ -23025,11 +23077,22 @@ void Document::removeObject(const char* sName)
     // In case the object gets deleted the pointer must be nullified
     if (tobedestroyed) {
         tobedestroyed->pcNameInDocument = nullptr;
+        // A step may hold a link to it, by its address
+        if (preview && tobedestroyed->testStatus(ObjectStatus::PreviewLinked))
+            d->gonePreviews.push_back(std::move(tobedestroyed));
     }
     d->objectMap.erase(pos);
     ++d->revision;
     if (!goneIds.empty())
         d->transactionLog->forgetProperties(std::move(goneIds));
+}
+
+void Document::dropLinksToGonePreviews()
+{
+    for (auto& obj : d->gonePreviews) {
+        if (!obj->getInList().empty())
+            breakDependency(obj.get(), false);
+    }
 }
 
 /// Remove an object out of the document (internal)

@@ -1259,6 +1259,11 @@ void DocumentObjectPy::setNoTouch(Py::Boolean value) {
     getDocumentObjectPtr()->setStatus(ObjectStatus::NoTouch,value.isTrue());
 }
 
+Py::Boolean DocumentObjectPy::getPreview() const
+{
+    return {getDocumentObjectPtr()->isPreview()};
+}
+
 Py::Boolean DocumentObjectPy::getFrozen() const {
     return {getDocumentObjectPtr()->isFreezed()};
 }

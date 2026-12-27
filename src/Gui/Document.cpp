@@ -2434,7 +2434,8 @@ void Document::slotNewObject(const App::DocumentObject& Obj)
         // A drain slice materializing a load's parked view providers is
         // not a modification -- an eager restore's setModified(true) here
         // was reset when the load finished, which the drain outlives.
-        if (!d->_deferApplying)
+        // Nor is a tool's preview, which is in no file (register 1232).
+        if (!d->_deferApplying && !Obj.isPreview())
             setModified(true);
         d->_ViewProviderMap[&Obj] = pcProvider;
         d->_CoinMap[pcProvider->getRoot()] = pcProvider;
@@ -2513,7 +2514,8 @@ void Document::slotDeletedObject(const App::DocumentObject& Obj)
     d->_deferUserVisibility.erase(&Obj);
     d->_deferLateChanges.erase(&Obj);
     std::list<Gui::BaseView*>::iterator vIt;
-    setModified(true);
+    if (!Obj.isPreview())
+        setModified(true);
 
     // cycling to all views of the document
     ViewProvider* viewProvider = getViewProvider(&Obj);
@@ -4050,7 +4052,9 @@ void Document::collectFiles(App::FileBlobManager &manager,
 
     if (objs.empty()) {
         for (const auto &v : d->_ViewProviderMap) {
-            collect(v.second, v.first);
+            if (!v.first->isPreview()) {
+                collect(v.second, v.first);
+            }
         }
         // A view's own properties -- the embedded environment image lives
         // here. They are written into a string inside GuiDocument.xml and
@@ -5893,8 +5897,10 @@ void Document::buildDefaults(Base::Writer &writer,
     const std::size_t minInstances = 3;
 
     std::map<std::string, std::size_t> counts;
-    for (const auto &v : d->_ViewProviderMap)
-        ++counts[v.second->getTypeId().getName()];
+    for (const auto &v : d->_ViewProviderMap) {
+        if (!v.first->isPreview())
+            ++counts[v.second->getTypeId().getName()];
+    }
     for (const auto &v : counts) {
         if (v.second < minInstances)
             continue;
@@ -6029,16 +6035,23 @@ void Document::SaveDocFile (Base::Writer &writer) const
     if (!TreeWidget::saveDocumentItem(this, writer, FC_ATTR_TREE_EXPANSION))
         writer.Stream() << ">\n";
 
+    // In the document's order, not the map's (by address): what is written is
+    // then the same for the same document on every save, in every run. Not
+    // those of previews, whose objects are not saved.
+    auto saved = getViewProvidersInOrder();
+    saved.erase(std::remove_if(saved.begin(), saved.end(),
+                               [](const ViewProviderDocumentObject *vp) {
+                                   return vp->getObject()->isPreview();
+                               }),
+                saved.end());
+
     if(writer.isSplitXML()) {
         d->_splitXmlEntries.clear();
         writer.incInd();
         writer.Stream() << writer.ind() << "<ViewProviderFiles Count=\""
-                        << d->_ViewProviderMap.size() << "\">\n";
+                        << saved.size() << "\">\n";
         writer.incInd();
-        // In the document's order, not the map's (by address): this list and
-        // the order of the entries it adds to the archive are then the same
-        // for the same document on every save, in every run.
-        for (auto vp : getViewProvidersInOrder()) {
+        for (auto vp : saved) {
             const App::DocumentObject *obj = vp->getObject();
             // What the writer settled on, which is not always what was asked
             // for: it makes the name one a file system will take. Written
@@ -6076,7 +6089,7 @@ void Document::SaveDocFile (Base::Writer &writer) const
 
         // writing the view provider names itself
         writer.Stream() << writer.ind() << "<ViewProviderData Count=\""
-                        << d->_ViewProviderMap.size() << '"';
+                        << saved.size() << '"';
         if (!defaults.empty())
             writer.Stream() << ' ' << FC_ATTR_DEFAULTS << "=\"" << defaults.size() << '"';
         writer.Stream() << ">\n";
@@ -6096,9 +6109,7 @@ void Document::SaveDocFile (Base::Writer &writer) const
         };
         pointAtDefaults(true);
         try {
-            // In the document's order (see the split list above): the same
-            // document is written the same, save after save, run after run.
-            for (auto vp : getViewProvidersInOrder())
+            for (auto vp : saved)
                 writeObject(writer, vp->getObject(), vp);
         }
         catch (...) {
@@ -6107,7 +6118,7 @@ void Document::SaveDocFile (Base::Writer &writer) const
         }
         pointAtDefaults(false);
         FC_LOG("save " << getDocument()->getName() << " gui: "
-                << d->_ViewProviderMap.size() << " view providers, "
+                << saved.size() << " view providers, "
                 << defaults.size() << " class defaults, "
                 << (App::PropertyContainer::savedDefaults - elided)
                 << " properties left out");
@@ -7942,7 +7953,16 @@ void Document::toggleInSceneGraph(ViewProvider *vp) {
 void Document::slotChangePropertyEditor(const App::Document &doc, const App::Property &Prop) {
     if(getDocument() == &doc) {
         FC_LOG(Prop.getFullName() << " editor changed");
-        setModified(true);
+        // Not for a tool's preview, or its view provider: neither is in the
+        // file (register 1232).
+        auto container = Prop.getContainer();
+        auto obj = Base::freecad_dynamic_cast<App::DocumentObject>(container);
+        if (!obj) {
+            if (auto vp = Base::freecad_dynamic_cast<ViewProviderDocumentObject>(container))
+                obj = vp->getObject();
+        }
+        if (!obj || !obj->isPreview())
+            setModified(true);
 
         if (&Prop == &doc.ThumbnailFile) {
             if (!doc.testStatus(App::Document::Restoring))

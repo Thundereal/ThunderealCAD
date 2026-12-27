@@ -191,10 +191,8 @@ void ShortcutManager::resetAll()
 
 void ShortcutManager::reachUserShortcuts()
 {
-    for (const auto &v : hShortcuts->GetASCIIMap()) {
-        if (auto cmd = Application::Instance->commandManager().getCommandByName(v.first.c_str()))
-            reachUserShortcut(cmd);
-    }
+    for (auto cmd : Application::Instance->commandManager().getAllCommands())
+        reachUserShortcut(cmd);
 }
 
 void ShortcutManager::reachUserShortcut(Command *cmd)
@@ -205,7 +203,10 @@ void ShortcutManager::reachUserShortcut(Command *cmd)
     auto mainWindow = getMainWindow();
     if (!mainWindow)
         return;
-    if (!hShortcuts->GetASCII(cmd->getName(), "").empty()) {
+    const bool given = dynamic_cast<MacroCommand*>(cmd)
+        ? !getShortcut(cmd->getName(), cmd->getAccel()).isEmpty()
+        : !hShortcuts->GetASCII(cmd->getName(), "").empty();
+    if (given) {
         cmd->initAction();
         auto action = cmd->getAction() ? cmd->getAction()->action() : nullptr;
         // One action, whatever shows it besides: its key is heard once
@@ -215,9 +216,15 @@ void ShortcutManager::reachUserShortcut(Command *cmd)
         }
         return;
     }
+    letGoOf(cmd);
+}
+
+void ShortcutManager::letGoOf(const Command *cmd)
+{
     auto it = reached.find(cmd->getName());
     if (it != reached.end()) {
-        if (it->second)
+        auto mainWindow = getMainWindow();
+        if (it->second && mainWindow)
             mainWindow->removeAction(it->second);
         reached.erase(it);
     }

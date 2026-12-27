@@ -5,9 +5,10 @@ Sketcher_CancelSketch leaves the edit reverting it. Escape presses Ok: it
 leaves keeping what was done.
 
 The fork reverts by undo, back to where the undo history stood when the
-edit began, so the cancelled edit can be redone. The history keeps
-MaxUndoSize steps (20); an edit longer than that is reverted from a copy
-of the sketch taken when it began, in one "Cancel sketch editing" step.
+edit began, so the cancelled edit can be redone. With the transaction log
+the history keeps them all, whatever their number. Without it, MaxUndoSize
+steps (20); an edit longer than that is reverted from a copy of the sketch
+taken when it began, in one "Cancel sketch editing" step.
 
 Each step of an edit is one transaction here, as each command of a real
 one is.
@@ -22,6 +23,7 @@ from PySide import QtCore, QtGui
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "SketchCancelEdit"
+DOCUMENT = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
 state = {"done": False}
 
 
@@ -75,19 +77,33 @@ def task_button(which):
     return None
 
 
+def make():
+    import Part
+
+    doc = FreeCAD.newDocument(DOC)
+    doc.UndoMode = 1
+    doc.openTransaction("Setup")
+    sk = doc.addObject("Sketcher::SketchObject", "Sketch")
+    sk.addGeometry(Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(10, 0, 0)), False)
+    doc.commitTransaction()
+    doc.recompute()
+    settle()
+    return doc, sk
+
+
+def cancel_long_edit(sk):
+    enter(sk)
+    edit_steps(sk, 25)
+    button = task_button(QtWidgets_button("Cancel"))
+    if button is not None:
+        button.click()
+    settle(1.0)
+
+
 def run():
     try:
-        import Part
-
         FreeCADGui.getMainWindow().showMaximized()
-        doc = FreeCAD.newDocument(DOC)
-        doc.UndoMode = 1
-        doc.openTransaction("Setup")
-        sk = doc.addObject("Sketcher::SketchObject", "Sketch")
-        sk.addGeometry(Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(10, 0, 0)), False)
-        doc.commitTransaction()
-        doc.recompute()
-        settle()
+        doc, sk = make()
 
         # A short edit, cancelled by the command: undone, and can be redone.
         enter(sk)
@@ -102,21 +118,34 @@ def run():
         check("by undo: the edit can be redone", doc.RedoCount >= 3,
               "RedoCount %d, RedoNames %s" % (doc.RedoCount, doc.RedoNames))
 
-        # An edit longer than the undo history, cancelled by the button.
-        enter(sk)
-        edit_steps(sk, 25)
-        button = task_button(QtWidgets_button("Cancel"))
-        if button is not None:
-            button.click()
-        settle(1.0)
-        check("Cancel in the task panel leaves the edit", button is not None and not in_edit())
-        check("and reverts an edit longer than the undo history", len(sk.Geometry) == 1,
+        # An edit longer than MaxUndoSize, cancelled by the button: the log
+        # keeps every step, so by undo too.
+        cancel_long_edit(sk)
+        check("Cancel in the task panel leaves the edit", not in_edit())
+        check("and reverts an edit longer than MaxUndoSize", len(sk.Geometry) == 1,
               "%d lines" % len(sk.Geometry))
-        check("in one undoable step", doc.UndoNames[:1] == ["Cancel sketch editing"],
+        check("by undo: it can be redone, all of it", doc.RedoCount >= 25,
+              "RedoCount %d, RedoNames %s" % (doc.RedoCount, doc.RedoNames[:3]))
+        FreeCADGui.runCommand("Std_Redo")
+        settle(0.5)
+        for _ in range(30):
+            if len(sk.Geometry) == 26 or not doc.RedoCount:
+                break
+            doc.redo()
+        check("which brings its lines", len(sk.Geometry) == 26, "%d lines" % len(sk.Geometry))
+
+        # Without the log the history has let go of where the edit began.
+        FreeCAD.closeDocument(DOC)
+        DOCUMENT.SetInt("TransactionLog", 0)
+        doc, sk = make()
+        cancel_long_edit(sk)
+        check("no log: Cancel reverts an edit longer than the undo history",
+              not in_edit() and len(sk.Geometry) == 1, "%d lines" % len(sk.Geometry))
+        check("no log: in one undoable step", doc.UndoNames[:1] == ["Cancel sketch editing"],
               doc.UndoNames[:3])
         doc.undo()
         settle(0.5)
-        check("which undoes back to the edit", len(sk.Geometry) == 26,
+        check("no log: which undoes back to the edit", len(sk.Geometry) == 26,
               "%d lines" % len(sk.Geometry))
         doc.redo()
         settle(0.5)
@@ -169,6 +198,7 @@ def finish():
         FreeCADGui.getDocument(DOC).resetEdit()
     for name in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(name)
+    DOCUMENT.RemInt("TransactionLog")
     note("DONE")
     QtCore.QTimer.singleShot(300, QtCore.QCoreApplication.quit)
 

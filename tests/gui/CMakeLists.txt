@@ -7485,6 +7485,10 @@ fc_add_gui_test(GuiFemPanelsLetGo_tests_run fem-panels-let-go.py
 # (register 1193)
 fc_add_gui_test(GuiFemClosedPanelsHearNothing_tests_run fem-closed-panels-hear-nothing.py
                 --timeout 200)
+# Restore in the panel of a FEM element set takes away the set of its own document,
+# never one of the same name in another (register 1237)
+fc_add_gui_test(GuiFemElementSetOfItsDocument_tests_run fem-element-set-of-its-document.py
+                --timeout 200)
 
 # New PartDesign features cancelled one after the other: each Cancel takes its
 # feature away and leaves the body as it was

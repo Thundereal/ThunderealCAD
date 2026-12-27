@@ -509,6 +509,12 @@ protected:
     /// Where a contextual panel is kept while it is not shown: never
     /// visible itself.
     QWidget *parking;
+    /// Takes what is about to be deleted out of the main window, as a closed
+    /// dialog's page is: no search through the window's widgets meets it half
+    /// gone (register 1236)
+    void takeOut(QWidget *widget);
+    /// In its destructor
+    bool goingAway {false};
     /// On the watchers' page, above them: which views hold a panel that
     /// is not the one shown, each with a button that goes there.
     QWidget *hint;

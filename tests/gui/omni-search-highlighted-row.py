@@ -74,7 +74,19 @@ def contrast(a, b):
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
+def main_window_active():
+    """The box is brought up from the main window, as the user does. On Windows' hidden
+    desktop (gui-test.cmd) no window is active after the box has gone, and the box brought
+    up then is not either: no list comes to it"""
+    mw = FreeCADGui.getMainWindow()
+    if QtWidgets.QApplication.activeWindow() is None:
+        mw.activateWindow()
+        settle(0.3)
+    return mw.isActiveWindow()
+
+
 def look(tag):
+    note("INFO %s: the main window is active: %s" % (tag, main_window_active()))
     FreeCADGui.runCommand("Std_OmniSearch")
     settle(1.0)
     edit = widget("OmniSearchEdit")

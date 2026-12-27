@@ -26,6 +26,7 @@
 #define GUI_TASKVIEW_TaskSketchBasedParameters_H
 
 #include <functional>
+#include <memory>
 
 #include <QStandardItemModel>
 #include <QItemDelegate>
@@ -54,6 +55,7 @@ class PropertyLinkSub;
 
 namespace Gui {
 class PrefQuantitySpinBox;
+class LinearGizmo;
 }
 
 namespace PartDesignGui {
@@ -160,7 +162,25 @@ protected:
 
     LinkSubWidget *profileWidget = nullptr;
 
+    /** @name The handle of the Fitting group's Tolerance (register 1260)
+     * On the profile's outer outline and pointing out of it, geared
+     * (Gui::LinearGizmo::setGear()): a tolerance is a hundredth of the
+     * profile and less.
+     */
+    //@{
+    /// Made where the panel has the Fitting group, else null. The caller's
+    /// container owns it
+    Gui::LinearGizmo* makeFitGizmo();
+    /// To where the outline is now. False where it has no place -- no closed
+    /// profile, or none that is flat -- and is hidden
+    bool placeFitGizmo();
+    Gui::LinearGizmo* fitGizmo = nullptr;
+    //@}
+
 private:
+    /// Where the outline's handle stood last, and for which profile
+    struct FitPlace;
+    std::unique_ptr<FitPlace> fitPlace;
     SelectionMode selectionMode = SelectionMode::none;
     Gui::SelectionGate *selectionGate = nullptr;
 };

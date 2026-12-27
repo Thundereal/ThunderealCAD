@@ -140,12 +140,27 @@ QVariant CommandListModel::data(const QModelIndex & index, int role) const
     case IsActiveRole:
         return info.cmd->isActive();
 
-    case SearchTextRole:
-        return QStringLiteral("%1 %2 %3 %4").arg(
-                Action::commandMenuText(info.cmd),
+    case SearchTextRole: {
+        const QString title = Action::commandMenuText(info.cmd);
+        const QString tip = Action::commandToolTip(info.cmd, false);
+        // As it is shown and as it is written: on the Mac they are not the same
+        const QKeySequence keys(info.cmd->getShortcut());
+        QString text = QStringLiteral("%1 %2 %3 %4 %5").arg(
+                title,
                 QString::fromUtf8(info.cmd->getName()),
-                info.cmd->getShortcut(),
-                Action::commandToolTip(info.cmd, false));
+                keys.toString(QKeySequence::NativeText),
+                keys.toString(QKeySequence::PortableText),
+                tip);
+        // Found by its English words too, where it is translated: a script, an
+        // agent, and what the user read elsewhere use them
+        const QString title0 = Action::cleanTitle(QString::fromUtf8(info.cmd->getMenuText()));
+        const QString tip0 = QString::fromUtf8(info.cmd->getToolTipText());
+        if (title0 != title)
+            text += QLatin1Char(' ') + title0;
+        if (tip0 != tip)
+            text += QLatin1Char(' ') + tip0;
+        return text;
+    }
 
     default:
         break;

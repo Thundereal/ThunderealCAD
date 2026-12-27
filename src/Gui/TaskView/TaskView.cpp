@@ -1905,6 +1905,9 @@ void TaskView::removeDialog(TaskDialog *dlg)
         // a search through the main window that something in the panel sets off
         // as it goes -- by a command, a line printed, a signal -- would meet it
         // (registers 1212, 1236). Hidden above, so it is no window of its own.
+        // With a style sheet Qt styles all in it anew for that, 40 ms for the
+        // 350 widgets of a Pad's panel. Should a very large panel make that
+        // felt, its page may stay in, where the panel ends its work in closed()
         page->setParent(nullptr);
         if (getMainWindow()->isClosingAll())
             delete remove;

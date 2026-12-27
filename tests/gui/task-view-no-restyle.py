@@ -17,8 +17,9 @@ count stays under 1500 to enter and 1800 to leave. Before the change: about
 
 To leave it is more since the closed panel is taken out of the window before
 it is deleted (register 1236): Qt restyles what gets another parent, a
-sketch's panel in some 200 changes, once, 1408 before and 1608 with it. The
-time was the same within its scatter.
+sketch's panel in some 200 changes, once, 1408 before and 1608 with it. In
+Dark, until the closed panel is deleted, a sketch takes 214 ms and not 197, a
+Pad 58 and not 17: the price for no search meeting a panel half deleted.
 """
 import os
 import time
@@ -31,6 +32,7 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 LIMIT = 1500
+# with the closed panel's own, see above: 214 ms for 197, a Pad's 58 for 17
 LEAVE_LIMIT = 1800
 state = {"done": False, "n": 0, "doc": None}
 

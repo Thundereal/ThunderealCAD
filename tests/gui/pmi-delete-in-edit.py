@@ -382,6 +382,7 @@ def run():
               now())
 
         # ---- the last of a view, and on to the group ----
+        doc.recompute()  # what Undo left touched is not the first step's
         doc.clearUndos()
         open_on("Plan1")
         click_line(doc.Plan3)
@@ -415,13 +416,13 @@ def run():
             check("clicked, the panel is its", on("Loose2"), now())
             key_delete()
             check("the key in the view deletes it: the next of the group",
-                  left() == but("Loose2") and on("Loose3"), now())
+                  left() == but("Loose2") and on("Plan3"), now())
         click_line(doc.Loose1, Qt.ControlModifier)
         check("two selected, the one in edit among them",
-              selected() == ["Loose1", "Loose3"] and whose() == "Loose3", now())
+              selected() == ["Loose1", "Plan3"] and whose() == "Plan3", now())
         key_delete()
-        check("both go, the panel goes on",
-              left() == but("Loose1", "Loose2", "Loose3") and on("Plan3"), now())
+        check("both go, the panel goes on to the one before it in its view",
+              left() == but("Loose1", "Loose2", "Plan3") and on("Plan2"), now())
         press(QtWidgets.QDialogButtonBox.Cancel)
         settle(0.4)
         check("Cancel brings back all three", left() == every and doc.UndoCount == 0, now())

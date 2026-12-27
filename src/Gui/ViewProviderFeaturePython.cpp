@@ -459,8 +459,10 @@ ViewProviderFeaturePythonImp::setEdit(int ModNum)
         ret = static_cast<bool>(ok) ? Accepted : Rejected;
         return true;
     }, ModNum);
-    if (state == PyHookState::Failed)
+    if (state == PyHookState::Failed) {
+        ViewProvider::noteEditRaised();
         return Rejected;
+    }
     return ret;
 }
 

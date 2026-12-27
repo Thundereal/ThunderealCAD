@@ -494,6 +494,13 @@ What a view is filled with (10.32): a new one takes the annotations selected, or
 its camera; a callout's **PMI views** submenu lists every view of its part and puts it in or takes
 it out. No annotation turns by being put into a view.
 
+The camera is in the document's coordinates and the annotations in their own (`Api::space()`): a
+Body's are in it, a plain shape's beside it, where the shape's own Placement counts for nothing.
+`View::frame()` is the camera in theirs. It took a plain shape's Placement off as well, so in a view
+of one that itself stands turned the annotations lay that turn off the view, and none was found to
+face it (register 1283). What stands in such a view stays as it lies until the view's camera is
+turned. Whether a view looks straight at the part or from a slant is told by the part's own axes.
+
 ### 6.4 Several annotations on one feature
 
 A size dimension, its position tolerance and a datum on one hole are one stack, not three

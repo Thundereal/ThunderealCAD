@@ -210,10 +210,19 @@ bool Api::solidReference(App::DocumentObject* obj, const std::string& subname,
     return false;
 }
 
+Base::Placement Api::space(App::DocumentObject* part)
+{
+    return spaceAt(nullptr, std::string(), part);
+}
+
 Base::Placement Api::spaceAt(App::DocumentObject* obj, const std::string& subname,
                              App::DocumentObject* solid)
 {
-    auto body = Part::BodyBase::findBodyOf(solid);
+    // A Body is in none itself
+    auto body = freecad_cast<Part::BodyBase*>(solid);
+    if (!body) {
+        body = Part::BodyBase::findBodyOf(solid);
+    }
     App::DocumentObject* part = body ? static_cast<App::DocumentObject*>(body) : solid;
     Base::Placement seen;
     std::string down;
@@ -652,8 +661,15 @@ bool turnedBy(const Callout* callout, Change change)
 
 bool Api::slanted(const View* view)
 {
-    const gp_Dir z = view->frame().Direction();
-    return std::max({std::fabs(z.X()), std::fabs(z.Y()), std::fabs(z.Z())}) < 1 - 1e-6;
+    // By the part's own axes, which for a plain shape that stands turned are
+    // not those its annotations are in (View::frame())
+    Base::Rotation turn = view->Camera.getValue().getRotation();
+    auto set = view->getSet();
+    if (auto part = set ? set->getPart() : nullptr) {
+        turn = App::GeoFeature::getGlobalPlacement(part).getRotation().inverse() * turn;
+    }
+    const Base::Vector3d z = turn.multVec(Base::Vector3d(0, 0, 1));
+    return std::max({std::fabs(z.x), std::fabs(z.y), std::fabs(z.z)}) < 1 - 1e-6;
 }
 
 std::vector<Callout*> Api::facing(const View* view)

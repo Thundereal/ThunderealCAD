@@ -25,10 +25,10 @@
 
 #include "PreCompiled.h"
 
-#include <App/GeoFeature.h>
 #include <Base/Tools.h>
 
 #include "AnnotationSet.h"
+#include "Api.h"
 #include "Callout.h"
 #include "View.h"
 
@@ -132,7 +132,7 @@ gp_Ax3 View::frame() const
     Base::Placement pla = Camera.getValue();
     auto set = getSet();
     if (auto part = set ? set->getPart() : nullptr) {
-        pla = App::GeoFeature::getGlobalPlacement(part).inverse() * pla;
+        pla = Api::space(part).inverse() * pla;
     }
     Base::Vector3d o = pla.getPosition();
     Base::Vector3d z = pla.getRotation().multVec(Base::Vector3d(0, 0, 1));

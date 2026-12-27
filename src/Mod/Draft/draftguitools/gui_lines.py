@@ -95,7 +95,7 @@ class Line(gui_base_original.Creator):
         else:
             self.ui.lineUi(title=title, icon=icon)
 
-        self.obj = self.doc.addObject("Part::Feature", self.featureName)
+        self.obj = self.doc.addObject("Part::Feature", self.featureName, preview=True)
         gui_utils.format_object(self.obj)
         self.obj.ViewObject.ShowInTree = False
 

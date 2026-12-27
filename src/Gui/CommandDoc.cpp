@@ -2277,8 +2277,10 @@ public:
                                    "is ticked (Preferences > Display > Navigation).");
         sWhatsThis    = "Std_ResetEdit";
         sStatusTip    = sToolTipText;
-        // With the number block's Enter: Action::setShortcut()
-        sAccel        = "Shift+Return";
+        // Shift+Esc is also the 3D view's own selection clear
+        // (View3DInventorViewer::processSoEvent). A disabled action's shortcut
+        // is not matched, so outside an edit the key still reaches the view.
+        sAccel        = "Shift+Esc";
         sPixmap       = "edit-edit";
     }
 
@@ -2298,10 +2300,7 @@ public:
                                    "to cancel ends and keeps them.");
         sWhatsThis    = "Std_CancelEdit";
         sStatusTip    = sToolTipText;
-        // Shift+Esc is also the 3D view's own selection clear
-        // (View3DInventorViewer::processSoEvent). A disabled action's shortcut
-        // is not matched, so outside an edit the key still reaches the view.
-        sAccel        = "Shift+Esc";
+        sAccel        = "Ctrl+Shift+X";
         // No step of its own, as a click on Cancel makes none: what ending the
         // edit touched would be a "Cancel edit" for Undo and Redo to go through
         eType        |= NoTransaction;

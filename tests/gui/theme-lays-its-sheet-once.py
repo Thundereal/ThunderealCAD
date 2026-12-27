@@ -234,8 +234,8 @@ def run():
 
     def lay_twice():
         by_theme("Dark")()
-        QtCore.QTimer.singleShot(700, lambda: QtWidgets.QApplication.instance().setStyleSheet(
-            looks["Dark"] + "\n"))
+        settle()  # Dark's own is on by then, however long it takes
+        QtWidgets.QApplication.instance().setStyleSheet(looks["Dark"] + "\n")
 
     seen = polishes(watch, lay_twice)
     check("precondition: Dark's sheet laid once more is counted twice",

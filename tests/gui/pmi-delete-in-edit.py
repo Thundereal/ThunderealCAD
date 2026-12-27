@@ -343,6 +343,8 @@ def run():
         check("Undo brings back the last one, as it was changed; the panel stays",
               left() == but("Plan1") and whose() == "Plan3"
               and near(doc.Plan2.Upper.Value, 0.2), now())
+        check("it is there to press for what the panel did before",
+              Gui.Command.get("Std_Undo").isActive(), now())
         lines = field(QtWidgets.QPlainTextEdit, "text")
         lines.setPlainText("CHANGED")
         pump(5)
@@ -380,6 +382,29 @@ def run():
         check("and one Undo takes all of it back", left() == every
               and near(doc.Plan1.Upper.Value, 0.0) and near(doc.Plan2.Upper.Value, 0.0),
               now())
+
+        # ---- Undo in the view, with the panel up on another than it was opened on ----
+        doc.recompute()
+        doc.clearUndos()
+        open_on("Plan1")
+        click_line(doc.Plan3)
+        key_delete()
+        check("the one it went on to deleted: Undo is there to press",
+              on("Plan2") and Gui.Command.get("Std_Undo").isActive(), now())
+        Gui.runCommand("Std_Undo")
+        settle(0.4)
+        check("and brings it back", left() == every and whose() == "Plan2", now())
+        upper().setValue(0.7)
+        pump(5)
+        check("what is changed there: Undo is there to press",
+              Gui.Command.get("Std_Undo").isActive(), now())
+        Gui.runCommand("Std_Undo")
+        settle(0.4)
+        check("and takes it back, and no more", near(doc.Plan2.Upper.Value, 0.0)
+              and whose() == "Plan2" and left() == every, (now(), doc.Plan2.Upper))
+        press(QtWidgets.QDialogButtonBox.Cancel)
+        settle(0.4)
+        check("nothing is left of it", left() == every and panel() is None, now())
 
         # ---- the last of a view, and on to the group ----
         doc.recompute()  # what Undo left touched is not the first step's

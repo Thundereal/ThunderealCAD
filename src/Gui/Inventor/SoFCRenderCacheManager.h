@@ -154,6 +154,13 @@ public:
 
   void clearHighlight();
 
+  /// Light again what is lit, where a change under its path has put it out.
+  /// render() does so too, but an external backend draws its picture before
+  /// that, from what it was fed so far -- the changed selection included, its
+  /// sensor feeds it at once -- so whoever is about to have it draw calls this
+  /// first: the picture was without the highlight otherwise (register 1253).
+  void relight();
+
   /// One element set of a setHighlights() call: the elements \a detail
   /// names, of the shape node its context names, in \a color. Or, with
   /// \a path and no detail, all that path draws (from the captured root).

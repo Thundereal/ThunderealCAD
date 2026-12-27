@@ -1334,6 +1334,19 @@ SoFCRenderCacheManagerP::setHighlight(const Lit & lit)
         lit.wholeontop);
 }
 
+void
+SoFCRenderCacheManager::relight()
+{
+  auto & lit = PRIVATE(this)->litnow;
+  if (!lit.stale)
+    return;
+  lit.stale = false;
+  if (lit.stands())
+    PRIVATE(this)->setHighlight(lit);
+  else
+    lit.clear();
+}
+
 RenderCachePtr
 SoFCRenderCacheManagerP::pathCache(SoPath * path, bool ontop)
 {
@@ -2076,13 +2089,7 @@ SoFCRenderCacheManager::render(SoGLRenderAction * action)
     PRIVATE(this)->selnodeid.clear();
   }
 
-  if (PRIVATE(this)->litnow.stale) {
-    PRIVATE(this)->litnow.stale = false;
-    if (PRIVATE(this)->litnow.stands())
-      PRIVATE(this)->setHighlight(PRIVATE(this)->litnow);
-    else
-      PRIVATE(this)->litnow.clear();
-  }
+  relight();
 
   PRIVATE(this)->renderer->render(action);
 }

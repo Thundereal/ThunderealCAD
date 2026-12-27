@@ -4292,6 +4292,13 @@ fc_add_gui_test(GuiCustomizeKeyboardPage_tests_run
 fc_add_gui_test(GuiShortcutFieldTakesItsKeys_tests_run
                 shortcut-field-takes-its-keys.py
                 --timeout 180)
+# A command of the program's own that no menu or toolbar shows answers the key
+# the user gave it (1247); a workbench's is silent where it is not shown
+fc_add_gui_test(GuiShortcutOfACommandNothingShows_tests_run
+                shortcut-of-a-command-nothing-shows.py
+                --timeout 180)
+set_property(TEST GuiShortcutOfACommandNothingShows_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/shortcut-of-a-command-nothing-shows.user.cfg")
 
 # The Display style menu: the styles as one combo box, the anti-aliasing,
 # and the lights of the active view (stored in the view, or in every open

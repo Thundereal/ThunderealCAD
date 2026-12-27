@@ -420,8 +420,7 @@ class TestSolidBody(unittest.TestCase):
         return names(o for o in [solid] + solid.Group if o.Visibility)
 
     def show(self, obj):
-        """Show a feature the way its eye does. One made by a script is
-        visible from the start, beside the others of its solid."""
+        """Show a feature the way its eye does"""
         obj.Visibility = False
         obj.Visibility = True
 
@@ -431,6 +430,59 @@ class TestSolidBody(unittest.TestCase):
         self.show(b)
         self.show(d)
         return a, b, c, d
+
+    def testANewFeatureHidesTheOneBeforeIt(self):
+        """The user: "when there is solidbody, create a second feature does not
+        hide the first one in the solidbody group. they both show" """
+        self.Doc.UndoMode = 1
+        a, b, c, d = self.twoSolids()
+        first, second = self.solidBodies()
+        self.assertEqual(self.shown(first), [b.Name])
+        self.assertEqual(self.shown(second), [d.Name])
+        self.Doc.openTransaction("One more")
+        e = self.Body.newObjectAt("PartDesign::AdditiveBox", "More", [d])
+        self.Doc.commitTransaction()
+        self.assertEqual(e.BaseFeature, d)
+        self.assertTrue(e.Visibility)
+        self.assertFalse(d.Visibility)
+        # the other solid stays as it was seen
+        self.assertEqual(self.shown(first), [b.Name])
+        self.Doc.undo()
+        self.assertTrue(d.Visibility)
+
+    def testNewSolidShowsTheSolidBeforeItAgain(self):
+        """A feature is made as the next one of the solid before it, which is
+        hidden for it, and starts a solid of its own only then"""
+        a = self.box("Box")
+        b = self.box("Box001", 50)
+        self.assertFalse(a.Visibility)
+        b.NewSolid = True
+        self.assertTrue(a.Visibility and b.Visibility)
+        b.NewSolid = False
+        self.assertTrue(b.Visibility)
+        self.assertFalse(a.Visibility)
+
+    def testWhatHidesNothingWhenItIsMade(self):
+        """A feature put in before the tip, a sketch, a datum"""
+        a = self.box("Box")
+        b = self.box("Box001", 5)
+        self.Body.newObjectAt("Sketcher::SketchObject", "Sketch")
+        self.Body.newObjectAt("PartDesign::Plane", "Datum")
+        self.assertTrue(b.Visibility)
+        self.Body.Tip = a
+        between = self.Body.newObjectAt("PartDesign::AdditiveBox", "Between", [a])
+        self.assertEqual(b.BaseFeature, between)
+        self.assertTrue(b.Visibility)
+
+    def testOpenedAsItWasSeen(self):
+        a, b, c, d = self.twoSolids()
+        seen = {o.Name: o.Visibility for o in self.Body.Group}
+        self.assertEqual([seen[o.Name] for o in (a, b, c, d)], [False, True, False, True])
+        path = self.tempFile("seen.FCStd")
+        self.Doc.saveAs(path)
+        App.closeDocument(self.Doc.Name)
+        doc = App.openDocument(path)
+        self.assertEqual({o.Name: o.Visibility for o in doc.getObject("Body").Group}, seen)
 
     def testNothingIsRememberedAtFirst(self):
         self.twoSolidsAsSeen()

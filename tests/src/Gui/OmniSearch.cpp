@@ -472,6 +472,21 @@ private Q_SLOTS:
         QVERIFY2(missing.isEmpty(), qPrintable(missing.join(QStringLiteral("\n"))));
     }
 
+    void test_shortcutsMatch()  // NOLINT
+    {
+        const auto matches = [](const char *shortcut, const char *query) {
+            const auto keys = ParamRegistry::splitKeywords(
+                shortcutQuery(QString::fromLatin1(query)).toStdString());
+            return matchShortcut(QString::fromLatin1(shortcut), keys);
+        };
+        QVERIFY(matches("Ctrl+N", "ctrl+n"));
+        QVERIFY(matches("V, F", "v,f"));
+        QVERIFY(matches("V, F", "v , f"));
+        QVERIFY(matches("Ctrl+N", ""));
+        QVERIFY(!matches("Ctrl+N", "ctrl+m"));
+        QVERIFY(!matches("", ""));
+    }
+
     void test_paramListModelAndFilter()  // NOLINT
     {
         Gui::ParamListModel model;

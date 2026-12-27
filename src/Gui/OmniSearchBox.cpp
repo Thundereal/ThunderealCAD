@@ -1509,23 +1509,11 @@ class ShortcutFilterModel : public KeywordFilterModel
 public:
     using KeywordFilterModel::KeywordFilterModel;
 
-    static QString joined(QString text)
-    {
-        static const QRegularExpression comma(QStringLiteral("\\s*,\\s*"));
-        return text.replace(comma, QStringLiteral(","));
-    }
-
 protected:
     bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override
     {
         const QModelIndex index = sourceModel()->index(sourceRow, 0, sourceParent);
-        const QKeySequence keys(index.data(ShortcutRole).toString());
-        if (keys.isEmpty())
-            return false;
-        const QString text = joined(keys.toString(QKeySequence::NativeText)) + QLatin1Char(' ')
-            + joined(keys.toString(QKeySequence::PortableText));
-        return keywords().empty()
-            || ParamRegistry::matchKeywords(text.toUtf8().constData(), keywords());
+        return matchShortcut(index.data(ShortcutRole).toString(), keywords());
     }
 };
 
@@ -1956,7 +1944,7 @@ void OmniSearchEdit::onTextEdited(const QString &text)
         break;
     case Mode::Key:
         cmdModel->update();
-        keyFilter->setKeywords(ShortcutFilterModel::joined(input.query));
+        keyFilter->setKeywords(shortcutQuery(input.query));
         if (keyFilter->rowCount())
             showListPopup(keyCompleter, popupRect());
         else

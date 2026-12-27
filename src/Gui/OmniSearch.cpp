@@ -29,6 +29,8 @@
 # include <cstdlib>
 # include <cstring>
 # include <QCoreApplication>
+# include <QKeySequence>
+# include <QRegularExpression>
 #endif
 
 #include <boost/algorithm/string/predicate.hpp>
@@ -621,26 +623,66 @@ bool OmniSearch::splitMemberQuery(const QString &query, QString &head, QString &
 // ---------------------------------------------------------------------------
 // commands
 
-std::vector<OmniSearch::CommandMatch> OmniSearch::searchCommands(const QString &query)
+namespace {
+
+/// The rows of the command list that `accept` takes
+template<class Accept>
+std::vector<OmniSearch::CommandMatch> matchingCommands(bool active, Accept accept)
 {
-    std::vector<CommandMatch> res;
-    auto keys = ParamRegistry::splitKeywords(query.toUtf8().constData());
+    std::vector<OmniSearch::CommandMatch> res;
     CommandListModel model;
     for (int row = 0, count = model.rowCount(); row < count; ++row) {
         auto index = model.index(row, 0);
-        std::string text = index.data(CommandListModel::SearchTextRole).toString().toUtf8().constData();
-        if (!ParamRegistry::matchKeywords(text, keys))
+        if (!accept(index))
             continue;
-        CommandMatch match;
+        OmniSearch::CommandMatch match;
         match.name = index.data(CommandListModel::CommandNameRole).toByteArray();
         match.title = index.data(CommandListModel::TitleRole).toString();
         match.description = index.data(CommandListModel::DescriptionRole).toString();
         match.shortcut = index.data(CommandListModel::ShortcutRole).toString();
         match.group = index.data(CommandListModel::IsGroupRole).toBool();
-        match.active = index.data(CommandListModel::IsActiveRole).toBool();
+        if (active)
+            match.active = index.data(CommandListModel::IsActiveRole).toBool();
         res.push_back(std::move(match));
     }
     return res;
+}
+
+} // namespace
+
+std::vector<OmniSearch::CommandMatch> OmniSearch::searchCommands(const QString &query, bool active)
+{
+    const auto keys = ParamRegistry::splitKeywords(query.toUtf8().constData());
+    return matchingCommands(active, [&keys](const QModelIndex &index) {
+        const QString text = index.data(CommandListModel::SearchTextRole).toString();
+        return ParamRegistry::matchKeywords(text.toUtf8().constData(), keys);
+    });
+}
+
+QString OmniSearch::shortcutQuery(const QString &query)
+{
+    static const QRegularExpression comma(QStringLiteral("\\s*,\\s*"));
+    return QString(query).replace(comma, QStringLiteral(","));
+}
+
+bool OmniSearch::matchShortcut(const QString &shortcut, const std::vector<std::string> &keys)
+{
+    const QKeySequence sequence(shortcut);
+    if (sequence.isEmpty())
+        return false;
+    const QString text = shortcutQuery(sequence.toString(QKeySequence::NativeText))
+        + QLatin1Char(' ')
+        + shortcutQuery(sequence.toString(QKeySequence::PortableText));
+    return keys.empty() || ParamRegistry::matchKeywords(text.toUtf8().constData(), keys);
+}
+
+std::vector<OmniSearch::CommandMatch> OmniSearch::searchCommandsByKey(const QString &query,
+                                                                      bool active)
+{
+    const auto keys = ParamRegistry::splitKeywords(shortcutQuery(query).toUtf8().constData());
+    return matchingCommands(active, [&keys](const QModelIndex &index) {
+        return matchShortcut(index.data(CommandListModel::ShortcutRole).toString(), keys);
+    });
 }
 
 // ---------------------------------------------------------------------------

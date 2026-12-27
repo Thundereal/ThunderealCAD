@@ -8459,3 +8459,43 @@ Tests: `MeshServiceTest` (`testAnExportIsTheSameWhateverWasMeshedBefore`,
 `testTwoLinksToOnePartAreMeshedOnce`, `testTheGroupsOfFacesAreTheShapesFaces`),
 `TestWorkerExport.testAnExportIsTheSameAfterAFinerOne`,
 `tests/gui/export-after-the-view.py`.
+
+## 129. A part's list of what it exports is the window's (register 1286, 2026-12-28)
+
+Which children of an App::Part are in its shape is said by `_ExportChildren`. The
+window builds it from what each child's view provider claims. A worker has no view
+providers: as its copy was restored, and each time the part was recomputed there, it
+built the list anew by the rule of the console program, which takes a link that is not
+Global for a claim. A solid a Draft dimension or label links, or a script's object with
+a plain link, or the group of its supplemental geometry, was out of its part. A
+compound, a cut or a drawing of the part came back from the worker without that solid,
+with no message. `Std_Refresh` hands its recompute to a worker by default.
+
+Measured in the window program, a part of one box and one such object, the compound of
+the part: 6 faces made here, 0 by the worker. The same with a Draft clone or array, a
+binder, a sketch on a face, a datum plane, an App::Link, a mirroring: these have a view
+provider that claims as the link says, or link otherwise.
+
+The list in the asking process's document was never wrong, nor what a file holds of it.
+The shapes made of the part were, and are saved so: they are right once recomputed.
+
+Now:
+
+- **A worker keeps the list it was sent**, on a new copy and on one moved along the log
+  (`GeoFeatureGroupExtension::buildExport`, `sentMembers()`). It holds for the members
+  it was made of. A member that something run in the worker puts in is judged there by
+  the console's rule; one taken out leaves the list; the others stay as sent.
+- **The list sent is up to date.** The window builds it as a member comes in or claims
+  another (`Document::handleChildren3D()` after each change asks the group for its
+  children, which builds what is due), so members added and a recompute asked for in one
+  turn go together.
+- **The console program builds its own list as before**: a file's was made by the rule of
+  the version that saved it. A plain group (`App::DocumentObjectGroup`) claims its
+  members only, there too, as its view provider does.
+
+Left: in the console program, and in one that serves documents without a window, a Draft
+dimension or label still takes the solid it links out of the part (register 1287).
+
+Tests: `TestWorkerRecompute.testAWorkerKeepsThePartsListItWasSent`,
+`testAMemberAWorkerAddsJoinsTheListItWasSent`,
+`PartGroupModeTest.aPlainGroupClaimsItsMembersOnly`, `tests/gui/part-list-by-worker.py`.

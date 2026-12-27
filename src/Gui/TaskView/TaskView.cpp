@@ -1980,8 +1980,14 @@ void TaskView::addTaskWatcher(const std::vector<TaskWatcher*> &Watcher)
 {
     // remove and delete the old set of TaskWatcher
     for (TaskWatcher* tw : ActiveWatcher) {
-        for (QWidget* w : tw->getWatcherContent())
-            takeOut(w);
+        // Not the boxes of commands: they hold this module's own buttons only,
+        // and nothing of theirs runs as they are deleted. A workbench has many,
+        // they go at each change of it, as at each edit of a sketch, and taken
+        // out every widget in them is restyled (register 1244)
+        if (!qobject_cast<TaskWatcherCommands*>(tw)) {
+            for (QWidget* w : tw->getWatcherContent())
+                takeOut(w);
+        }
         tw->deleteLater();
     }
 

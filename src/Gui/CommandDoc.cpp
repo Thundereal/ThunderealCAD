@@ -1689,13 +1689,18 @@ void StdCmdDelete::activated(int iMsg)
         const auto selected = Selection().getSelectionEx("*");
         for (auto editDoc : Application::Instance->editDocuments()) {
             for (auto vp : OpenEdits::of(editDoc)) {
-                if (std::none_of(selected.begin(), selected.end(), [&](const auto &sel) {
-                        return editHolds(editDoc, vp, sel.getObject());
-                    }))
-                    continue;
-                edits.emplace_back(editDoc, vp);
-                if (!vp->acceptDeletionsInEdit())
-                    intercepted = true;
+                bool held = false;
+                for (auto &sel : selected) {
+                    if (!editHolds(editDoc, vp, sel.getObject()))
+                        continue;
+                    held = true;
+                    // Some take only what they can go on without: an
+                    // annotation's panel, annotations (register 1241)
+                    if (!vp->acceptDeletionInEdit(sel.getObject()))
+                        intercepted = true;
+                }
+                if (held)
+                    edits.emplace_back(editDoc, vp);
             }
         }
         if (intercepted) {
@@ -1811,6 +1816,22 @@ void StdCmdDelete::activated(int iMsg)
                     autoDeletion = true;
             }
             if (autoDeletion) {
+                if (!edits.empty()) {
+                    // An edit of what goes moves on first, outside the
+                    // deletion's undo step (the user: "just switch to the next
+                    // candidate dimension and setup its edit before deleting")
+                    std::vector<App::DocumentObject*> going;
+                    for (auto &sel : sels) {
+                        if (auto obj = sel.getObject())
+                            going.push_back(obj);
+                    }
+                    tlock.activate(false);
+                    commitCommand();
+                    for (auto &edit : edits)
+                        edit.second->makeWayForDeletion(going);
+                    openCommand(QT_TRANSLATE_NOOP("Command", "Delete"));
+                    tlock.activate(true);
+                }
                 for(auto &sel : sels) {
                     auto obj = sel.getObject();
                     Gui::ViewProvider* vp = Application::Instance->getViewProvider(obj);

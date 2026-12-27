@@ -156,6 +156,13 @@ public:
     /// as the view does with what is in edit, the face behind it was (register
     /// 1240). Not while its panel waits for a pick, which is for what it covers
     bool isEditingPickSelectable(const std::string& subname) const override;
+    /// With its panel up annotations may be deleted, this one too: the panel
+    /// goes on to the next one first (register 1241)
+    bool acceptDeletionInEdit(const App::DocumentObject* obj) override;
+    void makeWayForDeletion(const std::vector<App::DocumentObject*>& objs) override;
+    bool onDelete(const std::vector<std::string>& subs) override;
+    /// Selected and nothing else, by the way through its part
+    static void select(const App::DocumentObject* obj);
     /// The panel goes on to another annotation: no drag, nothing lit, the
     /// pointer as it was
     void letGo();
@@ -250,6 +257,8 @@ private:
     /// up: where a press takes it for a drag
     bool grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const;
 
+    /// The way to \a obj through its part, as the tree has it
+    static App::SubObjectT pathTo(const App::DocumentObject* obj);
     /// A click on its strokes, a press and a release without a drag: what the
     /// view's own click does, which is off from the press on (SelectionOff)
     static void clicked(const App::SubObjectT& lit, bool toggles);

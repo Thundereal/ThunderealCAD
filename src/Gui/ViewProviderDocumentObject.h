@@ -274,6 +274,24 @@ public:
     bool canDelete(App::DocumentObject* obj) const override;
     /// Ask the view provider if it accepts object deletions while in edit
     virtual bool acceptDeletionsInEdit() {return false;}
+    /** Whether \a obj, one of those Delete is asked for, may be deleted while
+     * this is in edit; any or none by default (acceptDeletionsInEdit()). Asked
+     * of each edit the deletion touches as Delete begins, whatever comes of it:
+     * the undo step the edit had open is closed by then (register 1241)
+     */
+    virtual bool acceptDeletionInEdit(const App::DocumentObject* obj)
+    {
+        (void)obj;
+        return acceptDeletionsInEdit();
+    }
+    /** Delete is about to delete \a objs, all of them accepted and asked for:
+     * an edit that goes on to another object does so now, before they go. No
+     * undo step is open; one opened here ends as the deletion's begins
+     */
+    virtual void makeWayForDeletion(const std::vector<App::DocumentObject*>& objs)
+    {
+        (void)objs;
+    }
     /// Get the GUI document to this ViewProvider object
     Gui::Document* getDocument() const;
     /// Get the python wrapper for that ViewProvider

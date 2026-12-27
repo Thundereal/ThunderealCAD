@@ -2741,8 +2741,20 @@ boxes stay, what is in them is made anew, as each kind has its own rows.
   OK; Cancel takes back everything since the panel opened, on every annotation;
   one redo brings all of it back (docs/MultiViewEdit.md sec 12.11).
 - A value typed and not confirmed belongs to the one it was typed for. The one
-  shown deleted, the panel closes and keeps the rest. An annotation of another
-  document is still another edit.
+  shown deleted by a script or an undo, the panel closes and keeps the rest. An
+  annotation of another document is still another edit.
+- **Delete (register 1241; the user, 2026-12-27: "just switch to the next candidate
+  dimension and setup its edit before deleting").** Std_Delete takes annotations
+  while the panel is up (`ViewProviderCallout::acceptDeletionInEdit()`), nothing
+  else of the document. Before they go the panel goes on
+  (`TaskDlgCallout::makeWay()`): to the next one of the same PMI view in the tree's
+  order, behind the last to the one before it, then so in the group; with none left
+  it closes, as by OK. Where the host goes the edit is ended and the next one's
+  begun, whose panel takes over the steps. The deletion is a step of its own, and
+  Cancel takes it back with the rest. The next one is selected, so Delete goes on.
+- **In the view (register 1240).** The one in edit is lit and selected as any other:
+  the view passes over the picks of what is in edit, and took the face behind it
+  (`isEditingPickSelectable()`). Not while a Pick button waits.
 
 ### 10.38 What an annotation is on, as a list (register 1143, 2026-12-25)
 

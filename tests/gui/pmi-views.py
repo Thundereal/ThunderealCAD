@@ -157,6 +157,9 @@ def run():
                   for s in Gui.Selection.getSelectionEx(doc.Name, 0)]
         check("just made, it is selected, by its place in the Body",
               picked == [(body.Name, (datum.Name + ".",))], picked)
+        # it opens in edit (register 1254): out of it, and it stays
+        Gui.ActiveDocument.resetEdit()
+        pump(20)
 
         # Clipping
         front.ClipPlane = App.Placement(V(0, 10, 0), front.Camera.Rotation)

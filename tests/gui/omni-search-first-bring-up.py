@@ -94,7 +94,9 @@ def run():
                     for i in range(min(40, w.model().rowCount()))]
             firsts[len(head)] = head[:2]
             named = [t for t in head if " (" in t and t.rstrip().endswith(")")]
-            if head and len(named) * 2 > len(head) and any("_" in t for t in named):
+            # the longest of those: "/key" lists the ones with a shortcut only
+            if head and len(named) * 2 > len(head) and any("_" in t for t in named) and (
+                    commands is None or w.model().rowCount() > commands.model().rowCount()):
                 commands = w
         rows = commands.model().rowCount() if commands else 0
         if not commands:

@@ -12,7 +12,9 @@ a contrast of 1.3.
 Claims, for a profile that has chosen no theme and then under each theme
 (Light, Dark, Classic): with a row of the command list highlighted, the
 text on it stands out from what is painted behind it -- a contrast of 3 or
-more (WCAG's ratio; what it asks of large text).
+more (WCAG's ratio; what it asks of large text); and the list comes up with
+its first row marked, as Return takes that one: it was current only, and
+looked as the others.
 """
 import os
 import time
@@ -88,6 +90,7 @@ def look(tag):
              "%d lists shown" % len(shown)):
         view = shown[0]
         first = view.model().index(0, 0)
+        opened = view.grab().toImage()  # what Return would take, marked or not
         view.setCurrentIndex(first)
         settle(0.3)
         image = view.grab().toImage()
@@ -104,6 +107,19 @@ def look(tag):
             back = max(counts, key=counts.get)
             ink = max(counts, key=lambda p: contrast(p, back))
             ratio = contrast(ink, back)
+            # the ground right of the icon, and what it is with no row marked
+            # (not the next row's: the list may have this one only)
+            scale = image.devicePixelRatio()
+            spot = (int((rect.left() + 36) * scale), int((rect.top() + 2) * scale))
+            view.setCurrentIndex(QtCore.QModelIndex())
+            view.clearSelection()
+            settle(0.3)
+            plain = view.grab().toImage()
+            view.setCurrentIndex(first)
+            settle(0.3)
+            grounds = tuple(i.pixel(*spot) & 0xFFFFFF for i in (opened, plain))
+            check("%s: the first row is marked as the list comes up" % tag,
+                  grounds[0] != grounds[1], "#%06x, with no row marked #%06x" % grounds)
             check("%s: the text of the highlighted row stands out from the row" % tag,
                   ratio >= READABLE,
                   "text #%06x on #%06x, contrast %.1f" % (ink, back, ratio))

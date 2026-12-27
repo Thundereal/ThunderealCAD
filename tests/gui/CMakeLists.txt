@@ -4279,6 +4279,20 @@ fc_add_gui_test(GuiOmniSearchRecentItems_tests_run
                 omni-search-recent-items.py
                 --timeout 180)
 
+# A command's shortcut is set from the omni search (1234): a click on
+# it, on any row of a command, by the rules of Customize > Keyboard, whose
+# page shares the code and is held to what it did. "/key " finds by it. A field that takes a shortcut takes the keys, whatever command
+# has them.
+fc_add_gui_test(GuiOmniSearchSetShortcut_tests_run
+                omni-search-set-shortcut.py
+                --timeout 300)
+fc_add_gui_test(GuiCustomizeKeyboardPage_tests_run
+                customize-keyboard-page.py
+                --timeout 180)
+fc_add_gui_test(GuiShortcutFieldTakesItsKeys_tests_run
+                shortcut-field-takes-its-keys.py
+                --timeout 180)
+
 # The Display style menu: the styles as one combo box, the anti-aliasing,
 # and the lights of the active view (stored in the view, or in every open
 # view; saved as the default by a button; the headlight turned with the

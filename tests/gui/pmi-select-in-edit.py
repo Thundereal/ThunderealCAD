@@ -13,9 +13,14 @@ its own, as the user's was, and for one in a Body:
   - with Ctrl it is added to what is selected, and taken out;
   - its line in the tree selects it, and the panel stays;
   - pressed and dragged it moves, and that selects nothing;
-  - while a Pick button waits the pointer on its strokes lights the face behind; not
-    yet in a Body (register 1243);
+  - while a Pick button waits the pointer on its strokes lights the face behind, in a
+    Body too, where the view comes to it by another way than the edit (register 1243);
   - the panel gone on to another one, both are lit and selected in the view.
+
+Then the Body linked twice in a part, the annotation of one of the two in edit:
+
+  - while its Pick waits the face behind that one is lit, and the other instance's
+    annotation is lit itself as before: the same object, and not the one in edit.
 
   scripts/gui-test.sh tests/gui/pmi-select-in-edit.py /tmp/pmi-select-in-edit
 """
@@ -365,12 +370,7 @@ def claims(kind):
     pick = field(QtWidgets.QPushButton, "pick0")
     pick.click()
     pump(10)
-    if kind == "a Body":
-        # Known, register 1243: the view comes to it by another way than the edit
-        # there, and does not know it for the one in edit
-        check("while a pick waits it is lit itself (1243)", over(at)[0] == "Length", lit())
-    else:
-        check("while a pick waits the face behind is lit", over(at)[1].startswith("Face"), lit())
+    check("while a pick waits the face behind is lit", over(at)[1].startswith("Face"), lit())
     pick.click()
     pump(10)
     Gui.Selection.clearSelection()
@@ -404,11 +404,75 @@ def claims(kind):
     settle(0.3)
 
 
+def linked():
+    """The same annotation in two instances of a Body, one of them in edit"""
+    doc = App.newDocument("PMISelectLinked")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = body.newObjectAt("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 40, 20, 10
+    doc.recompute()
+    pmi = PMI.getSet(body)
+    solid = body.SolidBodies[0]
+    edge = next("Edge%d" % (i + 1) for i, e in enumerate(solid.Shape.Edges)
+                if e.distToShape(Part.Vertex(V(20, 20, 10)))[0] < 1e-6)
+    length = doc.addObject("PMI::Dimension", "Length")
+    pmi.addObject(length)
+    length.Type = "CurveLength"
+    length.References = [(solid, [edge])]
+    doc.recompute()
+    length.Plane = App.Placement(V(20, 8, 12), App.Rotation())
+    length.AutoPlace = False
+    part = doc.addObject("App::Part", "Part")
+    links = [doc.addObject("App::Link", name) for name in ("One", "Two")]
+    for i, link in enumerate(links):
+        link.LinkedObject = body
+        link.Placement.Base = V(0, 60 * i, 0)
+        part.addObject(link)
+    body.Visibility = False
+    doc.recompute()
+    Gui.ActiveDocument.ActiveView.viewTop()
+    Gui.SendMsgToActiveView("ViewFit")
+    settle(0.5)
+
+    def way():
+        pre = Gui.Selection.getPreselection()
+        return list(pre.SubElementNames) if pre and pre.ObjectName else []
+
+    def found(i):
+        """A point of the instance's annotation over its box, where it is lit"""
+        for p in strokes(length):
+            if 1 < p.x < 39 and 1 < p.y < 19:
+                p = p + V(0, 60 * i, 0)
+                if over(p)[0] == "Length" and any(links[i].Name + "." in w for w in way()):
+                    return p
+        return None
+
+    at = [found(0), found(1)]
+    if check("linked twice: the annotation of each is lit", None not in at, at):
+        Gui.Selection.clearSelection()
+        Gui.ActiveDocument.setEdit(part, 0, "One.%s.Length." % pmi.Name)
+        settle(0.5)
+        check("linked twice: the panel is up", panel() is not None)
+        pick = field(QtWidgets.QPushButton, "pick0")
+        pick.click()
+        pump(10)
+        check("linked twice: while a pick waits the face behind the one in edit is lit",
+              over(at[0])[1].startswith("Face"), (lit(), way()))
+        check("linked twice: the other instance's is lit itself",
+              over(at[1])[0] == "Length", (lit(), way()))
+        press(QtWidgets.QDialogButtonBox.Cancel)
+        settle(0.3)
+    App.closeDocument(doc.Name)
+    settle(0.3)
+
+
 def run():
     try:
         App.Console.AttachObserver(observe)
         for kind in ("a Body", "a part"):
             claims(kind)
+        linked()
         check("nothing was reported as an error", not reported, reported[:3])
     except Exception:
         note("FAIL exception | " + traceback.format_exc())

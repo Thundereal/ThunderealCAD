@@ -54,6 +54,7 @@
 #include <Gui/Document.h>
 #include <Gui/ElideLabel.h>
 #include <Gui/TaskView/TaskView.h>
+#include <Gui/Tree.h>
 #include <Gui/WidgetBlinker.h>
 #include <Mod/Part/App/BodyBase.h>
 #include <Mod/Part/App/PartFeature.h>
@@ -1791,6 +1792,14 @@ void TaskDlgCallout::setObject(PMI::Callout* next)
     }
     show(next);
     openStep();
+    // The edit stays the host's; the tree marks the one shown
+    auto edit = freecad_cast<ViewProviderCallout*>(
+        Gui::Application::Instance->getViewProvider(host));
+    auto shown = freecad_cast<ViewProviderCallout*>(
+        Gui::Application::Instance->getViewProvider(next));
+    if (edit && shown) {
+        Gui::TreeWidget::moveEditMark(*edit, *shown);
+    }
 }
 
 TaskDlgCallout* TaskDlgCallout::takingNew(const App::Document* doc)

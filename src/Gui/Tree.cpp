@@ -191,6 +191,8 @@ protected:
      */
     void slotInEdit          (const Gui::ViewProviderDocumentObject&);
     void slotResetEdit       (const Gui::ViewProviderDocumentObject&);
+    void moveEditMark        (const Gui::ViewProviderDocumentObject &edit,
+                              const Gui::ViewProviderDocumentObject &shown);
     void slotHighlightObject (const Gui::ViewProviderDocumentObject&,const Gui::HighlightMode&,bool,
                               const App::DocumentObject *parent, const char *subname);
     void slotExpandObject    (const Gui::ViewProviderDocumentObject&,const Gui::TreeItemMode&,
@@ -6697,6 +6699,43 @@ void DocumentItem::slotInEdit(const Gui::ViewProviderDocumentObject& v)
             item->setBackground(0,color);
         END_FOREACH_ITEM
     }
+}
+
+void TreeWidget::moveEditMark(const ViewProviderDocumentObject &edit,
+                              const ViewProviderDocumentObject &shown)
+{
+    auto obj = edit.getObject();
+    auto doc = obj ? Application::Instance->getDocument(obj->getDocument()) : nullptr;
+    if (!doc || !doc->isEditViewProvider(&edit))
+        return;
+    for (auto tree : Instances) {
+        // One just made has no item before the tree's next update
+        tree->_updateStatus(false);
+        if (auto item = tree->getDocumentItem(doc))
+            item->moveEditMark(edit, shown);
+    }
+}
+
+void DocumentItem::moveEditMark(const ViewProviderDocumentObject &edit,
+                                const ViewProviderDocumentObject &shown)
+{
+    // An object may have several items: the one selected, as that is what the
+    // user has clicked on
+    DocumentObjectItem *next = nullptr;
+    FOREACH_ITEM(item,shown)
+        if (item->isSelected() && !next)
+            next = item;
+    END_FOREACH_ITEM
+    if (!next)
+        next = findItemByObject(true, shown.getObject(), "");
+    if (!next)
+        return;
+    slotResetEdit(edit);
+    getTree()->editingItems[&edit] = next;
+    next->inEdit = true;
+    next->setBackground(0, App::Color::fromPackedRGB<QColor>(TreeParams::getTreeEditColor()));
+    showItem(next, false, true);
+    getTree()->scrollToItem(next);
 }
 
 void DocumentObjectItem::getExpandedSnapshot(std::vector<bool> &snapshot) const

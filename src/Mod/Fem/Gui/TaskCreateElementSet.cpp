@@ -32,10 +32,13 @@
 #include <QAction>
 #include <QApplication>
 #include <QMessageBox>
+#include <QTimer>
 #include <SMESH_Mesh.hxx>
 #include <SMESHDS_Mesh.hxx>
 #include <SMESH_MeshEditor.hxx>
 
+#include <App/Document.h>
+#include <App/DocumentObserver.h>
 #include <Base/Console.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
@@ -79,7 +82,6 @@ std::string uniqueMesh = "";
 std::string newProject = "";
 std::string resultMesh = "Result";
 std::string actualResultMesh = "XXXXXX";
-std::string lastName = "";
 std::string highLightMesh;  //  name of highlighted mesh
 std::string meshType;       // type of - either 'result' or 'femmesh'
 int passResult = 0;
@@ -598,12 +600,14 @@ void TaskCreateElementSet::Restore(void)
             }
             else if (elList == 0) {
                 elList++;
-                lastName = objectN;
+                spentSet = std::make_unique<App::DocumentObjectWeakPtrT>(
+                    doc->getObject(objectN.c_str())
+                );
             }
         }
     }  // for
-    if (strcmp(lastName.c_str(), "") != 0) {
-        // blank last name - no action
+    if (spentSet) {
+        // a set to take away as the panel closes - no action
     }
     else if (number == 0) {
         QMessageBox::warning(
@@ -851,17 +855,42 @@ void TaskCreateElementSet::onSelectionChanged(const Gui::SelectionChanges& msg)
 
 TaskCreateElementSet::~TaskCreateElementSet()
 {
-    // delete last elementsset
-    if (strcmp(lastName.c_str(), "") != 0) {
-        Gui::Command::doCommand(
-            Gui::Command::Doc,
-            "App.ActiveDocument.removeObject(\'%s\')",
-            lastName.c_str()
-        );
-        Gui::Command::doCommand(Gui::Command::Doc, "App.ActiveDocument.recompute()");
-        lastName = "";
-    }
     delete ui;
+}
+
+void TaskCreateElementSet::panelClosed()
+{
+    if (!spentSet) {
+        return;
+    }
+    // At the next turn: the panel may be closing because its document is, and
+    // then there is nothing to take away. The set is followed by itself, not by
+    // its name, which another document can have as well (register 1237).
+    std::shared_ptr<App::DocumentObjectWeakPtrT> spent = std::move(spentSet);
+    QTimer::singleShot(0, qApp, [spent]() {
+        if (spent->expired()) {
+            return;
+        }
+        App::DocumentObject* set = **spent;
+        const std::string name = set->getNameInDocument();
+        const std::string document = set->getDocument()->getName();
+        try {
+            Gui::Command::doCommand(
+                Gui::Command::Doc,
+                "App.getDocument(\'%s\').removeObject(\'%s\')",
+                document.c_str(),
+                name.c_str()
+            );
+            Gui::Command::doCommand(
+                Gui::Command::Doc,
+                "App.getDocument(\'%s\').recompute()",
+                document.c_str()
+            );
+        }
+        catch (const Base::Exception& e) {
+            e.reportException();
+        }
+    });
 }
 
 #include "moc_TaskCreateElementSet.cpp"

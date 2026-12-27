@@ -353,6 +353,13 @@ public:
     /// Shapes saves walked, and shapes that took the analysis kept, in this
     /// process (Part.saveAnalysisWork())
     static std::pair<long, long> saveAnalysisWork();
+    /** Whether a shape's file is of the binary format, by how it starts;
+     * `otherwise` for a start of neither format, which is what its extension
+     * says. Not by the extension alone: the store keeps content once, under
+     * the extension it first came with, and the same bytes may be a file
+     * somebody put in as a .txt (register 1280).
+     */
+    static bool isBinaryContent(const std::string& bytes, bool otherwise);
 private:
     mutable TopoDS_Shape _analysisFor;
     mutable std::string _analysisOptions;

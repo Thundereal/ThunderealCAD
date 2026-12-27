@@ -682,6 +682,48 @@ TEST_P(FilesByRole, aReopenedFileRestoredToAnOlderVersionHasItsShapes)
     EXPECT_EQ(say(doc), asCreated);
 }
 
+// The same in a file whose log holds a shape's file as the attachment it was
+// first stored as, which is how it was written before
+TEST_P(FilesByRole, aLogThatHoldsAFileAsAnAttachmentHasItsShapes)
+{
+    create();
+    ASSERT_TRUE(doc->saveAs(file("before").c_str()));
+    change(4);
+    ASSERT_TRUE(doc->save());
+    auto log = doc->getTransactionLog();
+    log->flush();
+    auto& store = log->store();
+    const int64_t first = store.versions().front().num;
+    size_t made = 0;
+    for (const auto& e : store.manifest(first)) {
+        App::LogEntity entity;
+        if (e.entry.find(".Shape.") == std::string::npos
+                && e.entry.find(".Other.") == std::string::npos)
+            continue;
+        ASSERT_TRUE(store.getEntity(e.hash, entity)) << e.entry;
+        EXPECT_EQ(entity.kind, "blob") << e.entry;
+        EXPECT_EQ(entity.tier, "durable") << e.entry;
+        App::CapturedValue bytes;
+        ASSERT_TRUE(log->readValue(e.hash, bytes)) << e.entry;
+        store.reencodeEntity(e.hash, "raw", "", bytes.fragment);
+        store.retypeEntity(e.hash, "attach", "durable");
+        ++made;
+    }
+    EXPECT_GE(made, 3U);
+    change(7);
+    ASSERT_TRUE(doc->save());
+    App::GetApplication().closeDocument(doc->getName());
+
+    doc = App::GetApplication().openDocument(file("before").c_str(), false);
+    ASSERT_TRUE(doc);
+    auto version = doc->openVersion(first, false);
+    ASSERT_TRUE(version);
+    EXPECT_EQ(say(version), asCreated);
+    App::GetApplication().closeDocument(version->getName());
+    ASSERT_TRUE(doc->restoreVersion(first));
+    EXPECT_EQ(say(doc), asCreated);
+}
+
 // The step before is no longer in the undo stack, so its values are read from
 // the log, and the file they name is no longer live
 TEST_P(FilesByRole, anUndoReadFromTheLogHasItsShapes)
@@ -1004,6 +1046,24 @@ TEST_P(FilesByRole, anEntryAndAFileWithTheSameBytesAreBothRead)
     Base::ifstream from(Base::FileInfo(prop->getValue()), std::ios::in | std::ios::binary);
     text << from.rdbuf();
     EXPECT_TRUE(text.str() == bytes) << text.str().size() << " bytes";
+}
+
+// The same bytes may be stored under an extension that is not the shape's
+TEST(ShapeContent, isReadByHowItStarts)
+{
+    tests::initApplication();  // the export goes by preferences
+    const Part::TopoShape box(BRepPrimAPI_MakeBox(1.0, 2.0, 3.0).Shape());
+    std::ostringstream binary, text;
+    box.exportBinary(binary, true);
+    box.exportBrep(text);
+    const auto isBinary = &Part::PropertyPartShape::isBinaryContent;
+    for (bool extension : {false, true}) {
+        EXPECT_TRUE(isBinary(binary.str(), extension));
+        EXPECT_FALSE(isBinary(text.str(), extension));
+        // Of neither: what the extension says, as before
+        EXPECT_EQ(isBinary("some other start", extension), extension);
+        EXPECT_EQ(isBinary("", extension), extension);
+    }
 }
 
 }  // namespace

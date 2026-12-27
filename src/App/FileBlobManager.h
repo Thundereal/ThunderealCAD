@@ -24,6 +24,7 @@
 #define APP_FILEBLOBMANAGER_H
 
 #include <condition_variable>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <set>
@@ -461,6 +462,11 @@ public:
     void removePendingReferrer(BlobReferrerProperty* prop);
     /// Hand every waiting referrer its blob.
     void dispatchPending();
+    /** Where a restore asks for content it was not given, by hash, before a
+     * property is left without it: the log a version is read from. It has the
+     * content under whatever it was first stored as (register 1280).
+     */
+    void setSource(std::function<FileBlobHandle(const std::string& hash)> source);
     /** Drop the manager's own hold on restored content.
      *
      * Restored blobs are held from the moment they are read until the last
@@ -693,6 +699,8 @@ private:
     /// takeRestoredReferences(), under _mutex.
     std::map<long, std::vector<std::string>> _restoredRefs;
     void noteRestored(BlobReferrerProperty* referrer, const FileBlobHandle& blob);
+    /// setSource(), used by the thread that restores
+    std::function<FileBlobHandle(const std::string&)> _source;
     /// What each of them is, for the ones nothing gets to name: the
     /// extension of the first referrer that offered one. A file named by
     /// its hash still has to say what it holds -- a stored environment

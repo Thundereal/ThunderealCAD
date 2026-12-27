@@ -270,6 +270,9 @@ public:
     void reencodeEntity(const std::string& hash, const std::string& enc,
                         const std::string& base, const std::string& data) override
     { inner().reencodeEntity(hash, enc, base, data); }
+    void retypeEntity(const std::string& hash, const std::string& kind,
+                      const std::string& tier) override
+    { inner().retypeEntity(hash, kind, tier); }
     void resayEntity(const std::string& hash, const std::string& enc, const std::string& data,
                      int64_t size) override
     { inner().resayEntity(hash, enc, data, size); }
@@ -2230,7 +2233,8 @@ void TransactionLogCore::finishEmbed(TransactionStore& copyRef, TransactionLog::
     // and an op value's. The ones kept as deltas travel inside the copy.
     for (const auto& hash : copy->entitiesStoredAs("file")) {
         LogEntity e;
-        if (!copy->getEntity(hash, e) || e.kind != "blob")
+        // Whatever kind: what is stored as a file is not in the copy itself
+        if (!copy->getEntity(hash, e))
             continue;
         out.blobs.emplace_back(hash, e.data.empty() ? std::string() : "." + e.data);
     }
@@ -3769,12 +3773,21 @@ bool TransactionLogCore::readRevert(int64_t seq, TransactionLog::Revert& out)
     return true;
 }
 
+void TransactionLogCore::noteExtension(const std::string& hash, const std::string& ext)
+{
+    if (!ext.empty())
+        _extensions[hash] = ext;
+}
+
 bool TransactionLogCore::restoreBlob(const std::string& hash, const std::string& ext, int depth)
 {
     if (depth > 1024)
         return false;
+    // What names it names a file, whatever the entity was first stored as: a
+    // shape's file may have the bytes of an attachment the log had before
+    // (register 1280)
     LogEntity e;
-    if (!_store->getEntity(hash, e) || e.kind != "blob")
+    if (!_store->getEntity(hash, e))
         return false;
     auto& manager = _history.blobs();
     FileBlobHandle blob = manager.find(hash);
@@ -3785,6 +3798,10 @@ bool TransactionLogCore::restoreBlob(const std::string& hash, const std::string&
             return false;
         }
         std::string extension = e.enc == "file" ? e.data : ext;
+        if (extension.empty()) {
+            if (auto it = _extensions.find(hash); it != _extensions.end())
+                extension = it->second;
+        }
         blob = manager.adoptBytes(bytes, extension.empty() ? nullptr : extension.c_str());
         if (!blob || blob->hash() != hash) {
             FC_ERR("transaction log: blob " << hash << " read back as "
@@ -3792,8 +3809,11 @@ bool TransactionLogCore::restoreBlob(const std::string& hash, const std::string&
             return false;
         }
     }
-    // Held as a file again: current once more, the newest of its chain.
+    // Held as a file again: current once more, the newest of its chain. Held
+    // where the store keeps the bytes as something else too, or nothing would
+    // hold it when the property comes to ask.
     putBlob(blob);
+    _blobs.emplace(hash, blob);
     for (const auto& r : e.refs) {
         if (r.role == "blob")
             restoreBlob(r.target, r.name, depth + 1);
@@ -3807,22 +3827,27 @@ int64_t TransactionLog::onSnapshot(const Captures& entries, const Blobs& blobs, 
     return snapshot(kind, _doc.FileName.getValue(), entries, blobs, schema, cause);
 }
 
+void TransactionLog::attributeValues(const std::string& xml, const std::string& attribute,
+                                     std::unordered_set<std::string>& out, size_t from, size_t to)
+{
+    for (size_t at = xml.find(attribute, from); at != std::string::npos && at < to;
+         at = xml.find(attribute, at + 1)) {
+        const size_t start = at + attribute.size();
+        const size_t end = xml.find('"', start);
+        if (end == std::string::npos)
+            break;
+        out.insert(xml.substr(start, end - start));
+    }
+}
+
 TransactionLog::Blobs TransactionLog::versionBlobs(const Entries& entries, const Blobs& blobs)
 {
-    auto hashesIn = [](const std::string& xml, size_t from, size_t to, std::set<std::string>& out) {
-        static const std::string attrs[] = {"hash=\"", "db=\""};
-        for (const auto& attr : attrs) {
-            for (size_t at = xml.find(attr, from); at != std::string::npos && at < to;
-                 at = xml.find(attr, at + 1)) {
-                const size_t start = at + attr.size();
-                const size_t end = xml.find('"', start);
-                if (end == std::string::npos)
-                    break;
-                out.insert(xml.substr(start, end - start));
-            }
-        }
+    auto hashesIn = [](const std::string& xml, size_t from, size_t to,
+                       std::unordered_set<std::string>& out) {
+        attributeValues(xml, "hash=\"", out, from, to);
+        attributeValues(xml, "db=\"", out, from, to);
     };
-    std::set<std::string> history, model;
+    std::unordered_set<std::string> history, model;
     for (const auto& e : entries) {
         const std::string& xml = e.second;
         size_t from = std::string::npos, to = std::string::npos;
@@ -4178,13 +4203,25 @@ std::string TransactionLogCore::putBlob(const FileBlobHandle& blob)
         e.data = blob->extension();
         _store->putEntity(e);
     }
-    else if (e.enc == "delta") {
-        // Superseded once and current again (a shape changed and changed
-        // back): the newest is full (23.2), and here is its file.
-        _store->reencodeEntity(hash, "file", "", blob->extension());
+    else if (e.kind != "blob" && e.kind != "attach") {
+        // A value, or an entry of a version, that reads as the file does: it
+        // stays what it is, which its readers go by, and is where the file is
+        // read back from. Not to go with the cache, though.
+        if (e.tier != "durable")
+            _store->retypeEntity(hash, e.kind, "durable");
+        if (e.enc != "file")
+            return hash;
     }
-    else if (e.enc != "file") {
-        return hash;   // the same bytes stored in the log already
+    else {
+        // The bytes of an attachment stored before (register 1280): a file
+        // from now on, held and kept as any. The values it is attached to
+        // name it by its hash, and read it as before.
+        if (e.kind != "blob" || e.tier != "durable")
+            _store->retypeEntity(hash, "blob", "durable");
+        // Or superseded once and current again (a shape changed and changed
+        // back): the newest is full (23.2), and here is its file.
+        if (e.enc != "file")
+            _store->reencodeEntity(hash, "file", "", blob->extension());
     }
     _blobs[hash] = blob;
     return hash;
@@ -4658,7 +4695,7 @@ void TransactionLogCore::anchorClosure(const std::string& hash, const std::strin
     if (!_store->getEntity(hash, e))
         return;
     _anchors.insert(hash);
-    out.emplace_back(hash, e.kind == "blob" && e.enc == "file" ? e.data : ext);
+    out.emplace_back(hash, e.enc == "file" ? e.data : ext);
     if (e.kind == "composite") {
         std::string data;
         TransactionLog::Composite c;

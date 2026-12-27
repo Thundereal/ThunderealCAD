@@ -10952,6 +10952,83 @@ bool composeForFolder(TransactionLogCore& log, const std::string& hash, const st
     return true;
 }
 
+bool isDocumentEntry(const std::string& entry)
+{
+    return entry == "Document.xml" || entry == "GuiDocument.xml";
+}
+
+/** Which entries of a version go beside its documents, and which into the blob
+ * store.
+ *
+ * The kind of an entity says what its bytes were first stored as, not all
+ * this version uses them for: a shape's file may have the bytes of an
+ * attachment, and an entry those of a file (register 1280). A file kept as
+ * something else is not looked for here -- the property that names it asks
+ * the log (FileBlobManager::setSource()) -- so nothing is read for it.
+ */
+class EntryRoles
+{
+public:
+    EntryRoles(const std::vector<LogManifestEntry>& manifest, int schema)
+        : _schema(schema)
+    {
+        _uses.reserve(manifest.size());
+        for (const auto& e : manifest)
+            ++_uses[e.hash];
+    }
+
+    /// A document recorded as read, not composed of its values, whose
+    /// attachments are named here alone
+    void read(const std::string& xml)
+    {
+        TransactionLog::attributeValues(xml, "file=\"", _named);
+    }
+
+    /// Its name is a path's or a document's, never a file's
+    /// (FileBlobManager::planSave())
+    static bool isDocument(const std::string& entry)
+    {
+        return isDocumentEntry(entry) || entry.find('/') != std::string::npos;
+    }
+
+    bool isEntry(const LogManifestEntry& e, const std::string& kind) const
+    {
+        // Below schema 5 a document names every file by its entry
+        return kind != "blob" || _schema < 5 || isDocument(e.entry) || _uses.at(e.hash) > 1
+            || _named.count(e.entry);
+    }
+
+private:
+    int _schema;
+    std::unordered_map<std::string, int> _uses;
+    std::unordered_set<std::string> _named;
+};
+
+/// The log of a document's file asked for what a restore names and the store
+/// has not, while it lives
+class LogFiles
+{
+public:
+    explicit LogFiles(const Document& doc)
+        : _manager(doc.getFileBlobManager())
+    {
+        auto& log = TransactionLogCore::of(doc.getFileHistory());
+        _manager.setSource([&log](const std::string& hash) {
+            log.flush();
+            return log.restoreBlob(hash, std::string()) ? log.liveBlob(hash) : FileBlobHandle();
+        });
+    }
+    ~LogFiles()
+    {
+        _manager.setSource({});
+    }
+    LogFiles(const LogFiles&) = delete;
+    LogFiles& operator=(const LogFiles&) = delete;
+
+private:
+    FileBlobManager& _manager;
+};
+
 } // namespace
 
 std::string Document::materialiseVersion(TransactionLogCore& log, int64_t num, const std::string& dir,
@@ -10981,34 +11058,66 @@ std::string Document::materialiseVersion(TransactionLogCore& log, int64_t num, c
         names.insert(e.entry);
     if (inStore)
         log.flush();
+    // The documents first: what they name are entries
+    std::stable_partition(manifest.begin(), manifest.end(), [](const LogManifestEntry& e) {
+        return isDocumentEntry(e.entry);
+    });
+    EntryRoles roles(manifest, version.schema);
+    // A file of the blob store, by its bytes. One written under the transient
+    // directory ends in ".blob" (docs/HandsOnQueue.md entry 206): the
+    // directory restore reads the name and type back from before the suffix.
+    // Not the index, which that restore knows by its exact name.
+    auto writeBlob = [&](const LogManifestEntry& e) {
+        std::string bytes;
+        if (!log.readBytes(e.hash, bytes))
+            return false;
+        Base::ofstream out(Base::FileInfo(dir + "/" + FileBlobManager::archivePrefix()
+                                          + (e.entry != FileBlobManager::indexName()
+                                                 ? FileBlobManager::neutralName(e.entry)
+                                                 : e.entry)),
+                           std::ios::out | std::ios::binary);
+        out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        if (!out)
+            THROWM(Base::RuntimeError, "cannot write " + e.entry);
+        return true;
+    };
     for (const auto& e : manifest) {
         LogEntity entity;
         if (!log.store().getEntity(e.hash, entity))
             THROWM(Base::RuntimeError, "version entry " + e.entry + " of version "
                                            + std::to_string(num) + " is not in the store");
-        const bool isBlob = entity.kind == "blob";
+        const bool isBlob = entity.kind == "blob" && !EntryRoles::isDocument(e.entry);
         // Live: held by whoever holds it, which the restore does not touch.
         if (isBlob && inStore
                 && (log.liveBlob(e.hash)
                     || log.restoreBlob(e.hash, Base::FileInfo(e.entry).extension()))) {
             ++fromStore;
-            continue;
         }
         // A crashed session's attached file that cannot be read any more: no
         // reason to give up the rest of it (sec 25.9)
-        if (isBlob && CrashRecovery::running() && !log.liveBlob(e.hash)
+        else if (isBlob && CrashRecovery::running() && !log.liveBlob(e.hash)
                 && !log.restoreBlob(e.hash, Base::FileInfo(e.entry).extension())) {
             CrashRecovery::missing(e.entry, e.hash);
             continue;
         }
+        else if (isBlob) {
+            ++written;
+            if (!writeBlob(e))
+                THROWM(Base::RuntimeError, "version entry " + e.entry + " cannot be read");
+        }
+        // It may be a file the log keeps as something else: in the store once
+        // a property asks for it, or in the folder, whose reader may have no
+        // log to ask
+        else if (version.schema >= 5 && !EntryRoles::isDocument(e.entry)) {
+            if (inStore)
+                log.noteExtension(e.hash, Base::FileInfo(e.entry).extension());
+            else
+                writeBlob(e);
+        }
+        if (!roles.isEntry(e, entity.kind))
+            continue;
         ++written;
-        // A blob written under the transient directory ends in ".blob"
-        // (docs/HandsOnQueue.md entry 206): the directory restore reads the
-        // name and type back from before the suffix. Not the index, which
-        // that restore knows by its exact name.
-        const bool neutral = isBlob && e.entry != FileBlobManager::indexName();
-        Base::FileInfo target(dir + "/" + (isBlob ? FileBlobManager::archivePrefix() : "")
-                              + (neutral ? FileBlobManager::neutralName(e.entry) : e.entry));
+        Base::FileInfo target(dir + "/" + e.entry);
         CapturedValue v;
         if (entity.kind == "composite") {
             // Composed here, not by readValue: a part the log claimed
@@ -11029,6 +11138,8 @@ std::string Document::materialiseVersion(TransactionLogCore& log, int64_t num, c
         out.write(v.fragment.data(), static_cast<std::streamsize>(v.fragment.size()));
         if (!out)
             THROWM(Base::RuntimeError, "cannot write " + e.entry);
+        if (isDocumentEntry(e.entry) && entity.kind != "composite")
+            roles.read(v.fragment);
         if (e.entry == "Document.xml")
             haveDocXml = true;
     }
@@ -11411,6 +11522,7 @@ bool Document::recoverFromLog(const std::string& oldDir)
             // document without a file was left empty (register 1082)
             if (!info.fileName.empty())
                 FileName.setValue(info.fileName);
+            LogFiles files(*this);
             restore(dir.c_str(), false);
             CrashRecovery::step("restored");
             tRestore = split();
@@ -12019,6 +12131,8 @@ void Document::_restoreAsVersion(const std::shared_ptr<FileHistory>& history,
         FileName.setValue(fileName);
     }
     Base::FlagToggler<> guard(d->checkingOut);
+    // A file the version's entries did not bring into the store
+    LogFiles files(*this);
     restore(dir.c_str(), false, objNames);
 }
 

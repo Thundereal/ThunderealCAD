@@ -171,6 +171,12 @@ public:
      * History element and in no other entry goes.
      */
     static Blobs versionBlobs(const Entries& entries, const Blobs& blobs);
+    /// The values of `attribute` -- `hash="` -- in xml[from, to), added to
+    /// `out` as they are written: how a document names its files, by content
+    /// (`hash`, `db`) or as entries (`file`).
+    static void attributeValues(const std::string& xml, const std::string& attribute,
+                                std::unordered_set<std::string>& out, size_t from = 0,
+                                size_t to = std::string::npos);
 
     /** The property sink a save or snapshot serialises under (sec 23.3).
      *
@@ -1097,6 +1103,9 @@ public:
     /// blobs it reads (sec 24.3); `ext` is its extension, which a blob kept
     /// as a delta no longer carries in `data`. Main thread, queue drained.
     bool restoreBlob(const std::string& hash, const std::string& ext, int depth = 0);
+    /// The extension a version's entry gives content the log keeps as
+    /// something else than a file, for restoreBlob() asked with none.
+    void noteExtension(const std::string& hash, const std::string& ext);
     /// The blob `hash` if the file's store has it live, null if not.
     FileBlobHandle liveBlob(const std::string& hash) const;
     /// Let go of the file of every blob no longer stored as `file`: gone
@@ -1285,6 +1294,8 @@ public:
     /// collector drops it or a delta replaces it (releaseBlobs). Worker
     /// thread, or a flushed caller.
     std::unordered_map<std::string, FileBlobHandle> _blobs;
+    /// noteExtension()
+    std::unordered_map<std::string, std::string> _extensions;
     /// The blobs putSources() has read. Worker thread.
     std::unordered_set<std::string> _sourced;
     /// Every entity a named version reaches (anchored()), with the blobs

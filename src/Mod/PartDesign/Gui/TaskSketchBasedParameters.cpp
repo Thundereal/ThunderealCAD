@@ -36,7 +36,22 @@
 # include <QPointer>
 # include <QScrollBar>
 # include <QTimer>
+# include <BRepAdaptor_Curve.hxx>
+# include <BRepAdaptor_Surface.hxx>
+# include <BRepBndLib.hxx>
+# include <BRepClass_FaceClassifier.hxx>
+# include <BRepGProp.hxx>
+# include <BRepTools.hxx>
+# include <BRep_Tool.hxx>
+# include <Bnd_Box.hxx>
+# include <GProp_GProps.hxx>
 # include <Precision.hxx>
+# include <TopExp_Explorer.hxx>
+# include <TopoDS.hxx>
+# include <TopoDS_Edge.hxx>
+# include <TopoDS_Face.hxx>
+# include <TopoDS_Wire.hxx>
+# include <gp_Pln.hxx>
 #endif
 
 #include <map>
@@ -59,6 +74,7 @@
 #include <Gui/Command.h>
 #include <Gui/MainWindow.h>
 #include <Gui/MetaTypes.h>
+#include <Gui/Inventor/Draggers/Gizmo.h>
 #include <Gui/PrefWidgets.h>
 #include <Gui/Tools.h>
 
@@ -1726,6 +1742,153 @@ void TaskSketchBasedParameters::addFittingWidgets(QBoxLayout *parentLayout)
     boxLayout->addLayout(layout);
 
     parentLayout->addWidget(groupBox);
+}
+
+struct TaskSketchBasedParameters::FitPlace
+{
+    TopoDS_Shape profile;
+    bool found = false;
+    Base::Vector3d position;
+    Base::Vector3d outwards;
+    /// The longer side of the outline
+    double size = 0.0;
+
+    void find(const Part::TopoShape& shape);
+};
+
+void TaskSketchBasedParameters::FitPlace::find(const Part::TopoShape& shape)
+{
+    found = false;
+    // Several outlines grow alike: on that of the largest
+    TopoDS_Face face;
+    gp_Pnt middle;
+    double area = 0.0;
+    for (TopExp_Explorer xp(shape.getShape(), TopAbs_FACE); xp.More(); xp.Next()) {
+        const TopoDS_Face& f = TopoDS::Face(xp.Current());
+        if (BRepAdaptor_Surface(f).GetType() != GeomAbs_Plane) {
+            continue;
+        }
+        GProp_GProps props;
+        BRepGProp::SurfaceProperties(f, props);
+        if (std::abs(props.Mass()) > area * (1.0 + 1e-6)) {
+            area = std::abs(props.Mass());
+            middle = props.CentreOfMass();
+            face = f;
+        }
+    }
+    const TopoDS_Wire outline = face.IsNull() ? TopoDS_Wire() : BRepTools::OuterWire(face);
+    if (outline.IsNull()) {
+        return;
+    }
+    const gp_Pln plane = BRepAdaptor_Surface(face).Plane();
+
+    gp_Trsf flat;
+    flat.SetTransformation(plane.Position());
+    Bnd_Box box;
+    BRepBndLib::AddOptimal(outline.Moved(TopLoc_Location(flat)), box, false, false);
+    if (box.IsVoid()) {
+        return;
+    }
+    double x0, y0, z0, x1, y1, z1;
+    box.Get(x0, y0, z0, x1, y1, z1);
+    size = std::max(x1 - x0, y1 - y0);
+    if (size <= Precision::Confusion()) {
+        return;
+    }
+
+    // The middle of the straight edge farthest out, or without a straight
+    // one the farthest point. The first of those as far, so that it does not
+    // change over with the last digits of a recompute
+    gp_Pnt at;
+    gp_Vec along;
+    for (const bool straight : {true, false}) {
+        double farthest = -1.0;
+        for (TopExp_Explorer xp(outline, TopAbs_EDGE); xp.More(); xp.Next()) {
+            const TopoDS_Edge& edge = TopoDS::Edge(xp.Current());
+            if (BRep_Tool::Degenerated(edge)) {
+                continue;
+            }
+            BRepAdaptor_Curve curve(edge);
+            if (straight && curve.GetType() != GeomAbs_Line) {
+                continue;
+            }
+            const double first = curve.FirstParameter();
+            const double range = curve.LastParameter() - first;
+            const int count = straight ? 2 : 32;
+            for (int i = 1; i < count; ++i) {
+                gp_Pnt p;
+                gp_Vec d;
+                curve.D1(first + range * i / count, p, d);
+                const double distance = p.Distance(middle);
+                if (distance > farthest + 1e-4 * size && d.Magnitude() > gp::Resolution()) {
+                    farthest = distance;
+                    at = p;
+                    along = d;
+                }
+            }
+        }
+        if (farthest >= 0.0) {
+            found = true;
+            break;
+        }
+    }
+    if (!found) {
+        return;
+    }
+    gp_Vec out = along.Crossed(gp_Vec(plane.Axis().Direction())).Normalized();
+    BRepClass_FaceClassifier beside(face, at.Translated(out * (1e-3 * size)), Precision::Confusion());
+    if (beside.State() == TopAbs_IN) {
+        out.Reverse();
+    }
+    position = Base::Vector3d(at.X(), at.Y(), at.Z());
+    outwards = Base::Vector3d(out.X(), out.Y(), out.Z());
+}
+
+Gui::LinearGizmo* TaskSketchBasedParameters::makeFitGizmo()
+{
+    if (fitEdit) {
+        fitGizmo = new Gui::LinearGizmo(fitEdit);
+        // not to be taken for a length's
+        fitGizmo->setDraggerStyle(Gui::LinearDraggerStyle::Sphere);
+    }
+    return fitGizmo;
+}
+
+bool TaskSketchBasedParameters::placeFitGizmo()
+{
+    auto feature = vp ? freecad_cast<PartDesign::ProfileBased*>(vp->getObject()) : nullptr;
+    if (!feature || !fitEdit) {
+        return false;
+    }
+    if (!fitPlace) {
+        fitPlace = std::make_unique<FitPlace>();
+    }
+    try {
+        // The faces are made once for a profile, not at each move of a drag
+        const TopoDS_Shape profile = feature->getProfileShape().getShape();
+        if (fitPlace->profile.IsNull() || !fitPlace->profile.IsSame(profile)) {
+            fitPlace->profile = profile;
+            fitPlace->find(feature->getVerifiedFace(/*silent*/ true, /*doFit*/ false,
+                                                    /*allowOpen*/ true));
+        }
+    }
+    catch (const Base::Exception&) {
+        fitPlace->found = false;
+    }
+    catch (const Standard_Failure&) {
+        fitPlace->found = false;
+    }
+    if (fitGizmo) {
+        if (fitPlace->found) {
+            // An older feature's may run the other way (ProfileBased::_FitFlip)
+            fitGizmo->Gizmo::setDraggerPlacement(
+                fitPlace->position,
+                feature->_FitFlip.getValue() ? -fitPlace->outwards : fitPlace->outwards);
+            fitGizmo->setGear(fitPlace->size);
+        }
+        fitGizmo->setVisibility(fitPlace->found);
+    }
+    return fitPlace->found;
 }
 
 void TaskSketchBasedParameters::_refresh()

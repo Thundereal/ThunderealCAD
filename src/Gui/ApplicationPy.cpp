@@ -86,6 +86,7 @@
 #include "WidgetFactory.h"
 #include "Workbench.h"
 #include "WorkbenchManager.h"
+#include "OmniSearch.h"
 #include "OverlayManager.h"
 #include "WorkbenchManipulatorPython.h"
 #include "Inventor/MarkerBitmaps.h"
@@ -240,6 +241,10 @@ static PyObject *sServeAddress(PyObject *self, PyObject *args);
 static PyObject *sServeUploads(PyObject *self, PyObject *args);
 static PyObject *sSetLiveImport(PyObject *self, PyObject *args);
 static PyObject *sUndoConfig(PyObject *self, PyObject *args);
+static PyObject *sSearchCommands(PyObject *self, PyObject *args, PyObject *kwd);
+static PyObject *sResolveName(PyObject *self, PyObject *args, PyObject *kwd);
+static PyObject *sOmniInput(PyObject *self, PyObject *args);
+static PyObject *sCommandsByKey(PyObject *self, PyObject *args);
 
 // Application methods structure
 PyMethodDef Application::Methods[] = {
@@ -846,6 +851,45 @@ PyMethodDef Application::Methods[] = {
    "in this session, newest first. This is the Undo entry of the presets menu,\n"
    "and unlike listConfigBackups() it is held in memory only -- it goes when\n"
    "FreeCAD does, and it is empty in a session with no main window."},
+  {"searchCommands",              (PyCFunction)(void(*)(void)) sSearchCommands, METH_VARARGS | METH_KEYWORDS,
+   "searchCommands(query='', active=False) -> list of dict\n"
+   "\n"
+   "The commands registered so far whose title, name, shortcut or description\n"
+   "contain every word of the query, whatever the case. The words may be in the\n"
+   "language of the program or in English. Nothing is run or changed by asking.\n"
+   "\n"
+   "name : what runCommand() takes, 'Part_Fillet'\n"
+   "title, description : in the language of the program\n"
+   "shortcut : 'Ctrl+N', or ''\n"
+   "group : whether it is a menu of commands\n"
+   "active : whether it can run now; there only with active=True, which asks\n"
+   "    every command found, and so runs the code an add-on has for that"},
+  {"resolveName",                 (PyCFunction)(void(*)(void)) sResolveName, METH_VARARGS | METH_KEYWORDS,
+   "resolveName(text, document='') -> dict or None\n"
+   "\n"
+   "What a text names, as typed into the search box after its slash: 'Box',\n"
+   "'Box.Length', '<<My box>>.Placement.Base.x', 'Part.Box', 'Doc#Box', '#.Comment',\n"
+   "'#.View1.DrawStyle'. In the document named, else the active one. None if it is\n"
+   "nothing, or begins with a dot, which in the box is of the selection.\n"
+   "\n"
+   "document : the name of the document\n"
+   "object, subname : the object's name and the path under it to a sub-object\n"
+   "view : the view's name, for a property of a view\n"
+   "property : the name of the property\n"
+   "path : from the object, document or view to the value: 'Placement.Base.x',\n"
+   "    'ViewObject.ShapeColor'\n"
+   "Each is '' where the text names none. While a document is still being loaded,\n"
+   "a property of a view object that is not made yet is None."},
+  {"_omniInput",                  (PyCFunction) sOmniInput, METH_VARARGS,
+   "_omniInput(text) -> (mode, query, objectQuery)\n"
+   "\n"
+   "Internal: how the search box reads a text. mode is 'choose', 'object', 'cmd',\n"
+   "'param', 'key' or 'error'; objectQuery is None unless a mode being typed may\n"
+   "as well be the beginning of an object's name."},
+  {"_commandsByKey",              (PyCFunction) sCommandsByKey, METH_VARARGS,
+   "_commandsByKey(query='') -> list of dict\n"
+   "\n"
+   "Internal: as searchCommands(), by the shortcut alone."},
   {"undoConfig",                  (PyCFunction) sUndoConfig, METH_VARARGS,
    "undoConfig(index=0) -> str\n"
    "\n"
@@ -2853,6 +2897,124 @@ static PyObject* sListConfigUndos(PyObject * /*self*/, PyObject *args)
         }
         return Py::new_reference_to(titles);
     } PY_CATCH;
+}
+
+namespace
+{
+
+Py::List commandRows(const std::vector<OmniSearch::CommandMatch> &matches, bool active)
+{
+    Py::List res;
+    for (const auto &match : matches) {
+        auto str = [](const QString &text) { return Py::String(text.toUtf8().constData(), "utf-8"); };
+        Py::Dict row;
+        row.setItem("name", Py::String(match.name.constData()));
+        row.setItem("title", str(match.title));
+        row.setItem("description", str(match.description));
+        row.setItem("shortcut", str(QKeySequence(match.shortcut).toString(QKeySequence::PortableText)));
+        row.setItem("group", Py::Boolean(match.group));
+        if (active)
+            row.setItem("active", Py::Boolean(match.active));
+        res.append(row);
+    }
+    return res;
+}
+
+} // namespace
+
+static PyObject *sSearchCommands(PyObject * /*self*/, PyObject *args, PyObject *kwd)
+{
+    const char *query = "";
+    PyObject *active = Py_False;
+    static const std::array<const char *, 3> kwlist {"query", "active", nullptr};
+    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "|sO!", kwlist, &query, &PyBool_Type, &active))
+        return nullptr;
+    PY_TRY {
+        const bool asked = Base::asBoolean(active);
+        return Py::new_reference_to(
+            commandRows(OmniSearch::searchCommands(QString::fromUtf8(query), asked), asked));
+    } PY_CATCH
+}
+
+static PyObject *sCommandsByKey(PyObject * /*self*/, PyObject *args)
+{
+    const char *query = "";
+    if (!PyArg_ParseTuple(args, "|s", &query))
+        return nullptr;
+    PY_TRY {
+        return Py::new_reference_to(
+            commandRows(OmniSearch::searchCommandsByKey(QString::fromUtf8(query), false), false));
+    } PY_CATCH
+}
+
+static PyObject *sOmniInput(PyObject * /*self*/, PyObject *args)
+{
+    const char *text = nullptr;
+    if (!PyArg_ParseTuple(args, "s", &text))
+        return nullptr;
+    PY_TRY {
+        const auto input = OmniSearch::parseInput(QString::fromUtf8(text));
+        const char *mode = "choose";
+        switch (input.mode) {
+        case OmniSearch::Mode::Chooser: break;
+        case OmniSearch::Mode::Object: mode = "object"; break;
+        case OmniSearch::Mode::Command: mode = "cmd"; break;
+        case OmniSearch::Mode::Param: mode = "param"; break;
+        case OmniSearch::Mode::Key: mode = "key"; break;
+        case OmniSearch::Mode::Error: mode = "error"; break;
+        }
+        Py::Tuple res(3);
+        res.setItem(0, Py::String(mode));
+        res.setItem(1, Py::String(input.query.toUtf8().constData(), "utf-8"));
+        if (input.withObjects)
+            res.setItem(2, Py::String(input.objectQuery.toUtf8().constData(), "utf-8"));
+        else
+            res.setItem(2, Py::None());
+        return Py::new_reference_to(res);
+    } PY_CATCH
+}
+
+static PyObject *sResolveName(PyObject * /*self*/, PyObject *args, PyObject *kwd)
+{
+    const char *text = nullptr;
+    const char *name = "";
+    static const std::array<const char *, 3> kwlist {"text", "document", nullptr};
+    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "s|s", kwlist, &text, &name))
+        return nullptr;
+    PY_TRY {
+        auto doc = name[0] ? App::GetApplication().getDocument(name)
+                           : App::GetApplication().getActiveDocument();
+        if (!doc && name[0]) {
+            PyErr_Format(PyExc_NameError, "Unknown document '%s'", name);
+            return nullptr;
+        }
+        const QString query = QString::fromUtf8(text).trimmed();
+        OmniSearch::ObjectMatch match;
+        if (!doc || query.startsWith(QLatin1Char('.'))
+                || !OmniSearch::resolveInDocument(query, doc, match))
+            Py_Return;
+        std::string property;
+        std::string path;
+        if (match.prop) {
+            property = match.prop->getName();
+            // of a view object: "ViewObject", then the property's name
+            if (match.doc)
+                path = property;
+            else if (match.path.getPropertyName() == property)
+                path = property + match.path.getSubPathStr();
+            else
+                path = match.path.getPropertyName() + "." + property;
+        }
+        Py::Dict res;
+        res.setItem("document", Py::String(match.doc ? match.doc->getName()
+                                                     : match.obj.getDocumentName()));
+        res.setItem("object", Py::String(match.doc ? std::string() : match.obj.getObjectName()));
+        res.setItem("subname", Py::String(match.doc ? std::string() : match.obj.getSubName()));
+        res.setItem("view", Py::String(match.view));
+        res.setItem("property", Py::String(property));
+        res.setItem("path", Py::String(path));
+        return Py::new_reference_to(res);
+    } PY_CATCH
 }
 
 static PyObject* sUndoConfig(PyObject * /*self*/, PyObject *args)

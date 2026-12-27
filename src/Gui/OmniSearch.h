@@ -258,8 +258,23 @@ struct CommandMatch {
     bool active = false;
 };
 
-/// Commands whose title, name, shortcut or description carry every keyword
-GuiExport std::vector<CommandMatch> searchCommands(const QString &query);
+/** Commands whose title, name, shortcut or description carry every keyword,
+ * the title and the description in the program's language or in English.
+ * @param active: whether to fill CommandMatch::active, which asks every
+ * match's Command::isActive(): an add-on's own code for its commands
+ */
+GuiExport std::vector<CommandMatch> searchCommands(const QString &query, bool active = true);
+
+/** The commands whose shortcut carries every keyword, as "/key" lists them:
+ * "ctrl+n", "v,f"; every command with a shortcut for an empty query.
+ */
+GuiExport std::vector<CommandMatch> searchCommandsByKey(const QString &query, bool active = true);
+
+/// The query of a shortcut, one keyword a sequence: no blank about a comma ("V, F")
+GuiExport QString shortcutQuery(const QString &query);
+
+/// Whether a command's shortcut, native or portable text, carries every keyword
+GuiExport bool matchShortcut(const QString &shortcut, const std::vector<std::string> &keys);
 
 struct ParamMatch {
     const App::ParamInfo *info = nullptr;

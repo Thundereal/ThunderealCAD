@@ -1370,6 +1370,11 @@ fc_add_gui_test(GuiPdEditMenuInView_tests_run
 # A handle in the view for a sketch based feature's Tolerance (1260)
 fc_add_gui_test(GuiPdToleranceHandle_tests_run pd-tolerance-handle.py --timeout 300)
 
+# A drag that fails below zero of a value that never turns its feature is held (1260)
+fc_add_gui_test(GuiFailedDragHeldBelowZero_tests_run
+                failed-drag-held-below-zero.py
+                --timeout 180)
+
 # Register 340: the step label in the view's top row -- a plain drag snaps to
 # the step, the fine snap modifier to a tenth; typed, pinned, followed zoom;
 # a handle's own step greyed; the coarse settings gone from the edit's menu.

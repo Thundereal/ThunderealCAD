@@ -299,10 +299,15 @@ def run():
         Gui.runCommand("PMI_Dimension")
         pump(20)
         width = newest(doc, "PMI::Dimension")
+        # each opens in edit (register 1254): out of it, and it stays
+        Gui.ActiveDocument.resetEdit()
+        pump(20)
         pick(doc, body, hole, V(23, 10, 5))
         Gui.runCommand("PMI_Dimension")
         pump(20)
         dia = newest(doc, "PMI::Dimension")
+        Gui.ActiveDocument.resetEdit()
+        pump(20)
         # a new note: its panel at once, inside the step that makes it
         steps = doc.UndoCount
         pick(doc, body, hole, V(5, 5, 10))
@@ -837,6 +842,9 @@ def run():
         Gui.runCommand("PMI_Dimension")
         pump(20)
         depth = newest(doc, "PMI::Dimension")
+        # out of their panel, and both stay
+        Gui.ActiveDocument.resetEdit()
+        pump(20)
         check("the next annotations are made with it",
               second is not None and second is not datum and depth is not None
               and depth is not angle and near(second.TextHeight.Value, 6.0)

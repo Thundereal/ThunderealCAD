@@ -917,6 +917,10 @@ fc_add_gui_test(GuiClosedPanelOutOfTheWindow_tests_run closed-panel-out-of-the-w
 # And has ended its work by then: put back, recomputed and shown again as it closes,
 # not as it is deleted (register 1236 b)
 fc_add_gui_test(GuiClosedPanelWorkDone_tests_run closed-panel-work-done.py --timeout 200)
+# A closed task panel takes away no selection gate set after it was closed (registers 1213,
+# 1236 c)
+fc_add_gui_test(GuiClosedPanelLeavesTheGate_tests_run closed-panel-leaves-the-gate.py
+                --timeout 200)
 
 # A dock's row of controls never leaves a control out of reach: what does not
 # fit goes under an overflow button, docked or as an overlay (363).

@@ -288,6 +288,8 @@ public:
     /** Delete is about to delete \a objs, all of them accepted and asked for:
      * an edit that goes on to another object does so now, before they go. No
      * undo step is open; one opened here ends as the deletion's begins
+     * Called for every edit that was asked, also for one that another's call
+     * of this has ended meanwhile
      */
     virtual void makeWayForDeletion(const std::vector<App::DocumentObject*>& objs)
     {

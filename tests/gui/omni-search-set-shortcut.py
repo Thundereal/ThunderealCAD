@@ -126,6 +126,13 @@ def bring_up(text):
     return edit
 
 
+def put_away():
+    """The box hidden, and its window's going heard of: brought up in the same turn
+    it takes that, late on X11, for its own and is gone again"""
+    named("OmniSearchBox").hide()
+    QTest.qWait(600)
+
+
 def part(name):
     return named("OmniShortcut" + name)
 
@@ -377,7 +384,7 @@ def look(theme):
                   not faint, faint)
             break
 
-    named("OmniSearchBox").hide()
+    put_away()
     mw = FreeCADGui.getMainWindow()
     mw.activateWindow()
     wait(mw.isActiveWindow, 5)
@@ -513,7 +520,7 @@ def the_rest():
     check("Reset gives it its own keys again, nothing stays stored, the editor stays",
           editor_open() and stored() == "none" and field.text() == native("Ctrl+A")
           and others() == [], (stored(), field.text(), others()))
-    named("OmniSearchBox").hide()
+    put_away()
     viewport = FreeCADGui.activeDocument().activeView().graphicsView().viewport()
 
     def elsewhere():
@@ -557,7 +564,7 @@ def the_rest():
     check("four are the most there can be, and are set", same(stored(), "F9, F10, F11, F12"),
           stored())
     forget()
-    named("OmniSearchBox").hide()
+    put_away()
 
     field = pick(text)
     press(field, "Ctrl+Shift+F9")

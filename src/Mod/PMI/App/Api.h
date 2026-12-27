@@ -62,6 +62,12 @@ namespace Api
 PMIExport bool solidReference(App::DocumentObject* obj, const std::string& subname,
                               App::DocumentObject*& solid, std::string& face, std::string& why);
 
+/** Where the coordinates that the annotations of \a part are in stand in the
+ * document: a Body's annotations are in it and move with it, another shape's
+ * are beside it, in what it is in, and its own Placement is none of theirs.
+ */
+PMIExport Base::Placement space(App::DocumentObject* part);
+
 /** Where the coordinates that the annotations of \a solid are in were seen
  * by a pick of it, (\a obj, \a subname): a part is seen where what it is in
  * stands, and at each link to it. Its inverse takes the point picked to them.

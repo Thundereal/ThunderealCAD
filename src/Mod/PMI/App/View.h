@@ -88,9 +88,9 @@ public:
 
     App::DocumentObjectExecReturn* execute() override;
 
-    /// The camera's frame in the part's coordinates, the annotations': z
-    /// toward the viewer, x to the right. Where the part stands turned, this
-    /// is not the camera's own
+    /// The camera's frame in the annotations' coordinates (Api::space()): z
+    /// toward the viewer, x to the right. Where they stand turned, this is
+    /// not the camera's own
     gp_Ax3 frame() const;
     /// The annotations it shows: the callouts naming it
     std::vector<App::DocumentObject*> members() const;

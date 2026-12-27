@@ -3617,6 +3617,12 @@ fc_add_gui_test(GuiRefreshByWorker_tests_run
                 refresh-by-worker.py
                 --timeout 180)
 
+# What a worker makes of an App::Part has every solid the window's has, a Draft
+# dimension on one or not (register 1286).
+fc_add_gui_test(GuiPartListByWorker_tests_run
+                part-list-by-worker.py
+                --timeout 240)
+
 # A PartDesign::Split's solid, named through the Body (Body.Split_i1.), is
 # found under its Split in the tree: the case the Split's dependency
 # direction was turned for (8ce366738c). The tree also looks at who claims

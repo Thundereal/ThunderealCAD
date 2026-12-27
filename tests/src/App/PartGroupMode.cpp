@@ -11,6 +11,7 @@
 #include "App/AuxGroup.h"
 #include "App/Document.h"
 #include "App/DocumentObject.h"
+#include "App/DocumentObjectGroup.h"
 #include "App/FeatureTest.h"
 #include "App/Link.h"
 #include "App/Part.h"
@@ -420,6 +421,25 @@ TEST_F(PartGroupModeTest, aLinkSetAfterIsFollowedOnRecompute)
     doc()->recompute();
 
     EXPECT_EQ(exported(p), std::vector<App::DocumentObject*>({obj}));
+}
+
+// A plain group claims its members, and nothing a property added to it links:
+// supplemental geometry read from a STEP file names the solid it is of, which
+// was no longer exported (register 1286)
+TEST_F(PartGroupModeTest, aPlainGroupClaimsItsMembersOnly)
+{
+    auto p = part("P");
+    auto obj = feature("Obj");
+    auto member = feature("Member");
+    auto group = static_cast<App::DocumentObjectGroup*>(
+        doc()->addObject("App::DocumentObjectGroup", "Supplemental"));
+    group->addObject(member);
+    auto of = static_cast<App::PropertyLink*>(
+        group->addDynamicProperty("App::PropertyLink", "SupplementalOf"));
+    of->setValue(obj);
+    p->Group.setValues({obj, member, group});
+
+    EXPECT_EQ(exported(p), std::vector<App::DocumentObject*>({obj, group}));
 }
 
 TEST_F(PartGroupModeTest, thePartsGroupRanksLast)

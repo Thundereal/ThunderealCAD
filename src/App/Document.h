@@ -2406,6 +2406,9 @@ protected:
     bool _runNeedsLog(const std::vector<Transaction*>& run) const;
     /// Whether the undo of the view asking lists \a step (UndoViewScope)
     bool stepListed(const Transaction& step) const;
+    /// Whether undo() would take the open step, closed now, back for who acts:
+    /// its author, in a view that lists it
+    bool _openStepIsMine() const;
     /// Whether `step` can be applied as it is: the document is in the state
     /// the step left.
     bool _atState(const Transaction* step) const;

@@ -609,8 +609,10 @@ void Application::closeActiveTransaction(bool abort, int id) {
 
     TransactionSignaller signaller(abort,false);
     if (abort && CancelledStepsKept::isActive()) {
-        // A document that can not close its step now has none of them close
-        // it: the step is one, over all it changed
+        // A document that can not close its step now, or would not undo it
+        // for who asks, has none of them close it: the step is one, over all
+        // it changed. Closed and then not undone, what was cancelled stayed
+        // (register 1217)
         std::vector<Document*> cancelled;
         bool can = true;
         for (auto &v : DocMap) {
@@ -618,7 +620,8 @@ void Application::closeActiveTransaction(bool abort, int id) {
                 continue;
             cancelled.push_back(v.second);
             can = can && !v.second->isPerformingTransaction()
-                && !v.second->testStatus(Document::Recomputing);
+                && !v.second->testStatus(Document::Recomputing)
+                && v.second->_openStepIsMine();
         }
         if (can && !cancelled.empty()) {
             // Not folded into the step before it, by whose number it would go

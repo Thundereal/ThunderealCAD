@@ -1939,7 +1939,7 @@ class TestNistSet(Base):
                         doc.recompute()
                     paths.append(os.path.join(tempfile.mkdtemp(prefix="pmi-moved-"), "f.step"))
                     self.addCleanup(shutil.rmtree, os.path.dirname(paths[-1]), True)
-                    Import.export([tops[0]], paths[-1])
+                    Import.export([tops[0]], paths[-1], keepPlacement=False)
                 rest, there = [placements(path) for path in paths]
                 self.assertGreater(sum(rest.values()), 20)
                 # But for how the last digit was rounded
@@ -1952,6 +1952,63 @@ class TestNistSet(Base):
                         come.remove(near)
                 self.assertEqual((gone[:3], come[:3]), ([], []),
                                  "%d of %d" % (len(gone), sum(rest.values())))
+
+    def test_a_placement_kept_takes_all_of_it_along(self):
+        """A moved container of one product written with its placement: the
+        shape is a copy with the placement in it, and its annotations, views
+        and planes stand to the solid as they did (1285)"""
+        nist = os.environ["FC_PMI_NIST"]
+        turn = App.Placement(V(300, -40, 25), App.Rotation(V(3, 1, 2), 35))
+
+        def seen(doc):
+            """The solid's centre and one more point of it, as each of them has it"""
+            part = objects(doc, "AnnotationSet")[0].Part
+            holder = part.getParentGeoFeatureGroup()
+            at = holder.getGlobalPlacement() if holder else App.Placement()
+            solid = part.Shape.Solids[0]
+            points = [at.multVec(solid.CenterOfMass), at.multVec(solid.Vertexes[0].Point)]
+            got = {"at": [tuple(p) for p in points]}
+            for o in doc.Objects:
+                if o.TypeId == "PMI::View":
+                    where = {"camera": o.Camera, "clip": o.ClipPlane if o.Clip else None}
+                elif o.TypeId.startswith("PMI::") and hasattr(o, "Plane"):
+                    where = {"plane": at.multiply(o.Plane)}
+                elif o.TypeId == "Part::DatumPlane":
+                    where = {"datum": o.getGlobalPlacement()}
+                else:
+                    continue
+                for kind, placement in where.items():
+                    if placement:
+                        inverse = placement.inverse()
+                        got.setdefault(kind, []).append(
+                            [c for p in points for c in inverse.multVec(p)])
+            return got
+
+        doc = self.read(os.path.join(nist, "nist_ftc_10_asme1_ap242-e2.stp"))
+        top = [o for o in doc.Objects if o.TypeId == "App::Part"
+               and not o.getParentGeoFeatureGroup()][0]
+        want = seen(doc)
+        for kind in ("camera", "plane", "datum"):
+            self.assertTrue(want.get(kind), kind)
+        top.Placement = turn.multiply(top.Placement)
+        for v in objects(doc, "View"):
+            v.Camera = turn.multiply(v.Camera)
+            v.ClipPlane = turn.multiply(v.ClipPlane)
+        doc.recompute()
+        folder = tempfile.mkdtemp(prefix="pmi-kept-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "f.step")
+        Import.export([top], path, keepPlacement=True)
+        got = seen(self.read(path))
+        # It does stand moved in the file
+        for before, after in zip(want.pop("at"), got.pop("at")):
+            self.assertLess((turn.multVec(V(*before)) - V(*after)).Length, 1e-3)
+        self.assertEqual({k: len(v) for k, v in got.items()},
+                         {k: len(v) for k, v in want.items()})
+        for kind in want:
+            off = [i for i, (a, b) in enumerate(zip(want[kind], got[kind]))
+                   if max(abs(x - y) for x, y in zip(a, b)) > 2e-3]
+            self.assertEqual(off, [], "%s: %d of %d" % (kind, len(off), len(want[kind])))
 
     def test_supplemental_layers_as_the_file_has_them(self):
         """Each item of supplemental geometry on the layer the file puts it on,

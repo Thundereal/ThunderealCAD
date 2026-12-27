@@ -187,13 +187,55 @@ public:
         return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
     }
 
+    /** What a marked row stands on, as it lands on the list. The style paints
+     * its mark, and a style may paint none: Windows 11's own leaves the row as
+     * it was (the ground's contrast to the list 1.00, whatever the row's
+     * state), and nobody saw which row Return takes (register 1278). There the
+     * row is filled with the palette's Highlight, as other styles do it, the
+     * active one for a command not available too. Asked of what is painted, not
+     * of the style's name: Windows 10's pale blue is told from the list by 1.27
+     * and its grey by 1.41, and stay.
+     */
+    struct Mark {
+        QColor ground;
+        bool filled = false;  ///< by paint(), the style's own not being seen
+    };
+
+    static QColor highlightOf(const QStyleOptionViewItem &opt)
+    {
+        return opt.palette.color(QPalette::Active, QPalette::Highlight);
+    }
+
+    static Mark markOf(QStyle *style, const QStyleOptionViewItem &opt, const QWidget *widget)
+    {
+        constexpr double Seen = 1.15;
+        // the list's own ground, which is the Normal group's under every row
+        const QColor base = opt.palette.color(QPalette::Normal, QPalette::Base);
+        auto painted = [&](bool filled) {
+            QStyleOptionViewItem probe = opt;
+            probe.rect = QRect(0, 0, 48, std::max(8, opt.rect.height()));
+            QImage image(probe.rect.size(), QImage::Format_ARGB32_Premultiplied);
+            image.fill(base);
+            QPainter p(&image);
+            if (filled)
+                p.fillRect(probe.rect, highlightOf(opt));
+            style->drawPrimitive(QStyle::PE_PanelItemViewItem, &probe, &p, widget);
+            p.end();
+            return image.pixelColor(probe.rect.center());
+        };
+        const QColor ground = painted(false);
+        if (contrast(ground, base) >= Seen)
+            return {ground, false};
+        return {painted(true), true};
+    }
+
     /* The text colour of the selected row. The palette's HighlightedText
      * is right only where the style paints the palette's Highlight behind
      * it. The native Windows style does not: its selected row is a pale
      * blue panel that the style itself writes on in the ordinary text
      * colour -- a substitution it makes inside its own item drawing, where
      * a delegate that lays its text out itself never sees it. So the
-     * panel is painted once more, off screen, and looked at: when the
+     * panel is painted once more, off screen, and looked at (markOf()): when the
      * highlighted text colour does not read on it and the ordinary one
      * does better, the ordinary one it is.
      *
@@ -218,20 +260,11 @@ public:
      * command that is only inactive is listed greyed", docs/HandsOnQueue.md
      * entry 62.
      */
-    static QColor selectedTextColor(QStyle *style, const QStyleOptionViewItem &opt,
-                                    const QWidget *widget, QPalette::ColorGroup cg)
+    static QColor selectedTextColor(const QColor &back, const QStyleOptionViewItem &opt,
+                                    QPalette::ColorGroup cg)
     {
         const QColor highlighted = opt.palette.color(cg, QPalette::HighlightedText);
         const QColor ordinary = opt.palette.color(cg, QPalette::Text);
-        QStyleOptionViewItem probe = opt;
-        probe.rect = QRect(0, 0, 48, std::max(8, opt.rect.height()));
-        QImage image(probe.rect.size(), QImage::Format_ARGB32_Premultiplied);
-        image.fill(opt.palette.color(cg, QPalette::Base));
-        {
-            QPainter p(&image);
-            style->drawPrimitive(QStyle::PE_PanelItemViewItem, &probe, &p, widget);
-        }
-        const QColor back = image.pixelColor(probe.rect.center());
         // a colour as it lands on the panel: its alpha laid over it
         auto reads = [&back](const QColor &c) {
             const double a = c.alphaF();
@@ -308,7 +341,15 @@ public:
 
         const QWidget *widget = opt.widget;
         QStyle *style = widget ? widget->style() : QApplication::style();
+        const bool selected = opt.state & QStyle::State_Selected;
+        const Mark mark = selected ? markOf(style, opt, widget) : Mark();
+        if (mark.filled)
+            painter->fillRect(opt.rect, highlightOf(opt));
         style->drawPrimitive(QStyle::PE_PanelItemViewItem, &opt, painter, widget);
+
+        QPalette::ColorGroup cg = active ? QPalette::Normal : QPalette::Disabled;
+        QColor textColor = selected ? selectedTextColor(mark.ground, opt, cg)
+                                    : opt.palette.color(cg, QPalette::Text);
 
         QRect r = opt.rect.adjusted(Margin, Margin, -Margin, -Margin);
 
@@ -325,15 +366,16 @@ public:
             QStyleOption arrow;
             arrow.rect = arrowRect(opt.rect);
             arrow.palette = opt.palette;
+            if (mark.filled) {
+                // the style draws it for the row it left unmarked
+                for (auto role : {QPalette::Text, QPalette::WindowText, QPalette::ButtonText})
+                    arrow.palette.setColor(role, textColor);
+            }
             arrow.state = opt.state & (QStyle::State_Enabled | QStyle::State_Selected);
             style->drawPrimitive(QStyle::PE_IndicatorArrowRight, &arrow, painter, widget);
             r.setRight(arrowRect(opt.rect).left() - Margin);
         }
 
-        QPalette::ColorGroup cg = active ? QPalette::Normal : QPalette::Disabled;
-        bool selected = opt.state & QStyle::State_Selected;
-        QColor textColor = selected ? selectedTextColor(style, opt, widget, cg)
-                                    : opt.palette.color(cg, QPalette::Text);
         if (!selected) {
             // The expression completer's model flags some rows by colour
             QVariant fg = index.data(Qt::ForegroundRole);

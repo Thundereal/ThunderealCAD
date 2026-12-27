@@ -28,6 +28,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <vector>
 
 #include <Bnd_Box.hxx>
@@ -35,6 +36,7 @@
 #include <BRepBuilderAPI_MakeVertex.hxx>
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepClass3d_SolidClassifier.hxx>
 #include <BRepClass_FaceClassifier.hxx>
 #include <BRepTopAdaptor_FClass2d.hxx>
 #include <BRepExtrema_DistShapeShape.hxx>
@@ -89,6 +91,8 @@ Callout::Callout()
     ADD_PROPERTY_TYPE(PlacedBy, (std::vector<double>()), "Presentation",
                       App::PropertyType(App::Prop_ReadOnly | App::Prop_Hidden | App::Prop_Output),
                       "The turn of the PMI view's camera it was last placed by");
+    ADD_PROPERTY_TYPE(Reader, (Base::Vector3d()), "Presentation", App::Prop_Hidden,
+                      "The way to the reader its automatic position was chosen for");
     ADD_PROPERTY_TYPE(Presentation, (TopoDS_Shape()), "Presentation",
                       App::PropertyType(App::Prop_ReadOnly | App::Prop_Transient),
                       "What is drawn: strokes as edges, fills as faces");
@@ -189,7 +193,7 @@ void Callout::onChanged(const App::Property* prop)
         && !getDocument()->testStatus(App::Document::Recomputing)
         && ((prop == &AutoPlace && AutoPlace.getValue())
             || (freecad_cast<App::PropertyLinkSubList*>(prop) && isEdit(prop)))) {
-        if (PlacedBy.getSize() == 4) {
+        if (PlacedBy.getSize() > 1) {
             PlacedBy.setValues({0.0});
         }
         placedAgain();
@@ -367,12 +371,235 @@ bool Callout::targetPoint(const ElementReference* feature, gp_Pnt& target)
     return true;
 }
 
+const std::array<gp_Ax3, 6>& Callout::mainViews()
+{
+    static const std::array<gp_Ax3, 6> views = {
+        gp_Ax3(gp_Pnt(), gp::DZ(), gp::DX()),
+        gp_Ax3(gp_Pnt(), -gp::DY(), gp::DX()),
+        gp_Ax3(gp_Pnt(), gp::DX(), gp::DY()),
+        gp_Ax3(gp_Pnt(), -gp::DZ(), -gp::DX()),
+        gp_Ax3(gp_Pnt(), gp::DY(), -gp::DX()),
+        gp_Ax3(gp_Pnt(), -gp::DX(), -gp::DY())};
+    return views;
+}
+
+const gp_Ax3& Callout::mainView(const gp_Dir& toward)
+{
+    const auto& views = mainViews();
+    std::size_t best = 0;
+    for (std::size_t i = 1; i < views.size(); ++i) {
+        if (views[i].Direction().Dot(toward) > views[best].Direction().Dot(toward) + 1e-9) {
+            best = i;
+        }
+    }
+    return views[best];
+}
+
+const Bnd_Box& Callout::boxOf(const App::DocumentObject* part) const
+{
+    auto prop = part ? freecad_cast<Part::PropertyPartShape*>(part->getPropertyByName("Shape"))
+                     : nullptr;
+    const TopoDS_Shape shape = prop ? prop->getShape().getShape() : TopoDS_Shape();
+    for (auto& [of, box] : _boxes) {
+        if (of.IsEqual(shape)) {
+            return box;
+        }
+    }
+    if (_boxes.size() > 3) {
+        _boxes.clear();
+    }
+    Bnd_Box box;
+    if (!shape.IsNull()) {
+        BRepBndLib::Add(shape, box);
+    }
+    _boxes.emplace_back(shape, box);
+    return _boxes.back().second;
+}
+
+gp_Dir Callout::chosen(const std::vector<gp_Dir>& from,
+                       const std::function<std::vector<gp_Pnt>(const gp_Dir&)>& drawn,
+                       const std::function<bool(const gp_Dir&)>& shut) const
+{
+    const Base::Vector3d reader = Reader.getValue();
+    if (from.size() < 2 || reader.Length() < 0.5) {
+        return from.front();
+    }
+    // Chosen for him already: it stays, whatever became of the part since
+    const auto& by = PlacedBy.getValues();
+    if (by.size() == 3 && Base::Vector3d(by[0], by[1], by[2]).IsEqual(reader, 1e-9)) {
+        const Base::Vector3d own = Plane.getValue().getRotation().multVec(Base::Vector3d(0, 0, 1));
+        for (const gp_Dir& z : from) {
+            if (z.IsEqual(gp_Dir(own.x, own.y, own.z), 1e-6)) {
+                return z;
+            }
+        }
+    }
+    const gp_Dir toward(reader.x, reader.y, reader.z);
+    std::vector<gp_Dir> left = from;
+    // Those \a out is true of go, unless none were left
+    auto drop = [&left](const std::function<bool(const gp_Dir&)>& out) {
+        std::vector<gp_Dir> stay;
+        std::remove_copy_if(left.begin(), left.end(), std::back_inserter(stay), out);
+        if (!stay.empty()) {
+            left = std::move(stay);
+        }
+    };
+    if (shut) {
+        drop(shut);
+    }
+    auto most = [&]() {
+        double best = -2;
+        for (const gp_Dir& z : left) {
+            best = std::max(best, z.Dot(toward));
+        }
+        return best;
+    };
+    // About as well: a camera turned by hand is not exact, and the plain
+    // isometric view faces three planes alike
+    const double alike = 0.02;
+    // Flatter to him than this it is hard to read
+    const double flat = std::min(0.2, most() - alike);
+    drop([&](const gp_Dir& z) { return z.Dot(toward) < flat; });
+    if (drawn && left.size() > 1) {
+        Bnd_Box box;
+        for (auto ref : Api::referencesOf(this)) {
+            const Bnd_Box& one = boxOf(ref->part());
+            if (!one.IsVoid()) {
+                box.Add(one);
+            }
+        }
+        std::vector<gp_Pnt> part;
+        if (!box.IsVoid()) {
+            double x0, y0, z0, x1, y1, z1;
+            box.Get(x0, y0, z0, x1, y1, z1);
+            for (int i = 0; i < 8; ++i) {
+                part.emplace_back(i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0);
+            }
+        }
+        // Two flat outlines without a corner inwards are apart if they are
+        // along the normal of a side of one of them. The part's is its box's:
+        // its own would cost a walk over all its faces
+        drop([&](const gp_Dir& z) {
+            const std::vector<gp_Pnt> mine = drawn(z);
+            if (part.empty() || mine.size() < 3) {
+                return false;
+            }
+            const gp_Vec sides[] = {gp_Vec(1, 0, 0), gp_Vec(0, 1, 0), gp_Vec(0, 0, 1),
+                                    gp_Vec(mine[0], mine[1]), gp_Vec(mine[1], mine[2])};
+            for (const gp_Vec& side : sides) {
+                const gp_Vec across = gp_Vec(toward).Crossed(side);
+                if (across.Magnitude() < 1e-9 * (1 + side.Magnitude())) {
+                    continue;
+                }
+                double lo[2] = {1e100, 1e100}, hi[2] = {-1e100, -1e100};
+                for (int which = 0; which < 2; ++which) {
+                    for (const gp_Pnt& p : which ? mine : part) {
+                        const double d = gp_Vec(p.XYZ()).Dot(across);
+                        lo[which] = std::min(lo[which], d);
+                        hi[which] = std::max(hi[which], d);
+                    }
+                }
+                if (lo[0] >= hi[1] || lo[1] >= hi[0]) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }
+    const double best = most();
+    return *std::find_if(left.begin(), left.end(), [&](const gp_Dir& z) {
+        return z.Dot(toward) > best - alike;
+    });
+}
+
 bool Callout::defaultPlane(const ElementReference* feature, double h, gp_Ax3& plane,
-                           gp_Pnt& target)
+                           gp_Pnt& target, const Callout* reads)
 {
     if (!targetPoint(feature, target)) {
         return false;
     }
+    // The feature's corner farthest toward \a z
+    auto endToward = [feature](const gp_Dir& z, gp_Pnt& end) {
+        double far = -1e100;
+        const TopoDS_Shape shape = feature->shape();
+        for (TopExp_Explorer xp(shape, TopAbs_VERTEX); xp.More(); xp.Next()) {
+            const gp_Pnt v = BRep_Tool::Pnt(TopoDS::Vertex(xp.Current()));
+            const double d = gp_Vec(v.XYZ()).Dot(gp_Vec(z));
+            if (d > far) {
+                far = d;
+                end = v;
+            }
+        }
+        return far > -1e100;
+    };
+    // Whether there it ends on the part's material, as a blind hole at its
+    // bottom and a pin at its foot
+    auto shut = [&](const gp_Dir& z) {
+        gp_Pnt end;
+        auto part = feature->part();
+        auto prop = part ? freecad_cast<Part::PropertyPartShape*>(part->getPropertyByName("Shape"))
+                         : nullptr;
+        const TopoDS_Shape shape = prop ? prop->getShape().getShape() : TopoDS_Shape();
+        if (shape.IsNull() || !TopExp_Explorer(shape, TopAbs_SOLID).More() || !endToward(z, end)) {
+            return false;
+        }
+        BRepClass3d_SolidClassifier in(shape);
+        in.Perform(end.Translated(gp_Vec(z) * 1e-3), 1e-6);
+        return in.State() == TopAbs_IN;
+    };
+    // Where a text on a leader stands on a plane toward \a z: up is the
+    // world's up where the plane can show it, else its y; off the face a
+    // little, and up and to the right of the target
+    auto stands = [h](const gp_Dir& z, const gp_Pnt& target) {
+        gp_Vec up(0, 0, 1);
+        up = up - gp_Vec(z) * up.Dot(gp_Vec(z));
+        if (up.Magnitude() < 1e-6) {
+            up = gp_Vec(0, 1, 0);
+            up = up - gp_Vec(z) * up.Dot(gp_Vec(z));
+        }
+        const gp_Dir y(up);
+        const gp_Dir x = y.Crossed(z);
+        return gp_Ax3(target.Translated(gp_Vec(z) * (0.05 * h) + gp_Vec(x) * (3 * h)
+                                        + gp_Vec(y) * (2 * h)), z, x);
+    };
+    // The corners of what is drawn there
+    auto drawn = [&](const gp_Dir& z, const gp_Pnt& target) {
+        Drawing d;
+        reads->layout(d, h);
+        std::vector<gp_Pnt> res;
+        if (!d.isEmpty()) {
+            const gp_Ax3 at = stands(z, target);
+            const gp_Vec x(at.XDirection()), y(at.YDirection());
+            for (auto [u, v] : {std::pair(d.xmin, d.ymin), std::pair(d.xmax, d.ymin),
+                                std::pair(d.xmax, d.ymax), std::pair(d.xmin, d.ymax)}) {
+                res.push_back(at.Location().Translated(x * u + y * v));
+            }
+        }
+        return res;
+    };
+    // Of the main views square to \a along, the one it is read in
+    auto squareTo = [&](const gp_Dir& along, bool toEnd) {
+        std::vector<gp_Dir> from;
+        for (const gp_Ax3& view : mainViews()) {
+            if (view.Direction().IsNormal(along, 1e-6)) {
+                from.push_back(view.Direction());
+            }
+        }
+        if (from.empty()) {
+            return gp::DZ();
+        }
+        if (!reads) {
+            return from.front();
+        }
+        auto there = [&](const gp_Dir& z) {
+            gp_Pnt at = target, end;
+            if (toEnd && endToward(z, end)) {
+                at.Translate(gp_Vec(z) * gp_Vec(at, end).Dot(gp_Vec(z)));
+            }
+            return drawn(z, at);
+        };
+        return toEnd ? reads->chosen(from, there, shut) : reads->chosen(from, there);
+    };
     const Primitive& p = feature->primitive();
     const gp_Dir axes[] = {gp::DX(), -gp::DX(), gp::DY(), -gp::DY(), gp::DZ(), -gp::DZ()};
     gp_Dir z = gp::DZ();
@@ -384,7 +611,6 @@ bool Callout::defaultPlane(const ElementReference* feature, double h, gp_Ax3& pl
         // slot's round ends say which way that is. The leader goes to the
         // top of its wall.
         const gp_Dir n = faces.front().dir;
-        z = gp::DZ();
         bool found = false;
         for (auto& f : faces) {
             if (f.type == Primitive::Cylinder) {
@@ -394,25 +620,19 @@ bool Callout::defaultPlane(const ElementReference* feature, double h, gp_Ax3& pl
             }
         }
         if (!found) {
-            for (const gp_Dir& a : {gp::DZ(), -gp::DY(), gp::DX()}) {
-                if (a.IsNormal(n, 1e-6)) {
-                    z = a;
-                    break;
-                }
+            z = squareTo(n, true);
+        }
+        else {
+            if (z.Z() < -0.5 || z.Y() > 0.5 || z.X() < -0.5) {
+                z.Reverse();
+            }
+            if (reads) {
+                z = reads->chosen({z, z.Reversed()}, {}, shut);
             }
         }
-        if (z.Z() < -0.5 || z.Y() > 0.5 || z.X() < -0.5) {
-            z.Reverse();
-        }
-        double far = -1e100;
-        const TopoDS_Shape shape = feature->shape();
-        for (TopExp_Explorer xp(shape, TopAbs_VERTEX); xp.More(); xp.Next()) {
-            far = std::max(far, gp_Vec(BRep_Tool::Pnt(TopoDS::Vertex(xp.Current())).XYZ())
-                                    .Dot(gp_Vec(z)));
-        }
-        if (far > -1e100) {
-            double at = gp_Vec(target.XYZ()).Dot(gp_Vec(z));
-            target.Translate(gp_Vec(z) * (far - at));
+        gp_Pnt end;
+        if (endToward(z, end)) {
+            target.Translate(gp_Vec(z) * gp_Vec(target, end).Dot(gp_Vec(z)));
         }
     }
     else if (p.type == Primitive::Plane) {
@@ -423,12 +643,7 @@ bool Callout::defaultPlane(const ElementReference* feature, double h, gp_Ax3& pl
         // A line element -- a straight edge -- is read side on, not along
         // itself: from the top, else the front, else the right, the leader
         // to its middle
-        for (const gp_Dir& a : {gp::DZ(), -gp::DY(), gp::DX()}) {
-            if (a.IsNormal(p.dir, 1e-6)) {
-                z = a;
-                break;
-            }
-        }
+        z = squareTo(p.dir, false);
     }
     else if (p.type == Primitive::Line || p.type == Primitive::Cylinder
              || p.type == Primitive::Circle || feature->getKind() == ElementReference::Axis) {
@@ -447,20 +662,14 @@ bool Callout::defaultPlane(const ElementReference* feature, double h, gp_Ax3& pl
         }
         z = gp_Vec(z).Dot(gp_Vec(p.dir)) < 0 ? -gp_Vec(z) : gp_Vec(z);
         // Prefer looking down or from the front: a view from below or
-        // behind only when the axis says so
+        // behind only when the axis says so, or its reader is there
         if (z.Z() < -0.5 || z.Y() > 0.5 || z.X() < -0.5) {
             z.Reverse();
         }
-        double far = -1e100;
-        const TopoDS_Shape shape = feature->shape();
-        for (TopExp_Explorer xp(shape, TopAbs_VERTEX); xp.More(); xp.Next()) {
-            gp_Pnt v = BRep_Tool::Pnt(TopoDS::Vertex(xp.Current()));
-            double d = gp_Vec(v.XYZ()).Dot(gp_Vec(z));
-            if (d > far) {
-                far = d;
-                target = v;
-            }
+        if (reads) {
+            z = reads->chosen({z, z.Reversed()}, {}, shut);
         }
+        endToward(z, target);
     }
     else {
         // The direction the feature faces at the target, then the standard
@@ -491,19 +700,7 @@ bool Callout::defaultPlane(const ElementReference* feature, double h, gp_Ax3& pl
             }
         }
     }
-    // Up: the world's up where the plane can show it, else its y
-    gp_Vec up(0, 0, 1);
-    up = up - gp_Vec(z) * up.Dot(gp_Vec(z));
-    if (up.Magnitude() < 1e-6) {
-        up = gp_Vec(0, 1, 0);
-        up = up - gp_Vec(z) * up.Dot(gp_Vec(z));
-    }
-    gp_Dir y(up);
-    gp_Dir x = y.Crossed(z);
-    // Off the face a little, and up and to the right of the target
-    gp_Pnt origin = target.Translated(gp_Vec(z) * (0.05 * h) + gp_Vec(x) * (3 * h)
-                                      + gp_Vec(y) * (2 * h));
-    plane = gp_Ax3(origin, z, x);
+    plane = stands(z, target);
     return true;
 }
 
@@ -543,7 +740,7 @@ View* Callout::planeView() const
 
 bool Callout::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
 {
-    if (!defaultPlane(calloutReference(), h, plane, target)) {
+    if (!defaultPlane(calloutReference(), h, plane, target, this)) {
         return false;
     }
     gp_Ax3 frame;
@@ -588,6 +785,10 @@ void Callout::keepPlacedBy()
 {
     const View* view = planeView();
     std::vector<double> by = view ? cameraTurn(view) : std::vector<double> {0.0};
+    const Base::Vector3d reader = Reader.getValue();
+    if (!view && reader.Length() > 0.5) {
+        by = {reader.x, reader.y, reader.z};
+    }
     if (PlacedBy.getValues() != by) {
         Base::StateLocker guard(_placing);
         PlacedBy.setValues(by);

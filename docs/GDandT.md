@@ -466,7 +466,8 @@ Each item has `Plane` (a placement: x = reading direction, z = toward the reader
 `Position` (in the plane), and `Leaders` (each an anchor -- the element and a parameter on it --
 and optional bends). A plane is one of the set's `Planes`, which are driven (by a face, a datum
 plane, or one of the six standard views) or frozen [A2]. The defaults: the plane of the
-toleranced face if planar, else the standard view that looks most squarely at it. The text
+toleranced face if planar, else the standard view that looks most squarely at it, and of those
+as square the one its reader sees best (10.43). The text
 always reads from the front: seen from behind, it is drawn mirrored back.
 
 ### 6.3 Views, and annotating in one
@@ -2845,6 +2846,41 @@ under the part or on its right is a text height further off.
 Nothing moves in a file from before. `Dimension::NearerSide` (hidden, saved) is set
 where a dimension is made, and where a user places it anew: Automatic chosen, put on
 another element. A file without it has it off.
+
+### 10.43 The plane its reader sees (register 1273, 2026-12-28)
+
+An edge is square to two of the part's main planes, and each is read from either side. An
+automatic annotation took the first of Top, Front and Right, whatever the user looked at: from
+the left behind, the height of a box had its value on the far side.
+
+**Who reads it** is kept in `Callout::Reader` (hidden, saved): the way to them, in the part's
+coordinates, so that it turns with the part. The commands write it as they make an annotation,
+and the panel at a new pick and where Automatic is chosen: that of the active PMI view, else of
+the 3D view. Zero, in a script and in an older file, takes the first plane as before, so opening
+or recomputing an older document turns nothing. A PMI view that gives its plane goes before it.
+
+**The choice** (`Callout::chosen`), of the directions that suit it equally:
+1. those that face the reader by 0.2 at least (the cosine); if none does, those that face them
+   most;
+2. of these, one where what is drawn lies beside the part as the reader sees it, before one where
+   it lies on it. The part's outline is taken as that of its box: two outlines without a corner
+   inwards, which are apart if they are along a side's normal. The part's own outline would cost
+   a walk over its faces at each choice;
+3. of these, the one that faces the reader most; within 0.02 the first in the order Top, Front,
+   Right, Bottom, Back, Left. The plain isometric view faces three alike: Top, as ever.
+
+It is made for a length, a width and a distance, and for a text or a frame on a straight edge or
+on a width without round ends. An angle, a hole, a pin and an axis have one plane and are read
+from the reader's side of it, but a blind hole from its open end and a pin from its free one.
+What lies in its face stays there.
+
+**It is chosen once.** `PlacedBy` keeps the `Reader` it was placed for, as it keeps the camera of
+a view that gives its plane: while the two agree the annotation keeps its direction as long as
+that suits what it is on, whatever its text or its part became. A new pick and Automatic chosen
+again clear it.
+
+Tests: `PMITests.TestModel` (`test_of_planes_as_good...`, `test_the_plane_once_chosen_stays`,
+`test_the_side_of_an_angle...`), `tests/gui/pmi-plane-by-the-reader.py`.
 
 ## 11. Decisions (made 2026-11-19)
 

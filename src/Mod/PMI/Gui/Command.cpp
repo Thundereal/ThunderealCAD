@@ -99,6 +99,9 @@ struct Pick
     Base::Placement space;
 };
 
+/// Where the coordinates of the annotation being made were seen by its picks
+Base::Placement seenAt;
+
 /// The faces picked, as solid references; empty, with a message shown, if
 /// the pick is not faces of one solid. A Body picked that has no annotation
 /// set is given one first -- with it the Body gives its solid a solid body,
@@ -199,6 +202,7 @@ std::vector<Pick> pickedFaces(Gui::Command* cmd, const char* what)
                         .arg(QString::fromUtf8(what)));
                 return {};
             }
+            seenAt = pick.space;
             picks.push_back(pick);
         }
     }
@@ -333,6 +337,21 @@ void settle(Gui::Command* cmd)
     if (auto view = gdoc ? PMIGui::ViewProviderView::active(gdoc->getDocument()) : nullptr) {
         cmd->doCommand(Gui::Command::Doc, "_obj.Views = [_set.Document.getObject('%s')]",
                        view->getNameInDocument());
+    }
+    // Read from where the user looks (register 1273). Python has it: the
+    // object is the last one made
+    if (gdoc) {
+        const auto& all = gdoc->getDocument()->getObjects();
+        auto made = std::find_if(all.rbegin(), all.rend(), [](App::DocumentObject* obj) {
+            return obj->isDerivedFrom<PMI::Callout>();
+        });
+        auto vp = made == all.rend() ? nullptr : freecad_cast<PMIGui::ViewProviderCallout*>(
+            Gui::Application::Instance->getViewProvider(*made));
+        const Base::Vector3d reader = vp ? vp->readerNow(&seenAt) : Base::Vector3d();
+        if (reader.Length() > 0.5) {
+            cmd->doCommand(Gui::Command::Doc, "_obj.Reader = App.Vector(%.6g, %.6g, %.6g)",
+                           reader.x, reader.y, reader.z);
+        }
     }
     cmd->doCommand(Gui::Command::Doc, "_set.Document.recompute()");
     cmd->doCommand(Gui::Command::Gui, "Gui.Selection.clearSelection()");

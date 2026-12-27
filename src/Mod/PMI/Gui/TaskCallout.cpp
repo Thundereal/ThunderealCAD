@@ -310,6 +310,9 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
     connect(_autoPlace, &QCheckBox::toggled, this, [this](bool on) {
         auto obj = object();
         if (!_filling && obj) {
+            if (on) {
+                readFromHere(obj);
+            }
             obj->AutoPlace.setValue(on);
             changed();
             fill();
@@ -1097,6 +1100,8 @@ void TaskCallout::picked(bool removed)
     _pickNote->hide();
     // One side of a distance by itself, the other left as it is, missing
     // even; what makes something else of the two is for both
+    const Base::Vector3d reader = obj->Reader.getValue();
+    readFromHere(obj, space.get());
     const bool done = between && subs.size() == 1 && _at == int(at)
         ? putSide(at, part, subs, why) || putOn(part, wanted, -1, why)
         : putOn(part, wanted, -1, why);
@@ -1111,10 +1116,21 @@ void TaskCallout::picked(bool removed)
         }
     }
     if (!done) {
+        obj->Reader.setValue(reader);
         refuse(QString::fromUtf8(why.c_str()));
         return;
     }
     moved(at);
+}
+
+void TaskCallout::readFromHere(PMI::Callout* callout, const Base::Placement* seen)
+{
+    auto vp = freecad_cast<ViewProviderCallout*>(
+        Gui::Application::Instance->getViewProvider(callout));
+    const Base::Vector3d reader = vp ? vp->readerNow(seen) : Base::Vector3d();
+    if (reader.Length() > 0.5) {
+        callout->Reader.setValue(reader);
+    }
 }
 
 bool TaskCallout::putSide(std::size_t side, App::DocumentObject* part,
@@ -1430,6 +1446,7 @@ void TaskCallout::putInPlane(const QString& name)
     Base::Placement plane;
     bool found = false;
     if (name == QLatin1String("Auto")) {
+        readFromHere(top);
         top->AutoPlace.setValue(true);
     }
     else if (name == QLatin1String("View")) {

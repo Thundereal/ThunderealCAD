@@ -1243,7 +1243,22 @@ bool spaceOf(const Gui::ViewerContext* viewer, SoNode* node, Base::Placement& sp
 }
 }  // namespace
 
-bool ViewProviderCallout::presentView(gp_Ax3& frame) const
+Base::Vector3d ViewProviderCallout::readerNow(const Base::Placement* seen) const
+{
+    auto callout = freecad_cast<PMI::Callout*>(getObject());
+    auto view = callout ? ViewProviderView::active(callout->getDocument()) : nullptr;
+    gp_Ax3 frame;
+    if (view && view->getSet() == callout->getSet()) {
+        frame = view->frame();
+    }
+    else if (!presentView(frame, seen)) {
+        return Base::Vector3d();
+    }
+    const gp_Dir z = frame.Direction();
+    return Base::Vector3d(z.X(), z.Y(), z.Z());
+}
+
+bool ViewProviderCallout::presentView(gp_Ax3& frame, const Base::Placement* seen) const
 {
     // The view the panel's edit is in: of the annotation it was opened on
     auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
@@ -1257,7 +1272,10 @@ bool ViewProviderCallout::presentView(gp_Ax3& frame) const
         viewer = mdi ? mdi->getViewer() : nullptr;
     }
     Base::Placement space;
-    if (!viewer || !spaceOf(viewer, getRoot(), space)) {
+    if (viewer && seen) {
+        space = *seen;
+    }
+    else if (!viewer || !spaceOf(viewer, getRoot(), space)) {
         return false;
     }
     const SbRotation camera = viewer->getCameraOrientation();

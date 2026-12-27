@@ -241,7 +241,8 @@ private:
     bool ofSolids() const;
     bool layoutAngle(Drawing& d, double h) const;
     /// The standard view most square to \a z, or the PMI view it is made in
-    /// if that is: a frame of right, up and toward the reader
+    /// if that is: a frame of right, up and toward the reader. With a Reader
+    /// the one on his side
     gp_Ax3 facing(const gp_Dir& z) const;
     /// Draws the text (and its box, if basic) with the baseline's start at
     /// (x, y); returns its width

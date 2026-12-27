@@ -896,7 +896,7 @@ void LinearGizmo::applyStep()
 
 Gizmo::StepKind LinearGizmo::stepKind() const
 {
-    return valueStep || gearSize > 0.0 ? StepKind::Own : StepKind::Length;
+    return valueStep || smallSteps ? StepKind::Own : StepKind::Length;
 }
 
 double LinearGizmo::dragStep() const
@@ -904,8 +904,8 @@ double LinearGizmo::dragStep() const
     if (valueStep) {
         return *valueStep;
     }
-    if (gearSize > 0.0) {
-        return zoomStep() / multFactor;
+    if (smallSteps) {
+        return zoomStep() / 10.0;
     }
     const double pinned = MiscParams::getLinearDragStep();
     return pinned > 0.0 ? pinned : zoomStep();
@@ -913,7 +913,7 @@ double LinearGizmo::dragStep() const
 
 bool LinearGizmo::stepFollowsZoom() const
 {
-    return !valueStep && (gearSize > 0.0 || !(MiscParams::getLinearDragStep() > 0.0));
+    return !valueStep && (smallSteps || !(MiscParams::getLinearDragStep() > 0.0));
 }
 
 void LinearGizmo::setValueStep(std::optional<double> step)
@@ -922,22 +922,10 @@ void LinearGizmo::setValueStep(std::optional<double> step)
     applyStep();
 }
 
-void LinearGizmo::setGear(double size)
+void LinearGizmo::setSmallSteps(bool on)
 {
-    if (!(size > 0.0) || dragging) {
-        return;
-    }
-    const double value = property->rawValue();
-    if (std::fabs(size - gearSize) <= 1e-6 * size && std::fabs(value - gearedValue) <= 1e-9) {
-        return;
-    }
-    gearSize = size;
-    gearedValue = value;
-    double gear = size < 50.0 ? 10.0 : size < 500.0 ? 100.0 : 1000.0;
-    while (gear > 1.0 && gear * std::fabs(value) > size / 2.0) {
-        gear /= 10.0;
-    }
-    setMultFactor(gear);
+    smallSteps = on;
+    applyStep();
 }
 
 SoLinearDraggerContainer* LinearGizmo::getDraggerContainer()
@@ -1046,8 +1034,6 @@ void LinearGizmo::draggingFinished()
     if (endReverse(false)) {
         setDragLength(property->value().getValue());
     }
-    // set by the drag: its gear stays, where the box tells of it only now too
-    gearedValue = property->rawValue();
     dragging = false;
     leaveDragScope();
     if (isDelayedUpdateEnabled()) {

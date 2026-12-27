@@ -394,6 +394,8 @@ void TaskExtrudeParameters::setGizmoPositions()
         startOffsetGizmo->Gizmo::setDraggerPlacement(
             center + startDir * (start - extrude->StartOffset.getValue()), direction);
         center += startDir * start;
+        fitStart = Base::Placement(startDir * start, Base::Rotation());
+        placeFitGizmo();
     }
     catch (const Base::Exception&) {
         // an unreachable reference: the feature is in error and says so

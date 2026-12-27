@@ -39,7 +39,6 @@
 # include <BRepAdaptor_Curve.hxx>
 # include <BRepAdaptor_Surface.hxx>
 # include <BRepBndLib.hxx>
-# include <BRepClass_FaceClassifier.hxx>
 # include <BRepGProp.hxx>
 # include <BRepTools.hxx>
 # include <BRep_Tool.hxx>
@@ -1750,8 +1749,6 @@ struct TaskSketchBasedParameters::FitPlace
     bool found = false;
     Base::Vector3d position;
     Base::Vector3d outwards;
-    /// The longer side of the outline
-    double size = 0.0;
 
     void find(const Part::TopoShape& shape);
 };
@@ -1791,55 +1788,80 @@ void TaskSketchBasedParameters::FitPlace::find(const Part::TopoShape& shape)
     }
     double x0, y0, z0, x1, y1, z1;
     box.Get(x0, y0, z0, x1, y1, z1);
-    size = std::max(x1 - x0, y1 - y0);
+    const double size = std::max(x1 - x0, y1 - y0);
     if (size <= Precision::Confusion()) {
         return;
     }
 
-    // The middle of the straight edge farthest out, or without a straight
-    // one the farthest point. The first of those as far, so that it does not
-    // change over with the last digits of a recompute
-    gp_Pnt at;
-    gp_Vec along;
-    for (const bool straight : {true, false}) {
-        double farthest = -1.0;
-        for (TopExp_Explorer xp(outline, TopAbs_EDGE); xp.More(); xp.Next()) {
-            const TopoDS_Edge& edge = TopoDS::Edge(xp.Current());
-            if (BRep_Tool::Degenerated(edge)) {
-                continue;
-            }
-            BRepAdaptor_Curve curve(edge);
-            if (straight && curve.GetType() != GeomAbs_Line) {
-                continue;
-            }
-            const double first = curve.FirstParameter();
-            const double range = curve.LastParameter() - first;
-            const int count = straight ? 2 : 32;
-            for (int i = 1; i < count; ++i) {
-                gp_Pnt p;
-                gp_Vec d;
-                curve.D1(first + range * i / count, p, d);
-                const double distance = p.Distance(middle);
-                if (distance > farthest + 1e-4 * size && d.Magnitude() > gp::Resolution()) {
-                    farthest = distance;
-                    at = p;
-                    along = d;
-                }
+    // The middle of the straight edge nearest the outline's middle, or
+    // without a straight one the nearest point: pulled in from there the
+    // handle is at the middle as the profile is used up. Of those only that
+    // have all of the outline behind them, not the side of a slot. The first
+    // of those as near, so that it does not change over with the last digits
+    // of a recompute
+    struct Spot
+    {
+        gp_Pnt at;
+        gp_Vec out;
+        bool straight;
+    };
+    std::vector<Spot> spots;
+    std::vector<gp_Pnt> points;
+    const gp_Vec normal(plane.Axis().Direction());
+    for (TopExp_Explorer xp(outline, TopAbs_EDGE); xp.More(); xp.Next()) {
+        const TopoDS_Edge& edge = TopoDS::Edge(xp.Current());
+        if (BRep_Tool::Degenerated(edge)) {
+            continue;
+        }
+        BRepAdaptor_Curve curve(edge);
+        const bool straight = curve.GetType() == GeomAbs_Line;
+        const double first = curve.FirstParameter();
+        const double range = curve.LastParameter() - first;
+        const int count = straight ? 2 : 32;
+        points.push_back(curve.Value(first));
+        points.push_back(curve.Value(first + range));
+        for (int i = 1; i < count; ++i) {
+            gp_Pnt p;
+            gp_Vec d;
+            curve.D1(first + range * i / count, p, d);
+            points.push_back(p);
+            const gp_Vec out = d.Crossed(normal);
+            if (out.Magnitude() > gp::Resolution()) {
+                spots.push_back({p, out.Normalized(), straight});
             }
         }
-        if (farthest >= 0.0) {
-            found = true;
+    }
+    const double tiny = 1e-4 * size;
+    const Spot* best = nullptr;
+    for (const bool straight : {true, false}) {
+        double nearest = 0.0;
+        for (Spot& spot : spots) {
+            const double distance = spot.at.Distance(middle);
+            if (spot.straight != straight || (best && distance > nearest - tiny)) {
+                continue;
+            }
+            if (gp_Vec(middle, spot.at).Dot(spot.out) < 0.0) {
+                spot.out.Reverse();
+            }
+            // a chord stands for a curve here: a little of it may be in front
+            const bool outermost = std::none_of(points.begin(), points.end(), [&](const gp_Pnt& p) {
+                return gp_Vec(spot.at, p).Dot(spot.out) > 10.0 * tiny;
+            });
+            if (outermost) {
+                best = &spot;
+                nearest = distance;
+            }
+        }
+        if (best) {
             break;
         }
     }
-    if (!found) {
+    if (!best) {
         return;
     }
-    gp_Vec out = along.Crossed(gp_Vec(plane.Axis().Direction())).Normalized();
-    BRepClass_FaceClassifier beside(face, at.Translated(out * (1e-3 * size)), Precision::Confusion());
-    if (beside.State() == TopAbs_IN) {
-        out.Reverse();
-    }
+    found = true;
+    const gp_Pnt at = best->at;
+    const gp_Vec out = best->out;
     position = Base::Vector3d(at.X(), at.Y(), at.Z());
     outwards = Base::Vector3d(out.X(), out.Y(), out.Z());
 }
@@ -1850,6 +1872,7 @@ Gui::LinearGizmo* TaskSketchBasedParameters::makeFitGizmo()
         fitGizmo = new Gui::LinearGizmo(fitEdit);
         // not to be taken for a length's
         fitGizmo->setDraggerStyle(Gui::LinearDraggerStyle::Sphere);
+        fitGizmo->setSmallSteps(true);
     }
     return fitGizmo;
 }
@@ -1881,10 +1904,12 @@ bool TaskSketchBasedParameters::placeFitGizmo()
     if (fitGizmo) {
         if (fitPlace->found) {
             // An older feature's may run the other way (ProfileBased::_FitFlip)
+            Base::Vector3d position;
+            fitStart.multVec(fitPlace->position, position);
+            const Base::Vector3d outwards = fitStart.getRotation().multVec(fitPlace->outwards);
             fitGizmo->Gizmo::setDraggerPlacement(
-                fitPlace->position,
-                feature->_FitFlip.getValue() ? -fitPlace->outwards : fitPlace->outwards);
-            fitGizmo->setGear(fitPlace->size);
+                position,
+                feature->_FitFlip.getValue() ? -outwards : outwards);
         }
         fitGizmo->setVisibility(fitPlace->found);
     }

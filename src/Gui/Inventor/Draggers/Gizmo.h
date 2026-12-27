@@ -465,16 +465,11 @@ public:
      * the preference's, or the zoom's.
      */
     void setValueStep(std::optional<double> step);
-    /** For a length that is small beside what it is set on -- a fit's
-     * tolerance (register 1260): the handle travels a power of ten times the
-     * value, by \a size, that of the thing in mm: 10 below 50, 100 below 500,
-     * 1000 from there on, and less where the handle would stand more than
-     * half of \a size out. Its step is the zoom's divided by that, never the
-     * typed one, which is for lengths. The gear holds through a drag and
-     * after it, and is chosen again once the value is set otherwise, or the
-     * size is another. To be called whenever the handle is placed.
+    /** For a length that is small beside what it is set on, a fit's tolerance
+     * (register 1260): its step is a tenth of the zoom's, never the typed one,
+     * which is for lengths.
      */
-    void setGear(double size);
+    void setSmallSteps(bool on);
     StepKind stepKind() const override;
     double dragStep() const override;
     bool stepFollowsZoom() const override;
@@ -525,9 +520,7 @@ private:
     QMetaObject::Connection formulaDialogConnection;
     LinearDraggerStyle draggerStyle = LinearDraggerStyle::Arrow;
     std::optional<double> valueStep;
-    /// setGear(): the size it was chosen for, 0 without one, and the value
-    double gearSize = 0.0;
-    double gearedValue = 0.0;
+    bool smallSteps = false;
     float geometryScale = 1.0F;
     /// The step the zoom gives: the power of ten the handle's scale is in
     double zoomStep() const;

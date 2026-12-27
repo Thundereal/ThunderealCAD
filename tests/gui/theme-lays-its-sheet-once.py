@@ -102,17 +102,33 @@ def other_line(want, got):
 
 class Polishes(QtCore.QObject):
     """The style and whether a theme's sheet was on, each time the main window
-    was polished"""
+    was polished.
+
+    Where Qt takes the scheme from the palette, the sheet's link colour going into
+    it makes the scheme dark: the main window is told of a ThemeChange then and of a
+    StyleChange in the same turn, with the style and the sheet there were, and
+    nothing is polished (register 1229). That one is not counted."""
 
     def __init__(self):
         super().__init__()
         self.seen = []
+        self.scheme = False
         FreeCADGui.getMainWindow().installEventFilter(self)
 
     def eventFilter(self, _obj, event):
-        if event.type() == QtCore.QEvent.StyleChange:
-            self.seen.append((style(), themed()))
+        if event.type() == QtCore.QEvent.ThemeChange:
+            self.scheme = True
+            QtCore.QTimer.singleShot(0, self.scheme_told)
+        elif event.type() == QtCore.QEvent.StyleChange:
+            now = (style(), themed())
+            if self.scheme and self.seen and self.seen[-1] == now:
+                self.scheme = False  # one for each, a sheet laid in this turn counts
+            else:
+                self.seen.append(now)
         return False
+
+    def scheme_told(self):
+        self.scheme = False
 
 
 def polishes(watch, change):
@@ -211,6 +227,19 @@ def run():
                   style() == classic and app_sheet() == plain, (style(), len(app_sheet())))
     check("precondition: Dark and Light have the same style and other sheets",
           style() == other and looks["Dark"] != looks["Light"])
+
+    # the count itself: Dark's sheet laid a second time is two
+    by_theme("Classic")()
+    settle()
+
+    def lay_twice():
+        by_theme("Dark")()
+        QtCore.QTimer.singleShot(700, lambda: QtWidgets.QApplication.instance().setStyleSheet(
+            looks["Dark"] + "\n"))
+
+    seen = polishes(watch, lay_twice)
+    check("precondition: Dark's sheet laid once more is counted twice",
+          sum(1 for s, on in seen if on) == 2, tell(seen))
 
     for first in (True, False):
         how = "the %s written first" % ("style" if first else "sheet")

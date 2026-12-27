@@ -119,7 +119,10 @@ public:
 
     static QByteArray command(const QModelIndex &index)
     {
-        return index.data(CommandListModel::CommandNameRole).toByteArray();
+        // the expression completer has a text in the same role, an object's or a
+        // property's name: no command, and nothing to set a shortcut for
+        const QVariant name = index.data(CommandListModel::CommandNameRole);
+        return name.userType() == QMetaType::QByteArray ? name.toByteArray() : QByteArray();
     }
 
     /// What stands for the shortcut of a row, empty where nothing does

@@ -2605,6 +2605,38 @@ class TestView(Base):
         self.recompute()
         self.assertTrue(self.z(alone.Plane).isEqual(V(0, -1, 0), 1e-6), alone.Plane)
 
+    def test_a_pick_through_what_the_part_is_in(self):
+        # Picked in the view the part is reached through its container, which
+        # stands where it was moved to: every annotation was refused there,
+        # "the face is on no solid of the part"
+        plain = self.doc.addObject("Part::Box", "Plain")
+        inner = self.doc.addObject("App::Part", "Inner")
+        outer = self.doc.addObject("App::Part", "Outer")
+        for obj in (self.body, plain):
+            inner.addObject(obj)
+        outer.addObject(inner)
+        link = self.doc.addObject("App::Link", "Link")
+        link.LinkedObject = self.body
+        self.doc.recompute()
+        turn = App.Placement(V(50, 7, -3), App.Rotation(V(1, 2, 3), 50))
+        for name, moved in (("at rest", ()), ("the outer moved", (outer,)),
+                            ("both moved", (outer, inner)),
+                            ("and the part itself", (outer, inner, self.body, plain, link))):
+            for obj in (outer, inner, self.body, plain, link):
+                obj.Placement = turn if obj in moved else App.Placement()
+            self.doc.recompute()
+            with self.subTest(name=name):
+                for kind, shape in (("Face", self.hole.Shape.Faces), ("Edge", self.hole.Shape.Edges),
+                                    ("Vertex", self.hole.Shape.Vertexes)):
+                    for i in range(len(shape)):
+                        sub = "%s.%s%d" % (self.hole.Name, kind, i + 1)
+                        wanted = PMI.solidReference(self.body, sub)
+                        self.assertEqual(wanted[0], self.solid)
+                        for top, way in ((outer, "Inner.Body." + sub), (inner, "Body." + sub),
+                                         (link, sub)):
+                            self.assertEqual(PMI.solidReference(top, way), wanted, (top.Name, way))
+                self.assertEqual(PMI.solidReference(outer, "Inner.Plain.Face3"), (plain, "Face3"))
+
     def turned(self, name, angle=30.0, holder=False):
         """The part turned about z and moved, alone or in an App::Part that is
         too; a PMI view looking square at its front. Where it stands, the view"""

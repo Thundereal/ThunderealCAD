@@ -85,11 +85,13 @@ class Trimex(gui_base_original.Modifier):
         """Execute when the command is called."""
         super().Activated(name="Trimex")
         self.edges = []
+        self.face = None
         self.placement = None
         self.ghost = []
         self.linetrack = None
         self.color = None
         self.width = None
+        self.greyed = None
         if self.ui:
             if not Gui.Selection.getSelection():
                 self.ui.selectUi(on_close_call=self.finish)
@@ -126,20 +128,24 @@ class Trimex(gui_base_original.Modifier):
             self.obj = sel.Object
             if len(self.obj.Shape.Faces) == 1:
                 # simple extrude mode, the object itself is extruded
-                pass
+                self.face = self.obj.Shape
             elif len(sel.SubObjects) == 1 and sel.SubObjects[0].ShapeType == "Face":
-                # face extrude mode, a new object is created
-                self.obj = self.doc.addObject("Part::Feature", "Face")
-                self.obj.Shape = sel.SubObjects[0]
+                # face extrude mode, the face becomes an object with the
+                # extrusion made of it, in one step (trimObject)
+                self.obj = None
+                self.face = sel.SubObjects[0]
             else:
                 self.obj = None
                 self.finish()
                 _err(translate("draft", "Only a single face can be extruded"))
                 return
             self.extrudeMode = True
-            self.normal = self.obj.Shape.Faces[0].normalAt(0.5, 0.5)
-            self.ghost = [trackers.ghostTracker([self.obj]), trackers.lineTracker(dotted=True)]
-            self.ghost += [trackers.lineTracker() for _ in self.obj.Shape.Vertexes]
+            self.normal = self.face.Faces[0].normalAt(0.5, 0.5)
+            self.ghost = [
+                trackers.ghostTracker([self.obj or self.face]),
+                trackers.lineTracker(dotted=True),
+            ]
+            self.ghost += [trackers.lineTracker() for _ in self.face.Vertexes]
         else:
             # normal wire trimex mode
             self.color = self.obj.ViewObject.LineColor
@@ -155,8 +161,8 @@ class Trimex(gui_base_original.Modifier):
                     self.finish()
                     _err(translate("draft", "Trimex does not support this object type"))
                     return
-            self.obj.ViewObject.LineColor = (0.5, 0.5, 0.5)
-            self.obj.ViewObject.LineWidth = 1
+            self.greyed = self.obj
+            self.set_look((0.5, 0.5, 0.5), 1)
             self.extrudeMode = False
             self.ghost = []
             lc = self.color
@@ -250,7 +256,7 @@ class Trimex(gui_base_original.Modifier):
 
     def extrude(self, shift=False, real=False):
         """Redraw the ghost in extrude mode."""
-        self.newpoint = self.obj.Shape.Faces[0].CenterOfMass
+        self.newpoint = self.face.Faces[0].CenterOfMass
         dvec = self.point.sub(self.newpoint)
         if not shift:
             delta = DraftVecUtils.project(dvec, self.normal)
@@ -270,7 +276,7 @@ class Trimex(gui_base_original.Modifier):
         self.ghost[1].p2(self.newpoint + dvec)
         # Update the vertex lineTrackers:
         for i in range(2, len(self.ghost)):
-            base = self.obj.Shape.Vertexes[i - 2].Point
+            base = self.face.Vertexes[i - 2].Point
             self.ghost[i].p1(base)
             self.ghost[i].p2(base + delta)
         return delta.Length
@@ -427,6 +433,9 @@ class Trimex(gui_base_original.Modifier):
             # print("delta", delta)
             self.doc.openTransaction("Extrude")
             Gui.addModule("Draft")
+            if not self.obj:
+                self.obj = self.doc.addObject("Part::Feature", "Face")
+                self.obj.Shape = self.face
             obj = extrude.extrude(self.obj, delta, solid=True)
             self.doc.commitTransaction()
             self.obj = obj
@@ -577,13 +586,35 @@ class Trimex(gui_base_original.Modifier):
             if self.ghost:
                 for g in self.ghost:
                     g.finalize()
+            if self.greyed:
+                self.set_look(self.color, self.width)
+                self.greyed = None
             if self.obj:
-                if self.color:
-                    self.obj.ViewObject.LineColor = self.color
-                if self.width:
-                    self.obj.ViewObject.LineWidth = self.width
                 gui_utils.select(self.obj)
         super().finish()
+
+    def set_look(self, color, width):
+        """Set the look of the trimmed line while the tool runs.
+
+        It is the tool's, no change of the document: in no undo step.
+        """
+        vobj = self.greyed.ViewObject
+        # the look is kept on both, and what follows the color is written with it
+        names = ("LineColor", "LineWidth", "LineMaterial", "LineColorArray", "ElementAppearance")
+        quiet = [
+            (holder, name)
+            for holder in (self.greyed, vobj)
+            for name in names
+            if name in holder.PropertiesList and "NoModify" not in holder.getPropertyStatus(name)
+        ]
+        for holder, name in quiet:
+            holder.setPropertyStatus(name, "NoModify")
+        try:
+            vobj.LineColor = color
+            vobj.LineWidth = width
+        finally:
+            for holder, name in quiet:
+                holder.setPropertyStatus(name, "-NoModify")
 
     def numericRadius(self, dist):
         """Validate the entry fields in the user interface.

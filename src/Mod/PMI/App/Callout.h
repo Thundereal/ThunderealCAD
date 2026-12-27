@@ -25,9 +25,12 @@
 #ifndef PMI_CALLOUT_H
 #define PMI_CALLOUT_H
 
+#include <array>
+#include <functional>
 #include <string>
 #include <vector>
 
+#include <Bnd_Box.hxx>
 #include <gp_Ax3.hxx>
 #include <gp_Pnt.hxx>
 #include <TopoDS_Shape.hxx>
@@ -86,7 +89,15 @@ public:
     /// looks the same way its own turn stays, whatever became of the part
     /// since: a recompute turns no annotation. Empty in a new one, and in one
     /// of a file older than this
+    /// Without such a view, where it was placed for a reader: Reader as it
+    /// was then
     App::PropertyFloatList PlacedBy;
+    /// The way to who made it, or last put it on something, in the part's
+    /// coordinates (register 1273): of the planes that suit it as well its
+    /// automatic place takes one that is read from there. It is chosen once
+    /// (PlacedBy): looked at from elsewhere, or recomputed, it stays. Zero
+    /// where nobody looked -- a script, an older file: the first of them
+    App::PropertyVector Reader;
     Part::PropertyPartShape Presentation;
     /// Where each part of Presentation the view turns to read upright turns
     /// about, in Plane's coordinates: Presentation's sub-shapes after the
@@ -227,8 +238,9 @@ public:
     /// The plane a callout on \a feature takes: the face's own if planar,
     /// else the standard view looking most squarely at it; \a target is the
     /// point on the feature the leader goes to
+    /// With \a reads the callout it is for, whose Reader then has a say
     static bool defaultPlane(const ElementReference* feature, double h, gp_Ax3& plane,
-                             gp_Pnt& target);
+                             gp_Pnt& target, const Callout* reads = nullptr);
     /// The point on the feature a leader goes to
     static bool targetPoint(const ElementReference* feature, gp_Pnt& target);
 
@@ -278,6 +290,26 @@ protected:
     /// PlacedBy, set to the view that gives it its plane now
     void keepPlacedBy();
 
+    /// The part's six main views, each its right, up and toward the reader,
+    /// in the order they are taken in where nothing else decides
+    static const std::array<gp_Ax3, 6>& mainViews();
+    /// The one of them that looks most along \a toward
+    static const gp_Ax3& mainView(const gp_Dir& toward);
+    /** Which of \a from, directions toward the reader that suit it equally,
+     * its plane takes (register 1273). Without a Reader the first. Else the
+     * one it has, if it was chosen for this Reader; else, of those facing him
+     * and not too flat, one where what is drawn lies beside the part as he
+     * sees it before one where it lies on it, and of these the one facing him
+     * most, the first of those that do so about as well.
+     * \a drawn gives the corners of what is drawn there, in the part's
+     * coordinates; \a shut whether there it would point into the part
+     */
+    gp_Dir chosen(const std::vector<gp_Dir>& from,
+                  const std::function<std::vector<gp_Pnt>(const gp_Dir&)>& drawn = {},
+                  const std::function<bool(const gp_Dir&)>& shut = {}) const;
+    /// The box of \a part's shape, kept while that is the same
+    const Bnd_Box& boxOf(const App::DocumentObject* part) const;
+
     /// Set while the callout changes its own properties (its plane as it is
     /// placed, a limits dimension's deviations about a nominal measured
     /// again): no edit by the user
@@ -303,6 +335,7 @@ private:
         gp_Pnt target;
     };
     mutable Landing _landing;
+    mutable std::vector<std::pair<TopoDS_Shape, Bnd_Box>> _boxes;
 };
 
 }  // namespace PMI

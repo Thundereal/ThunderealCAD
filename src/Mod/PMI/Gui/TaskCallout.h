@@ -182,6 +182,9 @@ private:
     /// these make, or as \a type; another annotation as it is
     bool putOn(App::DocumentObject* part, const std::vector<std::string>& elements, long type,
                std::string& why);
+    /// Its automatic position from now on chosen for who looks at it here
+    /// (Callout::Reader)
+    static void readFromHere(PMI::Callout* callout, const Base::Placement* seen = nullptr);
     bool putSide(std::size_t side, App::DocumentObject* part,
                  const std::vector<std::string>& elements, std::string& why);
     /// After it was put on something else: the ticked ones along, the

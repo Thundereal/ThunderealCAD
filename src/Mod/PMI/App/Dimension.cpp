@@ -378,6 +378,10 @@ gp_Ax3 Dimension::facing(const gp_Dir& z) const
             best = v;
         }
     }
+    if (Reader.getValue().Length() > 0.5) {
+        const gp_Dir first = best.Direction().Dot(z) < 0 ? z.Reversed() : z;
+        return mainView(chosen({first, first.Reversed()}));
+    }
     return best;
 }
 
@@ -824,22 +828,42 @@ bool Dimension::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
     }
     // The standard view most square to what is measured: top, front, right
     // (z toward the reader), with its right and up
-    const gp_Ax3 views[] = {gp_Ax3(gp_Pnt(), gp::DZ(), gp::DX()),
-                            gp_Ax3(gp_Pnt(), -gp::DY(), gp::DX()),
-                            gp_Ax3(gp_Pnt(), gp::DX(), gp::DY())};
-    gp_Ax3 view = views[0];
+    // -- and of those as square the one its reader has the most of
+    std::vector<gp_Dir> square;
     double best = 2;
-    for (const auto& v : views) {
-        double d = std::fabs(gp_Vec(v.Direction()).Dot(x));
+    for (const auto& v : mainViews()) {
+        const double d = std::fabs(gp_Vec(v.Direction()).Dot(x));
         if (d < best - 1e-9) {
             best = d;
-            view = v;
+            square.clear();
+        }
+        if (d < best + 1e-9) {
+            square.push_back(v.Direction());
         }
     }
+    gp_Ax3 view;
     // In a PMI view whose plane holds what is measured: that view
     gp_Ax3 frame;
     if (viewFrame(frame) && std::fabs(gp_Vec(frame.Direction()).Dot(x)) < 1e-6) {
         view = frame;
+    }
+    else {
+        view = mainView(chosen(square, [&](const gp_Dir& z) {
+            // Its line, or its value where that is longer, and the value over it
+            std::vector<gp_Pnt> res;
+            gp_Ax3 at;
+            if (beside(mainView(z), h, x, p1, p2, s1, s2, at)) {
+                Drawing scratch;
+                const double half =
+                    std::max(label(scratch, h, 0, 0), std::fabs(gp_Vec(p1, p2).Dot(x))) / 2;
+                const gp_Vec right(at.XDirection()), up(at.YDirection());
+                for (auto [u, v] : {std::pair(-half, 0.0), std::pair(half, 0.0),
+                                    std::pair(half, 2 * h), std::pair(-half, 2 * h)}) {
+                    res.push_back(at.Location().Translated(right * u + up * v));
+                }
+            }
+            return res;
+        }));
     }
     if (!beside(view, h, x, p1, p2, s1, s2, plane)) {
         return Callout::autoPlane(h, plane, target);
@@ -1039,12 +1063,7 @@ bool Dimension::beside(const gp_Ax3& view, double h, gp_Vec x, const gp_Pnt& p1,
     // between two holes' axes would be inside it, and dimensions landing
     // beside the part together are stacked a slot apart (autoSlot)
     for (auto f : references()) {
-        auto part = freecad_cast<Part::Feature*>(f->part());
-        if (!part) {
-            continue;
-        }
-        Bnd_Box box;
-        BRepBndLib::Add(part->Shape.getShape().getShape(), box);
+        const Bnd_Box& box = boxOf(f->part());
         if (box.IsVoid()) {
             continue;
         }

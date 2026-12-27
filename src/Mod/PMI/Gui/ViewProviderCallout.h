@@ -173,7 +173,13 @@ public:
     static PMI::Callout* placedBy(PMI::Callout* callout);
     /// The 3D view it is edited in, as it is turned now: right, up and toward
     /// the reader, in the annotation's own space. False without such a view
-    bool presentView(gp_Ax3& frame) const;
+    bool presentView(gp_Ax3& frame, const Base::Placement* seen = nullptr) const;
+    /// The way to the reader now, in the part's coordinates, for
+    /// Callout::Reader: that of the PMI view active in the 3D view, else of
+    /// the 3D view. Zero without either
+    /// -- a pick may have come through a link, where no annotation is drawn:
+    /// \a seen is where its coordinates were seen by it (PMI::Api::spaceAt)
+    Base::Vector3d readerNow(const Base::Placement* seen = nullptr) const;
     /// The icon of an annotation's kind, by its name in the resources
     static const char* iconName(const App::DocumentObject* obj);
     /// \a obj, an annotation, drawn again after a change of it, and with it

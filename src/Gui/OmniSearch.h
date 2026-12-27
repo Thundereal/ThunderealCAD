@@ -198,10 +198,11 @@ GuiExport bool resolveObject(const QString &query, App::DocumentObject *owner, O
 
 /** Resolve an object query against a document rather than an owner.
  *
- * The owner is the document's first object, so "Box.Length", "<<Label>>"
- * and "Doc#Box" resolve as resolveObject() resolves them, without a
- * selection to take the owner from -- the remote viewer's case. The
- * "#." forms resolve on an empty document too. No local objects: a
+ * The document's first object stands in for the owner, so "Box.Length",
+ * "<<Label>>" and "Doc#Box" resolve as resolveObject() resolves them,
+ * without a selection to take the owner from -- the remote viewer's case.
+ * A text that names no object ("Length") is no match, not that object's
+ * property. The "#." forms resolve on an empty document too. No local objects: a
  * leading '.' is the owner's member, as in an expression.
  */
 GuiExport bool resolveInDocument(const QString &query, App::Document *doc, ObjectMatch &out);

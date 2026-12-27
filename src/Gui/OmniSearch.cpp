@@ -380,10 +380,32 @@ App::Property *pathProperty(App::DocumentObject *owner, const std::string &txt,
     return nullptr;
 }
 
+// Whether a query, "Box.Length" or "Doc#<<My box>>", says the object it is
+// about. Asked of the text: the parser writes its owner into a path that
+// has no object, and the two are the same then.
+bool beginsWithObject(const std::string &txt, const App::DocumentObject *obj)
+{
+    const int sep = documentSeparator(txt);
+    const std::string rest = txt.substr(sep < 0 ? 0 : sep + 1);
+    const std::string label = obj->Label.getStrValue();
+    for (const auto &name : {std::string(obj->getNameInDocument()), label,
+                             label.empty() ? label : App::quote(label)}) {
+        if (name.empty() || rest.compare(0, name.size(), name) != 0)
+            continue;
+        const auto next = rest.find_first_not_of(" \t", name.size());
+        if (next == std::string::npos || rest[next] == '.')
+            return true;
+    }
+    return false;
+}
+
 // resolveObject() and resolveInDocument() share this: defaultDoc is what
-// a bare '#' names, owner (possibly null) what the rest parses against
+// a bare '#' names, owner (possibly null) what the rest parses against.
+// standIn: nobody chose the owner, so a path that names no object of its
+// own, which an expression reads as the owner's, is no match
 bool resolveQuery(const QString &query, App::Document *defaultDoc, App::DocumentObject *owner,
-                  OmniSearch::ObjectMatch &out, const std::vector<App::DocumentObject*> *locals)
+                  OmniSearch::ObjectMatch &out, const std::vector<App::DocumentObject*> *locals,
+                  bool standIn)
 {
     std::string txt = query.trimmed().toUtf8().constData();
     if (txt.empty())
@@ -408,10 +430,18 @@ bool resolveQuery(const QString &query, App::Document *defaultDoc, App::Document
     bool local = txt[0] == '.';
     if (local && locals && locals->empty())
         return false;
+    auto namesObject = [&](const App::DocumentObject *obj) {
+        return !standIn || local || obj != owner || beginsWithObject(txt, owner);
+    };
 
     // A property reference first: "Box.Length", "Part.Box.Placement",
     // "Box.ViewObject.ShapeColor".
-    if (auto prop = pathProperty(owner, txt, out.obj, out.path)) {
+    auto prop = pathProperty(owner, txt, out.obj, out.path);
+    if (prop && !namesObject(out.obj.getObject())) {
+        out = OmniSearch::ObjectMatch();
+        prop = nullptr;
+    }
+    if (prop) {
         out.prop = prop;
         out.props.push_back(prop);
         if (local && locals) {
@@ -442,7 +472,7 @@ bool resolveQuery(const QString &query, App::Document *defaultDoc, App::Document
         if (path.getPropertyName() != "_self")
             return false;
         auto obj = path.getDocumentObject();
-        if (!obj)
+        if (!obj || !namesObject(obj))
             return false;
         out.obj = App::SubObjectT(obj, path.getSubObjectName().c_str());
         out.prop = nullptr;
@@ -464,7 +494,7 @@ bool OmniSearch::resolveObject(const QString &query, App::DocumentObject *owner,
     out = ObjectMatch();
     if (!owner || !owner->isAttachedToDocument())
         return false;
-    return resolveQuery(query, owner->getDocument(), owner, out, locals);
+    return resolveQuery(query, owner->getDocument(), owner, out, locals, false);
 }
 
 bool OmniSearch::resolveInDocument(const QString &query, App::Document *doc, ObjectMatch &out)
@@ -473,7 +503,7 @@ bool OmniSearch::resolveInDocument(const QString &query, App::Document *doc, Obj
     if (!doc)
         return false;
     const auto &objs = doc->getObjects();
-    return resolveQuery(query, doc, objs.empty() ? nullptr : objs.front(), out, nullptr);
+    return resolveQuery(query, doc, objs.empty() ? nullptr : objs.front(), out, nullptr, true);
 }
 
 App::PropertyContainer *OmniSearch::documentView(App::Document *doc, const std::string &name)

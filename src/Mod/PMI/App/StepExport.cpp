@@ -229,9 +229,12 @@ struct Exported
     Part::TopoShape placed;
     /// The set's coordinates to the placed shape's
     gp_Trsf setToPlaced;
-    /// The placed shape's -- the document's, where a view's camera is -- to
-    /// the label's
+    /// The placed shape's -- those of the container the part is in -- to the
+    /// label's
     gp_Trsf placedToLabel;
+    /// The document's, where a view's camera is, to the label's: a container
+    /// may stand moved
+    gp_Trsf documentToLabel;
 
     /// The label's element of index \a i of the placed shape's \a type
     TopoDS_Shape at(TopAbs_ShapeEnum type, int i) const
@@ -409,6 +412,11 @@ private:
         ex.toLocal = placedToLabel * setToPlaced;
         ex.setToPlaced = setToPlaced;
         ex.placedToLabel = placedToLabel;
+        ex.documentToLabel = placedToLabel;
+        if (auto container = App::GeoFeatureGroupExtension::getGroupOfObject(part)) {
+            ex.documentToLabel = placedToLabel
+                * trsfOf(App::GeoFeature::getGlobalPlacement(container)).Inverted();
+        }
         ex.placed = placed;
         ex.label = proto;
         ex.shape = shape;
@@ -463,7 +471,7 @@ private:
                     continue;
                 }
                 gp_Trsf toLabel =
-                    ex->placedToLabel * trsfOf(geo->globalPlacement());
+                    ex->documentToLabel * trsfOf(geo->globalPlacement());
                 gp_Ax3 pos = gp_Ax3(ax2Of(toLabel));
                 TCollection_AsciiString name = ascii(stepName(item))->String();
                 // Its colour, as the file drew it; its layer, and whether it is shown -- the
@@ -531,7 +539,7 @@ private:
                 if (shape.IsNull()) {
                     continue;
                 }
-                shape = shape.Located(TopLoc_Location(ex->placedToLabel
+                shape = shape.Located(TopLoc_Location(ex->documentToLabel
                                                       * trsfOf(feat->globalPlacement())));
                 // A cylindrical face alone: its cylinder
                 TopExp_Explorer faces(shape, TopAbs_FACE);
@@ -1809,7 +1817,7 @@ private:
     /// the part's extent fills.
     void view(View* v, Exported& ex)
     {
-        gp_Trsf cam = ex.placedToLabel * trsfOf(v->Camera.getValue());
+        gp_Trsf cam = ex.documentToLabel * trsfOf(v->Camera.getValue());
         gp_Ax2 frame = ax2Of(cam);
         gp_Pnt at = frame.Location();
         gp_Dir z = frame.Direction();
@@ -1846,7 +1854,7 @@ private:
         // plane's normal says (NIST FTC-11's section view)
         NCollection_Sequence<TDF_Label> planes;
         if (v->Clip.getValue()) {
-            gp_Ax2 cut = ax2Of(ex.placedToLabel * trsfOf(v->ClipPlane.getValue()));
+            gp_Ax2 cut = ax2Of(ex.documentToLabel * trsfOf(v->ClipPlane.getValue()));
             Handle(XCAFDoc_ClippingPlaneTool) clipping =
                 XCAFDoc_DocumentTool::ClippingPlaneTool(_info.hDoc->Main());
             planes.Append(clipping->AddClippingPlane(gp_Pln(gp_Ax3(cut)),

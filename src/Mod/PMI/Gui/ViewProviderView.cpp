@@ -66,6 +66,7 @@
 #include <Mod/PMI/App/Callout.h>
 #include <Mod/PMI/App/View.h>
 
+#include "TaskCallout.h"
 #include "ViewProviderCallout.h"
 #include "ViewProviderView.h"
 
@@ -641,6 +642,7 @@ void ViewProviderView::redrawEyes(const App::Document* doc)
             }
         }
     }
+    TaskDlgCallout::eyesChanged(doc);
 }
 
 bool ViewProviderView::isShow() const

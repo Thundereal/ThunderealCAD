@@ -4856,6 +4856,18 @@ fc_add_gui_test(GuiAnotherDocumentInTheFilesPlace_tests_run
                 another-document-in-the-files-place.py
                 --timeout 180)
 
+# In an annotation's panel the Pick button gives way before the name of what it is on
+# (register 1238)
+fc_add_gui_test(GuiPMIPickGivesWay_tests_run
+                pmi-pick-gives-way.py
+                --timeout 240)
+
+# An overlay panel dragged narrower than its task panel stops there and does not jump
+# (register 1239)
+fc_add_gui_test(GuiOverlayStopsAtItsLeastWidth_tests_run
+                overlay-stops-at-its-least-width.py
+                --timeout 240)
+
 # Every save names who asked for it (docs/HandsOnQueue.md entry 167).
 fc_add_gui_test(GuiSaveTrigger_tests_run
                 save-trigger.py

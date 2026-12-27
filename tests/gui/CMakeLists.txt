@@ -2396,6 +2396,13 @@ fc_add_gui_test(GuiProgressiveLoadDiff_tests_run
                 progressive-load-diff.py
                 --timeout 1500)
 
+# A reference image keeps the size its user gave it when it is opened, merged
+# or copied from a standard file, whose picture is read after the objects
+# (register 1265)
+fc_add_gui_test(GuiReferenceImageKeepsItsSize_tests_run
+                reference-image-keeps-its-size.py
+                --timeout 200)
+
 # An automatic datum plane comes back from a file at its saved size in
 # either open mode, and the origin sized over it with it: it sized itself
 # only during the load, before the features after it had a visual

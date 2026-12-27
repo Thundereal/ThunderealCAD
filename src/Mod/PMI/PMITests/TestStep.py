@@ -2714,6 +2714,78 @@ class TestStepExport(Base):
                          (a.DiagonalLength, b.DiagonalLength)):
                 self.assertAlmostEqual(x, y, delta=1e-6, msg=name)
 
+    def test_a_view_of_a_plain_shape_that_stands_turned(self):
+        """A file of two solids is read with each where it stands, turned: the
+        annotations lie as the file has them, those in the view's plane found
+        to face it, and written and read again the same (1283)"""
+        turn = App.Placement(V(50, 7, -3), App.Rotation(V(1, 2, 3), 50))
+        doc = App.newDocument("PMIPlain")
+        self.addCleanup(App.closeDocument, doc.Name)
+        box = doc.addObject("Part::Box", "Plain")
+        box.Placement = turn
+        other = doc.addObject("Part::Cylinder", "Other")
+        other.Placement.Base = V(-20, 0, 0)
+        holder = doc.addObject("App::Part", "Holder")
+        for obj in (box, other):
+            holder.addObject(obj)
+        doc.recompute()
+        pmi = PMI.getSet(box)
+        made = {}
+        for face, name in (("Face6", "OnTop"), ("Face3", "OnFront")):
+            feature = doc.addObject("PMI::TolerancedFeature", "Feature" + name)
+            tolerance = doc.addObject("PMI::GeometricTolerance", name)
+            pmi.addObject(feature)
+            pmi.addObject(tolerance)
+            feature.References = [(box, [face])]
+            tolerance.Characteristic = "Flatness" if name == "OnTop" else "ProfileOfSurface"
+            tolerance.Value = 0.05
+            tolerance.Feature = feature
+            made[name] = tolerance
+        view = doc.addObject("PMI::View", "Straight")
+        pmi.addObject(view)
+        view.Camera = turn
+        view.AnnotationPlane = False
+        doc.recompute()
+        PMI.show(view, list(made.values()))
+        doc.recompute()
+
+        def state(d):
+            """Each tolerance's plane, the view's camera, and what faces it"""
+            v = objects(d, "View")[0]
+            return ({t.Characteristic: App.Placement(t.Plane)
+                     for t in objects(d, "GeometricTolerance")},
+                    App.Placement(v.Camera), [t.Characteristic for t in PMI.facing(v)])
+
+        def same(a, b, name):
+            for axis in (V(1, 0, 0), V(0, 0, 1)):
+                self.assertLess((a.Rotation.multVec(axis) - b.Rotation.multVec(axis)).Length,
+                                1e-6, name)
+
+        planes, camera, facing = state(doc)
+        self.assertEqual(facing, ["Flatness"])
+        folder = tempfile.mkdtemp(prefix="pmi-turned-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        parts = [holder]
+        for time in ("once", "again"):
+            with self.subTest(time=time):
+                path = os.path.join(folder, time + ".step")
+                Import.export(parts, path)
+                back = self.read(path)
+                solid = objects(back, "AnnotationSet")[0].Part
+                same(solid.Placement, turn, "solid")
+                got = state(back)
+                self.assertEqual(sorted(got[0]), sorted(planes))
+                for name, plane in planes.items():
+                    same(got[0][name], plane, name)
+                same(got[1], camera, "camera")
+                self.assertEqual(got[2], ["Flatness"])
+                for t in objects(back, "GeometricTolerance"):
+                    t.touch()
+                back.recompute()
+                for name, plane in state(back)[0].items():
+                    same(got[0][name], plane, name)
+                parts = [solid.getParentGeoFeatureGroup()]
+
     def test_views_written_and_read_back(self):
         origs = {v.Label: v for v in objects(self.doc, "View")}
 

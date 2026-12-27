@@ -2605,6 +2605,55 @@ class TestView(Base):
         self.recompute()
         self.assertTrue(self.z(alone.Plane).isEqual(V(0, -1, 0), 1e-6), alone.Plane)
 
+    def test_a_view_of_a_plain_shape_that_stands_turned(self):
+        # A Body's annotations are in it, a plain shape's beside it: the view's
+        # plane was theirs less the shape's own turn, and they lay so far off it
+        turn = App.Placement(V(50, 7, -3), App.Rotation(V(1, 2, 3), 50))
+        other = App.Placement(V(9, 9, 9), App.Rotation(V(3, 1, 0), 35))
+        cases = (("at rest", None, App.Placement()), ("turned", None, turn),
+                 ("at rest in a moved part", other, App.Placement()),
+                 ("turned in a moved part", other, turn))
+        for name, outer, placement in cases:
+            with self.subTest(name=name):
+                box = self.doc.addObject("Part::Box", "Plain")
+                box.Placement = placement
+                if outer:
+                    group = self.doc.addObject("App::Part", "Outer")
+                    group.Placement = outer
+                    group.addObject(box)
+                space = outer or App.Placement()
+                self.doc.recompute()
+                self.set = PMI.getSet(box)
+                top = self.feature(box.Shape.Faces[5].CenterOfMass, solid=box)
+                front = self.feature(box.Shape.Faces[2].CenterOfMass, solid=box)
+                ontop, beside = [
+                    self.add("GeometricTolerance", n, Characteristic="Flatness", Feature=f,
+                             Value=0.05) for n, f in (("OnTop", top), ("Beside", front))]
+                self.recompute()
+
+                def seen(callout):
+                    return self.z(space.multiply(callout.Plane))
+
+                # Straight onto the box's own top
+                camera = space.multiply(placement)
+                view = self.add("View", "View", Camera=camera, AnnotationPlane=False)
+                self.recompute()
+                self.assertTrue(seen(ontop).isEqual(self.z(camera), 1e-9), seen(ontop))
+                self.assertEqual(PMI.facing(view), [ontop])
+                PMI.show(view, [ontop, beside])
+                view.AnnotationPlane = True
+                self.recompute()
+                for o in (ontop, beside):
+                    self.assertTrue(seen(o).isEqual(self.z(camera), 1e-6), (o.Name, seen(o)))
+                # And onto its front: straight by the box's own axes, so it
+                # gives its plane still
+                camera = camera.multiply(App.Placement(V(), App.Rotation(V(1, 0, 0), 90)))
+                PMI.lookFrom(view, camera)
+                self.recompute()
+                self.assertTrue(view.AnnotationPlane)
+                for o in (ontop, beside):
+                    self.assertTrue(seen(o).isEqual(self.z(camera), 1e-6), (o.Name, seen(o)))
+
     def test_a_pick_through_what_the_part_is_in(self):
         # Picked in the view the part is reached through its container, which
         # stands where it was moved to: every annotation was refused there,

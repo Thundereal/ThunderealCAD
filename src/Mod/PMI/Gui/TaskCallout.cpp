@@ -459,11 +459,9 @@ void TaskCallout::addSides(QFormLayout* form)
         row.pick->setCheckable(true);
         row.pick->setToolTip(tr("Pick the face, edge or point in the 3D view.\nCtrl adds one, "
                                 "or takes it out. Esc ends."));
-        row.row = new QWidget(this);
-        auto line = new QHBoxLayout(row.row);
-        line->setContentsMargins(0, 0, 0, 0);
-        line->addWidget(row.label, 1);
-        line->addWidget(row.pick);
+        auto line = new PanelWidth::NameAndButton(
+            row.label, row.pick, Gui::BitmapFactory().iconFromTheme("view-select"), this);
+        row.row = line;
         if (i == 0) {
             _add = new QToolButton(this);
             _add->setObjectName(QStringLiteral("addElement"));
@@ -471,7 +469,7 @@ void TaskCallout::addSides(QFormLayout* form)
             _add->setCheckable(true);
             _add->setToolTip(tr("Add: each face, edge or point clicked in the 3D view is added. "
                                 "Esc ends."));
-            line->addWidget(_add);
+            line->add(_add);
             connect(_add, &QToolButton::toggled, this, [this](bool on) {
                 // Its own way of waiting: the pick of the first row, that adds
                 if (on != _sides[0].pick->isChecked()) {

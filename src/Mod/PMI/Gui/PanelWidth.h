@@ -25,15 +25,23 @@
 #ifndef PMIGUI_PANELWIDTH_H
 #define PMIGUI_PANELWIDTH_H
 
+#include <algorithm>
+#include <vector>
+
 #include <QAbstractItemView>
 #include <QAbstractSpinBox>
 #include <QComboBox>
+#include <QEvent>
 #include <QFormLayout>
+#include <QIcon>
 #include <QLabel>
+#include <QPushButton>
 #include <QSignalBlocker>
 #include <QStyle>
+#include <QStyleOptionButton>
 #include <QStyleOptionComboBox>
 #include <QStylePainter>
+#include <QToolButton>
 
 /** An annotation's panel is narrow (register 1115): it lives in a dock the
  * user keeps slim, and a panel that asks for more pushes the 3D view aside.
@@ -121,6 +129,148 @@ protected:
         opt.currentText = opt.fontMetrics.elidedText(opt.currentText, Qt::ElideRight, room - 4);
         painter.drawControl(QStyle::CE_ComboBoxLabel, opt);
     }
+};
+
+/** A name with a button beside it. The name says more than the button does, so
+ * the button gives way first: its word is there while the name is whole beside
+ * it, and its icon alone when it is not (register 1238). A layout took it the
+ * other way round, the button's text for its least width, and the name was cut.
+ * Laid out by hand: the least width is the icon's, whichever the button shows.
+ */
+class NameAndButton: public QWidget
+{
+public:
+    NameAndButton(QLabel* name, QPushButton* button, const QIcon& icon, QWidget* parent)
+        : QWidget(parent)
+        , name(name)
+        , button(button)
+        , icon(icon)
+        , word(button->text())
+    {
+        name->setParent(this);
+        button->setParent(this);
+        button->setAccessibleName(word);
+        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    }
+
+    /// One more, small and as wide as it is, at the end of the row
+    void add(QToolButton* small)
+    {
+        small->setParent(this);
+        more.push_back(small);
+    }
+
+    QSize sizeHint() const override
+    {
+        return {nameWidth() + besideName(true), rowHeight()};
+    }
+
+    QSize minimumSizeHint() const override
+    {
+        return {name->minimumSizeHint().width() + besideName(false), rowHeight()};
+    }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override
+    {
+        QWidget::resizeEvent(event);
+        place();
+    }
+
+    void showEvent(QShowEvent* event) override
+    {
+        QWidget::showEvent(event);
+        place();
+    }
+
+    bool event(QEvent* event) override
+    {
+        // The name, or what the button and the small one look like, changed
+        if (event->type() == QEvent::LayoutRequest) {
+            updateGeometry();
+            place();
+        }
+        return QWidget::event(event);
+    }
+
+private:
+    int spacing() const
+    {
+        const int space = style()->pixelMetric(QStyle::PM_LayoutHorizontalSpacing, nullptr, this);
+        return space >= 0 ? space : 6;
+    }
+
+    int rowHeight() const
+    {
+        int most = std::max(name->sizeHint().height(), button->sizeHint().height());
+        for (auto small : more) {
+            most = std::max(most, small->sizeHint().height());
+        }
+        return most;
+    }
+
+    /// The whole name, with what ElideLabel keeps free on either side of it
+    int nameWidth() const
+    {
+        constexpr int padding = 4;
+        return name->fontMetrics().horizontalAdvance(name->text()) + 2 * padding;
+    }
+
+    int buttonWidth(bool withWord) const
+    {
+        if (!withWord) {
+            // As high as it is wide, whatever a style puts around a text
+            return std::max(button->sizeHint().height(), button->iconSize().width() + 8);
+        }
+        // As QPushButton::sizeHint() asks, for a text it may not have now
+        button->ensurePolished();
+        QStyleOptionButton opt;
+        opt.initFrom(button);
+        opt.text = word;
+        const QSize text = button->fontMetrics().size(Qt::TextShowMnemonic, word);
+        return button->style()->sizeFromContents(QStyle::CT_PushButton, &opt, text, button).width();
+    }
+
+    int besideName(bool withWord) const
+    {
+        int width = buttonWidth(withWord) + spacing();
+        for (auto small : more) {
+            if (!small->isHidden()) {
+                width += small->sizeHint().width() + spacing();
+            }
+        }
+        return width;
+    }
+
+    void place()
+    {
+        const bool withWord = nameWidth() + besideName(true) <= width();
+        if (withWord == button->text().isEmpty()) {
+            button->setText(withWord ? word : QString());
+            button->setIcon(withWord ? QIcon() : icon);
+        }
+        int right = width();
+        auto put = [this, &right](QWidget* w, int wide) {
+            const QRect at(right - wide, 0, wide, height());
+            w->setGeometry(QStyle::visualRect(layoutDirection(), rect(), at));
+            right -= wide + spacing();
+        };
+        for (auto it = more.rbegin(); it != more.rend(); ++it) {
+            if (!(*it)->isHidden()) {
+                put(*it, (*it)->sizeHint().width());
+            }
+        }
+        // A theme's sheet may have a least width for every button, for a word
+        button->setMinimumWidth(buttonWidth(false));
+        put(button, buttonWidth(withWord));
+        put(name, std::max(right, 0));
+    }
+
+    QLabel* name;
+    QPushButton* button;
+    QIcon icon;
+    QString word;
+    std::vector<QToolButton*> more;
 };
 
 /// The full words of a short text, on a field and on its row's label

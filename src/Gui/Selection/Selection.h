@@ -29,6 +29,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <optional>
 #include <set>
 #include <type_traits>
 #include <deque>
@@ -385,6 +386,27 @@ public:
     std::string notAllowedReason;
 };
 
+/** For as long as one is there, rmvSelectionGate() leaves a newer gate alone.
+ *
+ * A task panel is deleted a turn of the event loop after it is closed, and
+ * many take the active gate off in their destructors, whoever's it is by then:
+ * that of the panel opened next, or of a filter the user has chosen (register
+ * 1213). What was set after a panel was closed is not its own, so the task
+ * view deletes it in one of these, with the number of the last gate there was
+ * at its closing.
+ */
+class GuiExport OlderSelectionGatesOnly
+{
+public:
+    explicit OlderSelectionGatesOnly(unsigned long last);
+    ~OlderSelectionGatesOnly();
+    OlderSelectionGatesOnly(const OlderSelectionGatesOnly&) = delete;
+    OlderSelectionGatesOnly& operator=(const OlderSelectionGatesOnly&) = delete;
+
+private:
+    std::optional<unsigned long> before;
+};
+
 /** SelectionGateFilterExternal
  * The selection gate disallows any external object
  */
@@ -548,8 +570,14 @@ public:
     const SelectionChanges& getPreselection() const;
     /// add a SelectionGate to control what is selectable
     void addSelectionGate(Gui::SelectionGate *gate, ResolveMode resolve = ResolveMode::OldStyleElement);
-    /// remove the active SelectionGate
+    /** Remove the active SelectionGate
+     *
+     * Not one that is newer than a panel being deleted allows: see
+     * OlderSelectionGatesOnly.
+     */
     void rmvSelectionGate();
+    /// The number of the gate set last, in any instance: each has the next
+    static unsigned long lastSelectionGate();
     /** Hand the active gate to another instance as it is, its resolve mode
      * with it, in place of the other's: what was set here gates there
      * from now on. A dialog's view taking a selection of its own takes the
@@ -1103,7 +1131,11 @@ protected:
     std::string SubName;
     float hx,hy,hz;
 
+    void takeSelectionGateOff();
+
     Gui::SelectionGate *ActiveGate;
+    /// Its number, by when it was set
+    unsigned long gateNumber = 0;
     ResolveMode gateResolve;
     // Set while addSelections() adds a batch: an element the gate refuses
     // is skipped quietly -- a box over a part would otherwise beep, post

@@ -1310,18 +1310,45 @@ const SelectionChanges &SelectionSingleton::getPreselection() const
     return CurrentPreselection;
 }
 
+/// The number given to the gate set last
+static unsigned long _LastGate;
+/// While a closed panel is deleted: the last gate that may be its own
+static std::optional<unsigned long> _LastGateToRemove;
+
+OlderSelectionGatesOnly::OlderSelectionGatesOnly(unsigned long last)
+    : before(_LastGateToRemove)
+{
+    _LastGateToRemove = last;
+}
+
+OlderSelectionGatesOnly::~OlderSelectionGatesOnly()
+{
+    _LastGateToRemove = before;
+}
+
+unsigned long SelectionSingleton::lastSelectionGate()
+{
+    return _LastGate;
+}
+
 // add a SelectionGate to control what is selectable
 void SelectionSingleton::addSelectionGate(Gui::SelectionGate *gate, ResolveMode resolve)
 {
-    if (ActiveGate)
-        rmvSelectionGate();
+    takeSelectionGateOff();
 
     ActiveGate = gate;
+    gateNumber = ++_LastGate;
     gateResolve = resolve;
 }
 
 // remove the active SelectionGate
 void SelectionSingleton::rmvSelectionGate()
+{
+    if (!_LastGateToRemove || gateNumber <= *_LastGateToRemove)
+        takeSelectionGateOff();
+}
+
+void SelectionSingleton::takeSelectionGateOff()
 {
     if (ActiveGate) {
         // Delay deletion to avoid recursion
@@ -1341,9 +1368,9 @@ void SelectionSingleton::moveSelectionGateTo(SelectionSingleton &other)
 {
     if (!ActiveGate || &other == this)
         return;
-    if (other.ActiveGate)
-        other.rmvSelectionGate();
+    other.takeSelectionGateOff();
     other.ActiveGate = ActiveGate;
+    other.gateNumber = gateNumber;
     other.gateResolve = gateResolve;
     ActiveGate = nullptr;
 }

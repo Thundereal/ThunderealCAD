@@ -24,10 +24,12 @@
 #include "PreCompiled.h"
 
 #ifndef _PreComp_
+# include <QEvent>
 # include <QMessageBox>
 #endif
 
 #include <Gui/MainWindow.h>
+#include <Gui/Selection/Selection.h>
 
 #include "Control.h"
 #include "TaskDialog.h"
@@ -55,6 +57,21 @@ TaskDialog::~TaskDialog()
         delete it;
         it = nullptr;
     }
+}
+
+bool TaskDialog::event(QEvent *ev)
+{
+    if (ev->type() == QEvent::DeferredDelete && lastGate) {
+        // Gone when this returns
+        OlderSelectionGatesOnly scope(*lastGate);
+        return QObject::event(ev);
+    }
+    return QObject::event(ev);
+}
+
+void TaskDialogAttorney::endGates(TaskDialog* dlg)
+{
+    dlg->lastGate = SelectionSingleton::lastSelectionGate();
 }
 
 Gui::MDIView* TaskDialog::getAssociatedView() const

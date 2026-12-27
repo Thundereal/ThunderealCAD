@@ -24,6 +24,7 @@
 #ifndef GUI_TASKVIEW_TASKDIALOG_H
 #define GUI_TASKVIEW_TASKDIALOG_H
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -258,6 +259,10 @@ Q_SIGNALS:
     void aboutToBeDestroyed();
     
 protected:
+    /// Deletes the closed dialog so that it takes off no selection gate set
+    /// since (register 1213)
+    bool event(QEvent *ev) override;
+
     QPointer<QDialogButtonBox> buttonBox;
     /// List of TaskBoxes of that dialog
     std::vector<QWidget*> Content;
@@ -272,6 +277,8 @@ private:
     bool autoCloseDeletedDocument {false};
     bool autoCloseClosedView {false};
     bool editLike {false};
+    /// The last selection gate there was as it was closed
+    std::optional<unsigned long> lastGate;
 
     friend class TaskDialogAttorney;
 };
@@ -284,6 +291,8 @@ private:
     static QDialogButtonBox* getButtonBox(TaskDialog* dlg) {
         return dlg->buttonBox;
     }
+    /// After closed(): what gate is set from now on is not the dialog's
+    static void endGates(TaskDialog* dlg);
     /// The owner is the showing's to name, once: Control().showDialog().
     static void setOwner(TaskDialog* dlg, const TaskOwner& owner) {
         dlg->taskOwner = owner;

@@ -36,6 +36,8 @@
 #include <QIcon>
 #include <QLabel>
 #include <QListWidget>
+#include <QPainter>
+#include <QPixmap>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QStyle>
@@ -192,6 +194,9 @@ protected:
             updateGeometry();
             place();
         }
+        else if (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange) {
+            place();
+        }
         return QWidget::event(event);
     }
 
@@ -244,13 +249,36 @@ private:
         return width;
     }
 
+    /** The icon in the colour the word has: the icons are drawn for a dark
+     * ground or a light one, and a white arrow on a light button looked as if
+     * the button were off.
+     */
+    void showIcon(bool on)
+    {
+        const QColor colour = on ? button->palette().color(QPalette::ButtonText) : QColor();
+        if (colour == iconColour && on != button->icon().isNull()) {
+            return;
+        }
+        iconColour = colour;
+        if (!on) {
+            button->setIcon(QIcon());
+            return;
+        }
+        QPixmap map = icon.pixmap(button->iconSize(), button->devicePixelRatio());
+        QPainter painter(&map);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        painter.fillRect(QRectF(QPointF(), map.deviceIndependentSize()), colour);
+        painter.end();
+        button->setIcon(QIcon(map));
+    }
+
     void place()
     {
         const bool withWord = nameWidth() + besideName(true) <= width();
         if (withWord == button->text().isEmpty()) {
             button->setText(withWord ? word : QString());
-            button->setIcon(withWord ? QIcon() : icon);
         }
+        showIcon(!withWord);
         int right = width();
         auto put = [this, &right](QWidget* w, int wide) {
             const QRect at(right - wide, 0, wide, height());
@@ -272,6 +300,7 @@ private:
     QPushButton* button;
     QIcon icon;
     QString word;
+    QColor iconColour;
     std::vector<QToolButton*> more;
 };
 

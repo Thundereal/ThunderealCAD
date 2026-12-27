@@ -324,7 +324,8 @@ public:
         QString title = index.data(TitleRole).toString();
         if (title.isEmpty())
             title = index.data(Qt::DisplayRole).toString();
-        QString desc = index.data(DescriptionRole).toString();
+        // On its one line: a tooltip of several was cut through the middle
+        QString desc = index.data(DescriptionRole).toString().simplified();
         QString right = shortcutText(index, selected);
 
         QFont titleFont = opt.font;

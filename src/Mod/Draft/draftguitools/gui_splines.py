@@ -63,6 +63,7 @@ class BSpline(gui_lines.Line):
             "Accel": "B, S",
             "MenuText": QT_TRANSLATE_NOOP("Draft_BSpline", "B-Spline"),
             "ToolTip": QT_TRANSLATE_NOOP("Draft_BSpline", "Creates a multiple-point B-spline"),
+            "CmdType": gui_lines.PREVIEW_CMD_TYPE,
         }
 
     def Activated(self):

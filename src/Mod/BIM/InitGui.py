@@ -247,9 +247,16 @@ class BIMWorkbench(Workbench):
                 return ("Draft_BSpline", "Draft_BezCurve", "Draft_CubicBezCurve")
 
             def GetResources(self):
+                from draftguitools.gui_lines import PREVIEW_CMD_TYPE
+
                 label = QT_TRANSLATE_NOOP("BIM_SplineTools", "Spline Tools")
                 tooltip = label
-                return {"MenuText": label, "ToolTip": tooltip, "Icon": "Draft_BSpline"}
+                return {
+                    "MenuText": label,
+                    "ToolTip": tooltip,
+                    "Icon": "Draft_BSpline",
+                    "CmdType": PREVIEW_CMD_TYPE,  # as those it holds
+                }
 
             def IsActive(self):
                 return hasattr(FreeCADGui.getMainWindow().getActiveWindow(), "getSceneGraph")

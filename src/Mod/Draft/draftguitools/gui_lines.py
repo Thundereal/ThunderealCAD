@@ -52,6 +52,13 @@ from draftutils.messages import _err, _toolmsg, _wrn
 from draftutils.translate import translate
 
 
+# The type of the commands that show what is drawn with a document object of
+# their own (Line.Activated): no undo step for having begun. The object comes
+# and goes as a change without a name, which leaves nothing in the undo list
+# and does not end what can be redone; the line made is the one step.
+PREVIEW_CMD_TYPE = "AlterDoc|Alter3DView|AlterSelection|NoTransaction"
+
+
 class Line(gui_base_original.Creator):
     """Gui command for the Line tool."""
 
@@ -67,6 +74,7 @@ class Line(gui_base_original.Creator):
             "Accel": "L,I",
             "MenuText": QT_TRANSLATE_NOOP("Draft_Line", "Line"),
             "ToolTip": QT_TRANSLATE_NOOP("Draft_Line", "Creates a 2-point line"),
+            "CmdType": PREVIEW_CMD_TYPE,
         }
 
     def Activated(
@@ -362,6 +370,7 @@ class Wire(Line):
             "Accel": "P, L",
             "MenuText": QT_TRANSLATE_NOOP("Draft_Wire", "Polyline"),
             "ToolTip": QT_TRANSLATE_NOOP("Draft_Wire", "Creates a polyline"),
+            "CmdType": PREVIEW_CMD_TYPE,
         }
 
     def Activated(self):

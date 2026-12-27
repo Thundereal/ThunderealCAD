@@ -1309,6 +1309,9 @@ bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbV
         const bool moved = endDrag();
         if (was.pressed && !was.moving) {
             clicked(was.lit, was.toggles);
+            // Taken: a release nobody took is a click on nothing, for which
+            // the view clears the selection
+            return true;
         }
         return moved;
     }

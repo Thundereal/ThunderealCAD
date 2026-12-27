@@ -27727,3 +27727,48 @@ versions before, 3 at most now), `aFlushDoesNotWaitForTheCollectionOfWhatVersion
 `aSaveThatCannotCollectKeepsItsVersion`,
 `aSaveThatEvictsAndCannotCollectKeepsItsVersion`,
 `aSaveThatCannotCollectWritesItsFileWhole`.
+
+### 39.18 What a version names as a file is read back as one (register 1280, 2026-12-28)
+
+A worker's copy said that an included file was missing, named by a few properties.
+The content was in the log. An entity is kept once, by its hash, under the kind it was
+first stored as, and this one had first been an attachment: a value captured before its
+shape was saved carries the shape's bytes along. `putBlob()` found the hash and left the
+entity as it was, and every reader that wanted a file passed over it for its kind.
+
+Which shapes: a null one and a compound with nothing in it, always, as both are written
+the same as an attachment and as a file. With the document's `PreferBinary`, every shape:
+the binary form has no references to other files, so it is one form. With text files a
+shape's attachment and its file differ (5696 and 2318 bytes for a box). Meshes, points,
+FEM meshes, images and included files were not found lost, unless an included file has
+the bytes of an attachment.
+
+Where it was lost: in an older version of a reopened file, opened or restored to, and in a
+worker's copy. The file's current state was right, and the bytes are in the log.
+
+- The writer. `putBlob()` makes such an entity a file: kind `blob`, encoding `file`, tier
+  `durable`, held. What it is attached to reads it by its hash through `readBytes()`. An
+  entity of another kind (a value, an entry of a version) with the bytes of a file stays
+  what it is, but is not left in the cache tier.
+- The reader. `restoreBlob()` goes by who asks, not by the kind, so logs written before
+  are read too, and another process's, which is not written to. A property restored from a
+  version asks the log for content the store has not, at the moment it asks for it
+  (`FileBlobManager::setSource()`, set for as long as the version is restored: a value
+  kept as an entry of its own asks late). Finding out from the documents' text which
+  entries are files was tried and left: an appearance names its images in its own data,
+  not in an attribute, and the text would be read for each copy a worker opens.
+- `materialiseVersion()` also writes an entry that has the bytes of a file in its own
+  place. Below schema 5 every entry is, as such a document names its files by them. The
+  text is read for `file="..."` only where the document was recorded as read, not
+  composed of its values, whose attachments bring their names with them.
+
+- A shape's file is read as binary or text by how it starts, and by its extension only
+  where the start says neither (`PropertyPartShape::isBinaryContent()`): content kept once
+  has the extension it first came with, which may be an included file's.
+
+The cost, 10,000 objects and 24 MB of Document.xml: 2 ms for a version composed of its
+values, which a worker's copy is, and 3 ms more for one recorded as read.
+
+Tests: `FilesByRole` (`tests/src/Mod/Part/App/TransactionLogShape.cpp`), each case with
+the preference on and off; `tests/gui/txn-version-view-file.py`;
+`TestWorkerRecompute.testAWorkerReadsTheShapesThisProcessHas`.

@@ -488,7 +488,7 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
         if (!blob->read(bytes)) {
             FC_ERR("Cannot read the geometry in " << blob->hash());
         }
-        else if (blob->hasExtension("bin")) {
+        else if (PropertyPartShape::isBinaryContent(bytes, blob->hasExtension("bin"))) {
             // The binary format has no way to name another file, so nothing
             // written through it borrows anything.
             std::istringstream in(std::move(bytes), std::ios::in | std::ios::binary);
@@ -928,6 +928,18 @@ void PropertyPartShape::noteBlob(Base::Writer& writer) const
     // whether it was written as ASCII BRep or as binary.
     referrer.ext = std::string(".") + shapeBlobExtension(writer);
     blobManager().noteReferenced(_blob, referrer);
+}
+
+bool PropertyPartShape::isBinaryContent(const std::string& bytes, bool otherwise)
+{
+    // BinTools_ShapeSet's header, and TopTools_ShapeSet's; the first has the
+    // second's words in it
+    const std::string start = bytes.substr(0, 64);
+    if (start.find("Open CASCADE Topology V") != std::string::npos)
+        return true;
+    if (start.find("CASCADE Topology V") != std::string::npos)
+        return false;
+    return otherwise;
 }
 
 std::pair<long, long> PropertyPartShape::saveAnalysisWork()

@@ -475,6 +475,11 @@ public:
     /// other roles stay.
     virtual void reencodeEntity(const std::string& hash, const std::string& enc,
                                 const std::string& base, const std::string& data) = 0;
+    /// Change what an entity is kept as, under the same hash: content stored
+    /// for one use and named in another (TransactionLogCore::putBlob()). Its
+    /// encoding and its refs stay.
+    virtual void retypeEntity(const std::string& hash, const std::string& kind,
+                              const std::string& tier) = 0;
     /// An entity said again under the hash it has (register 1069 step two):
     /// stored whole as `enc` and `data`, `size` bytes long now. Its refs stay.
     virtual void resayEntity(const std::string& hash, const std::string& enc,

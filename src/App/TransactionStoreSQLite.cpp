@@ -903,6 +903,16 @@ public:
         }
     }
 
+    void retypeEntity(const std::string& hash, const std::string& kind,
+                      const std::string& tier) override
+    {
+        auto s = prepare("UPDATE entity SET kind=?,tier=? WHERE hash=?");
+        bindText(s, 1, kind);
+        bindText(s, 2, tier);
+        bindHash(s, 3, hash);
+        step(s);
+    }
+
     void resayEntity(const std::string& hash, const std::string& enc, const std::string& data,
                      int64_t size) override
     {

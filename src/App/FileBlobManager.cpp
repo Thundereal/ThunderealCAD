@@ -2613,6 +2613,11 @@ void FileBlobManager::hold(FileBlobHandle blob)
     slot = std::move(blob);
 }
 
+void FileBlobManager::setSource(std::function<FileBlobHandle(const std::string&)> source)
+{
+    _source = std::move(source);
+}
+
 void FileBlobManager::noteRestored(BlobReferrerProperty* referrer, const FileBlobHandle& blob)
 {
     auto prop = dynamic_cast<Property*>(referrer);
@@ -2633,7 +2638,13 @@ void FileBlobManager::addPendingReferrer(const std::string& hash, BlobReferrerPr
     }
     // Content read earlier in this restore, or left over from one before it,
     // can be handed over at once. Everything else waits for the drain.
-    if (auto blob = find(hash)) {
+    // The log a version is read from has it now or never: a value read from
+    // an entry of its own asks after the drain
+    auto blob = find(hash);
+    if (!blob && _source) {
+        blob = _source(hash);
+    }
+    if (blob) {
         FC_TRACE("referrer served at once from " << hash);
         prop->assignRestoredBlob(blob);
         noteRestored(prop, blob);

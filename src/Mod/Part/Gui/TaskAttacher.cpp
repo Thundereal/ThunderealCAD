@@ -23,6 +23,11 @@
 
 #include "PreCompiled.h"
 
+#include <utility>
+
+#include <QApplication>
+#include <QTimer>
+
 #ifndef _PreComp_
 # include <sstream>
 # include <QMessageBox>
@@ -361,7 +366,17 @@ TaskAttacher::TaskAttacher(Gui::ViewProviderDocumentObject *ViewProvider, QWidge
 
 TaskAttacher::~TaskAttacher()
 {
+    TaskAttacher::letGo();
+}
+
+void TaskAttacher::letGo()
+{
+    if (std::exchange(hasLetGo, true))
+        return;
+    updateTimer.stop();
+    styleTimer.stop();
     Gui::Selection().rmvSelectionGate();
+    selectionGate = nullptr;
     try {
         if (!isBase)
             visibilityAutomation(false);
@@ -393,20 +408,26 @@ TaskAttacher::~TaskAttacher()
     Gui::Selection().selStackPush();
     Gui::Selection().clearSelection();
 
+    // Not from in here: the dialog may be closing because an edit ends
     if (editOnClose) {
-        try {
-            if (editObjT.getSubObject()) {
-                Gui::Selection().addSelection(editObjT);
-                Gui::Selection().selStackPush();
-                Gui::cmdGuiDocument(editObjT.getObject(),
-                        std::ostringstream() << "setEdit("
-                        << editObjT.getObjectPython() << ",0,u'"
-                        << editObjT.getSubName() << "')");
+        QTimer::singleShot(0, qApp, [editObjT = this->editObjT]() {
+            try {
+                if (editObjT.getSubObject()) {
+                    Gui::Selection().addSelection(editObjT);
+                    Gui::Selection().selStackPush();
+                    Gui::cmdGuiDocument(editObjT.getObject(),
+                            std::ostringstream() << "setEdit("
+                            << editObjT.getObjectPython() << ",0,u'"
+                            << editObjT.getSubName() << "')");
+                }
+            } catch (Base::Exception &e) {
+                e.ReportException();
             }
-        } catch (Base::Exception &e) {
-            e.ReportException();
-        }
+        });
     }
+
+    // Nobody says any more when it is deleted
+    ViewProvider = nullptr;
 }
 
 void TaskAttacher::refresh()
@@ -1449,6 +1470,15 @@ TaskDlgAttacher::~TaskDlgAttacher() = default;
 
 void TaskDlgAttacher::open()
 {
+}
+
+void TaskDlgAttacher::closed()
+{
+    if (parameter) {
+        parameter->letGo();
+        if (parameter->getPartner())
+            parameter->getPartner()->letGo();
+    }
 }
 
 void TaskDlgAttacher::clicked(int)

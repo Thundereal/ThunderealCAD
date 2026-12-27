@@ -316,7 +316,8 @@ bool ShortcutManager::checkShortcut(QObject *o, const QKeySequence &key)
 #if QT_VERSION < QT_VERSION_CHECK(6,0,0)
         int k = key[i];
 #else
-        int k = key[i].key();
+        // with its Ctrl, Alt and Shift: what is replayed is matched by them
+        int k = key[i].toCombined();
 #endif
         Qt::KeyboardModifiers modifiers;
         if ((k & Qt::SHIFT) == Qt::SHIFT)

@@ -4841,6 +4841,12 @@ fc_add_gui_test(GuiPMIPickGivesWay_tests_run
                 pmi-pick-gives-way.py
                 --timeout 240)
 
+# The list of what an annotation is on shows its lines whole, and never scrolls sideways
+# (register 1245)
+fc_add_gui_test(GuiPMIElementsListWhole_tests_run
+                pmi-elements-list-whole.py
+                --timeout 240)
+
 # An overlay panel dragged narrower than its task panel stops there and does not jump
 # (register 1239)
 fc_add_gui_test(GuiOverlayStopsAtItsLeastWidth_tests_run

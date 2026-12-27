@@ -362,7 +362,9 @@ void DlgCustomToolbars::exportCustomToolbars(const QByteArray& workbench, QTreeW
     ParameterGrp::handle hGrp = App::GetApplication().GetUserParameter().GetGroup("BaseApp")->GetGroup("Workbench");
     const char* subgroup = (type == Toolbar ? "Toolbar" : "Toolboxbar");
     hGrp = hGrp->GetGroup(workbench.constData())->GetGroup(subgroup);
-    hGrp->Clear();
+    // One toolbar alone: the others stay stored as they are (register 1246)
+    if (!item)
+        hGrp->Clear();
 
     CommandManager& rMgr = Application::Instance->commandManager();
     for (int i=0; i<ui->toolbarTreeWidget->topLevelItemCount(); i++) {
@@ -373,6 +375,8 @@ void DlgCustomToolbars::exportCustomToolbars(const QByteArray& workbench, QTreeW
         QString toolbarName = toplevel->text(0);
 
         ParameterGrp::handle hToolGrp = hGrp->GetGroup(groupName.toUtf8());
+        if (item)
+            hToolGrp->Clear();
         hToolGrp->SetASCII("Name", toolbarName.toUtf8().constData());
         bool checked = (toplevel->checkState(0) == Qt::Checked);
         hToolGrp->SetBool("Active", checked);

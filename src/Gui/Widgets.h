@@ -156,6 +156,7 @@ public:
     }
 
 protected:
+    bool event(QEvent *e) override;
     void keyPressEvent(QKeyEvent * e) override;
     void changeEvent(QEvent *) override;
     void setupPlaceHolderText();

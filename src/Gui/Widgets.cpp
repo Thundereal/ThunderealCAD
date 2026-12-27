@@ -398,6 +398,20 @@ bool AccelLineEdit::isNone() const
     return text().isEmpty();
 }
 
+/* The keys are for the field, not for the command that has them: Qt asks the
+ * focused widget first, and a line edit wants only what types or edits. In a
+ * modal dialog no command hears them, but in a tool window -- the omni search
+ * -- the main window's do: Ctrl+N made a document (register 1234).
+ */
+bool AccelLineEdit::event(QEvent *e)
+{
+    if (e->type() == QEvent::ShortcutOverride && !isReadOnly()) {
+        e->accept();
+        return true;
+    }
+    return QLineEdit::event(e);
+}
+
 void AccelLineEdit::changeEvent(QEvent *ev)
 {
     switch(ev->type()) {

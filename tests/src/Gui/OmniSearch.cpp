@@ -261,6 +261,54 @@ private Q_SLOTS:
         QVERIFY(!resolveObject(QStringLiteral("GroupB.ViewObject.Visibility"), a, m));
     }
 
+    // Asked of a document there is no owner: its first object only stands in
+    // for one, and nothing is taken from it that the text does not say
+    void test_resolveInDocument()  // NOLINT
+    {
+        auto a = doc->getObject("GroupA");
+        auto b = doc->getObject("GroupB");
+        QVERIFY(doc->getObjects().front() == a);
+        b->Label.setValue("Rear");
+        ObjectMatch m;
+
+        // the first object by its own name, and any other
+        for (auto text : {"GroupA", "#GroupA", "OmniSearchTest#GroupA", "<<First group>>", "GroupA."}) {
+            QVERIFY2(resolveInDocument(QString::fromLatin1(text), doc, m), text);
+            QVERIFY2(m.obj.getObject() == a && !m.prop, text);
+        }
+        for (auto text : {"GroupB", "#GroupB", "OmniSearchTest#GroupB", "<<Rear>>", "Rear"}) {
+            QVERIFY2(resolveInDocument(QString::fromLatin1(text), doc, m), text);
+            QVERIFY2(m.obj.getObject() == b && !m.prop, text);
+        }
+        for (auto text : {"GroupA.Label", "#GroupA.Label", "OmniSearchTest#GroupA.Label",
+                          "<<First group>>.Label"}) {
+            QVERIFY2(resolveInDocument(QString::fromLatin1(text), doc, m), text);
+            QVERIFY2(m.prop == &a->Label, text);
+        }
+        for (auto text : {"GroupB.Label", "<<Rear>>.Label", "Rear.Label"}) {
+            QVERIFY2(resolveInDocument(QString::fromLatin1(text), doc, m), text);
+            QVERIFY2(m.prop == &b->Label, text);
+        }
+        // a leading dot is the first object's member, as the header says
+        QVERIFY(resolveInDocument(QStringLiteral(".Label"), doc, m));
+        QVERIFY(m.prop == &a->Label);
+        QVERIFY(resolveInDocument(QStringLiteral("#.Comment"), doc, m));
+        QVERIFY(m.prop == &doc->Comment);
+
+        // these name no object
+        for (auto text : {"Label", "#Label", "_self", "<<>>", "<<>>.Label", "$", "$$$$",
+                          "OmniSearchTest#<<>>", "OmniSearchTest#Label"}) {
+            QVERIFY2(!resolveInDocument(QString::fromLatin1(text), doc, m), text);
+            QVERIFY2(!m.obj.getObject() && !m.prop && m.props.empty(), text);
+        }
+
+        // an object is not hidden by a property the first one has
+        auto c = doc->addObject("App::DocumentObjectGroup", "Label");
+        QVERIFY(resolveInDocument(QStringLiteral("Label"), doc, m));
+        QVERIFY(m.obj.getObject() == c);
+        QVERIFY(!m.prop);
+    }
+
     void test_documentMembers()  // NOLINT
     {
         auto a = doc->getObject("GroupA");

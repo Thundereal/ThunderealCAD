@@ -334,6 +334,11 @@ private Q_SLOTS:
         QCOMPARE(reply.value("code").toString(), QStringLiteral("NoMatch"));
         reply = ask(op("omni.resolve", {{"query", ""}}));
         QCOMPARE(reply.value("code").toString(), QStringLiteral("NoMatch"));
+        // A property with no object is not the first object's
+        for (auto text : {"Label", "#Label", "<<>>", "$$$$"}) {
+            reply = ask(op("omni.resolve", {{"query", text}}));
+            QVERIFY2(reply.value("code").toString() == QStringLiteral("NoMatch"), text);
+        }
 
         // Another document, named outright, is out of this connection's
         // reach -- see test_documentReach

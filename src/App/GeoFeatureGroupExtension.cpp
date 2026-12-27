@@ -28,6 +28,7 @@
 #include <unordered_set>
 
 #include <App/Document.h>
+#include <App/DocumentObjectGroup.h>
 #include <Base/Console.h>
 #include <Base/Tools.h>
 
@@ -39,6 +40,7 @@
 #include "OriginGroupExtension.h"
 #include "GroupParams.h"
 #include "Part.h"
+#include "WorkerPool.h"
 
 
 FC_LOG_LEVEL_INIT("App",true,true);
@@ -76,11 +78,26 @@ std::unordered_map<const GeoFeatureGroupExtension*,
                               std::unordered_set<const DocumentObject*>> map;
     return map;
 }
+
+/** In a worker only: the members each group had when its _ExportChildren was
+ * sent, or last built here. The list came with the copy, made in the window
+ * by what each view provider claims, which the links alone do not tell: a
+ * Draft dimension links the solid it measures and does not claim it
+ * (docs/WorkerProcess.md sec 129)
+ */
+std::unordered_map<const GeoFeatureGroupExtension*,
+                   std::unordered_set<const DocumentObject*>> &sentMembers()
+{
+    static std::unordered_map<const GeoFeatureGroupExtension*,
+                              std::unordered_set<const DocumentObject*>> map;
+    return map;
+}
 }
 
 GeoFeatureGroupExtension::~GeoFeatureGroupExtension()
 {
     checkedMembers().erase(this);
+    sentMembers().erase(this);
 }
 
 void GeoFeatureGroupExtension::initExtension(ExtensionContainer* obj) {
@@ -276,9 +293,22 @@ void GeoFeatureGroupExtension::buildExport(
     // leaves the child it refers to in. Nor does a child that is a
     // coordinate system of its own claim, as in the view provider. An
     // expression only reads a value, and claims nothing either; nor a link
-    // flagged LinkReferOnly (a PMI set's part, a feature's faces).
+    // flagged LinkReferOnly (a PMI set's part, a feature's faces). A plain
+    // group claims its members, as its view provider does, and nothing a
+    // property added to it links (the part supplemental geometry is of).
     if(owner->testStatus(ObjectStatus::ViewProviderAttached))
         return;
+
+    // In a worker the list sent holds for the members it was made of
+    auto sent = sentMembers().find(this);
+    if (sent != sentMembers().end()) {
+        bool same = sent->second.size() == children.size();
+        for (auto child : children) {
+            same = same && sent->second.count(child) != 0;
+        }
+        if (same)
+            return;
+    }
 
     std::set<App::DocumentObject *> claimed;
     std::vector<Property *> props;
@@ -287,7 +317,10 @@ void GeoFeatureGroupExtension::buildExport(
                 || child->hasExtension(GeoFeatureGroupExtension::getExtensionClassTypeId()))
             continue;
         props.clear();
-        child->getPropertyList(props);
+        if (child->getTypeId() == DocumentObjectGroup::getClassTypeId())
+            props.push_back(&static_cast<DocumentObjectGroup*>(child)->Group);
+        else
+            child->getPropertyList(props);
         for(auto prop : props) {
             auto link = Base::freecad_dynamic_cast<PropertyLinkBase>(prop);
             if(link && link->getScope() != LinkScope::Global
@@ -297,6 +330,21 @@ void GeoFeatureGroupExtension::buildExport(
         }
     }
     std::vector<App::DocumentObject *> exportChildren;
+    if (sent != sentMembers().end()) {
+        // Changed by what this worker runs: only what came is judged here
+        const auto &list = _ExportChildren.getValues();
+        const std::unordered_set<const DocumentObject*> listed(list.begin(), list.end());
+        for (auto child : children) {
+            if (!child || !child->isAttachedToDocument())
+                continue;
+            if (sent->second.count(child) ? listed.count(child) : !claimed.count(child))
+                exportChildren.push_back(child);
+        }
+        sent->second = std::unordered_set<const DocumentObject*>(children.begin(), children.end());
+        if (list != exportChildren)
+            _ExportChildren.setValues(std::move(exportChildren));
+        return;
+    }
     for(auto child : children) {
         if(child && child->isAttachedToDocument() && !claimed.count(child))
             exportChildren.push_back(child);
@@ -316,8 +364,15 @@ App::DocumentObjectExecReturn *GeoFeatureGroupExtension::extensionExecute()
 void GeoFeatureGroupExtension::onExtendedDocumentRestored()
 {
     // The list read is the one saved, built by the rule of the version that
-    // saved it
-    buildExport(Group.getValues());
+    // saved it -- but for a worker's copy, just made by the process it works
+    // for
+    if (WorkerPool::serving()) {
+        const auto &members = Group.getValues();
+        sentMembers()[this] = {members.begin(), members.end()};
+    }
+    else {
+        buildExport(Group.getValues());
+    }
     GroupExtension::onExtendedDocumentRestored();
 }
 
@@ -511,6 +566,11 @@ void GeoFeatureGroupExtension::extensionOnChanged(const Property* p) {
         else {
             // Not checked: the next change checks every member
             checked.clear();
+            // A worker's copy moved along to a newer one: its list with it
+            if (WorkerPool::serving()) {
+                const auto &members = Group.getValues();
+                sentMembers()[this] = {members.begin(), members.end()};
+            }
         }
 
         // Skip handling in parent class GroupExtension

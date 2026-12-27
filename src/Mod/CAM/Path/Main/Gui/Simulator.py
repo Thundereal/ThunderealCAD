@@ -206,8 +206,11 @@ class PathSimulation:
         self.height = 10
         self.skipStep = False
         self.initialPos = Vector(0, 0, self.job.Stock.Shape.BoundBox.ZMax)
-        # Add cut tool
-        self.cutTool = FreeCAD.ActiveDocument.addObject("Part::FeaturePython", "CutTool")
+        # Add cut tool. It and the inner material below go with the panel; what
+        # is cut stays after OK, and is no preview
+        self.cutTool = FreeCAD.ActiveDocument.addObject(
+            "Part::FeaturePython", "CutTool", preview=True
+        )
         self.cutTool.ViewObject.Proxy = 0
         self.cutTool.ViewObject.hide()
 
@@ -217,7 +220,7 @@ class PathSimulation:
                 "Mesh::FeaturePython", "CutMaterial"
             )
             self.cutMaterialIn = FreeCAD.ActiveDocument.addObject(
-                "Mesh::FeaturePython", "CutMaterialIn"
+                "Mesh::FeaturePython", "CutMaterialIn", preview=True
             )
             self.cutMaterialIn.ViewObject.Proxy = 0
             self.cutMaterialIn.ViewObject.show()

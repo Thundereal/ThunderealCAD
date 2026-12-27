@@ -61,6 +61,8 @@ public:
     bool accept() override;
     /// is called by the framework if the dialog is rejected (Cancel)
     bool reject() override;
+    /// is called by the framework when the dialog is closed, however it was
+    void closed() override;
     /// is called by the framework if the user press the help button
     void helpRequested() override;
 

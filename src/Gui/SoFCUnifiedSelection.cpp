@@ -1034,26 +1034,11 @@ SoFCUnifiedSelection::Private::getPickedInfo(std::vector<PickedInfo> &ret,
                     }
                 }
             }
-            else if (info.vpd == vpParent && !editSub.empty()) {
-                bool own = boost::starts_with(info.subname, editSub);
-                std::string element;
-                if (own)
-                    element = info.subname.substr(editSub.size());
-                else if (const char *name = Data::findElementName(info.subname.c_str())) {
-                    // The same object by another way: a member of a group in
-                    // a Body is "Group.Member." to the tree and "Member." to
-                    // the pick (register 1240)
-                    const std::string way(info.subname.c_str(), name);
-                    auto obj = way.empty()
-                        ? nullptr : vpParent->getObject()->getSubObject(way.c_str());
-                    if (obj && Application::Instance->getViewProvider(obj) == vpEditOpen) {
-                        own = true;
-                        element = name;
-                    }
-                }
-                if (own && !vpEditOpen->isEditingPickSelectable(element))
-                    continue;
-            }
+            else if (info.vpd == vpParent && !editSub.empty()
+                        && boost::starts_with(info.subname, editSub)
+                        && !vpEditOpen->isEditingPickSelectable(
+                            info.subname.substr(editSub.size())))
+                continue;
         }
 
         if ((info.vpd == vpEdit || editPick) && vpParent && vpParent != info.vpd) {

@@ -914,6 +914,9 @@ fc_add_gui_test(GuiElementColoursPanelGoes_tests_run element-colours-panel-goes.
 # goes through the window's widgets then never meets one half gone (register 1236)
 fc_add_gui_test(GuiClosedPanelOutOfTheWindow_tests_run closed-panel-out-of-the-window.py
                 --timeout 200)
+# And has ended its work by then: put back, recomputed and shown again as it closes,
+# not as it is deleted (register 1236 b)
+fc_add_gui_test(GuiClosedPanelWorkDone_tests_run closed-panel-work-done.py --timeout 200)
 
 # A dock's row of controls never leaves a control out of reach: what does not
 # fit goes under an overflow button, docked or as an overlay (363).

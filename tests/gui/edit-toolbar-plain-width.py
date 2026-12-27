@@ -16,6 +16,7 @@ Claims, under each theme that uses FreeCAD.qss (Light, Dark):
     of the View tool bar: icon and strip, their width as it was.
 """
 import os
+import time
 import traceback
 
 import FreeCAD
@@ -68,6 +69,26 @@ def button_of(command):
     return None, None
 
 
+COMMANDS = ("Std_ViewFitAll", "Std_SelBack", "Std_Undo", "Std_Redo", "Std_Refresh",
+            "Std_ShareDocument")
+
+
+def settled(seconds=10):
+    """The bars are laid out for a theme one after the other, over some turns of the
+    event loop: waits till the buttons' widths have been the same for half a second"""
+    def widths():
+        buttons = [button_of(command)[1] for command in COMMANDS]
+        return [button and button.width() for button in buttons]
+
+    end = time.monotonic() + seconds
+    seen, since = widths(), time.monotonic()
+    while time.monotonic() < end and time.monotonic() - since < 0.5:
+        settle(50)
+        now = widths()
+        if now != seen:
+            seen, since = now, time.monotonic()
+
+
 def save_image(button, name):
     image = QtGui.QImage(button.size(), QtGui.QImage.Format_ARGB32)
     image.fill(0)
@@ -110,6 +131,7 @@ def run():
         if not check("%s applies" % theme, FreeCADGui.applyTheme(theme)):
             continue
         settle(800)
+        settled()
         look(theme)
 
 

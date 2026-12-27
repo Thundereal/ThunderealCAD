@@ -323,8 +323,10 @@ public:
     /// The undo step open now is one of those Cancel takes back: a deletion
     /// while the panel is up
     void takeStep();
-    /// Once what runs now is over, a step is open again for what is changed next
-    void goOnLater();
+    /// A command is about to close the open step. Ended here with \a whole,
+    /// the document's recompute is in it, and no step of its own after it. A
+    /// step is open again once the command is over
+    void stepEnds(bool whole);
     QDialogButtonBox::StandardButtons getStandardButtons() const override
     {
         return QDialogButtonBox::Ok | QDialogButtonBox::Cancel;
@@ -341,6 +343,8 @@ private:
     /// Cancel's to take back all the same
     void holdStep();
     void addStep(int step);
+    /// Once what runs now is over, a step is open again for what is changed next
+    void goOnLater();
     /// Of those not in \a going, the one the panel goes on to from \a from
     static PMI::Callout* nextOf(PMI::Callout* from, const Gui::ViewerContext* viewer,
                                 const std::vector<App::DocumentObject*>& going);

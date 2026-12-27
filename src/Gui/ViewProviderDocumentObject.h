@@ -276,8 +276,9 @@ public:
     virtual bool acceptDeletionsInEdit() {return false;}
     /** Whether \a obj, one of those Delete is asked for, may be deleted while
      * this is in edit; any or none by default (acceptDeletionsInEdit()). Asked
-     * of each edit the deletion touches as Delete begins, whatever comes of it:
-     * the undo step the edit had open is closed by then (register 1241)
+     * of each edit the deletion touches as Delete begins, whatever comes of it.
+     * An undo step the edit has open is still open, and closed right after by
+     * the deletion's (register 1241)
      */
     virtual bool acceptDeletionInEdit(const App::DocumentObject* obj)
     {

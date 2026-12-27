@@ -84,7 +84,12 @@ public:
     //@}
 
     void editAfterClose(bool enable = true) {editOnClose = enable;}
-    void onClose();
+    /** Puts back what the panel had changed for the time it is up -- what it
+     * hid, the planes it enlarged, the selection -- and opens the edit it is
+     * to go on to, a turn later. Called as its dialog closes, before it is
+     * deleted (register 1236); once, whatever calls it again
+     */
+    virtual void letGo();
 
     bool   getFlip() const;
 
@@ -199,6 +204,7 @@ private:
     Attacher::SuggestResult lastSuggestResult;
     bool completed;
     bool editOnClose = false;
+    bool hasLetGo = false;
     bool touched = false;
 
     using Connection = fastsignals::connection;
@@ -252,6 +258,8 @@ public:
     bool accept() override;
     /// is called by the framework if the dialog is rejected (Cancel)
     bool reject() override;
+    /// is called by the framework when the dialog is closed
+    void closed() override;
     /// is called by the framework if the user presses the help button
     bool isAllowedAlterDocument() const override
     { return false; }

@@ -52,6 +52,8 @@ class TaskDatumParameters : public PartGui::TaskAttacher
 public:
     explicit TaskDatumParameters(ViewProviderDatum *DatumView,QWidget *parent = nullptr);
     ~TaskDatumParameters() override;
+
+    void letGo() override;
 };
 
 /// simulation dialog for the TaskView

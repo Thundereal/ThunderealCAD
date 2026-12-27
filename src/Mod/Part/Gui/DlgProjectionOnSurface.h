@@ -56,6 +56,9 @@ public:
 
     void apply();
     void reject();
+    /// Puts back what was changed of the parts picked, and lets go of the
+    /// selection: as the dialog closes, before it is deleted (register 1236)
+    void letGo();
 
 private:
     void setupConnections();
@@ -137,6 +140,7 @@ private:
     Part::Feature* m_projectionObject;
     App::Document* m_partDocument;
     float m_lastDepthVal;
+    bool m_letGo = false;
 
     class EdgeSelection;
     EdgeSelection* filterEdge;
@@ -155,6 +159,7 @@ public:
 public:
   bool accept() override;
   bool reject() override;
+  void closed() override;
   void clicked(int) override;
 
   QDialogButtonBox::StandardButtons getStandardButtons() const override

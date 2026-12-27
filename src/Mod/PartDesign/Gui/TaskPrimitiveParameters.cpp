@@ -1152,6 +1152,14 @@ TaskPrimitiveParameters::TaskPrimitiveParameters(ViewProviderPrimitive* Primitiv
 
 TaskPrimitiveParameters::~TaskPrimitiveParameters() = default;
 
+void TaskPrimitiveParameters::closed()
+{
+    parameter->letGo();
+    if (parameter->getPartner())
+        parameter->getPartner()->letGo();
+    TaskDlgFeatureParameters::closed();
+}
+
 QDialogButtonBox::StandardButtons TaskPrimitiveParameters::getStandardButtons() const {
     return Gui::TaskView::TaskDialog::getStandardButtons();
 }

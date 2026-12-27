@@ -135,6 +135,8 @@ public:
     explicit TaskPrimitiveParameters(ViewProviderPrimitive *PrimitiveView);
     ~TaskPrimitiveParameters() override;
 
+    void closed() override;
+
 protected:
     QDialogButtonBox::StandardButtons getStandardButtons() const override;
 

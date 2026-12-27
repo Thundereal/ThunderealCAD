@@ -28,6 +28,7 @@
 #include <string>
 #include <vector>
 
+#include <Base/Placement.h>
 #include <Mod/PMI/PMIGlobal.h>
 
 namespace App
@@ -60,6 +61,13 @@ namespace Api
  */
 PMIExport bool solidReference(App::DocumentObject* obj, const std::string& subname,
                               App::DocumentObject*& solid, std::string& face, std::string& why);
+
+/** Where the coordinates that the annotations of \a solid are in were seen
+ * by a pick of it, (\a obj, \a subname): a part is seen where what it is in
+ * stands, and at each link to it. Its inverse takes the point picked to them.
+ */
+PMIExport Base::Placement spaceAt(App::DocumentObject* obj, const std::string& subname,
+                                  App::DocumentObject* solid);
 
 /** The set annotating \a part (a Body, one of its solid bodies, or another
  * shape), made if \a create: in the Body, or beside the shape.

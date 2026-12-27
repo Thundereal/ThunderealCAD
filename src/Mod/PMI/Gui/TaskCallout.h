@@ -25,6 +25,7 @@
 #ifndef PMIGUI_TASKCALLOUT_H
 #define PMIGUI_TASKCALLOUT_H
 
+#include <map>
 #include <memory>
 #include <string>
 #include <tuple>
@@ -233,6 +234,9 @@ private:
     std::vector<std::string> _base;
     int _at = -1;
     std::size_t _had = 0;
+    /// Where the part was seen as each side was picked: of one part in two
+    /// places no distance is measured from one to the other
+    std::map<int, Base::Placement> _seen;
     /// A length's deviations and fit, kept while it is an angle
     std::unique_ptr<std::tuple<double, double, std::string>> _deviations;
     QLabel* _pickNote = nullptr;

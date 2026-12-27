@@ -119,6 +119,23 @@ const char* elementType(const TopoDS_Shape& s)
             return nullptr;
     }
 }
+
+/// How far down \a subname from \a obj leads to \a part, or to a link to it:
+/// the start of the subname, as \a down. False if it does not come by there
+bool wayTo(App::DocumentObject* obj, const std::string& subname, const App::DocumentObject* part,
+           std::string& down)
+{
+    std::vector<int> sizes;
+    const auto way = obj->getSubObjectList(subname.c_str(), &sizes);
+    auto at = std::find_if(way.begin(), way.end(), [part](App::DocumentObject* one) {
+        return one && (one == part || one->getLinkedObject(true) == part);
+    });
+    if (at == way.end()) {
+        return false;
+    }
+    down = subname.substr(0, sizes[at - way.begin()]);
+    return true;
+}
 }  // namespace
 
 bool Api::solidReference(App::DocumentObject* obj, const std::string& subname,
@@ -164,19 +181,13 @@ bool Api::solidReference(App::DocumentObject* obj, const std::string& subname,
     // was taken, both placed the same way. The pick may have come through
     // what the part is in, moved or turned -- an App::Part, an assembly, a
     // link: it is taken from the part down
+    std::string down;
     if (App::DocumentObject* part = body ? static_cast<App::DocumentObject*>(body) : owner;
-        part && part != obj) {
-        std::vector<int> sizes;
-        const auto way = obj->getSubObjectList(subname.c_str(), &sizes);
-        auto at = std::find_if(way.begin(), way.end(), [part](App::DocumentObject* one) {
-            return one && (one == part || one->getLinkedObject(true) == part);
-        });
-        if (at != way.end()) {
-            const std::string rest = subname.substr(sizes[at - way.begin()]);
-            const auto down = Part::Feature::getTopoShape(part, rest.c_str(), true);
-            if (!down.isNull()) {
-                picked = down;
-            }
+        part && part != obj && wayTo(obj, subname, part, down)) {
+        const auto own =
+            Part::Feature::getTopoShape(part, subname.substr(down.size()).c_str(), true);
+        if (!own.isNull()) {
+            picked = own;
         }
     }
     for (auto cand : candidates) {
@@ -197,6 +208,29 @@ bool Api::solidReference(App::DocumentObject* obj, const std::string& subname,
     why = std::string("the ") + (type[0] == 'F' ? "face" : type[0] == 'E' ? "edge" : "vertex")
         + " is on no solid of the part";
     return false;
+}
+
+Base::Placement Api::spaceAt(App::DocumentObject* obj, const std::string& subname,
+                             App::DocumentObject* solid)
+{
+    auto body = Part::BodyBase::findBodyOf(solid);
+    App::DocumentObject* part = body ? static_cast<App::DocumentObject*>(body) : solid;
+    Base::Placement seen;
+    std::string down;
+    Base::Matrix4D at;
+    if (obj && wayTo(obj, subname, part, down)
+        && obj->getSubObject(down.c_str(), nullptr, &at, true)) {
+        seen = Base::Placement(at);
+        if (auto group = App::GeoFeatureGroupExtension::getGroupOfObject(obj)) {
+            seen = App::GeoFeature::getGlobalPlacement(group) * seen;
+        }
+    }
+    else {
+        seen = App::GeoFeature::getGlobalPlacement(part);
+    }
+    // A Body's annotations are in it, another shape's beside it
+    auto geo = body ? nullptr : freecad_cast<App::GeoFeature*>(part);
+    return geo ? seen * geo->Placement.getValue().inverse() : seen;
 }
 
 AnnotationSet* Api::getSet(App::DocumentObject* part, bool create)

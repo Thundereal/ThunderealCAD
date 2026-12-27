@@ -93,33 +93,11 @@ struct Pick
     App::DocumentObject* solid = nullptr;
     std::string face;
     PMI::Primitive surface;
-    /// Where the face was picked, and the solid's placement there: what
-    /// takes the point into the solid's own group
+    /// Where the face was picked, and where the annotations' coordinates
+    /// were seen there: what takes the point into them
     Base::Vector3d point;
-    Base::Placement solidGlobal;
+    Base::Placement space;
 };
-
-/// The solid's placement where a pick reached it. A Body's solid body is not
-/// on the path a click makes -- that goes through the Body's tip feature,
-/// whose own placement (a primitive's, say) is not the solid's -- so the
-/// path is followed to the solid's group, then the solid's own is applied
-Base::Placement solidPlacement(App::DocumentObject* solid, App::DocumentObject* root,
-                               const std::string& sub)
-{
-    auto path = root->getSubObjectList(sub.c_str());
-    if (std::find(path.begin(), path.end(), solid) != path.end()) {
-        return App::GeoFeature::getGlobalPlacement(solid, root, sub);
-    }
-    auto group = App::GeoFeatureGroupExtension::getGroupOfObject(solid);
-    if (group && std::find(path.begin(), path.end(), group) != path.end()) {
-        Base::Placement own;
-        if (auto geo = freecad_cast<App::GeoFeature*>(solid)) {
-            own = geo->Placement.getValue();
-        }
-        return App::GeoFeature::getGlobalPlacement(group, root, sub) * own;
-    }
-    return App::GeoFeature::getGlobalPlacement(solid);
-}
 
 /// The faces picked, as solid references; empty, with a message shown, if
 /// the pick is not faces of one solid. A Body picked that has no annotation
@@ -203,11 +181,22 @@ std::vector<Pick> pickedFaces(Gui::Command* cmd, const char* what)
             }
             auto shape = Part::Feature::getTopoShape(pick.solid, pick.face.c_str(), true);
             pick.surface = PMI::Geom::ofElement(shape.getShape());
-            pick.solidGlobal = solidPlacement(pick.solid, sel.getObject(), sub);
+            pick.space = PMI::Api::spaceAt(sel.getObject(), sub, pick.solid);
             if (!picks.empty() && picks.front().solid != pick.solid) {
                 QMessageBox::warning(Gui::getMainWindow(), QObject::tr("PMI"),
                                      QObject::tr("%1: pick faces of one solid")
                                          .arg(QString::fromUtf8(what)));
+                return {};
+            }
+            // Two components of one part, two links to it: it knows nothing
+            // of how they stand to each other, and what was measured would
+            // be inside the one
+            if (!picks.empty() && !picks.front().space.isSame(pick.space, 1e-7)) {
+                QMessageBox::warning(
+                    Gui::getMainWindow(), QObject::tr("PMI"),
+                    QObject::tr("%1: this is one part seen in two places. An annotation is of the "
+                                "part itself: pick on one of them")
+                        .arg(QString::fromUtf8(what)));
                 return {};
             }
             picks.push_back(pick);
@@ -497,12 +486,8 @@ bool targetOn(const Pick& pick, Base::Placement& out)
         return false;
     }
     const TopoDS_Face face = TopoDS::Face(shape.getShape());
-    Base::Placement own;
-    if (auto geo = freecad_cast<App::GeoFeature*>(pick.solid)) {
-        own = geo->Placement.getValue();
-    }
     Base::Vector3d local;
-    (own * pick.solidGlobal.inverse()).multVec(pick.point, local);
+    pick.space.inverse().multVec(pick.point, local);
     Bnd_Box box;
     BRepBndLib::Add(face, box);
     double size = std::sqrt(box.SquareExtent());

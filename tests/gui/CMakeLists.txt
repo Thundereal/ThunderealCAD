@@ -3568,6 +3568,11 @@ fc_add_gui_test(GuiDraftOffsetPointer_tests_run draft-offset-pointer.py
 fc_add_gui_test(GuiDraftOneUndoStep_tests_run draft-one-undo-step.py
                 --timeout 300)
 
+# What a tool of Draft, BIM or CAM shows while it runs is in no file saved
+# then, in no undo step, and does not modify the document (1232).
+fc_add_gui_test(GuiToolPreviewsNotSaved_tests_run tool-previews-not-saved.py
+                --timeout 300)
+
 # What built-in code does to views in its execute() is the same made by a
 # worker as made here (docs/WorkerProcess.md sec 73): Mod/Test/
 # WorkerViewProbe.py shows and hides a base, takes its size from a view

@@ -2807,6 +2807,51 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual((info["Unfit"], info["ExecutedHereNames"]), (0, []), info)
         self.assertAlmostEqual(self.doc.Reads.Shape.Volume, 5.0)
 
+    def testAPreviewStaysHere(self):
+        """What a tool shows (addObject(..., preview=True), register 1232) is
+        in no copy a worker is given: a recompute goes to the worker with one
+        there, due too, and is put in; a preview made, changed or removed
+        while the worker is at it keeps nothing from being put in"""
+        real = self.counted("Real", Input=1)
+        self.doc.recompute()
+        shown = self.doc.addObject("App::FeaturePython", "Shown", preview=True)
+        _Counted(shown)
+        shown.Input = 5
+        real.Input = 2
+        applied = self.byWorker()["Applied"]
+        self.assertEqual(real.Result, 4)
+        self.assertEqual(shown.Result, 0)  # not made there
+
+        real.Sleep = 1.0
+        real.Input = 3
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        shown.Input = 6
+        other = self.doc.addObject("App::FeatureTest", "Other", preview=True)
+        other.Integer = 7
+        self.doc.removeObject("Shown")
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["Applied"], info["Cancelled"], info["Unfit"]), (applied + 1, 0, 0),
+                         info)
+        self.assertEqual(real.Result, 6)
+        self.assertEqual(other.Integer, 7)
+
+    def testWhatReadsAPreviewIsMadeHere(self):
+        """A real object linked to a preview: the worker's copy has no such
+        link, so the recompute is made here, and the reason names both"""
+        real = self.counted("Real", Input=1)
+        real.addProperty("App::PropertyLink", "Reads")
+        self.doc.recompute()
+        shown = self.doc.addObject("App::FeatureTest", "Shown", preview=True)
+        real.Reads = shown
+        real.Input = 2
+        self.assertFalse(self.pool.recompute())
+        reason = self.pool.recomputeInfo()["Reason"]
+        self.assertIn("Real", reason)
+        self.assertIn("Shown", reason)
+        self.doc.recompute()
+        self.assertEqual(real.Result, 4)
+
     def testAClassAWorkerCannotRestoreMakesTheRecomputeUnfit(self):
         """The copy's restore could not make a Python object: the copy is
         not worked on, the recompute answered unfit -- not cancelled, which

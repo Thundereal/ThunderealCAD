@@ -34,6 +34,7 @@ FreeCAD.__unit_test__ += [
     "TestIntPairList",
     "TestLinkArray",
     "CrashRecovery",
+    "PreviewObjects",
     "FileBlobs",
     "InputProperty",
     "ShapeStorage",

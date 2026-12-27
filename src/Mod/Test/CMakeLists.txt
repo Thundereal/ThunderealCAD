@@ -15,6 +15,7 @@ SET(Test_SRCS
     ArchiveNote.py
     OwnFileNames.py
     CrashRecovery.py
+    PreviewObjects.py
     FileBlobs.py
     InputProperty.py
     ShapeStorage.py

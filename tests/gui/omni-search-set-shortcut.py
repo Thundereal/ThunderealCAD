@@ -114,6 +114,12 @@ def bring_up(text):
     if box is not None and box.isVisible():
         box.hide()
         QTest.qWait(600)
+    # On Windows' hidden desktop (gui-test.cmd) no window is active after the box has gone,
+    # and the box brought up then has the keyboard but no list
+    if QtWidgets.QApplication.activeWindow() is None:
+        main = FreeCADGui.getMainWindow()
+        main.activateWindow()
+        wait(main.isActiveWindow, 3)
     FreeCADGui.runCommand("Std_OmniSearch")
     edit = named("OmniSearchEdit")
     if not wait(edit.hasFocus):

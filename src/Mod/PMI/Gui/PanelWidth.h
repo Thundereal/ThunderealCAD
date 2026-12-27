@@ -35,11 +35,13 @@
 #include <QFormLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QListWidget>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QStyle>
 #include <QStyleOptionButton>
 #include <QStyleOptionComboBox>
+#include <QStyledItemDelegate>
 #include <QStylePainter>
 #include <QToolButton>
 
@@ -272,6 +274,28 @@ private:
     QString word;
     std::vector<QToolButton*> more;
 };
+
+/** A list as wide as its panel leaves it, its lines never wider: what is longer
+ * ends with an ellipsis. A list lays its lines out once, as wide as it is then,
+ * and made narrower kept that width and a scroll bar for it, which lay over the
+ * second of two lines (register 1245).
+ */
+inline void giveWay(QListWidget* list)
+{
+    class NoWidth: public QStyledItemDelegate
+    {
+    public:
+        using QStyledItemDelegate::QStyledItemDelegate;
+        QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
+        {
+            return {0, QStyledItemDelegate::sizeHint(option, index).height()};
+        }
+    };
+    list->setItemDelegate(new NoWidth(list));
+    list->setTextElideMode(Qt::ElideRight);
+    list->setResizeMode(QListView::Adjust);
+    list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+}
 
 /// The full words of a short text, on a field and on its row's label
 inline void fullWords(QFormLayout* form, QWidget* field, const QString& words)

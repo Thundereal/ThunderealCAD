@@ -64,7 +64,11 @@ def check(name, cond, detail=""):
     return cond
 
 
+told = []
+
+
 def observe(notifier, msg, level):
+    told.append(msg.strip())
     if level in ("Error", "Critical") or "Traceback" in msg:
         reported.append("%s: %s" % (level, msg.strip()[-300:]))
 
@@ -410,6 +414,59 @@ def run():
         check("and the camera never turned", same(camera(), before), (camera(), before))
         check("none is drawn twice", all(abs(drawn()[n] - once[n]) <= 0.1 * once[n] + 5
                                          for n in every), (once, drawn()))
+
+        # ---- what stays by another view's eye is said (1256) ----
+        def by_hand(*objs):
+            """The menu entry's own action, as Space does; what is said then"""
+            select(*[items(o)[0][1] for o in objs])
+            del told[:]
+            # It is off until the program looks at the selection the next time
+            action = Gui.Command.get("Std_ToggleVisibility").getAction()[0]
+            settle(1.0)
+            check("the entry is on", action.isEnabled(), action.text())
+            action.trigger()
+            settle(0.4)
+            return [t for t in told if "visible" in t]
+
+        stays = "1 annotation of Plan stays visible: it is in Elevation too."
+        got = by_hand(top)
+        check("a view's eye put off by hand, what another view keeps is said, once",
+              len(got) == 1 and got[0].endswith(stays) and shown() == ["Dimension", "Note"],
+              (got, drawn()))
+        got = by_hand(top)
+        check("put on it says nothing", got == [] and shown() == every, (got, drawn()))
+        got = by_hand(top, front)
+        check("both put off together nothing stays, and nothing is said",
+              got == [] and shown() == ["Note"], (got, drawn()))
+        by_hand(top, front)
+        # The eye itself: a picture on the line, its place found by clicking along it
+        t = tree()
+        at = QtCore.QModelIndex(items(top)[0][1])
+        t.scrollTo(at)
+        pump(10)
+        box = t.visualRect(at)
+        del told[:]
+        for x in range(box.left() + 2, box.right(), 5):
+            QtTest.QTest.mouseClick(t.viewport(), Qt.LeftButton, Qt.NoModifier,
+                                    QtCore.QPoint(x, box.center().y()))
+            pump(5)
+            if not top.Visibility:
+                break
+        settle(0.4)
+        got = [m for m in told if "visible" in m]
+        check("a click on the eye says it too, once",
+              not top.Visibility and len(got) == 1 and got[0].endswith(stays),
+              (top.Visibility, got))
+        top.Visibility = True
+        settle(0.3)
+        del told[:]
+        space(top)
+        space(top)
+        top.Visibility = False
+        top.Visibility = True
+        settle(0.3)
+        check("by a script nothing is said", [t for t in told if "visible" in t] == [], told)
+        check("all are there again", shown() == every, drawn())
 
         # ---- the eye in a step, undone: one hidden by hand before stays so ----
         width.Visibility = False

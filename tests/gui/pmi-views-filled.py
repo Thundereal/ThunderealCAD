@@ -8,7 +8,9 @@ window to put one in, and the page said the model had no annotations
 flatness on its top and a note on its front. What is checked:
 
   - the PMI view command takes the annotations that face the reader, one undo
-    step, and says how many of the part's; with some selected, those; from a
+    step, and says how many of the part's; with some selected, those, though they
+    are in another view; one in a view already is left to that, and it is said where
+    all that face the reader are (1256); from a
     slant all that are seen from their front; from the back, where none faces
     the reader, it says the view is empty and how an annotation gets into it;
     no annotation turns by any of it;
@@ -341,8 +343,41 @@ def run():
             return [n for n, p in stood.items()
                     if not doc.getObject(n).Plane.isSame(p, 1e-9)]
 
+        # The user: "when create a second pmi view, it will add existing dimension from
+        # the first pmi view under its group" (1256)
+        second = new_view(doc, "Top")
+        check("a second view after the first takes none of the first's",
+              second is not None and members(second) == []
+              and members(top) == sorted([width.Name, flat.Name]),
+              (second and members(second), members(top)))
+        check("and says that those that face the reader are in other views",
+              "the 2 annotations that face you are in other PMI views" in told()
+              and "right-click" in told(), said)
+        doc.undo()
+        pump(20)
+        Gui.Selection.addSelection(width)
+        pump(5)
+        second = new_view(doc, "Top")
+        check("one selected it takes, though it is in another view",
+              second is not None and members(second) == [width.Name]
+              and width.Name in members(top), second and members(second))
+        Gui.Selection.clearSelection()
+        doc.undo()
+        pump(20)
+        part_way = new_view(doc, "Isometric")
+        check("from a slant it takes the one in no view, and says why not the others",
+              part_way is not None and members(part_way) == [front.Name]
+              and "in no other PMI view" in told(), (part_way and members(part_way), said))
+        doc.undo()
+        pump(20)
+
+        Gui.Selection.addSelection(width)
+        Gui.Selection.addSelection(flat)
+        Gui.Selection.addSelection(front)
+        pump(5)
         iso = new_view(doc, "Isometric")
-        check("from a slant it has all that are seen from their front",
+        Gui.Selection.clearSelection()
+        check("from a slant it has all three selected",
               iso is not None and members(iso) == sorted(stood), iso and members(iso))
         check("and none of them turned", turned() == [], turned())
         slant = new_view(doc, "Rear")

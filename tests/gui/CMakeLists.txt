@@ -5035,6 +5035,10 @@ fc_add_gui_test(GuiPMIRepickTurns_tests_run pmi-repick-turns.py --timeout 200)
 # style a left drag on its strokes moves it and the view stays; an annotation of a
 # STEP file dragged comes under the pointer in its own drawing (974)
 fc_add_gui_test(GuiPMIDrag_tests_run pmi-drag.py --timeout 300)
+# What is lit under the pointer and changes there, a dragged dimension, a box whose length
+# a script sets, is lit in every picture, not from the second on (1253)
+fc_add_gui_test(GuiHighlightInTheSamePicture_tests_run highlight-in-the-same-picture.py
+                --timeout 200)
 # Lit: under the pointer and selected an annotation and the outline of its faces
 # are drawn in the two colours of the preferences, in another where a highlight is
 # the annotation's own colour; lit by its face the same; and under the pointer with

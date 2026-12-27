@@ -2,9 +2,8 @@
 edit with default Shift+ESC. no separate control for sketcher and
 assembly"), and Std_ToggleNavigation is F8, not Esc.
 
-Since register 1190 Shift+Esc is Std_CancelEdit, which takes the changes
-back where the edit's panel has a Cancel, and Std_ResetEdit has Shift+Enter
-(ok-and-cancel-keys.py); what is claimed here of the edit's end holds for it.
+Shift+Esc is Std_ResetEdit, which keeps the changes; Std_CancelEdit has another
+key (ok-and-cancel-keys.py).
 
 Shift+Esc ends a sketch, an assembly and a Part
 edit; plain Esc leaves each of them on, unless the one general preference

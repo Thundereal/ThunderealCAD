@@ -14,7 +14,7 @@
 // Usage:  node scripts/edit-drive.js <url> <object> <settle_ms>
 // Phases (also appended to EDIT_PHASES, a file, because node buffers its
 // stdout to a pipe and the caller samples its counters on these):
-//   PHASE settled | viewclick | entered | editclick | drawn | escaped | done
+//   PHASE settled | viewclick | entered | editclick | drawn | cancelled | redrawn | escaped | done
 // The edit geometry's pixels are counted too, by colour: the caller sets
 // the sketcher's edited-edge colour to pure magenta, and in render-cache
 // mode 3 the edited sketch's own occurrence is hidden in the session's
@@ -66,9 +66,10 @@ const HELPERS = () => {
       bubbles: true, cancelable: true, view: window,
       clientX: x, clientY: y, buttons: buttons, button: button || 0}));
   };
-  window.__fcKey = (type, key, shift) => {
+  window.__fcKey = (type, key, shift, ctrl) => {
     document.dispatchEvent(new KeyboardEvent(type, {
-      bubbles: true, cancelable: true, key: key, shiftKey: !!shift}));
+      bubbles: true, cancelable: true, key: key, shiftKey: !!shift,
+      ctrlKey: !!ctrl}));
   };
   // Magenta pixels in a PNG of the canvas: strong red and blue, little
   // green. Decoded in the page, which has the image decoder.
@@ -99,6 +100,22 @@ const HELPERS = () => {
     window.__fcMouse('mousedown', x, y, 1, 0);
     await new Promise(r => setTimeout(r, 60));
     window.__fcMouse('mouseup', x, y, 0, 0);
+  };
+  // What lies at (x, y) taken dy pixels down the screen: the pointer is on
+  // it a while before it presses, for the preselection to come back.
+  window.__fcDrag = async (x, y, dy) => {
+    for (let i = 5; i >= 0; --i) {
+      window.__fcMouse('mousemove', x + i, y, 0, 0);
+      await new Promise(r => setTimeout(r, 100));
+    }
+    window.__fcMouse('mousedown', x, y, 1, 0);
+    await new Promise(r => setTimeout(r, 100));
+    for (let i = 1; i <= 30; ++i) {
+      window.__fcMouse('mousemove', x, y + (dy * i) / 30, 1, 0);
+      await new Promise(r => requestAnimationFrame(r));
+    }
+    await new Promise(r => setTimeout(r, 100));
+    window.__fcMouse('mouseup', x, y + dy, 0, 0);
   };
 };
 
@@ -255,10 +272,55 @@ async function magentaUntil(page, label, done, ms) {
       }
       return {moves};
     });
-    await sleep(800);
+    // Then the line itself, taken down from where it lies.
+    await page.evaluate(async () => {
+      const {cx, cy} = window.__fcRect();
+      await window.__fcDrag(cx, cy, 90);
+    });
+    await sleep(1500);
     phase('drawn');
 
-    // 5. Escape alone ends no edit (docs/HandsOnQueue.md entry 203)...
+    // 5. Cancel edit's shortcut, Ctrl+Shift+X: the edit ends and the line is
+    // back where it was, so the edit again can take it by the same drag.
+    await sleep(500);
+    await page.evaluate(() => {
+      window.__fcKey('keydown', 'Control', false, true);
+      window.__fcKey('keydown', 'Shift', true, true);
+      window.__fcKey('keydown', 'X', true, true);
+      window.__fcKey('keyup', 'X', true, true);
+      window.__fcKey('keyup', 'Shift', false, true);
+      window.__fcKey('keyup', 'Control', false, false);
+    });
+    try {
+      await page.waitForFunction(() => !window.fcviewerEditing,
+                                 {timeout: 20000});
+      out.leftOnCancel = true;
+    }
+    catch (e) {
+      out.leftOnCancel = false;
+    }
+    await sleep(1000);
+    phase('cancelled');
+    await sleep(500);
+    await page.evaluate((o) => !!window.fcviewerEdit(o, 0, ''), obj);
+    try {
+      await page.waitForFunction(
+          (o) => window.fcviewerEditing === o, {timeout: 20000}, obj);
+      out.reentered = true;
+    }
+    catch (e) {
+      out.reentered = false;
+    }
+    await sleep(1500);
+    await page.evaluate(async () => {
+      const {cx, cy} = window.__fcRect();
+      await window.__fcDrag(cx, cy, 90);
+    });
+    await sleep(1500);
+    phase('redrawn');
+    await sleep(500);
+
+    // 6. Escape alone ends no edit (docs/HandsOnQueue.md entry 203)...
     await page.evaluate(() => {
       window.__fcKey('keydown', 'Escape');
       window.__fcKey('keyup', 'Escape');

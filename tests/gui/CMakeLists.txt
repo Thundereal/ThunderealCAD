@@ -5816,9 +5816,9 @@ fc_add_gui_test(GuiWorkerProgressEsc_tests_run
 fc_add_gui_test(GuiEscOneEndEdit_tests_run
                 esc-one-end-edit.py --timeout 300)
 
-# Shift+Enter ends an edit as OK does and Shift+Esc as Cancel does, what was
-# cancelled is there for Redo, and the status bar says the keys (register
-# 1190).
+# Shift+Esc ends an edit as OK does and Cancel edit's key as Cancel does, what
+# was cancelled is there for Redo, and the status bar says the keys (registers
+# 1190 and 1233).
 fc_add_gui_test(GuiOkAndCancelKeys_tests_run
                 ok-and-cancel-keys.py --timeout 300)
 set_property(TEST GuiOkAndCancelKeys_tests_run APPEND PROPERTY

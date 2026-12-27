@@ -1,29 +1,35 @@
-"""Shift+Enter ends an edit as OK does, Shift+Esc as Cancel does (register
-1190).
+"""Shift+Esc ends an edit as OK does, Cancel edit's key as Cancel does (registers
+1190 and 1233).
 
 The user: "shall we differentiate ok and cancel when exit edit by keyboard
 shortcut? Shift+enter maybe?" -- "Yes, do it. And hint the shortcut in status
-bar when appreciate". Shift+Esc (Std_ResetEdit) was the one key for both, and
-kept the changes. Std_ResetEdit still keeps them, its key now Shift+Enter;
-Std_CancelEdit, Shift+Esc, takes them back. Each presses the button the
-edit's panel has for it. Claims:
+bar when appreciate". And on second thought: "just assign Shift esc as the
+defult shorcut to exit the edit without cancel"; of the other key: "Ctrl Shift X
+is good". Std_ResetEdit, Shift+Esc, keeps the changes, as it did before there
+were two; Std_CancelEdit, Ctrl+Shift+X, takes them back. Each presses the button
+the edit's panel has for it. Claims:
 
-  - a Pad's panel: Shift+Enter keeps, a length typed and not confirmed
-    included, and so does the number block's Enter; Shift+Esc takes the
-    length back, and one Redo brings it again;
+  - the two keys are those, and the menu has them;
+  - a Pad's panel: Shift+Esc keeps, a length typed and not confirmed
+    included; Cancel edit's key takes the length back, and one Redo brings it
+    again;
   - an OK the panel refuses leaves the edit on;
-  - a sketch: Shift+Esc takes its lines back, Redo brings them; opened and
-    nothing changed, Shift+Esc leaves nothing for Redo and says nothing;
-  - a 3D annotation: Shift+Esc takes the tolerance back and Redo brings it
-    (it was aborted, and gone); in a text of several lines Shift+Enter stays
-    a new line;
+  - a sketch: Cancel edit's key takes its lines back, Redo brings them; opened
+    and nothing changed, it leaves nothing for Redo and says nothing;
+  - a 3D annotation: Cancel edit's key takes the tolerance back and Redo brings
+    it (it was aborted, and gone); in a text of several lines Shift+Enter is a
+    new line;
   - an assembly's edit has no Cancel: both keys end it and keep the changes;
     a sketch edited from inside it goes back to it, one level for one press;
   - the status bar: OK and Cancel behind their keys while the panel is up,
     one hint in the assembly's edit, none when the edit is over; a sketch
     tool's own come first and the edit's are back when it ends; a key given
-    to the command by the user is the one shown;
-  - what Shift+Esc took back is said the first two times and not again.
+    to the command by the user is the one shown; given Shift+Enter, the number
+    block's Enter does it too;
+  - Cancel edit's key cancels with the keys going to a number field, to a line
+    and to a text of several lines with all of it selected, to the tree and to
+    the 3D view, and cuts nothing: the clipboard stays, Redo brings what was typed;
+  - what Cancel edit's key took back is said the first two times and not again.
 """
 import os
 import re
@@ -33,12 +39,13 @@ import traceback
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "OkAndCancelKeys"
+CANCEL_KEY = "Ctrl+Shift+X"
 Qt = QtCore.Qt
 V = App.Vector
 VIEW = App.ParamGet("User parameter:BaseApp/Preferences/View")
@@ -93,11 +100,13 @@ def press(key, mods=Qt.ShiftModifier, target=None):
 
 
 def keep():
-    press(Qt.Key_Return)
+    press(Qt.Key_Escape)
 
 
 def cancel():
-    press(Qt.Key_Escape)
+    """By the key the command has, whatever that is"""
+    keys = QtGui.QKeySequence(Gui.Command.get("Std_CancelEdit").getShortcut())[0]
+    press(keys.key(), keys.keyboardModifiers())
 
 
 def leave():
@@ -193,6 +202,10 @@ def run():
         Gui.SendMsgToActiveView("ViewFit")
         settle(1.0)
         check("no edit, no hint of one", hints() == [], hints())
+        actions = [Gui.Command.get(n).getAction()[0] for n in ("Std_ResetEdit", "Std_CancelEdit")]
+        keys = [a.shortcut().toString() for a in actions]
+        check("End edit has Shift+Esc, Cancel edit a key of its own",
+              keys == ["Shift+Esc", CANCEL_KEY], keys)
 
         # ---- a Pad ----
         doc.clearUndos()
@@ -202,22 +215,17 @@ def run():
               hints()[-2:] == ["OK", "Cancel"], hints())
         type_into("lengthEdit", "15")
         keep()
-        check("Shift+Enter ends the edit", edited() is None, edited())
+        check("Shift+Esc ends the edit", edited() is None, edited())
         check("... and keeps the length typed, not confirmed", pad.Length.Value == 15, pad.Length)
         check("... with nothing left in the status bar", hints() == [], hints())
-        leave()
-        enter(pad)
-        type_into("lengthEdit", "16")
-        press(Qt.Key_Enter, Qt.ShiftModifier | Qt.KeypadModifier)
-        check("the number block's Enter does the same",
-              edited() is None and pad.Length.Value == 16, (edited(), pad.Length))
+        check("... and says nothing of a Cancel", not said(), message())
         leave()
         doc.clearUndos()
         enter(pad)
         type_into("lengthEdit", "25")
         cancel()
-        check("Shift+Esc ends the edit", edited() is None, edited())
-        check("... and takes the length back", pad.Length.Value == 16, pad.Length)
+        check("Cancel edit's key ends the edit", edited() is None, edited())
+        check("... and takes the length back", pad.Length.Value == 15, pad.Length)
         check("... and says so, the first time", said(), message())
         check("... and Redo brings it again", redo() and pad.Length.Value == 25, pad.Length)
         leave()
@@ -229,6 +237,7 @@ def run():
             def __init__(self):
                 self.form = QtWidgets.QWidget()
                 self.form.setWindowTitle("Refuses")
+                self.line = QtWidgets.QLineEdit("WORD", self.form)
                 self.calls = []
 
             def accept(self):
@@ -263,7 +272,7 @@ def run():
         check("an OK the panel refuses leaves the edit on",
               edited() == "Odd" and Proxy.panel.calls == ["accept"], (edited(), Proxy.panel.calls))
         cancel()
-        check("... and Shift+Esc is its Cancel", Proxy.panel.calls == ["accept", "reject"],
+        check("... and Cancel edit's key is its Cancel", Proxy.panel.calls == ["accept", "reject"],
               Proxy.panel.calls)
         leave()
 
@@ -284,7 +293,7 @@ def run():
         settle(0.3)
         view_widget().setFocus()
         cancel()
-        check("Shift+Esc takes a sketch's line back", edited() is None
+        check("Cancel edit's key takes a sketch's line back", edited() is None
               and len(sk.Geometry) == 1, (edited(), len(sk.Geometry)))
         check("... and says so, the second time", said(), message())
         for _ in range(5):
@@ -298,7 +307,7 @@ def run():
         before = VIEW.GetInt("CancelEditNoteShown", 0)
         enter(sk)
         cancel()
-        check("a sketch opened and nothing changed: Shift+Esc leaves nothing for Redo",
+        check("a sketch opened and nothing changed: Cancel edit's key leaves nothing for Redo",
               edited() is None and doc.RedoCount == 0, (edited(), doc.RedoNames))
         check("... and is no Cancel to speak of",
               VIEW.GetInt("CancelEditNoteShown", 0) == before, message())
@@ -327,7 +336,7 @@ def run():
         was = float(width.Upper)
         view_widget().setFocus()
         cancel()
-        check("Shift+Esc takes a dimension's tolerance back",
+        check("Cancel edit's key takes a dimension's tolerance back",
               edited() is None and was != 0 and float(width.Upper) == 0,
               (edited(), was, width.Upper))
         check("... and Redo brings it again", redo() and float(width.Upper) == was,
@@ -345,18 +354,74 @@ def run():
             QtTest.QTest.keyClick(field, Qt.Key_Return, Qt.ShiftModifier)
             QtTest.QTest.keyClicks(field, "ALL")
             settle(0.8)
-            check("... where Shift+Enter is a new line, the edit goes on",
+            check("... where Shift+Enter is a new line and the edit goes on",
                   edited() == "Note" and len(field.toPlainText().split("\n")) == 2,
                   (edited(), field.toPlainText()))
             view_widget().setFocus()
             keep()
-            check("... and ends it from the view", edited() is None
+            check("... and Shift+Esc ends it from the view", edited() is None
                   and list(text.Text) == ["DEBURR", "ALL"], (edited(), text.Text))
+        leave()
+
+        # ---- wherever the keys go ----
+        clipboard = QtWidgets.QApplication.clipboard()
+        clipboard.setText("AS BEFORE")
+        tree = next(w for w in mw.findChildren(QtWidgets.QTreeWidget)
+                    if w.metaObject().className() == "Gui::TreeWidget" and w.isVisible())
+        for where in ("a number field, all of it selected", "the tree", "the 3D view"):
+            doc.clearUndos()
+            enter(pad)
+            before = pad.Length.Value
+            box = type_into("lengthEdit", str(before + 7))
+            if where == "the tree":
+                tree.setFocus()
+            elif where == "the 3D view":
+                view_widget().setFocus()
+            else:
+                box.selectAll()
+            settle(0.3)
+            at = QtWidgets.QApplication.focusWidget()
+            cancel()
+            check("the keys going to %s: Cancel edit's key cancels" % where,
+                  edited() is None and pad.Length.Value == before,
+                  (edited(), pad.Length, type(at).__name__))
+            check("... and cuts nothing", clipboard.text() == "AS BEFORE" and redo()
+                  and pad.Length.Value == before + 7, (clipboard.text(), pad.Length))
+            leave()
+        doc.clearUndos()
+        enter(text)
+        was = list(text.Text)
+        field = next(w for w in mw.findChildren(QtWidgets.QPlainTextEdit)
+                     if w.isVisible() and "DEBURR" in w.toPlainText())
+        field.setFocus()
+        field.moveCursor(field.textCursor().MoveOperation.End)
+        QtTest.QTest.keyClicks(field, " EDGES")
+        settle(0.8)
+        typed = field.toPlainText().split("\n")
+        field.selectAll()
+        cancel()
+        check("the keys going to a text of several lines: it cancels",
+              edited() is None and list(text.Text) == was and typed != was, (edited(), text.Text))
+        check("... and cuts nothing", clipboard.text() == "AS BEFORE" and redo()
+              and list(text.Text) == typed, (clipboard.text(), text.Text))
+        leave()
+        enter(odd)
+        panel = Proxy.panel
+        changes = []
+        panel.line.textChanged.connect(changes.append)
+        panel.line.setFocus()
+        panel.line.selectAll()
+        settle(0.2)
+        cancel()
+        check("the keys going to a line of text: it cancels", panel.calls == ["reject"],
+              panel.calls)
+        check("... and cuts nothing", clipboard.text() == "AS BEFORE" and not changes,
+              (clipboard.text(), changes))
         leave()
 
         # ---- an edit with nothing to cancel ----
         if asm is not None:
-            for name, way in (("Shift+Enter", keep), ("Shift+Esc", cancel)):
+            for name, way in (("Shift+Esc", keep), ("Cancel edit's key", cancel)):
                 enter(asm)
                 check("an assembly's edit: one hint", hints() == ["finish"], hints())
                 asm.Label = "By " + name
@@ -369,10 +434,10 @@ def run():
             enter(sk)
             check("a sketch from inside the assembly's edit", edited() == "Sketch", edited())
             cancel()
-            check("... goes back to it by one Shift+Esc", edited() == "Assembly", edited())
+            check("... goes back to it by one press of Cancel edit's key", edited() == "Assembly", edited())
             view_widget().setFocus()
             keep()
-            check("... and a Shift+Enter ends that", edited() is None, edited())
+            check("... and a Shift+Esc ends that", edited() is None, edited())
             leave()
 
         # ---- a key of the user's own ----
@@ -388,6 +453,15 @@ def run():
         view_widget().setFocus()
         press(Qt.Key_J, Qt.ControlModifier)
         check("... and ends the edit", edited() is None, edited())
+        cmd.setShortcut("Shift+Return")
+        settle(0.3)
+        for name, k, mods in (("Shift+Enter", Qt.Key_Return, Qt.ShiftModifier),
+                              ("and the number block's Enter", Qt.Key_Enter,
+                               Qt.ShiftModifier | Qt.KeypadModifier)):
+            leave()
+            enter(sk)
+            press(k, mods)
+            check("given Shift+Enter: %s ends it" % name, edited() is None, edited())
         cmd.resetShortcut()
         leave()
     except Exception:

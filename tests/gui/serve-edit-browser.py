@@ -55,7 +55,9 @@ What is asserted:
     session AND the viewer is told: the server pushes the leaving edge to the client
     whose view it was, and window.fcviewerEditing goes back to null. A
     client that had to guess would go on sending its left button into a
-    session that is not there.
+    session that is not there. It keeps what was drawn;
+  - Cancel edit's shortcut, Ctrl+Shift+X, from the browser ends the edit too,
+    and takes back what was drawn in it (registers 1190 and 1233).
 
 Needs the built viewer (build/wasm/fcviewer.html; `ninja -C build/wasm`),
 node, a puppeteer-core install named by PUPPETEER_PATH, and a Chrome
@@ -245,8 +247,18 @@ def viewer_client():
     return rows[-1] if rows else None
 
 
+def line():
+    """Where the line lies: the middle of it"""
+    geo = state["doc"].getObject(OBJ).Geometry[0]
+    return (geo.StartPoint + geo.EndPoint) * 0.5
+
+
+def apart(a, b):
+    return (a["line"] - b["line"]).Length
+
+
 def sample():
-    return {"edit": in_edit(), "children": root_children(),
+    return {"edit": in_edit(), "children": root_children(), "line": line(),
             "views": views_3d(), "room": room_selection(),
             "client": viewer_client()}
 
@@ -292,8 +304,9 @@ def build():
         for key in ("checkLogging", "checkWarning", "checkError", "checkMessage"):
             ow.SetBool(key, True)
         FreeCAD.setLogLevel("Selection", "Trace")
-        sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(-5, 0, 0),
-                                            FreeCAD.Vector(5, 0, 0)), False)
+        # Off the axes: a pointer on a line that lies on one takes the axis
+        sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(5, 4, 0),
+                                            FreeCAD.Vector(15, 4, 0)), False)
         doc.recompute()
         state["children_before"] = root_children()
 
@@ -366,7 +379,7 @@ def verify():
             note(run.tail(25))
 
         for phase in ("settled", "viewclick", "entered", "editclick", "drawn",
-                      "escaped"):
+                      "cancelled", "redrawn", "escaped"):
             if phase not in state["samples"]:
                 check("the run reached '%s'" % phase, False,
                       "phases: %s" % (marked,))
@@ -511,6 +524,20 @@ def verify():
         check("leaving edit gave the view provider its graph back",
               escaped["children"] >= before,
               (escaped["children"], before))
+        # 8. The two ends of an edit apart: by what became of the line
+        cancelled, redrawn = (state["samples"][k] for k in ("cancelled", "redrawn"))
+        check("the line was dragged in the first edit", apart(drawn, settled) > 0.2,
+              (settled["line"], drawn["line"]))
+        check("Ctrl+Shift+X from the browser ended that, and the viewer was told",
+              cancelled["edit"] is False and said.get("leftOnCancel") is True,
+              (cancelled["edit"], said.get("leftOnCancel")))
+        check("... and took the drag back", apart(cancelled, settled) < 1e-6,
+              (settled["line"], cancelled["line"]))
+        check("dragged again in the edit after it",
+              redrawn["edit"] and apart(redrawn, settled) > 0.2,
+              (redrawn["edit"], redrawn["line"]))
+        check("Shift+Escape kept the line there", apart(escaped, redrawn) < 1e-6,
+              (redrawn["line"], escaped["line"]))
         check("no client's selection outlived its edit session",
               not room_selection(), room_selection())
     except Exception:

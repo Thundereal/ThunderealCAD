@@ -204,7 +204,11 @@ def one_speed(sides):
     gdoc.setEdit(pad, 0)
     pump(100)
     FreeCADGui.SendMsgToActiveView("ViewFit")
-    pump(40)
+    pump(20)
+    # one scale whatever handles the fit takes in: at 24 mm across a pixel's rounding
+    # alone is a tenth of a millimetre off at one of the moves (1260)
+    view().getCameraNode().height.setValue(22.0)
+    pump(20)
     what = "a %d-sided profile (a recompute %.3f s)" % (sides, took)
     arrow = arrow_pixel()
     if not check("%s: the length arrow is found" % what, arrow is not None):

@@ -78,7 +78,9 @@ def click_value(title):
     FreeCADGui.SendMsgToActiveView("ViewFit")
     pump(20)
     at = value_label(title)
-    if at is None:
+    for _ in range(4):  # as many as a pad shows: its length, taper and tolerance
+        if at is not None:
+            break
         key(Qt.Key_Tab)
         pump(20)
         at = value_label(title)

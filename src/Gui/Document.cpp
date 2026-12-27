@@ -1395,10 +1395,37 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
         return dlg && dlg->owner() == owner ? dlg : nullptr;
     };
     const auto panelBefore = ownPanel();
+    // The start went wrong halfway (register 1252): a panel it had shown by
+    // then is of no edit, and goes, without its reject() -- which may take
+    // back what was made before the edit. Not where the edit is refused: an
+    // add-on may show its panel and say no on purpose.
+    const auto startRaised = [&, before = QPointer<Gui::TaskView::TaskDialog>(panelBefore),
+                              label = sobj->Label.getStrValue(),
+                              notifier = sobj->getFullLabel()]() {
+        if (auto panel = ownPanel(); panel && panel != before)
+            Gui::Control().closeDialog(panel->owner());
+        const QString text =
+            QObject::tr("%1 could not be opened for editing, see the Report view.")
+                .arg(QString::fromStdString(label));
+        Base::Console().translatedUserError(notifier, "%s\n",
+                                            text.toUtf8().constData());
+        if (auto mainWindow = getMainWindow())
+            mainWindow->showMessage(text, 10000);
+    };
     // An edit mode may end its edit as it starts: the session is freed then
     // (register 1171)
     const std::weak_ptr<char> running = session->token;
-    ViewProvider *startedVp = svp->startEditing(ModNum);
+    ViewProvider::takeEditRaised();
+    ViewProvider *startedVp = nullptr;
+    try {
+        startedVp = svp->startEditing(ModNum);
+    }
+    catch (...) {
+        startRaised();
+        throw;
+    }
+    if (ViewProvider::takeEditRaised())
+        startRaised();
     if (running.expired()) {
         guard.active = false;
         guard2.detach();

@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #ifndef _PreComp_
+# include <utility>
 # include <QApplication>
 # include <QTimer>
 # include <Inventor/SoPickedPoint.h>
@@ -221,6 +222,21 @@ ViewProvider *ViewProvider::startEditing(int ModNum)
         return this;
     }
     return nullptr;
+}
+
+namespace
+{
+bool editRaised = false;
+}
+
+bool ViewProvider::takeEditRaised()
+{
+    return std::exchange(editRaised, false);
+}
+
+void ViewProvider::noteEditRaised()
+{
+    editRaised = true;
 }
 
 int ViewProvider::getEditingMode() const

@@ -644,6 +644,11 @@ protected:
 
 public:
     virtual ViewProvider *startEditing(int ModNum=0);
+    /** Whether a setEdit() written in Python has raised since this was asked
+     * last: it is no refusal of an edit, though startEditing() says the same
+     */
+    static bool takeEditRaised();
+    static void noteEditRaised();
     /// Allow disable multi geometry pick on other object when editing
     virtual bool isEditingPickExclusive() const { return false; }
     /** Whether the view selects a pick of this object in edit, named \a

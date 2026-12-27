@@ -30,6 +30,7 @@
 #include <FCGlobal.h>
 
 class QAbstractButton;
+class QLabel;
 class QTreeWidget;
 
 namespace Gui {
@@ -59,6 +60,8 @@ public:
         QAbstractButton *reset = nullptr;
         QAbstractButton *assign = nullptr;
         QAbstractButton *clear = nullptr;
+        /// Says where the keys work, hidden if there is nothing to say; may be null
+        QLabel *place = nullptr;
     };
 
     ShortcutEditor(const Widgets &widgets, QObject *parent);
@@ -74,6 +77,12 @@ public:
      * @return Whether that was a change
      */
     bool apply();
+
+    /** Where a workbench's command answers its shortcut, for the user; empty
+     * for one of the program's own, which does everywhere, and where the
+     * workbench can not be told.
+     */
+    static QString whereItWorks(const Command *cmd);
 
     /** Make the action of every command that has a shortcut, and of each that
      * is given one from now on until \a context goes: ShortcutManager knows

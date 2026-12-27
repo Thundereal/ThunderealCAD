@@ -175,6 +175,16 @@ be treated as shorctcut key sequence 'F, F'.</string>
            </property>
           </widget>
          </item>
+         <item row="2" column="1" colspan="3">
+          <widget class="QLabel" name="labelPlace">
+           <property name="textFormat">
+            <enum>Qt::PlainText</enum>
+           </property>
+           <property name="wordWrap">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
          <item row="3" column="1" colspan="3">
           <layout class="QHBoxLayout" name="horizontalLayout_4">
            <item>

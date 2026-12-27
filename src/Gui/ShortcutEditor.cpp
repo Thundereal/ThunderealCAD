@@ -26,6 +26,7 @@
 # include <QAbstractButton>
 # include <QAction>
 # include <QHeaderView>
+# include <QLabel>
 # include <QTimer>
 # include <QTreeWidget>
 #endif
@@ -93,6 +94,10 @@ void ShortcutEditor::setCommand(const QByteArray &cmdName)
 {
     name = cmdName;
     auto cmd = command();
+    if (w.place) {
+        w.place->setText(cmd ? whereItWorks(cmd) : QString());
+        w.place->setVisible(!w.place->text().isEmpty());
+    }
     if (!cmd) {
         if (w.assign)
             w.assign->setEnabled(false);
@@ -171,6 +176,22 @@ void ShortcutEditor::onKeysChanged()
     auto cmd = command();
     if (cmd && cmd->getAction() && cmd->getAction()->shortcut().isEmpty())
         w.assign->setEnabled(false);  // both key sequences are empty
+}
+
+QString ShortcutEditor::whereItWorks(const Command *cmd)
+{
+    // Its workbench is the one its name begins with: Part_Box, PartWorkbench
+    const QString name = QString::fromUtf8(cmd->getName());
+    const QString prefix = name.section(QLatin1Char('_'), 0, 0);
+    if (prefix.isEmpty() || prefix == name || prefix == QLatin1String("Std"))
+        return {};
+    const QString wanted = prefix + QStringLiteral("Workbench");
+    for (const QString &workbench : Application::Instance->workbenches()) {
+        if (workbench.compare(wanted, Qt::CaseInsensitive) == 0)
+            return tr("Works while the %1 workbench is active.")
+                .arg(Application::Instance->workbenchMenuText(workbench));
+    }
+    return {};
 }
 
 void ShortcutEditor::makeActions(QObject *context)

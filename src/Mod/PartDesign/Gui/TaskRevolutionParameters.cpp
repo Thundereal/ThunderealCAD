@@ -334,6 +334,9 @@ void TaskRevolutionParameters::setGizmoPositions()
         startDirection = Base::Rotation(startAxisDir, Base::toRadians(start)).multVec(normalComp);
         referenceDirection = Base::Rotation(startAxisDir,
                 Base::toRadians(start - feature->StartOffset.getValue())).multVec(normalComp);
+        fitStart = Base::Placement(Base::Vector3d(),
+                                   Base::Rotation(startAxisDir, Base::toRadians(start)), basePos);
+        placeFitGizmo();
     }
     catch (const Base::Exception&) {
     }

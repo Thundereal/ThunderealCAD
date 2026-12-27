@@ -25,6 +25,7 @@
 #ifndef GUI_TASKVIEW_TaskSketchBasedParameters_H
 #define GUI_TASKVIEW_TaskSketchBasedParameters_H
 
+#include <Base/Placement.h>
 #include <functional>
 #include <memory>
 
@@ -163,9 +164,9 @@ protected:
     LinkSubWidget *profileWidget = nullptr;
 
     /** @name The handle of the Fitting group's Tolerance (register 1260)
-     * On the profile's outer outline and pointing out of it, geared
-     * (Gui::LinearGizmo::setGear()): a tolerance is a hundredth of the
-     * profile and less.
+     * On the side of what the feature makes, where that starts, and pointing
+     * out of it: it moves with the side, and inwards is at the middle as
+     * nothing is left (the user, 2026-12-27).
      */
     //@{
     /// Made where the panel has the Fitting group, else null. The caller's
@@ -175,6 +176,8 @@ protected:
     /// profile, or none that is flat -- and is hidden
     bool placeFitGizmo();
     Gui::LinearGizmo* fitGizmo = nullptr;
+    /// From the profile's plane to where the feature starts
+    Base::Placement fitStart;
     //@}
 
 private:

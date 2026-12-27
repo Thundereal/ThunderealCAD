@@ -13,7 +13,9 @@ A Body, a 40 x 20 x 10 box, edges measured with the command. Claims:
   - made with a PMI view active it goes by that view, not by the 3D view turned since;
   - in its panel, Automatic chosen again and another edge picked go by the present view,
     and one Undo has the plane before back;
-  - on a part that stands turned it goes by the part's own planes.
+  - on a part that stands turned it goes by the part's own planes;
+  - on a plain shape that itself stands turned, with a PMI view active, it goes by that
+    view (register 1283: by it less the shape's own turn, its plane was seen from the edge).
 """
 import os
 
@@ -43,7 +45,7 @@ def pick_edge(doc, body, box, middle):
     Gui.Selection.clearSelection()
     # as a click has it: from the container it is in down
     holder = body.getParentGeoFeatureGroup()
-    way = "%s.%s" % (box.Name, names[0])
+    way = "%s.%s" % (box.Name, names[0]) if box != body else names[0]
     Gui.Selection.addSelection(doc.Name, holder.Name if holder else body.Name,
                                "%s.%s" % (body.Name, way) if holder else way)
     pump(5)
@@ -173,6 +175,31 @@ def run():
         check("on a part turned in another it goes by the part's own planes",
               faces(there) == (0, -1, 0) and reader(there).y < -0.6,
               (faces(there), reader(there)))
+        App.closeDocument(doc.Name)
+        settle(0.3)
+
+        # ---- a plain shape that itself stands turned, in a PMI view ----
+        doc = App.newDocument("PMIReaderPlain")
+        doc.UndoMode = 1
+        box = doc.addObject("Part::Box", "Plain")
+        box.Length, box.Width, box.Height = 40, 20, 10
+        box.Placement = App.Placement(V(5, 5, 0), App.Rotation(V(0, 0, 1), 90))
+        doc.recompute()
+        view = Gui.ActiveDocument.ActiveView
+        view.setCameraType("Orthographic")
+        look(V(0.75, -0.35, 0.56))
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(box)
+        Gui.runCommand("PMI_View")
+        pump(20)
+        aslant = newest(doc, "PMI::View")
+        view.setActiveObject("pmiview", aslant)
+        settle(0.5)
+        look(V(-0.3, 0.2, 0.9))
+        there = make(doc, box, box, box.Placement.multVec(FRONT_TOP))
+        check("on a plain shape that stands turned it goes by the PMI view",
+              aslant in there.Views and faces(there) == (1, 0, 0) and reader(there).x > 0.6,
+              ([o.Name for o in there.Views], faces(there), reader(there)))
         App.closeDocument(doc.Name)
         settle(0.3)
         check("nothing was reported as an error", not reported, reported[:3])

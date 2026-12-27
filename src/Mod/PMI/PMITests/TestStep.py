@@ -1890,6 +1890,69 @@ class TestNistSet(Base):
                 self.assertGreaterEqual(got_usages, nist_usages)
                 self.assertEqual(bool(got_usages), bool(nist_usages))
                 self.assertEqual(read(again), want)
+    def test_its_container_moved_a_file_is_written_the_same(self):
+        """The part, its views and its supplemental geometry moved together, by
+        the App::Part they are in: the file has all of it in the part's own
+        coordinates, and is the same (1285)"""
+        nist = os.environ["FC_PMI_NIST"]
+        turn = App.Placement(V(300, -40, 25), App.Rotation(V(3, 1, 2), 35))
+
+        def placements(path):
+            """The numbers of each placement in the file"""
+            with open(path, errors="replace") as f:
+                text = re.sub(r"\s+", "", f.read())
+            ents = dict(re.findall(r"#(\d+)=([^;]*);", text))
+            got = []
+            for record in ents.values():
+                m = re.match(r"AXIS2_PLACEMENT_3D\('[^']*',(.*)\)$", record)
+                if m:
+                    got.append(tuple(round(float(x), 5) + 0.0
+                                     for ref in re.findall(r"#(\d+)", m[1])
+                                     for x in ents[ref].split(",(")[1].strip(")").split(",")))
+            return collections.Counter(got)
+
+        for name in ("nist_ftc_10_asme1_ap242-e2.stp", "nist_ftc_11_asme1_ap242-e3.stp"):
+            with self.subTest(name):
+                doc = self.read(os.path.join(nist, name))
+                views = objects(doc, "View")
+                self.assertTrue(views)
+                tops = [o for o in doc.Objects if o.TypeId == "App::Part"
+                        and not o.getParentGeoFeatureGroup()]
+                if not tops:
+                    # A file of one shape without a container: put in one
+                    part = objects(doc, "AnnotationSet")[0].Part
+                    tops = [doc.addObject("App::Part", "Holder")]
+                    tops[0].addObject(part)
+                    for o in doc.Objects:
+                        if (o not in tops and o != part and not o.getParentGeoFeatureGroup()
+                                and (o.TypeId == "PMI::AnnotationSet"
+                                     or getattr(o, "SupplementalGeometry", False))):
+                            tops[0].addObject(o)
+                doc.recompute()
+                paths = []
+                for moved in (False, True):
+                    if moved:
+                        tops[0].Placement = turn.multiply(tops[0].Placement)
+                        for v in views:
+                            v.Camera = turn.multiply(v.Camera)
+                            v.ClipPlane = turn.multiply(v.ClipPlane)
+                        doc.recompute()
+                    paths.append(os.path.join(tempfile.mkdtemp(prefix="pmi-moved-"), "f.step"))
+                    self.addCleanup(shutil.rmtree, os.path.dirname(paths[-1]), True)
+                    Import.export([tops[0]], paths[-1])
+                rest, there = [placements(path) for path in paths]
+                self.assertGreater(sum(rest.values()), 20)
+                # But for how the last digit was rounded
+                gone, come = list((rest - there).elements()), list((there - rest).elements())
+                for one in list(gone):
+                    near = next((o for o in come if len(o) == len(one)
+                                 and max(abs(x - y) for x, y in zip(o, one)) < 3e-5), None)
+                    if near:
+                        gone.remove(one)
+                        come.remove(near)
+                self.assertEqual((gone[:3], come[:3]), ([], []),
+                                 "%d of %d" % (len(gone), sum(rest.values())))
+
     def test_supplemental_layers_as_the_file_has_them(self):
         """Each item of supplemental geometry on the layer the file puts it on,
         and hidden where the file hides it -- by its layer (FTC-07's 13,
@@ -2785,6 +2848,95 @@ class TestStepExport(Base):
                 for name, plane in state(back)[0].items():
                     same(got[0][name], plane, name)
                 parts = [solid.getParentGeoFeatureGroup()]
+
+    def test_what_is_the_documents_goes_with_a_moved_container(self):
+        """A view's camera and clipping plane are in the document's coordinates,
+        the part's shape in the file in its own: of a part in a container that
+        stands moved the file had them the container's place off the part, and
+        reading set them in the container's (1285)"""
+        outer_at = App.Placement(V(9, 9, 9), App.Rotation(V(3, 1, 0), 35))
+        inner_at = App.Placement(V(-30, 4, 12), App.Rotation(V(1, -2, 1), 70))
+        box_at = App.Placement(V(50, 7, -3), App.Rotation(V(1, 2, 3), 50))
+        # Straight onto the box's top, and cut across the box: in its own
+        camera = App.Placement(V(5, 5, 10), App.Rotation(V(0, 0, 1), 30))
+        cut = App.Placement(V(4, 5, 5), App.Rotation(V(0, 1, 0), 90))
+        rest = App.Placement()
+        for name, at in (("at rest", (rest, rest)), ("the inner moved", (rest, inner_at)),
+                         ("the outer moved", (outer_at, rest)),
+                         ("both moved", (outer_at, inner_at))):
+            with self.subTest(name=name):
+                doc = App.newDocument("PMIContainer")
+                self.addCleanup(App.closeDocument, doc.Name)
+                box = doc.addObject("Part::Box", "Plain")
+                other = doc.addObject("Part::Cylinder", "Other")
+                beside = doc.addObject("Part::Cylinder", "Beside")
+                inner = doc.addObject("App::Part", "Inner")
+                outer = doc.addObject("App::Part", "Outer")
+                for obj, holder in ((box, inner), (other, inner), (inner, outer),
+                                    (beside, outer)):
+                    holder.addObject(obj)
+                box.Placement, other.Placement.Base = box_at, V(-20, 0, 0)
+                outer.Placement, inner.Placement = at
+                doc.recompute()
+                to_doc = outer.Placement.multiply(inner.Placement).multiply(box_at)
+                pmi = PMI.getSet(box)
+                feature = doc.addObject("PMI::TolerancedFeature", "Feature")
+                tolerance = doc.addObject("PMI::GeometricTolerance", "Tolerance")
+                view = doc.addObject("PMI::View", "Straight")
+                for obj in (feature, tolerance, view):
+                    pmi.addObject(obj)
+                feature.References = [(box, ["Face6"])]
+                tolerance.Characteristic, tolerance.Value = "Flatness", 0.05
+                tolerance.Feature = feature
+                view.AnnotationPlane = False
+                view.Camera = to_doc.multiply(camera)
+                view.Clip, view.ClipPlane = True, to_doc.multiply(cut)
+                doc.recompute()
+                PMI.show(view, [tolerance])
+                doc.recompute()
+                path = os.path.join(self.dir, "container.step")
+                Import.export([outer], path)
+
+                # In the file: sight down the box's own z, its plane square to its x
+                with open(path) as f:
+                    text = re.sub(r"\s+", "", f.read())
+                records = dict(re.findall(r"#(\d+)=([^;]*);", text))
+
+                def numbers(record):
+                    return V(*(float(x) for x in
+                               re.search(r"\(([^()]*)\)", record.split(",", 1)[1])[1].split(",")))
+
+                def axes(ref):
+                    """The origin and the z of an AXIS2_PLACEMENT_3D"""
+                    refs = re.findall(r"#(\d+)", records[ref])
+                    return numbers(records[refs[0]]), numbers(records[refs[1]])
+
+                seen = [r for r in records.values() if "CAMERA_MODEL_D3" in r]
+                self.assertEqual(len(seen), 1)
+                of_view = re.search(r"CAMERA_MODEL_D3(?:_MULTI_CLIPPING)?\((?:'[^']*',)?#(\d+)",
+                                    seen[0])[1]
+                self.assertTrue(axes(of_view)[1].isEqual(V(0, 0, -1), 1e-9), axes(of_view))
+                planes = [r for r in records.values()
+                          if r.startswith("PLANE(") and "#" in r
+                          and re.search(r"#(\d+)", r)[1] in records
+                          and abs(abs(axes(re.search(r"#(\d+)", r)[1])[1].x) - 1) < 1e-9
+                          and abs(axes(re.search(r"#(\d+)", r)[1])[0].x - 4) < 1e-6]
+                self.assertEqual(len(planes), 1)
+
+                # Read: in the document's again, where the part stands there
+                back = self.read(path)
+                got = objects(back, "View")[0]
+                solid = objects(back, "AnnotationSet")[0].Part
+                there = solid.getGlobalPlacement()
+                holder = solid.getParentGeoFeatureGroup()
+                self.assertEqual(holder.Placement.Rotation.isSame(at[1].Rotation, 1e-9), True)
+                for axis in (V(1, 0, 0), V(0, 0, 1)):
+                    for mine, own in ((got.Camera, camera), (got.ClipPlane, cut)):
+                        want = there.multiply(own).Rotation.multVec(axis)
+                        self.assertLess((mine.Rotation.multVec(axis) - want).Length, 1e-6)
+                off = there.inverse().multVec(got.ClipPlane.Base)
+                self.assertAlmostEqual(off.x, 4, places=6)
+                self.assertEqual(PMI.facing(got), objects(back, "GeometricTolerance"))
 
     def test_views_written_and_read_back(self):
         origs = {v.Label: v for v in objects(self.doc, "View")}

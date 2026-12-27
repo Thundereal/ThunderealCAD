@@ -11,7 +11,8 @@ to export one PDF; the last choice remembered for the session.
 Three documents: "Drawings A" with three pages, "Drawings B" with two, a
 third with none; A the current one. Claims:
   - TechDraw_Print is there, "Print pages", the printer's icon, its tool tip
-    naming the PDF; TechDraw_PrintAll and TechDraw_PrintSelected are gone;
+    naming the PDF; TechDraw_PrintAll and TechDraw_PrintSelected are gone, the
+    first one's name finding TechDraw_Print (register 1227);
   - the dialog lists A and B, not the document with no page; A expanded, B
     not; A's pages checked, B's not; the order list "Drawings A#Sheet A1" ...;
   - B's box checks both its pages, which come at the end of the list;
@@ -156,9 +157,14 @@ def run():
               cmd is not None and info.get("menuText") == "Print pages"
               and info.get("pixmap") == "document-print", info)
         check("its tool tip names the PDF", "PDF" in info.get("toolTip", ""), info.get("toolTip"))
+        names = FreeCADGui.Command.listAll()
         check("TechDraw_PrintAll and TechDraw_PrintSelected are gone",
-              FreeCADGui.Command.get("TechDraw_PrintAll") is None
-              and FreeCADGui.Command.get("TechDraw_PrintSelected") is None)
+              "TechDraw_Print" in names and "TechDraw_PrintAll" not in names
+              and "TechDraw_PrintSelected" not in names,
+              [n for n in names if n.startswith("TechDraw_Print")])
+        old = FreeCADGui.Command.get("TechDraw_PrintAll")
+        check("the name TechDraw_PrintAll finds TechDraw_Print (1227)",
+              old is not None and old.getInfo() == info, old and old.getInfo())
 
         seen = {}
 

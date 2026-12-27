@@ -126,11 +126,18 @@ class MeshServiceTest(unittest.TestCase):
         self.assertFalse(Part.meshDigest(shape).startswith("faces 0 "))
         self.assertGreater(Part.meshServiceInfo()["Spawned"], info["Spawned"])
 
+    def longSphere(self):
+        """A shape whose mesh at 0.01 takes seconds: 200000 triangles, 4 s on
+        an M2"""
+        return Part.makeSphere(200)
+
     def meshAndKillIt(self, shape, deflection, angle):
         """Mesh `shape` in the one helper there is, killed with SIGKILL as it
-        makes it, as the system does when memory runs out; the answer"""
+        makes it, as the system does when memory runs out; the answer. The
+        mesh asked for is one of seconds, see longSphere()"""
         import os
         import signal
+        import sys
         import threading
         import time
 
@@ -139,14 +146,18 @@ class MeshServiceTest(unittest.TestCase):
         self.assertTrue(Part.meshShape(Part.makeBox(1, 1, 1), 0.1, 0.5, "worker"))
         self.assertEqual(self.idleDownTo(1), 1, Part.meshServiceInfo())
         pid = Part.meshServiceInfo()["Pids"][0]
-        # stopped first: it is in the call for certain when it is killed
-        os.kill(pid, signal.SIGSTOP)
+        # stopped first: it is in the call for certain when it is killed. Not
+        # on macOS: QProcess (Qt 6.11) never sees the end of a child that was
+        # stopped once, and the pool counted it and waited for it
+        if sys.platform != "darwin":
+            os.kill(pid, signal.SIGSTOP)
         answers = []
         thread = threading.Thread(
             target=lambda: answers.append(Part.meshShape(shape, deflection, angle, "worker"))
         )
         thread.start()
         time.sleep(0.5)
+        self.assertEqual(answers, [], "the mesh was made before its helper was killed")
         os.kill(pid, signal.SIGKILL)
         thread.join(60)
         self.assertEqual(len(answers), 1, "the call did not end")
@@ -158,7 +169,7 @@ class MeshServiceTest(unittest.TestCase):
         the shape: a coarser mesh of it is made. It was taken for a shape
         that crashes the mesher, refused at every deviation for the rest of
         the session"""
-        shape = Part.makeSphere(10)
+        shape = self.longSphere()
         before = Part.meshServiceInfo()
         self.assertFalse(self.meshAndKillIt(shape, 0.01, 0.2))
         info = Part.meshServiceInfo()
@@ -173,7 +184,7 @@ class MeshServiceTest(unittest.TestCase):
     def testTheSameAskIsNotMadeAgainAfterItRanOutOfMemory(self):
         """The ask there was not the memory for, or a finer one, is refused
         at once: no helper is sent it, and it is not made here"""
-        shape = Part.makeSphere(11)
+        shape = self.longSphere()
         self.assertFalse(self.meshAndKillIt(shape, 0.01, 0.2))
         before = Part.meshServiceInfo()
         for deflection, angle in ((0.01, 0.2), (0.005, 0.2), (0.01, 0.1)):

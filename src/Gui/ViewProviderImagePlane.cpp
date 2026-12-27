@@ -209,9 +209,14 @@ void ViewProviderImagePlane::setPlaneSize(const QSizeF& size, const QImage& img)
         // replays this view provider, which it does with the restore status
         // already dropped: the saved size is the user's, and the image's
         // own was written over it on every progressive open (six image
-        // planes of one file came out 5-14 times smaller).
-        if (!isRestoring()
-                && !imagePlane->getDocument()->testStatus(App::Document::RestoreDrain)) {
+        // planes of one file came out 5-14 times smaller). Nor while the
+        // document is read or merged into: the picture of a standard file is
+        // an entry of its own, read after the objects, with this view
+        // provider's restore status dropped as well.
+        const App::Document* doc = imagePlane->getDocument();
+        if (!isRestoring() && !doc->testStatus(App::Document::RestoreDrain)
+                && !doc->testStatus(App::Document::Restoring)
+                && !doc->testStatus(App::Document::Importing)) {
             imagePlane->XSize.setValue(size.width());
             imagePlane->YSize.setValue(size.height());
         }

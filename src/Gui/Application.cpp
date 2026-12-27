@@ -165,6 +165,7 @@
 #include "SoFCDB.h"
 #include "Selection.h"
 #include "SelectionFilterPy.h"
+#include "ShortcutManager.h"
 #include "SoQtOffscreenRendererPy.h"
 #include "SplitView3DInventor.h"
 #include "ViewArea.h"
@@ -4034,6 +4035,8 @@ void postMainWindowSetup(MainWindow &mw)
     // 1. it shows a white window for a few seconds which doesn't look nice
     // 2. the layout of the toolbars is completely broken
     Application::Instance->activateWorkbench(start.c_str());
+
+    ShortcutManager::instance()->reachUserShortcuts();
 
     // show the main window
     if (!hidden) {

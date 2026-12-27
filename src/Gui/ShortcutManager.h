@@ -23,6 +23,8 @@
 #ifndef GUI_SHORTCUT_MANAGER_H
 #define GUI_SHORTCUT_MANAGER_H
 
+#include <map>
+#include <string>
 #include <unordered_map>
 
 #include <boost/multi_index_container.hpp>
@@ -78,6 +80,15 @@ public:
      */
     QString getShortcut(const char *cmd, const char *defaultAccel = nullptr);
 
+    /** Let the keys the user gave to commands of the program itself work where
+     * no menu and no toolbar shows the command: it has its action then, and
+     * the main window hears the key for it. To be called once the main window
+     * is there; a key given or taken later is seen to as it is.
+     * Not for a workbench's command, which is silent outside of what shows it:
+     * the same key is often another workbench's too.
+     */
+    void reachUserShortcuts();
+
     /// Return actions having a given shortcut in order of decreasing priority
     std::vector<std::pair<QByteArray, QAction*>> getActionsByShortcut(const QKeySequence &shortcut);
 
@@ -111,6 +122,8 @@ protected:
     void onTimer();
 
 private:
+    void reachUserShortcut(Command *cmd);
+
     ParameterGrp::handle hShortcuts;
     ParameterGrp::handle hPriorities;
     ParameterGrp::handle hSetting;
@@ -155,6 +168,9 @@ private:
 
     std::unordered_map<std::string, int> priorities;
     int topPriority;
+
+    /// What reachUserShortcut() has given to the main window, by command
+    std::map<std::string, QPointer<QAction>> reached;
 
     struct ActionInfo {
         QPointer<QAction> action;

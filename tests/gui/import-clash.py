@@ -93,6 +93,7 @@ def paste(into, how, then):
     of (label, "assign" | "exclude") done before OK; `then` runs after."""
     STATE["asked"] = None
     STATE["after"] = None
+    STATE["turn"] = turn = STATE.get("turn", 0) + 1
 
     def accept(dlg):
         STATE["after"] = rows(dlg)
@@ -100,6 +101,10 @@ def paste(into, how, then):
         box.button(QtWidgets.QDialogButtonBox.Ok).click()
 
     def drive(left=[25]):
+        # A paste that asks nothing leaves this looking for a dialog; on a busy
+        # box it looked on into the next paste and answered that one's
+        if STATE["turn"] != turn:
+            return
         dlg = dialog()
         if dlg is None:
             left[0] -= 1

@@ -1799,3 +1799,36 @@ class BlobAppearanceImageCases(BlobTestCase):
         for n, (opened, _) in enumerate(self.twice(other)):
             with self.subTest(opened=n + 1):
                 self.assertEqual(self.look(opened.Objects[0]), b"copied")
+
+    def testASaveSaysWhichObjectNamesAnImageThatIsNotThere(self):
+        """The file was damaged, or written before the mend: said once for
+        each object, of those that name one"""
+        doc = self.newDocument()
+        for name in ("Lost", "Plain"):
+            self.box(doc, name).Label = name + " box"
+        self.put(doc.getObject("Lost"), b"gone")
+        path = self.projectPath()
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        members = ArchiveMembers.members(path)
+        with zipfile.ZipFile(path, "w") as archive:
+            for info, data in members:
+                if ".basecolor" not in info.filename:
+                    archive.writestr(info, data)
+        heard = []
+
+        def listen(notifier, message, level):
+            if "is not in what is saved" in message:
+                heard.append(message)
+
+        FreeCAD.Console.AttachObserver(listen)
+        self.addCleanup(FreeCAD.Console.DetachObserver, listen)
+        doc = self.openDocument(path)
+        self.assertEqual(self.look(doc.getObject("Lost")), "lost")
+        for name in ("first.FCStd", "second.FCStd"):
+            doc.saveAs(self.projectPath(name))
+        self.assertEqual(len(heard), 1, heard)
+        self.assertIn("Lost box", heard[0])
+        self.put(doc.getObject("Lost"), b"put on again")
+        doc.saveAs(self.projectPath("third.FCStd"))
+        self.assertEqual(len(heard), 1, heard)

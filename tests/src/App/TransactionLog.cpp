@@ -13,6 +13,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <set>
 #include <thread>
 #include <tuple>
@@ -7214,6 +7215,57 @@ TEST_F(TransactionLogTest, theAuthorOfARowIsItsSessionsUser)
     EXPECT_EQ(undone.kind, "undo");
     EXPECT_EQ(authorOf(log(), undone.seq).id, his.id);
     EXPECT_NE(undone.session, made);
+}
+
+// A panel's Cancel closes its step and undoes it, so that it can be redone
+// (CancelledStepsKept, register 1191). A step is its opener's, and nobody
+// undoes another's: cancelled by another user, or while one acts who did not
+// open it, it is thrown away as before, and never left in (register 1217).
+TEST_F(TransactionLogTest, aStepCancelledByAnotherIsTakenBack)
+{
+    edit(doc(), "create", [&]() { make("A")->Integer.setValue(1); });
+    const App::Actor alice = actor(App::Actor::Verified, "alice@example.com", 7);
+    const App::Actor bob = actor(App::Actor::Invited, "bob", 9);
+    const auto value = [&]() { return featureOf(doc(), "A")->Integer.getValue(); };
+
+    // By who opened it: gone, and there to redo
+    {
+        App::ActorScope scope(alice);
+        doc()->openTransaction("hers");
+        featureOf(doc(), "A")->Integer.setValue(2);
+        {
+            App::CancelledStepsKept kept;
+            doc()->abortTransaction();
+        }
+        EXPECT_EQ(value(), 1);
+        EXPECT_FALSE(doc()->hasPendingTransaction());
+        EXPECT_EQ(doc()->getAvailableRedos(), 1);
+    }
+
+    // By another, and by the desktop's user, whom no actor stands for
+    for (const App::Actor* who : {&bob, static_cast<const App::Actor*>(nullptr)}) {
+        SCOPED_TRACE(who ? "by bob" : "by the desktop's user");
+        {
+            App::ActorScope scope(alice);
+            doc()->openTransaction("hers, cancelled by another");
+            featureOf(doc(), "A")->Integer.setValue(3);
+        }
+        {
+            std::optional<App::ActorScope> scope;
+            if (who)
+                scope.emplace(*who);
+            App::CancelledStepsKept kept;
+            doc()->abortTransaction();
+        }
+        EXPECT_EQ(value(), 1);
+        EXPECT_FALSE(doc()->hasPendingTransaction());
+        featureOf(doc(), "A")->Integer.setValue(1);
+        doc()->commitImplicitTransaction();
+    }
+
+    // What was there before is all still there to undo
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    EXPECT_EQ(featureOf(doc(), "A"), nullptr);
 }
 
 // Sec 30.6 U2: a login is a row with no ops, written when a connection is

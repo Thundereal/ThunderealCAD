@@ -38,7 +38,7 @@ from PySide import QtCore, QtGui, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "OmniRecent"
-MODES = ["/ ", "/cmd ", "/param ", "/error "]
+MODES = ["/ ", "/cmd ", "/param ", "/key ", "/error "]
 COMMAND = "Std_SelectAll"
 STORE = "User parameter:BaseApp/Preferences/OmniSearch/Recent"
 

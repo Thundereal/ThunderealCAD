@@ -105,7 +105,7 @@ def run():
         typed("/")
         view, rows = chooser_rows()
         check("'/' lists the four modes and no object",
-              rows == ["/ ", "/cmd ", "/param ", "/error "], rows)
+              rows == ["/ ", "/cmd ", "/param ", "/key ", "/error "], rows)
 
         typed("/c")
         view, rows = chooser_rows()

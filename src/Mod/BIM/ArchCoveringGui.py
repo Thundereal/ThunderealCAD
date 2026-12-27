@@ -480,8 +480,8 @@ if FreeCAD.GuiUp:
         2.  **Synchronization:** when the user interacts with the UI, the _sync_ui_to_target()
             method updates the properties of the template buffer.
         3.  **Transfer:** when accept() is called, the template's property values are copied
-            to the real object(s) via template.apply_to(), the buffer is removed inside the
-            open transaction, and the transaction is committed.
+            to the real object(s) via template.apply_to(), the buffer is removed, and the
+            transaction is committed.
         4.  **Cleanup:** the template Python reference is dropped and the panel is closed.
 
         Transaction model:
@@ -489,17 +489,16 @@ if FreeCAD.GuiUp:
         There are two entry paths with different transaction ownership.
 
         *Creation path* (BIM_Covering command): Activated() opens a "Create Covering"
-        transaction before the panel is constructed, so the buffer's creation falls inside it
-        immediately. On OK, the real object(s) are created and the buffer is deleted inside the
-        same transaction — a transaction that creates and deletes the same object has no net
-        effect, so the buffer never appears in the undo stack. The transaction is then committed,
+        transaction before the panel is constructed. The buffer is a preview, in no transaction
+        whether one is open or not. On OK, the real object(s) are created, the buffer is removed
+        and the transaction is committed,
         producing one clean undo entry. In Continue mode a new transaction and buffer are opened
         immediately for the next object. On Cancel, abortTransaction() rolls everything back.
 
         *Edit path* (double-click in Tree View): Tree.cpp opens an "Edit Covering" transaction
         before calling doubleClicked() — this is standard FreeCAD behaviour for any document
         object, using the label from getTransactionText(). setEdit() opens no transaction of its
-        own. On OK the same create+delete cancellation applies to the buffer. The transaction is
+        own. On OK the buffer is removed as above. The transaction is
         committed as a side-effect of leaving edit mode: _cleanup_and_close() calls
         FreeCADGui.ActiveDocument.resetEdit(), which triggers C++ _resetEdit(), which commits the
         booked transaction. On Cancel, abortTransaction() is called directly; the subsequent
@@ -1745,9 +1744,6 @@ if FreeCAD.GuiUp:
 
                     self._save_user_preferences()
 
-                    # Remove the buffer inside the open transaction so the create and delete records
-                    # cancel out.
-                    doc.removeObject(self.template.buffer.Name)
                     self.template.destroy()
 
                     doc.recompute()
@@ -1768,7 +1764,6 @@ if FreeCAD.GuiUp:
                 else:
                     self.template.apply_to(self.obj_to_edit)
                     self._save_user_preferences()
-                    doc.removeObject(self.template.buffer.Name)
                     self.template.destroy()
                     doc.recompute()
 
@@ -1786,19 +1781,9 @@ if FreeCAD.GuiUp:
             """Cancels the operation and rolls back all changes made during the panel's lifetime."""
             doc = FreeCAD.ActiveDocument
 
-            # Aborts the open transaction (see class docstring). No-op when there is none.
+            # Aborts the open transaction (see class docstring). No-op when there is none. The
+            # buffer is in none: _cleanup_and_close() removes it.
             doc.abortTransaction()
-            if self.template and self.template.buffer:
-                try:
-                    # If abortTransaction() was a no-op, the buffer is still in the document and
-                    # must be removed explicitly. The getObject() guard makes this safe either way:
-                    # if the transaction did roll it back, getObject() returns None.
-                    if doc.getObject(self.template.buffer.Name):
-                        doc.removeObject(self.template.buffer.Name)
-                except (ReferenceError, RuntimeError):
-                    # The buffer was already removed; the desired end state is reached.
-                    pass
-                self.template.buffer = None
             self._cleanup_and_close()
 
         def _cleanup_and_close(self):
@@ -1834,29 +1819,25 @@ class _CoveringTemplate:
     buffer's ``ExpressionEngine`` and only transferred to the real object on accept. The buffer also
     acts as a master template for batch creation.
 
-    The buffer is created inside an already-open transaction (opened when creating a new covering
-    or when entering edit mode on an existing one) and removed before that transaction commits.
-    FreeCAD's transaction system tracks each object's lifecycle: when ``doc.removeObject()`` is
-    called on an object that was created in the same still-open transaction, the create and delete
-    records cancel each other out and both are dropped entirely. The buffer therefore never appears
-    in the undo stack.
+    The buffer is a preview (``preview=True`` of ``Document.addObject()``): it is in no undo step
+    and in no file, whether a transaction is open or not, and a session that crashed while the panel
+    was open comes back without it. No undo and no abort removes it either: ``destroy()`` does.
     """
 
     def __init__(self, name="CoveringTemplate"):
-        self.buffer = Arch.makeCovering(name=name)
+        self.buffer = Arch.makeCovering(name=name, preview=True)
+        self._where = (self.buffer.Document.Name, self.buffer.Name)
 
         if self.buffer.ViewObject:
             self.buffer.ViewObject.ShowInTree = False
             self.buffer.ViewObject.hide()
 
     def destroy(self):
-        """Drops the Python reference to the buffer object.
-
-        The C++ object's lifecycle is handled externally:
-        - On accept: the caller removes it via doc.removeObject() before calling this, so the
-          create and delete records cancel out and the buffer never appears in the undo stack.
-        - On cancel: abortTransaction() rolls back the entire transaction, including the creation.
-        """
+        """Removes the buffer object, if the caller has not, and drops the reference to it."""
+        name, buffer = self._where
+        doc = FreeCAD.listDocuments().get(name)
+        if doc and doc.getObject(buffer) is not None:
+            doc.removeObject(buffer)
         self.buffer = None
 
     # Properties that are never copied between covering objects.

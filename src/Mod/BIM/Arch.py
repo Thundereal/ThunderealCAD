@@ -2335,6 +2335,7 @@ def _initializeArchObject(
     defaultLabel=None,
     moduleName=None,
     viewProviderName=None,
+    preview=False,
 ):
     """
     Initializes a new Arch object in the active document.
@@ -2355,6 +2356,8 @@ def _initializeArchObject(
     viewProviderName : str, optional
         The name of the view provider class to initialize the object's view. If not provided,
         it is inferred from baseClassName.
+    preview : bool, optional
+        Whether the object is a tool's own, neither undone nor saved (Document.addObject()).
 
     Returns
     -------
@@ -2373,7 +2376,7 @@ def _initializeArchObject(
     if not viewProviderName:
         viewProviderName = "_ViewProvider" + baseClassName.lstrip("_")
 
-    obj = FreeCAD.ActiveDocument.addObject(objectType, internalName)
+    obj = FreeCAD.ActiveDocument.addObject(objectType, internalName, preview=preview)
     if not obj:
         return None
 
@@ -2713,7 +2716,7 @@ def placeAlongEdge(p1, p2, horizontal=False):
     return placement
 
 
-def makeCovering(baseobj=None, name=None):
+def makeCovering(baseobj=None, name=None, preview=False):
     """
     Creates a covering object from the given base object.
 
@@ -2723,6 +2726,8 @@ def makeCovering(baseobj=None, name=None):
         The base object for the covering. Defaults to None.
     name : str, optional
         The name to assign to the created covering. Defaults to None.
+    preview : bool, optional
+        Whether it is a tool's own, neither undone nor saved. Defaults to False.
 
     Returns
     -------
@@ -2736,6 +2741,7 @@ def makeCovering(baseobj=None, name=None):
         defaultLabel=name if name else translate("Arch", "Covering"),
         moduleName="ArchCovering",
         viewProviderName="_ViewProviderCovering",
+        preview=preview,
     )
 
     # Initialize all relevant properties

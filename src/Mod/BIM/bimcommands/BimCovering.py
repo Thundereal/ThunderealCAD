@@ -56,8 +56,7 @@ class BIM_Covering:
         Opens a "Create Covering" transaction and shows the creation task panel.
 
         The selection is read and normalized before the task panel opens so it can pre-populate
-        which face(s) to cover. The transaction is opened before the task panel is constructed
-        so that the buffer object's creation falls inside it from the start.
+        which face(s) to cover. The panel's buffer object is a preview, in no transaction.
         """
         if not FreeCAD.ActiveDocument:
             return

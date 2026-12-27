@@ -317,7 +317,9 @@ class BIM_IfcExplorer:
                             basemesh.addMesh(omesh)
                         except:
                             pass
-                    self.mesh = FreeCAD.ActiveDocument.addObject("Mesh::Feature", "IFCMesh")
+                    self.mesh = FreeCAD.ActiveDocument.addObject(
+                        "Mesh::Feature", "IFCMesh", preview=True
+                    )
                     self.mesh.Mesh = basemesh
                     self.mesh.ViewObject.Transparency = 85
                     FreeCAD.ActiveDocument.recompute()
@@ -606,7 +608,7 @@ class BIM_IfcExplorer:
         if omesh:
             if not self.currentmesh:
                 self.currentmesh = FreeCAD.ActiveDocument.addObject(
-                    "Mesh::Feature", "IFCObjectMesh"
+                    "Mesh::Feature", "IFCObjectMesh", preview=True
                 )
                 self.currentmesh.ViewObject.ShapeColor = (0.4, 0.4, 1.0)
             self.currentmesh.Mesh = omesh

@@ -43,6 +43,7 @@ then. Claims, each speed:
 """
 import math
 import os
+import sys
 import time
 import traceback
 
@@ -57,13 +58,15 @@ try:
 except ImportError:
     from PySide2 import QtTest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_ratio, view_to_window, window_to_view  # noqa: E402
+
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "DragMeasuresThePointer"
 START = 5.0
 STEP = 0.5
 MOVES = 20
-
 state = {"done": False}
 
 
@@ -123,16 +126,8 @@ def view():
     return FreeCADGui.getDocument(DOC).ActiveView
 
 
-def viewer_widget():
-    return view().graphicsView()
-
-
 def to_window(x, y):
-    width, height = view().getSize()
-    w = viewer_widget()
-    local = QtCore.QPoint(int(round(x)), int(round(height - 1 - y)))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return view_to_window(view(), x, y)
 
 
 def dragger_at(x, y):
@@ -163,6 +158,17 @@ def axis_point_under(pixel):
             best = (d, z)
         z += 0.01
     return best[1]
+
+
+def axis_way(first, last):
+    """How far along the pad's axis, in mm, the pointer went from the one view
+    pixel to the other: the axis's own way on the screen, measured over 50 mm
+    of it, so that a pixel's rounding is nothing"""
+    ax, ay = view().getPointOnViewport(FreeCAD.Vector(5, 5, -20))
+    bx, by = view().getPointOnViewport(FreeCAD.Vector(5, 5, 30))
+    ux, uy = (bx - ax) / 50.0, (by - ay) / 50.0
+    return (((last[0] - first[0]) * ux + (last[1] - first[1]) * uy)
+            / (ux * ux + uy * uy))
 
 
 def arrow_pixel():
@@ -244,6 +250,9 @@ def one_speed(sides):
     jumped = []
     try:
         p = to_window(*arrow)
+        # where the pointer really went down: a mouse event is at a whole point, on a
+        # screen of 2x every other pixel, up to a millimetre's twentieth off here
+        down = window_to_view(view(), p)
         QtTest.QTest.mouseMove(win, p)
         pump(5)
         QtTest.QTest.mousePress(win, Qt.LeftButton, Qt.NoModifier, p)
@@ -258,6 +267,8 @@ def one_speed(sides):
             QtTest.QTest.mouseMove(win, q)
             pump(8)
             want = START - STEP * k
+            # what it is dragged to by the way the pointer really went
+            there = START + axis_way(down, window_to_view(view(), q))
             if crossed is None and want <= 0.0:
                 crossed = k
                 rested = rest_for_failure(watch)
@@ -277,18 +288,18 @@ def one_speed(sides):
                 # taken a move later -- but never out past the pointer
                 # (before: 7.0 or 7.5, the pad jumping out the old way)
                 got = -pad.Length.Value if pad.Reversed else pad.Length.Value
-                if abs(got) > abs(want) + 0.051:
-                    jumped.append((k, round(got, 3), want))
+                if abs(got) > abs(there) + 0.051:
+                    jumped.append((k, round(got, 3), round(there, 3)))
             elif crossed is not None and k > crossed + 1:
                 # what the move writes, once the turn and the recompute it
                 # schedules have gone through: up to a second
                 for _ in range(50):
                     got = -pad.Length.Value if pad.Reversed else pad.Length.Value
-                    if abs(got - want) <= 0.051:
+                    if abs(got - there) <= 0.051:
                         break
                     pump(2)
-                if abs(got - want) > 0.051:
-                    off.append((k, round(got, 3), want))
+                if abs(got - there) > 0.051:
+                    off.append((k, round(got, 3), round(there, 3)))
         pump(60)
         QtTest.QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, q)
         pump(100)
@@ -317,7 +328,8 @@ def one_speed(sides):
 
 def zoom_onto_axis(px_per_mm=25.0, centre=(5.0, 5.0, 2.0)):
     """The view zoomed onto the pad's axis, a millimetre of it exactly
-    `px_per_mm` pixels: a pixel 0.04 mm, finer than the 0.1 steps a drag
+    `px_per_mm` pixels, of the kind a mouse event counts in (points: on a
+    screen of 2x two of the view's own, each way): a pixel 0.04 mm, finer than the 0.1 steps a drag
     writes here (the mini, 2026-11-29). Exactly, because a walk a pixel at
     a time writes START less a whole number of pixels -- a pixel finer
     than the 0.01 the drag rounds to with the coarse snap off would not
@@ -328,6 +340,7 @@ def zoom_onto_axis(px_per_mm=25.0, centre=(5.0, 5.0, 2.0)):
     The drag's 10 mm still fit the view."""
     from pivy import coin
 
+    px_per_mm *= view_ratio(view())
     cam = view().getCameraNode()
     way = cam.orientation.getValue().multVec(coin.SbVec3f(0, 0, -1))
     way.normalize()
@@ -352,7 +365,7 @@ def zoom_onto_axis(px_per_mm=25.0, centre=(5.0, 5.0, 2.0)):
     pump(30)
     a = view().getPointOnViewport(FreeCAD.Vector(5, 5, 0))
     b = view().getPointOnViewport(FreeCAD.Vector(5, 5, 10))
-    return math.hypot(b[0] - a[0], b[1] - a[1]) / 10.0
+    return math.hypot(b[0] - a[0], b[1] - a[1]) / 10.0 / view_ratio(view())
 
 
 def turn_held_at_the_start():

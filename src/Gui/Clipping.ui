@@ -113,6 +113,12 @@
          </item>
          <item row="7" column="2">
           <widget class="Gui::PrefDoubleSpinBox" name="spinBoxRotation">
+           <property name="minimumSize">
+            <size>
+             <width>70</width>
+             <height>0</height>
+            </size>
+           </property>
            <property name="decimals">
             <number>2</number>
            </property>
@@ -273,6 +279,12 @@
          </item>
          <item row="6" column="2">
           <widget class="Gui::PrefDoubleSpinBox" name="spinBoxTranslation">
+           <property name="minimumSize">
+            <size>
+             <width>70</width>
+             <height>0</height>
+            </size>
+           </property>
            <property name="decimals">
             <number>2</number>
            </property>
@@ -292,6 +304,12 @@
          </item>
          <item row="5" column="1" colspan="2">
           <widget class="Gui::PrefDoubleSpinBox" name="spinBoxHatchScale">
+           <property name="minimumSize">
+            <size>
+             <width>70</width>
+             <height>0</height>
+            </size>
+           </property>
            <property name="decimals">
             <number>1</number>
            </property>
@@ -346,9 +364,16 @@ boolean substraction operation.</string>
          <property name="checked">
           <bool>false</bool>
          </property>
-         <layout class="QGridLayout" name="gridLayout">
+         <layout class="QGridLayout" name="gridLayout" columnstretch="0,1,0,0">
           <item row="0" column="1">
-           <widget class="PrefDoubleSpinBox" name="clipX"/>
+           <widget class="PrefDoubleSpinBox" name="clipX">
+            <property name="minimumSize">
+             <size>
+              <width>70</width>
+              <height>0</height>
+             </size>
+            </property>
+           </widget>
           </item>
           <item row="0" column="3">
            <widget class="QPushButton" name="flipClipX">
@@ -356,19 +381,6 @@ boolean substraction operation.</string>
              <string>Flip</string>
             </property>
            </widget>
-          </item>
-          <item row="0" column="2">
-           <spacer name="horizontalSpacer_2">
-            <property name="orientation">
-             <enum>Qt::Horizontal</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>40</width>
-              <height>20</height>
-             </size>
-            </property>
-           </spacer>
           </item>
           <item row="0" column="0">
            <widget class="QLabel" name="label">
@@ -391,9 +403,16 @@ boolean substraction operation.</string>
          <property name="checked">
           <bool>false</bool>
          </property>
-         <layout class="QGridLayout" name="gridLayout_2">
+         <layout class="QGridLayout" name="gridLayout_2" columnstretch="0,1,0,0">
           <item row="0" column="1">
-           <widget class="PrefDoubleSpinBox" name="clipY"/>
+           <widget class="PrefDoubleSpinBox" name="clipY">
+            <property name="minimumSize">
+             <size>
+              <width>70</width>
+              <height>0</height>
+             </size>
+            </property>
+           </widget>
           </item>
           <item row="0" column="3">
            <widget class="QPushButton" name="flipClipY">
@@ -401,19 +420,6 @@ boolean substraction operation.</string>
              <string>Flip</string>
             </property>
            </widget>
-          </item>
-          <item row="0" column="2">
-           <spacer name="horizontalSpacer_3">
-            <property name="orientation">
-             <enum>Qt::Horizontal</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>40</width>
-              <height>20</height>
-             </size>
-            </property>
-           </spacer>
           </item>
           <item row="0" column="0">
            <widget class="QLabel" name="label_2">
@@ -436,9 +442,16 @@ boolean substraction operation.</string>
          <property name="checked">
           <bool>false</bool>
          </property>
-         <layout class="QGridLayout" name="gridLayout_3">
+         <layout class="QGridLayout" name="gridLayout_3" columnstretch="0,1,0,0">
           <item row="0" column="1">
-           <widget class="PrefDoubleSpinBox" name="clipZ"/>
+           <widget class="PrefDoubleSpinBox" name="clipZ">
+            <property name="minimumSize">
+             <size>
+              <width>70</width>
+              <height>0</height>
+             </size>
+            </property>
+           </widget>
           </item>
           <item row="0" column="3">
            <widget class="QPushButton" name="flipClipZ">
@@ -446,19 +459,6 @@ boolean substraction operation.</string>
              <string>Flip</string>
             </property>
            </widget>
-          </item>
-          <item row="0" column="2">
-           <spacer name="horizontalSpacer_4">
-            <property name="orientation">
-             <enum>Qt::Horizontal</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>40</width>
-              <height>20</height>
-             </size>
-            </property>
-           </spacer>
           </item>
           <item row="0" column="0">
            <widget class="QLabel" name="label_3">
@@ -481,7 +481,7 @@ boolean substraction operation.</string>
          <property name="checked">
           <bool>false</bool>
          </property>
-         <layout class="QGridLayout" name="gridLayout_6">
+         <layout class="QGridLayout" name="gridLayout_6" columnstretch="0,0,1,0,0">
           <item row="0" column="4">
            <widget class="QPushButton" name="fromView">
             <property name="text">
@@ -496,32 +496,47 @@ boolean substraction operation.</string>
             </property>
             <layout class="QGridLayout" name="gridLayout_4">
              <item row="0" column="0">
-              <widget class="PrefDoubleSpinBox" name="dirX"/>
+              <widget class="PrefDoubleSpinBox" name="dirX">
+               <property name="minimumSize">
+                <size>
+                 <width>50</width>
+                 <height>0</height>
+                </size>
+               </property>
+              </widget>
              </item>
              <item row="0" column="1">
-              <widget class="PrefDoubleSpinBox" name="dirY"/>
+              <widget class="PrefDoubleSpinBox" name="dirY">
+               <property name="minimumSize">
+                <size>
+                 <width>50</width>
+                 <height>0</height>
+                </size>
+               </property>
+              </widget>
              </item>
              <item row="0" column="2">
-              <widget class="PrefDoubleSpinBox" name="dirZ"/>
+              <widget class="PrefDoubleSpinBox" name="dirZ">
+               <property name="minimumSize">
+                <size>
+                 <width>50</width>
+                 <height>0</height>
+                </size>
+               </property>
+              </widget>
              </item>
             </layout>
            </widget>
           </item>
-          <item row="0" column="3">
-           <spacer name="horizontalSpacer">
-            <property name="orientation">
-             <enum>Qt::Horizontal</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
+          <item row="0" column="2">
+           <widget class="PrefDoubleSpinBox" name="clipView">
+            <property name="minimumSize">
              <size>
-              <width>84</width>
-              <height>20</height>
+              <width>70</width>
+              <height>0</height>
              </size>
             </property>
-           </spacer>
-          </item>
-          <item row="0" column="2">
-           <widget class="PrefDoubleSpinBox" name="clipView"/>
+           </widget>
           </item>
           <item row="0" column="1">
            <widget class="QLabel" name="label_4">
@@ -545,6 +560,12 @@ boolean substraction operation.</string>
             <layout class="QGridLayout" name="gridLayout_9">
              <item row="0" column="1">
               <widget class="PrefDoubleSpinBox" name="angleY">
+               <property name="minimumSize">
+                <size>
+                 <width>70</width>
+                 <height>0</height>
+                </size>
+               </property>
                <property name="toolTip">
                 <string>Intrinsic Euler angle about local Y axis</string>
                </property>
@@ -552,6 +573,12 @@ boolean substraction operation.</string>
              </item>
              <item row="0" column="0">
               <widget class="PrefDoubleSpinBox" name="angleX">
+               <property name="minimumSize">
+                <size>
+                 <width>70</width>
+                 <height>0</height>
+                </size>
+               </property>
                <property name="toolTip">
                 <string>Intrinsic Euler angle about X axis</string>
                </property>

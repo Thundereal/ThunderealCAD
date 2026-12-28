@@ -327,6 +327,9 @@ class LostFileSaveTest(unittest.TestCase):
     def testPutBackTheFileIsFound(self):
         """What the name is kept for: the file put back, after a save without it"""
         path = self.broken(".FCStd")
+        doc = FreeCAD.openDocument(self.path("whole.FCStd"))
+        middle = doc.Plain.Shape.CenterOfMass
+        FreeCAD.closeDocument(doc.Name)
         members = ArchiveMembers.members(self.path("whole.FCStd"))
         whole = {info.filename: data for info, data in members}
         doc = FreeCAD.openDocument(path)
@@ -339,7 +342,6 @@ class LostFileSaveTest(unittest.TestCase):
                 out.writestr(name, whole[name])
         doc = FreeCAD.openDocument(path)
         self.assertEqual([self.size(doc, *value) for value in self.VALUES], [3, 6, 12, 2])
-        middle = FreeCAD.Vector(1, 2, 3 + 11 / 2)
         self.assertLess((doc.Plain.Shape.CenterOfMass - middle).Length, 1e-6, "where it was")
         FreeCAD.closeDocument(doc.Name)
 

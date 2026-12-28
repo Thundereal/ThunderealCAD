@@ -527,6 +527,7 @@ SOURCE_GROUP("StyleParameters" FILES ${StyleParameters_SRCS})
 
 # The dialog sources
 SET(Dialog_CPP_SRCS
+    ClipDragger.cpp
     Clipping.cpp
     DemoMode.cpp
     DlgActivateWindowImp.cpp
@@ -575,6 +576,7 @@ SET(Dialog_CPP_SRCS
 )
 
 SET(Dialog_HPP_SRCS
+    ClipDragger.h
     Clipping.h
     DemoMode.h
     DlgActivateWindowImp.h

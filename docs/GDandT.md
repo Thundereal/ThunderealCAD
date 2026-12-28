@@ -1453,6 +1453,11 @@ The views go in a grid above the title block at one standard scale (1, 2 or 5 ti
 of ten) at which each takes no more than 65% of its cell. The rest of the cell is left for
 the annotations.
 
+Onto a page that is there (register 1324): one selected with the PMI views, or chosen when the
+command asks, which it does where the document has a page (`page=` in a script). What is on it
+stays, and its scale; each view goes into free room of the sheet, or beside the sheet where
+there is none. An empty page is laid out as a new one.
+
 Each view then imports what its PMI view shows -- the callouts and dimensions whose `Views`
 name it -- whatever their plane, and nothing else. A run of Import Model Annotations on the
 view later does the same. Headless this happens at once. In the GUI the projections come

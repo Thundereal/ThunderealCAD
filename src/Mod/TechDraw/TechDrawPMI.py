@@ -102,6 +102,11 @@ BASE_APART = 25.0
 BASE_NEAR = 10.0
 # The height of the band at the bottom of the sheet the title block is in, mm
 TITLE_BLOCK = 65.0
+# Round a view put on a page that has some already, mm kept free: for its
+# annotations, or where there is no such place at least so much; and how far
+# from one another the places tried are
+SPOT_ROOM = (25.0, 6.0)
+SPOT_STEP = 4.0
 # Of a page cell, the share a view takes: the rest is for its annotations
 FILL = 0.65
 
@@ -2422,39 +2427,66 @@ def _draw(doc, plan, letters):
     return dv
 
 
-def pageFromViews(pviews, page=None, annotate=True):
-    """A TechDraw page drawing \\a pviews, PMI views: for each, a part view
-    looking as its camera does at what it shows, named "PMI Drawing", the PMI
-    view's name its caption, linked to it (`PMIView`). A view clipped square to
-    its camera is a section view, cut where it is clipped, the material in
-    front taken away, on a base view seeing the cut edge-on. Laid out in a
-    grid above the title block at one standard scale. With \\a annotate,
-    each view's callouts and dimensions are imported -- at once headless,
-    where a view projects in place; in the GUI the command imports them once
-    the projections are back. Returns (page, [the views drawing them])."""
-    plans = []
-    for pv in pviews:
-        plan = _plan(pv)
-        if plan is None:
-            App.Console.PrintWarning("Page from PMI views: %s shows no part; left out\n"
-                                     % pv.Label)
-            continue
-        if plan.get("askew"):
-            App.Console.PrintWarning(
-                "Page from PMI views: %s is clipped askew to its camera, which a "
-                "section cannot show; drawn whole\n" % pv.Label)
-        plans.append(plan)
-        if "section" in plan:
-            # Under it, as a view from above sits over the front one
-            plans.append(plan["section"][0])
-    if not plans:
-        return page, []
-    doc = plans[0]["objs"][0].Document
-    if page is None:
-        page = doc.addObject("TechDraw::DrawPage", "Page")
-        tpl = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
-        tpl.Template = _template()
-        page.Template = tpl
+def _spot(bounds, boxes, w, h):
+    """The middle of a free place \\a w by \\a h within \\a bounds and clear of
+    \\a boxes, looked for from the top left, with room for annotations round it
+    if there is any such; None where there is none"""
+    if bounds is None:
+        return None
+    for room in SPOT_ROOM:
+        half = (w / 2 + room, h / 2 + room)
+        y = bounds[3] - half[1]
+        while y - half[1] >= bounds[1]:
+            x = bounds[0] + half[0]
+            while x + half[0] <= bounds[2]:
+                if not any(b[0] < x + half[0] and b[2] > x - half[0]
+                           and b[1] < y + half[1] and b[3] > y - half[1] for b in boxes):
+                    return x, y
+                x += SPOT_STEP
+            y -= SPOT_STEP
+    return None
+
+
+def _put_on(page, plans):
+    """Draw \\a plans on a \\a page that has views already, which stay as they
+    are, and its scale: each in a free place of the sheet, a section with its
+    base view under it, or beside the sheet where it has no room"""
+    doc, scale = page.Document, page.Scale
+    used = {getattr(o, "SectionSymbol", "") for o in page.Views}
+    letters = iter([c for c in LETTERS if c not in used])
+    beside = page.PageHeight - BORDER[3]
+    for plan in plans:
+        if plan["pview"] is None:
+            continue  # with the section on it
+        group = [plan] + ([plan["section"][0]] if "section" in plan else [])
+        for p in reversed(group):
+            page.addView(_draw(doc, p, letters))
+        dv = plan["view"]
+        w = max(p["size"][0] for p in group) * scale
+        high = [p["size"][1] * scale for p in group]
+        h = sum(high) + BASE_APART * (len(group) - 1)
+        # _sheet() is of the sheet itself then, and without the base view
+        dv.X = dv.Y = 0
+        for p in group[1:]:
+            p["view"].X = p["view"].Y = -1e4
+        bounds, boxes = _sheet(dv)
+        at = _spot(bounds, boxes + plan.get("others", []), w, h)
+        if at is None:
+            at = page.PageWidth + BORDER[2] + w / 2, beside - h / 2
+            beside -= h + BASE_APART
+        top = at[1] + h / 2
+        for p, tall in zip(group, high):
+            p["view"].X, p["view"].Y = at[0], top - tall / 2
+            top -= tall + BASE_APART
+        # Those to come keep off it, though it is not projected yet
+        for other in plans:
+            other.setdefault("others", []).append(
+                (at[0] - w / 2, at[1] - h / 2, at[0] + w / 2, at[1] + h / 2))
+
+
+def _lay_out(page, plans):
+    """Draw \\a plans on an empty \\a page, in a grid, at a scale for them"""
+    doc = page.Document
     tpl = page.Template
     width = tpl.Width.Value if tpl else 297.0
     height = tpl.Height.Value if tpl else 210.0
@@ -2500,6 +2532,46 @@ def pageFromViews(pviews, page=None, annotate=True):
         page.addView(dv)
         dv.X = left + xs[c]
         dv.Y = height - top - ys[r]
+
+
+def pageFromViews(pviews, page=None, annotate=True):
+    """A TechDraw page drawing \\a pviews, PMI views: for each, a part view
+    looking as its camera does at what it shows, named "PMI Drawing", the PMI
+    view's name its caption, linked to it (`PMIView`). A view clipped square to
+    its camera is a section view, cut where it is clipped, the material in
+    front taken away, on a base view seeing the cut edge-on. Laid out in a
+    grid above the title block at one standard scale; on a \\a page that has
+    views already in its free places (_put_on). With \\a annotate,
+    each view's callouts and dimensions are imported -- at once headless,
+    where a view projects in place; in the GUI the command imports them once
+    the projections are back. Returns (page, [the views drawing them])."""
+    plans = []
+    for pv in pviews:
+        plan = _plan(pv)
+        if plan is None:
+            App.Console.PrintWarning("Page from PMI views: %s shows no part; left out\n"
+                                     % pv.Label)
+            continue
+        if plan.get("askew"):
+            App.Console.PrintWarning(
+                "Page from PMI views: %s is clipped askew to its camera, which a "
+                "section cannot show; drawn whole\n" % pv.Label)
+        plans.append(plan)
+        if "section" in plan:
+            # Under it, as a view from above sits over the front one
+            plans.append(plan["section"][0])
+    if not plans:
+        return page, []
+    doc = plans[0]["objs"][0].Document
+    if page is None:
+        page = doc.addObject("TechDraw::DrawPage", "Page")
+        tpl = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+        tpl.Template = _template()
+        page.Template = tpl
+    if page.Views:
+        _put_on(page, plans)
+    else:
+        _lay_out(page, plans)
     doc.recompute()
     views = [plan["view"] for plan in plans if plan["pview"] is not None]
     if annotate:

@@ -33,6 +33,7 @@
 #include <Base/SmartPtrPy.h>
 
 #include <bitset>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <fastsignals/signal.h>
@@ -1006,9 +1007,17 @@ public:
 
     /// Return a revision number that will change if the object changes.
     virtual int getRevision() const { return _revision; }
-    /// The revision its last write made: a touch moves the revision too, and
-    /// writes nothing
-    int getWrittenRevision() const { return _writtenRevision; }
+    /** When it was last written in this session, by writeClock(); 0 for not
+     * since it was made or its file opened
+     *
+     * A touch moves the revision too, and writes nothing. Not a revision: that
+     * one is saved with the object, and a file may hold any number there -- an
+     * older program saved it uninitialised -- so nothing written now can be
+     * told by it as later than what a file said (register 1334).
+     */
+    std::uint64_t getWrittenAt() const { return _writtenAt; }
+    /// The count of writes to any object in this session
+    static std::uint64_t writeClock();
 
     /** What the object gives its readers changed, and no input property of
      * it was written
@@ -1176,7 +1185,7 @@ private:
     // it made the Python Revision attribute read heap garbage. The link
     // properties have always initialised theirs; this matches them.
     int _revision {0};
-    int _writtenRevision {0};
+    std::uint64_t _writtenAt {0};
 
     // Borrowed for the duration of one save, see setSaveDefaults().
     const SharedDefaults *_saveDefaults{nullptr};

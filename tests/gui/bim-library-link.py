@@ -51,7 +51,9 @@ def settle(seconds=0.4):
 
 def files(folder):
     return {n: hashlib.sha1(open(os.path.join(folder, n), "rb").read()).hexdigest()
-            for n in sorted(os.listdir(folder)) if not n.endswith((".FCBak", ".TBak", ".lock"))}
+            for n in sorted(os.listdir(folder))
+            # nor the marker beside a document that is open, which goes with it
+            if not n.startswith(".~") and not n.endswith((".FCBak", ".TBak", ".lock"))}
 
 
 def report():

@@ -4591,6 +4591,12 @@ fc_add_gui_test(GuiCyclesViewRightWayUp_tests_run
                 cycles-view-right-way-up.py
                 --timeout 300)
 
+# A graphics card maker's library that is not there is no warning at each
+# start: Cycles looks for all of them as the devices are listed (entry 1332).
+fc_add_gui_test(GuiCyclesMissingLibraryIsNoWarning_tests_run
+                cycles-missing-library-is-no-warning.py
+                --timeout 120)
+
 # The crease that cavity shading draws has no staircase: the pass reads one
 # normal a pixel after the scene is resolved, and smooths its creases itself
 # by weighing in the face next to a pixel by the part of it that face covers.

@@ -27,6 +27,7 @@ Runs with QT_QPA_PLATFORM=offscreen; the drag goes through the window.
 Coarse snapping is turned off, so a short drag changes the value.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -38,6 +39,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import edge_arrow, view_to_window  # noqa: E402
 
 Qt = QtCore.Qt
 OUT = os.environ["GT_OUT"]
@@ -124,35 +128,13 @@ def picks_anything(x, y):
     return action.getPickedPoint() is not None
 
 
-def pick_arrow(center, reach=70, step=2):
-    """A viewport pixel well inside an arrow near `center`, and its dragger"""
-    cx, cy = center
-    best, found = -1, None
-    for r in range(0, reach, step):
-        for dx in range(-r, r + 1, step):
-            for dy in (-r, r) if abs(dx) != r else range(-r, r + 1, step):
-                if dragger_at(cx + dx, cy + dy) is None:
-                    continue
-                score = sum(dragger_at(cx + dx + i, cy + dy + j) is not None
-                            for i in (-2, 0, 2) for j in (-2, 0, 2))
-                if score > best:
-                    best, found = score, (cx + dx, cy + dy)
-        if found is not None and best >= 9:
-            break
-    return found
-
-
 def colour(dragger):
     c = dragger.getField("color").getValue()
     return tuple(round(v, 3) for v in (c[0], c[1], c[2]))
 
 
 def to_window(x, y):
-    width, height = view().getSize()
-    w = viewer_widget()
-    local = QtCore.QPoint(int(x), int(height - 1 - y))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return view_to_window(view(), x, y)
 
 
 def move(x, y):
@@ -219,7 +201,7 @@ def run():
 
         middle = bottomEdge.valueAt((bottomEdge.FirstParameter + bottomEdge.LastParameter) / 2)
         edgeAt = view().getPointOnViewport(middle)
-        arrow = pick_arrow(edgeAt)
+        arrow = edge_arrow(view(), bottomEdge)
         note("INFO the bottom edge at %s, its arrow at %s" % (tuple(edgeAt), arrow))
         if not check("the bottom edge's arrow is found", arrow is not None):
             return
@@ -342,7 +324,7 @@ def run():
         # however the pointer goes on (the user, 2026-10-20: "the dragging is
         # still active, no aborting")
         pump(60)
-        arrow = pick_arrow(view().getPointOnViewport(middle))
+        arrow = edge_arrow(view(), bottomEdge)
         note("INFO the arrow for the cancel at %s" % (arrow,))
         if check("the arrow is found again", arrow is not None):
             dragger = dragger_at(*arrow)

@@ -46,6 +46,7 @@ back to the drag's start, no undo step, the fillet still in edit and valid
 than hang it.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -57,6 +58,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import edge_arrow, view_ratio, view_to_window  # noqa: E402
 
 Qt = QtCore.Qt
 OUT = os.environ["GT_OUT"]
@@ -95,54 +99,8 @@ def view():
     return FreeCADGui.getDocument(DOC).ActiveView
 
 
-def viewer_widget():
-    return view().graphicsView()
-
-
-def dragger_at(x, y):
-    """The linear dragger picked at viewport pixel (x, y), or None"""
-    from pivy import coin
-
-    rm = view().getViewer().getSoRenderManager()
-    action = coin.SoRayPickAction(rm.getViewportRegion())
-    action.setPoint(coin.SbVec2s(int(x), int(y)))
-    action.setRadius(1)
-    action.apply(rm.getSceneGraph())
-    picked = action.getPickedPoint()
-    if picked is None:
-        return None
-    path = picked.getPath()
-    for i in range(path.getLength()):
-        node = path.getNode(i)
-        if node.getTypeId().getName().getString().endswith("LinearDraggerContainer"):
-            return node.getPart("dragger", False)
-    return None
-
-
-def pick_arrow(center, reach=70, step=2):
-    """A viewport pixel well inside an arrow near `center`"""
-    cx, cy = center
-    best, found = -1, None
-    for r in range(0, reach, step):
-        for dx in range(-r, r + 1, step):
-            for dy in (-r, r) if abs(dx) != r else range(-r, r + 1, step):
-                if dragger_at(cx + dx, cy + dy) is None:
-                    continue
-                score = sum(dragger_at(cx + dx + i, cy + dy + j) is not None
-                            for i in (-2, 0, 2) for j in (-2, 0, 2))
-                if score > best:
-                    best, found = score, (cx + dx, cy + dy)
-        if found is not None and best >= 9:
-            break
-    return found
-
-
 def to_window(x, y):
-    width, height = view().getSize()
-    w = viewer_widget()
-    local = QtCore.QPoint(int(x), int(height - 1 - y))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return view_to_window(view(), x, y)
 
 
 class Failures:
@@ -175,7 +133,7 @@ def drag_away(fillet, wait_turns, back=False, escape=False):
     edge = box.Shape.getElement("Edge1")
     middle = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2)
     edge_at = view().getPointOnViewport(middle)
-    arrow = pick_arrow(edge_at)
+    arrow = edge_arrow(view(), edge)
     if not check("the arrow is found", arrow is not None):
         return None
     # radius per pixel along the arrow, from the dragger's own scale: its
@@ -187,7 +145,9 @@ def drag_away(fillet, wait_turns, back=False, escape=False):
     length = max(1.0, (dx * dx + dy * dy) ** 0.5)
     # generous: the arrow's slant makes a pixel more or less radius
     pixels = REACH * 0.6 / max(1e-9, mm_per_px)
-    unit = (dx / length * pixels, dy / length * pixels)
+    # in points, which the pointer goes in
+    points = pixels / view_ratio(view())
+    unit = (dx / length * points, dy / length * points)
     win = mw().windowHandle()
     failures = Failures(fillet.Name)
     FreeCAD.addDocumentObserver(failures)

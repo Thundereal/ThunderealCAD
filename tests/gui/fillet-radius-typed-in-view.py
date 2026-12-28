@@ -32,6 +32,7 @@ has the focus. Runs with QT_QPA_PLATFORM=offscreen; the pointer is moved
 inside the FreeCAD window only. With GT_PICTURE set it also saves the view.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -44,6 +45,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_ratio, view_to_window  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -210,19 +214,17 @@ def radius(fillet):
 
 
 def label_screen_point(point):
+    """Where a label is and the view's size, in points"""
+    ratio = view_ratio(view())
     width, height = view().getSize()
     x, y = view().getPointOnViewport(point)
     # Coin counts from the bottom, Qt from the top
-    return x, height - y, width, height
+    return x / ratio, (height - y) / ratio, width / ratio, height / ratio
 
 
 def click_label(point):
-    x, y, _, _ = label_screen_point(point)
-    w = viewer_widget()
-    local = QtCore.QPoint(int(x), int(y))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
     win = mw().windowHandle()
-    p = mw().mapFromGlobal(g)
+    p = view_to_window(view(), *view().getPointOnViewport(point))
     QtTest.QTest.mouseMove(win, p)
     pump(5)
     QtTest.QTest.mousePress(win, Qt.LeftButton, Qt.NoModifier, p)

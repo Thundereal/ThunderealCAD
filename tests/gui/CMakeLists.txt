@@ -4916,6 +4916,12 @@ fc_add_gui_test(GuiOverlayStopsAtItsLeastWidth_tests_run
                 overlay-stops-at-its-least-width.py
                 --timeout 240)
 
+# A standard save asks about lost content only where there is some: a card of
+# the program's own library is none (register 1263)
+fc_add_gui_test(GuiStandardSaveAsksOnlyForOwnContent_tests_run
+                standard-save-asks-only-for-own-content.py
+                --timeout 240)
+
 # Every save names who asked for it (docs/HandsOnQueue.md entry 167).
 fc_add_gui_test(GuiSaveTrigger_tests_run
                 save-trigger.py

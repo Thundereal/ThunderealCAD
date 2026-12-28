@@ -599,6 +599,11 @@ fc_add_gui_test(GuiPDDatumsThroughASolid_tests_run
 fc_add_gui_test(GuiTreeRevealObjectPath_tests_run tree-reveal-object-path.py
                 --timeout 200)
 
+# An object the tree shows at several places, none nearer to the root: an edit
+# and a selection by its name take the first from the top (1336).
+fc_add_gui_test(GuiTreeFirstOfEquals_tests_run tree-first-of-equals.py
+                --timeout 300)
+
 # Entries 209 and 210, the hands-on of 2026-10-21: automatic colours stand
 # apart -- a fillet's edge groups, PartDesign's tag colours, the shapes'.
 fc_add_gui_test(GuiFilletGroupColorsApart_tests_run fillet-group-colors-apart.py

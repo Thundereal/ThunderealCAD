@@ -96,6 +96,8 @@ ANGLE_SAME = 0.05
 # The sheet's border, in mm: left, bottom, right, top (ISO 5457, and room
 # for the grid's letters)
 BORDER = (22.0, 12.0, 12.0, 12.0)
+# Between a section and its base view drawn beside it, mm
+BASE_APART = 25.0
 # The height of the band at the bottom of the sheet the title block is in, mm
 TITLE_BLOCK = 65.0
 # Of a page cell, the share a view takes: the rest is for its annotations
@@ -2382,6 +2384,42 @@ def _plan(pv):
     return plan
 
 
+# A section's symbols, those easily misread left out
+LETTERS = "ABCDEFGHJKLMNPRSTUVWXYZ"
+
+
+def _draw(doc, plan, letters):
+    """The drawing view of a \\a plan, on no page yet; a section's symbol the
+    next of \\a letters, its base view drawn before it"""
+    pv = plan["pview"]
+    if "section" in plan:
+        base, normal, origin = plan["section"]
+        dv = doc.addObject("TechDraw::DrawViewSection", "PMIDrawing")
+        dv.BaseView = base["view"]
+        dv.SectionNormal = normal
+        dv.SectionOrigin = origin
+        dv.SectionSymbol = next(letters, "A")
+    else:
+        dv = doc.addObject("TechDraw::DrawViewPart",
+                           "PMIDrawing" if pv is not None else "PMIDrawingBase")
+    plan["view"] = dv
+    # Numbered as its name is
+    dv.Label = dv.Name.replace("PMIDrawing", "PMI Drawing").replace("Base", " Base")
+    dv.Source = plan["objs"]
+    dv.Direction = plan["dir"]
+    dv.XDirection = plan["x"]
+    dv.ScaleType = "Page"
+    if pv is not None:
+        dv.addProperty("App::PropertyLinkGlobal", "PMIView", "PMI",
+                       "The PMI view it draws: its annotations are the ones imported")
+        dv.PMIView = pv
+        # What it has now is what the import to come is of: the page is
+        # not out of date meanwhile
+        _remember(dv, _members(pv), [])
+        dv.Caption = pv.Label
+    return dv
+
+
 def pageFromViews(pviews, page=None, annotate=True):
     """A TechDraw page drawing \\a pviews, PMI views: for each, a part view
     looking as its camera does at what it shows, named "PMI Drawing", the PMI
@@ -2449,38 +2487,13 @@ def pageFromViews(pviews, page=None, annotate=True):
         return out
 
     xs, ys = spans(colw, aw), spans(rowh, ah)
-    letters = iter("ABCDEFGHJKLMNPRSTUVWXYZ")
+    letters = iter(LETTERS)
     # A section's base made first, for the section to cut it
     order = sorted(range(len(plans)), key=lambda i: "section" in plans[i])
     for i in order:
         plan = plans[i]
         c, r = divmod(i, rows)
-        pv = plan["pview"]
-        if "section" in plan:
-            base, normal, origin = plan["section"]
-            dv = doc.addObject("TechDraw::DrawViewSection", "PMIDrawing")
-            dv.BaseView = base["view"]
-            dv.SectionNormal = normal
-            dv.SectionOrigin = origin
-            dv.SectionSymbol = next(letters, "A")
-        else:
-            dv = doc.addObject("TechDraw::DrawViewPart",
-                               "PMIDrawing" if pv is not None else "PMIDrawingBase")
-        plan["view"] = dv
-        # Numbered as its name is
-        dv.Label = dv.Name.replace("PMIDrawing", "PMI Drawing").replace("Base", " Base")
-        dv.Source = plan["objs"]
-        dv.Direction = plan["dir"]
-        dv.XDirection = plan["x"]
-        dv.ScaleType = "Page"
-        if pv is not None:
-            dv.addProperty("App::PropertyLinkGlobal", "PMIView", "PMI",
-                           "The PMI view it draws: its annotations are the ones imported")
-            dv.PMIView = pv
-            # What it has now is what the import to come is of: the page is
-            # not out of date meanwhile
-            _remember(dv, _members(pv), [])
-            dv.Caption = pv.Label
+        dv = _draw(doc, plan, letters)
         # Placed once on the page: adding it puts it at the middle
         page.addView(dv)
         dv.X = left + xs[c]
@@ -2538,17 +2551,91 @@ def _changes(dv, plan):
     return out
 
 
-def _unsyncable(dv, plan):
-    """Why \\a dv cannot be made to draw \\a plan's PMI view as it is now,
-    or None"""
-    if plan is None:
-        return "its PMI view shows no part"
-    section = dv.isDerivedFrom("TechDraw::DrawViewSection")
-    if "section" in plan and not section:
-        return "its PMI view is clipped now, a section, which this view is not"
-    if section and "section" not in plan:
-        return "its PMI view is not clipped square to its camera now, and this view is a section"
-    return None
+def _other_kind(dv, plan):
+    """Whether \\a dv is a section and \\a plan's PMI view is not cut now, or the
+    other way round: another view has to take its place"""
+    return dv.isDerivedFrom("TechDraw::DrawViewSection") != ("section" in plan)
+
+
+def _imported(dv):
+    """What the import made in \\a dv: its callouts and its dimensions"""
+    return [o for olds in list(_old(dv).values()) + list(_old_dimensions(dv).values())
+            for o in olds]
+
+
+def _own_base(dv):
+    """The base view of \\a dv, a section, where it is there for that alone"""
+    base = dv.BaseView if dv.isDerivedFrom("TechDraw::DrawViewSection") else None
+    if base is None or getattr(base, "PMIView", None) is not None:
+        return None
+    others = [o for o in base.InList if o != dv and not o.isDerivedFrom("TechDraw::DrawPage")]
+    return None if others else base
+
+
+def lostBySync(views):
+    """What syncViews() takes off the page with those of \\a views it has to draw
+    as another kind of view, a section or none: the user's own dimensions, notes
+    and views on them, which hold on to lines that are not there then"""
+    out = []
+    for dv in pmiViews(views):
+        plan = _plan(dv.PMIView)
+        if plan is None or not _other_kind(dv, plan):
+            continue
+        made = _imported(dv)
+        out += [o for o in dv.InList if o not in made and o not in out
+                and o.isDerivedFrom("TechDraw::DrawView")]
+    return out
+
+
+# What of how the user set the view up goes to the one that takes its place
+_KEPT_OF_VIEW = ("ScaleType", "Scale", "Rotation", "LockPosition", "Caption", "CoarseView",
+                 "HardHidden", "SmoothVisible", "SeamVisible", "IsoVisible", "SmoothHidden",
+                 "SeamHidden", "IsoHidden", "IsoCount")
+_KEPT_OF_LOOK = ("LineWidth", "HiddenWidth", "IsoWidth", "ExtraWidth", "ArcCenterMarks",
+                 "CenterScale", "ShowSectionLine", "KeepLabel")
+
+
+def _redraw(dv, plan):
+    """A view drawing \\a plan in the place of \\a dv, which draws the same PMI
+    view and is of the other kind, a section or none. It has its place on the
+    page, its scale and its name, and what was imported into it"""
+    doc, page = dv.Document, _page(dv)
+    used = {getattr(o, "SectionSymbol", "") for o in page.Views}
+    letters = iter([c for c in LETTERS if c not in used])
+    x, y = dv.X.Value, dv.Y.Value
+    if "section" in plan:
+        base = plan["section"][0]
+        bv = _draw(doc, base, letters)
+        page.addView(bv)
+        bv.ScaleType, bv.Scale = dv.ScaleType, dv.Scale
+        # Under it, over it where the sheet ends there
+        away = (plan["size"][1] + base["size"][1]) / 2 * dv.getScale() + BASE_APART
+        low = y - away - base["size"][1] / 2 * dv.getScale() < BORDER[1]
+        bv.X, bv.Y = x, y + away if low else y - away
+    new = _draw(doc, plan, letters)
+    page.addView(new)
+    for prop in _KEPT_OF_VIEW:
+        if hasattr(dv, prop) and hasattr(new, prop) and getattr(new, prop) != getattr(dv, prop):
+            setattr(new, prop, getattr(dv, prop))
+    if App.GuiUp:
+        for prop in _KEPT_OF_LOOK:
+            if hasattr(dv.ViewObject, prop) and hasattr(new.ViewObject, prop):
+                setattr(new.ViewObject, prop, getattr(dv.ViewObject, prop))
+    new.X, new.Y = x, y
+    if hasattr(dv, "PMIHeld"):
+        new.PMIHeld = dv.PMIHeld
+    for o in _imported(dv):
+        if o.isDerivedFrom("TechDraw::DrawPMICallout"):
+            o.SourceView = new
+        else:
+            # The lines it holds on to the import finds
+            o.References2D = [(new, sub) for sub in _subs(o)]
+    label, base = dv.Label, _own_base(dv)
+    for o in lostBySync([dv]) + [dv] + ([base] if base is not None else []):
+        if o in doc.Objects:
+            doc.removeObject(o.Name)
+    new.Label = label
+    return new
 
 
 def outOfSync(dv):
@@ -2557,10 +2644,12 @@ def outOfSync(dv):
     were last imported: what would change, [(object, property, value)] -- empty
     when nothing -- or a str saying why it cannot follow"""
     plan = _plan(dv.PMIView)
-    why = _unsyncable(dv, plan)
-    if why:
-        return why
-    out = _changes(dv, plan)
+    if plan is None:
+        return "its PMI view shows no part"
+    if _other_kind(dv, plan):
+        out = [(dv, "Section", "section" in plan)]
+    else:
+        out = _changes(dv, plan)
     now = {_key(o) for o in _members(dv.PMIView)}
     if now != set(_record(dv)):
         # Written by the import that brings them
@@ -2574,7 +2663,7 @@ def looksOtherwise(got):
     return any(prop != "PMIHeld" for _obj, prop, _value in got)
 
 
-def syncViews(views, annotate=True):
+def syncViews(views, annotate=True, lose=False):
     """Make each drawing view of \\a views (a page standing for those on it)
     drawn from a PMI view look again as that one's camera does, at what it
     shows -- its direction, its x direction, its source, a section's cut and
@@ -2585,16 +2674,29 @@ def syncViews(views, annotate=True):
     (register 1162). Headless a view
     projects in place; in the GUI the command imports them once the
     projections are back. The page's scale and the views' places stay.
+    One whose PMI view is cut now and was not, or the other way round, another
+    view takes the place of, which is the one returned; where that takes
+    something of the user's own off the page (lostBySync()) only with \\a lose.
     Returns (synced, [(view, why) for those that cannot follow])"""
     synced, left, turned = [], [], []
     for dv in pmiViews(views):
         got = outOfSync(dv)
+        redraw = not isinstance(got, str) and any(prop == "Section" for _o, prop, _v in got)
+        if redraw and not lose:
+            lost = lostBySync([dv])
+            if lost:
+                got = "it would lose %s" % ", ".join(o.Label for o in lost)
         if isinstance(got, str):
-            App.Console.PrintWarning("Sync PMI views: %s cannot follow: %s; make its page "
-                                     "again\n" % (dv.Label, got))
+            App.Console.PrintWarning("Sync PMI views: %s cannot follow: %s\n"
+                                     % (dv.Label, got))
             left.append((dv, got))
             continue
         if not got:
+            continue
+        if redraw:
+            new = _redraw(dv, _plan(dv.PMIView))
+            synced.append(new)
+            turned.append(new)
             continue
         for obj, prop, value in got:
             if prop != "PMIHeld":
@@ -2627,6 +2729,7 @@ _CHANGED = {"Source": "the parts it shows",
             "XDirection": "the direction it looks in",
             "SectionNormal": "where it is cut",
             "SectionOrigin": "where it is cut",
+            "Section": "whether it is cut open",
             "PMIHeld": "the annotations in it"}
 
 
@@ -2654,12 +2757,11 @@ def markOutOfSync(doc):
                 sorted({_CHANGED.get(prop, prop) for _, prop, _ in got}))
             if _said.get(key) != what:
                 _said[key] = what
-                # One that cannot follow (a section now, or no longer) is
-                # left by Sync PMI Views too
-                cure = ("make its page again" if isinstance(got, str)
-                        else "Sync PMI Views (Page menu) draws it again")
+                # One that cannot follow, Sync PMI Views leaves too
+                cure = ("" if isinstance(got, str)
+                        else "; Sync PMI Views (Page menu) draws it again")
                 App.Console.PrintWarning(
-                    "%s: %s no longer looks as its PMI view %s does (%s); %s\n"
+                    "%s: %s no longer looks as its PMI view %s does (%s)%s\n"
                     % (page.Label, dv.Label, dv.PMIView.Label, what, cure))
         if not hasattr(page, "PMIOutOfSync"):
             if not stale:

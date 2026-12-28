@@ -564,6 +564,10 @@ void PropertyEditor::reset()
     for (int i=0; i<numRows; ++i) {
         QModelIndex index = propertyModel->index(i, 0, parent);
         auto item = static_cast<PropertyItem*>(index.internalPointer());
+        // The groups are kept over a reset, what the view knew of their rows
+        // is not
+        if (item->isSeparator())
+            setFirstColumnSpanned(i, parent, true);
         if (item->childCount() == 0) {
             if(item->isSeparator())
                 setRowHidden(i, parent, true);
@@ -599,8 +603,13 @@ void PropertyEditor::rowsInserted (const QModelIndex & parent, int start, int en
             setExpanded(parent, true);
     }
 
-    for (int i=start; i<end; ++i) {
+    // end is the last row put in, not the one after it: a group comes in as a
+    // row by itself (register 1331)
+    for (int i=start; i<=end; ++i) {
         QModelIndex index = propertyModel->index(i, 0, parent);
+        // Not there if the model was built anew while it told of the rows
+        if (!index.isValid())
+            break;
         auto child = static_cast<PropertyItem*>(index.internalPointer());
         if(child->isSeparator()) {
             // Set group header rows to span all columns

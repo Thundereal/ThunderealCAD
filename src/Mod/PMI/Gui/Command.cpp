@@ -1219,7 +1219,9 @@ void CmdPMIView::activated(int)
     else {
         doCommand(Doc, "_set = PMI.getSet(%s)", Gui::Command::getObjectCmd(part).c_str());
     }
-    addToSet(this, "View", "View");
+    addToSet(this, "View", "PMIView");
+    // Numbered as its name is
+    doCommand(Doc, "_obj.Label = _obj.Name.replace('PMIView', 'PMI View')");
     doCommand(Doc,
               "_obj.Camera = App.Placement(App.Vector(%.9g, %.9g, %.9g), "
               "App.Rotation(%.9g, %.9g, %.9g, %.9g))",

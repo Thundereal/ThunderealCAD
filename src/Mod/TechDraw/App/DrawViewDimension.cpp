@@ -3239,6 +3239,32 @@ bool DrawViewDimension::hasUncentredEntry() const
     return false;
 }
 
+bool DrawViewDimension::needsDrawingOfFile() const
+{
+    if (!References3D.getValues().empty()) {
+        return false;
+    }
+    const std::vector<std::string> names = SavedNames.getValues();
+    if (std::any_of(names.begin(), names.end(),
+                    [](const std::string& name) { return !name.empty(); })) {
+        return false;
+    }
+    const std::vector<Part::TopoShape> saved = SavedGeometry.getValues();
+    const std::vector<std::string> centres = savedCentres();
+    bool any = false;
+    for (size_t i = 0; i < saved.size(); i++) {
+        Base::Vector3d known;
+        if (saved.at(i).isNull()) {
+            continue;
+        }
+        if (centreOf(centres.at(i), saved.at(i), known)) {
+            return false;
+        }
+        any = true;
+    }
+    return any;
+}
+
 void DrawViewDimension::setSavedCentres(const std::vector<std::string>& entries)
 {
     if (entries != SavedGeometryCentres.getValues()) {

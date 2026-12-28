@@ -27,6 +27,7 @@ OFFSETS = ["clipX", "clipY", "clipZ", "clipView"]
 GROW = OFFSETS + ["dirX", "dirY", "dirZ", "angleX", "angleY", "editHatchTexture",
                   "sliderIntensity", "spinBoxPlaneSize", "spinBoxHatchScale"]
 A_DOCK_HAS = 360
+PICTURES = {"narrow": (A_DOCK_HAS, 860), "wide": (700, 860)}  # one size for every theme
 
 
 def note(msg):
@@ -122,6 +123,25 @@ def widthOf(panel, width, floating):
     return panel.outer.width()
 
 
+def pictures(panel, tag, floating):
+    """The panel alone, at the sizes every theme's pictures have, every row in sight"""
+    for name, (width, height) in PICTURES.items():
+        if not floating:
+            FreeCADGui.getMainWindow().resizeDocks([panel.dock], [height + 40],
+                                                   QtCore.Qt.Vertical)
+        widthOf(panel, width, floating)
+        if floating:
+            panel.dock.resize(panel.dock.width(),
+                              height + panel.dock.height() - panel.outer.height())
+            settle()
+        picture = panel.outer.grab()
+        picture.save(os.path.join(OUT, "%s-%s.png" % (tag.replace(" ", "-"), name)))
+        note("INFO %s %s: %d x %d, rows out of sight below: %d and %d"
+             % (tag, name, panel.outer.width(), panel.outer.height(),
+                panel.inner.verticalScrollBar().maximum(),
+                panel.outer.verticalScrollBar().maximum()))
+
+
 def follows(tag, floating):
     panel = Panel()
     least = panel.least()
@@ -135,12 +155,11 @@ def follows(tag, floating):
     for a, b in ((0, 1), (1, 2)):
         stay = [n for n in GROW if seen[b][n] <= seen[a][n]]
         check("1 %s: from %d to %d all the fields grow" % (tag, got[a], got[b]), not stay, stay)
-    panel.dock.grab().save(os.path.join(OUT, tag.replace(" ", "-") + "-wide.png"))
     at = widthOf(panel, least, floating)
-    panel.dock.grab().save(os.path.join(OUT, tag.replace(" ", "-") + "-narrow.png"))
     check("2 %s: at its least width no part is cut" % tag, not panel.cut(), (at, panel.cut()[:6]))
     check("2 %s: nor a text" % tag, not panel.squeezed(), panel.squeezed()[:6])
     check("2 %s: nor is there a bar" % tag, not any(panel.bars()), panel.bars())
+    pictures(panel, tag, floating)
     if not floating:
         return
     at = widthOf(panel, least - 60, floating)
@@ -157,7 +176,7 @@ def follows(tag, floating):
 def run():
     try:
         mw = FreeCADGui.getMainWindow()
-        mw.resize(1500, 1000)
+        mw.resize(1500, 1200)
         for theme in ("Classic", "Light", "Dark"):
             check("%s: the theme applies" % theme, FreeCADGui.applyTheme(theme))
             settle(1.0)

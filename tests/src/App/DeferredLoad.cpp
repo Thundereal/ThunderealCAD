@@ -26,7 +26,9 @@
 #include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <App/DocumentParams.h>
+#include <App/PropertyLinks.h>
 #include <App/PropertyStandard.h>
+#include <App/WriteScope.h>
 #include <Base/BaseClass.h>
 #include <Base/FileInfo.h>
 #include <Base/Reader.h>
@@ -179,14 +181,31 @@ public:
     }
 };
 
+/// One with inputs of its own besides.
+class TestInputsFeature: public TestPayloadFeature
+{
+    PROPERTY_HEADER_WITH_OVERRIDE(TestInputsFeature);
+
+public:
+    TestInputsFeature()
+    {
+        ADD_PROPERTY_TYPE(Number, (0), "Test", App::Prop_None, "an input of its own");
+        ADD_PROPERTY_TYPE(Source, (nullptr), "Test", App::Prop_None, "what it reads");
+    }
+    App::PropertyInteger Number;
+    App::PropertyXLink Source;
+};
+
 }  // namespace App
 
 TYPESYSTEM_SOURCE(App::TestPayloadProperty, App::PropertyString)
 PROPERTY_SOURCE(App::TestPayloadFeature, App::DocumentObject)
+PROPERTY_SOURCE(App::TestInputsFeature, App::TestPayloadFeature)
 
 namespace
 {
 
+using App::TestInputsFeature;
 using App::TestPayloadFeature;
 using App::TestPayloadProperty;
 
@@ -202,6 +221,7 @@ protected:
         (void)quiet;
         TestPayloadProperty::init();
         TestPayloadFeature::init();
+        TestInputsFeature::init();
     }
 
     void SetUp() override
@@ -317,6 +337,11 @@ protected:
             _doc->getObject(("obj" + std::to_string(i)).c_str()));
     }
 
+    TestInputsFeature* inputs(int i) const
+    {
+        return static_cast<TestInputsFeature*>(feature(i));
+    }
+
     App::Document* _doc {nullptr};
     std::string _file;
     std::string _file2;
@@ -361,6 +386,225 @@ TEST_F(DeferredLoadTest, ParkedEntriesServeOnFirstAccess)
     for (int i = 0; i < 4; ++i) {
         EXPECT_FALSE(feature(i)->isTouched()) << "object " << i;
     }
+}
+
+// The Gui marks its document modified on signalEdited. The value read late was
+// no edit, but the touch that came with it and the purge of that touch were: a
+// file that was only opened asked to be saved when it was closed, if an entry
+// was served after the load had put the flag back (register 1274).
+TEST_F(DeferredLoadTest, ServingAnEntryIsNoEditOfTheDocument)
+{
+    writeArchive(4);
+    auto doc = openArchive();
+    ASSERT_NE(doc, nullptr);
+    ASSERT_TRUE(doc->hasDeferredFiles());
+
+    int edits = 0;
+    fastsignals::scoped_connection said =
+        doc->signalEdited.connect([&edits](const App::Document&) { ++edits; });
+    EXPECT_EQ(feature(2)->Payload.text(), payloadFor(2));
+    EXPECT_EQ(edits, 0) << "by asking for one";
+    edits = 0;
+    EXPECT_FALSE(doc->serveDeferredFiles(60.0));
+    EXPECT_EQ(TestPayloadProperty::restoreCount, 4);
+    EXPECT_EQ(edits, 0) << "by the bulk serve";
+    for (int i = 0; i < 4; ++i) {
+        EXPECT_FALSE(feature(i)->isTouched()) << "object " << i;
+        EXPECT_FALSE(feature(i)->Payload.isTouched()) << "object " << i;
+    }
+    // A touch of the user's, and a change, still are
+    edits = 0;
+    feature(0)->touch();
+    EXPECT_GT(edits, 0);
+    edits = 0;
+    feature(1)->Payload.assign("written over");
+    EXPECT_GT(edits, 0);
+    EXPECT_TRUE(feature(1)->isTouched());
+}
+
+// A view provider's property, as far as the document sees it.
+class ViewOf: public App::TransactionalObject
+{
+public:
+    explicit ViewOf(const App::DocumentObject* obj)
+        : obj(obj)
+    {
+        colours.setContainer(this);
+    }
+    const App::DocumentObject* getTransactionOwner() const override
+    {
+        return obj;
+    }
+    const App::DocumentObject* obj;
+    App::PropertyInteger colours;
+};
+
+// A shape read late has its view make its colours for the faces it brings: the
+// view's property is written, and that is no edit either.
+TEST_F(DeferredLoadTest, WhatAViewMakesOfAnEntryIsNoEdit)
+{
+    writeArchive(2);
+    auto doc = openArchive();
+    ASSERT_NE(doc, nullptr);
+    ASSERT_TRUE(doc->hasDeferredFiles());
+    ViewOf view(feature(1));
+    EXPECT_TRUE(doc->writeEffects(view.colours) & App::WriteEffect::Modified)
+        << "the instrument: at any other time it is one";
+    unsigned fx = ~0U;
+    fastsignals::scoped_connection changed = doc->signalChangedObject.connect(
+        [&](const App::DocumentObject& obj, const App::Property& prop) {
+            if (&obj == feature(1) && &prop == &feature(1)->Payload) {
+                fx = doc->writeEffects(view.colours);
+            }
+        });
+    EXPECT_EQ(feature(1)->Payload.text(), payloadFor(1));
+    EXPECT_EQ(fx, 0U);
+    EXPECT_TRUE(doc->writeEffects(view.colours) & App::WriteEffect::Modified);
+}
+
+// What is marked stays marked: by the file, by the open, by a change made
+// while entries were still parked -- the object's own among them.
+TEST_F(DeferredLoadTest, ServingAnEntryTakesBackNoMark)
+{
+    {
+        auto doc = App::GetApplication().newDocument("deferwrite", "test");
+        for (int i = 0; i < 6; ++i) {
+            auto obj = static_cast<TestInputsFeature*>(
+                doc->addObject("App::TestInputsFeature", ("obj" + std::to_string(i)).c_str()));
+            obj->Payload.assign(payloadFor(i).c_str());
+            obj->purgeTouched();
+        }
+        featureOf(doc, 0)->touch();
+        ASSERT_TRUE(doc->saveAs(_file.c_str()));
+        App::GetApplication().closeDocument(doc->getName());
+    }
+    auto doc = openArchive();
+    ASSERT_NE(doc, nullptr);
+    ASSERT_TRUE(doc->hasDeferredFiles());
+    ASSERT_TRUE(feature(0)->isTouched()) << "the file says so";
+    ASSERT_FALSE(feature(1)->isTouched());
+
+    // Owed a migration recompute, however it is marked
+    feature(1)->setStatus(App::ObjectStatus::MigrationPending, true);
+    feature(1)->setStatus(App::ObjectStatus::Enforce, true);
+    // Changed by the user, its own entry not read yet
+    inputs(2)->Number.setValue(7);
+    // The same of a frozen object: only its property says it
+    feature(3)->setStatus(App::ObjectStatus::Freeze, true);
+    inputs(3)->Number.setValue(7);
+    ASSERT_FALSE(feature(3)->isTouched());
+    ASSERT_TRUE(inputs(3)->Number.isTouched());
+    // Changed from inside the read of another's
+    TestPayloadProperty::onRestore = [this]() {
+        TestPayloadProperty::onRestore = {};
+        inputs(5)->Number.setValue(7);
+    };
+    EXPECT_EQ(feature(4)->Payload.text(), payloadFor(4));
+    ASSERT_TRUE(feature(5)->Payload.isRestorePending());
+
+    EXPECT_FALSE(doc->serveDeferredFiles(60.0));
+    EXPECT_EQ(TestPayloadProperty::restoreCount, 6);
+    EXPECT_TRUE(feature(0)->isTouched());
+    EXPECT_TRUE(feature(1)->testStatus(App::ObjectStatus::MigrationPending));
+    EXPECT_TRUE(feature(1)->testStatus(App::ObjectStatus::Enforce));
+    EXPECT_FALSE(feature(1)->isTouched());
+    EXPECT_TRUE(feature(2)->isTouched());
+    EXPECT_TRUE(inputs(2)->Number.isTouched());
+    EXPECT_TRUE(inputs(3)->Number.isTouched());
+    EXPECT_FALSE(feature(3)->Payload.isTouched());
+    EXPECT_FALSE(feature(4)->isTouched());
+    EXPECT_TRUE(feature(5)->isTouched());
+    EXPECT_TRUE(inputs(5)->Number.isTouched());
+}
+
+// A write of an object marks its readers in the other open files, which no
+// recompute of its own document reaches. Its value read late is no write.
+TEST_F(DeferredLoadTest, ServingAnEntryMarksNoReaderInAnotherFile)
+{
+    writeArchive(2);
+    auto doc = openArchive();
+    ASSERT_NE(doc, nullptr);
+    ASSERT_TRUE(feature(0)->Payload.isRestorePending());
+
+    auto other = App::GetApplication().newDocument("deferreader", "test");
+    // Saved: an external link asks for a file of its own
+    ASSERT_TRUE(other->saveAs(secondFile().c_str()));
+    auto reader = static_cast<TestInputsFeature*>(
+        other->addObject("App::TestInputsFeature", "reader"));
+    reader->Source.setValue(feature(0));
+    ASSERT_EQ(reader->Source.getValue(), feature(0));
+    reader->purgeTouched();
+
+    EXPECT_EQ(feature(0)->Payload.text(), payloadFor(0));
+    EXPECT_FALSE(reader->isTouched()) << "by the entry read late";
+    EXPECT_FALSE(reader->testStatus(App::ObjectStatus::Enforce));
+    // A real write marks it
+    feature(0)->Payload.assign("written over");
+    EXPECT_TRUE(reader->isTouched());
+    App::GetApplication().closeDocument(other->getName());
+}
+
+// The first version of an older file's history is taken in the middle of the
+// late reads. An undo and a redo over an object read so leave the marks they
+// leave where all was read by the load itself.
+TEST_F(DeferredLoadTest, UndoOverAnEntryReadLateLeavesTheSameMarks)
+{
+    const long logMode = App::DocumentParams::getTransactionLog();
+    App::DocumentParams::setTransactionLog(2);
+    const std::string standard = _file.substr(0, _file.size() - 5) + ".FCStd";
+    {
+        auto doc = App::GetApplication().newDocument("deferwrite", "test");
+        for (int i = 0; i < 3; ++i) {
+            auto obj = static_cast<TestInputsFeature*>(
+                doc->addObject("App::TestInputsFeature", ("obj" + std::to_string(i)).c_str()));
+            obj->Payload.assign(payloadFor(i).c_str());
+            obj->purgeTouched();
+        }
+        doc->SaveSchemaVersion.setValue(4);
+        ASSERT_TRUE(doc->saveAs(standard.c_str()));
+        App::GetApplication().closeDocument(doc->getName());
+    }
+    auto marksOf = [&](bool late) {
+        std::vector<std::string> marks;
+        App::DocumentParams::setDeferShapeLoad(late);
+        _doc = App::GetApplication().openDocument(standard.c_str(), false);
+        if (!_doc) {
+            return marks;
+        }
+        _doc->setUndoMode(1);
+        auto note = [&](const char* when) {
+            for (int i = 0; i < 3; ++i) {
+                auto obj = inputs(i);
+                marks.push_back(std::string(when) + std::to_string(i)
+                                + (obj->isTouched() ? " object" : "")
+                                + (obj->Payload.isTouched() ? " payload" : "")
+                                + (obj->Number.isTouched() ? " number" : "") + ' '
+                                + std::to_string(obj->Number.getValue()));
+            }
+        };
+        _doc->serveDeferredFiles(60.0);
+        note("opened ");
+        for (int turn = 0; turn < 2; ++turn) {
+            _doc->openTransaction("Number");
+            inputs(1)->Number.setValue(7);
+            _doc->commitTransaction();
+            note("changed ");
+            EXPECT_TRUE(_doc->undo());
+            note("undone ");
+            EXPECT_TRUE(_doc->redo());
+            note("redone ");
+            EXPECT_TRUE(_doc->undo());
+        }
+        App::GetApplication().closeDocument(_doc->getName());
+        _doc = nullptr;
+        return marks;
+    };
+    const auto byTheLoad = marksOf(false);
+    const auto late = marksOf(true);
+    App::DocumentParams::setTransactionLog(logMode);
+    ASSERT_EQ(byTheLoad.size(), 21U);
+    EXPECT_NE(byTheLoad[4].find("number"), std::string::npos) << "the marks are seen";
+    EXPECT_EQ(late, byTheLoad);
 }
 
 TEST_F(DeferredLoadTest, ServeSliceHonoursItsBudget)

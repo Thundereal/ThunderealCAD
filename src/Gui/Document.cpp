@@ -3118,18 +3118,17 @@ FormatAnswer confirmSchemaUpgrade(const QStringList &docs, bool *acked)
     QMessageBox box(getMainWindow());
     box.setIcon(QMessageBox::Warning);
     box.setWindowTitle(QObject::tr("File content will be dropped"));
-    box.setText(QObject::tr("<b>The standard format cannot store the files this "
-                            "document refers to.</b>"));
+    box.setText(QObject::tr("<b>The standard format cannot store everything this "
+                            "document holds.</b>"));
     QString detail = QObject::tr(
-                "Stored file content -- today that is the texture images on a shape "
-                "appearance -- lives inside the document in the compact format only. "
-                "Saved as standard, the reference is kept and the image is not: "
-                "reopening the file reports every one of them as missing.\n\n"
-                "The compact format keeps them, and is read by this FreeCAD only.");
+                "Texture images are missing when the file is opened again. A material "
+                "of your own is found again only on a computer that has it in its "
+                "material library.\n\n"
+                "A .TStd file keeps both, and only this FreeCAD opens it.");
     if (docs.size() > 1)
         detail += QObject::tr("\n\nAffected documents: %1").arg(docs.join(QStringLiteral(", ")));
     box.setInformativeText(detail);
-    auto upgrade = box.addButton(QObject::tr("Use compact format"), QMessageBox::AcceptRole);
+    auto upgrade = box.addButton(QObject::tr("Save as .TStd"), QMessageBox::AcceptRole);
     auto anyway = box.addButton(QObject::tr("Save anyway"), QMessageBox::DestructiveRole);
     box.addButton(QMessageBox::Cancel);
     box.setDefaultButton(upgrade);

@@ -164,6 +164,12 @@ bool PropertyMaterial::storesContent() const
     return !MaterialCards::preset(contentHash());
 }
 
+bool PropertyMaterial::blobContentNeedsStore() const
+{
+    // An unresolved value has no content of its own to lose
+    return _card && !_unresolved && !MaterialCards::shipped(*_card);
+}
+
 const App::FileBlobHandle& PropertyMaterial::ensureBlob() const
 {
     if (_blob || !_card) {

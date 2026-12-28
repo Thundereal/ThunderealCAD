@@ -21,12 +21,15 @@
  *                                                                         *
  **************************************************************************/
 
+#include <algorithm>
 #include <map>
 #include <mutex>
 
+#include <App/Application.h>
 #include <Base/Console.h>
 
 #include "MaterialCards.h"
+#include "MaterialLibrary.h"
 #include "MaterialLoader.h"
 #include "MaterialManager.h"
 #include "Materials.h"
@@ -172,6 +175,36 @@ std::shared_ptr<const Material> MaterialCards::preset(const std::string& hash)
 
     auto found = index.find(hash);
     return found == index.end() ? std::shared_ptr<const Material>() : found->second;
+}
+
+bool MaterialCards::shipped(const Material& card)
+{
+    auto materials = MaterialManager::getManager().getLocalMaterials();
+    if (!materials) {
+        return false;
+    }
+    auto found = materials->find(card.getUUID());
+    if (found == materials->end() || !found->second || !found->second->getLibrary()) {
+        return false;
+    }
+    const Material& stock = *found->second;
+    const QString own = Library::canonical(
+        QString::fromStdString(App::Application::getResourceDir()
+                               + "/Mod/Material/Resources/Materials"));
+    if (stock.getLibrary()->getDirectoryPath() != own) {
+        return false;
+    }
+    const auto& values = card.getPhysicalProperties();
+    const auto& stockValues = stock.getPhysicalProperties();
+    return card.getName() == stock.getName()
+        && card.getMaterialXHashes() == stock.getMaterialXHashes()
+        && *card.getPhysicalModels() == *stock.getPhysicalModels()
+        && std::equal(values.begin(), values.end(), stockValues.begin(), stockValues.end(),
+                      [](const auto& a, const auto& b) {
+                          return a.first == b.first
+                              && a.second->getCanonicalYAMLString()
+                                  == b.second->getCanonicalYAMLString();
+                      });
 }
 
 void MaterialCards::clearPresets()

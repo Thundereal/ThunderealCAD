@@ -23,6 +23,7 @@
 
 #include "PreCompiled.h"
 
+#include <atomic>
 #include <boost/algorithm/string/predicate.hpp>
 
 #include <Base/MatrixPy.h>
@@ -1535,9 +1536,42 @@ bool PropertyComplexGeoData::isSame(const Property &_other) const
     return data->isSame(*other);
 }
 
+/// A mark was given once: on any thread, and never taken back
+static std::atomic<bool> lostSeen {false};
+
 void PropertyComplexGeoData::docFileNotThere(const std::string &name)
 {
     _lostDocFile = name;
+    if (!name.empty())
+        lostSeen = true;
+}
+
+bool PropertyComplexGeoData::anyLost()
+{
+    return lostSeen;
+}
+
+std::string PropertyComplexGeoData::whyLost() const
+{
+    if (_lostDocFile.empty())
+        return {};
+    auto owner = Base::freecad_dynamic_cast<DocumentObject>(getContainer());
+    const std::string name = getName() ? getName() : "";
+    const char *what = name == "Shape" ? "shape"
+        : name == "Mesh" || name == "FemMesh" ? "mesh"
+        : name == "Points" ? "points" : "value";
+    return (owner ? owner->Label.getStrValue() + ": " : std::string())
+        + "its stored " + what + " is missing in the file";
+}
+
+void PropertyComplexGeoData::refuseRead() const
+{
+    auto reader = DocumentObject::executingObject();
+    if (!reader || reader == getContainer())
+        return;
+    const std::string why = whyLost();
+    DocumentObject::reportLostRead(why);
+    THROWM(Base::RuntimeError, why)
 }
 
 const std::string *PropertyComplexGeoData::lostDocFile() const
@@ -1548,7 +1582,7 @@ const std::string *PropertyComplexGeoData::lostDocFile() const
 void PropertyComplexGeoData::takeLostDocFile(const Property &from)
 {
     const std::string *lost = from.lostDocFile();
-    _lostDocFile = lost ? *lost : std::string();
+    PropertyComplexGeoData::docFileNotThere(lost ? *lost : std::string());
 }
 
 void PropertyComplexGeoData::aboutToSetValue()

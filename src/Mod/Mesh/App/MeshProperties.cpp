@@ -629,11 +629,13 @@ void PropertyMeshKernel::swapMesh(MeshCore::MeshKernel& mesh)
 
 const MeshObject& PropertyMeshKernel::getValue() const
 {
+    checkRead();
     return *_meshObject;
 }
 
 const MeshObject* PropertyMeshKernel::getValuePtr() const
 {
+    checkRead();
     return static_cast<MeshObject*>(_meshObject);
 }
 
@@ -696,6 +698,7 @@ Base::Matrix4D PropertyMeshKernel::getTransform() const
 
 PyObject* PropertyMeshKernel::getPyObject()
 {
+    checkRead();
     if (!meshPyObject) {
         meshPyObject = new MeshPy(
             &*_meshObject);  // Lgtm[cpp/resource-not-released-in-destructor] ** Not destroyed in

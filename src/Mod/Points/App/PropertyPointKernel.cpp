@@ -52,6 +52,7 @@ void PropertyPointKernel::setValue(const PointKernel& m)
 
 const PointKernel& PropertyPointKernel::getValue() const
 {
+    checkRead();
     return *_cPoints;
 }
 
@@ -77,6 +78,7 @@ Base::BoundBox3d PropertyPointKernel::getBoundingBox() const
 
 PyObject* PropertyPointKernel::getPyObject()
 {
+    checkRead();
     PointsPy* points = new PointsPy(&*_cPoints);
     points->setConst();  // set immutable
     return points;

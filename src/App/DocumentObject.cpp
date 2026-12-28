@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <stack>
 #include <unordered_set>
+#include <utility>
 #endif
 
 #include <chrono>
@@ -192,11 +193,57 @@ static thread_local int _executeDepth;
 // offender either way.
 static thread_local std::string _inputViolation;
 
+// Whose execute() it is, and what it read that is lost (register 1304)
+static thread_local const DocumentObject *_executingObject;
+static thread_local std::string _lostRead;
+
 namespace {
 struct ExecuteDepthLocker {
     ExecuteDepthLocker() { ++_executeDepth; }
     ~ExecuteDepthLocker() { --_executeDepth; }
 };
+}
+
+const DocumentObject *DocumentObject::executingObject()
+{
+    return _executingObject;
+}
+
+DocumentObject::MadeAnew::MadeAnew(const DocumentObject *obj)
+    : _was(std::exchange(_executingObject, obj))
+{}
+
+DocumentObject::MadeAnew::~MadeAnew()
+{
+    _executingObject = _was;
+}
+
+void DocumentObject::reportLostRead(const std::string &why)
+{
+    if (_lostRead.empty())
+        _lostRead = why;
+}
+
+std::string DocumentObject::takeLostRead()
+{
+    std::string res;
+    res.swap(_lostRead);
+    return res;
+}
+
+std::string DocumentObject::whyLost() const
+{
+    if (!PropertyComplexGeoData::anyLost())
+        return {};
+    std::vector<Property*> props;
+    getPropertyList(props);
+    for (auto prop : props) {
+        auto geo = Base::freecad_dynamic_cast<PropertyComplexGeoData>(prop);
+        if (geo && geo->lostDocFile())
+            return geo->whyLost();
+    }
+    auto linked = const_cast<DocumentObject*>(this)->getLinkedObject(true);
+    return linked && linked != this ? linked->whyLost() : std::string();
 }
 
 bool DocumentObject::isExecuting()
@@ -237,6 +284,7 @@ App::DocumentObjectExecReturn *DocumentObject::recompute()
     // set/unset the execution bit
     Base::ObjectStatusLocker<ObjectStatus, DocumentObject> exe(App::Recompute, this);
     ExecuteDepthLocker depth;
+    MadeAnew anew(this);
 
     // mark the object to recompute its extensions
     this->setStatus(App::RecomputeExtension, true);

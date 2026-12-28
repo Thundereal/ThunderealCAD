@@ -674,11 +674,24 @@ public:
     void docFileNotThere(const std::string &name) override;
     const std::string *lostDocFile() const override;
     void takeLostDocFile(const Property &from) override;
+    /// Whose value is lost, and that it is, for who sees the document
+    std::string whyLost() const;
+    /// Whether any value ever was, in this process: what asks each object first
+    static bool anyLost();
 
 protected:
     void aboutToSetValue() override;
+    /** Asked where the value is read: throws where it is lost and the reader is
+     * another object being made anew (DocumentObject::executingObject()).
+     */
+    void checkRead() const
+    {
+        if (!_lostDocFile.empty())
+            refuseRead();
+    }
 
 private:
+    void refuseRead() const;
     std::string _lostDocFile;
     //@}
 };

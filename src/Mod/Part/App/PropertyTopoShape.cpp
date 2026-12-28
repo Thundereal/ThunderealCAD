@@ -1520,12 +1520,14 @@ TopoDS_Shape ThawInputs::thaw(const TopoDS_Shape& shape)
 const TopoDS_Shape& PropertyPartShape::getValue() const
 {
     ensureRestored();
+    checkRead();
     return ThawInputs::copyOf(this, _Shape).getShape();
 }
 
 TopoShape PropertyPartShape::getShape() const
 {
     ensureRestored();
+    checkRead();
     _Shape.initCache(-1);
     auto res = ThawInputs::copyOf(this, _Shape);
     if (Feature::isElementMappingDisabled(getContainer()))

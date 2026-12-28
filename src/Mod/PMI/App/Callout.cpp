@@ -453,10 +453,14 @@ std::pair<double, double> Callout::clearOfPart(const gp_Ax3& plane, double h) co
         const auto& by = PlacedBy.getValues();
         return by.size() == 5 ? std::pair(by[3], by[4]) : stays;
     }
-    // Flatter to him than this it is not read from there (chosen())
-    if (reader.Length() < 0.5
-        || plane.Direction().Dot(gp_Dir(reader.x, reader.y, reader.z)) < 0.2) {
+    if (reader.Length() < 0.5) {
         return stays;
+    }
+    // Flatter to him than this it is not read from there (chosen()): then as
+    // one sees it who turns to it, square on
+    gp_Dir from(reader.x, reader.y, reader.z);
+    if (plane.Direction().Dot(from) < 0.2) {
+        from = plane.Direction();
     }
     Drawing d;
     layout(d, h);
@@ -464,7 +468,7 @@ std::pair<double, double> Callout::clearOfPart(const gp_Ax3& plane, double h) co
     if (d.isEmpty() || part.empty()) {
         return stays;
     }
-    const gp_Vec toward(gp_Dir(reader.x, reader.y, reader.z));
+    const gp_Vec toward(from);
     const gp_Vec right(plane.XDirection()), up(plane.YDirection());
     // A composite frame's lower rows, 2h each, go with it
     const double bottom = d.ymin - 2 * h * composedRows();

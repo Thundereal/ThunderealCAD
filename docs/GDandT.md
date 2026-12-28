@@ -2895,8 +2895,8 @@ A hole's size, a note, a frame or a datum stood 3 text heights to the right and 
 it is on, often across the part's edge. Placed automatically for a `Reader`, its leader is now as
 much longer as brings the text clear (`Callout::clearOfPart`):
 
-1. The text's rectangle and the part's box are taken as the reader sees them (10.43). A text that
-   is clear stays.
+1. The text's rectangle and the part's box are taken as the reader sees them (10.43), or square on
+   where the only plane is too flat to be read from there. A text that is clear stays.
 2. Two ways are tried, up and to the right as it stands, and straight to the right along its own
    line, and the shorter is taken, to a gap of one text height. With the first alone a note on a
    block's upright edge had 10.6 heights to go, with the second 5.2.

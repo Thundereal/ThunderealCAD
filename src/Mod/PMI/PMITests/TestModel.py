@@ -2918,6 +2918,17 @@ class TestView(Base):
                     # Whatever fails: the next would stack on top of it
                     self.doc.removeObject(obj.Name)
 
+        # Looked at edge-on, its plane the only one: as who turns to it sees it
+        top = V(0, 0, 1)
+        where = []
+        for reader in (top, V(0, -1, 0)):
+            obj = self.on_part("GeometricTolerance", block, "Face", V(50, 20, 25), reader,
+                               Characteristic="Flatness")
+            self.assertTrue(self.beside(obj, block, top) > 3.5 - 1e-5, obj.Plane)
+            where.append(App.Placement(obj.Plane))
+            self.doc.removeObject(obj.Name)
+        self.assertTrue(where[0].isSame(where[1], 1e-6), where)
+
         # Nobody looked, a script: where it always stood
         script = self.on_part("Dimension", block, "Face", V(37, 20, 12), V(), **size)
         self.assertLess(self.beside(script, block, aside), 0)

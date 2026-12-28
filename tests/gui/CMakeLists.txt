@@ -5177,6 +5177,8 @@ fc_add_gui_test(GuiPMITechDrawRoomForOwnItems_tests_run pmi-techdraw-room-for-ow
 # only its members and clips; an annotation made in it joins it, in its plane;
 # let go, the camera and clipping come back; the command makes one.
 fc_add_gui_test(GuiPMIViews_tests_run pmi-views.py --timeout 300)
+# Save current camera on a PMI view that is active in the 3D view
+fc_add_gui_test(GuiPMISaveCameraWhileActive_tests_run pmi-save-camera-while-active.py --timeout 120)
 # A PMI view comes with the annotations that face the reader, or those selected; an
 # annotation's menu puts it into one or takes it out; the page command asks about an
 # empty one and says the true reason; both page commands on TechDraw's tool bar (1124)

@@ -1493,3 +1493,32 @@ itself is never merged, as before.
 Test: `FileBlobs.BlobPackStoreCases.testASaveRewritesNoMoreThanTheAppendCap`
 (20 saves of a 1000-byte blob each, append cap 4 KB: no segment file
 written is over the cap plus one batch).
+
+## 16. A value whose file is lost (register 1304, 2026-12-29)
+
+A shape, a mesh, a cloud of points and a FEM mesh are each one file of the
+document's archive. Where that file is not there the value reads as empty, and
+a save used to write the empty value in its place -- under a new hash at schema
+5, under the old name below it -- after which nothing told it from a value that
+is empty on purpose.
+
+- **Who is told.** Every reader that walks an archive or a folder tells the
+  object that asked for a file with `XMLReader::addFile()` when there is none
+  (`Base::Persistence::docFileNotThere()`); the store does the same for a hash
+  it cannot serve, once it has looked in the other open documents. Only a
+  property whose value is that one file takes note
+  (`App::PropertyComplexGeoData`). One with several files (a list of shapes)
+  does not: its other files would go with the lost one.
+- **What it keeps.** The name, a hash or an entry's (`lostDocFile()`). It
+  belongs to the value: gone with the next one set, an empty one too, kept by a
+  read, a touch or a move, and carried through undo, redo and the transaction
+  log's copies (`Property::takeLostDocFile()`).
+- **What a save writes.** The name, and no file: `Writer::addFile()` answers
+  with it, adds nothing to the files to write, and lets no other file have it.
+  A shape known by its hash writes `hash=`. In a format that names no hash it
+  writes `file="<hash>.brp"`, which is read back as the hash.
+- **What an older program does** with such a file is what it does with one that
+  lost its file: it reads an empty value.
+- **Not done.** The transaction log's store is not asked for the hash. It names
+  the document's files by the same hashes and can hold older content as a patch,
+  so it may at times still have what the archive lost.

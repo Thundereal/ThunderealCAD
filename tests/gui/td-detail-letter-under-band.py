@@ -105,11 +105,36 @@ def zoom_to(zoom, where):
     settle(0.4)
 
 
+def close_up():
+    """a zoom for a look from near: the letter, and the line beside it, take a
+    third of the view at most, whatever its size, and at 2 a band, 5 px, is
+    well short of the 6 units between them"""
+    r = page_view().viewport().rect()
+    box = letter().sceneBoundingRect()
+    zoom = min(20.0, r.width() / 3.0 / box.width(), r.height() / 3.0 / box.height())
+    if zoom < 2.0:
+        raise RuntimeError("the view is too small, %d x %d" % (r.width(), r.height()))
+    return zoom
+
+
+def away():
+    """a corner of the view off the letter: from the letter to the letter is
+    no move onto it, and a small view shown close may be all letter"""
+    gv = page_view()
+    r = gv.viewport().rect()
+    box = letter().sceneBoundingRect()
+    for x in (2, r.right() - 2):
+        for y in (2, r.bottom() - 2):
+            if not box.contains(gv.mapToScene(QtCore.QPoint(x, y))):
+                return QtCore.QPoint(x, y)
+    raise RuntimeError("the letter covers the view, %d x %d" % (r.width(), r.height()))
+
+
 def hovered(where):
     """what lights up with the pointer at a scene point: the object and the
     element of it the preselection names"""
     gv = page_view()
-    mouse(QtCore.QEvent.MouseMove, QtCore.QPoint(2, 2))
+    mouse(QtCore.QEvent.MouseMove, away())
     settle(0.1)
     FreeCADGui.Selection.clearPreselection()
     pos = gv.mapFromScene(where)
@@ -119,20 +144,6 @@ def hovered(where):
     if not pre.ObjectName:
         return ("", "")
     return (pre.ObjectName, (list(pre.SubElementNames) or [""])[0])
-
-
-def until_lit(where):
-    """as hovered(), again until something lights"""
-    end = time.monotonic() + 10
-    tries = 1
-    got = hovered(where)
-    while not got[0] and time.monotonic() < end:
-        settle(0.3)
-        tries += 1
-        got = hovered(where)
-    if tries > 1:
-        note("INFO lit as %s at hover %d" % (got, tries))
-    return got
 
 
 def pressed(where):
@@ -151,7 +162,7 @@ def pressed(where):
 
 def corner_reach(corner):
     """how far a corner's own dot reaches, close up where its band is a sliver"""
-    zoom_to(20.0, corner)
+    zoom_to(close_up(), corner)
     dots = [it for it in items(VERTEX)
             if QtCore.QLineF(it.scenePos(), corner).length() < 1.0]
     return dots[0].sceneBoundingRect().width() / 2.0 if dots else None
@@ -190,7 +201,7 @@ def letter_beside_the_line(clear):
     follows the fonts, so both are measured, close up"""
     doc = FreeCAD.getDocument(DOC)
     m = middle()
-    zoom_to(20.0, m)
+    zoom_to(close_up(), m)
     lines = [it for it in items(DIM_LINES) if it.isVisible()]
     r = lines[0].sceneBoundingRect()
     hits = []
@@ -216,7 +227,7 @@ def ink_beside_the_middle():
     """where the dimension's line, as drawn, crosses the letter's box: looked
     for along the box's two axes at a zoom that makes its band a sliver"""
     m = middle()
-    zoom_to(20.0, m)
+    zoom_to(close_up(), m)
     lines = [it for it in items(DIM_LINES) if it.isVisible()]
     r = letter().sceneBoundingRect()
     best = None
@@ -293,9 +304,8 @@ def run():
         # what the letter and the dimension light up as: said here, not taken
         # from a hover, which would carry an empty one along
         letter_lights, dim_lights = ("Detail", ""), ("Dim", "")
-        # close up no band reaches from the one to the other; the first hover
-        # over a page just zoomed may light nothing, so it is waited for
-        close = [until_lit(m), until_lit(ink)]
+        zoom_to(close_up(), m)
+        close = [hovered(m), hovered(ink)]
         if not check("set up: close up, the letter and the dimension light up as two things",
                      close == [letter_lights, dim_lights], close):
             return
@@ -343,7 +353,7 @@ def run():
                  "the letter")):
             if not drag_letter_to(where):
                 continue
-            zoom_to(20.0, QtCore.QPointF(right - 400.0, top + 200.0))
+            zoom_to(close_up(), QtCore.QPointF(right - 400.0, top + 200.0))
             zoom_to(0.5, where)
             near = {it.type() for it in page_view().items(page_view().mapFromScene(where))}
             check("the letter with %s: that is within reach" % what,

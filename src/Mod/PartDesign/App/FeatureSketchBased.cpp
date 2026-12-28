@@ -22,6 +22,7 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+# include <algorithm>
 # include <Bnd_Box.hxx>
 # include <BRep_Builder.hxx>
 # include <BRep_Tool.hxx>
@@ -495,9 +496,12 @@ std::vector<TopoShape> united(const std::vector<TopoShape> &holes, const gp_Pln 
 /// them. One by one, since an offset of several at once goes by the way each
 /// runs, and grew some as it shrank others (register 1325). Those grown into
 /// one another are united; together only where one by itself fails, which a
-/// shrunk one does that comes apart.
-TopoShape fitHoles(const TopoShape &shape, double fit, TopoShape::JoinType join)
+/// shrunk one does that comes apart. \a closed is given how many of \a count
+/// holes a negative one left nothing of.
+TopoShape fitHoles(const TopoShape &shape, double fit, TopoShape::JoinType join,
+                   int &closed, int &count)
 {
+    closed = count = 0;
     std::vector<TopoShape> fitted;
     for (auto &face : shape.getSubTopoShapes(TopAbs_FACE)) {
         std::vector<TopoShape> holes;
@@ -507,13 +511,17 @@ TopoShape fitHoles(const TopoShape &shape, double fit, TopoShape::JoinType join)
             fitted.push_back(face);
             continue;
         }
-        std::vector<TopoShape> wires;
+        std::vector<TopoShape> wires, left;
         bool together = false;
+        count += static_cast<int>(holes.size());
         for (auto &hole : holes) {
             const auto size = sizeIn(hole, pln);
             // no circle of that radius fits between two of its sides
             if (fit < 0.0
                 && std::min(size.first, size.second) <= -2.0 * fit + Precision::Confusion())
+                continue;
+            left.push_back(hole);
+            if (together)
                 continue;
             const auto found = offsetRight(
                 [&](double by) {
@@ -522,14 +530,19 @@ TopoShape fitHoles(const TopoShape &shape, double fit, TopoShape::JoinType join)
                 size, fit, pln);
             if (found.size() != 1) {
                 together = true;
-                break;
+                continue;
             }
             wires.push_back(found.front());
         }
+        int gone = static_cast<int>(holes.size() - left.size());
         // with none left it is for the offset of them all to say so
         if (together || wires.empty()) {
-            runAlike(holes, pln);
-            const TopoShape all = TopoShape(0, shape.Hasher).makECompound(holes, "", false);
+            if (left.empty()) {
+                left = holes;
+                gone = 0;
+            }
+            runAlike(left, pln);
+            const TopoShape all = TopoShape(0, shape.Hasher).makECompound(left, "", false);
             auto offset = [&](double by) {
                 return all.makEOffset2D(by, join, false, false, true)
                     .getSubTopoShapes(TopAbs_WIRE);
@@ -539,9 +552,21 @@ TopoShape fitHoles(const TopoShape &shape, double fit, TopoShape::JoinType join)
                 THROWM(Base::CADKernelError,
                        QT_TRANSLATE_NOOP("Exception",
                                          "The holes cannot be offset by the Inner tolerance"))
+            // what is left of a hole is within it
+            if (fit < 0.0)
+                gone += static_cast<int>(std::count_if(
+                    left.begin(), left.end(), [&](const TopoShape &hole) {
+                        const TopoShape face = TopoShape(0).makEFace(
+                            std::vector<TopoShape>{hole}, nullptr, nullptr, &pln);
+                        return std::none_of(wires.begin(), wires.end(), [&](const TopoShape &wire) {
+                            BRepExtrema_DistShapeShape apart(face.getShape(), wire.getShape());
+                            return apart.IsDone() && apart.Value() <= Precision::Confusion();
+                        });
+                    }));
         }
         else if (fit > 0.0 && meet(wires))
             wires = united(wires, pln, shape.Hasher);
+        closed += gone;
         wires.push_back(outer);
         fitted.push_back(TopoShape(0, shape.Hasher).makEFace(wires, nullptr, nullptr, &pln));
     }
@@ -850,11 +875,18 @@ TopoShape ProfileBased::getVerifiedFace(bool silent,
                                         join, innerJoin);
                 else
                     fitted = shape.makERefine();
-                if (alone)
+                if (alone) {
+                    int closed = 0, count = 0;
                     fitted = fitHoles(fitted,
                                       _FitFlip.getValue() ? -InnerFit.getValue()
                                                           : InnerFit.getValue(),
-                                      innerJoin);
+                                      innerJoin, closed, count);
+                    // not for each who asks for the profile between recomputes
+                    if (closed && !silent && isRecomputing())
+                        FC_WARN(getFullName() << ": its Inner tolerance of " << InnerFit.getValue()
+                                << " mm closes " << closed << " of the " << count
+                                << " holes of its profile");
+                }
                 else if (holes && !silent && holesRunApart(shape, fitted, InnerFit.getValue()))
                     FC_WARN(getFullName() << ": some of its profile's holes grew and others "
                             "shrank by its Inner tolerance, as its file has them; set the "

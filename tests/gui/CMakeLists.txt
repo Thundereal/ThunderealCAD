@@ -1307,6 +1307,13 @@ fc_add_gui_test(GuiTdTemplateTextEditUndoStep_tests_run
                 td-template-text-edit-undo-step.py
                 --timeout 300)
 
+# The texts of the title block take a click with the frames on or off; only
+# the underline goes with the frames, and nothing of it is in what is
+# printed or exported (register 1303).
+fc_add_gui_test(GuiTdTitleTextAlwaysClickable_tests_run
+                td-title-text-always-clickable.py
+                --timeout 300)
+
 # A section's dimensions in an older file keep their elements through the
 # migration recompute when the section's first making ends inside it: the
 # recompute measures them against that drawing (register 297).

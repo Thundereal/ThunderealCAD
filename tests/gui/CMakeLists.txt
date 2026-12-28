@@ -2427,6 +2427,12 @@ fc_add_gui_test(GuiAdoptedLooksSettle_tests_run
                 adopted-looks-settle.py --timeout 600)
 fc_add_gui_test(GuiBinderKeepsFaceColoursOnOlderRead_tests_run
                 binder-keeps-face-colours-on-older-read.py --timeout 600)
+# A recompute the user asked for, dropped by an edit, is taken up again by a
+# worker, and made here after the third drop (register 1268)
+fc_add_gui_test(GuiDroppedRecomputeIsTakenUpAgain_tests_run
+                dropped-recompute-is-taken-up-again.py
+                --timeout 600)
+
 fc_add_gui_test(GuiMigrationRecomputeByWorkerEnds_tests_run
                 migration-recompute-by-worker-ends.py
                 --timeout 600)

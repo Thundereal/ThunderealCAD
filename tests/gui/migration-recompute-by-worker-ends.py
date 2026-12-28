@@ -16,7 +16,9 @@ timer:
   - by a worker, one object recomputed alone in this process under the job
     (its own output written): not dropped, the same end;
   - by a worker, a value the program keeps by itself written under the job
-    (no undo step): dropped, handed over again without asking, the same end.
+    (no undo step): dropped, handed over again without asking, the same end;
+  - by a worker, an edit of the user's under the job: dropped, taken up again
+    with the edit in it, the same end, the error box once (register 1268).
 """
 import os
 import time
@@ -261,6 +263,19 @@ def run():
         check("no edit: the touched set is the one in process",
               got["touched"] == here["touched"], (got["touched"], here["touched"]))
         check("no edit: ends as in process", got == here, (got, here))
+
+        def edited(doc):
+            doc.openTransaction("Edit")
+            doc.getObject("A").Length = doc.getObject("A").Length.Value + 1
+            doc.commitTransaction()
+
+        asked, handed, info, got = opened(path, edited)
+        note("INFO an edit under the job: %s %s" % (brief(info), got))
+        check("an edit: handed over", asked and handed)
+        check("an edit: dropped once and taken up again",
+              (info["Started"], info["Applied"], info["Cancelled"], info["Failed"]) == (2, 1, 1, 0),
+              brief(info))
+        check("an edit: ends as in process, the error box once", got == here, (got, here))
 
         # A drawing whose section fails its first making after the open: the
         # reference is the recompute in process with the views made inline

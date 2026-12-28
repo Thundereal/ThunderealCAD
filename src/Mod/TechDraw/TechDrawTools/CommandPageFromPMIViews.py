@@ -153,8 +153,47 @@ def _fill(pviews):
     return box.clickedButton() == without
 
 
+def _front_page():
+    """The page in front, or None"""
+    front = Gui.ActiveDocument.ActiveView if Gui.ActiveDocument else None
+    return front.getPage() if hasattr(front, "getPage") else None
+
+
+def _choose_page(doc):
+    """The page to draw the PMI views on: the one selected with them, else the
+    one the user chooses among those of \a doc and a new one, the page in
+    front offered first. (whether to go on, the page or None for a new one)"""
+    from PySide import QtWidgets
+
+    pages = doc.findObjects("TechDraw::DrawPage")
+    selected = [o for o in Gui.Selection.getSelection() if o in pages]
+    if len(selected) == 1 or not pages:
+        return True, selected[0] if selected else None
+    context = "TechDraw_PageFromPMIViews"
+    box = QtWidgets.QDialog(Gui.getMainWindow())
+    box.setObjectName("PMIViewsPage")
+    box.setWindowTitle(translate(context, "Page From PMI Views"))
+    layout = QtWidgets.QVBoxLayout(box)
+    layout.addWidget(QtWidgets.QLabel(translate(context, "Draw the PMI views on:"), box))
+    choice = QtWidgets.QComboBox(box)
+    choice.addItem(translate(context, "A new page"))
+    choice.addItems([page.Label for page in pages])
+    if _front_page() in pages:
+        choice.setCurrentIndex(1 + pages.index(_front_page()))
+    layout.addWidget(choice)
+    buttons = QtWidgets.QDialogButtonBox(
+        QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel, parent=box)
+    buttons.accepted.connect(box.accept)
+    buttons.rejected.connect(box.reject)
+    layout.addWidget(buttons)
+    on = box.exec_() == QtWidgets.QDialog.Accepted
+    index = choice.currentIndex()
+    box.deleteLater()
+    return on, pages[index - 1] if index > 0 else None
+
+
 class CommandPageFromPMIViews:
-    """A page drawing the selected PMI views"""
+    """The selected PMI views drawn on a page, a new one or one there is"""
 
     def GetResources(self):
         return {"Pixmap": "actions/TechDraw_PageFromPMIViews",
@@ -162,9 +201,10 @@ class CommandPageFromPMIViews:
                                               "Page From PMI Views"),
                 "ToolTip": QT_TRANSLATE_NOOP(
                     "TechDraw_PageFromPMIViews",
-                    "A new page drawing the selected PMI views: for each, a view looking "
-                    "as its camera does at what it shows, named after it, with its "
-                    "annotations imported")}
+                    "The selected PMI views drawn on a page: for each, a view looking as "
+                    "its camera does at what it shows, with its annotations imported. On a "
+                    "new page, or on one that is there: select that with them, or choose it "
+                    "when asked. What is on it stays where it is")}
 
     def IsActive(self):
         return bool(_pmi_views())
@@ -172,11 +212,14 @@ class CommandPageFromPMIViews:
     def Activated(self):
         import TechDrawPMI
 
+        pviews = _pmi_views()
+        on, onto = _choose_page(pviews[0].Document)
+        if not on:
+            return
         step = _Step("Page From PMI Views",
                      translate("TechDraw_PageFromPMIViews", "Page From PMI Views"))
-        pviews = _pmi_views()
         try:
-            page, views = (TechDrawPMI.pageFromViews(pviews, annotate=False)
+            page, views = (TechDrawPMI.pageFromViews(pviews, page=onto, annotate=False)
                            if _fill(pviews) else (None, []))
         except Exception:
             step.done()
@@ -185,6 +228,11 @@ class CommandPageFromPMIViews:
             step.done()
             return
         page.ViewObject.show()
+        beside = [v.Label for v in views if v.X.Value > page.PageWidth]
+        if beside:
+            Gui.getMainWindow().statusBar().showMessage(translate(
+                "TechDraw_PageFromPMIViews",
+                "No room left on the page, put beside it: {}").format(", ".join(beside)), 10000)
         _annotate(step, views, WAIT_MS)
 
 
@@ -203,8 +251,7 @@ def _synced_views():
     views = TechDrawPMI.pmiViews(chosen)
     if views or App.ActiveDocument is None:
         return views
-    front = Gui.ActiveDocument.ActiveView if Gui.ActiveDocument else None
-    page = front.getPage() if hasattr(front, "getPage") else None
+    page = _front_page()
     return (TechDrawPMI.pmiViews([page] if page else [])
             or TechDrawPMI.pmiViews(App.ActiveDocument.findObjects("TechDraw::DrawPage")))
 

@@ -10,6 +10,7 @@ by a worker, as it comes, and here (ExportCommand off):
   - at a deviation of 0.05 mm the file is written, with no box.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -133,8 +134,9 @@ def run():
             answered, busy, said = export(path)
             check(where + ": the dialog was answered", answered)
             check("... it was made " + where, bool(busy) == byWorker, busy)
-            check("... one box, that the export failed",
-                  len(said) == 1 and said[0][0] == "Export failed", said)
+            # A message box has no title on macOS: Qt drops the one it is given
+            check("... one box, that the export failed", len(said) == 1
+                  and (sys.platform == "darwin" or said[0][0] == "Export failed"), said)
             words = said[0][1] if said else ""
             check("... it names the object", "'The ball'" in words, words)
             check("... and says what to do", "Not enough memory to mesh" in words

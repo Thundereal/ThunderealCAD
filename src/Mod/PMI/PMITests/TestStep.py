@@ -1961,12 +1961,13 @@ class TestNistSet(Base):
         turn = App.Placement(V(300, -40, 25), App.Rotation(V(3, 1, 2), 35))
 
         def seen(doc):
-            """The solid's centre and one more point of it, as each of them has it"""
+            """The solid's centre and two more points of it, as each of them has it"""
             part = objects(doc, "AnnotationSet")[0].Part
             holder = part.getParentGeoFeatureGroup()
             at = holder.getGlobalPlacement() if holder else App.Placement()
             solid = part.Shape.Solids[0]
-            points = [at.multVec(solid.CenterOfMass), at.multVec(solid.Vertexes[0].Point)]
+            points = [at.multVec(p) for p in (solid.CenterOfMass, solid.Vertexes[0].Point,
+                                              solid.Vertexes[-1].Point)]
             got = {"at": [tuple(p) for p in points]}
             for o in doc.Objects:
                 if o.TypeId == "PMI::View":
@@ -1980,9 +1981,11 @@ class TestNistSet(Base):
                     continue
                 for kind, placement in where.items():
                     if placement:
-                        inverse = placement.inverse()
-                        got.setdefault(kind, []).append(
-                            [c for p in points for c in inverse.multVec(p)])
+                        mine = [placement.inverse().multVec(p) for p in points]
+                        if kind == "camera":
+                            # How far off it stands the writer takes from the shape's box
+                            mine = [p - V(0, 0, mine[0].z) for p in mine]
+                        got.setdefault(kind, []).append([c for p in mine for c in p])
             return got
 
         doc = self.read(os.path.join(nist, "nist_ftc_10_asme1_ap242-e2.stp"))

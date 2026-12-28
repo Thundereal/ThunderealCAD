@@ -20415,6 +20415,91 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         self.assertEqual(self.versions(doc)[num].get("cause"), "user")
         self.assertEqual(self.causes(doc, before), [("user", False)])
 
+    # Register 1300: a version a saved copy makes in the document's own log
+    # says so, and the copies' are counted apart from the document's saves.
+
+    def own(self, doc):
+        return [n for n, v in sorted(self.versions(doc).items()) if v["cause"] != "copy"]
+
+    def copies(self, doc):
+        return [n for n, v in sorted(self.versions(doc).items()) if v["cause"] == "copy"]
+
+    def savedAndCopied(self, name, folder, history=True, saves=5, copies=6):
+        def place(what):
+            path = os.path.join(self.dir, name + what + ("" if folder else ".FCStd"))
+            if folder:
+                os.makedirs(path)
+            return path
+
+        doc, path = self.made(name), place("")
+        doc.saveAs(path)
+        for i in range(1, saves):
+            self.edit(doc, "edit", lambda d, i=i: setattr(d.Obj, "Integer", i))
+            doc.save()
+        there = []
+        for i in range(copies):
+            there.append(place("Copy%d" % i))
+            doc.saveCopy(there[-1], history)
+        return doc, path, there
+
+    def testCopiesPushNoSaveOut(self):
+        for folder in (False, True):
+            for history in (True, False):
+                with self.subTest(folder=folder, history=history):
+                    name = "Pushed%d%d" % (folder, history)
+                    doc, path, there = self.savedAndCopied(name, folder, history)
+                    # as many copies as saves are kept, each the newest
+                    self.assertEqual(self.own(doc), [1, 2, 3, 4, 5])
+                    self.assertEqual(self.copies(doc), [7, 8, 9, 10, 11])
+                    for n in self.copies(doc):
+                        self.assertIs(self.versions(doc)[n]["auto"], False)
+                    # a save takes the oldest save's place, and no copy's
+                    self.edit(doc, "last", lambda d: setattr(d.Obj, "Integer", 9))
+                    doc.save()
+                    self.assertEqual(self.own(doc), [2, 3, 4, 5, 12])
+                    self.assertEqual(self.copies(doc), [7, 8, 9, 10, 11])
+                    # so it is in the file: opened, its own save is the 13th
+                    # taken anew under the number it had
+                    FreeCAD.closeDocument(doc.Name)
+                    doc = self.track(FreeCAD.openDocument(path))
+                    self.assertEqual(self.own(doc), [2, 3, 4, 5, 12])
+                    self.assertEqual(self.copies(doc), [7, 8, 9, 10, 11])
+                    # it can be gone back to
+                    doc.restoreTransactionVersion(2)
+                    self.assertEqual(doc.Obj.Integer, 1)
+
+    def testInTheCopysFileItIsItsOwnSave(self):
+        doc, _, there = self.savedAndCopied("Itself", False, saves=2, copies=2)
+        self.assertEqual(self.copies(doc), [3, 4])
+        FreeCAD.closeDocument(doc.Name)
+        copy = self.track(FreeCAD.openDocument(there[1]))
+        # the first copy is one there too, the file itself is not
+        self.assertEqual(self.own(copy), [1, 2, 4])
+        self.assertEqual(self.versions(copy)[4]["cause"], "user")
+        self.assertEqual(self.copies(copy), [3])
+        # and goes on as any document's: five more saves are the five kept
+        for i in range(5):
+            self.edit(copy, "edit", lambda d, i=i: setattr(d.Obj, "Integer", 20 + i))
+            copy.save()
+        self.assertEqual(self.own(copy), [5, 6, 7, 8, 9])
+        self.assertEqual(self.copies(copy), [3])
+        FreeCAD.closeDocument(copy.Name)
+        copy = self.track(FreeCAD.openDocument(there[1]))
+        self.assertEqual(self.own(copy), [5, 6, 7, 8, 9])
+        self.assertEqual(self.copies(copy), [3])
+
+    def testNamedCopiesAndNoLimitKeepAll(self):
+        self.param.SetInt("TransactionLogKeepVersions", 0)
+        doc, _, _ = self.savedAndCopied("All", False)
+        self.assertEqual((len(self.own(doc)), len(self.copies(doc))), (5, 6))
+        self.param.SetInt("TransactionLogKeepVersions", 2)
+        doc.nameTransactionVersion(6, "sent to the shop")
+        for i in range(3):
+            doc.saveCopy(os.path.join(self.dir, "More%d.FCStd" % i))
+        self.assertEqual(self.own(doc), [4, 5])
+        self.assertEqual(self.copies(doc), [6, 13, 14])
+        self.assertEqual(self.versions(doc)[6]["name"], "sent to the shop")
+
     def testAnOpensVersionIsMarkedOpen(self):
         # A file with no history in it: its open takes the version of the
         # file as found (as an older format's open does)

@@ -1148,6 +1148,17 @@ public:
         return out;
     }
 
+    std::vector<int64_t> invertedBy(int64_t seq) override
+    {
+        auto s = prepare("SELECT seq FROM txn WHERE inverts=? ORDER BY seq");
+        sqlite3_bind_int64(s, 1, seq);
+        std::vector<int64_t> out;
+        while (stepRow(s))
+            out.push_back(sqlite3_column_int64(s, 0));
+        sqlite3_reset(s);
+        return out;
+    }
+
     std::string script(int64_t seq) override
     {
         auto s = prepare("SELECT script FROM txn WHERE seq=?");

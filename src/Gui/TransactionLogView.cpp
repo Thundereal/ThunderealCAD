@@ -4016,6 +4016,123 @@ bool TransactionLogView::selectSeq(int64_t seq)
     return true;
 }
 
+std::vector<TransactionLogView::Related> TransactionLogView::relatedRows(int64_t seq) const
+{
+    std::vector<Related> out;
+    auto l = log();
+    if (!l)
+        return out;
+    auto& store = l->store();
+    auto rowAt = [&store](int64_t at) {
+        for (const auto& t : store.transactionsBetween(at, at, false))
+            return t;
+        return App::LogTransaction();
+    };
+    auto inverse = [](const App::LogTransaction& t) {
+        return t.inverts > 0 && (t.kind == "undo" || t.kind == "redo");
+    };
+    // A plain undo or redo is logged under the name of what it took; an undo
+    // of a row chosen in the log is a step of its own, "Undo ..."
+    auto plain = [&](const App::LogTransaction& t) {
+        return inverse(t) && rowAt(t.inverts).name == t.name;
+    };
+    auto add = [&](int64_t at, const QString& text, const QString& name) {
+        if (_txnModel->rowHead(at))   // else trimmed away
+            out.push_back({at, text.arg(at).arg(name)});
+    };
+    try {
+        const App::LogTransaction t = rowAt(seq);
+        if (inverse(t)) {
+            // The step itself: a redo is logged as the inverse of the undo,
+            // and the next undo as that of the redo
+            App::LogTransaction step = rowAt(t.inverts);
+            for (int guard = 0; guard < 10000 && plain(step); ++guard)
+                step = rowAt(step.inverts);
+            add(step.seq,
+                t.kind == "undo" ? tr("Go to the undone row %1 ('%2')")
+                                 : tr("Go to the redone row %1 ('%2')"),
+                QString::fromStdString(step.name));
+        }
+        if (t.mergeFrom > 0) {
+            // The last row of the other branch may be a record, as the
+            // snapshot a switch away from it takes: the step before it
+            int64_t last = t.mergeFrom;
+            const auto from = _txnModel->rowHead(last);
+            for (auto h = from; h && h->branch == from->branch; h = _txnModel->rowHead(h->parent)) {
+                if (!h->record) {
+                    last = h->seq;
+                    break;
+                }
+            }
+            add(last, tr("Go to the last step merged, row %1 ('%2')"),
+                QString::fromStdString(rowAt(last).name));
+        }
+        if (t.seq > 0 && !plain(t)) {
+            // Taken back now? Each row that inverts the one before turns it
+            // round once more: undone, redone, undone again
+            int64_t at = seq;
+            int turns = 0;
+            for (; turns < 10000; ++turns) {
+                const auto by = store.invertedBy(at);
+                if (by.empty())
+                    break;
+                at = by.back();
+            }
+            if (turns % 2 == 1) {
+                const QString name = QString::fromStdString(rowAt(at).name);
+                add(at, tr("Go to the undo of this row, row %1 ('%2')"),
+                    name.startsWith(QLatin1String("Undo ")) ? name : tr("Undo %1").arg(name));
+            }
+        }
+    }
+    catch (Base::Exception& e) {
+        FC_ERR("transaction log view: " << e.what());
+    }
+    return out;
+}
+
+void TransactionLogView::goToRow(int64_t seq)
+{
+    using Model = Gui::TransactionListModel;
+    if (selectSeq(seq))
+        return;
+    const int by = _txnModel->hiddenBy(seq);
+    QStringList why;
+    if (by & Model::HidesText)
+        why << tr("the filter text does not match it");
+    if (by & Model::HidesBranch)
+        why << tr("it is not in this branch's history");
+    if (by & Model::HidesSelection)
+        why << tr("it touches none of the selected objects");
+    if (by & Model::HidesRecord)
+        why << tr("records are hidden");
+    if (by & Model::HidesLogin)
+        why << tr("logins are hidden");
+    if (why.isEmpty()) {
+        _status->setText(tr("Row %1 is not in the log").arg(seq));
+        return;
+    }
+    const QString text = tr("Row %1 is not in the list: %2").arg(seq).arg(
+        why.join(QStringLiteral(", ")));
+    _status->setText(text);
+    if (QMessageBox::question(this, tr("Go to row %1").arg(seq),
+                              text + QStringLiteral(".\n\n") + tr("Show it?"))
+            != QMessageBox::Yes)
+        return;
+    if (by & Model::HidesText)
+        _filter->clear();
+    if (by & Model::HidesBranch)
+        _allBranches->setChecked(true);
+    if (by & Model::HidesSelection)
+        _onlySelection->setChecked(false);
+    if (by & Model::HidesRecord)
+        _hideRecords->setChecked(false);
+    if (by & Model::HidesLogin)
+        _showLogins->setChecked(true);
+    updateStatus();
+    selectSeq(seq);
+}
+
 int64_t TransactionLogView::topSeq() const
 {
     const QModelIndex top = _transactions->indexAt(QPoint(1, 1));
@@ -6652,6 +6769,14 @@ void TransactionLogView::transactionMenu(int64_t seq, const QPoint& global)
     auto copyScript = menu.addAction(tr("Copy script"));
     copyScript->setEnabled(!_txnModel->script(seq).isEmpty());
     auto copyRow = menu.addAction(tr("Copy row"));
+    // The user: "if it is 'invert', is there a context menu action to go to
+    // the inverted row? add it if no" (register 1301)
+    std::map<QAction*, int64_t> goTo;
+    const auto related = relatedRows(seq);
+    if (!related.empty())
+        menu.addSeparator();
+    for (const auto& r : related)
+        goTo[menu.addAction(r.text)] = r.seq;
     // Sec 24.4: undo this row though it is not the last step. Only a row
     // with ops has anything to undo.
     // The rows selected, or this one where it is not among them.
@@ -6723,6 +6848,10 @@ void TransactionLogView::transactionMenu(int64_t seq, const QPoint& global)
         cells << rowText(seq, c);
     pinMenu(menu, {copyScript, copyRow});
     auto chosen = menu.exec(global);
+    if (auto to = goTo.find(chosen); chosen && to != goTo.end()) {
+        goToRow(to->second);
+        return;
+    }
     if (chosen == branchHere) {
         createBranch(0, seq);
         return;

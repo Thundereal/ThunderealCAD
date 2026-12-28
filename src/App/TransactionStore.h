@@ -544,6 +544,9 @@ public:
                                                             bool withScript) = 0;
     /// The seqs of chain(head, from), oldest first, no row read (343).
     virtual std::vector<int64_t> chainSeqs(int64_t head, int64_t from = 0) = 0;
+    /// The rows that took row `seq` back or made it again (their `inverts`),
+    /// oldest first (register 1301).
+    virtual std::vector<int64_t> invertedBy(int64_t seq) = 0;
     /// One row's script (343), empty for none or no such row.
     virtual std::string script(int64_t seq) = 0;
     /// Rows `seqs` made one group, keyed `group` (0 lets them go)

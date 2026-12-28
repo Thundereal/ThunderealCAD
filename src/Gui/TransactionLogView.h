@@ -140,6 +140,9 @@ private Q_SLOTS:
     /// Row `seq` made current, selected and scrolled to; false where it
     /// is not shown
     bool selectSeq(int64_t seq);
+    /// Row `seq` selected as selectSeq() does; where the list hides it, what
+    /// does is said in the status line and asked to be let go of
+    void goToRow(int64_t seq);
     /// The seq of the row at the top of the list, 0 for none
     int64_t topSeq() const;
     /// The list's columns sized to what they show, the name's stretched
@@ -237,6 +240,15 @@ protected:
     void resizeEvent(QResizeEvent*) override;
 
 private:
+    /// The rows another row's menu goes to (register 1301): the step an undo
+    /// or a redo took, the last step a merge brought, the undo that took a
+    /// step back
+    struct Related
+    {
+        int64_t seq {0};
+        QString text;   ///< the menu's entry
+    };
+    std::vector<Related> relatedRows(int64_t seq) const;
     /// Where the list stands, by seq: the rows selected, the row current
     /// and the row at the top -- what a reset or a document left and come
     /// back to keeps (register 343)

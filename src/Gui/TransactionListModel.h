@@ -186,6 +186,16 @@ public:
 
     /// The row showing `seq`, -1 where it is not shown
     int rowOf(int64_t seq) const;
+    /// What keeps `seq` out of the rows shown, 0 for nothing: bits of these
+    enum Hides
+    {
+        HidesText = 1,        ///< the filter text does not match it
+        HidesBranch = 2,      ///< it is not in the current branch's history
+        HidesRecord = 4,      ///< it is a record, and those are hidden
+        HidesSelection = 8,   ///< it touches no object selected
+        HidesLogin = 16
+    };
+    int hiddenBy(int64_t seq) const;
     /// The seq a row shows, 0 for none
     int64_t seqAt(int row) const;
     /// The skeleton of a row, nullptr if the store has no such row

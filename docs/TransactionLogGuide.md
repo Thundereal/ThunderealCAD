@@ -231,6 +231,10 @@ Right-click a row:
 |---|---|
 | **Copy script** | The text the row carries besides its operations, where it has any. |
 | **Copy row** | The row as text. |
+| **Go to the undone row N ('Pad')**, **Go to the redone row N ('Pad')** | On an undo or a redo: selects the step it took and scrolls to it. Not on an undo of several rows, which names no single one. |
+| **Go to the undo of this row, row N ('Undo Pad')** | On a step that is undone now: selects the undo that did it, the newest. Not on one made again since, nor on one undone together with others. |
+| **Go to the last step merged, row N** | On a merge: selects the last step of the branch it brought in. |
+| | Where the list hides the row these go to -- by the filter, the branch, **Selected objects** or a box of the branch bar -- the panel says so and asks whether to show it. |
 | **Undo row N** | Undoes this one step, though it is not the last: a new step that reverses it. Refused, with the reason in the report view, when something later changed what it touched. It is also the way to take back an `implicit` row by itself. |
 | **Undo N rows** | The same with several rows selected: they are undone together, newest first, as one new step -- one Undo brings them all back. All of them or none: if one cannot be undone, nothing moves, and the report view says which and why. Rows that depend on each other go together where each alone would be refused -- the step that made an object and a later one that edited it. |
 | **Apply row N here...** | For a row of *another* branch: what it set is written to this branch as a step of its own, after a preview like a merge's. Select several rows first to apply them together. Greyed for rows of this branch -- undo and redo are for those. |

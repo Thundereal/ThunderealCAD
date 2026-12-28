@@ -596,7 +596,8 @@ class Trimex(gui_base_original.Modifier):
     def set_look(self, color, width):
         """Set the look of the trimmed line while the tool runs.
 
-        It is the tool's, no change of the document: in no undo step.
+        It is the tool's, no change of the document: in no undo step, and the
+        document is not marked as changed.
         """
         vobj = self.greyed.ViewObject
         # the look is kept on both, and what follows the color is written with it
@@ -607,6 +608,9 @@ class Trimex(gui_base_original.Modifier):
             for name in names
             if name in holder.PropertiesList and "NoModify" not in holder.getPropertyStatus(name)
         ]
+        # tells of each change of the look; it is in no PropertiesList
+        if "NoModify" not in self.greyed.getPropertyStatus("ViewObject"):
+            quiet.append((self.greyed, "ViewObject"))
         for holder, name in quiet:
             holder.setPropertyStatus(name, "NoModify")
         try:

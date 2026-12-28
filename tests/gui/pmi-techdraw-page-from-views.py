@@ -112,7 +112,13 @@ def run_command():
     if not check("the command makes a page", len(pages) == 1, len(pages)):
         raise RuntimeError("no page")
     page = STATE["page"] = pages[0]
-    views = {o.Label: o for o in page.Views if o.isDerivedFrom("TechDraw::DrawViewPart")}
+    drawn = [o for o in page.Views if o.isDerivedFrom("TechDraw::DrawViewPart")]
+    check("they are named PMI Drawing, the section's base PMI Drawing Base",
+          sorted(o.Label for o in drawn) ==
+          ["PMI Drawing", "PMI Drawing Base", "PMI Drawing001", "PMI Drawing002"],
+          sorted(o.Label for o in drawn))
+    views = {(o.PMIView.Label + " view" if hasattr(o, "PMIView") else "Cut base"): o
+             for o in drawn}
     STATE["views"] = views
     check("a view per PMI view, and the section's base",
           sorted(views) == ["Cut base", "Cut view", "Elevation view", "Plan view"], sorted(views))

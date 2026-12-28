@@ -434,7 +434,7 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.doc.recompute()
         page, views = TechDrawPMI.pageFromViews([top, front])
         self.assertIsNot(page, self.page)
-        self.assertEqual([v.Label for v in views], ["TopView view", "FrontView view"])
+        self.assertEqual([v.Label for v in views], ["PMI Drawing", "PMI Drawing001"])
         self.assertEqual([v.Caption for v in views], ["TopView", "FrontView"])
         self.assertEqual([v.PMIView for v in views], [top, front])
         dt, df = views
@@ -525,7 +525,7 @@ class TestImportModelAnnotations(unittest.TestCase):
         sec = views[0]
         self.assertTrue(sec.isDerivedFrom("TechDraw::DrawViewSection"), sec.TypeId)
         base = sec.BaseView
-        self.assertEqual(base.Label, "CutView base")
+        self.assertEqual(base.Label, "PMI Drawing Base")
         self.assertTrue(base.Direction.isEqual(V(0, -1, 0), 1e-9), base.Direction)
         self.assertTrue(sec.SectionNormal.isEqual(V(0, 0, 1), 1e-9), sec.SectionNormal)
         # The Body is at z 5: the cut at 10, the part below it kept
@@ -535,7 +535,7 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.assertAlmostEqual(box.ZMax, 10.0, places=6)
         self.assertEqual(sorted(o.Label for o in page.Views
                                 if o.isDerivedFrom("TechDraw::DrawViewPart")),
-                         ["CutView base", "CutView view"])
+                         ["PMI Drawing", "PMI Drawing Base"])
         on = sorted(c.Source.Name for c in self.doc.Objects
                     if c.isDerivedFrom("TechDraw::DrawPMICallout") and c.SourceView == sec)
         self.assertEqual(on, ["Position"])
@@ -907,9 +907,11 @@ class TestImportModelAnnotations(unittest.TestCase):
             self.assertAlmostEqual(dim.getRawValue(), length, places=6)
 
     def test_a_section_follows_its_cut(self):
-        """A section from a clipped PMI view follows its clipping plane moved;
-        a view whose kind its PMI view no longer is -- a plain one clipped
-        now, a section unclipped -- cannot follow, and says why"""
+        """A section from a clipped PMI view follows its clipping plane moved; a
+        view whose kind its PMI view no longer is -- a plain one clipped now, a
+        section unclipped -- another takes the place of (register 1322), with
+        its place, scale, name and the annotations in it. What the user put on
+        it is not lost without their word"""
         pset = self.doc.getObject("PMI")
         cut = self.doc.addObject("PMI::View", "CutView")
         pset.addObject(cut)
@@ -933,10 +935,67 @@ class TestImportModelAnnotations(unittest.TestCase):
         plain.Clip = True
         plain.ClipPlane = App.Placement(V(120, 60, 10), App.Rotation(V(1, 0, 0), -90))
         self.doc.recompute()
+        self.assertEqual([[p for _o, p, _v in TechDrawPMI.outOfSync(v)] for v in (sec, dp)],
+                         [["Section"], ["Section"]])
+        sec.ScaleType, sec.Scale, sec.Label = "Custom", 0.5, "Mine"
+        sec.X, sec.Y = 111, 122
+        own = self.doc.addObject("TechDraw::DrawViewBalloon", "Own")
+        own.SourceView = dp
+        page.addView(own)
+        self.assertEqual(TechDrawPMI.lostBySync([page]), [own])
+        was = dp.Name, dp.X.Value, dp.Y.Value, sec.Name, sec.BaseView.Name
         synced, left = TechDrawPMI.syncViews([page])
-        self.assertEqual(synced, [])
-        self.assertEqual({v.Name for v, _why in left}, {sec.Name, dp.Name})
-        self.assertTrue(all(isinstance(why, str) and why for _v, why in left), left)
+        self.assertEqual([v for v, _why in left], [dp])
+        self.assertIn("Own", left[0][1])
+        self.assertEqual([v.Label for v in synced], ["Mine"])
+        whole = synced[0]
+        self.assertFalse(whole.isDerivedFrom("TechDraw::DrawViewSection"))
+        self.assertEqual((whole.X.Value, whole.Y.Value, whole.ScaleType, whole.Scale),
+                         (111, 122, "Custom", 0.5))
+        self.assertIsNone(self.doc.getObject(was[3]))
+        self.assertIsNone(self.doc.getObject(was[4]), "its base view stays behind")
+        synced, left = TechDrawPMI.syncViews([page], lose=True)
+        self.assertEqual((len(synced), left), (1, []))
+        section = synced[0]
+        self.assertTrue(section.isDerivedFrom("TechDraw::DrawViewSection"))
+        self.assertEqual((section.X.Value, section.Y.Value), was[1:3])
+        self.assertTrue(section.isValid(), section.getStatusString())
+        self.assertIn(section.BaseView, page.Views)
+        self.assertIsNone(self.doc.getObject(was[0]))
+        self.assertIsNone(self.doc.getObject("Own"))
+        self.assertEqual(TechDrawPMI.syncViews([page]), ([], []))
+
+    def test_what_was_imported_goes_to_the_view_drawn_anew(self):
+        """A PMI view cut open after its page was made: the marks and dimensions in
+        its drawing are the same ones after, one the user moved where they put it"""
+        pset = self.doc.getObject("PMI")
+        top = self.doc.addObject("PMI::View", "Top")
+        pset.addObject(top)
+        top.Standard = "Top"
+        for name in ("Position", "HoleSize"):
+            self.doc.getObject(name).Views = [top]
+        self.doc.recompute()
+        page, (view,) = TechDrawPMI.pageFromViews([top])
+
+        def there(of):
+            return {o.Source.Name: o.Name for o in page.Views
+                    if getattr(o, "Source", None) and not isinstance(o.Source, list)
+                    and (getattr(o, "SourceView", None) == of
+                         or hasattr(o, "References2D") and o.References2D[0][0] == of)}
+
+        before = there(view)
+        self.assertEqual(sorted(before), ["HoleSize", "Position"])
+        mark = self.doc.getObject(before["Position"])
+        mark.X = mark.X.Value + 30
+        at = mark.X.Value, mark.Y.Value
+        top.Clip = True
+        top.ClipPlane = App.Placement(V(120, 60, 10), App.Rotation())
+        self.doc.recompute()
+        synced, left = TechDrawPMI.syncViews([page])
+        self.assertEqual((len(synced), left), (1, []))
+        self.assertTrue(synced[0].isDerivedFrom("TechDraw::DrawViewSection"))
+        self.assertEqual(there(synced[0]), before)
+        self.assertEqual((mark.X.Value, mark.Y.Value), at)
 
     def test_a_view_not_projected_imports_nothing(self):
         view = self.doc.addObject("TechDraw::DrawViewPart", "Unseen")

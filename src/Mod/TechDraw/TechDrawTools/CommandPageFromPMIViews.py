@@ -190,24 +190,54 @@ Gui.addCommand("TechDraw_PageFromPMIViews", CommandPageFromPMIViews())
 
 
 def _synced_views():
+    """The views to sync: those selected, on the selected pages, or drawn from
+    the selected PMI views; with none of these selected those on the page in
+    front, else all of the document"""
     import TechDrawPMI
 
-    return TechDrawPMI.pmiViews(Gui.Selection.getSelection())
+    chosen = []
+    for obj in Gui.Selection.getSelection():
+        chosen += obj.InList if obj.TypeId == "PMI::View" else [obj]
+    views = TechDrawPMI.pmiViews(chosen)
+    if views or App.ActiveDocument is None:
+        return views
+    front = Gui.ActiveDocument.ActiveView if Gui.ActiveDocument else None
+    page = front.getPage() if hasattr(front, "getPage") else None
+    return (TechDrawPMI.pmiViews([page] if page else [])
+            or TechDrawPMI.pmiViews(App.ActiveDocument.findObjects("TechDraw::DrawPage")))
+
+
+def _may_lose(lost):
+    """Whether the user lets go of \\a lost, what they put on views that have to
+    be drawn anew"""
+    from PySide import QtWidgets
+
+    context = "TechDraw_SyncPMIViews"
+    return QtWidgets.QMessageBox.question(
+        Gui.getMainWindow(), translate(context, "Sync PMI Views"),
+        translate(context,
+                  "The PMI view is cut open now, or whole again, and its drawing has to be "
+                  "drawn anew. What you added to that yourself goes with the old one:\n\n"
+                  "{}\n\nSync all the same?").format("\n".join(o.Label for o in lost)),
+        QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
+        QtWidgets.QMessageBox.No) == QtWidgets.QMessageBox.Yes
 
 
 class CommandSyncPMIViews:
-    """The selected views drawn from PMI views, or those on the selected
-    pages, made to look again as their PMI views' cameras do"""
+    """The views drawn from PMI views (_synced_views), made to look again as
+    their PMI views' cameras do"""
 
     def GetResources(self):
         return {"Pixmap": "actions/TechDraw_SyncPMIViews",
                 "MenuText": QT_TRANSLATE_NOOP("TechDraw_SyncPMIViews", "Sync PMI Views"),
                 "ToolTip": QT_TRANSLATE_NOOP(
                     "TechDraw_SyncPMIViews",
-                    "The selected views drawn from PMI views, or those on the selected "
-                    "pages, look again as their PMI views' cameras do now, at what they "
-                    "show. Annotations put into the PMI views since come, those taken out "
-                    "of them go. The page's scale and the views' places stay; what you "
+                    "The views drawn from PMI views look again as their PMI views' cameras "
+                    "do now, at what they show. Annotations put into the PMI views since "
+                    "come, those taken out of them go. One cut open since, or whole again, is "
+                    "drawn anew in its place. It works on the selected views, pages "
+                    "or PMI views; with none selected on the page in front, else on every "
+                    "page of the document. The page's scale and the views' places stay; what you "
                     "moved is kept, and what you deleted from the page stays away")}
 
     def IsActive(self):
@@ -217,12 +247,15 @@ class CommandSyncPMIViews:
         import TechDrawPMI
 
         views = _synced_views()
+        lost = TechDrawPMI.lostBySync(views)
+        if lost and not _may_lose(lost):
+            return
         turned = [v for v in views
                   if not isinstance(TechDrawPMI.outOfSync(v), str)
                   and TechDrawPMI.looksOtherwise(TechDrawPMI.outOfSync(v))]
         step = _Step("Sync PMI Views", translate("TechDraw_SyncPMIViews", "Sync PMI Views"))
         try:
-            synced, left = TechDrawPMI.syncViews(views, annotate=False)
+            synced, left = TechDrawPMI.syncViews(views, annotate=False, lose=True)
         except Exception:
             step.done()
             raise
@@ -235,7 +268,14 @@ class CommandSyncPMIViews:
         if synced:
             App.Console.PrintMessage("Sync PMI views: %s synced\n"
                                      % ", ".join(v.Label for v in synced))
-            _annotate(step, synced, WAIT_MS, turned)
+            # One drawn anew in the place of another: said, and all in it placed
+            new = [v for v in synced if v not in views]
+            if new:
+                Gui.getMainWindow().statusBar().showMessage(translate(
+                    "TechDraw_SyncPMIViews",
+                    "Drawn anew, its PMI view being cut open now or whole again: {}").format(
+                        ", ".join(v.Label for v in new)), 10000)
+            _annotate(step, synced, WAIT_MS, turned + new)
 
 
 Gui.addCommand("TechDraw_SyncPMIViews", CommandSyncPMIViews())

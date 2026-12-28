@@ -5201,6 +5201,8 @@ fc_add_gui_test(GuiPMITechDrawCallouts_tests_run pmi-techdraw-callouts.py --time
 # makes a view per PMI view, a section for a clipped one; once projected,
 # each gets what its PMI view shows.
 fc_add_gui_test(GuiPMITechDrawPageFromViews_tests_run pmi-techdraw-page-from-views.py --timeout 240)
+# A PMI view's camera saved again, and Sync PMI Views with nothing, a PMI view or a page
+fc_add_gui_test(GuiPMISavedCameraToThePage_tests_run pmi-saved-camera-to-the-page.py --timeout 180)
 
 # A composite frame's lower row after a STEP export and import: in its upper's PMI
 # view, drawn there, and on a drawing page made of it, which lost it (1294)
@@ -5250,6 +5252,8 @@ if(UNIX AND NOT APPLE)
                "FC_BGFX_READBACK_SHARE=0"
                "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/vulkan-default-named-vulkan.user.cfg")
 endif()
+# Save current camera on a PMI view that is active in the 3D view
+fc_add_gui_test(GuiPMISaveCameraWhileActive_tests_run pmi-save-camera-while-active.py --timeout 120)
 # A PMI view comes with the annotations that face the reader, or those selected; an
 # annotation's menu puts it into one or takes it out; the page command asks about an
 # empty one and says the true reason; both page commands on TechDraw's tool bar (1124)

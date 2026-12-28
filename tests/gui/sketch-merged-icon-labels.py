@@ -21,11 +21,15 @@ between wrapped lines picked two labels or more. Against the tree before
 the label cap: every label picked one, and no box picked the rest.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_ratio  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -92,8 +96,10 @@ def picks():
     view = state["view"]
     cx, cy = (int(v) for v in view.getPointOnViewport(FreeCAD.Vector(0.5, 0.15, 0)))
     found = set()
-    for dy in range(-60, 61, 2):
-        for dx in range(-700, 701, 2):
+    # The icons are as wide in points on every screen, the view counts in pixels
+    ratio = max(1, int(round(view_ratio(view))))
+    for dy in range(-60 * ratio, 60 * ratio + 1, 2 * ratio):
+        for dx in range(-700 * ratio, 700 * ratio + 1, 2 * ratio):
             info = SketcherGui.getActiveSketchPreselection((cx + dx, cy + dy))
             if not info or not info.get("ObjectName"):
                 continue

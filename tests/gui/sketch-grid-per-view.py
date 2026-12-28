@@ -32,6 +32,7 @@ timeout); registered in ctest by tests/gui/CMakeLists.txt.
 """
 import math
 import os
+import sys
 import time
 import traceback
 
@@ -45,6 +46,9 @@ try:
 except ImportError:
     from PySide2 import QtTest
     from PySide2.QtWidgets import QOpenGLWidget
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -206,8 +210,7 @@ def place_point(view, sk, p):
     n = len(sk.Geometry)
     FreeCADGui.runCommand("Sketcher_CreatePoint")
     settle(300)
-    x, y = view.getPointOnViewport(p)
-    pos = QtCore.QPoint(int(round(x)), int(round(gl.height() - y)))
+    pos = view_point(view, *view.getPointOnViewport(p))
     QtTest.QTest.mouseMove(gl, pos - QtCore.QPoint(3, 3))
     settle(100)
     QtTest.QTest.mouseMove(gl, pos)

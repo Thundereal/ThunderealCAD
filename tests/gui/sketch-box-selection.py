@@ -33,6 +33,7 @@ Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout); registered in ctest by tests/gui/CMakeLists.txt.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -40,6 +41,9 @@ import FreeCAD
 import FreeCADGui
 from PySide import QtCore
 from pivy import coin
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_pointf  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -89,7 +93,8 @@ def viewport():
 def pixel(w, world):
     view = FreeCADGui.getDocument(DOC).ActiveView
     p = view.getPointOnViewport(FreeCAD.Vector(world[0], world[1], 0))
-    return (p[0], w.height() - 1 - p[1])
+    at = view_pointf(view, *p)
+    return (at.x(), at.y())
 
 
 def mouse(w, typ, pos, button, buttons):

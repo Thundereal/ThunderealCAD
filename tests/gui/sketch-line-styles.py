@@ -49,6 +49,7 @@ With them, upstream's other appearance settings of the same page:
     (90ca7a30d9, AxisLineWidth/Pattern). Before: neither is read.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -56,6 +57,9 @@ import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
 from pivy import coin
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_pointf  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -116,8 +120,7 @@ def style(cls, prefix=""):
 def hover(view, point):
     vp = [w for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QWidget)
           if "View3DInventorViewer" in w.metaObject().className() and w.isVisible()][0]
-    p = view.getPointOnViewport(point)
-    pos = QtCore.QPointF(p[0], vp.height() - 1 - p[1])
+    pos = view_pointf(view, *view.getPointOnViewport(point))
     for _ in range(2):
         QtWidgets.QApplication.sendEvent(vp, QtGui.QMouseEvent(
             QtCore.QEvent.MouseMove, pos, vp.mapToGlobal(pos), QtCore.Qt.NoButton,

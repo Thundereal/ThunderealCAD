@@ -15,12 +15,16 @@ The editor is found as the visible QFrame "DatumValueEditor"; its line is
 "DatumValueEditorLine", its name row "DatumValueEditorName".
 """
 import os
+import sys
 import time
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -106,9 +110,7 @@ def viewer_widget():
 
 def pixel(view, point):
     """a model point in the viewer widget's Qt coordinates"""
-    target = viewer_widget()
-    p = view.getPointOnViewport(point)
-    return QtCore.QPoint(p[0], target.height() - 1 - p[1])
+    return view_point(view, *view.getPointOnViewport(point))
 
 
 def frame_rect():

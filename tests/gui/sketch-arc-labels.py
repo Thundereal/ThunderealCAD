@@ -30,6 +30,9 @@ from PySide import QtCore, QtGui
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from navi_cube_box import frame_clear  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point, view_point, view_pointf  # noqa: E402
+
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "SketchArcLabels"
@@ -77,7 +80,7 @@ def mouse(w, typ, world, button, buttons):
     from PySide import QtWidgets
     view = FreeCADGui.getDocument(DOC).ActiveView
     p = view.getPointOnViewport(FreeCAD.Vector(world[0], world[1], 0))
-    p = QtCore.QPointF(p[0], w.height() - 1 - p[1])
+    p = view_pointf(view, *p)
     QtWidgets.QApplication.sendEvent(
         w, QtGui.QMouseEvent(typ, p, w.mapToGlobal(p), button, buttons,
                              QtCore.Qt.NoModifier))
@@ -109,7 +112,7 @@ def grab(tag):
     view.redraw()
     settle(0.3)
     view.waitFrameComplete()
-    img = view.graphicsView().viewport().grab().toImage()
+    img = per_point(view.graphicsView().viewport().grab().toImage())
     img.save(os.path.join(OUT, tag + ".png"))
     return img
 
@@ -118,7 +121,8 @@ def label_near(img, world, radius=3):
     """Label-coloured pixels within radius pixels of a world point."""
     view = FreeCADGui.getDocument(DOC).ActiveView
     p = view.getPointOnViewport(FreeCAD.Vector(world[0], world[1], 0))
-    x0, y0 = int(p[0]), img.height() - 1 - int(p[1])
+    at = view_point(view, *p)
+    x0, y0 = at.x(), at.y()
     n = 0
     for y in range(y0 - radius, y0 + radius + 1):
         for x in range(x0 - radius, x0 + radius + 1):

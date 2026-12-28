@@ -45,7 +45,7 @@ except ImportError:
     from PySide2 import QtTest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from window_picture import widget_image  # noqa: E402
+from window_picture import view_to_window, widget_image  # noqa: E402
 from navi_cube_box import frame_clear, path_clear  # noqa: E402
 from render_capture import need_one_size  # noqa: E402
 
@@ -99,9 +99,7 @@ def win():
 def at(world):
     """A world point's place in the main window's coordinates"""
     x, y = view3d().getPointOnViewport(V(*world))
-    h = view3d().getSize()[1]
-    g = gl().mapToGlobal(QtCore.QPoint(int(round(x)), int(round(h - 1 - y))))
-    return FreeCADGui.getMainWindow().mapFromGlobal(g)
+    return view_to_window(view3d(), x, y)
 
 
 def move(p, buttons_held=False):

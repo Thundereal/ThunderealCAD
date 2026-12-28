@@ -5159,6 +5159,9 @@ fc_add_gui_test(GuiPMIPlaneByTheReader_tests_run pmi-plane-by-the-reader.py --ti
 # style a left drag on its strokes moves it and the view stays; an annotation of a
 # STEP file dragged comes under the pointer in its own drawing (974)
 fc_add_gui_test(GuiPMIDrag_tests_run pmi-drag.py --timeout 300)
+# The same where a link shows the part: at every place it is shown, and not where the hidden
+# part itself would have it (1315)
+fc_add_gui_test(GuiPMIDragThroughALink_tests_run pmi-drag-through-a-link.py --timeout 300)
 # What is lit under the pointer and changes there, a dragged dimension, a box whose length
 # a script sets, is lit in every picture, not from the second on (1253)
 fc_add_gui_test(GuiHighlightInTheSamePicture_tests_run highlight-in-the-same-picture.py

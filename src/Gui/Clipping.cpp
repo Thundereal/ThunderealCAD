@@ -44,6 +44,7 @@
 
 #include <Inventor/SmSwitchboard.h>
 #include <Inventor/nodekits/SoBaseKit.h>
+#include <QScrollBar>
 #include <QStackedWidget>
 
 #include <Base/Tools.h>
@@ -433,6 +434,15 @@ public:
         dragger->setUpAutoScale(camera);
     }
 
+    /// The rows need another width with another font or theme
+    void keepLeastWidth()
+    {
+        auto area = ui.ClippingScrollArea;
+        area->setMinimumWidth(ui.ClippingScrollAreaContents->minimumSizeHint().width()
+                              + area->verticalScrollBar()->sizeHint().width()
+                              + 2 * area->frameWidth());
+    }
+
     void onDirectionChanged()
     {
         if (busy) return;
@@ -721,6 +731,13 @@ Clipping::Clipping(Gui::View3DInventor* view, QWidget* parent)
     d->ui.angleY->setSingleStep(1.0f);
     d->ui.angleY->setRange(-180,180);
 
+    // Across, the panel is as wide as its dock, down to what its rows need:
+    // that is the least width of the area they scroll in, which has no bar
+    // that way. A dock narrower still has the page's (bindView()).
+    d->ui.ClippingScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    d->ui.ClippingScrollAreaContents->installEventFilter(this);
+    d->keepLeastWidth();
+
     setupSpinBox(d->ui.clipView, "ClipView", false);
     setupSpinBox(d->ui.clipX, "ClipX", false);
     setupSpinBox(d->ui.clipY, "ClipY", false);
@@ -862,7 +879,10 @@ static QWidget *bindView(Gui::View3DInventor *view)
         scrollArea = new QScrollArea(nullptr);
         scrollArea->setFrameShape(QFrame::NoFrame);
         scrollArea->setWidgetResizable(true);
-        scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        // The page lets the dock be narrower than the panel, which it was
+        // not to show: what did not fit was cut. It has a bar across then;
+        // down, the rows scroll in the panel's own area, under its buttons.
+        scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         auto clipping = new Clipping(view, scrollArea);
         scrollArea->setWidget(clipping);
@@ -1298,7 +1318,11 @@ void Clipping::onViewPropertyChanged(View3DInventor *view, const char *property)
 
 bool Clipping::eventFilter(QObject *o, QEvent *ev)
 {
-    if (o->isWidgetType()) {
+    if (o == d->ui.ClippingScrollAreaContents) {
+        if (ev->type() == QEvent::LayoutRequest || ev->type() == QEvent::Show)
+            d->keepLeastWidth();
+    }
+    else if (o->isWidgetType()) {
         auto widget = static_cast<QWidget*>(o);
         switch(ev->type()) {
         case QEvent::Wheel:

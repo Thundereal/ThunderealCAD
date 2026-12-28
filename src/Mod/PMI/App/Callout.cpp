@@ -42,6 +42,7 @@
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepTools.hxx>
 #include <ElSLib.hxx>
+#include <gp_Dir2d.hxx>
 #include <gp_Pln.hxx>
 #include <gp_Pnt2d.hxx>
 #include <gp_Trsf.hxx>
@@ -416,6 +417,129 @@ const Bnd_Box& Callout::boxOf(const App::DocumentObject* part) const
     return _boxes.back().second;
 }
 
+std::vector<gp_Pnt> Callout::partCorners() const
+{
+    Bnd_Box box;
+    for (auto ref : Api::referencesOf(this)) {
+        const Bnd_Box& one = boxOf(ref->part());
+        if (!one.IsVoid()) {
+            box.Add(one);
+        }
+    }
+    std::vector<gp_Pnt> res;
+    if (!box.IsVoid()) {
+        double x0, y0, z0, x1, y1, z1;
+        box.Get(x0, y0, z0, x1, y1, z1);
+        for (int i = 0; i < 8; ++i) {
+            res.emplace_back(i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0);
+        }
+    }
+    return res;
+}
+
+bool Callout::placedForReader() const
+{
+    const Base::Vector3d reader = Reader.getValue();
+    const auto& by = PlacedBy.getValues();
+    return reader.Length() > 0.5 && (by.size() == 3 || by.size() == 5)
+        && Base::Vector3d(by[0], by[1], by[2]).IsEqual(reader, 1e-9);
+}
+
+std::pair<double, double> Callout::clearOfPart(const gp_Ax3& plane, double h) const
+{
+    const std::pair<double, double> stays(0, 0);
+    const Base::Vector3d reader = Reader.getValue();
+    if (placedForReader()) {
+        const auto& by = PlacedBy.getValues();
+        return by.size() == 5 ? std::pair(by[3], by[4]) : stays;
+    }
+    // Flatter to him than this it is not read from there (chosen())
+    if (reader.Length() < 0.5
+        || plane.Direction().Dot(gp_Dir(reader.x, reader.y, reader.z)) < 0.2) {
+        return stays;
+    }
+    Drawing d;
+    layout(d, h);
+    const std::vector<gp_Pnt> part = partCorners();
+    if (d.isEmpty() || part.empty()) {
+        return stays;
+    }
+    const gp_Vec toward(gp_Dir(reader.x, reader.y, reader.z));
+    const gp_Vec right(plane.XDirection()), up(plane.YDirection());
+    // A composite frame's lower rows, 2h each, go with it
+    const double bottom = d.ymin - 2 * h * composedRows();
+    std::vector<gp_Pnt> text;
+    for (auto [u, v] : {std::pair(d.xmin, bottom), std::pair(d.xmax, bottom),
+                        std::pair(d.xmax, d.ymax), std::pair(d.xmin, d.ymax)}) {
+        text.push_back(plane.Location().Translated(right * u + up * v));
+    }
+
+    // Two flat outlines without a corner inwards are apart if they are along
+    // the normal of a side of one of them (chosen()): the part's box has
+    // three, the text two. Of each what the part spans, and the text
+    struct Span
+    {
+        gp_Vec across;
+        double part[2], text[2];
+    };
+    std::vector<Span> spans;
+    bool within = true;
+    const gp_Vec sides[] = {gp_Vec(1, 0, 0), gp_Vec(0, 1, 0), gp_Vec(0, 0, 1), right, up};
+    for (int i = 0; i < 5; ++i) {
+        gp_Vec across = toward.Crossed(sides[i]);
+        if (across.Magnitude() < 1e-9) {
+            continue;
+        }
+        across.Normalize();
+        Span s {across, {1e100, -1e100}, {1e100, -1e100}};
+        for (const gp_Pnt& p : part) {
+            const double at = gp_Vec(p.XYZ()).Dot(across);
+            s.part[0] = std::min(s.part[0], at);
+            s.part[1] = std::max(s.part[1], at);
+        }
+        for (const gp_Pnt& p : text) {
+            const double at = gp_Vec(p.XYZ()).Dot(across);
+            s.text[0] = std::min(s.text[0], at);
+            s.text[1] = std::max(s.text[1], at);
+        }
+        if (s.text[0] >= s.part[1] || s.text[1] <= s.part[0]) {
+            return stays;
+        }
+        if (i < 3 && (s.text[0] < s.part[0] || s.text[1] > s.part[1])) {
+            within = false;
+        }
+        spans.push_back(s);
+    }
+
+    // The way it stands from what it is on, and along its own line: past an
+    // edge that goes up beside it the first leads nowhere
+    const gp_Dir2d ways[] = {gp_Dir2d(3, 2), gp_Dir2d(1, 0)};
+    const double gap = h;
+    double least = 1e100;
+    gp_Dir2d way;
+    for (const gp_Dir2d& one : ways) {
+        const gp_Vec step = right * one.X() + up * one.Y();
+        for (const Span& s : spans) {
+            const double by = step.Dot(s.across);
+            if (std::fabs(by) < 1e-9) {
+                continue;
+            }
+            const double length =
+                (by > 0 ? s.part[1] + gap - s.text[0] : s.text[1] - s.part[0] + gap)
+                / std::fabs(by);
+            if (length < least - 1e-9) {
+                least = length;
+                way = one;
+            }
+        }
+    }
+    // Wholly on the part, with the edge far off, it is read there as well as
+    // beside it. Across an edge it is not: it goes out, but no further than
+    // the part is large
+    const double most = within ? 8 * h : std::max(8 * h, part.front().Distance(part.back()));
+    return least > most ? stays : std::pair(least * way.X(), least * way.Y());
+}
+
 gp_Dir Callout::chosen(const std::vector<gp_Dir>& from,
                        const std::function<std::vector<gp_Pnt>(const gp_Dir&)>& drawn,
                        const std::function<bool(const gp_Dir&)>& shut) const
@@ -425,8 +549,7 @@ gp_Dir Callout::chosen(const std::vector<gp_Dir>& from,
         return from.front();
     }
     // Chosen for him already: it stays, whatever became of the part since
-    const auto& by = PlacedBy.getValues();
-    if (by.size() == 3 && Base::Vector3d(by[0], by[1], by[2]).IsEqual(reader, 1e-9)) {
+    if (placedForReader()) {
         const Base::Vector3d own = Plane.getValue().getRotation().multVec(Base::Vector3d(0, 0, 1));
         for (const gp_Dir& z : from) {
             if (z.IsEqual(gp_Dir(own.x, own.y, own.z), 1e-6)) {
@@ -461,21 +584,7 @@ gp_Dir Callout::chosen(const std::vector<gp_Dir>& from,
     const double flat = std::min(0.2, most() - alike);
     drop([&](const gp_Dir& z) { return z.Dot(toward) < flat; });
     if (drawn && left.size() > 1) {
-        Bnd_Box box;
-        for (auto ref : Api::referencesOf(this)) {
-            const Bnd_Box& one = boxOf(ref->part());
-            if (!one.IsVoid()) {
-                box.Add(one);
-            }
-        }
-        std::vector<gp_Pnt> part;
-        if (!box.IsVoid()) {
-            double x0, y0, z0, x1, y1, z1;
-            box.Get(x0, y0, z0, x1, y1, z1);
-            for (int i = 0; i < 8; ++i) {
-                part.emplace_back(i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0);
-            }
-        }
+        const std::vector<gp_Pnt> part = partCorners();
         // Two flat outlines without a corner inwards are apart if they are
         // along the normal of a side of one of them. The part's is its box's:
         // its own would cost a walk over all its faces
@@ -748,6 +857,9 @@ bool Callout::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
         // In the view's plane through the target
         return Callout::planeIn(frame, h, plane);
     }
+    _clear = clearOfPart(plane, h);
+    plane.Translate(gp_Vec(plane.XDirection()) * _clear.first
+                    + gp_Vec(plane.YDirection()) * _clear.second);
     return true;
 }
 
@@ -788,6 +900,10 @@ void Callout::keepPlacedBy()
     const Base::Vector3d reader = Reader.getValue();
     if (!view && reader.Length() > 0.5) {
         by = {reader.x, reader.y, reader.z};
+        if (_clear.first != 0 || _clear.second != 0) {
+            by.push_back(_clear.first);
+            by.push_back(_clear.second);
+        }
     }
     if (PlacedBy.getValues() != by) {
         Base::StateLocker guard(_placing);
@@ -1151,6 +1267,7 @@ void Callout::updatePresentation()
     }
     else if (AutoPlace.getValue() && hasTarget) {
         gp_Ax3 ax;
+        _clear = {0, 0};
         if (autoPlane(h, ax, target)) {
             // Callouts landing together on parallel planes are stacked, each
             // a slot up, in the set's order -- deterministic, whatever order

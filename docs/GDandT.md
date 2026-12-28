@@ -2889,6 +2889,32 @@ again clear it.
 Tests: `PMITests.TestModel` (`test_of_planes_as_good...`, `test_the_plane_once_chosen_stays`,
 `test_the_side_of_an_angle...`), `tests/gui/pmi-plane-by-the-reader.py`.
 
+### 10.44 A text on a leader clear of the part (register 1295, 2026-12-28)
+
+A hole's size, a note, a frame or a datum stood 3 text heights to the right and 2 up from what
+it is on, often across the part's edge. Placed automatically for a `Reader`, its leader is now as
+much longer as brings the text clear (`Callout::clearOfPart`):
+
+1. The text's rectangle and the part's box are taken as the reader sees them (10.43). A text that
+   is clear stays.
+2. Two ways are tried, up and to the right as it stands, and straight to the right along its own
+   line, and the shorter is taken, to a gap of one text height. With the first alone a note on a
+   block's upright edge had 10.6 heights to go, with the second 5.2.
+3. Wholly on the part, with more than 8 text heights to go, it stays: a hole in the middle of a
+   large plate is read on the plate. Across the part's edge it goes out all the same, but by no
+   more than the diagonal of the part's box.
+
+Stacking comes after. How far it went is kept in `PlacedBy` after the reader, along the plane's
+right and up, and stays as the plane does: a recompute, a larger text or another part moves
+nothing, nor does opening a file that has only the reader there. Without a Reader, in the plane of
+a PMI view and moved by hand it is where it was.
+
+**Its limits.** The other annotations are not looked at. The box is larger than an angle bracket
+or a ring: over an empty corner of it a text counts as on the part, so a leader can be up to 8
+heights longer than it needs to be, or a text can stay across an edge that lies inside the box.
+
+Tests: `PMITests.TestModel` (`test_a_text_on_a_leader...`, `test_a_text_clear_of_its_part...`).
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

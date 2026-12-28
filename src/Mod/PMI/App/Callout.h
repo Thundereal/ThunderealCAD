@@ -90,7 +90,8 @@ public:
     /// since: a recompute turns no annotation. Empty in a new one, and in one
     /// of a file older than this
     /// Without such a view, where it was placed for a reader: Reader as it
-    /// was then
+    /// was then, and after it, where its text was moved clear of the part,
+    /// by how much along its plane's right and up (register 1295)
     App::PropertyFloatList PlacedBy;
     /// The way to who made it, or last put it on something, in the part's
     /// coordinates (register 1273): of the planes that suit it as well its
@@ -309,6 +310,18 @@ protected:
                   const std::function<bool(const gp_Dir&)>& shut = {}) const;
     /// The box of \a part's shape, kept while that is the same
     const Bnd_Box& boxOf(const App::DocumentObject* part) const;
+    /// The corners of the box round the parts it refers to; none without one
+    std::vector<gp_Pnt> partCorners() const;
+    /// Whether it was placed for its Reader already (PlacedBy), and stays
+    bool placedForReader() const;
+    /** How far along \a plane's right and up its text on a leader is to go
+     * from there to stand clear of the part as its Reader sees both
+     * (register 1295): up and to the right, or straight to the right where
+     * that is shorter. None without a Reader, where it is clear, or where it
+     * lies wholly on the part and the way out is long. Chosen once, as the
+     * plane is (PlacedBy)
+     */
+    std::pair<double, double> clearOfPart(const gp_Ax3& plane, double h) const;
 
     /// Set while the callout changes its own properties (its plane as it is
     /// placed, a limits dimension's deviations about a nominal measured
@@ -336,6 +349,8 @@ private:
     };
     mutable Landing _landing;
     mutable std::vector<std::pair<TopoDS_Shape, Bnd_Box>> _boxes;
+    /// clearOfPart() of the last autoPlane(), for keepPlacedBy()
+    mutable std::pair<double, double> _clear {0, 0};
 };
 
 }  // namespace PMI

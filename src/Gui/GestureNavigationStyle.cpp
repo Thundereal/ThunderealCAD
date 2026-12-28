@@ -451,7 +451,8 @@ public:
         }
         if(ev.isLocation2Event()){
             auto mv = ev.inventor_event->getPosition() - this->base_pos;
-            if(SbVec2f(mv).length() > ns.mouseMoveThreshold)
+            // the distance is in points, the event in the view's own pixels
+            if(SbVec2f(mv).length() > ns.mouseMoveThreshold * ns.viewer->devicePixelRatio())
             {
                 //mouse moved while buttons are held. decide how to navigate...
                 switch(ev.mbstate()){

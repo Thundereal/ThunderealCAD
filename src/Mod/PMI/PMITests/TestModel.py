@@ -2920,11 +2920,12 @@ class TestView(Base):
 
         # Looked at edge-on, its plane the only one: as who turns to it sees it
         top = V(0, 0, 1)
+        small = self.plain("Small", Part.makeBox(40, 20, 10))
         where = []
         for reader in (top, V(0, -1, 0)):
-            obj = self.on_part("GeometricTolerance", block, "Face", V(50, 20, 25), reader,
+            obj = self.on_part("GeometricTolerance", small, "Face", V(20, 10, 10), reader,
                                Characteristic="Flatness")
-            self.assertTrue(self.beside(obj, block, top) > 3.5 - 1e-5, obj.Plane)
+            self.assertGreater(self.beside(obj, small, top), 3.5 - 1e-5, obj.Plane)
             where.append(App.Placement(obj.Plane))
             self.doc.removeObject(obj.Name)
         self.assertTrue(where[0].isSame(where[1], 1e-6), where)

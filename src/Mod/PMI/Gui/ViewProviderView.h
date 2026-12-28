@@ -192,7 +192,9 @@ private:
     /// The desktop 3D views' active objects, followed: made active where
     /// one names it now, let go where none names it any more
     void follow();
-    void applyEverywhere();
+    /// The camera, or the clipping, set again where this view is active
+    void turnEverywhere();
+    void clipEverywhere();
     void relayerEverywhere();
 
     fastsignals::scoped_connection _connActivated;

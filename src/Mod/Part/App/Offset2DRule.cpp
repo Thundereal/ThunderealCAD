@@ -220,18 +220,19 @@ TopoShape Offset2DRule::make(const TopoShape& source,
         return run(&each);
     }
     if (rule.getValue() <= Older) {
+        older = true;
         return run(nullptr);
     }
 
-    TopoShape older;
+    TopoShape before;
     try {
-        older = run(nullptr);
+        before = run(nullptr);
     }
     catch (Base::Exception&) {
     }
     catch (Standard_Failure&) {
     }
-    if (older.isNull()) {
+    if (before.isNull()) {
         // nothing was made of it before
         settled = true;
         return run(&each);
@@ -242,19 +243,21 @@ TopoShape Offset2DRule::make(const TopoShape& source,
         shape = run(&wires);
     }
     catch (Base::Exception&) {
-        return older;
+        older = true;
+        return before;
     }
     catch (Standard_Failure&) {
-        return older;
+        older = true;
+        return before;
     }
     settled = true;
-    if (!sameSizes(older, shape, offset)) {
+    if (!sameSizes(before, shape, offset)) {
         differs = true;
-        return older;
+        return before;
     }
-    if (!sameElements(older, shape, offset)) {
+    if (!sameElements(before, shape, offset)) {
         reordered = true;
-        return older;
+        return before;
     }
     each.swallowed += wires.swallowed;
     return shape;
@@ -262,13 +265,27 @@ TopoShape Offset2DRule::make(const TopoShape& source,
 
 void Offset2DRule::finish()
 {
-    if (rule.getValue() == Unset && (settled || unsafe) && (differs || !reordered)) {
-        rule.setValue(differs ? Older : Each);
-        if (unsafe) {
-            FC_WARN(object.getFullName()
-                    << ": made anew by the present rule, each outline by itself: the older one may "
-                       "end the program with outlines such as these. Compare the result.");
-        }
+    const long was = rule.getValue();
+    long is = was;
+    if (was == Unset && differs) {
+        is = Older;
+    }
+    else if (was == Unset && reordered) {
+        // as it was, and looked at again the next time
+    }
+    else if (was < Each && !older) {
+        // Nothing of it is made the older way. By the new one from now on, or,
+        // where there is but one outline to offset, by neither: looked at
+        // again when there are more.
+        is = settled || unsafe ? Each : Unset;
+    }
+    if (is != was) {
+        rule.setValue(is);
+    }
+    if (unsafe && (was == Unset || is != was)) {
+        FC_WARN(object.getFullName()
+                << ": made anew by the present rule, each outline by itself: the older one may end "
+                   "the program with outlines such as these. Compare the result.");
     }
     if (const char* text = note(rule)) {
         FC_WARN(object.getFullName() << ": " << text);

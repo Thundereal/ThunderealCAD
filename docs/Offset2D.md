@@ -67,7 +67,7 @@ property `_OffsetRule` says how the object goes on (`Offset2DRule`):
 |---|---|
 | 1 | each outline by itself, as above: every object made now |
 | 0 | a file that has none. At the next recompute with several outlines it is made both ways. The same sizes, order and element names: 1 from then on. Other sizes: -1. The same sizes but another order or other names: nothing is wrong, and what is built on the elements would lose them, so it is as it was, and nothing is said |
-| -1 | the older way, which still follows its source |
+| -1 | the older way, which still follows its source. Where that has but one outline left, 0 |
 
 An object at -1 is not in error. It says, once at each recompute in the report
 view and in its tip in the tree: "Made by an older rule: some outlines grew and
@@ -79,7 +79,9 @@ is not set by anyone, and changes nothing.
 The older way is not taken where it might end the program: where an outline has
 an edge that is neither a line nor of a circle, or a closed outline lies beside
 an open wire and an open result is asked for. There the new way is taken at
-once, and the report view says so.
+once, the report view says so, and the object is at 1 from then on, also one
+that was at -1. (A binder of several faces stays at -1 as long as one of them is
+made the older way.)
 
 PartDesign's own offsets of a profile (Fit, Inner tolerance) call the same
 function without the new way: `TopoShape::makEOffset2D()` takes it only where it

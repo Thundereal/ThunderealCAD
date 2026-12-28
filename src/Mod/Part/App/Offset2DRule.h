@@ -98,6 +98,8 @@ private:
     bool settled = false;
     bool differs = false;
     bool reordered = false;
+    /// Some of it is made the older way
+    bool older = false;
     bool unsafe = false;
 };
 

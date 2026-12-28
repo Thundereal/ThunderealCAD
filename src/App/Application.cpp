@@ -1048,6 +1048,26 @@ std::vector<Document*> Application::openDocuments(const std::vector<std::string>
 
     std::vector<DocumentT> openedDocs;
 
+    // One may be closed under this: the sequence below says how it is going,
+    // the progress bar runs events for that, and one of them -- a script's
+    // timer, a macro -- closes it. It is let go of here, or it was made the
+    // active document, and given to the caller, once it was gone
+    // Its place in the result stays, empty and with its error: a caller has
+    // lists of its own beside it (DocumentRecovery)
+    std::vector<Document*> docs;
+    fastsignals::scoped_connection closed = signalDeleteDocument.connect(
+        [&res, &docs, errs](const Document& doc) {
+            for (std::size_t i = 0; i < res.size(); ++i) {
+                if (res[i] == &doc) {
+                    res[i] = nullptr;
+                    if (errs)
+                        (*errs)[i] = "closed while it was being opened";
+                }
+            }
+            std::replace(docs.begin(), docs.end(), const_cast<Document*>(&doc),
+                         static_cast<Document*>(nullptr));
+        });
+
     int pass = 0;
     do {
         std::set<App::DocumentT> newDocs;
@@ -1140,7 +1160,7 @@ std::vector<Document*> Application::openDocuments(const std::vector<std::string>
         ++pass;
         _pendingDocMap.clear();
 
-        std::vector<Document*> docs;
+        docs.clear();
         docs.reserve(newDocs.size());
         FC_TIME_INIT(tLinks);
         for(const auto &d : newDocs) {
@@ -1167,6 +1187,10 @@ std::vector<Document*> Application::openDocuments(const std::vector<std::string>
         FC_DURATION_PLUS(dSort, tSeq);
         for(auto it=docs.begin(); it!=docs.end();) {
             auto doc = *it;
+            if (!doc) {
+                it = docs.erase(it);
+                continue;
+            }
 
             // It is possible that the newly opened document depends on an existing
             // document, which will be included with the above call to
@@ -1206,8 +1230,11 @@ std::vector<Document*> Application::openDocuments(const std::vector<std::string>
         }
         // Close the document for reloading
         FC_TIME_INIT(tClose);
-        for(const auto doc : docs)
-            closeDocument(doc->getName());
+        // A copy: each is taken out of the list as it closes
+        for(const auto doc : std::vector<Document*>(docs)) {
+            if(std::find(docs.begin(), docs.end(), doc) != docs.end() && doc)
+                closeDocument(doc->getName());
+        }
         FC_DURATION_PLUS(dClose, tClose);
 
     }while(!_pendingDocs.empty());

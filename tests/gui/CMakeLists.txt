@@ -2334,6 +2334,24 @@ fc_add_gui_test(GuiPickReachInPoints_2x_tests_run pick-reach-in-points.py
                 --timeout 300)
 set_property(TEST GuiPickReachInPoints_2x_tests_run APPEND PROPERTY
              ENVIRONMENT "QT_SCALE_FACTOR=2")
+# A 3D sketch's points no farther than its lines, from a client whose canvas
+# has two pixels to the CSS pixel
+fc_add_gui_test(GuiServeSketch3DReach_tests_run serve-sketch3d-reach.py
+                --timeout 240)
+# How far a press may move and be a click, in the two gesture styles
+fc_add_gui_test(GuiNavigationPressOrMove_tests_run navigation-press-or-move.py
+                --timeout 200)
+fc_add_gui_test(GuiNavigationPressOrMove_2x_tests_run navigation-press-or-move.py
+                --timeout 200)
+set_property(TEST GuiNavigationPressOrMove_2x_tests_run APPEND PROPERTY
+             ENVIRONMENT "QT_SCALE_FACTOR=2")
+# Draft's edit, which has a pick radius of its own
+fc_add_gui_test(GuiDraftEditReach_tests_run draft-edit-reach.py
+                --timeout 200)
+fc_add_gui_test(GuiDraftEditReach_2x_tests_run draft-edit-reach.py
+                --timeout 200)
+set_property(TEST GuiDraftEditReach_2x_tests_run APPEND PROPERTY
+             ENVIRONMENT "QT_SCALE_FACTOR=2")
 
 # Cancelling a sketch edit reverts it, by undo while the history reaches
 # back, else from a copy taken on entry; Esc keeps the edit (upstream

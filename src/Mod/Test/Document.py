@@ -16184,7 +16184,7 @@ class HistoryKeptBySaveCases(unittest.TestCase):
                 with open(os.path.join(self.dir, "none"), "w") as f:
                     f.write("a file, so no folder")
                 with self.assertRaises(Exception):
-                    doc.saveCopy(os.path.join(self.dir, "none", "Copy.FCStd"), withHistory)
+                    doc.saveCopy(os.path.join(self.dir, "none", "Copy.TStd"), withHistory)
                 self.assertEqual(self.stamps(doc), own)
                 os.remove(os.path.join(self.dir, "none"))
                 # It goes on from there, and the copy is a file of its own

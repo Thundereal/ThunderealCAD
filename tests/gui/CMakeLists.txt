@@ -1382,6 +1382,8 @@ fc_add_gui_test(GuiPdEditMenuInView_tests_run
 fc_add_gui_test(GuiPdToleranceHandle_tests_run pd-tolerance-handle.py --timeout 300)
 # ... and its menu's join type (1318)
 fc_add_gui_test(GuiPdToleranceJoinType_tests_run pd-tolerance-join-type.py --timeout 300)
+# ... and the handle of the holes' Inner tolerance
+fc_add_gui_test(GuiPdInnerToleranceHandle_tests_run pd-inner-tolerance-handle.py --timeout 300)
 
 # A drag that fails below zero of a value that never turns its feature is held (1260)
 fc_add_gui_test(GuiFailedDragHeldBelowZero_tests_run

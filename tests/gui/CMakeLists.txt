@@ -5276,6 +5276,10 @@ fc_add_gui_test(GuiServeCutBrowser_tests_run
                 serve-cut-browser.py
                 --timeout 300)
 
+# Set Up Clipping: where a PMI view cuts the part open, set with a handle in the 3D
+# view and by number beside it (1306)
+fc_add_gui_test(GuiPMIClipOnScreen_tests_run pmi-clip-on-screen.py --timeout 240)
+
 # A PMI view made active in a real browser's view (docs/GDandT.md sec 10.16).
 # Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
 fc_add_gui_test(GuiServePmiViewBrowser_tests_run

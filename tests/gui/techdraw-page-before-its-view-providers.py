@@ -174,7 +174,9 @@ def measure(tag):
         right = v.mapFromScene(QtCore.QPointF((VIEW_X + 26.0) * 10.0, 0)).x()
         runs = []
         start = None
-        for x in range(max(left, 0), min(right, img.width() - 1) + 1):
+        # not the page's own frame, where the window is that narrow
+        right = min(right, img.width() - 4)
+        for x in range(max(left, 3), right + 1):
             p = img.pixel(x, mid.y())
             # 0.18 mm at ZOOM antialiases to a mid grey
             dark = max((p >> 16) & 255, (p >> 8) & 255, p & 255) < 170

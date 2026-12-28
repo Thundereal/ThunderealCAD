@@ -186,6 +186,8 @@ public Q_SLOTS:
      * become one. A refusal of the log's is shown in the status line.
      */
     void squashTo(qlonglong version);
+    /// The document made what the version was; what kept what it had said
+    void restoreTo(qlonglong version);
     /** Bring another copy of this file in as a branch, then merge it
      * (docs/TransactionLogJournal.md sec 30.13, 30.14): the copy's rows since the
      * two parted are imported as a branch named after it, and that branch

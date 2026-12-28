@@ -1449,10 +1449,25 @@ PyObject* DocumentPy::snapshotTransactionLog(PyObject *args)
 PyObject* DocumentPy::restoreTransactionVersion(PyObject *args)
 {
     long num;
-    if (!PyArg_ParseTuple(args, "l", &num))
+    PyObject* list = nullptr;
+    if (!PyArg_ParseTuple(args, "l|O!", &num, &PyList_Type, &list))
         return nullptr;
     PY_TRY {
-        return Py::new_reference_to(Py::Boolean(getDocumentPtr()->restoreVersion(num)));
+        std::vector<NotRestored> left;
+        const bool done = getDocumentPtr()->restoreVersion(num, {}, &left);
+        if (list) {
+            Py::List out(list);
+            for (const auto& each : left) {
+                Py::Dict one;
+                one.setItem("object", Py::String(each.object));
+                one.setItem("label", Py::String(each.label));
+                one.setItem("property", Py::String(each.property));
+                one.setItem("view", Py::Boolean(each.view));
+                one.setItem("why", Py::String(each.why));
+                out.append(one);
+            }
+        }
+        return Py::new_reference_to(Py::Boolean(done));
     } PY_CATCH;
 }
 

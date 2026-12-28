@@ -226,6 +226,9 @@ struct DocumentP
     bool tableAsMember {false};
     std::unique_ptr<Base::Persistence> tableMember;
     std::string tableEntry;
+    /// What the restoreVersion() in progress could not take back
+    /// (Document::_notRestored()); null where nobody asks
+    std::vector<NotRestored>* notRestored {nullptr};
     /// A restoreVersion() in progress: the restore takes no version 1.
     bool checkingOut {false};
     /// Another copy's rows or state being written in (isWritingForeign)

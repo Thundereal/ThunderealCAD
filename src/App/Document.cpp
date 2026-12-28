@@ -11604,23 +11604,86 @@ void copyBlob(FileBlobManager& manager, const FileBlobManager& from, const FileB
 
 } // namespace
 
+void Document::_notRestored(const char* doing, long id, const std::string& object,
+                            const std::string& property, bool view, const std::string& why)
+{
+    auto list = d->notRestored;
+    if (!list) {
+        FC_ERR(doing << ' ' << (property.empty() ? object : property) << ": " << why);
+        return;
+    }
+    if (std::any_of(list->begin(), list->end(), [&](const NotRestored& had) {
+            return had.id == id && had.object == object && had.property == property
+                && had.view == view;
+        }))
+        return;
+    NotRestored one;
+    one.id = id;
+    one.object = object;
+    if (auto obj = id ? getObjectByID(id) : nullptr) {
+        one.object = obj->getNameInDocument();
+        one.label = obj->Label.getStrValue();
+    }
+    one.property = property;
+    one.view = view;
+    one.why = why;
+    list->push_back(std::move(one));
+}
+
+void Document::_putValue(Property& prop, const CapturedValue& value, const CapturedValue& now)
+{
+    if (!d->notRestored) {
+        restoreValue(prop, value);
+        return;
+    }
+    auto& manager = getFileBlobManager();
+    manager.takeUnserved();
+    std::string why;
+    try {
+        restoreValue(prop, value);
+        if (!manager.takeUnserved().empty())
+            why = "its file is not in the document's history";
+    }
+    catch (Base::Exception& e) {
+        why = e.what();
+    }
+    catch (std::exception& e) {
+        why = e.what();
+    }
+    if (why.empty())
+        return;
+    // Part of it may be in: a file's name without the file
+    if (now.ok)
+        restoreValue(prop, now);
+    manager.takeUnserved();
+    THROWM(Base::RuntimeError, why);
+}
+
 void Document::_applyVersion(Document& version, bool views,
                              const std::map<std::string, std::string>* names)
 {
     // docs/TransactionLogJournal.md sec 24.5, in the passes of 24.3: what the
     // version lacks goes, what it has comes (under its id and name), the
     // dynamic properties follow, then every value that differs.
-    auto guarded = [&](const std::string& what, const std::function<void()>& fn) {
+    auto guarded = [&](long id, const std::string& object, const std::string& property,
+                       bool view, const std::function<void()>& fn) {
         try {
             fn();
         }
         catch (Base::Exception& e) {
-            FC_ERR("restore to a version, " << what << ": " << e.what());
+            _notRestored("restore to a version,", id, object, property, view, e.what());
         }
         catch (std::exception& e) {
-            FC_ERR("restore to a version, " << what << ": " << e.what());
+            _notRestored("restore to a version,", id, object, property, view, e.what());
         }
     };
+    // What the version's own reading found no file for: its value there is
+    // not the version's
+    std::set<std::string> unread;
+    if (d->notRestored) {
+        for (const auto& kv : version.getFileBlobManager().takeUnserved())
+            unread.insert(kv.second.begin(), kv.second.end());
+    }
     std::map<long, DocumentObject*> target;
     for (auto obj : version.getObjects())
         target[obj->getID()] = obj;
@@ -11642,11 +11705,13 @@ void Document::_applyVersion(Document& version, bool views,
                 || strcmp(nameOf(it->second), obj->getNameInDocument()) != 0)
             gone.emplace_back(obj->getNameInDocument());
     }
-    for (const auto& name : gone)
-        guarded(name, [&]() {
+    for (const auto& name : gone) {
+        auto obj = getObject(name.c_str());
+        guarded(obj ? obj->getID() : 0, name, {}, false, [&]() {
             if (getObject(name.c_str()))
                 removeObject(name.c_str());
         });
+    }
 
     // 2. Objects the version has, under its id and name -- or the name
     // `names` gives it back (sec 36 U7), the one removed above having held
@@ -11655,7 +11720,7 @@ void Document::_applyVersion(Document& version, bool views,
         if (getObjectByID(kv.first))
             continue;
         const char* name = nameOf(kv.second);
-        guarded(name, [&]() {
+        guarded(kv.first, name, {}, false, [&]() {
             if (getObject(name))
                 THROWM(Base::RuntimeError, "name taken by another object");
             auto obj = static_cast<DocumentObject*>(kv.second->getTypeId().createInstance());
@@ -11678,8 +11743,12 @@ void Document::_applyVersion(Document& version, bool views,
     auto& manager = getFileBlobManager();
     std::vector<FileBlobHandle> held;
     const auto& fromManager = version.getFileBlobManager();
-    auto restoreContainer = [&](PropertyContainer& live, const PropertyContainer& from,
-                                bool isDocument, bool values, bool ownerOnly = false) {
+    auto restoreContainer = [&](const DocumentObject* obj, PropertyContainer& live,
+                                const PropertyContainer& from, bool isDocument, bool values,
+                                bool ownerOnly = false) {
+        const long id = obj ? obj->getID() : 0;
+        const std::string object = obj ? obj->getNameInDocument() : "";
+        const bool view = obj && &live != static_cast<const PropertyContainer*>(obj);
         std::map<std::string, Property*> want, have;
         from.getPropertyMap(want);
         live.getPropertyMap(have);
@@ -11693,7 +11762,8 @@ void Document::_applyVersion(Document& version, bool views,
                     || kv.second->testStatus(Property::Legacy)
                     || (isDocument && keptOnRestore(kv.first.c_str())))
                 continue;
-            guarded(kv.first, [&]() { live.removeDynamicProperty(kv.first.c_str()); });
+            guarded(id, object, kv.first, view,
+                    [&]() { live.removeDynamicProperty(kv.first.c_str()); });
         }
         for (auto& kv : want) {
             short type = from.getPropertyType(kv.second);
@@ -11703,7 +11773,7 @@ void Document::_applyVersion(Document& version, bool views,
                 continue;
             if (isDocument && keptOnRestore(kv.first.c_str()))
                 continue;
-            guarded(kv.first, [&]() {
+            guarded(id, object, kv.first, view, [&]() {
                 Property* prop = live.getPropertyByName(kv.first.c_str());
                 if (!values) {
                     if (prop) {
@@ -11733,12 +11803,18 @@ void Document::_applyVersion(Document& version, bool views,
                     prop->setStatusValue(status.to_ulong());
                     return;
                 }
-                if (!prop)
+                if (!prop) {
+                    if (d->notRestored)
+                        THROWM(Base::RuntimeError, "the document has no such property");
                     return;
+                }
                 // A name over a value kept elsewhere is put back with that
                 // (docs/ShapeAppearanceDesign.md sec 14.6.5)
                 if (prop->testStatus(Property::Legacy))
                     return;
+                if (unread.count((object.empty() ? object : object + ".")
+                                 + (view ? "ViewObject." : "") + kv.first))
+                    THROWM(Base::RuntimeError, "its file is not in the document's history");
                 CapturedValue want = captureValue(config, *kv.second);
                 if (!want.ok)
                     THROWM(Base::RuntimeError, "cannot read the version's value");
@@ -11755,17 +11831,17 @@ void Document::_applyVersion(Document& version, bool views,
                     copyBlob(manager, fromManager, blob, held);
                 if (auto referrer = dynamic_cast<const BlobReferrerProperty*>(kv.second))
                     copyBlob(manager, fromManager, referrer->contentBlob(), held);
-                restoreValue(*prop, want);
+                _putValue(*prop, want, now);
             });
         }
     };
     for (bool values : {false, true}) {
         RestoreBatch batch;
-        restoreContainer(*this, version, true, values);
+        restoreContainer(nullptr, *this, version, true, values);
         for (auto& kv : target) {
             auto obj = getObjectByID(kv.first);
             if (obj)
-                restoreContainer(*obj, *kv.second, false, values);
+                restoreContainer(obj, *obj, *kv.second, false, values);
         }
     }
     // View providers (sec 24.9), where view state is undo state: under
@@ -11778,12 +11854,13 @@ void Document::_applyVersion(Document& version, bool views,
     // (docs/ShapeAppearanceDesign.md sec 13.4 Q4).
     const bool allViews = views || DocumentParams::getViewObjectTransaction();
     for (auto& kv : target) {
-        auto live = viewOf(getObjectByID(kv.first));
+        auto obj = getObjectByID(kv.first);
+        auto live = viewOf(obj);
         auto from = viewOf(kv.second);
         if (live && from) {
             if (allViews)
-                restoreContainer(*live, *from, false, false);
-            restoreContainer(*live, *from, false, true, !allViews);
+                restoreContainer(obj, *live, *from, false, false);
+            restoreContainer(obj, *live, *from, false, true, !allViews);
         }
     }
     // 5. Touched as the version was saved (sec 27.60): its Document.xml
@@ -12423,7 +12500,8 @@ bool Document::restoreVersion(int64_t num)
     return restoreVersion(num, {});
 }
 
-bool Document::restoreVersion(int64_t num, const std::map<std::string, std::string>& names)
+bool Document::restoreVersion(int64_t num, const std::map<std::string, std::string>& names,
+                              std::vector<NotRestored>* left)
 {
     OperationScope scope;   // sec 27.38
     // docs/TransactionLogJournal.md sec 24.5: a restore to version N is one
@@ -12489,6 +12567,19 @@ bool Document::restoreVersion(int64_t num, const std::map<std::string, std::stri
         ~Given() { givenNames = before; }
     } given {givenNames};
     givenNames = names.empty() ? nullptr : &names;
+    std::vector<NotRestored> lost;
+    struct Collect
+    {
+        Collect(std::vector<NotRestored>*& where, std::vector<NotRestored>* list)
+            : where(where)
+            , before(std::exchange(where, list))
+        {}
+        ~Collect() { where = before; }
+        std::vector<NotRestored>*& where;
+        std::vector<NotRestored>* before;
+    } collect {d->notRestored, &lost};
+    // What an earlier restore was without is not this one's
+    getFileBlobManager().takeUnserved();
     if (!_moveAlongLog(head, version.seq, DocumentParams::getViewObjectTransaction())) {
         FC_LOG(getName() << ": version " << num << " restored by reading it whole");
         _readVersion(num, [&](Document& read) {
@@ -12513,6 +12604,14 @@ bool Document::restoreVersion(int64_t num, const std::map<std::string, std::stri
     }
     d->activeUndoTransaction->LogScript = touchedRecord(before, after);
     openStep.armed = false;
+    for (const auto& one : lost) {
+        const std::string& who = one.label.empty() ? one.object : one.label;
+        FC_ERR("version " << num << ": " << who
+                          << (who.empty() || one.property.empty() ? "" : ", ") << one.property
+                          << ", was not taken back: " << one.why);
+    }
+    if (left)
+        left->insert(left->end(), lost.begin(), lost.end());
     if (d->activeUndoTransaction->isEmpty()) {
         // Already what the version was: nothing to record.
         mUndoMap.erase(d->activeUndoTransaction->getID());
@@ -13945,17 +14044,27 @@ bool Document::_moveAlongLog(int64_t fromHead, int64_t toSeq, bool views,
         want.emplace(kv.first, std::move(v));
     }
 
-    auto guarded = [&](const char* what, const std::string& name, const std::function<void()>& fn) {
+    auto guarded = [&](const char* what, long id, const std::string& object,
+                       const std::string& property, bool view, const std::function<void()>& fn) {
         try {
             fn();
         }
         catch (Base::Exception& e) {
-            FC_ERR("move along the log, " << what << " " << name << ": " << e.what());
+            _notRestored(what, id, object, property, view, e.what());
         }
         catch (std::exception& e) {
-            FC_ERR("move along the log, " << what << " " << name << ": " << e.what());
+            _notRestored(what, id, object, property, view, e.what());
         }
     };
+    auto nameAt = [&](const LogFold::Key& key) {
+        auto it = std::get<0>(key) == "doc" ? fold.objects.end()
+                                            : fold.objects.find(std::get<1>(key));
+        return it == fold.objects.end() ? std::string() : it->second.name;
+    };
+    auto idAt = [](const LogFold::Key& key) {
+        return std::get<0>(key) == "doc" ? 0L : std::get<1>(key);
+    };
+    auto isView = [](const LogFold::Key& key) { return std::get<0>(key) == "view"; };
     auto container = [&](const LogFold::Key& key) -> PropertyContainer* {
         LogOp o;
         o.ckind = std::get<0>(key);
@@ -13983,7 +14092,8 @@ bool Document::_moveAlongLog(int64_t fromHead, int64_t toSeq, bool views,
                 continue;
             auto it = fold.objects.find(holder->getID());
             if (it != fold.objects.end() && !it->second.exists)
-                guarded("remove", kv.second, [&]() { removeObject(kv.second.c_str()); });
+                guarded("move along the log, remove", holder->getID(), kv.second, {}, false,
+                        [&]() { removeObject(kv.second.c_str()); });
         }
     }
     std::optional<RestoreNames> renaming;
@@ -13995,7 +14105,7 @@ bool Document::_moveAlongLog(int64_t fromHead, int64_t toSeq, bool views,
             continue;
         auto named = given.find(kv.second.name);
         const std::string name = named == given.end() ? kv.second.name : named->second;
-        guarded("create", name, [&]() {
+        guarded("move along the log, create", kv.first, name, {}, false, [&]() {
             if (getObject(name.c_str()))
                 THROWM(Base::RuntimeError, "name taken by another object");
             Base::Type type = Base::Type::getTypeIfDerivedFrom(
@@ -14010,7 +14120,8 @@ bool Document::_moveAlongLog(int64_t fromHead, int64_t toSeq, bool views,
     }
     // 2. Dynamic properties as they end.
     for (const auto& kv : fold.added) {
-        guarded("add property", std::get<2>(kv.first), [&]() {
+        guarded("move along the log, add property", idAt(kv.first), nameAt(kv.first),
+                std::get<2>(kv.first), isView(kv.first), [&]() {
             auto c = container(kv.first);
             if (!c)
                 return;
@@ -14028,7 +14139,8 @@ bool Document::_moveAlongLog(int64_t fromHead, int64_t toSeq, bool views,
         });
     }
     for (const auto& key : fold.removed) {
-        guarded("remove property", std::get<2>(key), [&]() {
+        guarded("move along the log, remove property", idAt(key), nameAt(key),
+                std::get<2>(key), isView(key), [&]() {
             auto c = container(key);
             if (c && c->getPropertyByName(std::get<2>(key).c_str()))
                 c->removeDynamicProperty(std::get<2>(key).c_str());
@@ -14046,13 +14158,14 @@ bool Document::_moveAlongLog(int64_t fromHead, int64_t toSeq, bool views,
     LogMoveKeep* keepHook = LogMoveKeep::of(*this);
     RestoreBatch batch;   // each afterRestore() once all are in (sec 27.67)
     for (auto& kv : want) {
-        guarded("value of", std::get<2>(kv.first), [&]() {
+        guarded("move along the log, value of", idAt(kv.first), nameAt(kv.first),
+                std::get<2>(kv.first), isView(kv.first), [&]() {
             auto c = container(kv.first);
             if (!c)
                 return;   // a view with no Gui, or an object gone
             Property* prop = c->getPropertyByName(std::get<2>(kv.first).c_str());
             if (!prop)
-                THROWM(Base::RuntimeError, "no such property");
+                THROWM(Base::RuntimeError, "the document has no such property");
             // A name over a value kept elsewhere: a row has it only from
             // before it was one, and that value is not its own any more
             if (prop->testStatus(Property::Legacy))
@@ -14079,7 +14192,7 @@ bool Document::_moveAlongLog(int64_t fromHead, int64_t toSeq, bool views,
                                   }))
                 return;
             log->restoreBlobsOf(fold.values[kv.first]);
-            restoreValue(*prop, v);
+            _putValue(*prop, v, now);
         });
     }
     batch.finish();
@@ -14098,7 +14211,8 @@ bool Document::_moveAlongLog(int64_t fromHead, int64_t toSeq, bool views,
         if (kv.second.exists)
             continue;
         if (auto obj = getObjectByID(kv.first)) {
-            guarded("remove", kv.second.name, [&]() { removeObject(obj->getNameInDocument()); });
+            guarded("move along the log, remove", kv.first, kv.second.name, {}, false,
+                    [&]() { removeObject(obj->getNameInDocument()); });
         }
     }
     return true;

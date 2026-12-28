@@ -297,19 +297,9 @@ namespace
 
 constexpr const char* RecomputeKind = "recompute";
 
-/// Not of the design: a value no save writes -- a shape's cache, made on
-/// demand by whoever asks -- and the document's bookkeeping in a name of
-/// upstream's (`_ObjectUUID`, Property::Legacy) are each process's own
 bool notSaved(const Property& prop)
 {
-    // What execute() leaves beside the design (Prop_WorkerResult) is never
-    // saved, but goes back like the rest (docs/WorkerProcess.md sec 114)
-    if (prop.testStatus(Property::PropNoPersist) && prop.getContainer()
-        && (prop.getContainer()->getPropertyType(&prop) & Prop_WorkerResult)) {
-        return false;
-    }
-    return prop.testStatus(Property::Transient) || prop.testStatus(Property::PropNoPersist)
-        || prop.testStatus(Property::PropTransient) || prop.testStatus(Property::Legacy);
+    return WorkerRecompute::notSaved(prop);
 }
 
 /** Written by an execute(), whether it is to go back: what a save writes,
@@ -1357,6 +1347,18 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
 const bool registered = WorkerPool::registerKind(RecomputeKind, makeRecompute);
 
 }  // namespace
+
+bool WorkerRecompute::notSaved(const Property& prop)
+{
+    // What execute() leaves beside the design (Prop_WorkerResult) is never
+    // saved, but goes back like the rest (docs/WorkerProcess.md sec 114)
+    if (prop.testStatus(Property::PropNoPersist) && prop.getContainer()
+        && (prop.getContainer()->getPropertyType(&prop) & Prop_WorkerResult)) {
+        return false;
+    }
+    return prop.testStatus(Property::Transient) || prop.testStatus(Property::PropNoPersist)
+        || prop.testStatus(Property::PropTransient) || prop.testStatus(Property::Legacy);
+}
 
 void WorkerRecompute::makeHere(const Base::Type& type)
 {

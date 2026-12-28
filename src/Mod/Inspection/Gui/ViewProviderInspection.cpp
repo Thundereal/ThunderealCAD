@@ -587,6 +587,9 @@ void ViewProviderInspection::inspectCallback(void* ud, SoEventCallback* n)
                 SoRayPickAction action(view->getSoRenderManager()->getViewportRegion());
                 action.setPickAll(true);
                 action.setPoint(mbe->getPosition());
+                // Coin's own radius, as far in points on every screen
+                action.setRadius(action.getRadius()
+                                 * static_cast<float>(view->devicePixelRatio()));
                 action.apply(view->getSoRenderManager()->getSceneGraph());
 
                 const SoPickedPointList& pps = action.getPickedPointList();

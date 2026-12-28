@@ -18,8 +18,36 @@ SHAPE = "its stored shape is missing in the file"
 MESH = "its stored mesh is missing in the file"
 
 
+class _Reads:
+    """A feature of a script: the number of faces of its Source. Careless, it
+    takes what goes wrong for no face"""
+
+    def __init__(self, obj, source, careless):
+        obj.addProperty("App::PropertyLink", "Source")
+        obj.addProperty("App::PropertyInteger", "Count")
+        obj.addProperty("App::PropertyBool", "Careless")
+        obj.Proxy = self
+        obj.Source, obj.Careless = source, careless
+
+    def execute(self, obj):
+        try:
+            count = len(obj.Source.Shape.Faces)
+        except Exception:
+            if not obj.Careless:
+                raise
+            count = 0
+        obj.Count = count
+
+    def dumps(self):
+        return None
+
+    def loads(self, _state):
+        return None
+
+
 class LostFileReadersTest(_Base):
     VALUES = (("Plain", "Shape"), ("Box", "Shape"), ("Net", "Mesh"))
+    scripted = ()
 
     def fill(self, doc):
         """More of the document made(): what reads the values"""
@@ -36,6 +64,9 @@ class LostFileReadersTest(_Base):
         doc.addObject("Part::Compound", "ThroughLink").Links = [doc.Linked, tool]
         doc.addObject("Mesh::FlipNormals", "Flipped").Source = doc.Net
         doc.addObject("App::Part", "Holder").addObjects([doc.Net])
+        for name, source, careless in self.scripted:
+            source = doc.getObject(source)
+            _Reads(doc.addObject("App::FeaturePython", name), source, careless)
         doc.addObject("Part::Box", "Sized").setExpression("Length", "Plain.Shape.Volume / 1 mm^2")
         doc.recompute()
 
@@ -111,6 +142,24 @@ class LostFileReadersTest(_Base):
                 self.assertEqual(now["Flipped"], had["Flipped"])
                 self.assertSays(doc.Linked, SHAPE)
                 self.assertTrue(doc.Holder.isValid(), "it holds the mesh and reads nothing")
+                FreeCAD.closeDocument(doc.Name)
+
+    def testAScriptsFeatureIsRefusedToo(self):
+        """Whatever it makes of the exception; a script that only looks at the
+        value is refused nothing"""
+        self.scripted = (("Scripted", "Plain", False), ("Careless", "Plain", True))
+        names = [each[0] for each in self.scripted]
+        for ext in FORMATS:
+            with self.subTest(ext):
+                doc, _had = self.opened(ext)
+                for name in names:
+                    self.assertEqual(doc.getObject(name).Count, 3, name)
+                    doc.getObject(name).touch()
+                doc.recompute()
+                for name in names:
+                    self.assertSays(doc.getObject(name), "Plain: " + SHAPE)
+                self.assertEqual(doc.Scripted.Count, 3)
+                self.assertTrue(doc.Plain.Shape.isNull())
                 FreeCAD.closeDocument(doc.Name)
 
     def testAWorkersReaderSaysItToo(self):

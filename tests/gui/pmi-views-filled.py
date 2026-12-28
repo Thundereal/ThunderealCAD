@@ -270,6 +270,16 @@ def close_box():
         settle(0.3)
 
 
+def a_new_page(tries=40):
+    """Where a page is there already the command asks on which: a new one"""
+    box = QtWidgets.QApplication.activeModalWidget()
+    if box is not None and box.objectName() == "PMIViewsPage":
+        box.findChild(QtWidgets.QComboBox).setCurrentIndex(0)
+        box.accept()
+    elif tries:
+        QtCore.QTimer.singleShot(100, lambda: a_new_page(tries - 1))
+
+
 def page_from(doc, view, button):
     """Page From PMI Views, its question answered; waits for the views to be
     projected and the step to close"""
@@ -277,6 +287,7 @@ def page_from(doc, view, button):
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(view)
     pump(5)
+    a_new_page()
     answer(button)
     Gui.runCommand("TechDraw_PageFromPMIViews")
     end = time.monotonic() + 40

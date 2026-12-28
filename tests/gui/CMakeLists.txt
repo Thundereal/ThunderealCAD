@@ -5153,6 +5153,8 @@ fc_add_gui_test(GuiPMITechDrawCallouts_tests_run pmi-techdraw-callouts.py --time
 # makes a view per PMI view, a section for a clipped one; once projected,
 # each gets what its PMI view shows.
 fc_add_gui_test(GuiPMITechDrawPageFromViews_tests_run pmi-techdraw-page-from-views.py --timeout 240)
+# A PMI view's camera saved again, and Sync PMI Views with nothing, a PMI view or a page
+fc_add_gui_test(GuiPMISavedCameraToThePage_tests_run pmi-saved-camera-to-the-page.py --timeout 180)
 
 # Page From PMI Views and Sync PMI Views are one undo step each (872); what an
 # import does not bring over is told in a notice, with the reasons (873).

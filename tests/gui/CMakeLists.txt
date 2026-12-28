@@ -5154,6 +5154,10 @@ fc_add_gui_test(GuiPMITechDrawCallouts_tests_run pmi-techdraw-callouts.py --time
 # each gets what its PMI view shows.
 fc_add_gui_test(GuiPMITechDrawPageFromViews_tests_run pmi-techdraw-page-from-views.py --timeout 240)
 
+# A composite frame's lower row after a STEP export and import: in its upper's PMI
+# view, drawn there, and on a drawing page made of it, which lost it (1294)
+fc_add_gui_test(GuiPMICompositeRowView_tests_run pmi-composite-row-view.py --timeout 300)
+
 # Page From PMI Views and Sync PMI Views are one undo step each (872); what an
 # import does not bring over is told in a notice, with the reasons (873).
 fc_add_gui_test(GuiPMITechDrawOneStepAndTold_tests_run pmi-techdraw-one-step-and-told.py --timeout 240)

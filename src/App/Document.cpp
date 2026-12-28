@@ -5589,8 +5589,15 @@ std::unique_ptr<std::istream> openMember(Base::XMLReader& reader, const std::str
     Base::Reader* source = reader.getReader();
     if (!source)
         return {};
-    if (auto zip = dynamic_cast<Base::ZipFileReader*>(source))
-        return zip->hasEntry(name) ? zip->openEntry(name) : nullptr;
+    if (auto zip = dynamic_cast<Base::ZipFileReader*>(source)) {
+        try {
+            return zip->hasEntry(name) ? zip->openEntry(name) : nullptr;
+        }
+        catch (const std::exception& e) {
+            FC_ERR("Cannot read " << name << ": " << e.what());
+            return {};
+        }
+    }
     const std::string dir = source->getDirectory();
     if (!dir.empty()) {
         Base::FileInfo fi(dir + "/" + name);
@@ -21318,10 +21325,20 @@ void addUntappedMembers(Base::Reader* source, const std::string& path,
                 || name == Document::stringTableName()
                 || boost::starts_with(name, blobs) || boost::starts_with(name, "thumbnails/"))
             continue;
-        auto in = zip->openEntry(name);
-        if (!in)
+        // One that cannot be unpacked is not in the version either. The restore
+        // has said so of what it asked for (register 1342)
+        std::string bytes;
+        try {
+            auto in = zip->openEntry(name);
+            if (!in)
+                continue;
+            bytes.assign(std::istreambuf_iterator<char>(*in), std::istreambuf_iterator<char>());
+        }
+        catch (const std::exception& e) {
+            FC_WARN("version 1 of " << path << " is without " << name << ", which cannot be read: "
+                    << e.what());
             continue;
-        std::string bytes((std::istreambuf_iterator<char>(*in)), std::istreambuf_iterator<char>());
+        }
         ++count;
         size += bytes.size();
         entries.emplace_back(name, std::move(bytes));

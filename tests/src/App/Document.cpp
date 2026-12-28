@@ -15,6 +15,7 @@
 #include "App/Document.h"
 #include "App/DocumentObject.h"
 #include "App/DocumentParams.h"
+#include "App/FileBlobManager.h"
 #include "App/Link.h"
 #include "App/SaveBackupHook.h"
 #include "App/PropertyLinks.h"
@@ -617,6 +618,41 @@ TEST_F(DocumentTest, aLinkedFileClosedUnderTheOpenIsLetGoOf)
     EXPECT_EQ(app.getActiveDocument(), opened);
     EXPECT_NE(opened->getObject("Link"), nullptr);
     app.closeDocument(opened->getName());
+    Base::FileInfo(dir).deleteDirectoryRecursive();
+}
+
+// The name decides the format for a caller in C++ as well (register 1220):
+// FreeCAD opens nothing but the standard format under the name .FCStd
+TEST_F(DocumentTest, theNameOfAFileDecidesItsFormat)
+{
+    const std::string dir = Base::FileInfo::getTempFileName("format");
+    Base::FileInfo(dir).deleteFile();
+    ASSERT_TRUE(Base::FileInfo(dir).createDirectory());
+    auto compact = [](const std::string& path) {
+        std::string xml;
+        EXPECT_TRUE(App::FileBlobManager::readArchiveMember(path, "Document.xml", xml)) << path;
+        return xml.find("<FCDocument ") != std::string::npos;
+    };
+    ASSERT_GE(doc()->getSaveSchemaVersion(), 5);
+
+    // A copy has the format of its name, and the document keeps its own
+    ASSERT_TRUE(doc()->saveCopy((dir + "/copy.FCStd").c_str()));
+    EXPECT_FALSE(compact(dir + "/copy.FCStd"));
+    EXPECT_GE(doc()->getSaveSchemaVersion(), 5);
+    ASSERT_TRUE(doc()->saveCopy((dir + "/copy.TStd").c_str()));
+    EXPECT_TRUE(compact(dir + "/copy.TStd"));
+
+    // Saved as, it goes on in the format of its new name
+    ASSERT_TRUE(doc()->saveAs((dir + "/doc.FCStd").c_str()));
+    EXPECT_FALSE(compact(dir + "/doc.FCStd"));
+    EXPECT_EQ(doc()->getSaveSchemaVersion(), 4);
+    ASSERT_TRUE(doc()->saveAs((dir + "/doc.TStd").c_str()));
+    EXPECT_TRUE(compact(dir + "/doc.TStd"));
+    EXPECT_GE(doc()->getSaveSchemaVersion(), 5);
+
+    // Not saved, it has the format it had
+    EXPECT_ANY_THROW(doc()->saveAs((dir + "/doc.TStd/no.FCStd").c_str()));
+    EXPECT_GE(doc()->getSaveSchemaVersion(), 5);
     Base::FileInfo(dir).deleteDirectoryRecursive();
 }
 

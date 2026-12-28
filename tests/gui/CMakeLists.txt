@@ -4955,6 +4955,12 @@ fc_add_gui_test(GuiStandardSaveAsksOnlyForOwnContent_tests_run
                 standard-save-asks-only-for-own-content.py
                 --timeout 240)
 
+# The name a script gives decides the format of its file, and the window's Save writes a file
+# of the right name beside one that has the other's (register 1220)
+fc_add_gui_test(GuiNamedFormatSaves_tests_run
+                named-format-saves.py
+                --timeout 240)
+
 # Every save names who asked for it (docs/HandsOnQueue.md entry 167).
 fc_add_gui_test(GuiSaveTrigger_tests_run
                 save-trigger.py

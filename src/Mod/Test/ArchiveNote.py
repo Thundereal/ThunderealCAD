@@ -20,8 +20,6 @@ read through its index and walked forward:
 import os
 import shutil
 import struct
-import subprocess
-import sys
 import tempfile
 import unittest
 import zipfile
@@ -274,71 +272,3 @@ class CompactFileCases(unittest.TestCase):
         self.doc.saveAs(folder)
         self.assertIn("Document.xml", os.listdir(folder))
         self.assertNotIn(NAME, os.listdir(folder))
-
-
-SAVES = r"""
-import FreeCAD, os
-root = os.environ["COMPACT_NAMES"]
-def step(name, call):
-    print("STEP " + name, flush=True)
-    call()
-    print("DONE " + name, flush=True)
-doc = FreeCAD.newDocument("Script")
-doc.addObject("App::FeaturePython", "Object")
-path = lambda name: os.path.join(root, name)
-step("own ending", lambda: doc.saveAs(path("own.TStd")))
-step("first", lambda: doc.saveAs(path("first.FCStd")))
-step("second", lambda: doc.saveAs(path("second.FCStd")))
-step("save", doc.save)
-other = FreeCAD.newDocument("Copied")
-step("copy", lambda: other.saveCopy(path("copy.FCStd")))
-step("copy again", lambda: other.saveCopy(path("copy2.FCStd")))
-third = FreeCAD.newDocument("Standard")
-third.SaveSchemaVersion = 4
-step("standard", lambda: third.saveAs(path("standard.FCStd")))
-doc.SaveSchemaVersion = 4
-step("as told", doc.save)
-"""
-
-
-class CompactNameCases(unittest.TestCase):
-    """A script saves a new document as x.FCStd, as any written for FreeCAD does: the file is in
-    the compact format all the same, and no other FreeCAD opens it. That is said once for a
-    document, with what to do for a file they open; the Save dialog has a box of its own, and
-    gives such a file another ending"""
-
-    def setUp(self):
-        base = os.path.splitext(os.path.basename(sys.executable))[0]
-        ext = ".exe" if sys.platform == "win32" else ""
-        tried = [os.path.join(FreeCAD.getHomePath(), "bin", name + ext)
-                 for name in (base if base.endswith("Cmd") else base + "Cmd", "FreeCADCmd")]
-        self.exe = next((exe for exe in tried if os.path.isfile(exe)), None)
-        if not self.exe:
-            self.skipTest("no console program beside this build")
-        self.root = tempfile.mkdtemp(prefix="compact-names-")
-        self.addCleanup(shutil.rmtree, self.root, True)
-
-    def testAScriptIsToldOnceForADocument(self):
-        home = os.path.join(self.root, "home")
-        os.makedirs(home)
-        script = os.path.join(self.root, "saves.py")
-        with open(script, "w", encoding="utf-8") as f:
-            f.write(SAVES)
-        env = dict(os.environ, FREECAD_USER_HOME=home, COMPACT_NAMES=self.root)
-        done = subprocess.run([self.exe, "-u", os.path.join(home, "user.cfg"),
-                               "-s", os.path.join(home, "system.cfg"), script],
-                              env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, timeout=120)
-        text = done.stdout.decode("utf-8", "replace")
-        said = {}
-        for name in ("own ending", "first", "second", "save", "copy", "copy again", "standard",
-                     "as told"):
-            self.assertIn("DONE " + name, text, text[-1500:])
-            part = text.split("STEP " + name, 1)[1].split("DONE " + name, 1)[0]
-            said[name] = "compact format" in part
-            if said[name]:
-                self.assertIn(name + ".FCStd", part)
-                self.assertIn("SaveSchemaVersion", part)
-        self.assertEqual([name for name, was in said.items() if was], ["first", "copy"])
-        with zipfile.ZipFile(os.path.join(self.root, "second.FCStd")) as archive:
-            self.assertIn(b"<Document ", archive.read("Document.xml")[:600])

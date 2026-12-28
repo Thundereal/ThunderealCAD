@@ -774,6 +774,8 @@ public:
 protected:
     App::DocumentObject *_pcLink{nullptr};
     int _revision{0};
+    /// DocumentObject::writeClock() as it was last purged
+    std::uint64_t _readAt{0};
 };
 
 /** The general Link Property with Child scope
@@ -905,6 +907,8 @@ protected:
 protected:
     mutable std::unordered_map<std::string, int> _nameMap;
     std::vector<int> _revisions;
+    /// DocumentObject::writeClock() as it was last purged
+    std::uint64_t _readAt{0};
 
 private:
     int _changePrefix = -1;

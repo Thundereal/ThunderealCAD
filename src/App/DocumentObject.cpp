@@ -29,6 +29,7 @@
 #include <unordered_set>
 #endif
 
+#include <atomic>
 #include <chrono>
 
 #include <boost/functional/hash.hpp>
@@ -526,11 +527,22 @@ short DocumentObject::mustExecute() const
     return 0;
 }
 
+namespace
+{
+/// DocumentObject::writeClock()
+std::atomic<std::uint64_t> writesOfSession {0};
+}  // namespace
+
+std::uint64_t DocumentObject::writeClock()
+{
+    return writesOfSession;
+}
+
 void DocumentObject::moveRevision()
 {
     if(++_revision == 0)
         ++_revision;
-    _writtenRevision = _revision;
+    _writtenAt = ++writesOfSession;
     FC_TRACE("revision " << _revision << " " << getFullName() << ", what it shows");
 }
 
@@ -1295,7 +1307,7 @@ void DocumentObject::onChanged(const Property* prop)
             if(doc && !doc->testStatus(Document::Restoring) && prop->isTouched()) {
                 if(++_revision == 0)
                     ++_revision;
-                _writtenRevision = _revision;
+                _writtenAt = ++writesOfSession;
                 FC_TRACE("revision " << _revision << " " << prop->getFullName());
                 markReadersInOtherFiles(*this);
             }

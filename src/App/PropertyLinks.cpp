@@ -1345,12 +1345,13 @@ bool PropertyLink::readsWritten() const {
     if(hasTouchedBit() && !testFlag(LinkTargetTouched))
         return true;
     return _pcScope != LinkScope::Hidden
-        && _pcLink && _pcLink->getWrittenRevision() > _revision;
+        && _pcLink && _pcLink->getWrittenAt() > _readAt;
 }
 
 void PropertyLink::purgeTouched() {
     PropertyLinkBase::purgeTouched();
     _revision = linkRevision(_pcLink);
+    _readAt = DocumentObject::writeClock();
 }
 
 void PropertyLink::Save (Base::Writer &writer) const
@@ -1711,10 +1712,8 @@ bool PropertyLinkList::readsWritten() const {
         return false;
     if(this->getValues().size() != _revisions.size())
         return true;
-    int i=0;
     for(auto l : this->getValues()) {
-        const int seen = _revisions[i++];
-        if(l && l->getWrittenRevision() > seen)
+        if(l && l->getWrittenAt() > _readAt)
             return true;
     }
     return false;
@@ -1724,6 +1723,7 @@ void PropertyLinkList::purgeTouched() {
     PropertyLinkBase::purgeTouched();
     if(_pcScope == LinkScope::Hidden)
         return;
+    _readAt = DocumentObject::writeClock();
     _revisions.resize(this->getValues().size());
     int i=0;
     for(auto l : this->getValues())

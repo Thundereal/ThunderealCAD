@@ -267,11 +267,10 @@ void turn(Gui::ViewerContext* client, const Gui::View3DInventor* mdi, const PMI:
     }
 }
 
-/// The camera, and on the desktop the clipping, of the view active in \a a
-void apply(Active& a)
+/// The clipping of the view active in \a a, on the desktop
+void clip(Active& a)
 {
     const PMI::View* view = a.view;
-    turn(a.viewer, a.mdi, view);
     if (!a.mdi) {
         return;
     }
@@ -284,6 +283,13 @@ void apply(Active& a)
         viewer->toggleClippingPlane(1, false, true, view->ClipPlane.getValue());
         a.clipped = true;
     }
+}
+
+/// The camera and the clipping of the view active in \a a
+void apply(Active& a)
+{
+    turn(a.viewer, a.mdi, a.view);
+    clip(a);
 }
 
 /// Take back what \a a did to its view: the layer, the clipping, the camera
@@ -504,11 +510,20 @@ void ViewProviderView::follow()
     }
 }
 
-void ViewProviderView::applyEverywhere()
+void ViewProviderView::turnEverywhere()
 {
     for (auto& a : actives()) {
         if (a.view == getObject()) {
-            apply(a);
+            turn(a.viewer, a.mdi, a.view);
+        }
+    }
+}
+
+void ViewProviderView::clipEverywhere()
+{
+    for (auto& a : actives()) {
+        if (a.view == getObject()) {
+            clip(a);
         }
     }
 }
@@ -1235,14 +1250,17 @@ void ViewProviderView::addViewsMenu(QMenu* menu, const PMI::Callout* callout)
 void ViewProviderView::updateData(const App::Property* prop)
 {
     auto view = freecad_cast<PMI::View*>(getObject());
+    // Only its camera turns the 3D views it is active in: the user may have
+    // turned one since, and an edit of anything else leaves it there
     if (view
-        && (prop == &view->Camera || prop == &view->Height || prop == &view->Perspective
-            || prop == &view->Clip || prop == &view->ClipPlane)) {
-        applyEverywhere();
+        && (prop == &view->Camera || prop == &view->Height || prop == &view->Perspective)) {
+        turnEverywhere();
+    }
+    if (view && (prop == &view->Clip || prop == &view->ClipPlane)) {
+        clipEverywhere();
     }
     if (view && prop == &view->Objects) {
         relayerEverywhere();
-        applyEverywhere();
     }
     ViewProviderDocumentObject::updateData(prop);
 }

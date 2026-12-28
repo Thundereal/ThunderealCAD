@@ -16107,6 +16107,60 @@ class HistoryKeptBySaveCases(unittest.TestCase):
         for n in ("create", "two", "four"):
             self.assertIn(n, names)
 
+    def testACopyLeavesTheDocumentItsOwnHistory(self):
+        # Its version, branch and history are what its own last save wrote,
+        # whatever a copy elsewhere is given (register 1291)
+        self.both(self.leavesItsOwn)
+
+    def stamps(self, doc):
+        return [getattr(doc, n) if n in doc.PropertiesList else None
+                for n in ("Version", "Branch", "History")]
+
+    def leavesItsOwn(self, folder):
+        for withHistory in (True, False):
+            with self.subTest(history=withHistory):
+                name = "Own%d%d" % (folder, withHistory)
+                doc, path = self.saved(name, folder)
+                own, file = self.stamps(doc), self.everything(path)
+                self.assertTrue(own[0])
+                # the log notes that a copy was saved, and no step is added
+                steps = [n for n in self.names(doc) if n != "save"]
+                undo = doc.UndoNames
+                copy = self.place(name + "Copy", folder)
+                doc.saveCopy(copy, withHistory)
+                self.assertEqual(self.stamps(doc), own)
+                self.assertEqual([n for n in self.names(doc) if n != "save"], steps)
+                self.assertEqual(doc.UndoNames, undo)
+                self.assertEqual(self.everything(path), file)
+                # nor does one that cannot be written
+                with open(os.path.join(self.dir, "none"), "w") as f:
+                    f.write("a file, so no folder")
+                with self.assertRaises(Exception):
+                    doc.saveCopy(os.path.join(self.dir, "none", "Copy.FCStd"), withHistory)
+                self.assertEqual(self.stamps(doc), own)
+                os.remove(os.path.join(self.dir, "none"))
+                # It goes on from there, and the copy is a file of its own
+                self.edit(doc, "three", 3)
+                doc.save()
+                self.assertNotEqual(self.stamps(doc)[0], own[0])
+                doc = self.again(doc, path)
+                self.assertEqual(doc.Obj.Integer, 3)
+                for n in ("create", "two", "three"):
+                    self.assertIn(n, self.names(doc))
+                other = self.again(doc, copy)
+                self.assertEqual(other.Obj.Integer, 2)
+                self.assertNotEqual(self.stamps(other)[0], own[0])
+                if withHistory:
+                    self.assertIn("two", self.names(other))
+
+    def testACopyOfADocumentNeverSavedGivesItNoHistory(self):
+        doc = self.track(FreeCAD.newDocument("Never"))
+        doc.addObject("App::FeatureTest", "Obj").Integer = 1
+        copy = self.place("NeverCopy", False)
+        doc.saveCopy(copy)
+        self.assertFalse(any(self.stamps(doc)[:2]), self.stamps(doc))
+        self.assertIsNotNone(self.history(copy))
+
     def testTheNextGoodSaveBringsTheHistoryUpToDate(self):
         self.both(self.bringsUpToDate)
 

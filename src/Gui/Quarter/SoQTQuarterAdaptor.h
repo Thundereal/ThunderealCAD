@@ -94,7 +94,20 @@ public:
     void setSeekValueAsPercentage(bool on);
     bool isSeekValuePercentage() const;
 
-    virtual float getPickRadius() const {return this->pickRadius;}
+    /** How far from the pointer a pick reaches, in the view's own pixels:
+     * what a pick action takes.
+     *
+     * The radius set is in points, so that the reach under the hand is the
+     * same on every screen, and a screen of high resolution has more than one
+     * pixel to a point. Reckoned when asked, as a window goes from one screen
+     * to another.
+     */
+    virtual float getPickRadius() const
+    {
+        return static_cast<float>(this->pickRadius * devicePixelRatio());
+    }
+    /// The radius as set, in points
+    float getPickRadiusInPoints() const {return this->pickRadius;}
     virtual void setPickRadius(float pickRadius);
 
     virtual void saveHomePosition();
@@ -124,6 +137,7 @@ private:
     void moveCameraScreen(const SbVec2f & screenpos);
     void resetFrameCounter();
     SbVec2f addFrametime(double ft);
+    void updateEventPickRadius();
 
     bool m_viewingflag = false;
     int  m_interactionnesting = 0;

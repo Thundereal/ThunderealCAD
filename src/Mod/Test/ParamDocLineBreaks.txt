@@ -983,7 +983,6 @@ Preferences/View/PerViewEdit c6bcb737c3
 Preferences/View/PerViewSelection fd60597e10
 Preferences/View/Perspective 441a9ee934
 Preferences/View/PickBackFaceDelay 3df2d9a7aa
-Preferences/View/PickRadius d6e0c4d7cc
 Preferences/View/PreSelectionDelay 1e1173269f
 Preferences/View/PropertyViewTimer 7fcd9d684c
 Preferences/View/RadialGradient 49f6bb1869

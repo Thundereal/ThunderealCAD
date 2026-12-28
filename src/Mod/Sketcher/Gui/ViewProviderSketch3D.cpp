@@ -1180,7 +1180,7 @@ int ViewProviderSketch3D::pointNear(const SbVec2s& pos) const
     if (!edit || !edit->viewer) {
         return -1;
     }
-    const float radius = edit->viewer->getPickRadius() * float(edit->viewer->devicePixelRatio());
+    const float radius = edit->viewer->getPickRadius();
     int best = -1;
     float bestDist = radius * radius;
     for (int i = 0; i < edit->pointCoords->point.getNum() && i < int(edit->pointRefs.size()); ++i) {

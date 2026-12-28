@@ -330,7 +330,7 @@ struct PreselHighlightConfig {
     float outlineWidth = 2.0f;     ///< resolved face-outline width in pixels
     bool faceOutline = true;       ///< ViewParams::ShowPreSelectedFaceOutline
     bool outlineOnly = true;       ///< NoPreSelFaceHighlightWithOutline (no fill)
-    float pickRadius = 5.0f;       ///< ViewParams::PickRadius, screen pixels
+    float pickRadius = 5.0f;       ///< ViewParams::PickRadius, in points (CSS pixels)
     /// ViewParams::TouchLoupeLift, CSS pixels: how far above the fingertip
     /// the touch loupe picks (the WASM viewer's hold-to-preselect gesture).
     float loupeLift = 28.0f;

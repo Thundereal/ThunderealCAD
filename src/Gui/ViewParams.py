@@ -294,8 +294,9 @@ Params = [
        doc="Limit the selected point size when applying size scale."),
     ParamFloat('PickRadius', 5.0,
         title='Pick radius (px)',
-        doc='Area for picking elements in 3D view. Larger value make it easy to pick things,\n'
-            'but can also make small features impossible to select.',
+        doc='How near the pointer has to be to an edge or a point to pick it. The distance grows with '
+            'the scaling of the screen. A larger one makes things easy to pick, but can make small '
+            'ones impossible to select.',
         proxy=ParamSpinBox(0.5, 200.0, 1.0, 1)),
     ParamFloat('TouchLoupeLift', 28.0,
         title='Touch loupe lift (px)',

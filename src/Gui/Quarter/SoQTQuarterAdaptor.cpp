@@ -419,11 +419,18 @@ bool SIM::Coin3D::Quarter::SoQTQuarterAdaptor::isSeekValuePercentage() const
 void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::setPickRadius(float pickRadius)
 {
     this->pickRadius = pickRadius;
+    updateEventPickRadius();
+}
+
+// What the draggers are picked with: the event action keeps its own radius, in
+// the view's pixels
+void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::updateEventPickRadius()
+{
     SoEventManager* evm = this->getSoEventManager();
     if (evm){
         SoHandleEventAction* hea = evm->getHandleEventAction();
         if (hea){
-            hea->setPickRadius(pickRadius);
+            hea->setPickRadius(getPickRadius());
         }
     }
 }
@@ -433,7 +440,7 @@ bool SIM::Coin3D::Quarter::SoQTQuarterAdaptor::seekToPoint(const SbVec2s& screen
 
     SoRayPickAction rpaction(getSoRenderManager()->getViewportRegion());
     rpaction.setPoint(screenpos);
-    rpaction.setRadius(pickRadius);
+    rpaction.setRadius(getPickRadius());
     rpaction.apply(getSoRenderManager()->getSceneGraph());
 
     SoPickedPoint* picked = rpaction.getPickedPoint();
@@ -718,6 +725,9 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::moveCameraScreen(const SbVec2f& s
 
 bool SIM::Coin3D::Quarter::SoQTQuarterAdaptor::processSoEvent(const SoEvent* event)
 {
+    // the window may have come to a screen of another ratio since the last one
+    updateEventPickRadius();
+
     const SoType type(event->getTypeId());
 
     constexpr const float delta = 0.1F;

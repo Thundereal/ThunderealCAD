@@ -74,9 +74,10 @@ void View3DInventorViewerPy::init_type()
     add_varargs_method("getPoint", &View3DInventorViewerPy::getPointOnFocalPlane, "Same as getPointOnFocalPlane");
     add_varargs_method("getPointOnFocalPlane", &View3DInventorViewerPy::getPointOnFocalPlane, "getPointOnFocalPlane(x, y) -> Base::Vector(x,y,z)");
     add_varargs_method("getPickRadius", &View3DInventorViewerPy::getPickRadius,
-        "getPickRadius(): returns radius of confusion in pixels for picking objects on screen (selection).");
+        "getPickRadius(): returns radius of confusion for picking objects on screen (selection), as\n"
+        "setPickRadius() takes it: in points, of which a screen of high resolution has fewer than pixels.");
     add_varargs_method("setPickRadius", &View3DInventorViewerPy::setPickRadius,
-        "setPickRadius(new_radius): sets radius of confusion in pixels for picking objects on screen (selection).");
+        "setPickRadius(new_radius): sets radius of confusion for picking objects on screen (selection), in points.");
     add_varargs_method("setupEditingRoot", &View3DInventorViewerPy::setupEditingRoot,
         "setupEditingRoot(matrix=None): setup the editing ViewProvider's root node.\n"
         "All child coin nodes of the current editing ViewProvider will be transferred to\n"
@@ -405,7 +406,7 @@ Py::Object View3DInventorViewerPy::getPickRadius(const Py::Tuple& args)
     if (!PyArg_ParseTuple(args.ptr(), ""))
         throw Py::Exception();
 
-    double d = _viewer->getPickRadius();
+    double d = _viewer->getPickRadiusInPoints();
     return Py::Float(d);
 }
 

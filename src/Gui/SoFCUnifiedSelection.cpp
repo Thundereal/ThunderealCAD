@@ -1366,7 +1366,11 @@ SoFCUnifiedSelection::Private::getPickedList(const SbVec2s &pos,
     if (pickBackFace && pcViewer && pcViewer->hasOnTopObject())
         singlePick = false;
 
-    float radius = pcViewer ? ViewParams::getPickRadius() : view->getPickRadius();
+    // in the view's own pixels: the preference is in points
+    // (SoQTQuarterAdaptor::getPickRadius())
+    float radius = pcViewer
+        ? static_cast<float>(ViewParams::getPickRadius() * pcViewer->devicePixelRatio())
+        : view->getPickRadius();
     this->rayPickAction.setRadius(radius);
     this->rayPickAction.setViewportRegion(viewport);
     this->rayPickAction.setPoint(pos);

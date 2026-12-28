@@ -246,7 +246,8 @@ class TestUndoAcrossFiles(unittest.TestCase):
         after = kept()
         steps = len(self.doc.UndoNames) + len(self.doc.RedoNames)
         with self.subTest(claim="a state no step leads to any more is forgotten"):
-            self.assertLessEqual(after["states"], 2 * steps + 17)
+            # without those the tests before this one left behind
+            self.assertLessEqual(after["states"] - self.statesBefore, 2 * steps + 17)
             self.assertLessEqual(after["states"] - now["states"], 16)
         with self.subTest(claim="still the one record"):
             self.assertEqual(after["records"], before["records"])

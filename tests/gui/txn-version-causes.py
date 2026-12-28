@@ -13,6 +13,8 @@ each read in the Versions list and its row's tooltip:
     when the file was opened";
   - the Snapshot button's, a save's, Save to History's and Python's
     snapshotTransactionLog's read "N", their tooltip first "Saved by you";
+  - a saved copy's reads "N", its kind "copy", its tooltip first "A copy saved
+    by you" (register 1300);
   - the one a branch switch leaves at the old tip reads "*N", "Auto saved:
     before switching branch".
 (The workers' version and one from before the mark: Document.py and
@@ -182,6 +184,16 @@ def run():
         taken = sorted(nums(doc) - have)
         if check("a save took a version", len(taken) == 1, taken):
             claim(tree, "a save", taken[0], False, "Saved by you")
+
+        have = nums(doc)
+        doc.saveCopy(os.path.join(OUT, "causes-copy.FCStd"))
+        pump(0.5)
+        taken = sorted(nums(doc) - have)
+        if check("a saved copy took a version", len(taken) == 1, taken):
+            claim(tree, "a saved copy", taken[0], False, "A copy saved by you")
+            item = row_of(tree, taken[0])
+            check("a saved copy: its kind is 'copy'", item is not None and item.text(1) == "copy",
+                  item and item.text(1))
 
         step(doc, "Edit 4", lambda: setattr(doc.Obj, "Integer", 6))
         have = nums(doc)

@@ -227,14 +227,15 @@ std::set<int64_t> travelling(TransactionStore& store, const std::vector<LogVersi
     for (const auto& kv : newest)
         travel.insert(kv.second);
     long named = 0;
-    std::map<int64_t, long> unnamed;
+    // A branch's own, and the copies' apart (register 1300)
+    std::map<std::pair<int64_t, bool>, long> unnamed;
     for (auto it = versions.rbegin(); it != versions.rend(); ++it) {
         const auto& v = *it;
         if (v.kind == "named") {
             if (keepNamed <= 0 || named++ < keepNamed)
                 travel.insert(v.num);
         }
-        else if (keepNamed >= 0 && unnamed[v.branch]++ < keepSnapshots) {
+        else if (keepNamed >= 0 && unnamed[{v.branch, v.ofCopy()}]++ < keepSnapshots) {
             travel.insert(v.num);
         }
     }
@@ -2662,7 +2663,7 @@ size_t TransactionLogCore::trimCopy(TransactionStore& copy, const std::set<int64
         for (const auto& v : copy.versions()) {
             if (!travel.count(v.num) || !points.count(v.seq))
                 continue;
-            if (v.kind != "named")
+            if (v.kind != "named" && !v.ofCopy())
                 ++unnamed;
             if (!have || v.seq < keep.seq) {
                 keep = v;
@@ -3742,9 +3743,9 @@ void TransactionLog::onRecompute(const std::vector<RecomputedObject>& objects, d
 }
 
 int64_t TransactionLog::onSave(const std::string& path, const Captures& entries,
-                               const Blobs& blobs, int schema)
+                               const Blobs& blobs, int schema, const char* cause)
 {
-    return snapshot("save", path, entries, blobs, schema, "user");
+    return snapshot("save", path, entries, blobs, schema, cause);
 }
 
 bool TransactionLogCore::readRevert(int64_t seq, TransactionLog::Revert& out)
@@ -3998,6 +3999,13 @@ void TransactionLogCore::evictVersions(long keep)
     std::set<int64_t> kept;
     for (const auto& kv : newest)
         kept.insert(kv.second);
+    // Copies are counted apart (register 1300): of the document's own and of
+    // them, whether one of the newest above is among the `keep`
+    bool newestOwn = false, newestCopy = false;
+    for (const auto& v : versions) {
+        if (kept.count(v.num))
+            (v.ofCopy() ? newestCopy : newestOwn) = true;
+    }
     // And one another process reads (docs/WorkerProcess.md sec 3)
     {
         std::lock_guard<std::mutex> lock(_leaseMutex);
@@ -4005,18 +4013,24 @@ void TransactionLogCore::evictVersions(long keep)
     }
     // An unnamed version with a comment stays, as a named one does (344);
     // an older build, knowing no comments, evicts it as any unnamed one
-    std::vector<int64_t> unnamed;
+    std::vector<int64_t> own, copies;
     for (const auto& v : versions) {
         if (v.kind == "unnamed" && v.comment.empty() && !kept.count(v.num))
-            unnamed.push_back(v.num);
+            (v.ofCopy() ? copies : own).push_back(v.num);
     }
     // What is left is the older unnamed ones; keep the last (keep - 1) of
-    // them so that, with the newest, `keep` unnamed versions remain.
-    size_t excess = unnamed.size() + 1 > static_cast<size_t>(keep)
-                        ? unnamed.size() + 1 - static_cast<size_t>(keep) : 0;
-    if (!excess)
+    // them so that, with the newest, `keep` unnamed versions remain -- the
+    // last `keep` where the newest is one of the other sort.
+    auto overLimit = [keep](std::vector<int64_t>& nums, bool withNewest) {
+        const size_t count = nums.size() + (withNewest ? 1 : 0);
+        nums.resize(count > static_cast<size_t>(keep) ? count - static_cast<size_t>(keep) : 0);
+    };
+    overLimit(own, newestOwn);
+    overLimit(copies, newestCopy);
+    std::vector<int64_t> unnamed;
+    std::merge(own.begin(), own.end(), copies.begin(), copies.end(), std::back_inserter(unnamed));
+    if (unnamed.empty())
         return;
-    unnamed.resize(excess);
     FC_LOG("transaction log: evict versions " << unnamed.front() << ".." << unnamed.back());
     // Gone at once, none of them listed or got again; what only they held
     // is collected later: behind a save's own version (collectAtOnce()), or

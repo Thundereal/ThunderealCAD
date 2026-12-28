@@ -193,6 +193,8 @@ QString versionCauseText(const App::LogVersion& v)
     const std::string& c = v.cause;
     if (c == "user")
         return QObject::tr("Saved by you");
+    if (v.ofCopy())
+        return QObject::tr("A copy saved by you");
     if (c == "auto")
         return QObject::tr("Auto saved: every so many steps, or after the autosave interval");
     if (c == "open")
@@ -2885,7 +2887,9 @@ void TransactionLogView::refreshVersions()
         item->setText(VerNum, v.takenOnItsOwn() ? QStringLiteral("*%1").arg(v.num)
                                                 : QString::number(v.num));
         item->setData(VerNum, Qt::UserRole, QVariant::fromValue(static_cast<qlonglong>(v.num)));
-        item->setText(VerKind, QString::fromStdString(v.kind));
+        // A saved copy's says so until it is given a name (register 1300)
+        item->setText(VerKind, v.ofCopy() && v.kind == "unnamed" ? tr("copy")
+                                                                 : QString::fromStdString(v.kind));
         item->setText(VerName, QString::fromStdString(v.name));
         // Its first line, the rest in the tooltip (344)
         const QString comment = QString::fromStdString(v.comment);
@@ -3440,8 +3444,11 @@ QString TransactionLogView::recordText(int64_t seq) const
     }
     else if (kind == QLatin1String("save") || kind == QLatin1String("history")) {
         const auto v = version();
-        lines << (v.num ? tr("The document was saved, as version %1.").arg(v.num)
-                        : tr("The document was saved."));
+        if (v.num && v.ofCopy())
+            lines << tr("A copy of the document was saved, as version %1.").arg(v.num);
+        else
+            lines << (v.num ? tr("The document was saved, as version %1.").arg(v.num)
+                            : tr("The document was saved."));
     }
     else if (kind == QLatin1String("snapshot")) {
         const auto v = version();

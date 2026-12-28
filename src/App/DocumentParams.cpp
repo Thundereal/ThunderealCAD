@@ -962,7 +962,7 @@ static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
         .setDoc("Take an unnamed version of the document every this many undo steps since the last version; 0 for none. Unnamed versions are also taken at each auto-recovery save (the 'Save auto-recovery information' and 'Auto-recovery interval' settings); together they bound how much a crash recovery replays."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogKeepVersions", "TransactionLogKeepVersions", App::ParamInfo::Int, 5)
         .setTitle("Unnamed versions kept")
-        .setDoc("How many unnamed versions the transaction log keeps. When a new one is taken, the oldest unnamed ones over this count are dropped; named versions and the newest version of each branch are never dropped. 0 keeps all. In a saved file at least one is kept per branch."),
+        .setDoc("How many unnamed versions the transaction log keeps. When a new one is taken, the oldest unnamed ones over this count are dropped; named versions and the newest version of each branch are never dropped. The versions of copies saved with Save a Copy are counted apart, up to the same number. 0 keeps all. In a saved file at least one is kept per branch."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogCacheSize", "TransactionLogCacheSize", App::ParamInfo::Int, 256)
         .setTitle("History cache size (MB)")
         .setDoc("Size limit, in MB, of the recomputed shapes the change history keeps only for undo. Past it, the oldest, largest and quickest to recompute are dropped until three quarters of the limit is left; an undo back to a dropped one recomputes it. The newest value of each property and what a version needs always stay. 0 sets no limit."),
@@ -2591,7 +2591,7 @@ void DocumentParams::removeTransactionLogSnapshotTransactions() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogKeepVersions() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"How many unnamed versions the transaction log keeps. When a new one is taken, the oldest unnamed ones over this count are dropped; named versions and the newest version of each branch are never dropped. 0 keeps all. In a saved file at least one is kept per branch.");
+"How many unnamed versions the transaction log keeps. When a new one is taken, the oldest unnamed ones over this count are dropped; named versions and the newest version of each branch are never dropped. The versions of copies saved with Save a Copy are counted apart, up to the same number. 0 keeps all. In a saved file at least one is kept per branch.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

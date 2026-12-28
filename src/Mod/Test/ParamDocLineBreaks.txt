@@ -128,7 +128,6 @@ Preferences/Document/TransactionLogDeltaRatio 1715c9205c
 Preferences/Document/TransactionLogDerived cc8baf3f8b
 Preferences/Document/TransactionLogIdentity 08a10ea0b7
 Preferences/Document/TransactionLogKeepNamed eb39c4987c
-Preferences/Document/TransactionLogKeepVersions 2359e20b07
 Preferences/Document/TransactionLogPullOnSave 007d52aad3
 Preferences/Document/TransactionLogSnapshotTransactions 969c83235d
 Preferences/Document/TransactionLogVerify adad20937a

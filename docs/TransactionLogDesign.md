@@ -622,6 +622,9 @@ the one place derived values are durable.
 - A snapshot (`snapshotToLog`, Python `snapshotTransactionLog`) is a save's
   serialisation into a null writer, composed from the log; refused inside an
   open transaction, during a restore, and on a partial document.
+- A saved copy (`saveCopy()`) makes a version too, with the cause `copy`. The
+  copies' are counted apart from the document's own, each up to the limit, so
+  that copies push no save out (register 1300).
 - Eviction never takes a named version or a branch's newest. Count only; a byte
   or cost limit was not built (cost weighting lives in the cache tier).
 - A version a pin, a branch or a trim stands on cannot be un-named (sec 39);

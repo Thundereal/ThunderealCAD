@@ -197,11 +197,12 @@ public:
      * serialised twice), `blobs` every blob the file carries, `schema` the
      * schema it was written under. Each entry becomes a composite (23.3):
      * its skeleton plus one part per property; each blob an entity the log
-     * holds (23.16). Returns the version number, 0 on failure (reported,
-     * not thrown).
+     * holds (23.16). `cause` is the version's: "copy" for a copy saved
+     * elsewhere. Returns the version number, 0 on failure (reported, not
+     * thrown).
      */
     int64_t onSave(const std::string& path, const Captures& entries, const Blobs& blobs,
-                   int schema);
+                   int schema, const char* cause = "user");
 
     /** The history initialised from a file (sec 16.6).
      *

@@ -311,6 +311,9 @@ struct DocumentP
     /// A saveCopy() without history: the copy embeds nothing, and the
     /// History property the live document had is put back afterwards.
     bool savingWithoutHistory {false};
+    /// The save writes a copy (saveCopy()): the version it makes in the
+    /// document's own log says so (register 1300)
+    bool savingCopy {false};
     /// Said to the user once a session each, not at every save or commit:
     /// a save whose history could not go into the file, a transaction log
     /// that cannot open, no transient folder (Document::embedHistory(),

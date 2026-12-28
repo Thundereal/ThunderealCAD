@@ -1877,6 +1877,16 @@ Gui::LinearGizmo* TaskSketchBasedParameters::makeFitGizmo()
     return fitGizmo;
 }
 
+void TaskSketchBasedParameters::fillFitMenu(QMenu& menu)
+{
+    if (fitJoinType) {
+        addChoicesMenu(menu, tr("Join type"), comboItems(fitJoinType),
+                       fitJoinType->currentIndex(), this, [this](int i) {
+                           fitJoinType->setCurrentIndex(i);
+                       });
+    }
+}
+
 bool TaskSketchBasedParameters::placeFitGizmo()
 {
     auto feature = vp ? freecad_cast<PartDesign::ProfileBased*>(vp->getObject()) : nullptr;
@@ -1967,6 +1977,8 @@ void TaskSketchBasedParameters::onFitChanged(double v)
 void TaskSketchBasedParameters::onFitJoinChanged(int v)
 {
     PartDesign::ProfileBased* pcSketchBased = static_cast<PartDesign::ProfileBased*>(vp->getObject());
+    // from the handle's menu it comes after the event that opened a step
+    setupTransaction(tr("join type"));
     pcSketchBased->FitJoin.setValue((long)v);
     recomputeFeature();
 }

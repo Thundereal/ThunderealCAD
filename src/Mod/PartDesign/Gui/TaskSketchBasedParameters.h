@@ -44,6 +44,7 @@
 #include "Utils.h"
 
 class QLabel;
+class QMenu;
 
 class QComboBox;
 class QCheckBox;
@@ -175,6 +176,8 @@ protected:
     /// To where the outline is now. False where it has no place -- no closed
     /// profile, or none that is flat -- and is hidden
     bool placeFitGizmo();
+    /// Its menu: the group's join type, by which its corners are made
+    void fillFitMenu(QMenu& menu);
     Gui::LinearGizmo* fitGizmo = nullptr;
     /// From the profile's plane to where the feature starts
     Base::Placement fitStart;

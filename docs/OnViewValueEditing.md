@@ -519,6 +519,7 @@ values go to a `Gui::OnViewValueSet` bound to the panel's own spin boxes:
 - Tab, a digit, Enter, Space, Escape as on the fillet (3.2);
 - the handle's menu holds the feature's operations (Reversed, the sides,
   the type, the depth type, the mode, the join type, "Remove <face>");
+  that of a sketch based feature's Tolerance the join type of its corners;
 - a value the feature does not use now has no label and Tab passes it
   over (`OnViewValueSet::setHidden`);
 - Helix and Hole also show values without a handle (pitch, turns, cone

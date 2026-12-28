@@ -6405,8 +6405,10 @@ fc_add_gui_test(GuiTxnLogObjectsAndViews_tests_run txn-log-objects-and-views.py 
 fc_add_gui_test(GuiTxnLogOpsTreeAsDrawn_tests_run txn-log-ops-tree-as-drawn.py --timeout 300)
 
 # register 1301: the list's columns, their widths and order are the user's, kept in the
-# settings by name; the Name's tooltip has every field
+# settings by name; the Name's tooltip has every field; a row's menu goes to the row it
+# undid, the one that undid it and the one it merged
 fc_add_gui_test(GuiTxnPanelColumns_tests_run txn-panel-columns.py --timeout 300)
+fc_add_gui_test(GuiTxnPanelGoesToRows_tests_run txn-panel-goes-to-rows.py --timeout 300)
 
 # register 649 item 11: the operations tree is a model over the store -- a row deleting
 # 2000 objects shows its owners only, in under 0.2 s, no op read; an owner's ops read

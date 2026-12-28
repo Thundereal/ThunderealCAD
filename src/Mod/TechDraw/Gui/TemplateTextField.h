@@ -55,6 +55,13 @@ class TechDrawGuiExport TemplateTextField : public QGraphicsItemGroup
         /// Returns the field name that this TemplateTextField represents
         std::string fieldName() const { return fieldNameStr; }
 
+        /// Whether it is \a templ's text \a name: a page given another
+        /// template keeps its items, and the names may be the same
+        bool isOf(const TechDraw::DrawTemplate* templ, const std::string& name) const
+        {
+            return tmplte == templ && fieldNameStr == name;
+        }
+
         void setRectangle(QRectF rect);
         void setLine(QPointF from, QPointF to);
         void setLineColor(QColor color);

@@ -20,7 +20,12 @@ A page made by TechDraw_PageDefault, its frames never touched. Claims:
      the click works in both;
   6. a page exported as PDF and as SVG and printed to a file with the pointer
      on a field, which is lit, is the same as before it was hovered; so with
-     the frames on. After it the field takes the click again.
+     the frames on. After it the field takes the click again;
+  7. another file chosen for the template: the fields are the new file's and
+     no more -- one with the first three of these alone, one with none, one
+     that cannot be read -- and the first one's again after it;
+  8. another template put on the page: its fields and no more, and a click
+     changes its text, not that of the one before.
 """
 import os
 import re
@@ -318,6 +323,65 @@ def run():
             check("6. %s: after it the underlines are as they were" % tag,
                   now and all(u is on for u in now), now)
             check("6. %s: and the field takes the click" % tag, click(gv, centre) is not None)
+
+        # 7. another file: its fields, and no field over nothing
+        page.ViewObject.ShowFrames = False
+        whole = tmpl.Template
+        many = len(fields(gv))
+        with open(whole, encoding="utf-8") as f:
+            svg = f.read()
+        editable = re.compile(r'\s+freecad:editable="[^"]*"')
+        check("7. set up: the template's fields are the file's",
+              many == len(editable.findall(svg)) and many > 3, many)
+        less = {}
+        for keep in (3, 0):
+            path = less[keep] = os.path.join(OUT, "fields-%d.svg" % keep)
+            count = iter(range(many))
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(editable.sub(lambda m: m.group(0) if next(count) < keep else "", svg))
+            tmpl.Template = path
+            doc.recompute()
+            pump(0.7)
+            now = len(fields(gv))
+            check("7. a file with %d of these fields: that many" % keep, now == keep, now)
+            tmpl.Template = whole
+            doc.recompute()
+            pump(0.7)
+            now = len(fields(gv))
+            check("7. ... the first one again: all its fields", now == many, now)
+        os.rename(tmpl.PageResult, os.path.join(OUT, "taken-away.svg"))
+        page.ViewObject.ShowFrames = True
+        pump(0.7)
+        now = len(fields(gv))
+        check("7. a file that cannot be read has none", now == 0, now)
+        tmpl.Template = whole
+        page.ViewObject.ShowFrames = False
+        doc.recompute()
+        pump(0.7)
+        now = len(fields(gv))
+        check("7. ... read again, all its fields", now == many, now)
+
+        # 8. another template object
+        for keep in (3, 0):
+            other = doc.addObject("TechDraw::DrawSVGTemplate", "Other")
+            other.Template = less[keep]
+            page.Template = other
+            doc.recompute()
+            pump(0.7)
+            found = fields(gv)
+            check("8. a template with %d of these fields put on the page: that many" % keep,
+                  len(found) == keep, len(found))
+            if keep:
+                old = dict(tmpl.EditableTexts)
+                was = click(gv, found[0].rect().center(), "Of the other one")
+                check("8. ... a click changes its text", was is not None
+                      and "Of the other one" in other.EditableTexts.values(), was)
+                check("8. ... and none of the one before", dict(tmpl.EditableTexts) == old)
+            page.Template = tmpl
+            doc.recompute()
+            pump(0.7)
+            now = len(fields(gv))
+            check("8. ... the first one again: all its fields", now == many, now)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

@@ -214,7 +214,7 @@ class TestDraft(unittest.TestCase):
 
         # It is saved with the file ...
         folder = _temp.mkdtemp()
-        path = os.path.join(folder, "draft.FCStd")
+        path = os.path.join(folder, "draft.TStd")
         self.Doc.saveCopy(path)
         doc = FreeCAD.openDocument(path)
         try:
@@ -234,7 +234,7 @@ class TestDraft(unittest.TestCase):
         draft._NeutralEdge = None
         draft._NeutralSense = 0
         self.assertIsNone(draft._NeutralEdge)
-        old = os.path.join(folder, "before.FCStd")
+        old = os.path.join(folder, "before.TStd")
         self.Doc.saveCopy(old)
         doc = FreeCAD.openDocument(old)
         try:

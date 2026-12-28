@@ -146,7 +146,7 @@ def claims(doc, tag):
 
 def run():
     try:
-        path = os.path.join(OUT, "link-hidden.FCStd")
+        path = os.path.join(OUT, "link-hidden.TStd")
         build(path)
         # Saved at schema 4, the format upstream reads, as scanner.FCStd
         # (2025) is: each Part view keeps its colour lists in files of the

@@ -283,7 +283,7 @@ def run(preview):
         pad2.Length = 5
         doc.recompute()
         doc.UndoMode = 1
-        doc.saveAs(os.path.join(made_temp(prefix="fc-pd-multi-"), "m.FCStd"))
+        doc.saveAs(os.path.join(made_temp(prefix="fc-pd-multi-"), "m.TStd"))
         doc.clearUndos()
         settle(1000)
         check("the body as built (%s)" % tag, solid(doc) == expect(15, 5), solid(doc))

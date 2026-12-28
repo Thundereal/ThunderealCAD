@@ -73,7 +73,7 @@ def drive(left=[60]):
         QtCore.QTimer.singleShot(200, drive)
         return
     try:
-        dlg.findChild(QtWidgets.QLineEdit, "theirs").setText(os.path.join(STATE["theirs"], "Asm.FCStd"))
+        dlg.findChild(QtWidgets.QLineEdit, "theirs").setText(os.path.join(STATE["theirs"], "Asm.TStd"))
         dlg.findChild(QtWidgets.QPushButton, "read").click()
         STATE["read"] = rows(dlg)
         dlg.findChild(QtWidgets.QPushButton, "import").click()
@@ -137,33 +137,33 @@ def build():
         box = part.addObject("Part::Box", "Box")
         part.recompute()
         part.commitTransaction()
-        part.saveAs(os.path.join(ours, "Part.FCStd"))
+        part.saveAs(os.path.join(ours, "Part.TStd"))
         asm = FreeCAD.newDocument("SetAsm")
         asm.UndoMode = 1
         asm.openTransaction("link")
         asm.addObject("App::Link", "L").LinkedObject = box
         asm.recompute()
         asm.commitTransaction()
-        asm.saveAs(os.path.join(ours, "Asm.FCStd"))
+        asm.saveAs(os.path.join(ours, "Asm.TStd"))
         for d in (asm, part):
             FreeCAD.closeDocument(d.Name)
         shutil.copytree(ours, theirs)
-        part = FreeCAD.openDocument(os.path.join(theirs, "Part.FCStd"))
+        part = FreeCAD.openDocument(os.path.join(theirs, "Part.TStd"))
         part.Box.Length = 25
         part.recompute()
         part.save()
         bolt = FreeCAD.newDocument("SetBolt")
         cyl = bolt.addObject("Part::Cylinder", "Cyl")
         bolt.recompute()
-        bolt.saveAs(os.path.join(theirs, "Bolt.FCStd"))
-        asm = FreeCAD.openDocument(os.path.join(theirs, "Asm.FCStd"))
+        bolt.saveAs(os.path.join(theirs, "Bolt.TStd"))
+        asm = FreeCAD.openDocument(os.path.join(theirs, "Asm.TStd"))
         asm.addObject("App::Link", "L2").LinkedObject = cyl
         asm.recompute()
         asm.save()
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
         STATE["ours"], STATE["theirs"] = ours, theirs
-        doc = FreeCAD.openDocument(os.path.join(ours, "Asm.FCStd"))
+        doc = FreeCAD.openDocument(os.path.join(ours, "Asm.TStd"))
         STATE["doc"] = doc.Name
         FreeCAD.setActiveDocument(doc.Name)
         FreeCADGui.ActiveDocument = FreeCADGui.getDocument(doc.Name)
@@ -180,18 +180,18 @@ def merged():
         read = STATE.get("read", {})
         check(
             "the dialog lists their set, paired and with its actions",
-            read.get("Part.FCStd", {}).get("action") == "Merge"
-            and read.get("Asm.FCStd", {}).get("action") == "Merge"
-            and read.get("Bolt.FCStd", {}).get("action") == "Write"
-            and read.get("Part.FCStd", {}).get("paired") == "history",
+            read.get("Part.TStd", {}).get("action") == "Merge"
+            and read.get("Asm.TStd", {}).get("action") == "Merge"
+            and read.get("Bolt.TStd", {}).get("action") == "Write"
+            and read.get("Part.TStd", {}).get("paired") == "history",
             read,
         )
         imported = STATE.get("imported", {})
         check(
             "Import brings branches, and holds their file alone",
-            imported.get("Part.FCStd", {}).get("state", "").startswith("branch")
-            and imported.get("Asm.FCStd", {}).get("state", "").startswith("branch")
-            and imported.get("Bolt.FCStd", {}).get("state") == "held",
+            imported.get("Part.TStd", {}).get("state", "").startswith("branch")
+            and imported.get("Asm.TStd", {}).get("state", "").startswith("branch")
+            and imported.get("Bolt.TStd", {}).get("state") == "held",
             imported,
         )
         resumed = STATE.get("resumed", {})
@@ -200,12 +200,12 @@ def merged():
             len(STATE.get("asked", [])) >= 1
             and "not merged" in STATE["asked"][0]
             and STATE.get("mergeable")
-            and resumed.get("Asm.FCStd", {}).get("state", "").startswith("branch")
-            and resumed.get("Bolt.FCStd", {}).get("action") == "Write",
+            and resumed.get("Asm.TStd", {}).get("state", "").startswith("branch")
+            and resumed.get("Bolt.TStd", {}).get("action") == "Write",
             (STATE.get("asked"), resumed),
         )
         doc = FreeCAD.getDocument(STATE["doc"])
-        bolt = os.path.join(STATE["ours"], "Bolt.FCStd")
+        bolt = os.path.join(STATE["ours"], "Bolt.TStd")
         l2 = doc.getObject("L2")
         check(
             "Merge takes their set in",

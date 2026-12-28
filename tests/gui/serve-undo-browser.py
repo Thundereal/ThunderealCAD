@@ -221,7 +221,7 @@ def build():
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(made_temp(prefix="fc-undo-browser-"), "u.FCStd"))
+        doc.saveAs(os.path.join(made_temp(prefix="fc-undo-browser-"), "u.TStd"))
         port = free_port()
         if not check("the document is served headless", FreeCADGui.serveDocument(doc, port)):
             return finish()

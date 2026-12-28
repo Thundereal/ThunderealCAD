@@ -382,7 +382,7 @@ def run():
         # as it is restored rather than by name at every traversal.
         v1.setObjectVisibility(asm, False, "Box2.")
         settle()
-        path = os.path.join(OUT, "reopen.FCStd")
+        path = os.path.join(OUT, "reopen.TStd")
         doc.saveAs(path)
         name = doc.Name
         FreeCAD.closeDocument(name)

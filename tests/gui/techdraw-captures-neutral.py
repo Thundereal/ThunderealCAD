@@ -157,7 +157,7 @@ def run():
         check("no file under the transient directory carries a guarded extension",
               not guarded_files(doc.TransientDir), guarded_files(doc.TransientDir))
 
-        path = os.path.join(OUT, DOC + ".FCStd")
+        path = os.path.join(OUT, DOC + ".TStd")
         doc.saveAs(path)
         settle(0.5)
         with zipfile.ZipFile(path) as z:

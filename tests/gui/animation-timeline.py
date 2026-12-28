@@ -372,7 +372,7 @@ def run():
         # is all that could mark the document modified
         anim.setInterp("Post.Height", 0.0, "Linear")
         # Saved through the Gui document: App's save leaves its flag alone
-        doc.saveAs(os.path.join(made_temp(), "timeline.FCStd"))
+        doc.saveAs(os.path.join(made_temp(), "timeline.TStd"))
         Gui.ActiveDocument.save()
         pump(0.5)
         check("saved: not modified", not Gui.ActiveDocument.Modified)

@@ -24,10 +24,12 @@
 #ifndef _PreComp_
 #include <sstream>
 #include <QDir>
+#include <QFile>
 #include <QMessageBox>
 #endif
 
 
+#include <App/Document.h>
 #include <Base/Exception.h>
 #include "DlgProjectUtility.h"
 #include "ui_DlgProjectUtility.h"
@@ -85,7 +87,13 @@ void DlgProjectUtility::createButton()
         return;
     }
 
-    dest = QDir(dest).absoluteFilePath(QString::fromUtf8("project.fcstd"));
+    // Under the ending of the format the unpacked document is in
+    QFile document(source);
+    const bool compact = document.open(QIODevice::ReadOnly)
+        && document.read(4096).contains("<FCDocument ");
+    const long schema = compact ? App::Document::getCurrentSchemaVersion() : 4;
+    dest = QDir(dest).absoluteFilePath(
+        QStringLiteral("project.") + QString::fromLatin1(App::Document::getFileExtension(schema)));
 
     bool openFile = ui->checkLoadProject->isChecked();
     tryCreateArchive(source, dest, openFile);

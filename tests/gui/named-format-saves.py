@@ -121,7 +121,7 @@ def script_then_window():
           and digest("shared.FCStd") == left
           and os.path.basename(doc.FileName) == "shared.TStd",
           "2 the user's Save writes the compact file beside: %s" % files("shared"))
-    check(len(said) == 1 and "shared.TStd" in said[0] and "does not open in other" in said[0],
+    check(len(said) == 1 and "shared.TStd" in said[0] and "does not open in" in said[0],
           "2 and says so: %s" % said)
     App.closeDocument(doc.Name)
     again = App.openDocument(path("shared.TStd"))

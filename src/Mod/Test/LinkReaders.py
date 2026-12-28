@@ -104,7 +104,7 @@ class LinkReadersBase(unittest.TestCase):
         far = other.addObject("Part::Box", "Far")
         other.recompute()
         if files == 2:
-            other.saveAs(self.path("LinkReadersFar.FCStd"))
+            other.saveAs(self.path("LinkReadersFar.TStd"))
         link = main.addObject("App::Link", "Third")
         link.LinkedObject = far
         link.LinkTransform = True
@@ -310,7 +310,7 @@ class TestLinkReaders(LinkReadersBase):
         main, other, far, target = self.scene(2, 1)
         readers = self.readers(main, target)
         before = self.read(readers)
-        main_path = self.path("LinkReadersMain.FCStd")
+        main_path = self.path("LinkReadersMain.TStd")
         main.saveAs(main_path)
         far_path = other.FileName
         App.closeDocument(main.Name)
@@ -364,7 +364,7 @@ class TestLinkReadersOfAVersion(LinkReadersBase):
         far = part.addObject("Part::Box", "Far")
         part.commitTransaction()
         part.recompute()
-        part.saveAs(self.path("LinkReadersPart.FCStd"))
+        part.saveAs(self.path("LinkReadersPart.TStd"))
         main = self.new("LinkReadersMain")
         main.UndoMode = 1
         link = main.addObject("App::Link", "Third")
@@ -379,7 +379,7 @@ class TestLinkReadersOfAVersion(LinkReadersBase):
         Counter(counter)
         counter.Target = (link, ["Face6"])
         main.recompute()
-        main.saveAs(self.path("LinkReadersMain.FCStd"))
+        main.saveAs(self.path("LinkReadersMain.TStd"))
         self.main, self.runs = main, counter.Runs
         return part, far, main, link
 
@@ -655,7 +655,7 @@ class TestLinkReadersAtRest(LinkReadersBase):
         """The August symptom (ef26d6a4d3): opening left links touched"""
         main, other, far, target = self.scene(2, 2)
         self.readers(main, target)
-        main_path = self.path("LinkReadersMain.FCStd")
+        main_path = self.path("LinkReadersMain.TStd")
         main.saveAs(main_path)
         # the linked file is on disk as the links read it: saved again, its
         # stamp would say it changed

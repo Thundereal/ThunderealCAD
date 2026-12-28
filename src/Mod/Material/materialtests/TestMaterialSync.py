@@ -268,7 +268,7 @@ class MaterialSyncTestCases(unittest.TestCase):
         card = self.newLibraryCard(density="7850.0 kg/m^3")
         doc = self.newDocument()
         self.boxWith(doc, card)
-        project = os.path.join(self.tmp, "relink.FCStd")
+        project = os.path.join(self.tmp, "relink.TStd")
         doc.saveAs(project)
         FreeCAD.closeDocument(doc.Name)
 
@@ -301,7 +301,7 @@ class MaterialSyncTestCases(unittest.TestCase):
         card = self.newLibraryCard()
         doc = self.newDocument()
         self.boxWith(doc, card)
-        project = os.path.join(self.tmp, "unresolved.FCStd")
+        project = os.path.join(self.tmp, "unresolved.TStd")
         doc.saveAs(project)
         FreeCAD.closeDocument(doc.Name)
 

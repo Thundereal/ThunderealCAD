@@ -117,7 +117,7 @@ def run():
     warn = PARAM.GetBool("WarnRecomputeOnRestore", True)
     try:
         PARAM.SetBool("WarnRecomputeOnRestore", True)
-        path = os.path.join(OUT, "counted.FCStd")
+        path = os.path.join(OUT, "counted.TStd")
         old = make(path)
         check("the saved cut names elements with ids", any("#" in k for k in old))
 

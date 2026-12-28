@@ -107,7 +107,7 @@ class TestOwnReferences(Base):
         was = self.said(made)
         folder = tempfile.mkdtemp()
         try:
-            path = os.path.join(folder, "own.FCStd")
+            path = os.path.join(folder, "own.TStd")
             names = {key: o.Name for key, o in made.items()}
             self.doc.saveAs(path)
             App.closeDocument(self.doc.Name)
@@ -204,7 +204,7 @@ class TestOwnReferences(Base):
         self.recompute()
         folder = tempfile.mkdtemp()
         try:
-            path = os.path.join(folder, "old-way.FCStd")
+            path = os.path.join(folder, "old-way.TStd")
             solid = self.solid.Name
             self.doc.saveAs(path)
             App.closeDocument(self.doc.Name)
@@ -524,7 +524,7 @@ class TestOldFiles(unittest.TestCase):
         was = self.was(name + ".json", "recomputed")
         self.assertEqual(differ(*self.follow(was, self.now(doc))), [], "recomputed")
         # Saved, it is a document of today, and opens as that one did
-        path = os.path.join(self.folder, name + "-saved.FCStd")
+        path = os.path.join(self.folder, name + "-saved.TStd")
         doc.saveAs(path)
         App.closeDocument(doc.Name)
         self.doc = doc = App.openDocument(path)
@@ -541,7 +541,7 @@ class TestOldFiles(unittest.TestCase):
                      "pmi-stage-29"):
             doc = self.open(name + ".FCStd")
             was = self.now(doc)
-            path = os.path.join(self.folder, name + "-as-opened.FCStd")
+            path = os.path.join(self.folder, name + "-as-opened.TStd")
             doc.saveAs(path)
             App.closeDocument(doc.Name)
             self.doc = doc = App.openDocument(path)

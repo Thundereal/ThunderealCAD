@@ -208,8 +208,24 @@ step("name over setting", lambda: doc.saveAs(path("d.TStd")), doc, "d.TStd")
 step("lowered", lambda: doc.saveAs(path("e.FCStd")), doc, "e.FCStd")
 
 doc = new("Versioned")
-doc.nameTransactionVersion(doc.snapshotTransactionLog(), "Milestone")
+step("with nothing to lose", lambda: doc.saveAs(path("f1.FCStd")), doc, "f1.FCStd")
+print("NAMED %d" % doc.nameTransactionVersion(doc.getTransactionVersions()[-1]["num"], "Milestone"),
+      flush=True)
 step("named version", lambda: doc.saveAs(path("f.FCStd")), doc, "f.FCStd")
+
+try:
+    import Materials, Part
+    doc = new("Solid")
+    doc.addObject("Part::Box", "Box")
+    step("a solid", lambda: doc.saveAs(path("l.FCStd")), doc, "l.FCStd")
+    doc = new("OwnCard")
+    card = Materials.MaterialManager().getMaterial("92589471-a6cb-4bbc-b748-d425a17dea7d")
+    card.Name = "Steel, but denser"
+    card.setPhysicalValue("Density", "12345.0 kg/m^3")
+    doc.addObject("Part::Box", "Box").ShapeMaterial = card
+    step("a card of one's own", lambda: doc.saveAs(path("m.FCStd")), doc, "m.FCStd")
+except ImportError:
+    print("NO PART", flush=True)
 
 doc = new("NameSet")
 doc.FileName = path("g.FCStd")
@@ -322,8 +338,17 @@ class NamedFormatCases(unittest.TestCase):
     def testALossIsSaid(self):
         self.check("lowered", "e.FCStd", "4", "e.FCStd=standard",
                    said=("e.FCStd", "standard format", "history", "e.TStd"))
+        self.check("with nothing to lose", "f1.FCStd", "4", "f1.FCStd=standard")
+        self.assertEqual(self.after("with nothing to lose"), "NAMED 1")
         self.check("named version", "f.FCStd", "4", "f.FCStd=standard",
                    said=("standard format", "history"))
+
+    def testASolidOfTheLibrarysMaterialLosesNothing(self):
+        if "NO PART" in self.text:
+            self.skipTest("no Part")
+        self.check("a solid", "l.FCStd", "4", "l.FCStd=standard")
+        self.check("a card of one's own", "m.FCStd", "4", "m.FCStd=standard",
+                   said=("standard format", "materials of your own", "m.TStd"))
 
     def testASaveThatFailsChangesNoFormat(self):
         part, facts = self.step("nowhere")

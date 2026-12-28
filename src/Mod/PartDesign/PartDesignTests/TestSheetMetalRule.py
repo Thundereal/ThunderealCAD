@@ -253,7 +253,7 @@ class TestSheetMetalRule(unittest.TestCase):
         rule.ShapeMaterial = card(GAUGES)
         rule.KFactor = 0.3
         self.Doc.recompute()
-        path = os.path.join(_temp.mkdtemp(), "rule.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "rule.TStd")
         self.Doc.saveAs(path)
         FreeCAD.closeDocument(self.Doc.Name)
         self.Doc = FreeCAD.openDocument(path)

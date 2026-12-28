@@ -57,7 +57,7 @@ def run():
         QTest.qWait(800)
         box = None
         for what, kind, act in (
-                ("save as", "save", lambda: doc.saveAs(os.path.join(OUT, "Saves.FCStd"))),
+                ("save as", "save", lambda: doc.saveAs(os.path.join(OUT, "Saves.TStd"))),
                 ("the Save command", "save", lambda: FreeCADGui.runCommand("Std_Save")),
                 ("a snapshot", "snapshot", lambda: doc.snapshotTransactionLog())):
             doc.openTransaction("Before " + what)

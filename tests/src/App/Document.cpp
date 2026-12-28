@@ -219,7 +219,7 @@ TEST_F(DocumentTest, xlinkOfAnUnsavedDocumentDetachesWhenTheTargetCloses)
         ASSERT_NE(linked, nullptr);
         std::string path;
         if (saveTarget) {
-            path = Base::FileInfo::getTempPath() + targetName + ".FCStd";
+            path = Base::FileInfo::getTempPath() + targetName + ".TStd";
             target->saveAs(path.c_str());
         }
 
@@ -281,7 +281,7 @@ int backupsTakenFirst = 0;
 /// prunes the backup this save listed, before this save gets to it
 void takeTheBackupFirst(const std::string& path)
 {
-    if (path.size() > 6 && path.compare(path.size() - 6, 6, ".FCBak") == 0) {
+    if (path.size() > 5 && path.compare(path.size() - 5, 5, ".TBak") == 0) {
         std::error_code ec;
         if (std::filesystem::remove(std::filesystem::u8path(path), ec)) {
             ++backupsTakenFirst;
@@ -293,7 +293,7 @@ int backupsIn(const std::string& dir)
     int n = 0;
     std::error_code ec;
     for (const auto& entry : std::filesystem::directory_iterator(std::filesystem::u8path(dir), ec)) {
-        n += entry.path().extension() == ".FCBak" ? 1 : 0;
+        n += entry.path().extension() == ".TBak" ? 1 : 0;
     }
     return n;
 }
@@ -324,7 +324,7 @@ TEST_F(DocumentTest, aBackupPrunedByAnotherSaveFirstIsNotAnError)
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::u8path(dir), ec);
     ASSERT_FALSE(ec) << dir;
-    const std::string path = dir + "race.FCStd";
+    const std::string path = dir + "race.TStd";
 
     doc()->addObject("App::FeatureTest", "Obj");
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -364,8 +364,8 @@ std::string heldBackupPath;
 /// viewer, a virus scanner): the delete fails and the file stays
 void holdTheBackup(const std::string& path)
 {
-    if (heldBackup == INVALID_HANDLE_VALUE && path.size() > 6
-        && path.compare(path.size() - 6, 6, ".FCBak") == 0) {
+    if (heldBackup == INVALID_HANDLE_VALUE && path.size() > 5
+        && path.compare(path.size() - 5, 5, ".TBak") == 0) {
         heldBackup = CreateFileW(std::filesystem::u8path(path).c_str(),
                                  GENERIC_READ,
                                  FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -396,7 +396,7 @@ TEST_F(DocumentTest, aBackupHeldOpenByAnotherProgramIsStillAnError)
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::u8path(dir), ec);
     ASSERT_FALSE(ec) << dir;
-    const std::string path = dir + "held.FCStd";
+    const std::string path = dir + "held.TStd";
 
     doc()->addObject("App::FeatureTest", "Obj");
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -446,7 +446,7 @@ TEST_F(DocumentTest, aDocumentReadAgainInPlaceEndsAsAnOpen)
 #endif
     const std::string dir = Base::FileInfo::getTempPath() + "revert-ends-as-open-" + pid + "/";
     ASSERT_TRUE(Base::FileInfo(dir).createDirectories());
-    const std::string path = dir + "a.FCStd";
+    const std::string path = dir + "a.TStd";
     doc()->addObject("App::FeatureTest", "Thing");
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
 
@@ -471,7 +471,7 @@ TEST_F(DocumentTest, aDocumentReadAgainInPlaceEndsAsAnOpen)
 
     // Nested inside an open of another file: the open's end only
     auto other = app.newDocument("revertNestedOther", "testUser");
-    const std::string otherPath = dir + "b.FCStd";
+    const std::string otherPath = dir + "b.TStd";
     ASSERT_TRUE(other->saveAs(otherPath.c_str()));
     const std::string otherName = other->getName();
     app.closeDocument(otherName.c_str());

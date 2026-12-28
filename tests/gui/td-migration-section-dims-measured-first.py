@@ -375,7 +375,7 @@ def recompute_once(doc, replay, touch):
 
 def run():
     try:
-        path = os.path.join(OUT, "migrated297.FCStd")
+        path = os.path.join(OUT, "migrated297.TStd")
         make(path)
         later = {}
 
@@ -420,7 +420,7 @@ def run():
               "does not bring the exception back -- made exactly once",
               bounded.get("SDim00") == 1 and set(bounded.values()) == {1}, bounded)
 
-        current = os.path.join(OUT, "current297.FCStd")
+        current = os.path.join(OUT, "current297.TStd")
         make(current, older=False)
         asked, _, _, rp = migrated(current, False, False)
         check("a current file: the migration asked and accepted, the route taken",

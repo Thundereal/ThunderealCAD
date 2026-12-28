@@ -95,14 +95,14 @@ def build():
         obj = part.addObject("App::FeatureTest", "Obj")
         obj.Integer = 1
         part.commitTransaction()
-        part.saveAs(os.path.join(ROOT, "part.FCStd"))
+        part.saveAs(os.path.join(ROOT, "part.TStd"))
         STATE["v"] = int(part.Version.split()[0])
         asm = FreeCAD.newDocument("SetGuiAsm")
         asm.addObject("App::Link", "Plain").LinkedObject = obj
         pin = asm.addObject("App::Link", "Pin")
         pin.LinkedObject = obj
         pin.pinLink("LinkedObject")
-        asm.saveAs(os.path.join(ROOT, "asm.FCStd"))
+        asm.saveAs(os.path.join(ROOT, "asm.TStd"))
         part.openTransaction("two")
         obj.Integer = 2
         part.commitTransaction()
@@ -120,7 +120,7 @@ def build():
 
 def exported():
     try:
-        want = sorted(["asm.FCStd", "part.FCStd", "part.v%d.FCStd" % STATE["v"]])
+        want = sorted(["asm.TStd", "part.TStd", "part.v%d.TStd" % STATE["v"]])
         check("the dialog lists the set", STATE.get("listed") == want, STATE.get("listed"))
         check("with no library file, no library option", STATE.get("libraries") is False)
         out = STATE["out"]
@@ -131,7 +131,7 @@ def exported():
         )
         check("and the manifest", os.path.isfile(os.path.join(out, "FreeCAD-set.json")))
         STATE["asked"] = []
-        os.remove(os.path.join(out, "part.FCStd"))
+        os.remove(os.path.join(out, "part.TStd"))
         drive(out, again)
         FreeCADGui.runCommand("Std_ExportLinkedSet")
     except Exception:
@@ -147,7 +147,7 @@ def again():
             len(STATE.get("asked", [])) == 1,
             STATE.get("asked"),
         )
-        check("and writes when told to", os.path.isfile(os.path.join(out, "part.FCStd")))
+        check("and writes when told to", os.path.isfile(os.path.join(out, "part.TStd")))
     except Exception:
         note("ABORT again:\n" + traceback.format_exc())
     finish()

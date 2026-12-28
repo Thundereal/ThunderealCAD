@@ -1115,7 +1115,7 @@ class TestSteady(unittest.TestCase):
     def test_it_is_kept_with_the_document(self):
         folder = tempfile.mkdtemp()
         try:
-            path = os.path.join(folder, "steady.FCStd")
+            path = os.path.join(folder, "steady.TStd")
             before = self.study.buildModel()["Signature"]
             self.doc.saveAs(path)
             App.closeDocument(self.doc.Name)

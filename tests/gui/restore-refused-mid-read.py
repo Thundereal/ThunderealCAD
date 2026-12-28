@@ -324,8 +324,8 @@ def closeThenRecompute(path):
 
 
 def verbs(path):
-    out = os.path.join(OUT, "saved-as.FCStd")
-    copy = os.path.join(OUT, "copy.FCStd")
+    out = os.path.join(OUT, "saved-as.TStd")
+    copy = os.path.join(OUT, "copy.TStd")
     verbInSnapshot(path, "recompute", lambda d: d.recompute(), lambda r: r is not None)
     verbInSnapshot(path, "undo", lambda d: d.undo(), lambda r: True)
     verbInSnapshot(path, "redo", lambda d: d.redo(), lambda r: True)
@@ -342,7 +342,7 @@ def run():
     log = PARAM.GetInt("TransactionLog", -1)
     try:
         PARAM.SetInt("TransactionLog", 2)
-        path = os.path.join(OUT, "midread.FCStd")
+        path = os.path.join(OUT, "midread.TStd")
         make(path)
         variant = os.environ.get("GT_VARIANT", "")
         if variant not in ("snapshot", "verbs", "cadence"):

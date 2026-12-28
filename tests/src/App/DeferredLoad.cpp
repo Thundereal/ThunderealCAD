@@ -238,7 +238,7 @@ protected:
         TestPayloadProperty::onRestore = {};
         TestPayloadProperty::restoreCount = 0;
         _file = Base::FileInfo::getTempFileName();
-        _file += ".FCStd";
+        _file += ".TStd";
     }
 
     void TearDown() override
@@ -313,7 +313,7 @@ protected:
     {
         if (_file2.empty()) {
             _file2 = Base::FileInfo::getTempFileName();
-            _file2 += ".FCStd";
+            _file2 += ".TStd";
         }
         return _file2;
     }

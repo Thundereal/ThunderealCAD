@@ -71,6 +71,7 @@ class ArchiveNoteCases(unittest.TestCase):
         self.params = FreeCAD.ParamGet(PARAMS)
         self.addCleanup(self.params.RemBool, "ArchiveRandomAccess")
         self.files = {}
+        self.ending = {"compact": ".TStd", "standard": ".FCStd"}
         for kind, schema in (("compact", 5), ("standard", 4)):
             doc = FreeCAD.newDocument("Note" + kind)
             doc.SaveSchemaVersion = schema
@@ -84,10 +85,10 @@ class ArchiveNoteCases(unittest.TestCase):
                     f.write(text)
                 setattr(box, prop, path)
             doc.recompute()
-            path = os.path.join(self.root, "plain-%s.FCStd" % kind)
+            path = os.path.join(self.root, "plain-" + kind + self.ending[kind])
             doc.saveAs(path)
             FreeCAD.closeDocument(doc.Name)
-            self.files[kind] = os.path.join(self.root, kind + ".FCStd")
+            self.files[kind] = os.path.join(self.root, kind + self.ending[kind])
             withNote(path, self.files[kind])
             with zipfile.ZipFile(self.files[kind]) as archive:
                 self.assertEqual(archive.namelist()[:2], [NAME, "Document.xml"])
@@ -169,7 +170,7 @@ class ArchiveNoteCases(unittest.TestCase):
 
     def testItIsSavedAndOpenedAgain(self):
         def claim(kind, path):
-            again = os.path.join(self.root, "again-%s.FCStd" % kind)
+            again = os.path.join(self.root, "again-" + kind + self.ending[kind])
             shutil.copy(path, again)
             doc = FreeCAD.openDocument(again)
             doc.save()
@@ -210,22 +211,22 @@ class CompactFileCases(unittest.TestCase):
 
     def testEveryCompactFileBeginsWithIt(self):
         texts = []
-        for name in ("own.TStd", "common.FCStd"):
+        for name in ("own.TStd", "second.TStd"):
             self.doc.saveAs(self.path(name))
             texts.append(self.text(self.path(name)))
         self.doc.Box.Length = 12
         self.doc.recompute()
         self.doc.save()
-        texts.append(self.text(self.path("common.FCStd")))
+        texts.append(self.text(self.path("second.TStd")))
         self.doc.saveCopy(self.path("copy.TStd"))
         texts.append(self.text(self.path("copy.TStd")))
         self.doc.saveCopy(self.path("bare.TStd"), False)
         texts.append(self.text(self.path("bare.TStd")))
         # Into the file's history only: the archive is written again from the one there
         self.doc.saveToLog("kept")
-        texts.append(self.text(self.path("common.FCStd")))
+        texts.append(self.text(self.path("second.TStd")))
         self.doc.exportLinkedSet(self.path("set"))
-        texts.append(self.text(os.path.join(self.root, "set", "common.FCStd")))
+        texts.append(self.text(os.path.join(self.root, "set", "second.TStd")))
         self.assertEqual(len(set(texts)), 1, texts)
         said = texts[0].decode("ascii")
         self.assertIn(FreeCAD.ConfigGet("ExeName"), said)

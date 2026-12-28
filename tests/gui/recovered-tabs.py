@@ -132,7 +132,7 @@ def page_alone():
     before = tabs()
     check("the page in a tab of its own first",
           sorted(p for _t, p in before) == [["3D"], ["page"]], before)
-    path = os.path.join(OUT, "alone.FCStd")
+    path = os.path.join(OUT, "alone.TStd")
     doc.saveAs(path)
     App.closeDocument(doc.Name)
     settle(0.5)

@@ -76,7 +76,7 @@ from PySide import QtCore
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
-PATH = os.path.join(OUT, "drain-meshes-%d.FCStd")
+PATH = os.path.join(OUT, "drain-meshes-%d.TStd")
 PLATES = 4
 HOLES = int(os.environ.get("GT_HOLES", "480"))
 SPHERES = 10

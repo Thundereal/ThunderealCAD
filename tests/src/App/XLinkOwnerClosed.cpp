@@ -65,7 +65,7 @@ protected:
 
     void save(App::Document* doc)
     {
-        const fs::path file = _dir / (std::string(doc->getName()) + ".FCStd");
+        const fs::path file = _dir / (std::string(doc->getName()) + ".TStd");
         ASSERT_TRUE(doc->saveAs(file.string().c_str()));
     }
 

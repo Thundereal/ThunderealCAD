@@ -607,7 +607,7 @@ def create_test_file(file_name="bim_test_objects", file_path=None):
     file_path: str, optional
         It defaults to `None`.
         When given, the document is saved to this full path (with the
-        `.FCStd` extension) after creation.
+        `.TStd` extension) after creation.
 
     Returns
     -------

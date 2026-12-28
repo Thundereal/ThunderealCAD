@@ -210,7 +210,7 @@ def cut(name, folder):
     c.Tool = cyl
     doc.recompute()
     doc.commitTransaction()
-    doc.saveAs(os.path.join(folder, name + ".FCStd"))
+    doc.saveAs(os.path.join(folder, name + ".TStd"))
     return doc
 
 
@@ -452,7 +452,7 @@ def run():
         check("a colour by name keeps the name's material (%r)" % gloss(at(vp, itop)),
               gloss(at(vp, itop)) == 0.25 and rgb(vp.DiffuseColor[itop]) == BLUE)
         there = shown(doc.Box)
-        path = os.path.join(folder, "PaintLook.FCStd")
+        path = os.path.join(folder, "PaintLook.TStd")
         doc.saveAs(path)
         App.closeDocument(doc.Name)
         doc = App.openDocument(path)
@@ -612,7 +612,7 @@ def run():
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(folder, "PaintRestore.FCStd"))
+        doc.saveAs(os.path.join(folder, "PaintRestore.TStd"))
         vp = doc.Box.ViewObject
         top, bottom = face(doc.Box, ZMin=10), face(doc.Box, ZMax=0)
         paint(doc, "green bottom", "Box", {bottom: GREEN})
@@ -652,7 +652,7 @@ def run():
             d.addObject("Part::Box", "Box")
             d.recompute()
             d.commitTransaction()
-            d.saveAs(os.path.join(folder, name + ".FCStd"))
+            d.saveAs(os.path.join(folder, name + ".TStd"))
             return d
 
         def asked(pv):

@@ -7,7 +7,7 @@ Linked Set their set is read and imported, and `Part` set to Keep ours.
 
 Claims:
   - Merge asks first: one reference will not resolve, `L3.LinkedObject ->
-    Part.FCStd#Cyl`, and it offers to merge `Part.FCStd` too; the top's
+    Part.TStd#Cyl`, and it offers to merge `Part.TStd` too; the top's
     line says so;
   - taking the offer, `Part` is merged with the top: our `Asm` links our
     `Part`'s cylinder, and nothing is reported.
@@ -82,10 +82,10 @@ def drive(left=[60]):
         return
     try:
         dlg.findChild(QtWidgets.QLineEdit, "theirs").setText(
-            os.path.join(STATE["theirs"], "Asm.FCStd"))
+            os.path.join(STATE["theirs"], "Asm.TStd"))
         dlg.findChild(QtWidgets.QPushButton, "read").click()
         dlg.findChild(QtWidgets.QPushButton, "import").click()
-        row = lines(dlg)["Part.FCStd"][0]
+        row = lines(dlg)["Part.TStd"][0]
         action = dlg.findChild(QtWidgets.QComboBox, "action%d" % row)
         action.setCurrentIndex(action.findData(KEEP_OURS))
         ANSWER.start(200)
@@ -108,29 +108,29 @@ def build():
         box = part.addObject("Part::Box", "Box")
         part.recompute()
         part.commitTransaction()
-        part.saveAs(os.path.join(ours, "Part.FCStd"))
+        part.saveAs(os.path.join(ours, "Part.TStd"))
         asm = FreeCAD.newDocument("RefAsm")
         asm.UndoMode = 1
         asm.openTransaction("link")
         asm.addObject("App::Link", "L").LinkedObject = box
         asm.recompute()
         asm.commitTransaction()
-        asm.saveAs(os.path.join(ours, "Asm.FCStd"))
+        asm.saveAs(os.path.join(ours, "Asm.TStd"))
         for d in (asm, part):
             FreeCAD.closeDocument(d.Name)
         shutil.copytree(ours, theirs)
-        part = FreeCAD.openDocument(os.path.join(theirs, "Part.FCStd"))
+        part = FreeCAD.openDocument(os.path.join(theirs, "Part.TStd"))
         cyl = part.addObject("Part::Cylinder", "Cyl")
         part.recompute()
         part.save()
-        asm = FreeCAD.openDocument(os.path.join(theirs, "Asm.FCStd"))
+        asm = FreeCAD.openDocument(os.path.join(theirs, "Asm.TStd"))
         asm.addObject("App::Link", "L3").LinkedObject = cyl
         asm.recompute()
         asm.save()
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
         STATE["ours"], STATE["theirs"] = ours, theirs
-        doc = FreeCAD.openDocument(os.path.join(ours, "Asm.FCStd"))
+        doc = FreeCAD.openDocument(os.path.join(ours, "Asm.TStd"))
         STATE["doc"] = doc.Name
         FreeCAD.setActiveDocument(doc.Name)
         FreeCADGui.ActiveDocument = FreeCADGui.getDocument(doc.Name)
@@ -150,14 +150,14 @@ def merged():
             "Merge asks first, naming the reference, and offers to merge Part too",
             len(asked) == 1
             and "1 reference" in asked[0]
-            and "L3.LinkedObject -> Part.FCStd#Cyl" in asked[0]
-            and any(t.startswith("Merge Part.FCStd too") for t in offered[0]),
+            and "L3.LinkedObject -> Part.TStd#Cyl" in asked[0]
+            and any(t.startswith("Merge Part.TStd too") for t in offered[0]),
             (asked, offered),
         )
-        top = STATE.get("lines", {}).get("Asm.FCStd", (0, "", ""))
+        top = STATE.get("lines", {}).get("Asm.TStd", (0, "", ""))
         check(
             "the top's line says so",
-            "will not resolve" in top[1] and "Part.FCStd#Cyl" in top[2],
+            "will not resolve" in top[1] and "Part.TStd#Cyl" in top[2],
             top,
         )
         doc = FreeCAD.getDocument(STATE["doc"])
@@ -167,7 +167,7 @@ def merged():
             "taken, Part is merged with the top: our Asm links our Part's cylinder",
             cyl is not None
             and os.path.realpath(cyl.Document.FileName)
-            == os.path.realpath(os.path.join(STATE["ours"], "Part.FCStd"))
+            == os.path.realpath(os.path.join(STATE["ours"], "Part.TStd"))
             and dialog() is None,
             (l3, cyl and cyl.Document.FileName),
         )

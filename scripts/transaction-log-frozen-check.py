@@ -108,7 +108,7 @@ def run():
         box = part.addObject("Part::Box", "Box")
         part.commitTransaction()
         part.recompute()
-        partPath = os.path.join(base, "frozenpart.FCStd")
+        partPath = os.path.join(base, "frozenpart.TStd")
         part.saveAs(partPath)
         first = int(part.Version.split()[0])
         part.openTransaction("longer")
@@ -130,7 +130,7 @@ def run():
         link = asm.addObject("App::Link", "L")
         link.LinkedObject = box
         asm.commitTransaction()
-        asm.saveAs(os.path.join(base, "frozenasm.FCStd"))
+        asm.saveAs(os.path.join(base, "frozenasm.TStd"))
         link.pinLink("LinkedObject", first)
         frozen = link.LinkedObject.Document
         settle()

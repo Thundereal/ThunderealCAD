@@ -164,7 +164,7 @@ def pump(seconds):
 
 
 def make(kind, tag):
-    path = os.path.join(OUT, "leaves-%s.FCStd" % kind)
+    path = os.path.join(OUT, "leaves-%s.TStd" % kind)
     script = os.path.join(OUT, "make-%s.py" % kind)
     with open(script, "w", encoding="utf-8") as f:
         f.write(MAKER % (kind, tag, HOLES["P"], HOLES["Q"], HOLES["R"], path))
@@ -334,7 +334,7 @@ def shared(tag):
     pump(0.5)
 
     # the picture: one explicit camera, the flat build's fit, on both
-    flat_path = os.path.join(OUT, "leaves-shared-flat.FCStd")
+    flat_path = os.path.join(OUT, "leaves-shared-flat.TStd")
     shutil.copyfile(path, flat_path)
     PART.SetBool("ShapeInstancing", False)
     try:

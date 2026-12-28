@@ -90,7 +90,7 @@ def case(name, with_link, placed=True):
     doc.recompute()
     settle()
     live = sweep(front(doc))
-    path = os.path.join(OUT, name + ".FCStd")
+    path = os.path.join(OUT, name + ".TStd")
     doc.saveAs(path)
     FreeCAD.closeDocument(doc.Name)
     settle()

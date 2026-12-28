@@ -2337,7 +2337,7 @@ protected:
         ExpressionImageBridgeTest::SetUp();
         if (IsSkipped())
             return;
-        path = std::string(std::tmpnam(nullptr)) + "-fcxaccept.FCStd";
+        path = std::string(std::tmpnam(nullptr)) + "-fcxaccept.TStd";
         auto tmp = App::GetApplication().newDocument("FcxAccept", "testUser");
         auto o = tmp->addObject("App::FeaturePython", "Obj");
         auto width = Base::freecad_dynamic_cast<App::PropertyFloat>(
@@ -2479,7 +2479,7 @@ TEST_F(ExpressionImageAcceptanceTest, foreignDocGrantRevokeCycle)
     using App::ExpressionSecurity::Permission;
     using App::ExpressionSecurity::Runtime;
 
-    std::string path2 = std::string(std::tmpnam(nullptr)) + "-fcxother.FCStd";
+    std::string path2 = std::string(std::tmpnam(nullptr)) + "-fcxother.TStd";
     auto other = App::GetApplication().newDocument("FcxOther", "testUser");
     auto remote = other->addObject("App::FeaturePython", "Remote");
     auto depth = Base::freecad_dynamic_cast<App::PropertyFloat>(
@@ -3828,7 +3828,7 @@ struct SourceDocument
         doc = App::GetApplication().newDocument(docName, "testUser");
         name = doc->getName();
         lib = addLibrary(doc, "Lib", "brackets", text);
-        path = Base::FileInfo::getTempPath() + name + ".FCStd";
+        path = Base::FileInfo::getTempPath() + name + ".TStd";
         doc->saveAs(path.c_str());
     }
     ~SourceDocument()
@@ -4011,7 +4011,7 @@ TEST_F(ExpressionImageEvalTest, programsSurfaceRecordedAtSave)
     obj->ExpressionEngine.setValue(
         path,
         std::shared_ptr<App::Expression>(App::Expression::parse(obj, "Width * 2").release()));
-    std::string file = Base::FileInfo::getTempFileName() + ".FCStd";
+    std::string file = Base::FileInfo::getTempFileName() + ".TStd";
     ASSERT_TRUE(doc->saveAs(file.c_str()));
     const char* stamp = doc->Meta.getValue("ExpressionSurface");
     ASSERT_NE(stamp, nullptr);
@@ -4019,7 +4019,7 @@ TEST_F(ExpressionImageEvalTest, programsSurfaceRecordedAtSave)
 
     auto plain = App::GetApplication().newDocument("FcxSurfacePlain", "plain");
     plain->addObject("App::FeaturePython", "Nothing");
-    std::string plainFile = Base::FileInfo::getTempFileName() + ".FCStd";
+    std::string plainFile = Base::FileInfo::getTempFileName() + ".TStd";
     ASSERT_TRUE(plain->saveAs(plainFile.c_str()));
     EXPECT_EQ(plain->Meta.getValue("ExpressionSurface"), nullptr);
     App::GetApplication().closeDocument(plain->getName());

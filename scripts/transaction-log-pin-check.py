@@ -87,7 +87,7 @@ def run():
         box = part.addObject("Part::Box", "Box")
         part.commitTransaction()
         part.recompute()
-        partPath = os.path.join(base, "pinpart.FCStd")
+        partPath = os.path.join(base, "pinpart.TStd")
         part.saveAs(partPath)
         first = int(part.Version.split()[0])
         part.openTransaction("longer")
@@ -101,7 +101,7 @@ def run():
         link = asm.addObject("App::Link", "L")
         link.LinkedObject = box
         asm.commitTransaction()
-        asm.saveAs(os.path.join(base, "pinasm.FCStd"))
+        asm.saveAs(os.path.join(base, "pinasm.TStd"))
         Gui.setActiveDocument(asm.Name)
         settle()
 
@@ -198,7 +198,7 @@ def run():
         settle()
         check("the Gui saved the version: %r" % (seen,), ok)
         check("after a warning naming it: %r" % (seen[:1],),
-              len(seen) >= 1 and ("version %d of pinpart.FCStd" % first) in seen[0])
+              len(seen) >= 1 and ("version %d of pinpart.TStd" % first) in seen[0])
         check("and naming the file's open document",
               len(seen) >= 1 and part.Label in seen[0])
         check("then the re-pin offer: %r" % (seen[1:2],),

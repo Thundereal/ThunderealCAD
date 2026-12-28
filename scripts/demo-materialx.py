@@ -4,7 +4,7 @@ A grid of spheres, each one shaded by a MaterialX document EMBEDDED in
 the saved file: the `.mtlx` text rides an `App::ShaderProgram` with
 `Dialect = MATERIALX`, an `App::Shader` groups it, and an
 `App::ShaderBinding` with Object scope binds it to one ball. Nothing points
-at a file on disk, so the `.FCStd` carries every material in it and
+at a file on disk, so the `.TStd` carries every material in it and
 opens the same anywhere.
 
 The documents come from `scripts/materialx/` (see the README there for
@@ -28,7 +28,7 @@ the two shots can be held side by side. It needs a build with
 BUILD_CYCLES; without one it says so and the raster shot still stands.
 
 Usage: FreeCAD scripts/demo-materialx.py       (GUI or xvfb)
-Env:   MTLX_DOC     save path (default data/examples/render/materialx-showcase.FCStd)
+Env:   MTLX_DOC     save path (default data/examples/render/materialx-showcase.TStd)
        MTLX_SHOT    screenshot path (optional, saveRenderDump)
        MTLX_CYCLES  "1" = also render the frame with Cycles
        MTLX_CYCLES_SHOT  where that goes (default: MTLX_SHOT with a

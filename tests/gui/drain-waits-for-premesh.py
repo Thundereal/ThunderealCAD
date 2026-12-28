@@ -57,7 +57,7 @@ from PySide import QtCore
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
-PATH = os.path.join(OUT, "drain-waits-%d.FCStd")
+PATH = os.path.join(OUT, "drain-waits-%d.TStd")
 PLATES = int(os.environ.get("GT_PLATES", "2"))
 HOLES = int(os.environ.get("GT_HOLES", "1500"))
 SPHERES = int(os.environ.get("GT_SPHERES", "20"))

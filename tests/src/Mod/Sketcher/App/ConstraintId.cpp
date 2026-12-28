@@ -121,7 +121,7 @@ protected:
 
     std::string tempPath(const char* name)
     {
-        return Base::FileInfo::getTempPath() + _docName + "-" + name + ".FCStd";
+        return Base::FileInfo::getTempPath() + _docName + "-" + name + ".TStd";
     }
 
     std::string _docName;

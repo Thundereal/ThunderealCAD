@@ -73,7 +73,7 @@ except ImportError:
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
-PATH = os.path.join(OUT, "claim-quit.FCStd")
+PATH = os.path.join(OUT, "claim-quit.TStd")
 HOLES = int(os.environ.get("GT_HOLES", "3000"))
 HOW = os.environ.get("GT_QUIT_HOW", "exit")
 # "nested" (its own row): Nest is [[A, B], [A moved]], which the instanced

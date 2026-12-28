@@ -188,6 +188,24 @@ std::string uidOf(const std::string& xml)
     return to == std::string::npos ? std::string() : xml.substr(from, to - from);
 }
 
+/// The place `relative` of their file under the ending of the format it is in:
+/// one renamed by hand has the other's, and the copy's name would decide its
+/// format (register 1220). As it is where another of the set has that place.
+std::string placeInFormat(const std::string& theirs, const std::string& relative,
+                          const std::vector<SetImportFile>& files)
+{
+    std::string xml;
+    if (!FileBlobManager::readArchiveMember(theirs, "Document.xml", xml))
+        return relative;
+    const std::string place =
+        Document::fileNameForSchema(relative, xml.find("<FCDocument ") != std::string::npos ? 5 : 4);
+    for (const auto& f : files) {
+        if (f.theirs != theirs && f.relative == place)
+            return relative;
+    }
+    return place;
+}
+
 /// The file a saved link of the file `owner` names: through its library
 /// when this machine has it, else its path, relative to the owner's
 /// folder. Empty for a link to the owner's own file.
@@ -904,7 +922,8 @@ SetImportResult App::importSet(const SetImportPlan& plan)
     auto holdAlone = [&](const SetImportFile& f) {
         const std::string& theirTop = result.name;
         // Their path, with no way out of the folder it is written in.
-        QStringList parts = QDir::cleanPath(qs(f.relative)).split(QLatin1Char('/'));
+        QStringList parts = QDir::cleanPath(qs(placeInFormat(f.theirs, f.relative, plan.files)))
+                                .split(QLatin1Char('/'));
         for (auto& part : parts) {
             if (part == QStringLiteral(".."))
                 part = QStringLiteral("_up");
@@ -965,7 +984,8 @@ SetImportResult App::importSet(const SetImportPlan& plan)
             // Under our folder: a file outside theirs -- a library beside
             // both -- goes under _external/, as the export lays it out,
             // never up to where their own file is (sec 39, L1).
-            const QString rel = QDir::cleanPath(qs(f.relative));
+            const QString rel =
+                QDir::cleanPath(qs(placeInFormat(f.theirs, f.relative, plan.files)));
             const bool outside = QDir::isAbsolutePath(rel) || rel == QStringLiteral("..")
                 || rel.startsWith(QStringLiteral("../"));
             r.writeTo = ss(QDir::cleanPath(ourDir.absoluteFilePath(

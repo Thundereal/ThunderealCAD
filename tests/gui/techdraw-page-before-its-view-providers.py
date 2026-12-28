@@ -44,11 +44,11 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "PageBeforeProviders"
-PATH = os.path.join(OUT, DOC + ".FCStd")
+PATH = os.path.join(OUT, DOC + ".TStd")
 # the same document saved before its page was opened, for entry 151's round:
 # opened from this file its name is the file's
 DOC_CLOSED = DOC + "Closed"
-PATH_CLOSED = os.path.join(OUT, DOC_CLOSED + ".FCStd")
+PATH_CLOSED = os.path.join(OUT, DOC_CLOSED + ".TStd")
 GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
 RENDER = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
 KEYS = (("PageRendererVg", False), ("PageRendererVgComposite", True),

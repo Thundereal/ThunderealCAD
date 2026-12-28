@@ -568,7 +568,7 @@ class TestSheetMetalFlatLayout(unittest.TestCase):
         volume = self.solid(flat).Volume
         center = self.solid(flat).CenterOfMass
         area = sheet.FlatArea.Value
-        path = os.path.join(_temp.mkdtemp(), "flat.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "flat.TStd")
         names = wall.Name, self.Body.Name
         self.Doc.saveAs(path)
         FreeCAD.closeDocument(self.Doc.Name)

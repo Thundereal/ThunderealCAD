@@ -243,7 +243,7 @@ def run():
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(made_temp(prefix="fc-undo-desktop-"), "d.FCStd"))
+        doc.saveAs(os.path.join(made_temp(prefix="fc-undo-desktop-"), "d.TStd"))
         settle(1000)
         view = FreeCADGui.getDocument(DOC).mdiViewsOfType("Gui::View3DInventor")[0]
         port = free_port()

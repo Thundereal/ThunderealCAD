@@ -3155,6 +3155,8 @@ struct SaveTarget
         , opened(doc->FileName.getStrValue())
         , target(doc->getSaveFileName())
         , existed(target != opened && Base::FileInfo(target).exists())
+        , misnamed(App::Document::schemaForName(opened) != 0
+                   && doc->getFileSchemaVersion() == doc->getSaveSchemaVersion())
     {}
 
     /** Said once the save is through: a file other builds read was left as
@@ -3172,11 +3174,13 @@ struct SaveTarget
                                       .arg(saved.toHtmlEscaped())
                                 : QObject::tr("<b>Saved as %1.</b>").arg(saved.toHtmlEscaped()),
                         QMessageBox::Ok, getMainWindow());
-        box.setInformativeText(
-            QObject::tr("%1 is unchanged. The new format does not open in other FreeCAD "
-                        "versions, so it gets its own file. To update %1 itself, use Save As "
-                        "with the standard format.")
-                .arg(kept));
+        box.setInformativeText(misnamed
+            ? QObject::tr("%1 is unchanged. Its name did not fit the format it is in, so the "
+                          "document has a file of the right name now.").arg(kept)
+            : QObject::tr("%1 is unchanged. The new format does not open in other FreeCAD "
+                          "versions, so it gets its own file. To update %1 itself, use Save As "
+                          "with the standard format.")
+                  .arg(kept));
         box.exec();
         getMainWindow()->appendRecentFile(QString::fromUtf8(target.c_str()));
     }
@@ -3185,6 +3189,8 @@ struct SaveTarget
     std::string opened;
     std::string target;
     bool existed;
+    /// Its name was not that of the format it is in
+    bool misnamed;
 };
 
 /** `fn` given the extension of the format about to be written, asking before

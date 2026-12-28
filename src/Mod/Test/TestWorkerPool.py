@@ -1470,7 +1470,7 @@ class TestWorkerPool(unittest.TestCase):
         was = self.doc.TransientDir
         folder = _temp.mkdtemp(prefix="fc-firstsave-")
         self.addCleanup(shutil.rmtree, folder, True)
-        self.doc.saveAs(os.path.join(folder, "first.FCStd"))
+        self.doc.saveAs(os.path.join(folder, "first.TStd"))
         self.assertNotEqual(self.doc.TransientDir, was)
         self.assertFalse(os.path.exists(was))
         info = self.pool.info()
@@ -1525,7 +1525,7 @@ class TestWorkerPool(unittest.TestCase):
         folder = _temp.mkdtemp(prefix="fc-firstsave-")
         self.addCleanup(shutil.rmtree, folder, True)
         began = time.monotonic()
-        self.doc.saveAs(os.path.join(folder, "first.FCStd"))
+        self.doc.saveAs(os.path.join(folder, "first.TStd"))
         took = time.monotonic() - began
         # Not the boot's remainder: seconds wherever it was measured (1.7 s
         # the whole boot on the mini, 5.7 s on the Intel Mac), where the save
@@ -1551,7 +1551,7 @@ class TestWorkerPool(unittest.TestCase):
 
         folder = _temp.mkdtemp(prefix="fc-reuse-")
         self.addCleanup(shutil.rmtree, folder, True)
-        self.doc.saveAs(os.path.join(folder, "reuse.FCStd"))
+        self.doc.saveAs(os.path.join(folder, "reuse.TStd"))
         versions = len(self.doc.getTransactionVersions())
         self.assertGreater(versions, 0)
         self.assertTrue(self.pool.start())
@@ -1673,7 +1673,7 @@ class TestWorkerPool(unittest.TestCase):
         fillet.Base = box
         fillet.Edges = [(e + 1, 1.0, 1.0) for e in range(12)]
         self.doc.recompute()
-        path = os.path.join(tempfile.gettempdir(), "TestWorkerPool-%d.FCStd" % os.getpid())
+        path = os.path.join(tempfile.gettempdir(), "TestWorkerPool-%d.TStd" % os.getpid())
         self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
         self.doc.saveCopy(path)
         for store in (True, False):
@@ -2965,7 +2965,7 @@ class TestWorkerRecompute(unittest.TestCase):
             kept.Kept(gone)
             self.counted("Plain", Input=2)
             self.doc.recompute()
-            path = os.path.join(folder, "unmade.FCStd")
+            path = os.path.join(folder, "unmade.TStd")
             self.doc.saveAs(path)
             App.closeDocument(self.doc.Name)
         finally:
@@ -3033,7 +3033,7 @@ class TestWorkerRecompute(unittest.TestCase):
         self.doc.recompute()
         folder = _temp.mkdtemp(prefix="fc-import-")
         self.addCleanup(shutil.rmtree, folder, True)
-        path = os.path.join(folder, "imported.FCStd")
+        path = os.path.join(folder, "imported.TStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         sys.modules.pop(module, None)
@@ -3131,7 +3131,7 @@ class TestWorkerRecompute(unittest.TestCase):
         SuppressedShape, which its recompute() makes after the execute from
         the shape the execute made. Put in from a worker, the main process
         made it again from the shape put in -- already the base shape -- and
-        wrote nothing over the worker's (scanner.FCStd's suppressed pockets,
+        wrote nothing over the worker's (scanner.TStd's suppressed pockets,
         null after every worker recompute)"""
         import Part
         import Sketcher  # noqa: F401
@@ -3222,7 +3222,7 @@ class TestWorkerRecompute(unittest.TestCase):
         # Kept for the reference: written out by a save
         folder = _temp.mkdtemp(prefix="retained")
         self.addCleanup(shutil.rmtree, folder, True)
-        self.doc.saveAs(os.path.join(folder, "retained.FCStd"))
+        self.doc.saveAs(os.path.join(folder, "retained.TStd"))
         self.assertEqual(kept(cut), ["_BaseShape1", "_BaseShapeRefs"])
         notch.Placement.Base = App.Vector(8, 0, 0)  # and comes back
         info = self.byWorker()
@@ -3261,10 +3261,10 @@ class TestWorkerRecompute(unittest.TestCase):
         binder.Support = [(bound, "")]
         doc.recompute()
         kept.Sleep = sleep
-        path = os.path.join(folder, "checked.FCStd")
+        path = os.path.join(folder, "checked.TStd")
         doc.saveAs(path)
         App.closeDocument(doc.Name)
-        older = os.path.join(folder, "checked-older.FCStd")
+        older = os.path.join(folder, "checked-older.TStd")
         with zipfile.ZipFile(path) as src, zipfile.ZipFile(older, "w") as dst:
             for item in src.infolist():
                 data = src.read(item.filename)
@@ -3347,7 +3347,7 @@ class TestWorkerRecompute(unittest.TestCase):
         (Document.spellNamesByContent(), docs/StringTableContentIds.md sec
         12) just before the recompute is asked for. The worker's copy,
         taken before, went on counting, and the names put in were spelt
-        so: 93 of scanner.FCStd's, different from what this process makes
+        so: 93 of scanner.TStd's, different from what this process makes
         (docs/WorkerProcess.md sec 85)"""
         import shutil
 
@@ -3365,7 +3365,7 @@ class TestWorkerRecompute(unittest.TestCase):
         doc.recompute()
         folder = _temp.mkdtemp(prefix="counted")
         self.addCleanup(shutil.rmtree, folder, True)
-        path = os.path.join(folder, "counted.FCStd")
+        path = os.path.join(folder, "counted.TStd")
         doc.saveAs(path)
         App.closeDocument(doc.Name)
         doc = App.openDocument(path)
@@ -3473,9 +3473,9 @@ class TestWorkerRecompute(unittest.TestCase):
 
         folder = _temp.mkdtemp(prefix="fc-twin-")
         self.addCleanup(shutil.rmtree, folder, True)
-        path = os.path.join(folder, "twin.FCStd")
+        path = os.path.join(folder, "twin.TStd")
         self.doc.saveAs(path)
-        alone_path = os.path.join(folder, "alone.FCStd")
+        alone_path = os.path.join(folder, "alone.TStd")
         shutil.copyfile(path, alone_path)
         change(self.doc)
         info = self.byWorker()
@@ -4450,7 +4450,7 @@ class TestWorkerRecompute(unittest.TestCase):
 
         # saved, and opened again: shown before anything is recomputed
         folder = _temp.mkdtemp(prefix="fc-late-")
-        path = os.path.join(folder, "late.FCStd")
+        path = os.path.join(folder, "late.TStd")
         # deflate, which zipfile reads, for the copy made from it below
         self.doc.BlobCompression = "Deflate"
         # a copy: opening the file saved as itself would give this document
@@ -4470,7 +4470,7 @@ class TestWorkerRecompute(unittest.TestCase):
 
         # a reader that does not know the property: the same file with it
         # under a name no build has opens, the view as it was, none shown
-        unknown = os.path.join(folder, "unknown.FCStd")
+        unknown = os.path.join(folder, "unknown.TStd")
         with zipfile.ZipFile(path) as zin, zipfile.ZipFile(unknown, "w") as zout:
             for item in zin.infolist():
                 data = zin.read(item.filename)
@@ -4537,7 +4537,7 @@ class TestWorkerRecompute(unittest.TestCase):
         # Found by geometry alone, not by the names its elements carry
         dim.SavedNames = ["", ""]
         # Read from a file, as a worker reads the files of a version
-        path = os.path.join(_temp.mkdtemp(prefix="fc-dims-"), "dims.FCStd")
+        path = os.path.join(_temp.mkdtemp(prefix="fc-dims-"), "dims.TStd")
         self.addCleanup(shutil.rmtree, os.path.dirname(path), True)
         self.doc.saveAs(path)
         name = self.doc.Name
@@ -4593,7 +4593,7 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertAlmostEqual(dim.getRawValue(), 10.0)
         if names is not None:
             dim.SavedNames = names
-        path = os.path.join(_temp.mkdtemp(prefix="fc-dimnames-"), "dims.FCStd")
+        path = os.path.join(_temp.mkdtemp(prefix="fc-dimnames-"), "dims.TStd")
         self.addCleanup(shutil.rmtree, os.path.dirname(path), True)
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
@@ -4620,7 +4620,7 @@ class TestWorkerRecompute(unittest.TestCase):
         worker made. Its References2D put in, this process's
         DrawViewDimension::onChanged() made them again from the view --
         before the view's own result was in, so from the projection before
-        the change: scanner.FCStd's migrated dimensions recorded names of
+        the change: scanner.TStd's migrated dimensions recorded names of
         elements of the old projection (19 of its SavedNames, 2026-11-28;
         docs/WorkerProcess.md sec 86)"""
         dim, before = self.dimensionRenumbered(["", ""])
@@ -5612,7 +5612,7 @@ class TestWorkerRecompute(unittest.TestCase):
             obj.Target = self.doc.getObject(target) if isinstance(target, str) else target
         self.doc.recompute()
         self.doc.Waits.touch()
-        path = os.path.join(_temp.mkdtemp(prefix="fc-moved-"), "put-off.FCStd")
+        path = os.path.join(_temp.mkdtemp(prefix="fc-moved-"), "put-off.TStd")
         self.doc.saveCopy(path)
         made = {}
         for by in ("here", "worker"):
@@ -5794,7 +5794,7 @@ class TestWorkerRecompute(unittest.TestCase):
             for info, data in parts:
                 if info.filename == "Document.xml":
                     text, changed = re.subn(
-                        r'(<XLink file=")[^"]*linked-parts\.FCStd("[^>]*? name="[^"]*")',
+                        r'(<XLink file=")[^"]*linked-parts\.TStd("[^>]*? name="[^"]*")',
                         lambda m: m.group(1) + full + m.group(2) + ' resolve="Absolute"',
                         data.decode("utf-8"),
                     )
@@ -5815,7 +5815,7 @@ class TestWorkerRecompute(unittest.TestCase):
         self.addCleanup(document.SetInt, "TransactionLog", log)
         document.SetInt("TransactionLog", 0 if mode == "log off" else log)
         folder = _temp.mkdtemp(prefix="fc-linked-")
-        there = os.path.join(folder, below, "linked-parts.FCStd")
+        there = os.path.join(folder, below, "linked-parts.TStd")
         os.makedirs(os.path.dirname(there), exist_ok=True)
         opened = []
         try:
@@ -5827,7 +5827,7 @@ class TestWorkerRecompute(unittest.TestCase):
             doc = App.newDocument("LinksAFile")
             opened.append(doc.Name)
             doc.UndoMode = 1
-            doc.saveAs(os.path.join(folder, "links-a-file.FCStd"))
+            doc.saveAs(os.path.join(folder, "links-a-file.TStd"))
             link = doc.addObject("App::Link", "Link")
             link.LinkedObject = far
             link.LinkTransform = True
@@ -5904,7 +5904,7 @@ class TestWorkerRecompute(unittest.TestCase):
                         there = self.linkedFileNotOpen(below, mode, gone, True)
                         self.assertEqual(here[0][:2], (10, 11))
                         self.assertIn(
-                            "File: " + ("below/" if below else "") + "linked-parts.FCStd",
+                            "File: " + ("below/" if below else "") + "linked-parts.TStd",
                             here[0][2]["Link"][1],
                         )
                         self.assertEqual(there[0], here[0])
@@ -5919,7 +5919,7 @@ class TestWorkerRecompute(unittest.TestCase):
                 said = [run[0][2].pop("Link") for run in (here, there)]
                 for state, text in said:
                     self.assertEqual(state, ["Invalid", "Touched"])
-                    self.assertRegex(text, r"Object: Far\nFile: (/|[A-Z]:).*/linked-parts\.FCStd$")
+                    self.assertRegex(text, r"Object: Far\nFile: (/|[A-Z]:).*/linked-parts\.TStd$")
                     self.assertNotIn("Workers-", text)
                 self.assertEqual(there[0], here[0])
                 self.assertEqual(here[1], (30, 31, []))
@@ -6386,7 +6386,7 @@ class TestWorkerRecompute(unittest.TestCase):
         self.doc.recompute()
         slow.Input = 2
         self.doc.recompute()
-        path = os.path.join(folder, "times.FCStd")
+        path = os.path.join(folder, "times.TStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)
@@ -6414,7 +6414,7 @@ class TestWorkerRecompute(unittest.TestCase):
         self.doc.recompute()
         slow.Input = 2
         self.doc.recompute()
-        path = os.path.join(folder, "times.FCStd")
+        path = os.path.join(folder, "times.TStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)
@@ -6489,7 +6489,7 @@ class TestWorkerRecompute(unittest.TestCase):
                 forward.append((sid, related))
         self.assertEqual(forward, [])
         names = dict(cut.Shape.ElementMap)
-        path = os.path.join(tempfile.gettempdir(), "TestWorkerLaterStrings.FCStd")
+        path = os.path.join(tempfile.gettempdir(), "TestWorkerLaterStrings.TStd")
         self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
@@ -7294,7 +7294,7 @@ class TestWorkerRecompute(unittest.TestCase):
     def savedXml(self):
         import zipfile
 
-        path = os.path.join(_temp.mkdtemp(prefix="fc-workerresult-"), "kept.FCStd")
+        path = os.path.join(_temp.mkdtemp(prefix="fc-workerresult-"), "kept.TStd")
         self.doc.saveAs(path)
         with zipfile.ZipFile(path) as z:
             return path, z.read("Document.xml").decode("utf-8")
@@ -7324,7 +7324,7 @@ class TestWorkerRecompute(unittest.TestCase):
             obj = mine.addObject("App::FeatureTestWorkerResult", "Kept")
             obj.Input = 2
             mine.recompute()
-            path = os.path.join(_temp.mkdtemp(prefix="fc-workerresult-"), "kept.FCStd")
+            path = os.path.join(_temp.mkdtemp(prefix="fc-workerresult-"), "kept.TStd")
             mine.saveAs(path)
         finally:
             App.closeDocument(mine.Name)
@@ -7339,7 +7339,7 @@ class TestWorkerRecompute(unittest.TestCase):
                    '<Integer value="99"/></Property>')
         xml = (xml[:props] + head.replace('Count="%d"' % count, 'Count="%d"' % (count + 1))
                + ">" + element + xml[end + 1:])
-        foreign = path.replace("kept.FCStd", "foreign.FCStd")
+        foreign = path.replace("kept.TStd", "foreign.TStd")
         with zipfile.ZipFile(path) as src, zipfile.ZipFile(foreign, "w") as dst:
             for item in src.infolist():
                 data = src.read(item.filename)
@@ -7402,7 +7402,7 @@ class TestWorkerRecompute(unittest.TestCase):
         came out new, index 0, its strings to go with the value. The worker
         captured the cut after that, and the put-in read the strings it
         carried -- those marked in the worker -- into this document's table,
-        which its restore clears first: scanner.FCStd's table went from
+        which its restore clears first: scanner.TStd's table went from
         51,683 strings to 34, and every name spelled ids it did not hold
         (docs/StringTableContentIds.md sec 14)"""
         import re
@@ -7662,7 +7662,7 @@ class TestWorkerRecompute(unittest.TestCase):
         part, box = self.quietContainer()
         part.Input = 2
         folder = _temp.mkdtemp(prefix="fc-quietsave-")
-        path = os.path.join(folder, "quiet.FCStd")
+        path = os.path.join(folder, "quiet.TStd")
 
         def objects():
             self.doc.saveAs(path)
@@ -7750,7 +7750,7 @@ class TestWorkerExport(unittest.TestCase):
         made from its copy, which is that: the shapes read back share
         their equal geometry, and the writer meets it in another order --
         the same model, a zero's sign moved between two directions"""
-        path = os.path.join(self.dir, self.doc.Name + ".FCStd")
+        path = os.path.join(self.dir, self.doc.Name + ".TStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

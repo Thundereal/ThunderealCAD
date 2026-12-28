@@ -170,7 +170,9 @@ const [sending, setSending] = createSignal<string | null>(null);
 const sendCopy = () => {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = '.FCStd,.fcstd';
+  // A document's two endings (App::Document::documentExtensions()), as a user
+  // may have them
+  input.accept = '.TStd,.tstd,.FCStd,.fcstd';
   input.onchange = async () => {
     const file = input.files?.[0];
     if (!file) return;

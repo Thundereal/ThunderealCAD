@@ -193,7 +193,7 @@ def run():
     try:
         PARAM.SetBool("WarnRecomputeOnRestore", True)
         VIEW.SetInt("TestDrainHoldMS", HOLD_MS)
-        path = os.path.join(OUT, "reverting.FCStd")
+        path = os.path.join(OUT, "reverting.TStd")
         make(path)
 
         # The open: asked, Yes, made

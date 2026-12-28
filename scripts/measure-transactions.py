@@ -208,7 +208,7 @@ def scenario_bigimport(doc, tmpdir):
 
 def scenario_snapshot(doc, tmpdir):
     mark("snapshot")
-    path = os.path.join(tmpdir, "snapshot.FCStd")
+    path = os.path.join(tmpdir, "snapshot.TStd")
     t0 = time.perf_counter()
     doc.saveCopy(path)
     t1 = time.perf_counter()

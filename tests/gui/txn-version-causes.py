@@ -133,7 +133,7 @@ def run():
         doc = FreeCAD.newDocument("Causes")
         doc.UndoMode = 1
         step(doc, "Make", lambda: doc.addObject("App::FeatureTest", "Obj"))
-        path = os.path.join(OUT, "causes.FCStd")
+        path = os.path.join(OUT, "causes.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         pump(0.5)

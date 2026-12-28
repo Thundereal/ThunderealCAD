@@ -387,7 +387,7 @@ def judge_top_undo():
 def click_one():
     select_only([])
     # saved, so "not modified" means something
-    path = os.path.join(OUT, "click.FCStd")
+    path = os.path.join(OUT, "click.TStd")
     # the drags above left their views touched (X/Y)
     doc().recompute()
     doc().saveAs(path)

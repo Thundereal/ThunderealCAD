@@ -31,7 +31,6 @@
 #include "Actor.h"
 #include "Application.h"
 #include <optional>
-#include <set>
 #include <sstream>
 
 #include "Document.h"
@@ -201,6 +200,8 @@ bool refusedNow(App::Document* doc, const char* verb)
 
 PyObject*  DocumentPy::save(PyObject * args)
 {
+    // The window's own saves come through here too, with a scope open
+    const bool byScript = !App::SaveTrigger::active();
     PythonSaveTrigger trigger;
     if (!PyArg_ParseTuple(args, ""))
         return nullptr;
@@ -208,7 +209,7 @@ PyObject*  DocumentPy::save(PyObject * args)
         return nullptr;
 
     PY_TRY {
-        if (!getDocumentPtr()->save()) {
+        if (!(byScript ? getDocumentPtr()->saveNamed() : getDocumentPtr()->save())) {
             if (getDocumentPtr()->testStatus(Document::VersionDoc))
                 PyErr_SetString(PyExc_ValueError,
                                 "the document is a version of a file and is not saved");
@@ -228,29 +229,10 @@ PyObject*  DocumentPy::save(PyObject * args)
     Py_Return;
 }
 
-/** Say that a script has written a compact file under the ending every FreeCAD
- * takes for its own (register 1220), once for a document.
- *
- * Another FreeCAD opens it as an empty document, and a save there writes that
- * over it. The Save dialog has said it by the time it comes here, and gives such
- * a file its own ending.
- */
-static void sayCompactUnderCommonName(const App::Document& doc, const std::string& file)
-{
-    static std::set<std::string> told;
-    if (doc.getSaveSchemaVersion() < 5 || !Base::FileInfo(file).hasExtension("FCStd")
-        || !told.insert(doc.Uid.getValueStr()).second) {
-        return;
-    }
-    Base::Console().Warning(
-        "'%s' is saved in the compact format: it will not open in any other FreeCAD. For a "
-        "file that opens everywhere, set the document's property SaveSchemaVersion to 4 and "
-        "save it again; that format keeps no history.\n",
-        file.c_str());
-}
-
 PyObject*  DocumentPy::saveAs(PyObject * args)
 {
+    // The window's own saves come through here too, with a scope open
+    const bool byScript = !App::SaveTrigger::active();
     PythonSaveTrigger trigger;
     char* fn;
     if (!PyArg_ParseTuple(args, "et", "utf-8", &fn))
@@ -262,14 +244,18 @@ PyObject*  DocumentPy::saveAs(PyObject * args)
         return nullptr;
 
     PY_TRY {
-        getDocumentPtr()->saveAs(utf8Name.c_str());
-        sayCompactUnderCommonName(*getDocumentPtr(), getDocumentPtr()->FileName.getStrValue());
+        if (byScript)
+            getDocumentPtr()->saveAsNamed(utf8Name.c_str());
+        else
+            getDocumentPtr()->saveAs(utf8Name.c_str());
         Py_Return;
     }PY_CATCH
 }
 
 PyObject*  DocumentPy::saveCopy(PyObject * args)
 {
+    // The window's own saves come through here too, with a scope open
+    const bool byScript = !App::SaveTrigger::active();
     PythonSaveTrigger trigger;
     char* fn;
     PyObject* withHistory = Py_True;
@@ -279,8 +265,10 @@ PyObject*  DocumentPy::saveCopy(PyObject * args)
         return nullptr;
 
     PY_TRY {
-        getDocumentPtr()->saveCopy(fn, Base::asBoolean(withHistory));
-        sayCompactUnderCommonName(*getDocumentPtr(), fn);
+        if (byScript)
+            getDocumentPtr()->saveCopyNamed(fn, Base::asBoolean(withHistory));
+        else
+            getDocumentPtr()->saveCopy(fn, Base::asBoolean(withHistory));
         Py_Return;
     }PY_CATCH
 }

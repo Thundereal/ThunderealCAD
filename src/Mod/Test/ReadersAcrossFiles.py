@@ -108,7 +108,7 @@ class ReadersAcrossFilesBase(unittest.TestCase):
         far = lib.addObject("Part::Box", "Far")
         lib.commitTransaction()
         lib.recompute()
-        lib.saveAs(os.path.join(folder, "AcrossLib.FCStd"))
+        lib.saveAs(os.path.join(folder, "AcrossLib.TStd"))
         main = self.document("AcrossMain")
         main.openTransaction("Make")
         link = main.addObject("App::Link", "Link")
@@ -127,7 +127,7 @@ class ReadersAcrossFilesBase(unittest.TestCase):
         own = main.addObject("Part::Box", "Own")
         main.commitTransaction()
         main.recompute()
-        main.saveAs(os.path.join(folder, "AcrossMain.FCStd"))
+        main.saveAs(os.path.join(folder, "AcrossMain.TStd"))
         return lib, main, far
 
     def read(self, main):
@@ -247,7 +247,7 @@ class TestReadersAcrossFiles(ReadersAcrossFilesBase):
         fuse = lib.addObject("Part::MultiFuse", "Fuse")
         fuse.Shapes = [one, two]
         lib.recompute()
-        lib.saveAs(os.path.join(folder, "AcrossLib.FCStd"))
+        lib.saveAs(os.path.join(folder, "AcrossLib.TStd"))
         main = self.document("AcrossMain")
         link = main.addObject("App::Link", "Link")
         link.LinkedObject = fuse
@@ -257,7 +257,7 @@ class TestReadersAcrossFiles(ReadersAcrossFilesBase):
         binder = main.addObject("PartDesign::SubShapeBinder", "Binder")
         binder.Support = [(fuse, ("",))]
         main.recompute()
-        main.saveAs(os.path.join(folder, "AcrossMain.FCStd"))
+        main.saveAs(os.path.join(folder, "AcrossMain.TStd"))
 
         def follow(where):
             with self.subTest(where=where, claim="the readers of the feature wait"):
@@ -501,7 +501,7 @@ class TestReadersAcrossFilesAtAnOpening(ReadersAcrossFilesBase):
         up = above.addObject("App::Link", "Up")
         up.LinkedObject = main.Link
         above.recompute()
-        above.saveAs(os.path.join(os.path.dirname(main.FileName), "AcrossTop.FCStd"))
+        above.saveAs(os.path.join(os.path.dirname(main.FileName), "AcrossTop.TStd"))
         topPath, libPath = above.FileName, lib.FileName
         for doc in (lib, main, above):
             doc.save()

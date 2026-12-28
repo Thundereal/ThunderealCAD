@@ -86,7 +86,7 @@ def build(path):
 
 
 def run():
-    path = os.path.join(OUT, "binder-map.FCStd")
+    path = os.path.join(OUT, "binder-map.TStd")
     saved = build(path)
     check("the binder is saved with its face colour mapped",
           saved == (True, False, False, False), dict(zip(FLAGS, saved)))

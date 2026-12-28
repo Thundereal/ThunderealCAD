@@ -5274,7 +5274,10 @@ void Document::Restore(Base::XMLReader &reader)
     const long was = std::min<long>(scheme > 0 ? scheme : current, SaveSchemaVersion.getValue());
     if (was < current) {
         SaveSchemaVersion.setValue(current);
-        if (!d->checkingOut && !testStatus(VersionDoc) && !testStatus(Importing)) {
+        // With no window there is no Save that would: a script's keeps the
+        // format of the name (register 1220)
+        if (viewResolver() && !d->checkingOut && !testStatus(VersionDoc)
+                && !testStatus(Importing)) {
             // A plain Save leaves a file other builds read alone and writes
             // the current format beside it, under its own extension.
             const std::string target = getSaveFileName();
@@ -7685,15 +7688,198 @@ std::string Document::findSiblingFile(const std::string& file)
     return Base::FileInfo(other).exists() ? other : std::string();
 }
 
+long Document::schemaForName(const std::string& file)
+{
+    const std::string ext = Base::FileInfo(file).extension();
+    for (long schema : getWritableSchemaVersions()) {
+        if (boost::iequals(ext, getFileExtension(schema)))
+            return schema;
+    }
+    return 0;
+}
+
+long Document::getFileSchemaVersion() const
+{
+    return d->fileSchema;
+}
+
 std::string Document::getSaveFileName() const
 {
     std::string file = FileName.getStrValue();
-    // Only a file this build read in a format others read too, about to be
-    // written in one they do not. Anything else is saved where it is.
-    if (file.empty() || d->fileSchema <= 0 || d->fileSchema >= 5
-            || getSaveSchemaVersion() < 5 || Base::FileInfo(file).isDir())
+    // A name given is the file written; one read or written before has a
+    // format to compare the name with. A folder has no extension of ours.
+    if (file.empty() || d->fileSchema <= 0 || Base::FileInfo(file).isDir())
         return file;
-    return fileNameForSchema(file, getSaveSchemaVersion());
+    const long schema = getSaveSchemaVersion();
+    const std::string named = fileNameForSchema(file, schema);
+    // Raised from a format others read into one they do not: their file is
+    // left. Otherwise the name was wrong before, and a file under the right one
+    // is nobody's who asked for this save: another program's, that moved first.
+    const bool raised = d->fileSchema < 5 && schema >= 5;
+    if (named != file && !raised && Base::FileInfo(named).exists())
+        return file;
+    return named;
+}
+
+namespace
+{
+/// Whether the document has content the standard format has no place for: the
+/// pictures of a texture, a material card of one's own, the files of a set
+bool needsOwnFormat(const Document& doc)
+{
+    auto needs = [](const PropertyContainer& container) {
+        std::vector<Property*> props;
+        container.getPropertyList(props);
+        return std::any_of(props.begin(), props.end(), [](const Property* prop) {
+            auto referrer = dynamic_cast<const BlobReferrerProperty*>(prop);
+            return referrer && !prop->isDerivedFrom<PropertyHistory>()
+                && referrer->blobContentNeedsStore();
+        });
+    };
+    if (needs(doc))
+        return true;
+    // A look's textures are the view's
+    const auto& viewOf = viewResolver();
+    for (auto obj : doc.getObjects()) {
+        const PropertyContainer* view = viewOf ? viewOf(obj) : nullptr;
+        if (needs(*obj) || (view && needs(*view)))
+            return true;
+    }
+    return false;
+}
+
+/// Whether the document has a history somebody would miss: one a file of its
+/// own held, a version with a name or a comment, or a second branch. The few
+/// steps every new document has are none.
+bool hasHistoryToLose(const Document& doc, long fileSchema)
+{
+    if (fileSchema >= 5)
+        return true;
+    TransactionLog* log = const_cast<Document&>(doc).getTransactionLog();
+    if (!log)
+        return false;
+    try {
+        log->flush();
+        if (log->store().branches().size() > 1)
+            return true;
+        const auto versions = log->store().versions();
+        return std::any_of(versions.begin(), versions.end(), [](const LogVersion& v) {
+            return v.kind == "named" || !v.comment.empty();
+        });
+    }
+    catch (const Base::Exception& e) {
+        e.ReportException();
+        return false;
+    }
+}
+}  // namespace
+
+namespace
+{
+void sayNotHeld(const Document& doc, const std::string& file, bool history, bool content)
+{
+    if (!history && !content)
+        return;
+    std::string what = history ? "the document's history" : "";
+    if (content)
+        what += std::string(history ? ", nor " : "")
+            + "its texture images or materials of your own";
+    Base::Console().warning(doc.Label.getStrValue(),
+        "'%s' is saved in the standard format, as its name says, and does not hold %s. "
+        "Save it as '%s' to keep them.\n",
+        file.c_str(), what.c_str(),
+        Base::FileInfo(Document::fileNameForSchema(file, Document::getCurrentSchemaVersion()))
+            .fileName().c_str());
+}
+}  // namespace
+
+namespace
+{
+/// The format a name asks for, while its save runs
+struct NamedFormat
+{
+    NamedFormat(long& schema, long named)
+        : schema(schema)
+        , was(schema)
+    {
+        schema = named;
+    }
+    ~NamedFormat()
+    {
+        schema = was;
+    }
+    NamedFormat(const NamedFormat&) = delete;
+    NamedFormat& operator=(const NamedFormat&) = delete;
+
+    long& schema;
+    const long was;
+};
+
+/// The format the name of a file to write asks for: 0 for none, and for a folder
+long formatOfName(const char* file)
+{
+    return file && !Base::FileInfo(file).isDir() ? Document::schemaForName(file) : 0;
+}
+}  // namespace
+
+bool Document::saveAsNamed(const char* _file)
+{
+    const long named = _file ? schemaForName(_file) : 0;
+    const bool lowered = named && named < 5 && !Base::FileInfo(_file).isDir();
+    const bool history = lowered && !d->saidNotHeld && hasHistoryToLose(*this, d->fileSchema);
+    if (!saveAs(_file))
+        return false;
+    if (lowered && !d->saidNotHeld) {
+        const bool content = needsOwnFormat(*this);
+        d->saidNotHeld = history || content;
+        sayNotHeld(*this, FileName.getStrValue(), history, content);
+    }
+    return true;
+}
+
+bool Document::saveCopyNamed(const char* _file, bool withHistory)
+{
+    if (!saveCopy(_file, withHistory))
+        return false;
+    const long named = _file ? schemaForName(_file) : 0;
+    if (named && named < 5 && !Base::FileInfo(_file).isDir() && !d->saidNotHeld) {
+        const bool history = withHistory && hasHistoryToLose(*this, d->fileSchema);
+        const bool content = needsOwnFormat(*this);
+        d->saidNotHeld = history || content;
+        sayNotHeld(*this, _file, history, content);
+    }
+    return true;
+}
+
+bool Document::saveNamed()
+{
+    const std::string file = FileName.getStrValue();
+    const Base::FileInfo there(file);
+    const long named = there.isDir() ? 0 : schemaForName(file);
+    // A compact file under the standard name can not stay what it is there
+    // and is not lowered either: save() puts it beside. One a script has
+    // named and not written yet is as the name says
+    const bool asNamed = named && (named >= 5 || d->fileSchema < 5 || !there.exists());
+    const bool lowered = asNamed && named < 5 && SaveSchemaVersion.getValue() >= 5;
+    bool saved = false;
+    {
+        const NamedFormat once(d->saveSchemaOnce, asNamed ? named : 0);
+        saved = save();
+    }
+    // (the window has a box for it; and a file a script raises, by an ending
+    // of its own, is where the script said)
+    if (saved && !asNamed && named && FileName.getStrValue() != file)
+        Base::Console().warning(Label.getStrValue(),
+            "Saved as '%s': the name of '%s' is not that of its format, and that file is left "
+            "as it was.\n",
+            FileName.getValue(), file.c_str());
+    if (saved && lowered && !d->saidNotHeld) {
+        const bool history = hasHistoryToLose(*this, 0);
+        const bool content = needsOwnFormat(*this);
+        d->saidNotHeld = history || content;
+        sayNotHeld(*this, file, history, content);
+    }
+    return saved;
 }
 
 static std::string checkFileName(const char *file, long schema) {
@@ -7739,6 +7925,24 @@ void refuseOtherDocumentOfFile(const Document* self, const std::string& file)
 
 bool Document::saveAs(const char* _file)
 {
+    // The name decides the format, whoever gives it, and the document goes on
+    // in it (register 1220). Not saved, it has the one it had
+    const long hadVersion = SaveSchemaVersion.getValue();
+    const long named = formatOfName(_file);
+    if (named && named != getSaveSchemaVersion())
+        SaveSchemaVersion.setValue(named);
+    bool saved = false;
+    struct Back
+    {
+        PropertyInteger& schema;
+        const long had;
+        const bool& saved;
+        ~Back()
+        {
+            if (!saved && schema.getValue() != had)
+                schema.setValue(had);
+        }
+    } back {SaveSchemaVersion, hadVersion, saved};
     std::string file = checkFileName(_file, getSaveSchemaVersion());
     // Naming a host file to write is fs.write (F1, docs/Sandbox.md 7.29).
     // save() writes the document's OWN file and stays the guest's to call
@@ -7776,7 +7980,8 @@ bool Document::saveAs(const char* _file)
 
     try {
         // (save() says the log's values again once the file is in)
-        return save();
+        saved = save();
+        return saved;
     }
     catch (...) {
         // With nothing written there the document is where it was, and its
@@ -7819,6 +8024,9 @@ bool Document::saveAs(const char* _file)
 
 bool Document::saveCopy(const char* _file, bool withHistory) const
 {
+    // The copy is in the format of its name; the document keeps its own
+    // (register 1220)
+    const NamedFormat once(d->saveSchemaOnce, formatOfName(_file));
     std::string file = checkFileName(_file, getSaveSchemaVersion());
     // a copy is a host file written by path, exactly as saveAs (7.29)
     ExpressionSecurity::checkHostPath(ExpressionSecurity::Permission::FsWrite, file);
@@ -7900,6 +8108,15 @@ bool Document::save ()
             Base::FlagToggler<> quiet(d->bookkeeping, false);
             FileName.setValue(target);
             Uid.touch(); // a different file: rename the transient directory, as saveAs does
+        }
+        else if (d->fileSchema > 0 && !Base::FileInfo(target).isDir()
+                 && fileNameForSchema(target, getSaveSchemaVersion()) != target) {
+            Base::Console().warning(Label.getStrValue(),
+                "'%s' is saved where it is, though its name is not that of its format: '%s' is "
+                "there already. Use Save As to give it another name.\n",
+                target.c_str(),
+                Base::FileInfo(fileNameForSchema(target, getSaveSchemaVersion()))
+                    .fileName().c_str());
         }
         // Two processes on one file (docs/TransactionLogJournal.md sec 29.7, 29.8):
         // from the look at the file to the write, under the lock beside it,
@@ -21124,6 +21341,8 @@ long Document::getCurrentSchemaVersion()
 
 long Document::getSaveSchemaVersion() const
 {
+    if (d->saveSchemaOnce)
+        return d->saveSchemaOnce;
     const long requested = SaveSchemaVersion.getValue();
     const auto &versions = getWritableSchemaVersions();
     if (std::find(versions.begin(), versions.end(), requested) != versions.end()) {

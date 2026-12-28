@@ -205,7 +205,7 @@ protected:
     /// The document opens from `file`, with the text `text`
     void opens(const std::string& file, const std::string& text) const
     {
-        const std::string copy = path("opened.FCStd");
+        const std::string copy = path("opened.TStd");
         std::filesystem::copy_file(file, copy);
         App::Document* doc = App::GetApplication().openDocument(copy.c_str());
         ASSERT_NE(doc, nullptr);
@@ -233,7 +233,7 @@ private:
 #ifndef _WIN32  // no limit on a file's size to be set there
 TEST_F(SaveFailsTest, twoInARowLeaveTheFileAndItsBackup)
 {
-    const std::string file = path("part.FCStd");
+    const std::string file = path("part.TStd");
     fill(1000);
     ASSERT_TRUE(_doc->saveAs(file.c_str()));
     fill(1000);
@@ -253,7 +253,7 @@ TEST_F(SaveFailsTest, twoInARowLeaveTheFileAndItsBackup)
 TEST_F(SaveFailsTest, withNoBackupKeptTheFileStays)
 {
     App::DocumentParams::setCreateBackupFiles(false);
-    const std::string file = path("part.FCStd");
+    const std::string file = path("part.TStd");
     fill(1000);
     ASSERT_TRUE(_doc->saveAs(file.c_str()));
     const auto before = all();
@@ -267,7 +267,7 @@ TEST_F(SaveFailsTest, withTheBackupPolicyOffTheFileStays)
 {
     const bool had = App::DocumentParams::getBackupPolicy();
     App::DocumentParams::setBackupPolicy(false);
-    const std::string file = path("part.FCStd");
+    const std::string file = path("part.TStd");
     fill(1000);
     ASSERT_TRUE(_doc->saveAs(file.c_str()));
     const auto before = all();
@@ -299,13 +299,13 @@ TEST_F(SaveFailsTest, withTheBackupPolicyOffTheFileStays)
     }
     fs::permissions(_dir, fs::perms::owner_write, fs::perm_options::add);
     EXPECT_EQ(what.rfind("Not saved: ", 0), 0U) << what;
-    EXPECT_EQ(what.find("part.FCStd."), std::string::npos) << what;
+    EXPECT_EQ(what.find("part.TStd."), std::string::npos) << what;
 }
 #endif
 
 TEST_F(SaveFailsTest, aNewFileThatCannotTakeItsNameLeavesTheOldAndItsBackup)
 {
-    const std::string file = path("part.FCStd");
+    const std::string file = path("part.TStd");
     for (const bool dated : {true, false}) {
         App::DocumentParams::setUseFCBakExtension(dated);
         fill(1000);
@@ -344,7 +344,7 @@ TEST_F(SaveFailsTest, theDocumentsNameIsNeverWithoutAFile)
     // Register 1022: the old file was moved to its backup's name before the new
     // one took its own, and a program ended in between left no document there
     namespace fs = std::filesystem;
-    const std::string file = path("part.FCStd");
+    const std::string file = path("part.TStd");
     heldName = file;
     for (const bool dated : {true, false}) {
         for (const long count : {1L, 3L}) {
@@ -380,7 +380,7 @@ TEST_F(SaveFailsTest, theDocumentsNameIsNeverWithoutAFile)
                 EXPECT_EQ(fs::hard_link_count(file), 1U);
             }
             opens(file, _text->getValue());
-            fs::remove(path("opened.FCStd"));
+            fs::remove(path("opened.TStd"));
         }
     }
 }
@@ -407,7 +407,7 @@ TEST_F(SaveFailsTest, aBackupThatIsNotThereAfterAllIsMadeByAMove)
 {
     // Register 1022: the old file has no other name when the new one is about
     // to take its own
-    const std::string file = path("part.FCStd");
+    const std::string file = path("part.TStd");
     heldName = file;
     for (const bool dated : {true, false}) {
         SCOPED_TRACE(dated ? "dated" : "numbered");
@@ -426,7 +426,7 @@ TEST_F(SaveFailsTest, aBackupThatIsNotThereAfterAllIsMadeByAMove)
             same += it.first != file && it.second == was ? 1 : 0;
         EXPECT_EQ(same, 1) << "the old file is gone, with no backup";
         opens(file, _text->getValue());
-        std::filesystem::remove(path("opened.FCStd"));
+        std::filesystem::remove(path("opened.TStd"));
     }
 }
 
@@ -435,11 +435,11 @@ TEST_F(SaveFailsTest, aLinkToTheDocumentStaysAndItsBackupIsAFileOfItsOwn)
     // The document's name is a symbolic link, one to another link: the save goes
     // to where they lead, and the backup is there and shares nothing with it
     namespace fs = std::filesystem;
-    const std::string file = path("part.FCStd");
+    const std::string file = path("part.TStd");
     const fs::path links = fs::path(path("links"));
     fs::create_directory(links);
-    const fs::path one = links / "one.FCStd";
-    const fs::path two = links / "two.FCStd";
+    const fs::path one = links / "one.TStd";
+    const fs::path two = links / "two.TStd";
     for (const bool dated : {true, false}) {
         SCOPED_TRACE(dated ? "dated" : "numbered");
         App::DocumentParams::setUseFCBakExtension(dated);
@@ -477,7 +477,7 @@ TEST_F(SaveFailsTest, aLinkToTheDocumentStaysAndItsBackupIsAFileOfItsOwn)
             others += it.is_symlink() ? 0 : 1;
         EXPECT_EQ(others, 0) << "something is written beside the links";
         opens(file, _text->getValue());
-        fs::remove(path("opened.FCStd"));
+        fs::remove(path("opened.TStd"));
     }
 }
 
@@ -485,7 +485,7 @@ TEST_F(SaveFailsTest, aFileThatMayNotBeWrittenIsReplacedAndKept)
 {
     // As before: the folder decides whether a name may be taken
     namespace fs = std::filesystem;
-    const std::string file = path("part.FCStd");
+    const std::string file = path("part.TStd");
     fill(1000);
     ASSERT_TRUE(_doc->saveAs(file.c_str()));
     const auto was = all();
@@ -505,7 +505,7 @@ TEST_F(SaveFailsTest, aFileAnotherProgramReadsStaysAloneUntilItIsLetGo)
     for (const bool dated : {true, false}) {
         SCOPED_TRACE(dated ? "dated" : "numbered");
         App::DocumentParams::setUseFCBakExtension(dated);
-        const std::string file = path(dated ? "dated.FCStd" : "numbered.FCStd");
+        const std::string file = path(dated ? "dated.TStd" : "numbered.TStd");
         for (const auto& it : all())
             fs::remove(it.first);
         fill(1000);
@@ -541,7 +541,7 @@ TEST_F(SaveFailsTest, aFileAnotherProgramReadsStaysAloneUntilItIsLetGo)
 TEST_F(SaveFailsTest, aNewFileThatCannotTakeItsNameLeavesTheOldWithNoBackupKept)
 {
     App::DocumentParams::setCreateBackupFiles(false);
-    const std::string file = path("part.FCStd");
+    const std::string file = path("part.TStd");
     for (const bool dated : {true, false}) {
         App::DocumentParams::setUseFCBakExtension(dated);
         fill(1000);
@@ -560,7 +560,7 @@ TEST_F(SaveFailsTest, aNewFileThatCannotTakeItsNameLeavesTheOldWithNoBackupKept)
 #ifndef _WIN32
 TEST_F(SaveFailsTest, whereverTheRoomEnds)
 {
-    const std::string file = path("part.FCStd");
+    const std::string file = path("part.TStd");
     fill(100000);
     ASSERT_TRUE(_doc->saveAs(file.c_str()));
     const auto size = Base::FileInfo(file).size();
@@ -574,8 +574,8 @@ TEST_F(SaveFailsTest, whereverTheRoomEnds)
 
 TEST_F(SaveFailsTest, aCopyLeavesTheCopyThatWasThere)
 {
-    const std::string file = path("part.FCStd");
-    const std::string copy = path("copy.FCStd");
+    const std::string file = path("part.TStd");
+    const std::string copy = path("copy.TStd");
     fill(1000);
     ASSERT_TRUE(_doc->saveAs(file.c_str()));
     ASSERT_TRUE(_doc->saveCopy(copy.c_str()));
@@ -587,8 +587,8 @@ TEST_F(SaveFailsTest, aCopyLeavesTheCopyThatWasThere)
 
 TEST_F(SaveFailsTest, anotherNameLeavesNoPartOfAFile)
 {
-    const std::string file = path("part.FCStd");
-    const std::string other = path("other.FCStd");
+    const std::string file = path("part.TStd");
+    const std::string other = path("other.TStd");
     fill(1000);
     ASSERT_TRUE(_doc->saveAs(file.c_str()));
     const auto before = all();
@@ -608,10 +608,10 @@ TEST_F(SaveFailsTest, objectsBroughtInFromAnotherDocumentAreWholeOrNone)
     // They go through a temporary file: a part of one was brought in for all
     // of them (register 967)
     fill(1000000);
-    ASSERT_TRUE(_doc->saveAs(path("part.FCStd").c_str()));
+    ASSERT_TRUE(_doc->saveAs(path("part.TStd").c_str()));
     const std::string name = App::GetApplication().getUniqueDocumentName("brings");
     App::Document* other = App::GetApplication().newDocument(name.c_str(), "testUser");
-    ASSERT_TRUE(other->saveAs(path("other.FCStd").c_str()));
+    ASSERT_TRUE(other->saveAs(path("other.TStd").c_str()));
     auto link = dynamic_cast<App::Link*>(other->addObject("App::Link", "Link"));
     ASSERT_NE(link, nullptr);
     App::DocumentObject* holder = _doc->getObject("Holder");
@@ -675,7 +675,7 @@ TEST_F(SaveFailsTest, whatRefusedSavesLeaveGoesWithTheNextGoodOne)
     // it, named to the user, until the document is saved after all
     // (register 943)
     App::DocumentParams::setCreateBackupFiles(false);
-    const std::string file = path("part.FCStd");
+    const std::string file = path("part.TStd");
     fill(1000);
     ASSERT_TRUE(_doc->saveAs(file.c_str()));
     const auto before = all();
@@ -701,7 +701,7 @@ TEST_F(SaveFailsTest, whatRefusedSavesLeaveGoesWithTheNextGoodOne)
     }
     std::ofstream(changed, std::ios::app) << "by another program";
     // A copy saved elsewhere is not this document saved
-    ASSERT_TRUE(_doc->saveCopy(path("copy.FCStd").c_str()));
+    ASSERT_TRUE(_doc->saveCopy(path("copy.TStd").c_str()));
     EXPECT_EQ(all().size(), 5U);
     ASSERT_TRUE(_doc->save());
     now = all();
@@ -714,18 +714,18 @@ TEST_F(SaveFailsTest, whatRefusedSavesLeaveGoesWithTheNextGoodOne)
 #ifndef _WIN32
 TEST_F(SaveFailsTest, aRefusedSaveAsTakesItsLockFileAlong)
 {
-    const std::string file = path("part.FCStd");
-    const std::string other = path("other.FCStd");
+    const std::string file = path("part.TStd");
+    const std::string other = path("other.TStd");
     fill(1000);
     ASSERT_TRUE(_doc->saveAs(file.c_str()));
     fill(1000000);
     refused(65536, other, [&] { _doc->saveAs(other.c_str()); });
-    EXPECT_FALSE(std::filesystem::exists(path(".~other.FCStd.lock")));
-    EXPECT_TRUE(std::filesystem::exists(path(".~part.FCStd.lock"))) << "the document's own";
+    EXPECT_FALSE(std::filesystem::exists(path(".~other.TStd.lock")));
+    EXPECT_TRUE(std::filesystem::exists(path(".~part.TStd.lock"))) << "the document's own";
     // one that was there is not this program's to take
-    std::ofstream(path(".~other.FCStd.lock")).close();
+    std::ofstream(path(".~other.TStd.lock")).close();
     refused(65536, other, [&] { _doc->saveAs(other.c_str()); });
-    EXPECT_TRUE(std::filesystem::exists(path(".~other.FCStd.lock")));
+    EXPECT_TRUE(std::filesystem::exists(path(".~other.TStd.lock")));
 }
 
 TEST_F(SaveFailsTest, aFolderStaysAsItWas)

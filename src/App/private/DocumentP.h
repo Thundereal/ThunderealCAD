@@ -357,6 +357,10 @@ struct DocumentP
     /// while there is no such file. A plain save that would raise a file
     /// other builds read into one they do not writes a sibling instead.
     long fileSchema {0};
+    /// The format of the save under way, where a name decided it; 0 with none
+    long saveSchemaOnce {0};
+    /// Said already what a standard file of this document does not hold
+    bool saidNotHeld {false};
     /// The sent file importFork() is bringing in (sec 30.29), by its hash,
     /// for the import's record to name; empty for a file from a path.
     std::string importingRequest;

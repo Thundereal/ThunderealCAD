@@ -167,7 +167,7 @@ def make():
 
 
 def run():
-    path = os.path.join(OUT, DOC + ".FCStd")
+    path = os.path.join(OUT, DOC + ".TStd")
     try:
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
             "AutoSaveTimeout", 0)

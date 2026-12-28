@@ -115,13 +115,13 @@ protected:
     std::string saved(Mode mode)
     {
         closeAll();
-        const std::string part = _dir + "/c/Part.FCStd";
+        const std::string part = _dir + "/c/Part.TStd";
         App::Document* target = App::GetApplication().newDocument("LinkWaysPart");
         App::DocumentObject* obj = target->addObject("App::FeaturePython", "Obj");
         target->saveAs(part.c_str());
 
         App::Document* doc = App::GetApplication().newDocument("LinkWaysAsm");
-        doc->saveAs((_dir + "/a/Asm.FCStd").c_str());
+        doc->saveAs((_dir + "/a/Asm.TStd").c_str());
         doc->addObject("App::Link", "L");
         App::PropertyXLink* link = linkOf(doc);
         EXPECT_NE(link, nullptr);
@@ -133,7 +133,7 @@ protected:
         doc->save();
         const std::string had = link->getFilePath();
 
-        const std::string other = _dir + "/e/f/Asm2.FCStd";
+        const std::string other = _dir + "/e/f/Asm2.TStd";
         doc->saveAs(other.c_str());
         const std::string has = link->getFilePath();
         EXPECT_EQ(link->getValue(), obj);
@@ -181,10 +181,10 @@ protected:
         }
         App::Document* target = App::GetApplication().newDocument("LinkWaysPart");
         App::DocumentObject* obj = target->addObject("App::FeaturePython", "Obj");
-        target->saveAs((other + "/Part.FCStd").c_str());
+        target->saveAs((other + "/Part.TStd").c_str());
 
         App::Document* doc = App::GetApplication().newDocument("LinkWaysAsm");
-        doc->saveAs((other + "/Asm.FCStd").c_str());
+        doc->saveAs((other + "/Asm.TStd").c_str());
         doc->addObject("App::Link", "L");
         App::PropertyXLink* link = linkOf(doc);
         EXPECT_NE(link, nullptr);
@@ -196,7 +196,7 @@ protected:
         doc->save();
         had = link->getFilePath();
 
-        const std::string beside = real + "/Asm2.FCStd";
+        const std::string beside = real + "/Asm2.TStd";
         doc->saveAs(beside.c_str());
         has = link->getFilePath();
         EXPECT_EQ(link->getValue(), obj);
@@ -289,15 +289,15 @@ protected:
 
 TEST_F(LinkWaysTest, aWayFromTheFolderIsSaidFromTheNewOne)
 {
-    EXPECT_EQ(savedElsewhere(Mode::Dynamic), "../../c/Part.FCStd");
-    EXPECT_EQ(savedElsewhere(Mode::Relative), "../../c/Part.FCStd");
-    EXPECT_EQ(savedElsewhere(Mode::RelativeCanonical), "../../c/Part.FCStd");
+    EXPECT_EQ(savedElsewhere(Mode::Dynamic), "../../c/Part.TStd");
+    EXPECT_EQ(savedElsewhere(Mode::Relative), "../../c/Part.TStd");
+    EXPECT_EQ(savedElsewhere(Mode::RelativeCanonical), "../../c/Part.TStd");
 }
 
 TEST_F(LinkWaysTest, aFullPathStaysOne)
 {
-    EXPECT_EQ(savedElsewhere(Mode::Absolute), _dir + "/c/Part.FCStd");
-    EXPECT_EQ(savedElsewhere(Mode::Canonical), _dir + "/c/Part.FCStd");
+    EXPECT_EQ(savedElsewhere(Mode::Absolute), _dir + "/c/Part.TStd");
+    EXPECT_EQ(savedElsewhere(Mode::Canonical), _dir + "/c/Part.TStd");
 }
 
 TEST_F(LinkWaysTest, savedBesideByAnotherSpellingOfTheFolderAWayStays)
@@ -310,8 +310,8 @@ TEST_F(LinkWaysTest, savedBesideByAnotherSpellingOfTheFolderAWayStays)
         if (!savedBesideBySpelling(mode, had, has)) {
             GTEST_SKIP() << "no link to a folder can be made here";
         }
-        EXPECT_EQ(had, "Part.FCStd");
-        EXPECT_EQ(has, "Part.FCStd");
+        EXPECT_EQ(had, "Part.TStd");
+        EXPECT_EQ(has, "Part.TStd");
     }
     // ... nor of what a mode says by the folder's canonical name, or in full
     for (Mode mode : {Mode::RelativeCanonical, Mode::Absolute, Mode::Canonical}) {
@@ -331,15 +331,15 @@ TEST_F(LinkWaysTest, aFileInTheDocumentsFolderIsSaidFromThereHoweverItIsSpelled)
     // folder, up to where they part and down by the other one
     for (Mode mode : {Mode::Dynamic, Mode::Relative, Mode::RelativeCanonical}) {
         SCOPED_TRACE(static_cast<int>(mode));
-        const std::string beside = made(mode, "by a link/Asm.FCStd", "a/Part.FCStd");
+        const std::string beside = made(mode, "by a link/Asm.TStd", "a/Part.TStd");
         if (beside == "none") {
             GTEST_SKIP() << "no link to a folder can be made here";
         }
-        EXPECT_EQ(beside, "Part.FCStd");
-        EXPECT_EQ(made(mode, "a/Asm.FCStd", "by a link/Part.FCStd"), "Part.FCStd");
-        EXPECT_EQ(made(mode, "by a link/Asm.FCStd", "a/sub/Part.FCStd"), "sub/Part.FCStd");
-        EXPECT_EQ(made(mode, "a/Asm.FCStd", "by a link/sub/Part.FCStd"), "sub/Part.FCStd");
-        EXPECT_EQ(made(mode, "by a link/sub/Asm.FCStd", "a/Part.FCStd"), "../Part.FCStd");
+        EXPECT_EQ(beside, "Part.TStd");
+        EXPECT_EQ(made(mode, "a/Asm.TStd", "by a link/Part.TStd"), "Part.TStd");
+        EXPECT_EQ(made(mode, "by a link/Asm.TStd", "a/sub/Part.TStd"), "sub/Part.TStd");
+        EXPECT_EQ(made(mode, "a/Asm.TStd", "by a link/sub/Part.TStd"), "sub/Part.TStd");
+        EXPECT_EQ(made(mode, "by a link/sub/Asm.TStd", "a/Part.TStd"), "../Part.TStd");
     }
 }
 
@@ -348,14 +348,14 @@ TEST_F(LinkWaysTest, aSaveIntoTheFilesFolderByAnotherSpellingSaysItFromThere)
     // ... with the link made before the first save, and by a Save As into
     // the folder from elsewhere (register 1095)
     for (Mode mode : {Mode::Dynamic, Mode::Relative, Mode::RelativeCanonical}) {
-        for (const char* first : {"", "e/f/Asm.FCStd"}) {
+        for (const char* first : {"", "e/f/Asm.TStd"}) {
             SCOPED_TRACE(std::to_string(static_cast<int>(mode)) + " first " + first);
-            const std::string way = made(mode, "by a link/Asm.FCStd", "a/Part.FCStd", first);
+            const std::string way = made(mode, "by a link/Asm.TStd", "a/Part.TStd", first);
             if (way == "none") {
                 GTEST_SKIP() << "no link to a folder can be made here";
             }
-            EXPECT_EQ(way, "Part.FCStd");
-            EXPECT_EQ(made(mode, "a/Asm.FCStd", "by a link/Part.FCStd", first), "Part.FCStd");
+            EXPECT_EQ(way, "Part.TStd");
+            EXPECT_EQ(made(mode, "a/Asm.TStd", "by a link/Part.TStd", first), "Part.TStd");
         }
     }
 }
@@ -366,12 +366,12 @@ TEST_F(LinkWaysTest, aWayThroughALinkThatIsNoLongerThanTheOtherStays)
     // that climbs no further than the one without it is kept as given
     for (Mode mode : {Mode::Dynamic, Mode::Relative}) {
         SCOPED_TRACE(static_cast<int>(mode));
-        const std::string below = made(mode, "e/Asm.FCStd", "e/up/Part.FCStd");
+        const std::string below = made(mode, "e/Asm.TStd", "e/up/Part.TStd");
         if (below == "none") {
             GTEST_SKIP() << "no link to a folder can be made here";
         }
-        EXPECT_EQ(below, "up/Part.FCStd");
-        EXPECT_EQ(made(mode, "e/f/Asm.FCStd", "e/up/Part.FCStd"), "../up/Part.FCStd");
+        EXPECT_EQ(below, "up/Part.TStd");
+        EXPECT_EQ(made(mode, "e/f/Asm.TStd", "e/up/Part.TStd"), "../up/Part.TStd");
     }
 }
 
@@ -381,13 +381,13 @@ TEST_F(LinkWaysTest, aWayByALinkThatLeadsBelowTheDocumentStays)
     // wants the documents that link by it to follow
     for (Mode mode : {Mode::Dynamic, Mode::Relative, Mode::RelativeCanonical}) {
         SCOPED_TRACE(static_cast<int>(mode));
-        const std::string way = made(mode, "a/Asm.FCStd", "e/turn/Part.FCStd");
+        const std::string way = made(mode, "a/Asm.TStd", "e/turn/Part.TStd");
         if (way == "none") {
             GTEST_SKIP() << "no link to a folder can be made here";
         }
-        EXPECT_EQ(way, "../e/turn/Part.FCStd");
+        EXPECT_EQ(way, "../e/turn/Part.TStd");
         // ... a document in the very folder it leads to has the file beside it
-        EXPECT_EQ(made(mode, "a/sub/Asm.FCStd", "e/turn/Part.FCStd"), "Part.FCStd");
+        EXPECT_EQ(made(mode, "a/sub/Asm.TStd", "e/turn/Part.TStd"), "Part.TStd");
     }
 }
 
@@ -395,9 +395,9 @@ TEST_F(LinkWaysTest, aWayThatLeadsElsewhereFromTheOtherSpellingIsNotTaken)
 {
     // From folder up, which is folder c, the shorter way ../a leads to e/a,
     // which is not there: the way as spelled does lead to the file
-    const std::string way = made(Mode::Relative, "e/up/Asm.FCStd", "a/Part.FCStd");
+    const std::string way = made(Mode::Relative, "e/up/Asm.TStd", "a/Part.TStd");
     if (way == "none") {
         GTEST_SKIP() << "no link to a folder can be made here";
     }
-    EXPECT_EQ(way, "../../a/Part.FCStd");
+    EXPECT_EQ(way, "../../a/Part.TStd");
 }

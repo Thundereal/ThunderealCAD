@@ -2,7 +2,7 @@
 # a file another FreeCAD wrote, read here, and of the files this build writes
 # for others.
 #
-# The two files read are not made up. data/tests/LooksByUpstream114.FCStd was
+# The two files read are not made up. data/tests/LooksByUpstream114.TStd was
 # written by upstream's 1.1.4 release image and data/tests/LooksByFork2025.FCStd
 # by this fork's release image of 2025-10-15, each running
 # scripts/appearance-files-make.py: a box in a colour, faces and edges given
@@ -138,7 +138,7 @@ COMMON = [
     ("Body", "transparency", 0),
 ]
 EXPECTED = {
-    "LooksByFork2025.FCStd": COMMON
+    "LooksByFork2025.TStd": COMMON
     + [
         ("Named", "faces", [YELLOW, YELLOW, BLUE, YELLOW, GREEN, YELLOW]),
         ("Cut", "faces", one(YELLOW, 6) + [MAGENTA]),
@@ -147,7 +147,7 @@ EXPECTED = {
         ("GroupFace", "coloured names", ["GroupFaceBox.Face6"]),
         ("GroupFace", "element colours", [BLUE]),
     ],
-    "LooksByUpstream114.FCStd": COMMON
+    "LooksByUpstream114.TStd": COMMON
     + [
         ("Named", "shape", YELLOW),
         # Upstream drew this cut in one colour. Here what is made of a
@@ -187,7 +187,7 @@ def files(name, tmp):
     paths = {}
     for schema in (4, 5):
         doc.SaveSchemaVersion = schema
-        paths[schema] = os.path.join(tmp, "%s.s%d.FCStd" % (name[:-6], schema))
+        paths[schema] = os.path.join(tmp, "%s.s%d.TStd" % (name[:-6], schema))
         doc.saveAs(paths[schema])
     App.closeDocument(doc.Name)
 
@@ -403,7 +403,7 @@ def array():
     with tempfile.TemporaryDirectory() as tmp:
         paths = {}
         for schema in (5, 4):
-            paths[schema] = os.path.join(tmp, "array%d.FCStd" % schema)
+            paths[schema] = os.path.join(tmp, "array%d.TStd" % schema)
             doc.SaveSchemaVersion = schema
             doc.saveAs(paths[schema])
         arr.ShowElement = True

@@ -69,7 +69,7 @@ def rows(w):
 
 
 def made(label, steps):
-    path = os.path.join(OUT, label + ".FCStd")
+    path = os.path.join(OUT, label + ".TStd")
     doc = FreeCAD.newDocument(label)
     doc.UndoMode = 1
     obj = doc.addObject("App::FeaturePython", "Thing")

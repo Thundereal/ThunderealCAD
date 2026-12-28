@@ -154,7 +154,7 @@ def run():
         cone.Placement.Base = App.Vector(30, 0, 0)
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(where, "mergeresult.FCStd"))
+        doc.saveAs(os.path.join(where, "mergeresult.TStd"))
         doc.createTransactionBranch("side")
         doc.openTransaction("side: longer, a ball, no cone")
         box.Length = 14

@@ -136,8 +136,8 @@ def run():
         doc.openTransaction("red")
         box.ViewObject.ShapeColor = (1.0, 0.0, 0.0)
         doc.commitTransaction()
-        path = os.path.join(where, "ours.FCStd")
-        copy = os.path.join(where, "theirs.FCStd")
+        path = os.path.join(where, "ours.TStd")
+        copy = os.path.join(where, "theirs.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
         settle()
@@ -275,7 +275,7 @@ def run():
 
             # A copy handed out without its history (sec 30.19), edited
             # where there is no log, comes back as one row.
-            plain = os.path.join(where, "plain.FCStd")
+            plain = os.path.join(where, "plain.TStd")
             doc.saveCopy(plain, False)
             doc.openTransaction("ours taller")
             doc.getObject("Box").Height = 12
@@ -323,7 +323,7 @@ def run():
             alone.addObject("Part::Box", "Box")
             alone.addObject("Part::Cone", "Cone")
             alone.recompute()
-            strange = os.path.join(where, "alone.FCStd")
+            strange = os.path.join(where, "alone.TStd")
             alone.saveAs(strange)
             App.closeDocument(alone.Name)
             App.setActiveDocument(doc.Name)
@@ -366,8 +366,8 @@ def run():
         ours.recompute()
         ours.commitTransaction()
         settle()
-        mine = os.path.join(where, "round.FCStd")
-        copy = os.path.join(where, "roundcopy.FCStd")
+        mine = os.path.join(where, "round.TStd")
+        copy = os.path.join(where, "roundcopy.TStd")
         ours.saveAs(mine)
         shutil.copyfile(mine, copy)
         ours.openTransaction("ours cone")

@@ -26,55 +26,10 @@
 
 #include <QDialog>
 #include <FCGlobal.h>
-#include <Inventor/fields/SoSFColor.h>
-#include <Inventor/fields/SoSFPlane.h>
-#include <Inventor/fields/SoSFFloat.h>
 #include <Base/Placement.h>
-#include "InventorBase.h"
-#include "SoFCCSysDragger.h"
+#include "ClipDragger.h"
 
 class QDockWidget;
-
-class SoDrawStyle;
-class SoClipPlane;
-class SoBaseColor;
-class SoCoordinate3;
-
-class ClipDragger : public Gui::SoFCCSysDragger {
-    typedef SoFCCSysDragger inherited;
-
-    SO_NODE_HEADER(ClipDragger);
-
-public:
-    SoSFFloat planeSize;
-    SoSFFloat lineWidth;
-    SoSFColor planeColor;
-    SoSFPlane plane;
-    std::function<void(ClipDragger*)> dragDone;
-
-    static void initClass(void);
-
-    ClipDragger(SoClipPlane *clip = nullptr, bool custom = false);
-    ~ClipDragger();
-
-    virtual void notify(SoNotList * l) override;
-
-    void init(SoClipPlane *clip, bool custom = false);
-
-    SoClipPlane *getClipPlane() const {return clip;}
-
-    void onDragStart();
-    void onDragFinish();
-    void onDragMotion();
-    void updateSize();
-
-private:
-    Gui::CoinPtr<SoCoordinate3> coords;
-    Gui::CoinPtr<SoClipPlane> clip;
-    Gui::CoinPtr<SoBaseColor> color;
-    Gui::CoinPtr<SoDrawStyle> drawStyle;
-    bool busy = false;
-};
 
 namespace Gui {
 class View3DInventor;

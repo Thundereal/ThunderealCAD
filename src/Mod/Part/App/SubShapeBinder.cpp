@@ -1078,6 +1078,9 @@ void SubShapeBinder::buildShape(TopoShape &result)
                 makeOffset(s, false);
             for (auto s : result.getSubTopoShapes(TopAbs_FACE, TopAbs_SHELL)) {
                 if (s.isPlanarFace()) {
+                    // a copy: the geometry is written, and a shape that is
+                    // in a document is not to be
+                    s = s.makECopy();
                     s.linearize(true, false);
                     makeOffset(s, true);
                 } else
@@ -1085,6 +1088,7 @@ void SubShapeBinder::buildShape(TopoShape &result)
             }
             for (auto s : result.getSubTopoShapes(TopAbs_EDGE, TopAbs_FACE)) {
                 if (s.isLinearEdge()) {
+                    s = s.makECopy();
                     s.linearize(false, true);
                     makeOffset(s, true);
                 } else

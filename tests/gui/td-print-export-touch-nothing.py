@@ -97,7 +97,12 @@ def marks(page):
     import TechDrawGui
     scene = TechDrawGui.getSceneForPage(page)
     fields = [it for it in scene.items() if it.type() == TEXT_FIELD] if scene else []
-    return (sum(1 for f in fields if f.isVisible()), len(fields))
+    # the mark is the line under the text; the field takes a click with the
+    # frames off too (register 1303)
+    lines = [k for f in fields for k in f.childItems()
+             if isinstance(k, QtWidgets.QGraphicsPathItem)]
+    return (sum(1 for k in lines if k.isVisible()), len(fields),
+            sum(1 for f in fields if f.isVisible()))
 
 
 def state(doc, page):

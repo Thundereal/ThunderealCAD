@@ -170,13 +170,10 @@ void ViewProviderTemplate::setMarkers(bool state)
     QGISVGTemplate* qSvgTemplate = dynamic_cast<QGISVGTemplate*>(qTemplate);
     if (qSvgTemplate) {
         std::vector<TemplateTextField*> textFields = qSvgTemplate->getTextFields();
+        // the line under each alone: the field takes a click with the
+        // frames off too (register 1303)
         for (auto& t : textFields) {
-            if (state) {
-                t->show();
-            }
-            else {
-                t->hide();
-            }
+            t->setMarked(state);
         }
         qSvgTemplate->updateView(true);
     }

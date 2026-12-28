@@ -1192,6 +1192,13 @@ void CmdPMIView::activated(int)
                                              "its annotations, first."));
         return;
     }
+    auto shownSet = freecad_cast<PMI::AnnotationSet*>(set);
+    App::DocumentObject* of = shownSet ? shownSet->getPart() : part;
+    const Base::Placement own = of ? PMI::Api::space(of) : Base::Placement();
+    Base::Placement seen = own;
+    if (of && !PMIGui::ViewProviderView::whereSeen(mdi, of, seen)) {
+        seen = own;
+    }
 
     SoCamera* cam = mdi->getViewer()->getSoRenderManager()->getCamera();
     SbRotation rot = cam->orientation.getValue();
@@ -1231,14 +1238,14 @@ void CmdPMIView::activated(int)
     else {
         doCommand(Doc, "_obj.Perspective = True");
     }
+    if (!seen.isSame(own, 1e-7)) {
+        PMIGui::ViewProviderView::writeSeenAt("_obj", &seen);
+    }
     // From a slant it gives its plane to nothing: what is made in it lies as
     // it would without it, and shows so in every other view
-    const Base::Rotation toPart = [&]() {
-        auto shown = freecad_cast<PMI::AnnotationSet*>(set);
-        auto of = shown ? shown->Part.getValue() : part;
-        return of ? App::GeoFeature::getGlobalPlacement(of).getRotation().inverse()
-                  : Base::Rotation();
-    }();
+    const Base::Rotation toPart = of
+        ? (seen * own.inverse() * App::GeoFeature::getGlobalPlacement(of)).getRotation().inverse()
+        : Base::Rotation();
     const Base::Vector3d toward = toPart.multVec(Base::Vector3d(z[0], z[1], z[2]));
     if (std::max({std::fabs(toward.x), std::fabs(toward.y), std::fabs(toward.z)}) < 1 - 1e-6) {
         doCommand(Doc, "_obj.AnnotationPlane = False");
@@ -1263,25 +1270,25 @@ void CmdPMIView::activated(int)
 
     // What is in it, and how the rest gets there
     auto made = freecad_cast<PMI::View*>(PMIGui::ViewProviderView::active(gdoc->getDocument()));
-    auto of = made ? made->getSet() : nullptr;
-    if (!of) {
+    auto madeOf = made ? made->getSet() : nullptr;
+    if (!madeOf) {
         return;
     }
     int all = 0;
-    for (auto obj : of->Group.getValues()) {
+    for (auto obj : madeOf->Group.getValues()) {
         all += obj && obj->isDerivedFrom<PMI::Callout>() ? 1 : 0;
     }
     const int in = int(made->members().size());
     // Those that face it and were left to the views they are in
-    const int elsewhere = chosen.empty() ? int(PMI::Api::facing(made).size()) - in : 0;
+    const int others = chosen.empty() ? int(PMI::Api::facing(made).size()) - in : 0;
     const QString name = QString::fromUtf8(made->Label.getValue());
     QString text;
     if (!all) {
         text = QObject::tr("%1 has no annotation yet: those you make now are shown in it.")
                    .arg(name);
     }
-    else if (!in && elsewhere > 0) {
-        text = elsewhere == 1
+    else if (!in && others > 0) {
+        text = others == 1
             ? QObject::tr("%1 is empty: the annotation that faces you is in another PMI view. To "
                           "have it in this one too, right-click it and choose %1 under PMI views.")
                   .arg(name)
@@ -1289,7 +1296,7 @@ void CmdPMIView::activated(int)
                           "To have one in this one too, right-click it and choose %1 under PMI "
                           "views.")
                   .arg(name)
-                  .arg(elsewhere);
+                  .arg(others);
     }
     else if (!in) {
         text = QObject::tr("%1 is empty: none of the part's %2 annotations faces you. To put one "
@@ -1297,7 +1304,7 @@ void CmdPMIView::activated(int)
                    .arg(name)
                    .arg(all);
     }
-    else if (elsewhere > 0) {
+    else if (others > 0) {
         text = QObject::tr("%1 shows %2 of the part's %3 annotations: those that face you and are "
                            "in no other PMI view. To put another in it, right-click the "
                            "annotation and choose it under PMI views.")

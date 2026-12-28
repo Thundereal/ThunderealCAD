@@ -388,6 +388,9 @@ def run():
         FreeCAD.closeDocument(name)
         settle()
         doc = FreeCAD.openDocument(path)
+        # Until the parts are built nothing is drawn, nor picked, hidden or not
+        while FreeCADGui.isBuildingVisuals():
+            QtCore.QCoreApplication.processEvents()
         settle()
         gdoc = FreeCADGui.getDocument(doc.Name)
         asm = doc.getObject("Asm")

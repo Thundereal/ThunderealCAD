@@ -2935,11 +2935,11 @@ Step::Report Step::read(const Import::PostImport& info)
         // edited (docs/GDandT.md sec 10.10, I)
         for (auto c : reader._made) {
             if (auto other = reader.drawnWith(c)) {
-                c->ImportedWith.setValue(other);
-                c->UseImported.setValue(true);
                 // A composite frame's lower row linked to no annotation, as
                 // this program writes one: the file says neither its view nor
-                // its plane. It is a row of the upper, and is where that is
+                // its plane. It is a row of the upper, and is where that is.
+                // Placed before it is drawn with that: moved after, both are
+                // edited and lose the file's picture
                 auto gt = freecad_cast<GeometricTolerance*>(c);
                 if (gt && gt->compositeUpper() == other) {
                     if (c->Views.getValues().empty()) {
@@ -2950,6 +2950,8 @@ Step::Report Step::read(const Import::PostImport& info)
                         c->Plane.setValue(other->Plane.getValue());
                     }
                 }
+                c->ImportedWith.setValue(other);
+                c->UseImported.setValue(true);
             }
         }
         // A graphic alone that PMI are drawn in is no note: it is theirs. The

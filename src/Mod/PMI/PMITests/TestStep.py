@@ -1448,6 +1448,8 @@ class TestNistSet(Base):
                         continue
                     self.assertEqual({v.Label for v in g.Views},
                                      {v.Label for v in upper.Views}, g.Label)
+                    # And still drawn as the file draws them: placing the row is no edit
+                    self.assertEqual((g.UseImported, upper.UseImported), (True, True), g.Label)
                     self.assertEqual(g.AutoPlace, upper.AutoPlace, g.Label)
                     if not upper.AutoPlace:
                         self.assertTrue(g.Plane.Rotation.isSame(upper.Plane.Rotation, 1e-6),

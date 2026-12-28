@@ -110,7 +110,8 @@ const char* MayaGestureNavigationStyle::mouseButtons(ViewerMode mode)
  */
 bool MayaGestureNavigationStyle::testMoveThreshold(const SbVec2s currentPos) const {
     SbVec2s movedBy = currentPos - this->mousedownPos;
-    return SbVec2f(movedBy).length() >= this->mouseMoveThreshold;
+    // the threshold is in points, an event's position in the view's own pixels
+    return SbVec2f(movedBy).length() >= this->mouseMoveThreshold * viewer->devicePixelRatio();
 }
 
 SbBool MayaGestureNavigationStyle::processSoEvent(const SoEvent * const ev)

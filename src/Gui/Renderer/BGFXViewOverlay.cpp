@@ -722,8 +722,11 @@ void BGFXView::submitCapQuad(const CapVertex verts[4], uint32_t color,
         | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS
         | BGFX_STATE_MSAA
         | (blend ? BGFX_STATE_BLEND_ALPHA : 0));
+    // The mark inverts the whole value, so an odd parity is 0xff. Asked for
+    // whole: bgfx's Vulkan backend compares all eight bits whatever read
+    // mask the draw names, and with the low bit alone it filled no cut.
     bgfx::setStencil(BGFX_STENCIL_TEST_EQUAL
-        | BGFX_STENCIL_FUNC_REF(1) | BGFX_STENCIL_FUNC_RMASK(0x01)
+        | BGFX_STENCIL_FUNC_REF(0xff) | BGFX_STENCIL_FUNC_RMASK(0xff)
         | BGFX_STENCIL_OP_FAIL_S_KEEP
         | BGFX_STENCIL_OP_FAIL_Z_KEEP
         | BGFX_STENCIL_OP_PASS_Z_KEEP);
@@ -764,7 +767,7 @@ void BGFXView::submitCapPrepass(const CapVertex verts[4],
     bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A
         | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS);
     bgfx::setStencil(BGFX_STENCIL_TEST_EQUAL
-        | BGFX_STENCIL_FUNC_REF(1) | BGFX_STENCIL_FUNC_RMASK(0x01)
+        | BGFX_STENCIL_FUNC_REF(0xff) | BGFX_STENCIL_FUNC_RMASK(0xff)
         | BGFX_STENCIL_OP_FAIL_S_KEEP
         | BGFX_STENCIL_OP_FAIL_Z_KEEP
         | BGFX_STENCIL_OP_PASS_Z_KEEP);

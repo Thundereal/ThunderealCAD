@@ -203,6 +203,11 @@ def dragged(name, dim, there):
           and (by - x * by.dot(x) - y * by.dot(y)).Length < 1e-4, (by, x, y))
 
 
+def tree_widget():
+    return next(w for w in Gui.getMainWindow().findChildren(QtWidgets.QTreeWidget)
+                if w.metaObject().className() == "Gui::TreeWidget")
+
+
 def reads_from(name, dim, there, look):
     """Its automatic place taken again"""
     box = panel().findChild(QtWidgets.QCheckBox, "autoPlace")
@@ -226,7 +231,11 @@ def run(kind):
         name = "%s, opened %s" % (kind, "from the tree" if tree else "in the 3D view"
                                   + (" at the second" if how else ""))
         if tree:
+            # Nothing says which place: none selected, and none the tree's current
+            # one, which it keeps from the last pick in the 3D view
             Gui.Selection.clearSelection()
+            settle(0.2)
+            tree_widget().setCurrentItem(None)
             dim.ViewObject.doubleClicked()
             settle(0.6)
         else:

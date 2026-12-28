@@ -23,11 +23,15 @@ GT_RENDER_TYPE picks the drawing: unset, the platform's renderer; "Legacy",
 Coin alone.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -147,7 +151,7 @@ def run():
         rect = view_rect()
         if not check("a result coloured by a field, in a 3D view", rect is not None):
             return
-        img = mw().grab().toImage()
+        img = per_point(mw().grab().toImage())
         off = bar_box(rect, img)
         if off is None:
             img.save(os.path.join(OUT, "zoomed-out.png"))
@@ -157,7 +161,7 @@ def run():
         cam = view.getCameraNode()
         cam.height.setValue(cam.height.getValue() * 0.25)
         settle(2000)
-        img = mw().grab().toImage()
+        img = per_point(mw().grab().toImage())
         img.save(os.path.join(OUT, "zoomed-in.png"))
         mid = img.pixelColor(rect.left() + rect.width() * 3 // 4,
                              rect.top() + rect.height() // 2)

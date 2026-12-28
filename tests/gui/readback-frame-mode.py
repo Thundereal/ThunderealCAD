@@ -56,6 +56,9 @@ import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtOpenGL, QtOpenGLWidgets
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_pointf  # noqa: E402
+
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "FrameMode"
@@ -239,7 +242,8 @@ def shared_route():
 def hover(view, tag):
     w = gl_widget()
     p = view.getPointOnViewport(FreeCAD.Vector(5, 5, 10))
-    face = (p[0], w.height() - 1 - p[1])
+    at = view_pointf(view, *p)
+    face = (at.x(), at.y())
     away = (8, 8)
     move_mouse(away)
     settle(0.4)

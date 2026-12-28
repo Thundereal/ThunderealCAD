@@ -3827,7 +3827,11 @@ public:
 
         apply();
         QObject::connect(compactBtn, &QRadioButton::toggled,
-                         [this](bool on) { apply(); renameFor(on); });
+                         [this](bool on) {
+                             apply();
+                             if (!followingName)
+                                 renameFor(on);
+                         });
         QObject::connect(dedupPCurves, &QCheckBox::toggled,
                          [this](bool) { apply(); });
         QObject::connect(dedupCongruent, &QCheckBox::toggled,
@@ -3836,7 +3840,35 @@ public:
                          [this](bool) { apply(); });
     }
 
+protected:
+    /// The name field is the dialog's own, there once this widget is in it
+    void showEvent(QShowEvent* event) override
+    {
+        QWidget::showEvent(event);
+        if (nameEdit)
+            return;
+        nameEdit = window()->findChild<QLineEdit*>(QStringLiteral("fileNameEdit"));
+        if (nameEdit)
+            QObject::connect(nameEdit, &QLineEdit::textChanged, this,
+                             [this](const QString& name) { chooseFor(name); });
+    }
+
 private:
+    /** The format follows the name: the ending of a document typed there, or
+     * a file picked in the list, is the format the save will write. A name
+     * without one, as it is while an ending is half typed, says nothing about
+     * the format and leaves the choice. The name itself is not touched, it is
+     * being typed.
+     */
+    void chooseFor(const QString& name)
+    {
+        const long schema = App::Document::schemaForName(name.toUtf8().constData());
+        if (schema == 0)
+            return;
+        Base::StateLocker following(followingName);
+        (schema >= 5 ? compactBtn : standard)->setChecked(true);
+    }
+
     void apply()
     {
         result->compact = compactBtn->isChecked();
@@ -3847,19 +3879,21 @@ private:
 
     /// The name being typed follows the format, so the dialog shows the
     /// file the save will write: Part.TStd for compact, Part.FCStd for
-    /// standard. The edit is the dialog's own, found once this widget is in it.
+    /// standard.
     void renameFor(bool compact)
     {
-        auto edit = window()->findChild<QLineEdit*>(QStringLiteral("fileNameEdit"));
-        if (!edit)
+        if (!nameEdit)
             return;
         const std::string named = App::Document::fileNameForSchema(
-            edit->text().toUtf8().constData(),
+            nameEdit->text().toUtf8().constData(),
             compact ? App::Document::getCurrentSchemaVersion() : 4);
-        edit->setText(QString::fromUtf8(named.c_str()));
+        nameEdit->setText(QString::fromUtf8(named.c_str()));
     }
 
     Choices *result;
+    QPointer<QLineEdit> nameEdit;
+    /// The choice is being changed by the name, which is then left alone
+    bool followingName = false;
     QRadioButton *standard;
     QRadioButton *compactBtn;
     QCheckBox *dedupPCurves;

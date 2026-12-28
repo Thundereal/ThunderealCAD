@@ -4978,6 +4978,11 @@ fc_add_gui_test(GuiClippingPanelFollowsItsDock_tests_run
                 clipping-panel-follows-its-dock.py
                 --timeout 300)
 
+# A Save that puts a document beside its old file asks before it replaces one (register 1261)
+fc_add_gui_test(GuiAskBeforeReplacing_tests_run
+                ask-before-replacing.py
+                --timeout 240)
+
 # Every save names who asked for it (docs/HandsOnQueue.md entry 167).
 fc_add_gui_test(GuiSaveTrigger_tests_run
                 save-trigger.py

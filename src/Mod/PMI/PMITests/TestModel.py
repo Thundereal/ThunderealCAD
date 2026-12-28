@@ -2897,20 +2897,26 @@ class TestView(Base):
         for name, kind, part, sub, point, reader, props in rows:
             with self.subTest(name=name):
                 obj = self.on_part(kind, part, sub, point, reader, **props)
-                # One text height off, in the plane it had, its leader longer
-                self.assertAlmostEqual(self.beside(obj, part, reader), 3.5, 5)
-                self.assertEqual(len(obj.PlacedBy), 5)
-                right, up = obj.PlacedBy[3:]
-                self.assertGreater(right, 0)
-                self.assertGreaterEqual(up, 0)
-                self.assertTrue(obj.AutoPlace)
-                was = App.Placement(obj.Plane)
-                # Automatic chosen again: the same
-                obj.AutoPlace = False
-                obj.AutoPlace = True
-                self.recompute()
-                self.assertTrue(obj.Plane.isSame(was, 1e-9), (obj.Plane, was))
-                self.doc.removeObject(obj.Name)
+                try:
+                    # One text height off, in the plane it had, its leader longer.
+                    # Off its letters' width, that is, a little wider than their ink
+                    off = self.beside(obj, part, reader)
+                    self.assertGreater(off, 3.5 - 1e-5)
+                    self.assertLess(off, 3.5 * 1.1)
+                    self.assertEqual(len(obj.PlacedBy), 5)
+                    right, up = obj.PlacedBy[3:]
+                    self.assertGreater(right, 0)
+                    self.assertGreaterEqual(up, 0)
+                    self.assertTrue(obj.AutoPlace)
+                    was = App.Placement(obj.Plane)
+                    # Automatic chosen again: the same
+                    obj.AutoPlace = False
+                    obj.AutoPlace = True
+                    self.recompute()
+                    self.assertTrue(obj.Plane.isSame(was, 1e-9), (obj.Plane, was))
+                finally:
+                    # Whatever fails: the next would stack on top of it
+                    self.doc.removeObject(obj.Name)
 
         # Nobody looked, a script: where it always stood
         script = self.on_part("Dimension", block, "Face", V(37, 20, 12), V(), **size)

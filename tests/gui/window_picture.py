@@ -30,6 +30,7 @@ picture that a widget grab lacks there.
     at = view_point(view, x, y)           # a view's pixel, a point of its widget
     at = view_to_window(view, x, y)       # the same, a point of the main window
     x, y = window_to_view(view, at)       # and back
+    x, y = pointer_pixel(view, x, y)      # the nearest one the pointer can be at
     pixel = edge_arrow(view, edge)        # a view's pixel on the arrow of an edge
 
 On a screen of 2x a picture has two pixels for each point, each way: read at a
@@ -83,9 +84,11 @@ def view_point(view, x, y):
 
 
 def view_pointf(view, x, y):
-    """As view_point(), not rounded: a QPointF."""
+    """As view_point(), not rounded: a QPointF. On a screen of 2x a point is four
+    pixels, and the view takes the pointer to be at the lower left one of them
+    (Quarter's Mouse.cpp: the point counted from below, times the ratio)."""
     ratio = view_ratio(view)
-    return QtCore.QPointF(x / ratio, (view.getSize()[1] - 1 - y) / ratio)
+    return QtCore.QPointF(x / ratio, (view.getSize()[1] - y) / ratio - 1)
 
 
 def view_to_window(view, x, y):
@@ -96,18 +99,26 @@ def view_to_window(view, x, y):
 
 
 def window_to_view(view, at):
-    """The 3D view's pixel (x, y), y from below, at a point of the main window:
-    what view_to_window() gives a point for. A point is a whole number, so the
-    way there and back is up to half a point off, on a screen of 2x one pixel."""
+    """The 3D view's pixel (x, y), y from below, that the view takes the pointer
+    to be at, at a point of the main window. A point is a whole number, so
+    view_to_window() and this are up to half a point off, on a screen of 2x one
+    pixel each way."""
     ratio = view_ratio(view)
     local = view_widget(view).mapFromGlobal(FreeCADGui.getMainWindow().mapToGlobal(at))
-    return local.x() * ratio, view.getSize()[1] - 1 - local.y() * ratio
+    return (int(round(local.x() * ratio)),
+            int(round(view.getSize()[1] - (local.y() + 1) * ratio)))
+
+
+def pointer_pixel(view, x, y):
+    """The 3D view's pixel nearest (x, y) that the pointer can be at."""
+    return window_to_view(view, view_to_window(view, x, y))
 
 
 def edge_arrow(view, edge, reach=400):
     """A pixel of the 3D view, (x, y) with y from below, on the arrow (a linear
-    dragger) that stands on `edge`, a Part.Edge, nearest its middle; None where
-    no shown arrow stands on it, or nothing of it is in front.
+    dragger) that stands on `edge`, a Part.Edge, nearest its middle, and one the
+    pointer can be at; None where no shown arrow stands on it, or nothing of it
+    is in front.
 
     Asked of the draggers, not searched for around the edge's middle: there
     another edge's arrow may lie nearer on the screen, and how far off its own
@@ -168,7 +179,9 @@ def edge_arrow(view, edge, reach=400):
     ux, uy = (bx - ax) / long, (by - ay) / long
     run, longest = [], []
     for k in range(0, int(reach * view_ratio(view))):
-        at = (int(round(ax + ux * k)), int(round(ay + uy * k)))
+        at = pointer_pixel(view, ax + ux * k, ay + uy * k)
+        if run and at == run[-1]:
+            continue
         if its_own(*at):
             run.append(at)
             if len(run) > len(longest):

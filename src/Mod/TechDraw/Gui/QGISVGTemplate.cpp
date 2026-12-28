@@ -314,9 +314,20 @@ void QGISVGTemplate::createClickHandles()
         return;
     }
 
+    // The fields from \a first on go: what they are over is not drawn, and
+    // they take the pointer and the click at all times (register 1303)
+    auto dropFrom = [this](std::size_t first) {
+        for (std::size_t i = first; i < textFields.size(); ++i) {
+            delete textFields[i];
+        }
+        textFields.resize(std::min(first, textFields.size()));
+    };
+
     QString templateFilename(QString::fromUtf8(svgTemplate->PageResult.getValue()));
 
+    // no file, or none that can be read: nothing of it is drawn either
     if (templateFilename.isEmpty()) {
+        dropFrom(0);
         return;
     }
 
@@ -325,12 +336,14 @@ void QGISVGTemplate::createClickHandles()
         Base::Console().Error(
             "QGISVGTemplate::createClickHandles - error opening template file %s\n",
             svgTemplate->PageResult.getValue());
+        dropFrom(0);
         return;
     }
 
     QDomDocument templateDocument;
     if (!templateDocument.setContent(&file)) {
         Base::Console().Message("QGISVGTemplate::createClickHandles - xml loading error\n");
+        dropFrom(0);
         return;
     }
     file.close();
@@ -388,13 +401,10 @@ void QGISVGTemplate::createClickHandles()
         double textLength = itemText.length() * charWidth;
         textLength = std::max(charWidth, textLength);
         const bool known = at < textFields.size()
-            && textFields[at]->fieldName() == name.toStdString();
+            && textFields[at]->isOf(svgTemplate, name.toStdString());
         if (!known) {
             // another template's: none of these is here
-            for (std::size_t i = at; i < textFields.size(); ++i) {
-                delete textFields[i];
-            }
-            textFields.resize(std::min(at, textFields.size()));
+            dropFrom(at);
         }
         TemplateTextField* item = known
             ? textFields[at]
@@ -423,6 +433,9 @@ void QGISVGTemplate::createClickHandles()
         textFields.push_back(item);
         return true;
     });
+
+    // what an earlier file had beyond these
+    dropFrom(at);
 }
 
 #include <Mod/TechDraw/Gui/moc_QGISVGTemplate.cpp>

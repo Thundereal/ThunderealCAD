@@ -63,6 +63,7 @@ def make():
                                               V(0, 30, 0), V(0, 20, 0)]))
     doc.recompute()
     doc.commitTransaction()
+    doc.saveAs(os.path.join(OUT, "Trimex.FCStd"))
     pump(0.4)
     return doc
 
@@ -90,6 +91,8 @@ def one(what, name, element, point, more):
     before, steps = names(doc), doc.UndoNames
     looks = colour(doc.getObject(name))
     length = doc.getObject(name).Shape.Length
+    check(what + ": before it, the document is saved",
+          not FreeCADGui.getDocument(doc.Name).Modified)
     tool = begin(doc, name, element)
     if not check(what + ": the tool runs", tool is not None):
         return
@@ -98,6 +101,8 @@ def one(what, name, element, point, more):
     pump(0.6)
     check(what + ", cancelled: the objects are those before", names(doc) == before, names(doc))
     check(what + ", cancelled: no step is added", doc.UndoNames == steps, doc.UndoNames)
+    check(what + ", cancelled: the document is still saved",
+          not FreeCADGui.getDocument(doc.Name).Modified)
     check(what + ", cancelled: it looks as before", colour(doc.getObject(name)) == looks,
           (looks, colour(doc.getObject(name))))
     tool = begin(doc, name, element)

@@ -98,6 +98,8 @@ ANGLE_SAME = 0.05
 BORDER = (22.0, 12.0, 12.0, 12.0)
 # Between a section and its base view drawn beside it, mm
 BASE_APART = 25.0
+# and where the sheet has no room for that
+BASE_NEAR = 10.0
 # The height of the band at the bottom of the sheet the title block is in, mm
 TITLE_BLOCK = 65.0
 # Of a page cell, the share a view takes: the rest is for its annotations
@@ -2602,6 +2604,18 @@ _KEPT_OF_LOOK = ("LineWidth", "HiddenWidth", "IsoWidth", "ExtraWidth", "ArcCente
                  "CenterScale", "ShowSectionLine", "KeepLabel")
 
 
+def _beside(page, y, high, base):
+    """The height on \a page of a base view \a base high, for a section \a high
+    at \a y: under it, or over it, nearer where the sheet ends, or on whichever
+    side it runs off the sheet least"""
+    tpl = page.Template
+    top = (tpl.Height.Value if tpl is not None else 210.0) - BORDER[3]
+    places = [y + side * ((high + base) / 2 + apart)
+              for apart in (BASE_APART, BASE_NEAR) for side in (-1, 1)]
+    return min(places, key=lambda at: max(0.0, BORDER[1] - (at - base / 2),
+                                          at + base / 2 - top))
+
+
 def _redraw(dv, plan):
     """A view drawing \\a plan in the place of \\a dv, which draws the same PMI
     view and is of the other kind, a section or none. It has its place on the
@@ -2615,10 +2629,8 @@ def _redraw(dv, plan):
         bv = _draw(doc, base, letters)
         page.addView(bv)
         bv.ScaleType, bv.Scale = dv.ScaleType, dv.Scale
-        # Under it, over it where the sheet ends there
-        away = (plan["size"][1] + base["size"][1]) / 2 * dv.getScale() + BASE_APART
-        low = y - away - base["size"][1] / 2 * dv.getScale() < BORDER[1]
-        bv.X, bv.Y = x, y + away if low else y - away
+        bv.X, bv.Y = x, _beside(page, y, plan["size"][1] * dv.getScale(),
+                                base["size"][1] * dv.getScale())
     new = _draw(doc, plan, letters)
     page.addView(new)
     for prop in _KEPT_OF_VIEW:

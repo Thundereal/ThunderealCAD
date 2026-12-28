@@ -197,7 +197,18 @@ void ViewProviderPage::updateData(const App::Property* prop)
         if (!page->isUnsetting()) {
             //check if a template has been added to scene first?
             m_graphicsScene->matchSceneRectToTemplate();
-            m_graphicsScene->updateTemplate();
+            auto templ = freecad_cast<TechDraw::DrawTemplate*>(page->Template.getValue());
+            auto drawn = m_graphicsScene->getTemplate();
+            if (templ && m_graphicsScene->isPopulated()
+                && (!drawn || drawn->getTemplate() != templ)) {
+                // another one than is drawn: updateTemplate() draws it only
+                // if it has itself changed, and one the page had before has
+                // not (register 1303)
+                m_graphicsScene->attachTemplate(templ);
+            }
+            else {
+                m_graphicsScene->updateTemplate();
+            }
         }
     }
     else if (prop == &(page->Label)) {

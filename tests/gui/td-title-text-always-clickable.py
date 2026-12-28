@@ -23,7 +23,7 @@ A page made by TechDraw_PageDefault, its frames never touched. Claims:
      the frames on. After it the field takes the click again;
   7. another file chosen for the template: the fields are the new file's and
      no more -- one with the first three of these alone, one with none, one
-     that cannot be read -- and the first one's again after it;
+     that cannot be read -- and all of them when the first one is back;
   8. another template put on the page: its fields and no more, and a click
      changes its text, not that of the one before.
 """
@@ -349,17 +349,17 @@ def run():
             pump(0.7)
             now = len(fields(gv))
             check("7. ... the first one again: all its fields", now == many, now)
-        os.rename(tmpl.PageResult, os.path.join(OUT, "taken-away.svg"))
+        kept, away = tmpl.PageResult, os.path.join(OUT, "taken-away.svg")
+        os.rename(kept, away)
         page.ViewObject.ShowFrames = True
         pump(0.7)
         now = len(fields(gv))
         check("7. a file that cannot be read has none", now == 0, now)
-        tmpl.Template = whole
+        os.rename(away, kept)
         page.ViewObject.ShowFrames = False
-        doc.recompute()
         pump(0.7)
         now = len(fields(gv))
-        check("7. ... read again, all its fields", now == many, now)
+        check("7. ... put back, all its fields", now == many, now)
 
         # 8. another template object
         for keep in (3, 0):

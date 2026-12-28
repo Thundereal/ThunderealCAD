@@ -355,7 +355,7 @@ def twoCopies(dock, tabs):
     import sys
 
     folder = tempfile.mkdtemp(prefix="fc-guide-two-")
-    path = os.path.join(folder, "plate.FCStd")
+    path = os.path.join(folder, "plate.TStd")
     plate = App.newDocument("plate")
     plate.UndoMode = 1
     plate.openTransaction("make the plate")
@@ -429,14 +429,14 @@ def linkedSets():
     box.Length, box.Width, box.Height = 30, 20, 10
     part.recompute()
     part.commitTransaction()
-    part.saveAs(os.path.join(ours, "Part.FCStd"))
+    part.saveAs(os.path.join(ours, "Part.TStd"))
     asm = App.newDocument("Asm")
     asm.UndoMode = 1
     asm.openTransaction("place the part")
     asm.addObject("App::Link", "PartLink").LinkedObject = box
     asm.recompute()
     asm.commitTransaction()
-    asm.saveAs(os.path.join(ours, "Asm.FCStd"))
+    asm.saveAs(os.path.join(ours, "Asm.TStd"))
     activate(asm)
 
     def export(dialog):
@@ -456,7 +456,7 @@ def linkedSets():
     # there and a bolt linked in beside it
     theirs = os.path.join(root, "theirs")
     asm.exportLinkedSet(theirs, True)
-    tpart = App.openDocument(os.path.join(theirs, "Part.FCStd"))
+    tpart = App.openDocument(os.path.join(theirs, "Part.TStd"))
     tpart.getObject("Box").Length = 36
     tpart.recompute()
     tpart.save()
@@ -464,8 +464,8 @@ def linkedSets():
     cyl = bolt.addObject("Part::Cylinder", "Bolt")
     cyl.Radius, cyl.Height = 2, 16
     bolt.recompute()
-    bolt.saveAs(os.path.join(theirs, "Bolt.FCStd"))
-    tasm = App.openDocument(os.path.join(theirs, "Asm.FCStd"))
+    bolt.saveAs(os.path.join(theirs, "Bolt.TStd"))
+    tasm = App.openDocument(os.path.join(theirs, "Asm.TStd"))
     tasm.addObject("App::Link", "BoltLink").LinkedObject = cyl
     tasm.recompute()
     tasm.save()
@@ -476,7 +476,7 @@ def linkedSets():
     def bringIn(dialog):
         dialog.resize(980, 380)
         dialog.findChild(QtWidgets.QLineEdit, "theirs").setText(
-            os.path.join(theirs, "Asm.FCStd"))
+            os.path.join(theirs, "Asm.TStd"))
         dialog.findChild(QtWidgets.QPushButton, "read").click()
         files = dialog.findChild(QtWidgets.QTreeWidget, "files")
 
@@ -611,7 +611,7 @@ def run():
         clamp.Placement.Base = App.Vector(55, 4, 0)
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-guide-"), "bracket.FCStd"))
+        doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-guide-"), "bracket.TStd"))
         doc.openTransaction("taller")
         box.Height = 14
         doc.recompute()

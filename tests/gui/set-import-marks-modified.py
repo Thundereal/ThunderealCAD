@@ -63,30 +63,30 @@ def run():
         box = part.addObject("Part::Box", "Box")
         part.recompute()
         part.commitTransaction()
-        part.saveAs(os.path.join(ours, "Part.FCStd"))
+        part.saveAs(os.path.join(ours, "Part.TStd"))
         asm = FreeCAD.newDocument("ModAsm")
         asm.UndoMode = 1
         asm.openTransaction("link")
         asm.addObject("App::Link", "L").LinkedObject = box
         asm.recompute()
         asm.commitTransaction()
-        asm.saveAs(os.path.join(ours, "Asm.FCStd"))
+        asm.saveAs(os.path.join(ours, "Asm.TStd"))
         for d in (asm, part):
             FreeCAD.closeDocument(d.Name)
         shutil.copytree(ours, theirs)
-        p = FreeCAD.openDocument(os.path.join(theirs, "Part.FCStd"))
+        p = FreeCAD.openDocument(os.path.join(theirs, "Part.TStd"))
         p.Box.Length = 25
         p.recompute()
         p.save()
-        a = FreeCAD.openDocument(os.path.join(theirs, "Asm.FCStd"))
+        a = FreeCAD.openDocument(os.path.join(theirs, "Asm.TStd"))
         a.L.Placement = FreeCAD.Placement(FreeCAD.Vector(5, 0, 0), FreeCAD.Rotation())
         a.recompute()
         a.save()
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
 
-        asmPath = os.path.join(ours, "Asm.FCStd")
-        partPath = os.path.join(ours, "Part.FCStd")
+        asmPath = os.path.join(ours, "Asm.TStd")
+        partPath = os.path.join(ours, "Part.TStd")
         doc = FreeCAD.openDocument(asmPath)
         FreeCAD.setActiveDocument(doc.Name)
         QtCore.QCoreApplication.processEvents()
@@ -94,15 +94,15 @@ def run():
         check("before, neither of ours is modified",
               ourPart is not None and not modified(doc) and not modified(ourPart),
               (modified(doc), ourPart and modified(ourPart)))
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         QtCore.QCoreApplication.processEvents()
         got = {os.path.basename(f["theirs"]): f for f in res["files"]}
         check("after, both hold a branch to be saved, and are modified",
-              got["Part.FCStd"]["branch"] and got["Asm.FCStd"]["branch"]
+              got["Part.TStd"]["branch"] and got["Asm.TStd"]["branch"]
               and modified(doc) and modified(ourPart),
-              (got["Part.FCStd"]["branch"], got["Asm.FCStd"]["branch"], modified(doc),
+              (got["Part.TStd"]["branch"], got["Asm.TStd"]["branch"], modified(doc),
                modified(ourPart)))
-        tip = FreeCAD.openDocument(asmPath + "@" + got["Asm.FCStd"]["branch"] + "@")
+        tip = FreeCAD.openDocument(asmPath + "@" + got["Asm.TStd"]["branch"] + "@")
         QtCore.QCoreApplication.processEvents()
         check("a branch's own document is not", not modified(tip), modified(tip))
         FreeCAD.closeDocument(tip.Name)
@@ -122,7 +122,7 @@ def run():
         ourPart = ofFile(partPath)
         branches = [b["name"] for b in ourPart.getTransactionBranches()]
         check("the branches are there when opened again",
-              got["Part.FCStd"]["branch"] in branches, branches)
+              got["Part.TStd"]["branch"] in branches, branches)
     except Exception:
         note("ABORT run:\n" + traceback.format_exc())
     finish()

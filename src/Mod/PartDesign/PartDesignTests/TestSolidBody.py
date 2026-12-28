@@ -722,7 +722,7 @@ class TestSolidBody(unittest.TestCase):
         first.ShapeColor = self.RED
         b.ShapeColor = self.GREEN
         self.Doc.recompute()
-        saved = self.tempFile("PartDesignTestSolidBody_look.FCStd")
+        saved = self.tempFile("PartDesignTestSolidBody_look.TStd")
         self.Doc.saveAs(saved)
         App.closeDocument(self.Doc.Name)
         doc = App.openDocument(saved)
@@ -745,7 +745,7 @@ class TestSolidBody(unittest.TestCase):
         a, b, c, d = self.twoSolids()
         first, second = self.solidBodies()
         first.ElementAppearance.clear()
-        saved = self.tempFile("PartDesignTestSolidBody_nolook.FCStd")
+        saved = self.tempFile("PartDesignTestSolidBody_nolook.TStd")
         self.Doc.saveAs(saved)
         App.closeDocument(self.Doc.Name)
         doc = App.openDocument(saved)
@@ -937,7 +937,7 @@ class TestSolidBody(unittest.TestCase):
         a, b, c, d = self.twoSolids()
         self.Body.Tip = b
         self.Doc.recompute()
-        path = self.tempFile("PartDesignTestSolidBodyOwnReference.FCStd")
+        path = self.tempFile("PartDesignTestSolidBodyOwnReference.TStd")
         self.Doc.saveAs(path)
         App.closeDocument(self.Doc.Name)
         self.Doc = App.openDocument(path)
@@ -1159,8 +1159,8 @@ class TestSolidBody(unittest.TestCase):
 
     def testComesBackFromABuildWithoutSolidBody(self):
         a, b, c, d = self.twoSolids()
-        saved = self.tempFile("PartDesignTestSolidBody_new.FCStd")
-        stripped = self.tempFile("PartDesignTestSolidBody_old.FCStd")
+        saved = self.tempFile("PartDesignTestSolidBody_new.TStd")
+        stripped = self.tempFile("PartDesignTestSolidBody_old.TStd")
         history = ArchiveMembers.HistoryLeftOut()
         try:
             self.Doc.saveAs(saved)
@@ -1188,7 +1188,7 @@ class TestSolidBody(unittest.TestCase):
             App.closeDocument(doc.Name)
 
     def testOldDocumentsStayOff(self):
-        for name in ("ModelFromV021.FCStd", "FaceRefs_fork_whole_names.FCStd"):
+        for name in ("ModelFromV021.TStd", "FaceRefs_fork_whole_names.TStd"):
             path = os.path.join(FIXTURES, name)
             if not os.path.exists(path):
                 continue
@@ -1235,7 +1235,7 @@ class TestSolidBody(unittest.TestCase):
         # hidden while seen through Box001, which is not its tip
         self.Body.setElementVisible(first.Name, False)
         solidNames = [first.Name, second.Name]
-        saved = self.tempFile("PartDesignTestSolidBody_save.FCStd")
+        saved = self.tempFile("PartDesignTestSolidBody_save.TStd")
         self.Doc.saveAs(saved)
         App.closeDocument(self.Doc.Name)
         doc = App.openDocument(saved)

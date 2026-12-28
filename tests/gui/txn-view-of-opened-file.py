@@ -130,7 +130,7 @@ def made(name):
     page.Template = tmpl
     doc.recompute()
     doc.commitTransaction()
-    path = os.path.join(OUT, name + ".FCStd")
+    path = os.path.join(OUT, name + ".TStd")
     doc.saveAs(path)
     pump(500)
     FreeCAD.closeDocument(doc.Name)

@@ -290,7 +290,7 @@ def at_phase(name):
     elif name == "rolled back":
         # A copy the page's user sent, waiting in the log unread (sec 32.30)
         served = state["served"]
-        served.keepTransactionSentFile(state["doc"].FileName, "mine.FCStd", CLIENT, "invited")
+        served.keepTransactionSentFile(state["doc"].FileName, "mine.TStd", CLIENT, "invited")
     elif name == "withdrawn":
         state["sent_after"] = [f["name"] for f in state["served"].getTransactionSentFiles()
                                if not f.get("branch")]
@@ -342,7 +342,7 @@ def build():
         cut.Base, cut.Tool = box, cyl
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(made_temp(prefix="fc-log-acts-browser-"), "log.FCStd"))
+        doc.saveAs(os.path.join(made_temp(prefix="fc-log-acts-browser-"), "log.TStd"))
         for name, prop, value in (("taller", "Height", 16), ("wider", "Length", 14),
                                   ("deeper", "Width", 12)):
             # the last a version the cadence takes (342): "*N" on the card
@@ -737,7 +737,7 @@ def verify():
         check("a copy the page's user sent is listed to it, unread; not its to bring in, its "
               "to withdraw, which it does",
               out.get("sentListed") is True and len(sent_rows) == 1
-              and sent_rows[0][0].startswith("mine.FCStd") and "not read" in sent_rows[0][0]
+              and sent_rows[0][0].startswith("mine.TStd") and "not read" in sent_rows[0][0]
               and (bring or {}).get("disabled") is True
               and "host" in (bring or {}).get("title", "")
               and (drop or {}).get("text") == "Withdraw" and (drop or {}).get("disabled") is False

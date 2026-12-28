@@ -183,13 +183,13 @@ class TestSketchExternalTypes(unittest.TestCase):
         out when it is at its default, so there a missing one says nothing.
         """
         tmp = _temp.mkdtemp()
-        path = os.path.join(tmp, "saved.FCStd")
+        path = os.path.join(tmp, "saved" + (".FCStd" if schema == 4 else ".TStd"))
         if schema:
             self.doc.SaveSchemaVersion = schema
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         if edit:
-            forged = os.path.join(tmp, "forged.FCStd")
+            forged = os.path.join(tmp, "forged" + os.path.splitext(path)[1])
             rewriteSketches(path, forged, edit)
             path = forged
         self.doc = App.openDocument(path)

@@ -364,7 +364,7 @@ def run():
         mode = scope_change()
         pbr_itself(mode)
         new_document()
-        saved(os.path.join(OUT, "A.FCStd"))
+        saved(os.path.join(OUT, "A.TStd"))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

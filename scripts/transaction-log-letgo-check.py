@@ -133,7 +133,7 @@ def run():
         cut.Base, cut.Tool = box, cyl
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(where, "letgo.FCStd"))
+        doc.saveAs(os.path.join(where, "letgo.TStd"))
         doc.openTransaction("taller")
         box.Height = 12
         doc.recompute()

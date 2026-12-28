@@ -60,7 +60,7 @@ from PySide import QtCore
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
-PATH = os.path.join(OUT, "first-picture.FCStd")
+PATH = os.path.join(OUT, "first-picture.TStd")
 BIG = 4
 HEAVY = 60
 LIGHT = 60

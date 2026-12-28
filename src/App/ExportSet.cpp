@@ -302,7 +302,9 @@ ExportSetResult App::planLinkedSet(Document& top, const ExportSetOptions& option
         }
         if (outside(rel))
             rel = QStringLiteral("_external/") + QFileInfo(abs).fileName();
-        std::string path = ss(rel);
+        // Under the ending of the format it is written in: one renamed by hand
+        // has the other's (register 1220)
+        std::string path = Document::fileNameForSchema(ss(rel), doc->getSaveSchemaVersion());
         if (named) {
             std::string tail;
             if (!parts.branch.empty())

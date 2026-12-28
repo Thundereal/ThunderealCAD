@@ -233,7 +233,7 @@ def scenario(tail):
         doc.Second.SectionOrigin = V(5, -5, 5)
     doc.recompute()
     settle(doc)
-    saved, path = (os.path.join(OUT, "%s%d.FCStd" % (w, tail)) for w in ("saved", "old"))
+    saved, path = (os.path.join(OUT, "%s%d.TStd" % (w, tail)) for w in ("saved", "old"))
     doc.BlobCompression = "Deflate"
     doc.saveAs(saved)
     FreeCAD.closeDocument(doc.Name)

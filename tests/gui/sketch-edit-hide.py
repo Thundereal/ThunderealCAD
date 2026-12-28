@@ -204,7 +204,7 @@ def run():
               and ink(view, el, "renderer", "A-link", True) > 0)
         check("A: no entry in the view's map", view.ObjectVisibilities == {},
               view.ObjectVisibilities)
-        path = os.path.join(OUT, "sketch-edit-hide.FCStd")
+        path = os.path.join(OUT, "sketch-edit-hide.TStd")
         doc.saveAs(path)
         props = saved_visibilities(path)
         check("A: a save during the edit writes no entry",

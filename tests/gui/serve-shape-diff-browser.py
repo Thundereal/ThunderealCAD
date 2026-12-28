@@ -277,7 +277,7 @@ def build():
         cut.Base, cut.Tool = box, cyl
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(made_temp(prefix="fc-sd-browser-"), "sd.FCStd"))
+        doc.saveAs(os.path.join(made_temp(prefix="fc-sd-browser-"), "sd.TStd"))
         doc.openTransaction("taller")
         box.Height = 16
         doc.recompute()

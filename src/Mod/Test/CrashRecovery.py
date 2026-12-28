@@ -108,7 +108,7 @@ def obj_name(i):
     return "Holder%d" % i
 for i in range(count // 2):
     attach(i)
-doc.saveAs(os.path.join(where, "Session.FCStd"))
+doc.saveAs(os.path.join(where, "Session.TStd"))
 for i in range(count // 2, count):
     attach(i)
 replaced = None

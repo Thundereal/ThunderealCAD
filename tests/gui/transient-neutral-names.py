@@ -121,7 +121,7 @@ def run():
         check("no file under the transient directory carries a guarded extension",
               not guarded_files(transient), guarded_files(transient))
 
-        path = os.path.join(OUT, DOC + ".FCStd")
+        path = os.path.join(OUT, DOC + ".TStd")
         doc.saveAs(path)
         settle(0.5)
         # The transient directory's name carries a hash of the file name: a

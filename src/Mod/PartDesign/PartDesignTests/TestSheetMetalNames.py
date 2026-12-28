@@ -370,7 +370,7 @@ class TestSheetMetalNames(unittest.TestCase):
         flange = self.rightFlange()
         early = set(self.sheet(self.Early)) - set(self.sheet(self.Plate))
         before = {k: v for k, v in self.sheet(flange).items() if k not in early}
-        path = os.path.join(_temp.mkdtemp(), "SheetMetalNames.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "SheetMetalNames.TStd")
         self.Doc.saveAs(path)
         FreeCAD.closeDocument(self.Doc.Name)
         self.Doc = FreeCAD.openDocument(path)
@@ -434,7 +434,7 @@ class TestSheetMetalNames(unittest.TestCase):
         self.Body.removeObject(flange)
         self.Doc.removeObject(flange.Name)
         self.Doc.recompute()
-        path = os.path.join(_temp.mkdtemp(), "SheetMetalNames.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "SheetMetalNames.TStd")
         self.Doc.saveAs(path)
         FreeCAD.closeDocument(self.Doc.Name)
         self.Doc = FreeCAD.openDocument(path)

@@ -697,14 +697,14 @@ class Client(threading.Thread):
         got["host_trimmed"] = on_host(host())
         # A file sent, and the branch it is brought in as
         data = on_host(edited_copy)
-        got["a_send"] = self.do(ws, "requests.send", name="mine.FCStd", data=data)
+        got["a_send"] = self.do(ws, "requests.send", name="mine.TStd", data=data)
         f1 = (got["a_send"] or {}).get("request", 0)
         got["a_files"] = self.do(ws, "log.requests")
         got["h_files"] = ask(hs, {"id": 80, "op": "log.requests"})
         got["a_bring"] = self.do(ws, "log.bring", file=f1)
         got["a_withdraw_file"] = self.do(ws, "log.dropFile", file=f1)
         got["a_files_gone"] = self.do(ws, "log.requests")
-        got["a_send2"] = self.do(ws, "requests.send", name="mine.FCStd", data=data)
+        got["a_send2"] = self.do(ws, "requests.send", name="mine.TStd", data=data)
         f2 = (got["a_send2"] or {}).get("request", 0)
         got["h_bring"] = ask(hs, {"id": 81, "op": "log.bring", "file": f2})
         into = (got["h_bring"] or {}).get("into", "")
@@ -718,7 +718,7 @@ class Client(threading.Thread):
         got["h_imports_after"] = ask(hs, {"id": 86, "op": "log.requests"})
         got["host_imported"] = on_host(lambda: round(
             FreeCAD.getDocument(DOC).getObject("Cyl").Radius.Value, 3))
-        got["a_send3"] = self.do(ws, "requests.send", name="other.FCStd", data=data)
+        got["a_send3"] = self.do(ws, "requests.send", name="other.TStd", data=data)
         f3 = (got["a_send3"] or {}).get("request", 0)
         got["h_drop_file"] = ask(hs, {"id": 87, "op": "log.dropFile", "file": f3})
         got["h_files_end"] = ask(hs, {"id": 88, "op": "log.requests"})
@@ -867,9 +867,9 @@ def build():
         doc.recompute()
         doc.commitTransaction()
         where = made_temp(prefix="fc-serve-log-acts-")
-        doc.saveAs(os.path.join(where, "log.FCStd"))
+        doc.saveAs(os.path.join(where, "log.TStd"))
         # A copy, to be edited elsewhere and sent back (sec 32.30)
-        state["copy"] = os.path.join(where, "mine.FCStd")
+        state["copy"] = os.path.join(where, "mine.TStd")
         shutil.copyfile(doc.FileName, state["copy"])
         for name, prop, value in (("taller", "Height", 16), ("wider", "Length", 14),
                                   ("deeper", "Width", 12), ("last", "Height", 18)):
@@ -1350,7 +1350,7 @@ def verify_hosts(got):
     h_files = (got.get("h_files") or {}).get("files", [])
     check("a file the client sends is listed to it as its own, and to the host",
           f1 > 0 and [(f["id"], f["name"], f["mine"]) for f in a_files]
-          == [(f1, "mine.FCStd", True)]
+          == [(f1, "mine.TStd", True)]
           and [(f["id"], f["mine"]) for f in h_files] == [(f1, False)]
           and h_files[0].get("by") == wsclient.IDENTITY,
           (got.get("a_send"), a_files, h_files))

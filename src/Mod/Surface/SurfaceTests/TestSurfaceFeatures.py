@@ -355,7 +355,7 @@ class TestSurfaceFeatures(unittest.TestCase):
         feats = (g, f, s, e)
         self.recompute(*feats)
         before = {o.Name: (o.Shape.Area, o.Shape.ElementMapSize) for o in feats}
-        path = os.path.join(_temp.mkdtemp(), "surface.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "surface.TStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

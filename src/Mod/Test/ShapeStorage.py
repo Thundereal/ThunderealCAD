@@ -146,7 +146,7 @@ class ShapeTestCase(unittest.TestCase):
             FreeCAD.Vector(x, y, z), FreeCAD.Rotation(FreeCAD.Vector(*axis), angle)
         )
 
-    def projectPath(self, name="project.FCStd"):
+    def projectPath(self, name="project.TStd"):
         return os.path.join(self.tmp, name)
 
     def directoryPath(self, name="project_dir"):
@@ -525,7 +525,7 @@ class ShapeBlobCases(ShapeTestCase):
         doc.saveAs(project)
         FreeCAD.closeDocument(doc.Name)
         copies = []
-        for name in ("copy1.FCStd", "copy2.FCStd"):
+        for name in ("copy1.TStd", "copy2.TStd"):
             copies.append(os.path.join(self.tmp, name))
             shutil.copyfile(project, copies[-1])
         try:
@@ -742,7 +742,7 @@ class ShapeRefCases(ShapeTestCase):
                 for i in range(31):
                     feature = other.addObject("Part::Feature", "F%d" % i)
                     feature.Shape = Part.makeBox(1 + batch, 1 + i, 1)
-                path = self.projectPath("others%d.FCStd" % batch)
+                path = self.projectPath("others%d.TStd" % batch)
                 other.saveAs(path)
                 FreeCAD.closeDocument(other.Name)
                 other = self.openDocument(path)
@@ -1351,7 +1351,7 @@ class ShapeCongruenceCases(ShapeTestCase):
 
     def costlyFace(self, knots=1500):
         """A face whose integration crosses some 3000 knot spans: its surface's
-        and its two long boundary curves'. pipe.FCStd's fillet crosses 15000,
+        and its two long boundary curves'. pipe.TStd's fillet crosses 15000,
         and took 50 s for its area and as much again for its volume."""
         degree = 3
         uknots = [0.0, 1.0]
@@ -1369,7 +1369,7 @@ class ShapeCongruenceCases(ShapeTestCase):
 
     def testATooCostlyShapeIsWrittenUnshared(self):
         """A part too costly to integrate is written in full, not compared by
-        integrating it: the saves of pipe.FCStd and of a 531-object file took
+        integrating it: the saves of pipe.TStd and of a 531-object file took
         minutes in the search for congruent parts, and the snapshot a
         document's open takes, which is a save, as long (smoke corpus
         2026-11-27, B4)."""
@@ -2338,7 +2338,7 @@ class ForeignBaseShapeCases(ShapeTestCase):
         cut.Base = box
         cut.Tool = cyl
         doc.recompute()
-        path = os.path.join(self.tmp, name + ".FCStd")
+        path = os.path.join(self.tmp, name + ".TStd")
         doc.saveAs(path)
         return doc, path
 
@@ -2355,7 +2355,7 @@ class ForeignBaseShapeCases(ShapeTestCase):
         binderLink = doc.addObject("Part::SubShapeBinder", "BinderLink")
         binderLink.Support = [(link, (mapped(through),))]
         doc.recompute()
-        path = os.path.join(self.tmp, "asm.FCStd")
+        path = os.path.join(self.tmp, "asm.TStd")
         doc.saveAs(path)
         return doc, path
 
@@ -2399,7 +2399,7 @@ class ForeignBaseShapeCases(ShapeTestCase):
         self.assertEqual(len(refs), 2)
         self.assertEqual(refs["Link.Face2"], "1")
         (xref,) = [k for k in refs if k != "Link.Face2"]
-        self.assertTrue(xref.endswith("part.FCStd#Cut.Face1"), xref)
+        self.assertTrue(xref.endswith("part.TStd#Cut.Face1"), xref)
         self.assertEqual(refs[xref], "2")
         children = self.children(asm)
         self.assertEqual(len(children), 2)
@@ -2488,7 +2488,7 @@ class ForeignBaseShapeCases(ShapeTestCase):
         ref.addProperty("App::PropertyXLinkSubList", "Refs")
         ref.Refs = [(cut, (mapped,)), (link, (mapped,))]
         doc.recompute()
-        path = os.path.join(self.tmp, "asm.FCStd")
+        path = os.path.join(self.tmp, "asm.TStd")
         doc.saveAs(path)
         self.assertIn("shadowed=", self.documentXml(path))
         return doc, path
@@ -2594,7 +2594,7 @@ class ForeignBaseShapeCases(ShapeTestCase):
         doc.recompute()
         self.assertEqual(base.Shape.ElementMapSize, 0)
         version = base.getElementMapVersion("Shape")
-        path = os.path.join(self.tmp, "old.FCStd")
+        path = os.path.join(self.tmp, "old.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         self.ageElementMap(path, version)

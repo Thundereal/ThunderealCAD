@@ -394,7 +394,7 @@ def run():
         cut.Base, cut.Tool = box, cyl
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-sd-check-"), "sd.FCStd"))
+        doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-sd-check-"), "sd.TStd"))
         doc.openTransaction("taller")
         box.Height = 12
         doc.recompute()

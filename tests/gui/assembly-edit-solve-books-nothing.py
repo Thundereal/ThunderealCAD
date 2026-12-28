@@ -216,7 +216,7 @@ def run():
         # document modified past a save: so with nothing touched the status
         # is the joints' own, and the solve writes it again unchanged
         folder = tempfile.mkdtemp()
-        path = os.path.join(folder, "SolveBooksNothing.FCStd")
+        path = os.path.join(folder, "SolveBooksNothing.TStd")
         doc.openTransaction("Suppress")
         fixed.Suppressed = True
         doc.recompute()

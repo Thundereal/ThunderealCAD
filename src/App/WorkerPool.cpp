@@ -2088,8 +2088,10 @@ bool WorkerPool::Private::takeCopy()
             // and its pose again
             num = 0;
             seq = 0;
-            // Named as the document, which an open names itself by
-            file = where + "/" + doc.getName() + ".FCStd";
+            // Named as the document, which an open names itself by, and in
+            // this program's format: a worker needs all the document has
+            file = where + "/" + doc.getName() + "."
+                + Document::getFileExtension(Document::getCurrentSchemaVersion());
             try {
                 // Its links name their files as the document's do
                 CopyWaysKept ways(&doc);

@@ -307,7 +307,7 @@ def build():
         box = doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(made_temp(prefix="fc-serve-consent-"), "c.FCStd"))
+        doc.saveAs(os.path.join(made_temp(prefix="fc-serve-consent-"), "c.TStd"))
         port = free_port()
         if not check("the document is served with no window",
                      FreeCADGui.serveDocument(doc, port), "port %d" % port):

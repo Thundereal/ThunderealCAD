@@ -123,7 +123,7 @@ protected:
     {
         if (_file.empty()) {
             _file = Base::FileInfo::getTempFileName();
-            _file += ".FCStd";
+            _file += ".TStd";
             _scratch.push_back(_file);
         }
         EXPECT_TRUE(_doc->saveAs(_file.c_str()));

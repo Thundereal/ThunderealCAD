@@ -316,8 +316,8 @@ TEST_F(ShapeDiffTest, aCopyOfTheFileHasAnotherTableAndOneSpelling)
     // string table, the same objects, and a name is one once spelled out
     const std::string dir = Base::FileInfo::getTempPath() + _docName;
     Base::FileInfo(dir).createDirectories();
-    const std::string path = dir + "/a.FCStd";
-    const std::string copy = dir + "/b.FCStd";
+    const std::string path = dir + "/a.TStd";
+    const std::string copy = dir + "/b.TStd";
     ASSERT_TRUE(_doc->saveAs(path.c_str()));
     ASSERT_TRUE(Base::FileInfo(path).copyTo(copy.c_str()));
     App::Document* other = App::GetApplication().openDocument(copy.c_str());

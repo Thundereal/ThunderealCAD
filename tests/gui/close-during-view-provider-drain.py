@@ -68,7 +68,7 @@ from PySide import QtCore, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
-PATH = os.path.join(OUT, "drain.FCStd")
+PATH = os.path.join(OUT, "drain.TStd")
 COUNT = 600
 # Longer than the fifth of a second after which the progress bar runs events again
 SLOW = 0.3

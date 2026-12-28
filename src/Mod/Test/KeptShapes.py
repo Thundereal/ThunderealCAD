@@ -85,7 +85,7 @@ class KeptShapesBase(unittest.TestCase):
         self.docs.append(doc.Name)
         doc.UndoMode = 1
         if saved:
-            doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-test-kept-"), name + ".FCStd"))
+            doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-test-kept-"), name + ".TStd"))
         return doc
 
     def scene(self, name="Kept", saved=False):
@@ -122,7 +122,7 @@ class KeptShapesBase(unittest.TestCase):
         doc.commitTransaction()
         doc.recompute()
         if saved:
-            doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-test-kept-"), name + ".FCStd"))
+            doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-test-kept-"), name + ".TStd"))
         views = [
             ("a link", link, None, box),
             ("a link, by a face", link, "Face6", box),
@@ -530,7 +530,7 @@ class TestKeptShapesAcrossFiles(KeptShapesBase):
         held.addObject(inner)
         lib.commitTransaction()
         lib.recompute()
-        lib.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-test-kept-"), "KeptLib.FCStd"))
+        lib.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-test-kept-"), "KeptLib.TStd"))
         main = self.document("KeptMain")
         link = main.addObject("App::Link", "Link")
         link.LinkedObject = far

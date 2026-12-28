@@ -135,7 +135,9 @@ def run():
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
             "AutoSaveTimeout", 0)
         tstd = referenced(os.path.join(OUT, "ref.TStd"))
-        fcstd = referenced(os.path.join(OUT, "ref.FCStd"))
+        # As a build of before 1220 wrote it: this program's format under that name
+        fcstd = os.path.join(OUT, "ref.FCStd")
+        os.replace(referenced(os.path.join(OUT, "renamed.TStd")), fcstd)
         upstream = referenced(os.path.join(OUT, "upstream.FCStd"), schema=4)
         for path in (tstd, fcstd, upstream):
             with zipfile.ZipFile(path) as z:

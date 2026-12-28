@@ -2,7 +2,7 @@
 
 docs/HandsOnQueue.md entry 162 (the reporter, 2026-10-16): "check what's
 those invalid name length warning when opening the scanner document".
-Every GUI open of scanner.FCStd printed 21 "<ElementMap> invalid name
+Every GUI open of scanner.TStd printed 21 "<ElementMap> invalid name
 length" warnings, none headless. The GUI hashes some strings into a new
 document's table, the one the document shares with its file's history,
 before the file is read (99 of them on the scanner). Document::Restore
@@ -29,7 +29,7 @@ place of the GUI's -- is no longer reached by a file written now: since
 (docs/StringTableContentIds.md), so the two tables agree by construction
 and StringHasher::merge() joins them. That is the first claim today; the
 kept-apart branch of Document::Restore needs a file saved with counter ids
-and hashed strings, and no tracked .FCStd is one (2026-12-07: 22 have an
+and hashed strings, and no tracked .TStd is one (2026-12-07: 22 have an
 empty table, 22 none).
 """
 import os
@@ -44,7 +44,7 @@ from PySide import QtCore
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "TableAfterOpen"
-PATH = os.path.join(OUT, DOC + ".FCStd")
+PATH = os.path.join(OUT, DOC + ".TStd")
 # a name whose op codes take all of it before its tag: ';:G2;THK;:H7ff:8,E'
 TAG = re.compile(r";:H(-?[0-9a-f]*)(?::([0-9a-f]+))?,([A-Z])$")
 

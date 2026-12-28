@@ -101,7 +101,7 @@ class TestPostSaveWhole(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="fem-post-save-")
         self.addCleanup(shutil.rmtree, self.dir, True)
-        self.path = os.path.join(self.dir, "result.FCStd")
+        self.path = os.path.join(self.dir, "result.TStd")
         # no log of the steps: it keeps the results too, in a file of its own,
         # and would meet the limit before VTK does
         prefs = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
@@ -149,7 +149,7 @@ class TestPostSaveWhole(unittest.TestCase):
             with open(self.path, "rb") as f:
                 self.assertEqual(f.read(), before, "the file is not as it was: " + said)
             self.doc.saveCopy(self.path, False)
-        copy = os.path.join(self.dir, "copy.FCStd")
+        copy = os.path.join(self.dir, "copy.TStd")
         shutil.copyfile(self.path, copy)
         doc = FreeCAD.openDocument(copy)
         try:
@@ -204,7 +204,7 @@ class TestPostOpenWhole(TestPostSaveWhole):
             read = count(doc.Holder.Data) if doc.Holder.Data else 0
             self.assertEqual(read, 0 if unread else whole, "a part was read")
             doc.save()
-            other = os.path.join(self.dir, "other.FCStd")
+            other = os.path.join(self.dir, "other.TStd")
             doc.saveCopy(other, False)
         finally:
             FreeCAD.closeDocument(doc.Name)

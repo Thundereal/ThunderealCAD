@@ -502,7 +502,7 @@ class RefineFromOlderFileTest(unittest.TestCase):
         self.assertEqual(refine.Shape.ElementMapSize, 0)
         self.assertTrue(fillet.isValid())
         self.saved = self.state(doc)
-        path = self.folder + "/older.FCStd"
+        path = self.folder + "/older.TStd"
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         self.doc = FreeCAD.openDocument(path)

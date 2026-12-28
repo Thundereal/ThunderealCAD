@@ -194,7 +194,7 @@ def select_only(names):
 def save():
     """recomputed and saved: not modified, nothing touched"""
     doc().recompute()
-    path = os.path.join(OUT, DOC + ".FCStd")
+    path = os.path.join(OUT, DOC + ".TStd")
     if not doc().FileName:
         doc().saveAs(path)
     # the Gui document's flag is cleared by its own save, not App's

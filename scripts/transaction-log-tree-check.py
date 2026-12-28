@@ -124,7 +124,7 @@ def run():
         made = ranks(doc)
 
         # A file opened: the tree shows it and the view draws it.
-        path = os.path.join(os.path.dirname(OUT), "tree.FCStd")
+        path = os.path.join(os.path.dirname(OUT), "tree.TStd")
         doc.saveAs(path)
         settle()
         App.closeDocument(doc.Name)

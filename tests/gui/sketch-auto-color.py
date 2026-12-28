@@ -158,7 +158,7 @@ def run():
         check("and are not for the property editor while it is on", "Hidden" in st, st)
 
         gdoc = FreeCADGui.getDocument(DOC)
-        path = os.path.join(OUT, "auto.FCStd")
+        path = os.path.join(OUT, "auto.TStd")
         doc.saveAs(path)
         # An App save leaves the Gui document's Modified flag alone; the
         # command saves both.
@@ -243,10 +243,11 @@ def run():
         va.LineColor = WHITE
         va.PointColor = WHITE
         doc.SaveSchemaVersion = 4  # the colours recorded in the view file, as then
-        doc.save()
+        before = os.path.join(OUT, "before.FCStd")
+        doc.saveAs(before)
         settle(0.3)
         old = os.path.join(OUT, "old.FCStd")
-        removed = strip_auto_color(path, old)
+        removed = strip_auto_color(before, old)
         check("the old file has no AutoColor left", removed >= 2, "%d removed" % removed)
         set_pref(GREEN, RED)
         doc = reopen(old)

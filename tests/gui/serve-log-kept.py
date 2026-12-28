@@ -402,7 +402,7 @@ def build():
         cut.Base, cut.Tool = box, cyl
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(made_temp(prefix="fc-serve-log-kept-"), "log.FCStd"))
+        doc.saveAs(os.path.join(made_temp(prefix="fc-serve-log-kept-"), "log.TStd"))
         for name, prop, value in (("taller", "Height", 16), ("wider", "Length", 14)):
             doc.openTransaction(name)
             setattr(box, prop, value)

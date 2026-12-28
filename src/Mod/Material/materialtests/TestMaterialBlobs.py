@@ -136,7 +136,7 @@ class MaterialBlobTestCases(unittest.TestCase):
         obj.ShapeMaterial = self.customMaterial()
         return obj
 
-    def projectPath(self, name="project.FCStd"):
+    def projectPath(self, name="project.TStd"):
         return os.path.join(self.tmp, name)
 
     def blobEntries(self, path):
@@ -329,9 +329,9 @@ class MaterialBlobTestCases(unittest.TestCase):
     def testSavingTwiceWritesTheSameBytes(self):
         doc = self.newDocument()
         self.boxWithCustomMaterial(doc)
-        first = self.projectPath("first.FCStd")
+        first = self.projectPath("first.TStd")
         doc.saveAs(first)
-        second = self.projectPath("second.FCStd")
+        second = self.projectPath("second.TStd")
         doc.saveAs(second)
 
         def card(path):
@@ -345,7 +345,7 @@ class MaterialBlobTestCases(unittest.TestCase):
         """A document written for upstream carries the uuid and no content."""
         doc = self.newDocument(schema=4)
         self.boxWithMaterial(doc)
-        project = self.projectPath()
+        project = self.projectPath("project.FCStd")
         doc.saveAs(project)
 
         xml = self.documentXml(project)

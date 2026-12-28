@@ -129,7 +129,7 @@ def run():
         group = doc.addObject("App::DocumentObjectGroup", "Group")
         group.Group = children
         doc.recompute()
-        path = os.path.join(OUT, "slices.FCStd")
+        path = os.path.join(OUT, "slices.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         pump(2.0)

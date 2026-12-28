@@ -88,7 +88,7 @@ class TestSketchExternalGeometry(unittest.TestCase):
     def testNamesSurviveSaveAndLoad(self):
         cyl, sketch = self.sideSketchOnCylinder()
         before = sorted((id, name) for id, name, _ in externals(sketch))
-        filename = os.path.join(_temp.folder(), "TestSketchExternalGeometry.FCStd")
+        filename = os.path.join(_temp.folder(), "TestSketchExternalGeometry.TStd")
         self.doc.saveAs(filename)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(filename)
@@ -220,7 +220,7 @@ class TestSketchExternalGeometry(unittest.TestCase):
         self.doc.recompute()
         before = [g.TypeId for g in sketch.ExternalGeo]
         with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "origin_externals.FCStd")
+            path = os.path.join(tmp, "origin_externals.TStd")
             self.doc.saveAs(path)
             name = self.doc.Name
             App.closeDocument(name)
@@ -317,7 +317,7 @@ class TestSketchExternalGeometry(unittest.TestCase):
         from SketcherTests.TestSketchExternalTypes import rewriteSketches
 
         tmp = _temp.mkdtemp()
-        saved, forged = os.path.join(tmp, "saved.FCStd"), os.path.join(tmp, "forged.FCStd")
+        saved, forged = os.path.join(tmp, "saved.TStd"), os.path.join(tmp, "forged.TStd")
         self.doc.saveAs(saved)
         App.closeDocument(self.doc.Name)
         rewriteSketches(

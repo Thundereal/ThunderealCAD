@@ -40,7 +40,7 @@ def run():
         box = doc.addObject("Part::Box", "Box")
         doc.commitTransaction()
         doc.recompute()
-        path = os.path.join(os.path.dirname(OUT), "versions.FCStd")
+        path = os.path.join(os.path.dirname(OUT), "versions.TStd")
         doc.saveAs(path)
         first = doc.getTransactionVersions()[-1]["num"]
         doc.openTransaction("long red")

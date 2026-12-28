@@ -28,7 +28,7 @@ import subprocess
 
 
 # What the tests below used to save straight into the system's temporary
-# folder -- CreateTest.FCStd, SaveRestoreTests.FCStd, Test2.FCStd and a dozen
+# folder -- CreateTest.TStd, SaveRestoreTests.TStd, Test2.TStd and a dozen
 # more, left there after every run -- goes into one folder of this module's
 # own, made on first use and removed with everything in it once the module's
 # tests are done (tearDownModule, after every test's documents are closed).
@@ -197,7 +197,7 @@ class DocumentBasicCases(unittest.TestCase):
 
     def saveAndRestore(self):
         # saving and restoring
-        SaveName = _tempdir() + os.sep + "CreateTest.FCStd"
+        SaveName = _tempdir() + os.sep + "CreateTest.TStd"
         self.Doc.saveAs(SaveName)
         FreeCAD.closeDocument("CreateTest")
         self.Doc = FreeCAD.open(SaveName)
@@ -352,7 +352,7 @@ class DocumentBasicCases(unittest.TestCase):
         obj = self.Doc.addObject("App::FeatureTest", "Label")
         self.Doc.abortTransaction()
         TempPath = _tempdir()
-        SaveName = TempPath + os.sep + "SaveRestoreTests.FCStd"
+        SaveName = TempPath + os.sep + "SaveRestoreTests.TStd"
         self.Doc.saveAs(SaveName)
 
     def testRemoval(self):
@@ -560,7 +560,7 @@ class DocumentBasicCases(unittest.TestCase):
         obj.Rot.Axis = (3, 2, 1)
 
         # saving and restoring
-        SaveName = _tempdir() + os.sep + "CreateTest.FCStd"
+        SaveName = _tempdir() + os.sep + "CreateTest.TStd"
         self.Doc.saveAs(SaveName)
         FreeCAD.closeDocument("CreateTest")
         self.Doc = FreeCAD.open(SaveName)
@@ -807,7 +807,7 @@ class DocumentBasicCases(unittest.TestCase):
             list_of_types.append(obj.getTypeOfProperty("String" + str(i)))
 
         # saving and restoring
-        SaveName = _tempdir() + os.sep + "CreateTest.FCStd"
+        SaveName = _tempdir() + os.sep + "CreateTest.TStd"
         self.Doc.saveAs(SaveName)
         FreeCAD.closeDocument("CreateTest")
         self.Doc = FreeCAD.open(SaveName)
@@ -881,7 +881,7 @@ class DocumentBasicCases(unittest.TestCase):
         link.addProperty("App::PropertyFloat", "Test")
         link.LinkedObject = test
         # saving and restoring
-        SaveName = _tempdir() + os.sep + "CreateTest.FCStd"
+        SaveName = _tempdir() + os.sep + "CreateTest.TStd"
         self.Doc.saveAs(SaveName)
         FreeCAD.closeDocument("CreateTest")
         self.Doc = FreeCAD.open(SaveName)
@@ -944,7 +944,7 @@ class DocumentSaveRestoreCases(unittest.TestCase):
 
     def testSaveAndRestore(self):
         # saving and restoring
-        SaveName = self.TempPath + os.sep + "SaveRestoreTests.FCStd"
+        SaveName = self.TempPath + os.sep + "SaveRestoreTests.TStd"
         self.assertTrue(self.Doc.Label_1.TypeTransient == 4711)
         self.Doc.Label_1.TypeTransient = 4712
         # setup Linking
@@ -971,7 +971,7 @@ class DocumentSaveRestoreCases(unittest.TestCase):
         Doc = FreeCAD.newDocument("RestoreTests")
         Doc.addObject("App::FeatureTest", "Label_1")
         # saving and restoring
-        FileName = self.TempPath + os.sep + "Test2.FCStd"
+        FileName = self.TempPath + os.sep + "Test2.TStd"
         Doc.saveAs(FileName)
         # restore must first clear the current content
         Doc.restore()
@@ -1045,7 +1045,7 @@ class DocumentSaveRestoreCases(unittest.TestCase):
 
     def testExtensionSaveRestore(self):
         # saving and restoring
-        SaveName = self.TempPath + os.sep + "SaveRestoreExtensions.FCStd"
+        SaveName = self.TempPath + os.sep + "SaveRestoreExtensions.TStd"
         Doc = FreeCAD.newDocument("SaveRestoreExtensions")
         # we try to create a normal python object and add an extension to it
         obj = Doc.addObject("App::DocumentObject", "Obj")
@@ -1304,7 +1304,7 @@ class DocumentRecomputeCases(unittest.TestCase):
         self.L2.Link = self.L3
         self.Doc.recompute()
         self.L2.Frozen = True
-        path = os.path.join(_tempdir(), "FreezeTest.FCStd")
+        path = os.path.join(_tempdir(), "FreezeTest.TStd")
         self.Doc.saveAs(path)
         with zipfile.ZipFile(path) as zf:
             xml = zf.read("Document.xml").decode("utf-8")
@@ -1341,7 +1341,7 @@ class DocumentRecomputeCases(unittest.TestCase):
         self.Doc.recompute()
         self.assertEqual(box.Sum, 1)
         part.Input = 2  # saved before it is recomputed
-        path = os.path.join(_tempdir(), "TouchedHeld.FCStd")
+        path = os.path.join(_tempdir(), "TouchedHeld.TStd")
         self.Doc.saveAs(path)
         FreeCAD.closeDocument(self.Doc.Name)
         self.Doc = FreeCAD.openDocument(path)
@@ -1939,11 +1939,11 @@ class BoundTransactionCases(unittest.TestCase):
         c, objC = self.make("BoundLastC")
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d, True)
-        a.saveAs(os.path.join(d, "boundlasta.FCStd"))
+        a.saveAs(os.path.join(d, "boundlasta.TStd"))
         copy = c.addObject("App::FeaturePython", "Copy")
         _IntegerCopy(copy)
         copy.Src = objA
-        c.saveAs(os.path.join(d, "boundlastc.FCStd"))
+        c.saveAs(os.path.join(d, "boundlastc.TStd"))
         c.recompute()
         c.clearUndos()
         FreeCAD.setActiveDocument(a.Name)
@@ -2529,7 +2529,7 @@ class DocumentGroupCases(unittest.TestCase):
 
         # Saved and opened again: the map is the file's, as the Visibility
         # it mirrors -- hidden, then shown
-        path = os.path.join(_tempdir(), "GroupTests.FCStd")
+        path = os.path.join(_tempdir(), "GroupTests.TStd")
         for hidden, mirror in ((True, {"Child": ""}), (False, {})):
             self.Doc.getObject("Child").Visibility = not hidden
             self.Doc.saveAs(path)
@@ -2549,7 +2549,7 @@ class DocumentPlatformCases(unittest.TestCase):
         self.Doc = FreeCAD.newDocument("PlatformTests")
         self.Doc.addObject("App::FeatureTest", "Test")
         self.TempPath = _tempdir()
-        self.DocName = self.TempPath + os.sep + "PlatformTests.FCStd"
+        self.DocName = self.TempPath + os.sep + "PlatformTests.TStd"
 
     def testFloatList(self):
         self.Doc.Test.FloatList = [-0.05, 2.5, 5.2]
@@ -2764,7 +2764,7 @@ class DocumentPropertyCases(unittest.TestCase):
         for i in props:
             self.Obj.addProperty(i, i.replace(":", "_"))
         tempPath = _tempdir()
-        tempFile = tempPath + os.sep + "PropertyTests.FCStd"
+        tempFile = tempPath + os.sep + "PropertyTests.TStd"
         self.Doc.saveAs(tempFile)
         FreeCAD.closeDocument("PropertyTests")
         self.Doc = FreeCAD.open(tempFile)
@@ -2840,7 +2840,7 @@ class DocumentVarSetCases(unittest.TestCase):
         varSet.addProperty("App::PropertyInteger", "Count", "Variables")
         varSet.Count = 3
         group.addObject(varSet)
-        path = os.path.join(_tempdir(), "VarSetTests.FCStd")
+        path = os.path.join(_tempdir(), "VarSetTests.TStd")
         self.Doc.saveAs(path)
         FreeCAD.closeDocument(self.Doc.Name)
         self.Doc = FreeCAD.openDocument(path)
@@ -2940,7 +2940,7 @@ class DocumentExpressionCases(unittest.TestCase):
         obj.ExpressionEngine
 
         TempPath = _tempdir()
-        SaveName = TempPath + os.sep + "ExpressionTests.FCStd"
+        SaveName = TempPath + os.sep + "ExpressionTests.TStd"
         self.Doc.saveAs(SaveName)
         FreeCAD.closeDocument(self.Doc.Name)
         self.Doc = FreeCAD.openDocument(SaveName)
@@ -3203,7 +3203,7 @@ class DocumentObserverCases(unittest.TestCase):
 
     def testSave(self):
         TempPath = _tempdir()
-        SaveName = TempPath + os.sep + "SaveRestoreTests.FCStd"
+        SaveName = TempPath + os.sep + "SaveRestoreTests.TStd"
         self.Doc1 = FreeCAD.newDocument("Observer1")
         self.Doc1.saveAs(SaveName)
         self.assertEqual(self.Obs.signal.pop(), "DocFinishSave")
@@ -4016,7 +4016,7 @@ class SaveBackupPolicyCases(unittest.TestCase):
 
     def valueIn(self, path):
         """The test object's value in the file at `path`, opened from a copy"""
-        copy = os.path.join(self.dir, "opened-%d.FCStd" % len(self.docs))
+        copy = os.path.join(self.dir, "opened-%d.TStd" % len(self.docs))
         if os.path.isdir(path):
             shutil.copytree(path, copy)
         else:
@@ -4170,7 +4170,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.openTransaction("side edit")
         obj.Integer = 2
         doc.commitTransaction()
-        path = os.path.join(self.dir, "branches.FCStd")
+        path = os.path.join(self.dir, "branches.TStd")
         doc.saveAs(path)
         return doc, path
 
@@ -4281,7 +4281,7 @@ class TransactionBranchCases(unittest.TestCase):
         target = part.addObject("App::FeatureTest", "Obj")
         target.Integer = 1
         part.commitTransaction()
-        partPath = os.path.join(self.dir, "pinpart.FCStd")
+        partPath = os.path.join(self.dir, "pinpart.TStd")
         part.saveAs(partPath)
         onDisk = int(part.Version.split()[0])
 
@@ -4291,7 +4291,7 @@ class TransactionBranchCases(unittest.TestCase):
         link = asm.addObject("App::Link", "L")
         link.LinkedObject = target
         asm.commitTransaction()
-        asmPath = os.path.join(self.dir, "pinasm.FCStd")
+        asmPath = os.path.join(self.dir, "pinasm.TStd")
         asm.saveAs(asmPath)
 
         asm.openTransaction("pin")
@@ -4374,7 +4374,7 @@ class TransactionBranchCases(unittest.TestCase):
         link = asm.addObject("App::Link", "L")
         link.LinkedObject = target
         asm.commitTransaction()
-        asmPath = os.path.join(self.dir, "pinfolderasm.FCStd")
+        asmPath = os.path.join(self.dir, "pinfolderasm.TStd")
         asm.saveAs(asmPath)
         asm.openTransaction("pin")
         self.assertEqual(link.pinLink("LinkedObject"), onDisk)
@@ -4417,7 +4417,7 @@ class TransactionBranchCases(unittest.TestCase):
         other = part.addObject("App::FeatureTest", "Other")
         part.addObject("App::FeatureTest", "Unused")
         part.commitTransaction()
-        partPath = os.path.join(self.dir, "partialpart.FCStd")
+        partPath = os.path.join(self.dir, "partialpart.TStd")
         part.saveAs(partPath)
         onDisk = int(part.Version.split()[0])
 
@@ -4430,7 +4430,7 @@ class TransactionBranchCases(unittest.TestCase):
             link.LinkedObject = target
             link.pinLink("LinkedObject")
             asm.commitTransaction()
-            paths.append(os.path.join(self.dir, name.lower() + ".FCStd"))
+            paths.append(os.path.join(self.dir, name.lower() + ".TStd"))
             asm.saveAs(paths[-1])
         # The file moves on: a pin to the version it was shows the version.
         part.openTransaction("two")
@@ -4487,14 +4487,14 @@ class TransactionBranchCases(unittest.TestCase):
         target.Integer = 1
         part.addObject("App::FeatureTest", "Spare")
         part.commitTransaction()
-        partPath = os.path.join(top, "part.FCStd")
+        partPath = os.path.join(top, "part.TStd")
         part.saveAs(partPath)
         onDisk = int(part.Version.split()[0])
         lib = self.track(FreeCAD.newDocument("SetLib"))
         bolt = lib.addObject("App::FeatureTest", "Bolt")
         bolt.Integer = 5
         os.makedirs(os.path.join(self.dir, "lib"))
-        lib.saveAs(os.path.join(self.dir, "lib", "bolt.FCStd"))
+        lib.saveAs(os.path.join(self.dir, "lib", "bolt.TStd"))
 
         asm = self.track(FreeCAD.newDocument("SetAsm"))
         asm.UndoMode = 1
@@ -4505,7 +4505,7 @@ class TransactionBranchCases(unittest.TestCase):
         pin.pinLink("LinkedObject")
         asm.addObject("App::Link", "Out").LinkedObject = bolt
         asm.commitTransaction()
-        asm.saveAs(os.path.join(top, "asm.FCStd"))
+        asm.saveAs(os.path.join(top, "asm.TStd"))
         part.openTransaction("two")
         target.Integer = 2
         part.commitTransaction()
@@ -4528,24 +4528,24 @@ class TransactionBranchCases(unittest.TestCase):
         # '-' or '_' is '_'.
         tail = ".%s.v%d" % (re.sub(r"[^A-Za-z0-9_-]", "_", branch), onDisk)
         expect = [
-            "asm.FCStd",
-            "part.FCStd",
-            "part.v%d.FCStd" % onDisk,
-            "part%s.FCStd" % tail,
-            "_external/bolt.FCStd",
+            "asm.TStd",
+            "part.TStd",
+            "part.v%d.TStd" % onDisk,
+            "part%s.TStd" % tail,
+            "_external/bolt.TStd",
         ]
         self.assertEqual(sorted(f["path"] for f in res["files"]), sorted(expect))
-        self.assertEqual(res["files"][0]["path"], "asm.FCStd")
+        self.assertEqual(res["files"][0]["path"], "asm.TStd")
         for path in expect:
             self.assertTrue(os.path.isfile(os.path.join(out, path)), path)
         with open(res["manifest"]) as f:
             manifest = json.load(f)
-        self.assertEqual(manifest["top"], "asm.FCStd")
+        self.assertEqual(manifest["top"], "asm.TStd")
         byPath = {e["path"]: e for e in manifest["files"]}
-        self.assertEqual(byPath["part.v%d.FCStd" % onDisk]["version"], onDisk)
-        self.assertEqual(byPath["part%s.FCStd" % tail]["branch"], branch)
+        self.assertEqual(byPath["part.v%d.TStd" % onDisk]["version"], onDisk)
+        self.assertEqual(byPath["part%s.TStd" % tail]["branch"], branch)
         self.assertTrue(all(e["save_id"] for e in manifest["files"]))
-        xml = zipfile.ZipFile(os.path.join(out, "asm.FCStd")).read("Document.xml").decode()
+        xml = zipfile.ZipFile(os.path.join(out, "asm.TStd")).read("Document.xml").decode()
         self.assertNotIn(' version="', xml)
         self.assertNotIn(' branch="', xml)
         # Not empty now: refused, unless asked to overwrite.
@@ -4555,7 +4555,7 @@ class TransactionBranchCases(unittest.TestCase):
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
         self.param.SetInt("TransactionLog", 0)
-        again = self.track(FreeCAD.openDocument(os.path.join(out, "asm.FCStd")))
+        again = self.track(FreeCAD.openDocument(os.path.join(out, "asm.TStd")))
         for d in FreeCAD.listDocuments().values():
             self.track(d)
         seen = {}
@@ -4564,22 +4564,22 @@ class TransactionBranchCases(unittest.TestCase):
             self.assertIsNotNone(linked, name)
             self.assertEqual(linked.Integer, value, name)
             seen[name] = os.path.relpath(linked.Document.FileName, out)
-        self.assertEqual(seen["Pin"], "part.v%d.FCStd" % onDisk)
-        self.assertEqual(seen["Live"], "part%s.FCStd" % tail)
-        self.assertEqual(seen["Out"], os.path.join("_external", "bolt.FCStd"))
+        self.assertEqual(seen["Pin"], "part.v%d.TStd" % onDisk)
+        self.assertEqual(seen["Live"], "part%s.TStd" % tail)
+        self.assertEqual(seen["Out"], os.path.join("_external", "bolt.TStd"))
 
         # A pinned version open in part (L8) is read whole for its copy.
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
         self.param.SetInt("TransactionLog", 2)
-        asm = self.track(FreeCAD.openDocument(os.path.join(top, "asm.FCStd")))
+        asm = self.track(FreeCAD.openDocument(os.path.join(top, "asm.TStd")))
         for d in FreeCAD.listDocuments().values():
             self.track(d)
         self.assertTrue(asm.Pin.LinkedObject.Document.Partial)
         res = asm.exportLinkedSet(os.path.join(self.dir, "out2"))
         for d in FreeCAD.listDocuments().values():
             self.track(d)
-        copy = os.path.join(self.dir, "out2", "part.v%d.FCStd" % onDisk)
+        copy = os.path.join(self.dir, "out2", "part.v%d.TStd" % onDisk)
         self.assertIn('name="Spare"', zipfile.ZipFile(copy).read("Document.xml").decode())
         self.assertIsNotNone(asm.Pin.LinkedObject)
 
@@ -4592,7 +4592,7 @@ class TransactionBranchCases(unittest.TestCase):
         part.openTransaction("create")
         target = part.addObject("App::FeatureTest", "Obj")
         part.commitTransaction()
-        partPath = os.path.join(self.dir, "relpart.FCStd")
+        partPath = os.path.join(self.dir, "relpart.TStd")
         part.saveAs(partPath)
 
         asm = self.track(FreeCAD.newDocument("RelAsm"))
@@ -4603,7 +4603,7 @@ class TransactionBranchCases(unittest.TestCase):
         other = asm.addObject("App::Link", "M")
         other.LinkedObject = target
         asm.commitTransaction()
-        asm.saveAs(os.path.join(self.dir, "relasm.FCStd"))
+        asm.saveAs(os.path.join(self.dir, "relasm.TStd"))
 
         def frozenName():
             return link.LinkedObject.Document.Name
@@ -4673,7 +4673,7 @@ class TransactionBranchCases(unittest.TestCase):
 
     def askKeeps(self):
         # Ask, with no one to ask, keeps it; so does an explicit drain.
-        asm = self.track(FreeCAD.openDocument(os.path.join(self.dir, "relasm.FCStd")))
+        asm = self.track(FreeCAD.openDocument(os.path.join(self.dir, "relasm.TStd")))
         asm.UndoMode = 1
         link = asm.getObject("L")
         link.pinLink("LinkedObject")
@@ -4696,7 +4696,7 @@ class TransactionBranchCases(unittest.TestCase):
         target = part.addObject("App::FeatureTest", "Obj")
         target.Integer = 1
         part.commitTransaction()
-        partPath = os.path.join(self.dir, "frozenpart.FCStd")
+        partPath = os.path.join(self.dir, "frozenpart.TStd")
         part.saveAs(partPath)
         onDisk = int(part.Version.split()[0])
 
@@ -4704,7 +4704,7 @@ class TransactionBranchCases(unittest.TestCase):
         asm.UndoMode = 1
         link = asm.addObject("App::Link", "L")
         link.LinkedObject = target
-        asmPath = os.path.join(self.dir, "frozenasm.FCStd")
+        asmPath = os.path.join(self.dir, "frozenasm.TStd")
         asm.saveAs(asmPath)
         link.pinLink("LinkedObject")
         shown = link.LinkedObject
@@ -4773,7 +4773,7 @@ class TransactionBranchCases(unittest.TestCase):
         link = doc.addObject("App::Link", "L")
         link.LinkedObject = obj
         doc.commitTransaction()
-        path = os.path.join(self.dir, "selfpin.FCStd")
+        path = os.path.join(self.dir, "selfpin.TStd")
         doc.saveAs(path)
         first = int(doc.Version.split()[0])
         doc.openTransaction("two")
@@ -4816,7 +4816,7 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual(doc.getObject("Obj").Integer, 3)
 
         # Save As: the pin follows the file, whose history went with it.
-        path2 = os.path.join(self.dir, "selfpin2.FCStd")
+        path2 = os.path.join(self.dir, "selfpin2.TStd")
         doc.saveAs(path2)
         FreeCAD.closeDocument(shown.Document.Name)
         FreeCAD.closeDocument(doc.Name)
@@ -4876,7 +4876,7 @@ class TransactionBranchCases(unittest.TestCase):
         obj = doc.addObject("App::FeatureTest", "Obj")
         obj.Integer = 1
         doc.commitTransaction()
-        path = os.path.join(self.dir, "logonly.FCStd")
+        path = os.path.join(self.dir, "logonly.TStd")
         doc.saveAs(path)
         onDisk = int(doc.Version.split()[0])
         before = model(path)
@@ -4934,7 +4934,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc = self.track(FreeCAD.newDocument("OneHistory"))
         doc.UndoMode = 1
         obj = doc.addObject("App::FeatureTest", "Obj")
-        path = os.path.join(self.dir, "onehistory.FCStd")
+        path = os.path.join(self.dir, "onehistory.TStd")
         for i in range(4):
             doc.openTransaction("edit %d" % i)
             obj.Integer = i
@@ -4976,7 +4976,7 @@ class TransactionBranchCases(unittest.TestCase):
             self.skipTest("Part is not available")
         doc.commitTransaction()
         doc.recompute()
-        path = os.path.join(self.dir, "historyblobs.FCStd")
+        path = os.path.join(self.dir, "historyblobs.TStd")
         doc.saveAs(path)
         with zipfile.ZipFile(path) as archive:
             xml = archive.read("Document.xml").decode("utf-8")
@@ -5016,7 +5016,7 @@ class TransactionBranchCases(unittest.TestCase):
         obj = doc.addObject("App::FeatureTest", "Obj")
         obj.Integer = 1
         doc.commitTransaction()
-        path = os.path.join(self.dir, "rows.FCStd")
+        path = os.path.join(self.dir, "rows.TStd")
         doc.saveAs(path)
         first = int(doc.Version.split()[0])
         doc.openTransaction("two")
@@ -5071,7 +5071,7 @@ class TransactionBranchCases(unittest.TestCase):
 
         doc = self.track(FreeCAD.newDocument("AcrossOpen"))
         doc.addObject("App::FeatureTest", "Obj").Integer = 1
-        path = os.path.join(self.dir, "acrossopen.FCStd")
+        path = os.path.join(self.dir, "acrossopen.TStd")
         self.param.SetInt("TransactionLog", 1)
         try:
             doc.saveAs(path)
@@ -5134,7 +5134,7 @@ class TransactionBranchCases(unittest.TestCase):
         box.addProperty("Part::PropertyPartShape", "Extra")
         box.Extra = Part.makeSphere(2)
         doc.commitTransaction()
-        path = os.path.join(self.dir, "wholeread.FCStd")
+        path = os.path.join(self.dir, "wholeread.TStd")
         doc.saveAs(path)
         first = int(doc.Version.split()[0])
         for length in (20, 30):
@@ -5201,7 +5201,7 @@ class TransactionBranchCases(unittest.TestCase):
         state = lambda: {o.Name: "Touched" in o.State for o in (a, b, c)}
         atVersion = {"A": False, "B": False, "C": True}
         self.assertEqual(state(), atVersion)
-        path = os.path.join(self.dir, "touchedrows.FCStd")
+        path = os.path.join(self.dir, "touchedrows.TStd")
         doc.saveAs(path)
         version = int(doc.Version.split()[0])
 
@@ -5243,7 +5243,7 @@ class TransactionBranchCases(unittest.TestCase):
         a = doc.addObject("App::FeatureTest", "A")
         doc.commitTransaction()
         doc.recompute()
-        path = os.path.join(self.dir, "undorows.FCStd")
+        path = os.path.join(self.dir, "undorows.TStd")
         doc.saveAs(path)
         first = int(doc.Version.split()[0])
         doc.openTransaction("edit")
@@ -5303,7 +5303,7 @@ class TransactionBranchCases(unittest.TestCase):
         # half way and leave the rest of it as a step of its own.
         other = self.track(FreeCAD.newDocument("MidOther"))
         other.addObject("App::FeatureTest", "Obj")
-        otherPath = os.path.join(self.dir, "midother.FCStd")
+        otherPath = os.path.join(self.dir, "midother.TStd")
         other.saveAs(otherPath)
         FreeCAD.closeDocument(other.Name)
 
@@ -5345,18 +5345,18 @@ class TransactionBranchCases(unittest.TestCase):
         part = self.track(FreeCAD.newDocument("PinGone"))
         target = part.addObject("App::FeatureTest", "Obj")
         target.Integer = 5
-        partPath = os.path.join(self.dir, "pingone.FCStd")
+        partPath = os.path.join(self.dir, "pingone.TStd")
         part.saveAs(partPath)
         asm = self.track(FreeCAD.newDocument("PinGoneAsm"))
         link = asm.addObject("App::Link", "L")
         link.LinkedObject = target
-        asmPath = os.path.join(self.dir, "pingoneasm.FCStd")
+        asmPath = os.path.join(self.dir, "pingoneasm.TStd")
         asm.saveAs(asmPath)
         pinned = link.pinLink("LinkedObject")
         self.track(link.LinkedObject.Document)
         asm.save()
         # The part replaced by a copy with no history.
-        plain = os.path.join(self.dir, "pingone-plain.FCStd")
+        plain = os.path.join(self.dir, "pingone-plain.TStd")
         part.saveCopy(plain, False)
         for doc in list(FreeCAD.listDocuments().values()):
             if doc.Name in self.docs:
@@ -5504,7 +5504,7 @@ class TransactionBranchCases(unittest.TestCase):
             elif i == 3:
                 doc.nameTransactionVersion(nums[3], "middle")
         live = len(doc.getTransactionLog())
-        path = os.path.join(self.dir, "retention.FCStd")
+        path = os.path.join(self.dir, "retention.TStd")
         doc.saveAs(path)
         # The live log keeps everything.
         self.assertEqual(len(doc.getTransactionLog()), live + 1)
@@ -5512,7 +5512,7 @@ class TransactionBranchCases(unittest.TestCase):
         FreeCAD.closeDocument(doc.Name)
 
         # Opened from a copy of the file: the history it carried.
-        moved = os.path.join(self.dir, "retention-moved.FCStd")
+        moved = os.path.join(self.dir, "retention-moved.TStd")
         shutil.copyfile(path, moved)
         opened = self.track(FreeCAD.openDocument(moved))
         self.assertEqual(opened.getHistoryRetention(), (1, 2))
@@ -5535,10 +5535,10 @@ class TransactionBranchCases(unittest.TestCase):
 
         # Below 0: the whole history, as before the bound.
         opened.setHistoryRetention(named=-1)
-        again = os.path.join(self.dir, "retention-all.FCStd")
+        again = os.path.join(self.dir, "retention-all.TStd")
         opened.saveAs(again)
         FreeCAD.closeDocument(opened.Name)
-        copy = os.path.join(self.dir, "retention-all-moved.FCStd")
+        copy = os.path.join(self.dir, "retention-all-moved.TStd")
         shutil.copyfile(again, copy)
         whole = self.track(FreeCAD.openDocument(copy))
         self.assertEqual(whole.getHistoryRetention()[0], -1)
@@ -5553,7 +5553,7 @@ class TransactionBranchCases(unittest.TestCase):
         import zipfile
         import ArchiveMembers
 
-        edited = os.path.join(self.dir, "edited.FCStd")
+        edited = os.path.join(self.dir, "edited.TStd")
         with zipfile.ZipFile(edited, "w", zipfile.ZIP_DEFLATED) as target:
             for item, data in ArchiveMembers.members(path):
                 if item.filename == "Document.xml":
@@ -5605,7 +5605,7 @@ class TransactionBranchCases(unittest.TestCase):
             gone = doc.addObject("App::FeatureTest", "Gone")
             goneId = gone.ID
             doc.removeObject("Gone")
-            path = os.path.join(self.dir, "ids%d.FCStd" % mode)
+            path = os.path.join(self.dir, "ids%d.TStd" % mode)
             doc.saveAs(path)
             FreeCAD.closeDocument(doc.Name)
             doc = self.track(FreeCAD.openDocument(path))
@@ -5656,7 +5656,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.commitTransaction()
         self.assertEqual(again.Name, "Box002")
         # Nor after a reopen.
-        path = os.path.join(self.dir, "names.FCStd")
+        path = os.path.join(self.dir, "names.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         doc = self.track(FreeCAD.openDocument(path))
@@ -5701,7 +5701,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.commitTransaction()
         self.assertGreater(doc.Hasher.Size, 0)
         dropped = doc.Hasher.getID("not used by anything").Value
-        path = os.path.join(self.dir, "hashes.FCStd")
+        path = os.path.join(self.dir, "hashes.TStd")
         doc.saveAs(path)
         first = max(v["num"] for v in doc.getTransactionVersions())
         doc.openTransaction("edit")
@@ -5733,7 +5733,7 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertFalse(doc.Hasher.ContentIds)
         old = doc.getObject("Cut").Shape.ElementMap
         self.assertTrue(any("#" in k for k in old))
-        path = os.path.join(self.dir, "counted.FCStd")
+        path = os.path.join(self.dir, "counted.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
 
@@ -5785,7 +5785,7 @@ class TransactionBranchCases(unittest.TestCase):
 
         doc = self.cutDocument("Table")
         em = doc.getObject("Cut").Shape.ElementMap
-        path = os.path.join(self.dir, "table.FCStd")
+        path = os.path.join(self.dir, "table.TStd")
         doc.saveAs(path)
         with zipfile.ZipFile(path) as z:
             self.assertIn("StringTable.txt", z.namelist())
@@ -5836,10 +5836,10 @@ class TransactionBranchCases(unittest.TestCase):
 
         doc = self.cutDocument("UpTable")
         em = doc.getObject("Cut").Shape.ElementMap
-        path = os.path.join(self.dir, "uptable.FCStd")
+        path = os.path.join(self.dir, "uptable.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
-        named = os.path.join(self.dir, "uptable_file.FCStd")
+        named = os.path.join(self.dir, "uptable_file.TStd")
         with zipfile.ZipFile(path) as z, zipfile.ZipFile(named, "w", zipfile.ZIP_DEFLATED) as out:
             for info in z.infolist():
                 try:
@@ -5883,7 +5883,7 @@ class TransactionBranchCases(unittest.TestCase):
         paths = {}
         for schema, inline in ((5, True), (4, False)):
             doc.SaveSchemaVersion = schema
-            paths[schema] = os.path.join(self.dir, "smalllists%d.FCStd" % schema)
+            paths[schema] = os.path.join(self.dir, "smalllists" + (".TStd" if schema == 5 else ".FCStd"))
             doc.saveAs(paths[schema])
             with zipfile.ZipFile(paths[schema]) as z:
                 xml = z.read("Document.xml").decode()
@@ -5905,7 +5905,7 @@ class TransactionBranchCases(unittest.TestCase):
         # each, not by reading them back.
         doc = self.cutDocument("Compacts")
         em = doc.getObject("Cut").Shape.ElementMap
-        path = os.path.join(self.dir, "compacts.FCStd")
+        path = os.path.join(self.dir, "compacts.TStd")
         doc.saveAs(path)
         first = max(v["num"] for v in doc.getTransactionVersions())
         before = set(doc.Hasher.Table)
@@ -5927,7 +5927,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc = self.cutDocument("KeepAll")
         doc.Hasher.SaveAll = True
         unused = doc.Hasher.getID("held by nothing").Value
-        path = os.path.join(self.dir, "keepall.FCStd")
+        path = os.path.join(self.dir, "keepall.TStd")
         doc.saveAs(path)
         self.assertIn(unused, doc.Hasher.Table)
         self.assertEqual(doc.compactFileState()["strings"], 0)
@@ -5961,7 +5961,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.openTransaction("delete")
         sk.delGeometry(2)
         doc.commitTransaction()
-        path = os.path.join(self.dir, "geoids.FCStd")
+        path = os.path.join(self.dir, "geoids.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         doc = self.track(FreeCAD.openDocument(path))
@@ -6075,7 +6075,7 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual(again.Name, "Temp")
         self.assertGreater(again.ID, tempId)
         # And it stays compact in the file.
-        path = os.path.join(self.dir, "compact.FCStd")
+        path = os.path.join(self.dir, "compact.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         doc = self.track(FreeCAD.openDocument(path))
@@ -6124,7 +6124,7 @@ class TransactionBranchCases(unittest.TestCase):
                 # The count is the file's: it survives a reopen, and an
                 # explicit compaction resets it.
                 self.assertEqual(info["unreferenced_bytes_total"], entryBytes)
-                path = os.path.join(self.dir, "estimate.FCStd")
+                path = os.path.join(self.dir, "estimate.TStd")
                 doc.saveAs(path)
                 FreeCAD.closeDocument(doc.Name)
                 doc = self.track(FreeCAD.openDocument(path))
@@ -6158,7 +6158,7 @@ class TransactionBranchCases(unittest.TestCase):
             obj = doc.addObject("App::FeatureTest", "Obj%d" % i)
             obj.Integer = i
         doc.recompute()
-        path = os.path.join(self.dir, name + ".FCStd")
+        path = os.path.join(self.dir, name + ".TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         doc = self.track(FreeCAD.openDocument(path))
@@ -6241,7 +6241,7 @@ class TransactionBranchCases(unittest.TestCase):
         exe = consoleExe()
         if not exe:
             self.skipTest("no FreeCADCmd beside this build")
-        path = os.path.join(self.dir, "endedonanerror.FCStd")
+        path = os.path.join(self.dir, "endedonanerror.TStd")
         out = os.path.join(self.dir, "endedonanerror.txt")
         script = os.path.join(self.dir, "endedonanerror.py")
         with open(script, "w", encoding="utf-8") as f:
@@ -6437,7 +6437,7 @@ class TransactionBranchCases(unittest.TestCase):
             obj.Integer = i
             obj.String = "value %d" % i
         doc.recompute()
-        path = os.path.join(self.dir, "onetransaction.FCStd")
+        path = os.path.join(self.dir, "onetransaction.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         doc = self.track(FreeCAD.openDocument(path))
@@ -6593,7 +6593,7 @@ class TransactionBranchCases(unittest.TestCase):
 
         doc = self.track(FreeCAD.newDocument("SwitchOrigin"))
         doc.UndoMode = 1
-        doc.saveAs(os.path.join(self.dir, "switchorigin.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "switchorigin.TStd"))
 
         def step(name, fn):
             doc.openTransaction(name)
@@ -6646,7 +6646,7 @@ class TransactionBranchCases(unittest.TestCase):
 
         doc = self.track(FreeCAD.newDocument("SwitchBack"))
         doc.UndoMode = 1
-        doc.saveAs(os.path.join(self.dir, "switchback.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "switchback.TStd"))
 
         def step(name, fn):
             doc.openTransaction(name)
@@ -6692,7 +6692,7 @@ class TransactionBranchCases(unittest.TestCase):
         # recompute of the object at its next open.
         doc = self.track(FreeCAD.newDocument("MapVersion"))
         doc.UndoMode = 1
-        doc.saveAs(os.path.join(self.dir, "mapversion.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "mapversion.TStd"))
 
         def step(name, fn):
             doc.openTransaction(name)
@@ -6733,7 +6733,7 @@ class TransactionBranchCases(unittest.TestCase):
 
         doc = self.track(FreeCAD.newDocument("LinkConsumer"))
         doc.UndoMode = 1
-        doc.saveAs(os.path.join(self.dir, "linkconsumer.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "linkconsumer.TStd"))
 
         def step(name, fn):
             doc.openTransaction(name)
@@ -6779,7 +6779,7 @@ class TransactionBranchCases(unittest.TestCase):
         # saved, the file asked for a recompute at its next open.
         doc = self.track(FreeCAD.newDocument("RecreatedHasher"))
         doc.UndoMode = 1
-        doc.saveAs(os.path.join(self.dir, "recreatedhasher.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "recreatedhasher.TStd"))
 
         def step(name, fn):
             doc.openTransaction(name)
@@ -6823,7 +6823,7 @@ class TransactionBranchCases(unittest.TestCase):
 
         doc = self.track(FreeCAD.newDocument("CopyReferences"))
         doc.UndoMode = 1
-        doc.saveAs(os.path.join(self.dir, "copyreferences.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "copyreferences.TStd"))
 
         def step(name, fn):
             doc.openTransaction(name)
@@ -6904,7 +6904,7 @@ class TransactionBranchCases(unittest.TestCase):
         self.param.SetInt("TransactionLog", 0)
         doc = self.track(FreeCAD.newDocument(docName))
         doc.UndoMode = 0
-        doc.saveAs(os.path.join(self.dir, docName.lower() + ".FCStd"))
+        doc.saveAs(os.path.join(self.dir, docName.lower() + ".TStd"))
         V = FreeCAD.Vector
         body = doc.addObject("PartDesign::Body", "Body")
         sketch = body.newObject("Sketcher::SketchObject", "Sketch")
@@ -7111,7 +7111,7 @@ class TransactionBranchCases(unittest.TestCase):
         fillet.Base = box
         fillet.Edges = [(1, 1, 1)]
         B.recompute()
-        B.saveAs(os.path.join(self.dir, "crossb.FCStd"))
+        B.saveAs(os.path.join(self.dir, "crossb.TStd"))
         A = self.track(FreeCAD.newDocument("CrossA"))
         # So that A's ids are not B's.
         for i in range(3):
@@ -7124,7 +7124,7 @@ class TransactionBranchCases(unittest.TestCase):
         fuse = A.addObject("Part::MultiFuse", "Fuse")
         fuse.Shapes = [link, A.Sphere0]
         A.recompute()
-        A.saveAs(os.path.join(self.dir, "crossa.FCStd"))
+        A.saveAs(os.path.join(self.dir, "crossa.TStd"))
 
         def expand(hasher, text):
             def one(m):
@@ -7162,11 +7162,11 @@ class TransactionBranchCases(unittest.TestCase):
         FreeCAD.closeDocument(B.Name)
         # The source gone: what A's file holds is all there is.
         os.rename(
-            os.path.join(self.dir, "crossb.FCStd"), os.path.join(self.dir, "crossb.gone")
+            os.path.join(self.dir, "crossb.TStd"), os.path.join(self.dir, "crossb.gone")
         )
-        A = self.track(FreeCAD.openDocument(os.path.join(self.dir, "crossa.FCStd")))
+        A = self.track(FreeCAD.openDocument(os.path.join(self.dir, "crossa.TStd")))
         self.assertEqual(
-            [d for d in FreeCAD.listDocuments().values() if d.FileName.endswith("crossb.FCStd")],
+            [d for d in FreeCAD.listDocuments().values() if d.FileName.endswith("crossb.TStd")],
             [],
         )
         self.assertEqual(said(A), before)
@@ -7184,7 +7184,7 @@ class TransactionBranchCases(unittest.TestCase):
         B = self.track(FreeCAD.newDocument("SmallB"))
         plane = B.addObject("Part::Plane", "Plane")
         B.recompute()
-        B.saveAs(os.path.join(self.dir, "smallb.FCStd"))
+        B.saveAs(os.path.join(self.dir, "smallb.TStd"))
         A = self.track(FreeCAD.newDocument("SmallA"))
         link = A.addObject("App::Link", "Link")
         link.LinkedObject = plane
@@ -7198,7 +7198,7 @@ class TransactionBranchCases(unittest.TestCase):
         comp.touch()
         A.recompute()
         self.assertEqual(dict(comp.Shape.ElementMap), built)
-        path = os.path.join(self.dir, "smalla.FCStd")
+        path = os.path.join(self.dir, "smalla.TStd")
         A.saveAs(path)
         FreeCAD.closeDocument(A.Name)
         A = self.track(FreeCAD.openDocument(path))
@@ -7730,7 +7730,7 @@ class TransactionBranchCases(unittest.TestCase):
         V = FreeCAD.Vector
         B = self.track(FreeCAD.newDocument("exprb"))
         B.UndoMode = 0
-        pathB = os.path.join(self.dir, "exprb.FCStd")
+        pathB = os.path.join(self.dir, "exprb.TStd")
         B.saveAs(pathB)
         body = B.addObject("PartDesign::Body", "Body")
         corners = [(0, 0), (20, 0), (20, 20), (0, 20)]
@@ -7768,7 +7768,7 @@ class TransactionBranchCases(unittest.TestCase):
 
         A = self.track(FreeCAD.newDocument("expra"))
         A.UndoMode = 0
-        pathA = os.path.join(self.dir, "expra.FCStd")
+        pathA = os.path.join(self.dir, "expra.TStd")
         A.saveAs(pathA)
         security = FreeCAD.ExpressionSecurity
 
@@ -7861,9 +7861,9 @@ class TransactionBranchCases(unittest.TestCase):
         old = doc.addObject("Part::Feature", "Old")
         old.Shape = shape
         doc.recompute()
-        doc.saveAs(os.path.join(self.dir, "oldcrossing.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "oldcrossing.TStd"))
         FreeCAD.closeDocument(doc.Name)
-        doc = self.track(FreeCAD.openDocument(os.path.join(self.dir, "oldcrossing.FCStd")))
+        doc = self.track(FreeCAD.openDocument(os.path.join(self.dir, "oldcrossing.TStd")))
         self.assertIn("Touched", doc.Old.State)
 
     def testAShapeTheMigrationKeepsAsksOnce(self):
@@ -7884,11 +7884,11 @@ class TransactionBranchCases(unittest.TestCase):
         doc.recompute()
         names = sorted(plain.Shape.ElementMap.items())
         self.assertTrue(names)
-        path = os.path.join(self.dir, "keptnames.FCStd")
+        path = os.path.join(self.dir, "keptnames.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
 
-        older = os.path.join(self.dir, "keptnames-older.FCStd")
+        older = os.path.join(self.dir, "keptnames-older.TStd")
         with zipfile.ZipFile(path) as src, zipfile.ZipFile(older, "w") as dst:
             for item in src.infolist():
                 data = src.read(item.filename)
@@ -7903,7 +7903,7 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertIn("MigrationPending", doc.Plain.State)
         doc.recompute()
         self.assertNotIn("MigrationPending", doc.Plain.State)
-        again = os.path.join(self.dir, "keptnames-again.FCStd")
+        again = os.path.join(self.dir, "keptnames-again.TStd")
         doc.saveAs(again)
         FreeCAD.closeDocument(doc.Name)
 
@@ -7943,10 +7943,10 @@ class TransactionBranchCases(unittest.TestCase):
         doc.recompute()
         kept.Fail = fail
         self.assertTrue(plain.Shape.ElementMap)
-        path = os.path.join(self.dir, "checked.FCStd")
+        path = os.path.join(self.dir, "checked.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
-        older = os.path.join(self.dir, "checked-older.FCStd")
+        older = os.path.join(self.dir, "checked-older.TStd")
         with zipfile.ZipFile(path) as src, zipfile.ZipFile(older, "w") as dst:
             for item in src.infolist():
                 data = src.read(item.filename)
@@ -7990,13 +7990,13 @@ class TransactionBranchCases(unittest.TestCase):
         doc.recompute()
         self.assertEqual(self.migrationPending(doc), [])
         names = sorted(doc.Plain.Shape.ElementMap.items())
-        doc = self.savedAndOpened(doc, "checked-again.FCStd")
+        doc = self.savedAndOpened(doc, "checked-again.TStd")
         self.assertEqual(self.checkedInFile(doc.FileName), 2)
         self.assertEqual(self.migrationPending(doc), [])
         self.assertEqual(sorted(o.Name for o in doc.Objects if "Touched" in o.State), [])
         self.assertEqual(sorted(doc.Plain.Shape.ElementMap.items()), names)
         # and so it stays, saved again without a recompute
-        doc = self.savedAndOpened(doc, "checked-third.FCStd")
+        doc = self.savedAndOpened(doc, "checked-third.TStd")
         self.assertEqual(self.checkedInFile(doc.FileName), 2)
         self.assertEqual(self.migrationPending(doc), [])
 
@@ -8005,7 +8005,7 @@ class TransactionBranchCases(unittest.TestCase):
         # after asks again
         self.param.SetInt("TransactionLog", 0)
         doc = self.track(FreeCAD.openDocument(self.olderCountedFile()))
-        doc = self.savedAndOpened(doc, "declined.FCStd")
+        doc = self.savedAndOpened(doc, "declined.TStd")
         self.assertEqual(self.checkedInFile(doc.FileName), 0)
         self.assertEqual(self.migrationPending(doc), ["Binder", "Bound", "Box", "Kept", "Plain"])
 
@@ -8018,7 +8018,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.recompute()
         self.assertIn("Invalid", doc.Kept.State)
         self.assertEqual(self.migrationPending(doc), ["Kept"])
-        doc = self.savedAndOpened(doc, "failed.FCStd")
+        doc = self.savedAndOpened(doc, "failed.TStd")
         self.assertEqual(self.checkedInFile(doc.FileName), 1)
         self.assertEqual(self.migrationPending(doc), ["Kept"])
 
@@ -8043,11 +8043,11 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertGreater(doc.UndoCount, 0)
         while doc.UndoCount:
             doc.undo()
-        undone = os.path.join(self.dir, prefix + "undone.FCStd")
+        undone = os.path.join(self.dir, prefix + "undone.TStd")
         doc.saveAs(undone)
         self.assertEqual(self.checkedInFile(undone), 0)
         doc.redo()
-        redone = os.path.join(self.dir, prefix + "redone.FCStd")
+        redone = os.path.join(self.dir, prefix + "redone.TStd")
         doc.saveAs(redone)
         self.assertEqual(self.checkedInFile(redone), 2)
         FreeCAD.closeDocument(doc.Name)
@@ -8073,7 +8073,7 @@ class TransactionBranchCases(unittest.TestCase):
         fillet.Base = box
         fillet.Edges = [(1, 1, 1)]
         B.recompute()
-        B.saveAs(os.path.join(self.dir, "bindb.FCStd"))
+        B.saveAs(os.path.join(self.dir, "bindb.TStd"))
         A = self.track(FreeCAD.newDocument("BindA"))
         for i in range(3):
             A.addObject("Part::Sphere", "Sphere%d" % i)
@@ -8081,7 +8081,7 @@ class TransactionBranchCases(unittest.TestCase):
         binder = A.addObject("Part::SubShapeBinder", "Binder")
         binder.Support = [(fillet, "")]
         A.recompute()
-        A.saveAs(os.path.join(self.dir, "binda.FCStd"))
+        A.saveAs(os.path.join(self.dir, "binda.TStd"))
 
         def expand(hasher, text):
             def one(m):
@@ -8102,8 +8102,8 @@ class TransactionBranchCases(unittest.TestCase):
             self.assertNotIn("<missing>", text)
         FreeCAD.closeDocument(A.Name)
         FreeCAD.closeDocument(B.Name)
-        os.rename(os.path.join(self.dir, "bindb.FCStd"), os.path.join(self.dir, "bindb.gone"))
-        A = self.track(FreeCAD.openDocument(os.path.join(self.dir, "binda.FCStd")))
+        os.rename(os.path.join(self.dir, "bindb.TStd"), os.path.join(self.dir, "bindb.gone"))
+        A = self.track(FreeCAD.openDocument(os.path.join(self.dir, "binda.TStd")))
         after = {e: expand(A.Hasher, n) for n, e in A.Binder.Shape.ElementMap.items()}
         self.assertEqual(after, before)
 
@@ -8126,7 +8126,7 @@ class TransactionBranchCases(unittest.TestCase):
         V = FreeCAD.Vector
         B = self.track(FreeCAD.newDocument("StoredB"))
         B.UndoMode = 0
-        pathB = os.path.join(self.dir, "storedb.FCStd")
+        pathB = os.path.join(self.dir, "storedb.TStd")
         B.saveAs(pathB)
         body = B.addObject("PartDesign::Body", "Body")
         corners = [(0, 0), (20, 0), (20, 20), (0, 20)]
@@ -8171,7 +8171,7 @@ class TransactionBranchCases(unittest.TestCase):
         ref.addProperty("App::PropertyXLinkSub", "S")
         ref.S = (fillet, [element])
         A.recompute()
-        pathA = os.path.join(self.dir, "storeda.FCStd")
+        pathA = os.path.join(self.dir, "storeda.TStd")
         A.saveAs(pathA)
 
         def saved(doc):
@@ -8355,7 +8355,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Sphere", "Ball")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "merge-computes.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "merge-computes.TStd"))
         doc.createTransactionBranch("side")
         doc.switchTransactionBranch("side")
         doc.openTransaction("longer")
@@ -8426,7 +8426,7 @@ class TransactionBranchCases(unittest.TestCase):
         ref.addProperty("App::PropertyXLinkSubList", "XMany")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, name + ".FCStd"))
+        doc.saveAs(os.path.join(self.dir, name + ".TStd"))
         return doc
 
     @staticmethod
@@ -8681,7 +8681,7 @@ class TransactionBranchCases(unittest.TestCase):
             doc.recompute()
             doc.commitTransaction()
             self.assertEqual(len(imp.Shape.ElementMap), 0)
-            doc.saveAs(os.path.join(self.dir, "unnamed%d.FCStd" % len(self.docs)))
+            doc.saveAs(os.path.join(self.dir, "unnamed%d.TStd" % len(self.docs)))
             doc.createTransactionBranch("side")
             top = face(imp.Shape, ZMin=10)
             doc.openTransaction("side: a plane on the top")
@@ -9200,7 +9200,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Feature", "Plain").Shape = Part.makeBox(1, 2, 3)
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, name + ".FCStd"))
+        doc.saveAs(os.path.join(self.dir, name + ".TStd"))
         return doc
 
     @staticmethod
@@ -9383,7 +9383,7 @@ class TransactionBranchCases(unittest.TestCase):
         group.addObject(doc.addObject("Part::Sphere", "Ball"))
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "merge-group.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "merge-group.TStd"))
         doc.createTransactionBranch("side")
         doc.switchTransactionBranch("side")
         doc.openTransaction("theirs")
@@ -9454,7 +9454,7 @@ class TransactionBranchCases(unittest.TestCase):
         box.setExpression("Placement.Base.x", "1 + 1")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "merge-expressions.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "merge-expressions.TStd"))
 
         def edit(name, **bound):
             time.sleep(0.05)
@@ -9544,7 +9544,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Cylinder", "Cyl")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "merge-again.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "merge-again.TStd"))
         doc.createTransactionBranch("side")
         doc.switchTransactionBranch("side")
         doc.openTransaction("theirs")
@@ -9615,7 +9615,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Cylinder", "Cyl")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "merge-rolled-back.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "merge-rolled-back.TStd"))
         doc.createTransactionBranch("side")
         doc.switchTransactionBranch("side")
         doc.openTransaction("theirs")
@@ -9699,7 +9699,7 @@ class TransactionBranchCases(unittest.TestCase):
         sheet.set("A2", "5")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "merge-cells.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "merge-cells.TStd"))
 
         def cells():
             return {c: doc.Sheet.getContents(c) for c in doc.Sheet.getUsedCells()}
@@ -9761,7 +9761,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc = self.track(FreeCAD.newDocument("MergeFound"))
         obj = doc.addObject("App::FeatureTest", "Obj")
         obj.Integer = 1
-        path = os.path.join(self.dir, "found.FCStd")
+        path = os.path.join(self.dir, "found.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         doc = self.track(FreeCAD.openDocument(path))
@@ -9887,7 +9887,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Box", "Box")
         doc.addObject("Part::Box", "Other")
         doc.recompute()
-        path = os.path.join(self.dir, "lazy.FCStd")
+        path = os.path.join(self.dir, "lazy.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
 
@@ -9923,7 +9923,7 @@ class TransactionBranchCases(unittest.TestCase):
         box = doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        path = os.path.join(self.dir, "branches.FCStd")
+        path = os.path.join(self.dir, "branches.TStd")
         doc.saveAs(path)
         self.assertEqual(doc.getTransactionBranchState()["target"], "")
 
@@ -10063,7 +10063,7 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual(sessions["alice@example.com"]["closed"], 0)
         alice = sessions["alice@example.com"]["user"]
 
-        path = os.path.join(self.dir, "authors.FCStd")
+        path = os.path.join(self.dir, "authors.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         doc = self.track(FreeCAD.openDocument(path))
@@ -10194,8 +10194,8 @@ class TransactionBranchCases(unittest.TestCase):
         obj = doc.addObject("App::FeatureTest", "Obj")
         obj.Integer = 1
         doc.commitTransaction()
-        path = os.path.join(self.dir, "forked.FCStd")
-        copy = os.path.join(self.dir, "forked-copy.FCStd")
+        path = os.path.join(self.dir, "forked.TStd")
+        copy = os.path.join(self.dir, "forked-copy.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
         doc.openTransaction("ours")
@@ -10243,8 +10243,8 @@ class TransactionBranchCases(unittest.TestCase):
         box.Length = 10
         doc.recompute()
         doc.commitTransaction()
-        path = os.path.join(self.dir, "import-ours.FCStd")
-        copy = os.path.join(self.dir, "import-theirs.FCStd")
+        path = os.path.join(self.dir, "import-ours.TStd")
+        copy = os.path.join(self.dir, "import-theirs.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
 
@@ -10317,8 +10317,8 @@ class TransactionBranchCases(unittest.TestCase):
 
         doc = self.track(FreeCAD.newDocument("LazyOrigin"))
         doc.addObject("App::Part", "Part")
-        path = os.path.join(self.dir, "lazy-a.FCStd")
-        copy = os.path.join(self.dir, "lazy-b.FCStd")
+        path = os.path.join(self.dir, "lazy-a.TStd")
+        copy = os.path.join(self.dir, "lazy-b.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         shutil.copyfile(path, copy)
@@ -10342,8 +10342,8 @@ class TransactionBranchCases(unittest.TestCase):
         doc.openTransaction("part")
         doc.addObject("App::Part", "Part")
         doc.commitTransaction()
-        path = os.path.join(self.dir, "fork-origin.FCStd")
-        copy = os.path.join(self.dir, "fork-origin-theirs.FCStd")
+        path = os.path.join(self.dir, "fork-origin.TStd")
+        copy = os.path.join(self.dir, "fork-origin-theirs.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
         fork = self.track(FreeCAD.openDocument(copy))
@@ -10383,8 +10383,8 @@ class TransactionBranchCases(unittest.TestCase):
         owner.addProperty("App::PropertyLink", "Helper")
         owner.addProperty("App::PropertyInteger", "Size")
         doc.commitTransaction()
-        path = os.path.join(self.dir, "fork-owner.FCStd")
-        copy = os.path.join(self.dir, "fork-owner-theirs.FCStd")
+        path = os.path.join(self.dir, "fork-owner.TStd")
+        copy = os.path.join(self.dir, "fork-owner-theirs.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
         fork = self.track(FreeCAD.openDocument(copy))
@@ -10421,8 +10421,8 @@ class TransactionBranchCases(unittest.TestCase):
         group = doc.addObject("App::LinkGroup", "G")
         group.LinkMode = "Auto Delete"
         doc.commitTransaction()
-        path = os.path.join(self.dir, "fork-group.FCStd")
-        copy = os.path.join(self.dir, "fork-group-theirs.FCStd")
+        path = os.path.join(self.dir, "fork-group.TStd")
+        copy = os.path.join(self.dir, "fork-group-theirs.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
         fork = self.track(FreeCAD.openDocument(copy))
@@ -10464,7 +10464,7 @@ class TransactionBranchCases(unittest.TestCase):
         os.makedirs(os.path.join(libA, "f"))
         part = self.track(FreeCAD.newDocument("LibPart"))
         part.addObject("App::FeatureTest", "Bolt")
-        part.saveAs(os.path.join(libA, "f", "bolt.FCStd"))
+        part.saveAs(os.path.join(libA, "f", "bolt.TStd"))
         FreeCAD.closeDocument(part.Name)
         shutil.copytree(libA, libB)
         try:
@@ -10475,12 +10475,12 @@ class TransactionBranchCases(unittest.TestCase):
             holder = doc.addObject("App::FeatureTest", "Holder")
             holder.addProperty("App::PropertyXLink", "L")
             doc.commitTransaction()
-            doc.saveAs(os.path.join(self.dir, "asm.FCStd"))
+            doc.saveAs(os.path.join(self.dir, "asm.TStd"))
 
             doc.createTransactionBranch("side")
             FreeCAD.setLibraryPath(name, libB)
             doc.LibraryPaths = {name: libB}
-            boltB = self.track(FreeCAD.openDocument(os.path.join(libB, "f", "bolt.FCStd")))
+            boltB = self.track(FreeCAD.openDocument(os.path.join(libB, "f", "bolt.TStd")))
             doc.openTransaction("side links")
             holder.L = boltB.Bolt
             doc.commitTransaction()
@@ -10488,7 +10488,7 @@ class TransactionBranchCases(unittest.TestCase):
             doc.switchTransactionBranch("main")
             FreeCAD.setLibraryPath(name, libA)
             doc.LibraryPaths = {name: libA}
-            boltA = self.track(FreeCAD.openDocument(os.path.join(libA, "f", "bolt.FCStd")))
+            boltA = self.track(FreeCAD.openDocument(os.path.join(libA, "f", "bolt.TStd")))
             doc.openTransaction("main links")
             holder.L = boltA.Bolt
             doc.commitTransaction()
@@ -10523,8 +10523,8 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        path = os.path.join(self.dir, "strings-ours.FCStd")
-        copy = os.path.join(self.dir, "strings-theirs.FCStd")
+        path = os.path.join(self.dir, "strings-ours.TStd")
+        copy = os.path.join(self.dir, "strings-theirs.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
 
@@ -10701,7 +10701,7 @@ class TransactionBranchCases(unittest.TestCase):
             doc.addObject("App::FeaturePython", "Other").addProperty("App::PropertyFloat", "T")
             doc.recompute()
             doc.commitTransaction()
-            doc.saveAs(os.path.join(self.dir, name + ".FCStd"))
+            doc.saveAs(os.path.join(self.dir, name + ".TStd"))
             doc.createTransactionBranch("side")
             doc.switchTransactionBranch("side")
             doc.openTransaction("theirs")
@@ -10826,7 +10826,7 @@ class TransactionBranchCases(unittest.TestCase):
             sk.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 10))
             doc.recompute()
             doc.commitTransaction()
-            doc.saveAs(os.path.join(self.dir, name + ".FCStd"))
+            doc.saveAs(os.path.join(self.dir, name + ".TStd"))
             doc.createTransactionBranch("side")   # and the document is on it
             if oursLater:
                 step(doc, "theirs", theirs)
@@ -10967,7 +10967,7 @@ class TransactionBranchCases(unittest.TestCase):
                 sk.addGeometry(line((x, 30), (x + 10, 35)))
             doc.recompute()
             doc.commitTransaction()
-            doc.saveAs(os.path.join(self.dir, name + ".FCStd"))
+            doc.saveAs(os.path.join(self.dir, name + ".TStd"))
             doc.createTransactionBranch("side")
             step(doc, "theirs", theirs)
             doc.switchTransactionBranch("main")
@@ -11025,7 +11025,7 @@ class TransactionBranchCases(unittest.TestCase):
             setup(doc)
             doc.recompute()
             doc.commitTransaction()
-            doc.saveAs(os.path.join(self.dir, name + ".FCStd"))
+            doc.saveAs(os.path.join(self.dir, name + ".TStd"))
             doc.createTransactionBranch("side")   # and the document is on it
             for where, edit in (("side", theirs), ("main", ours)):
                 doc.switchTransactionBranch(where)
@@ -11183,7 +11183,7 @@ class TransactionBranchCases(unittest.TestCase):
         sk.setExpression("Constraints[0]", "Box.Length")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "hand-then-solved.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "hand-then-solved.TStd"))
 
         def held():
             s = doc.Sketch
@@ -11252,7 +11252,7 @@ class TransactionBranchCases(unittest.TestCase):
             sk.setExpression("Constraints[0]", "Box.Length")
             doc.recompute()
             doc.commitTransaction()
-            doc.saveAs(os.path.join(self.dir, name + ".FCStd"))
+            doc.saveAs(os.path.join(self.dir, name + ".TStd"))
             doc.createTransactionBranch("side")
             # Theirs: the second line is level and ten along. Nothing moves.
             doc.openTransaction("theirs")
@@ -11328,7 +11328,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.openTransaction("base")
         obj = doc.addObject("App::FeatureTest", "Obj")
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "merge-unchanged.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "merge-unchanged.TStd"))
         doc.createTransactionBranch("side")
         for where in ("side", "main"):
             doc.switchTransactionBranch(where)
@@ -11376,7 +11376,7 @@ class TransactionBranchCases(unittest.TestCase):
         sk.setExpression("Constraints[0]", "Box.Length")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "switch-bound.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "switch-bound.TStd"))
         bound = [("Constraints[0]", "Box.Length")]
 
         doc.createTransactionBranch("side")
@@ -11456,8 +11456,8 @@ class TransactionBranchCases(unittest.TestCase):
         ex.Dir = V(0, 0, 5)
         doc.recompute()
         doc.commitTransaction()
-        path = os.path.join(self.dir, "mint-ours.FCStd")
-        copy = os.path.join(self.dir, "mint-theirs.FCStd")
+        path = os.path.join(self.dir, "mint-ours.TStd")
+        copy = os.path.join(self.dir, "mint-theirs.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
 
@@ -11665,8 +11665,8 @@ class TransactionBranchCases(unittest.TestCase):
             sk.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 10))
             doc.recompute()
             doc.commitTransaction()
-            path = os.path.join(self.dir, stem + "-ours.FCStd")
-            copy = os.path.join(self.dir, stem + "-theirs.FCStd")
+            path = os.path.join(self.dir, stem + "-ours.TStd")
+            copy = os.path.join(self.dir, stem + "-theirs.TStd")
             doc.saveAs(path)
             shutil.copyfile(path, copy)
 
@@ -11782,9 +11782,9 @@ class TransactionBranchCases(unittest.TestCase):
             sk.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 10))
             doc.recompute()
             doc.commitTransaction()
-            path = os.path.join(self.dir, stem + "-ours.FCStd")
+            path = os.path.join(self.dir, stem + "-ours.TStd")
             doc.saveAs(path)
-            others = [os.path.join(self.dir, "%s-%s.FCStd" % (stem, c)) for c in copies]
+            others = [os.path.join(self.dir, "%s-%s.TStd" % (stem, c)) for c in copies]
             for other in others:
                 shutil.copyfile(path, other)
             add(doc, "ours -5", -5, 6)
@@ -11840,8 +11840,8 @@ class TransactionBranchCases(unittest.TestCase):
         doc = self.track(FreeCAD.newDocument("KeptOurs"))
         doc.UndoMode = 1
         edit(doc, "base", lambda: doc.addObject("App::FeatureTest", "Obj"))
-        path = os.path.join(self.dir, "kept-ours.FCStd")
-        copy = os.path.join(self.dir, "kept-theirs.FCStd")
+        path = os.path.join(self.dir, "kept-ours.TStd")
+        copy = os.path.join(self.dir, "kept-theirs.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
 
@@ -11905,7 +11905,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "groups.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "groups.TStd"))
         doc.addTransactionGroup("all")
         doc.setTransactionUserGroup("invited", "bob", "team")
         doc.setTransactionUserGroup("group", "team", "all")
@@ -11937,7 +11937,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        path = os.path.join(self.dir, "byname.FCStd")
+        path = os.path.join(self.dir, "byname.TStd")
         doc.saveAs(path)
         one = self.track(doc.openTransactionBranch("one", False))
         doc.createTransactionBranch("two")
@@ -11965,7 +11965,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Cylinder", "Cyl")
         doc.recompute()
         doc.commitTransaction()
-        path = os.path.join(self.dir, "old-opens.FCStd")
+        path = os.path.join(self.dir, "old-opens.TStd")
         doc.saveAs(path)
         doc.createTransactionBranch("side")
         doc.openTransaction("side edit")
@@ -12014,7 +12014,7 @@ class TransactionBranchCases(unittest.TestCase):
             doc.addObject("Part::Cylinder", "Cyl")
             doc.recompute()
             doc.commitTransaction()
-            doc.saveAs(os.path.join(self.dir, name + ".FCStd"))
+            doc.saveAs(os.path.join(self.dir, name + ".TStd"))
             doc.createTransactionBranch("side")   # and the document is on it
 
             def row(name, edit):
@@ -12131,7 +12131,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "MergeLeftOutForward.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "MergeLeftOutForward.TStd"))
         doc.createTransactionBranch("side")
         for name, prop, value in (("long", "Length", 20), ("narrow", "Width", 5)):
             doc.openTransaction(name)
@@ -12157,7 +12157,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Spreadsheet::Sheet", "Sheet")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "sheet-branches.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "sheet-branches.TStd"))
 
         doc.createTransactionBranch("side")
         doc.switchTransactionBranch("side")
@@ -12201,7 +12201,7 @@ class TransactionBranchCases(unittest.TestCase):
         sheet.setRowHeight("1", 41)
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "sheet-widths.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "sheet-widths.TStd"))
 
         def sizes():
             content = doc.Sheet.Content
@@ -12248,7 +12248,7 @@ class TransactionBranchCases(unittest.TestCase):
         box.setExpression("Length", "Cyl.Radius * 3")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "turned-round.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "turned-round.TStd"))
 
         def expressions():
             return {
@@ -12298,7 +12298,7 @@ class TransactionBranchCases(unittest.TestCase):
         sketch.addGeometry(Part.LineSegment(V(5, 0, 0), V(5, 5, 0)))
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "first-switch.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "first-switch.TStd"))
 
         def lines():
             return (doc.Sketch.GeometryCount, len(doc.Sketch.Shape.Edges))
@@ -12333,8 +12333,8 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        path = os.path.join(self.dir, "round-ours.FCStd")
-        copy = os.path.join(self.dir, "round-theirs.FCStd")
+        path = os.path.join(self.dir, "round-ours.TStd")
+        copy = os.path.join(self.dir, "round-theirs.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
 
@@ -12462,8 +12462,8 @@ class TransactionBranchCases(unittest.TestCase):
         obj = doc.addObject("App::FeatureTest", "Obj")
         obj.Integer = 1
         doc.commitTransaction()
-        path = os.path.join(self.dir, "gap-ours.FCStd")
-        copy = os.path.join(self.dir, "gap-theirs.FCStd")
+        path = os.path.join(self.dir, "gap-ours.TStd")
+        copy = os.path.join(self.dir, "gap-theirs.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
 
@@ -12553,8 +12553,8 @@ class TransactionBranchCases(unittest.TestCase):
         plain.addObject("Part::Box", "Box")
         plain.addObject("Part::Cylinder", "Cyl")
         plain.recompute()
-        path = os.path.join(self.dir, "plain-ours.FCStd")
-        copy = os.path.join(self.dir, "plain-theirs.FCStd")
+        path = os.path.join(self.dir, "plain-ours.TStd")
+        copy = os.path.join(self.dir, "plain-theirs.TStd")
         plain.saveAs(path)
         FreeCAD.closeDocument(plain.Name)
         shutil.copyfile(path, copy)
@@ -12659,7 +12659,7 @@ class TransactionBranchCases(unittest.TestCase):
         part.recompute()
         if rows:
             part.commitTransaction()
-        part.saveAs(os.path.join(ours, sub, "Part.FCStd"))
+        part.saveAs(os.path.join(ours, sub, "Part.TStd"))
         asm = FreeCAD.newDocument("Asm")
         if rows:
             asm.UndoMode = 1
@@ -12668,19 +12668,19 @@ class TransactionBranchCases(unittest.TestCase):
         asm.recompute()
         if rows:
             asm.commitTransaction()
-        asm.saveAs(os.path.join(ours, "Asm.FCStd"))
+        asm.saveAs(os.path.join(ours, "Asm.TStd"))
         FreeCAD.closeDocument(asm.Name)
         FreeCAD.closeDocument(part.Name)
         shutil.copytree(ours, theirs)
-        part = FreeCAD.openDocument(os.path.join(theirs, sub, "Part.FCStd"))
+        part = FreeCAD.openDocument(os.path.join(theirs, sub, "Part.TStd"))
         part.Box.Length = 25
         part.recompute()
         part.save()
         bolt = FreeCAD.newDocument("AsmBolt")
         cyl = bolt.addObject("Part::Cylinder", "Cyl")
         bolt.recompute()
-        bolt.saveAs(os.path.join(theirs, "Bolt.FCStd"))
-        asm = FreeCAD.openDocument(os.path.join(theirs, "Asm.FCStd"))
+        bolt.saveAs(os.path.join(theirs, "Bolt.TStd"))
+        asm = FreeCAD.openDocument(os.path.join(theirs, "Asm.TStd"))
         asm.addObject("App::Link", "L2").LinkedObject = cyl
         asm.recompute()
         asm.save()
@@ -12695,12 +12695,12 @@ class TransactionBranchCases(unittest.TestCase):
         # has as theirs -- and what the import opened of their files is
         # closed after it.
         ours, theirs = self.assemblyCopies(log)
-        doc = self.track(FreeCAD.openDocument(os.path.join(ours, "Asm.FCStd")))
+        doc = self.track(FreeCAD.openDocument(os.path.join(ours, "Asm.TStd")))
         for name, d in FreeCAD.listDocuments().items():
-            if d.FileName and samePath(d.FileName, os.path.join(ours, "Part.FCStd")):
+            if d.FileName and samePath(d.FileName, os.path.join(ours, "Part.TStd")):
                 self.track(d)
         before = sorted(FreeCAD.listDocuments())
-        res = doc.importTransactionFork(os.path.join(theirs, "Asm.FCStd"))
+        res = doc.importTransactionFork(os.path.join(theirs, "Asm.TStd"))
         self.assertEqual(res["stopped_at"], 0, res)
         self.assertGreater(res["rows"], 0, res)
         self.assertEqual(res["independent"], log == 0, res)
@@ -12716,13 +12716,13 @@ class TransactionBranchCases(unittest.TestCase):
             return os.path.realpath(a) == os.path.realpath(b)
 
         self.assertTrue(
-            same(doc.L.LinkedObject.Document.FileName, os.path.join(ours, "Part.FCStd"))
+            same(doc.L.LinkedObject.Document.FileName, os.path.join(ours, "Part.TStd"))
         )
         self.assertIsNotNone(doc.getObject("L2"))
         self.assertIsNotNone(doc.L2.LinkedObject)
         self.assertEqual(doc.L2.LinkedObject.Name, "Cyl")
         self.assertTrue(
-            same(doc.L2.LinkedObject.Document.FileName, os.path.join(theirs, "Bolt.FCStd"))
+            same(doc.L2.LinkedObject.Document.FileName, os.path.join(theirs, "Bolt.TStd"))
         )
         # One file at a time: their longer box is in their `Part`, not here.
         self.assertEqual(doc.L.LinkedObject.Length.Value, 10)
@@ -12732,7 +12732,7 @@ class TransactionBranchCases(unittest.TestCase):
         self.importedAssembly(0)
 
     def testAFileWithLinksAndHistoryComesWithThem(self):
-        # Sec 35.2 item 6 (b): stopped before, at their `Bolt.FCStd` looked
+        # Sec 35.2 item 6 (b): stopped before, at their `Bolt.TStd` looked
         # for in our folder.
         self.importedAssembly(2)
 
@@ -12750,16 +12750,16 @@ class TransactionBranchCases(unittest.TestCase):
                 part.addObject("App::FeatureTest", "Obj")
             part.Obj.Integer = i
             part.commitTransaction()
-        path = os.path.join(self.dir, "Part.FCStd")
+        path = os.path.join(self.dir, "Part.TStd")
         part.saveAs(path)
         names = ["t0", "t1", "t2"]
         asm = self.track(FreeCAD.newDocument("ForLinkAsm"))
         asm.addObject("App::Link", "L").LinkedObject = part.Obj
-        asm.saveAs(os.path.join(self.dir, "Asm.FCStd"))
+        asm.saveAs(os.path.join(self.dir, "Asm.TStd"))
         FreeCAD.closeDocument(asm.Name)
         FreeCAD.closeDocument(part.Name)
 
-        asm = self.track(FreeCAD.openDocument(os.path.join(self.dir, "Asm.FCStd")))
+        asm = self.track(FreeCAD.openDocument(os.path.join(self.dir, "Asm.TStd")))
         part = self.track(asm.L.LinkedObject.Document)
         self.assertFalse(part.Partial)
         self.assertEqual([r["name"] for r in part.getTransactionLog()][:3], names)
@@ -12802,37 +12802,37 @@ class TransactionBranchCases(unittest.TestCase):
         cyl = part.addObject("Part::Cylinder", "Cyl")
         part.addObject("Part::Sphere", "Ball")
         part.recompute()
-        part.saveAs(os.path.join(ours, "Part.FCStd"))
+        part.saveAs(os.path.join(ours, "Part.TStd"))
         asm = FreeCAD.newDocument("UidAsm")
         asm.addObject("App::Link", "L").LinkedObject = box
         asm.recompute()
-        asm.saveAs(os.path.join(ours, "Asm.FCStd"))
+        asm.saveAs(os.path.join(ours, "Asm.TStd"))
 
         other = FreeCAD.newDocument("UidOther")
         copies = other.copyObject([box, cyl])
         self.assertEqual(copies[0].ObjectUid, box.ObjectUid)
         copies[0].Length = 25
         other.recompute()
-        other.saveAs(os.path.join(theirs, "Bracket.FCStd"))
+        other.saveAs(os.path.join(theirs, "Bracket.TStd"))
         lone = FreeCAD.newDocument("UidLone")
         lone.copyObject([part.Ball])
         lone.addObject("Part::Box", "Own")
         lone.recompute()
-        lone.saveAs(os.path.join(theirs, "Lone.FCStd"))
+        lone.saveAs(os.path.join(theirs, "Lone.TStd"))
         top = FreeCAD.newDocument("UidTop")
         top.addObject("App::Link", "L").LinkedObject = copies[0]
         top.addObject("App::Link", "M").LinkedObject = lone.Own
         top.recompute()
-        top.saveAs(os.path.join(theirs, "Top.FCStd"))
+        top.saveAs(os.path.join(theirs, "Top.TStd"))
         for d in (top, lone, other, asm, part):
             FreeCAD.closeDocument(d.Name)
 
-        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
-        plan = doc.planLinkedSetImport(os.path.join(theirs, "Top.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
+        plan = doc.planLinkedSetImport(os.path.join(theirs, "Top.TStd"))
         pairs = self.pairs(plan)
-        self.assertEqual(pairs["Bracket.FCStd"], ("Part.FCStd", "objects"))
-        self.assertEqual(pairs["Lone.FCStd"], ("", "none"))
-        bracket = [f for f in plan["files"] if f["theirs"].endswith("Bracket.FCStd")][0]
+        self.assertEqual(pairs["Bracket.TStd"], ("Part.TStd", "objects"))
+        self.assertEqual(pairs["Lone.TStd"], ("", "none"))
+        bracket = [f for f in plan["files"] if f["theirs"].endswith("Bracket.TStd")][0]
         # A guess: not certain, which makes Take theirs its default (Q8)
         self.assertFalse(bracket["certain"])
 
@@ -12841,21 +12841,21 @@ class TransactionBranchCases(unittest.TestCase):
         # opened -- their top last, each file after what it links; a file
         # both copies ran the log on paired by the history, their Bolt alone.
         ours, theirs = self.assemblyCopies(2, rows=True)
-        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
         before = sorted(FreeCAD.listDocuments())
-        plan = doc.planLinkedSetImport(os.path.join(theirs, "Asm.FCStd"))
+        plan = doc.planLinkedSetImport(os.path.join(theirs, "Asm.TStd"))
         self.assertEqual(sorted(FreeCAD.listDocuments()), before)
         names = [os.path.basename(f["theirs"]) for f in plan["files"]]
-        self.assertEqual(names[-1], "Asm.FCStd")
-        self.assertEqual(sorted(names), ["Asm.FCStd", "Bolt.FCStd", "Part.FCStd"])
+        self.assertEqual(names[-1], "Asm.TStd")
+        self.assertEqual(sorted(names), ["Asm.TStd", "Bolt.TStd", "Part.TStd"])
         asm = plan["files"][-1]
         self.assertEqual(sorted(os.path.basename(p) for p in asm["links"]), sorted(names[:2]))
         self.assertEqual(
             self.pairs(plan),
             {
-                "Asm.FCStd": ("Asm.FCStd", "history"),
-                "Part.FCStd": ("Part.FCStd", "history"),
-                "Bolt.FCStd": ("", "none"),
+                "Asm.TStd": ("Asm.TStd", "history"),
+                "Part.TStd": ("Part.TStd", "history"),
+                "Bolt.TStd": ("", "none"),
             },
         )
         self.assertEqual(asm["ours"], doc.Name)
@@ -12882,39 +12882,75 @@ class TransactionBranchCases(unittest.TestCase):
         # in a file then answered to every file of ours: theirs came
         # unpaired, "two alike", and was to be written as a file of its own.
         ours, theirs = self.assemblyCopies(2, rows=True)
-        for name in ("Part.FCStd", "Bolt.FCStd", "Asm.FCStd"):
+        for name in ("Part.TStd", "Bolt.TStd", "Asm.TStd"):
             self.addBranch(os.path.join(theirs, name))
-        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
-        plan = doc.planLinkedSetImport(os.path.join(theirs, "Asm.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
+        plan = doc.planLinkedSetImport(os.path.join(theirs, "Asm.TStd"))
         self.assertEqual(
             self.pairs(plan),
             {
-                "Asm.FCStd": ("Asm.FCStd", "history"),
-                "Part.FCStd": ("Part.FCStd", "history"),
-                "Bolt.FCStd": ("", "none"),
+                "Asm.TStd": ("Asm.TStd", "history"),
+                "Part.TStd": ("Part.TStd", "history"),
+                "Bolt.TStd": ("", "none"),
             },
         )
         self.assertFalse([f["theirs"] for f in plan["files"] if f["ambiguous"]])
 
         # And by default theirs is written nowhere ours was meant.
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         for d in FreeCAD.listDocuments().values():
             d.UndoMode = 1
         got = {os.path.basename(f["theirs"]): f for f in res["files"]}
         self.assertEqual(
             {k: v["action"] for k, v in got.items()},
-            {"Part.FCStd": "merge", "Asm.FCStd": "merge", "Bolt.FCStd": "write"},
+            {"Part.TStd": "merge", "Asm.TStd": "merge", "Bolt.TStd": "write"},
         )
         m = doc.mergeLinkedSet(res["files"])
         self.assertFalse(m["refused"], m)
         self.assertEqual([f["error"] for f in m["files"]], ["", "", ""])
-        self.assertEqual(sorted(n for n in os.listdir(ours) if n.endswith(".FCStd")),
-                         ["Asm.FCStd", "Bolt.FCStd", "Part.FCStd"])
+        self.assertEqual(sorted(n for n in os.listdir(ours) if n.endswith(".TStd")),
+                         ["Asm.TStd", "Bolt.TStd", "Part.TStd"])
         box = doc.L.LinkedObject
         self.assertEqual(box.Length.Value, 25)
         self.assertEqual(
             os.path.realpath(box.Document.FileName),
-            os.path.realpath(os.path.join(ours, "Part.FCStd")),
+            os.path.realpath(os.path.join(ours, "Part.TStd")),
+        )
+
+    def testASetsFileOfTheWrongNameComesUnderTheRightOne(self):
+        # Register 1220: a compact file renamed to x.FCStd, in their set. The
+        # name decides what a save writes, so that written into our folder
+        # under its own name it would come as a standard file, without what
+        # only ours holds, and nobody told.
+        import zipfile
+
+        ours, theirs = self.assemblyCopies(2, rows=True)
+        named = os.path.join(theirs, "Bolt.FCStd")
+        os.rename(os.path.join(theirs, "Bolt.TStd"), named)
+        bolt = FreeCAD.openDocument(named)
+        asm = FreeCAD.openDocument(os.path.join(theirs, "Asm.TStd"))
+        asm.L2.LinkedObject = bolt.Cyl
+        asm.recompute()
+        asm.save()
+        for d in list(FreeCAD.listDocuments().values()):
+            FreeCAD.closeDocument(d.Name)
+
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
+        for d in FreeCAD.listDocuments().values():
+            d.UndoMode = 1
+        got = {os.path.basename(f["theirs"]): f for f in res["files"]}
+        self.assertEqual(os.path.basename(got["Bolt.FCStd"]["write_to"]), "Bolt.TStd")
+        m = doc.mergeLinkedSet(res["files"])
+        self.assertFalse(m["refused"], m)
+        self.assertEqual([f["error"] for f in m["files"]], ["", "", ""])
+        self.assertEqual(sorted(n for n in os.listdir(ours) if n.lower().endswith("std")),
+                         ["Asm.TStd", "Bolt.TStd", "Part.TStd"])
+        with zipfile.ZipFile(os.path.join(ours, "Bolt.TStd")) as archive:
+            self.assertIn(b"<FCDocument ", archive.read("Document.xml")[:1000])
+        self.assertEqual(
+            os.path.realpath(doc.L2.LinkedObject.Document.FileName),
+            os.path.realpath(os.path.join(ours, "Bolt.TStd")),
         )
 
     def testAStrangersFileWithABranchMorePairsWithNone(self):
@@ -12931,15 +12967,15 @@ class TransactionBranchCases(unittest.TestCase):
             made.openTransaction("create")
             made.addObject("App::FeatureTest", "Obj")
             made.commitTransaction()
-            made.saveAs(os.path.join(folder, name + ".FCStd"))
+            made.saveAs(os.path.join(folder, name + ".TStd"))
             FreeCAD.closeDocument(made.Name)
-        stranger = os.path.join(theirs, "Stranger.FCStd")
+        stranger = os.path.join(theirs, "Stranger.TStd")
         self.addBranch(stranger)
-        doc = self.openedSet(os.path.join(ours, "Mine.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Mine.TStd"))
         offered = {b["name"]: b for b in doc.getTransactionForkBranches(stranger)}
         self.assertEqual({b["base"] for b in offered.values()}, {0}, offered)
         self.assertEqual(self.pairs(doc.planLinkedSetImport(stranger)),
-                         {"Stranger.FCStd": ("", "none")})
+                         {"Stranger.TStd": ("", "none")})
 
     def testASetsFileEditedElsewhereIsPairedByItsClosedPart(self):
         # Beside 1011: a file of theirs saved by a program that knows nothing
@@ -12951,7 +12987,7 @@ class TransactionBranchCases(unittest.TestCase):
         import ArchiveMembers
 
         ours, theirs = self.assemblyCopies(2, rows=True)
-        part = os.path.join(theirs, "Part.FCStd")
+        part = os.path.join(theirs, "Part.TStd")
         edited = part + ".edited"
         changed = []
         with zipfile.ZipFile(edited, "w", zipfile.ZIP_DEFLATED) as target:
@@ -12982,12 +13018,12 @@ class TransactionBranchCases(unittest.TestCase):
         for branches in (0, 1):
             if branches:
                 self.addBranch(part)
-            doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
+            doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
             mine = doc.L.LinkedObject.Document
             offered = mine.getTransactionForkBranches(part)
             self.assertTrue([b for b in offered if b["base"]], offered)
-            pairs = self.pairs(doc.planLinkedSetImport(os.path.join(theirs, "Asm.FCStd")))
-            self.assertEqual(pairs["Part.FCStd"], ("Part.FCStd", "history"), branches)
+            pairs = self.pairs(doc.planLinkedSetImport(os.path.join(theirs, "Asm.TStd")))
+            self.assertEqual(pairs["Part.TStd"], ("Part.TStd", "history"), branches)
             for d in list(FreeCAD.listDocuments().values()):
                 FreeCAD.closeDocument(d.Name)
 
@@ -12995,14 +13031,14 @@ class TransactionBranchCases(unittest.TestCase):
         # Sec 35.6 Q1 item 4: no log either side, the copies paired by the
         # Uid read from the files -- a guess, not certain.
         ours, theirs = self.assemblyCopies(0)
-        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
-        plan = doc.planLinkedSetImport(os.path.join(theirs, "Asm.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
+        plan = doc.planLinkedSetImport(os.path.join(theirs, "Asm.TStd"))
         self.assertEqual(
             self.pairs(plan),
             {
-                "Asm.FCStd": ("Asm.FCStd", "uid"),
-                "Part.FCStd": ("Part.FCStd", "uid"),
-                "Bolt.FCStd": ("", "none"),
+                "Asm.TStd": ("Asm.TStd", "uid"),
+                "Part.TStd": ("Part.TStd", "uid"),
+                "Bolt.TStd": ("", "none"),
             },
         )
         self.assertFalse(any(f["certain"] for f in plan["files"]))
@@ -13020,26 +13056,26 @@ class TransactionBranchCases(unittest.TestCase):
         part = FreeCAD.newDocument("AlikePart")
         part.addObject("Part::Box", "Box")
         part.recompute()
-        part.saveAs(os.path.join(ours, "Part.FCStd"))
+        part.saveAs(os.path.join(ours, "Part.TStd"))
         FreeCAD.closeDocument(part.Name)
-        shutil.copyfile(os.path.join(ours, "Part.FCStd"), os.path.join(ours, "Part2.FCStd"))
-        one = FreeCAD.openDocument(os.path.join(ours, "Part.FCStd"))
-        two = FreeCAD.openDocument(os.path.join(ours, "Part2.FCStd"))
+        shutil.copyfile(os.path.join(ours, "Part.TStd"), os.path.join(ours, "Part2.TStd"))
+        one = FreeCAD.openDocument(os.path.join(ours, "Part.TStd"))
+        two = FreeCAD.openDocument(os.path.join(ours, "Part2.TStd"))
         asm = FreeCAD.newDocument("AlikeAsm")
         asm.addObject("App::Link", "L").LinkedObject = one.Box
         asm.addObject("App::Link", "L2").LinkedObject = two.Box
-        asm.saveAs(os.path.join(ours, "Asm.FCStd"))
+        asm.saveAs(os.path.join(ours, "Asm.TStd"))
         for d in (asm, one, two):
             FreeCAD.closeDocument(d.Name)
         shutil.copytree(ours, theirs)
         self.param.SetInt("TransactionLog", 2)
-        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
-        plan = doc.planLinkedSetImport(os.path.join(theirs, "Asm.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
+        plan = doc.planLinkedSetImport(os.path.join(theirs, "Asm.TStd"))
         got = {os.path.basename(f["theirs"]): f for f in plan["files"]}
-        for name in ("Part.FCStd", "Part2.FCStd"):
+        for name in ("Part.TStd", "Part2.TStd"):
             self.assertTrue(got[name]["ambiguous"], got[name])
             self.assertEqual((got[name]["ours"], got[name]["pairing"]), ("", "none"))
-        self.assertEqual(got["Asm.FCStd"]["pairing"], "uid")
+        self.assertEqual(got["Asm.TStd"]["pairing"], "uid")
 
     def testASetComesAsBranchesLinkedToEachOther(self):
         # Sec 35 L4: each paired file of theirs a branch of ours, and in the
@@ -13048,24 +13084,24 @@ class TransactionBranchCases(unittest.TestCase):
         # Bolt, alone, is held in our top's log and linked where it is
         # written (L5). Ours stay as they were.
         ours, theirs = self.assemblyCopies(2, rows=True)
-        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
         before = sorted(FreeCAD.listDocuments())
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         self.assertEqual(sorted(FreeCAD.listDocuments()), before)
         got = {os.path.basename(f["theirs"]): f for f in res["files"]}
         # Their link to Part was made before the copies parted: in no row
         # brought, made the set's by a row of its own.
-        self.assertEqual(got["Asm.FCStd"]["relinked"], 1)
-        for name in ("Part.FCStd", "Asm.FCStd"):
+        self.assertEqual(got["Asm.TStd"]["relinked"], 1)
+        for name in ("Part.TStd", "Asm.TStd"):
             self.assertEqual(got[name]["error"], "", got[name])
             self.assertEqual(got[name]["stopped_at"], 0, got[name])
             self.assertNotEqual(got[name]["branch"], "", got[name])
-        self.assertEqual(got["Bolt.FCStd"]["our_file"], "")
+        self.assertEqual(got["Bolt.TStd"]["our_file"], "")
         self.assertEqual(doc.L.LinkedObject.Length.Value, 10)
 
         tip = self.track(
             FreeCAD.openDocument(
-                os.path.join(ours, "Asm.FCStd") + "@" + got["Asm.FCStd"]["branch"] + "@"
+                os.path.join(ours, "Asm.TStd") + "@" + got["Asm.TStd"]["branch"] + "@"
             )
         )
         for d in FreeCAD.listDocuments().values():
@@ -13074,12 +13110,12 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertIsNotNone(box)
         self.assertEqual(box.Length.Value, 25)
         # The branch's head, an editable instance of it, which the link follows.
-        self.assertIn("@" + got["Part.FCStd"]["branch"] + "@", box.Document.FileName)
+        self.assertIn("@" + got["Part.TStd"]["branch"] + "@", box.Document.FileName)
         self.assertEqual(tip.L2.LinkedObject.Name, "Cyl")
-        self.assertGreater(got["Bolt.FCStd"]["held"], 0)
+        self.assertGreater(got["Bolt.TStd"]["held"], 0)
         self.assertEqual(
             os.path.realpath(tip.L2.LinkedObject.Document.FileName),
-            os.path.realpath(got["Bolt.FCStd"]["staged"]),
+            os.path.realpath(got["Bolt.TStd"]["staged"]),
         )
 
     def subAssemblyCopies(self, topChanged):
@@ -13105,25 +13141,25 @@ class TransactionBranchCases(unittest.TestCase):
             return d
 
         part = made("SubPart", lambda d: d.addObject("Part::Box", "Box"),
-                    os.path.join(ours, "Part.FCStd"))
+                    os.path.join(ours, "Part.TStd"))
         sub = made("SubSub",
                    lambda d: setattr(d.addObject("App::Link", "L"), "LinkedObject", part.Box),
-                   os.path.join(ours, "Sub.FCStd"))
+                   os.path.join(ours, "Sub.TStd"))
 
         def top(d):
             d.addObject("App::Link", "S").LinkedObject = sub.L
             d.addObject("Part::SubShapeBinder", "B").Support = [(part.Box, ("Face1",))]
 
-        asm = made("SubAsm", top, os.path.join(ours, "Asm.FCStd"))
+        asm = made("SubAsm", top, os.path.join(ours, "Asm.TStd"))
         for d in (asm, sub, part):
             FreeCAD.closeDocument(d.Name)
         shutil.copytree(ours, theirs)
-        p = FreeCAD.openDocument(os.path.join(theirs, "Part.FCStd"))
+        p = FreeCAD.openDocument(os.path.join(theirs, "Part.TStd"))
         p.Box.Length = 25
         p.recompute()
         p.save()
         if topChanged:
-            a = FreeCAD.openDocument(os.path.join(theirs, "Asm.FCStd"))
+            a = FreeCAD.openDocument(os.path.join(theirs, "Asm.TStd"))
             a.S.Placement = FreeCAD.Placement(FreeCAD.Vector(5, 0, 0), FreeCAD.Rotation())
             a.recompute()
             a.save()
@@ -13146,23 +13182,23 @@ class TransactionBranchCases(unittest.TestCase):
         # G2: the binder's Support, a list of links the copies had in
         # common, is relinked too.
         ours, theirs = self.subAssemblyCopies(True)
-        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         got = {os.path.basename(f["theirs"]): f for f in res["files"]}
-        for name in ("Part.FCStd", "Sub.FCStd", "Asm.FCStd"):
+        for name in ("Part.TStd", "Sub.TStd", "Asm.TStd"):
             self.assertEqual(got[name]["error"], "", got[name])
             self.assertNotEqual(got[name]["branch"], "", got[name])
-        self.assertTrue(got["Sub.FCStd"]["links_only"])
-        self.assertEqual(got["Sub.FCStd"]["rows"], 0)
-        self.assertEqual(got["Sub.FCStd"]["action"], "ours")
-        self.assertFalse(got["Asm.FCStd"]["links_only"])
-        self.assertEqual(got["Sub.FCStd"]["relinked"], 1)
+        self.assertTrue(got["Sub.TStd"]["links_only"])
+        self.assertEqual(got["Sub.TStd"]["rows"], 0)
+        self.assertEqual(got["Sub.TStd"]["action"], "ours")
+        self.assertFalse(got["Asm.TStd"]["links_only"])
+        self.assertEqual(got["Sub.TStd"]["relinked"], 1)
 
-        tip = self.openedTip(ours, got, "Asm.FCStd")
-        self.assertIn("@" + got["Sub.FCStd"]["branch"] + "@", tip.S.LinkedObject.Document.FileName)
+        tip = self.openedTip(ours, got, "Asm.TStd")
+        self.assertIn("@" + got["Sub.TStd"]["branch"] + "@", tip.S.LinkedObject.Document.FileName)
         self.assertEqual(tip.S.getLinkedObject(True).Length.Value, 25)
         bound = tip.B.Support[0][0]
-        self.assertIn("@" + got["Part.FCStd"]["branch"] + "@", bound.Document.FileName)
+        self.assertIn("@" + got["Part.TStd"]["branch"] + "@", bound.Document.FileName)
         self.assertEqual(bound.Length.Value, 25)
         # Ours stay as they were.
         self.assertEqual(doc.S.getLinkedObject(True).Length.Value, 10)
@@ -13173,14 +13209,14 @@ class TransactionBranchCases(unittest.TestCase):
         # to see their set from. The set's merge keeps ours of those and
         # merges the part; ours then show their box through our own files.
         ours, theirs = self.subAssemblyCopies(False)
-        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         got = {os.path.basename(f["theirs"]): f for f in res["files"]}
-        self.assertFalse(got["Part.FCStd"]["links_only"])
-        for name in ("Sub.FCStd", "Asm.FCStd"):
+        self.assertFalse(got["Part.TStd"]["links_only"])
+        for name in ("Sub.TStd", "Asm.TStd"):
             self.assertTrue(got[name]["links_only"], got[name])
             self.assertEqual(got[name]["action"], "ours")
-        tip = self.openedTip(ours, got, "Asm.FCStd")
+        tip = self.openedTip(ours, got, "Asm.TStd")
         self.assertEqual(tip.S.getLinkedObject(True).Length.Value, 25)
         self.assertEqual(tip.B.Support[0][0].Length.Value, 25)
 
@@ -13191,16 +13227,16 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual(merged["refused"], False, merged)
         self.assertEqual(doc.S.getLinkedObject(True).Length.Value, 25)
         self.assertTrue(
-            samePath(doc.S.LinkedObject.Document.FileName, os.path.join(ours, "Sub.FCStd"))
+            samePath(doc.S.LinkedObject.Document.FileName, os.path.join(ours, "Sub.TStd"))
         )
         self.assertTrue(
-            samePath(doc.B.Support[0][0].Document.FileName, os.path.join(ours, "Part.FCStd"))
+            samePath(doc.B.Support[0][0].Document.FileName, os.path.join(ours, "Part.TStd"))
         )
 
     def testTheirFileAloneLinksWhatTheSetsFilesCameAs(self):
         # Sec 35.15 G4: their Bolt, which we have no file of, links their
         # Part, paired with ours. Held, its link is to what their Part came
-        # as -- our Part's branch -- not to a Part.FCStd beside the held
+        # as -- our Part's branch -- not to a Part.TStd beside the held
         # copy, which is none; so again in another session, the copy
         # written from the log. Merged, the Bolt written beside ours links
         # our Part, plainly and relatively.
@@ -13216,43 +13252,43 @@ class TransactionBranchCases(unittest.TestCase):
         part.addObject("Part::Box", "Box")
         part.recompute()
         part.commitTransaction()
-        part.saveAs(os.path.join(ours, "Part.FCStd"))
+        part.saveAs(os.path.join(ours, "Part.TStd"))
         asm = FreeCAD.newDocument("BoltAsm")
         asm.UndoMode = 1
         asm.openTransaction("link")
         asm.addObject("App::Link", "L").LinkedObject = part.Box
         asm.recompute()
         asm.commitTransaction()
-        asm.saveAs(os.path.join(ours, "Asm.FCStd"))
+        asm.saveAs(os.path.join(ours, "Asm.TStd"))
         for d in (asm, part):
             FreeCAD.closeDocument(d.Name)
         shutil.copytree(ours, theirs)
-        p = FreeCAD.openDocument(os.path.join(theirs, "Part.FCStd"))
+        p = FreeCAD.openDocument(os.path.join(theirs, "Part.TStd"))
         p.Box.Length = 25
         p.recompute()
         p.save()
         bolt = FreeCAD.newDocument("BoltBolt")
         bolt.addObject("App::Link", "B").LinkedObject = p.Box
         bolt.recompute()
-        bolt.saveAs(os.path.join(theirs, "Bolt.FCStd"))
-        a = FreeCAD.openDocument(os.path.join(theirs, "Asm.FCStd"))
+        bolt.saveAs(os.path.join(theirs, "Bolt.TStd"))
+        a = FreeCAD.openDocument(os.path.join(theirs, "Asm.TStd"))
         a.addObject("App::Link", "L2").LinkedObject = bolt.B
         a.recompute()
         a.save()
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
 
-        asmPath = os.path.join(ours, "Asm.FCStd")
+        asmPath = os.path.join(ours, "Asm.TStd")
         doc = self.openedSet(asmPath)
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         got = {os.path.basename(f["theirs"]): f for f in res["files"]}
-        self.assertGreater(got["Bolt.FCStd"]["held"], 0)
-        partBranch = "@" + got["Part.FCStd"]["branch"] + "@"
+        self.assertGreater(got["Bolt.TStd"]["held"], 0)
+        partBranch = "@" + got["Part.TStd"]["branch"] + "@"
         # Their folder gone: nothing of theirs is read from it after this.
         shutil.rmtree(theirs)
 
         def boltBox():
-            tip = self.openedTip(ours, got, "Asm.FCStd")
+            tip = self.openedTip(ours, got, "Asm.TStd")
             b = tip.L2.LinkedObject
             self.assertIsNotNone(b)
             self.assertIsNotNone(b.LinkedObject, "the held Bolt's link is broken")
@@ -13269,7 +13305,7 @@ class TransactionBranchCases(unittest.TestCase):
                 d.save()
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
-        self.assertFalse(os.path.exists(got["Bolt.FCStd"]["staged"]))
+        self.assertFalse(os.path.exists(got["Bolt.TStd"]["staged"]))
         doc = self.openedSet(asmPath)
         box = boltBox()
         self.assertIn(partBranch, box.Document.FileName)
@@ -13280,17 +13316,17 @@ class TransactionBranchCases(unittest.TestCase):
                 FreeCAD.closeDocument(name)
         merged = doc.mergeLinkedSet(res["files"])
         self.assertEqual(merged["refused"], False, merged)
-        written = os.path.join(ours, "Bolt.FCStd")
+        written = os.path.join(ours, "Bolt.TStd")
         with zipfile.ZipFile(written) as z:
             xml = z.read("Document.xml").decode("utf-8")
-        self.assertIn('file="Part.FCStd"', xml)
+        self.assertIn('file="Part.TStd"', xml)
         self.assertNotIn("branch=", xml)
         self.assertNotIn("held=", xml)
         b = self.track(FreeCAD.openDocument(written))
         for d in FreeCAD.listDocuments().values():
             self.track(d)
         self.assertTrue(
-            samePath(b.B.LinkedObject.Document.FileName, os.path.join(ours, "Part.FCStd"))
+            samePath(b.B.LinkedObject.Document.FileName, os.path.join(ours, "Part.TStd"))
         )
         self.assertEqual(b.B.LinkedObject.Length.Value, 25)
 
@@ -13323,34 +13359,34 @@ class TransactionBranchCases(unittest.TestCase):
         part.addObject("Part::Box", "Box")
         part.recompute()
         part.commitTransaction()
-        part.saveAs(os.path.join(ours, "Part.FCStd"))
+        part.saveAs(os.path.join(ours, "Part.TStd"))
         asm = FreeCAD.newDocument("ExprAsm")
         asm.UndoMode = 1
         asm.openTransaction("c")
         asm.addObject("Part::Box", "C").setExpression("Length", part.Name + "#Box.Length")
         allow(asm)
         asm.commitTransaction()
-        asm.saveAs(os.path.join(ours, "Asm.FCStd"))
+        asm.saveAs(os.path.join(ours, "Asm.TStd"))
         for d in (asm, part):
             FreeCAD.closeDocument(d.Name)
         shutil.copytree(ours, theirs)
-        p = FreeCAD.openDocument(os.path.join(theirs, "Part.FCStd"))
+        p = FreeCAD.openDocument(os.path.join(theirs, "Part.TStd"))
         p.Box.Length = 25
         p.recompute()
         p.save()
-        a = FreeCAD.openDocument(os.path.join(theirs, "Asm.FCStd"))
+        a = FreeCAD.openDocument(os.path.join(theirs, "Asm.TStd"))
         a.C.Width = 3
         allow(a)
         a.save()
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
 
-        asmPath = os.path.join(ours, "Asm.FCStd")
+        asmPath = os.path.join(ours, "Asm.TStd")
         doc = self.openedSet(asmPath)
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         got = {os.path.basename(f["theirs"]): f for f in res["files"]}
-        self.assertEqual(got["Asm.FCStd"]["relinked"], 1)
-        tip = self.openedTip(ours, got, "Asm.FCStd")
+        self.assertEqual(got["Asm.TStd"]["relinked"], 1)
+        tip = self.openedTip(ours, got, "Asm.TStd")
         allow(tip)
         self.assertEqual(tip.C.Length.Value, 25)
         self.assertEqual(doc.C.Length.Value, 10)
@@ -13362,7 +13398,7 @@ class TransactionBranchCases(unittest.TestCase):
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
         doc = self.openedSet(asmPath)
-        tip = self.openedTip(ours, got, "Asm.FCStd")
+        tip = self.openedTip(ours, got, "Asm.TStd")
         allow(tip)
         self.assertEqual(tip.C.Length.Value, 25)
 
@@ -13372,7 +13408,7 @@ class TransactionBranchCases(unittest.TestCase):
         merged = doc.mergeLinkedSet(res["files"])
         self.assertEqual(merged["refused"], False, merged)
         ourPart = [d for d in FreeCAD.listDocuments().values()
-                   if samePath(d.FileName, os.path.join(ours, "Part.FCStd"))][0]
+                   if samePath(d.FileName, os.path.join(ours, "Part.TStd"))][0]
         self.assertEqual(doc.C.ExpressionEngine, [("Length", ourPart.Name + "#Box.Length")])
         allow(doc)
         self.assertEqual(doc.C.Length.Value, 25)
@@ -13395,18 +13431,18 @@ class TransactionBranchCases(unittest.TestCase):
         part.addObject("Part::Feature", "F").Shape = Part.makeBox(10, 10, 10)
         part.recompute()
         part.commitTransaction()
-        part.saveAs(os.path.join(ours, "Part.FCStd"))
+        part.saveAs(os.path.join(ours, "Part.TStd"))
         asm = FreeCAD.newDocument("RefAsm")
         asm.UndoMode = 1
         asm.openTransaction("l")
         asm.addObject("App::Link", "L").LinkedObject = part.F
         asm.recompute()
         asm.commitTransaction()
-        asm.saveAs(os.path.join(ours, "Asm.FCStd"))
+        asm.saveAs(os.path.join(ours, "Asm.TStd"))
         for d in (asm, part):
             FreeCAD.closeDocument(d.Name)
         shutil.copytree(ours, theirs)
-        p = FreeCAD.openDocument(os.path.join(theirs, "Part.FCStd"))
+        p = FreeCAD.openDocument(os.path.join(theirs, "Part.TStd"))
         hexagon = Part.makePolygon(
             [FreeCAD.Vector(10 * math.cos(a * math.pi / 3), 10 * math.sin(a * math.pi / 3), 0)
              for a in range(7)])
@@ -13415,7 +13451,7 @@ class TransactionBranchCases(unittest.TestCase):
         p.addObject("Part::Cylinder", "Cyl")
         p.recompute()
         p.save()
-        a = FreeCAD.openDocument(os.path.join(theirs, "Asm.FCStd"))
+        a = FreeCAD.openDocument(os.path.join(theirs, "Asm.TStd"))
         a.addObject("App::Link", "L3").LinkedObject = p.Cyl
         a.addObject("Part::SubShapeBinder", "B2").Support = [(p.F, ("Face8",))]
         a.recompute()
@@ -13423,18 +13459,18 @@ class TransactionBranchCases(unittest.TestCase):
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
 
-        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         files = res["files"]
         names = [os.path.basename(f["theirs"]) for f in files]
-        top = names.index("Asm.FCStd")
+        top = names.index("Asm.TStd")
         for f in files:
-            if os.path.basename(f["theirs"]) == "Part.FCStd":
+            if os.path.basename(f["theirs"]) == "Part.TStd":
                 f["action"] = "ours"
         refs = doc.previewLinkedSet(files)
         self.assertEqual(sorted(refs[top]),
-                         ["B2.Support -> Part.FCStd#F.Face8", "L3.LinkedObject -> Part.FCStd#Cyl"])
-        self.assertEqual(refs[names.index("Part.FCStd")], [])
+                         ["B2.Support -> Part.TStd#F.Face8", "L3.LinkedObject -> Part.TStd#Cyl"])
+        self.assertEqual(refs[names.index("Part.TStd")], [])
         # Nothing moved, nothing left open
         self.assertFalse(doc.getObject("L3"))
         self.assertEqual([d for d in FreeCAD.listDocuments().values() if "@" in d.FileName], [])
@@ -13444,12 +13480,12 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual(doc.previewLinkedSet(files)[top], [])
 
         for f in files:
-            if os.path.basename(f["theirs"]) == "Part.FCStd":
+            if os.path.basename(f["theirs"]) == "Part.TStd":
                 f["action"] = "ours"
         merged = doc.mergeLinkedSet(files)
         self.assertEqual(merged["refused"], False, merged)
         self.assertEqual(sorted(merged["files"][top]["references"]),
-                         ["B2.Support -> Part.FCStd#F.Face8", "L3.LinkedObject -> Part.FCStd#Cyl"])
+                         ["B2.Support -> Part.TStd#F.Face8", "L3.LinkedObject -> Part.TStd#Cyl"])
 
     def testTheirFileAloneIsHeldForTheTopsBranch(self):
         # Sec 35 L5, Q2 (c): their Bolt, which we have no file of, is held in
@@ -13457,12 +13493,12 @@ class TransactionBranchCases(unittest.TestCase):
         # -- and its link is to the file held: written again from the log
         # where it is gone, as in another session; let go with the branch.
         ours, theirs = self.assemblyCopies(2, rows=True)
-        asmPath = os.path.join(ours, "Asm.FCStd")
+        asmPath = os.path.join(ours, "Asm.TStd")
         doc = self.openedSet(asmPath)
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         got = {os.path.basename(f["theirs"]): f for f in res["files"]}
-        bolt, branch = got["Bolt.FCStd"], got["Asm.FCStd"]["branch"]
-        self.assertFalse(os.path.exists(os.path.join(ours, "Bolt.FCStd")))
+        bolt, branch = got["Bolt.TStd"], got["Asm.TStd"]["branch"]
+        self.assertFalse(os.path.exists(os.path.join(ours, "Bolt.TStd")))
         self.assertTrue(os.path.isfile(bolt["staged"]))
         sent = {f["seq"]: f for f in doc.getTransactionSentFiles()}
         self.assertIn(bolt["held"], sent)
@@ -13502,8 +13538,8 @@ class TransactionBranchCases(unittest.TestCase):
         # the start of a path.
         sub = os.path.join("C++", "small parts")
         ours, theirs = self.assemblyCopies(2, rows=True, sub=sub)
-        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
-        doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
+        doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         for d in list(FreeCAD.listDocuments().values()):
             if d.FileName and os.path.isfile(d.FileName) and "@" not in d.FileName:
                 d.save()
@@ -13529,15 +13565,15 @@ class TransactionBranchCases(unittest.TestCase):
         ours, _theirs, sub = self.pendingSet()
         moved = os.path.join(self.dir, "moved here")
         os.rename(ours, moved)
-        doc, files, m = self.mergePending(os.path.join(moved, "Asm.FCStd"))
+        doc, files, m = self.mergePending(os.path.join(moved, "Asm.TStd"))
         same = lambda a, b: self.assertEqual(os.path.realpath(a), os.path.realpath(b))
-        same(files["Part.FCStd"]["our_file"], os.path.join(moved, sub, "Part.FCStd"))
-        same(files["Bolt.FCStd"]["write_to"], os.path.join(moved, "Bolt.FCStd"))
+        same(files["Part.TStd"]["our_file"], os.path.join(moved, sub, "Part.TStd"))
+        same(files["Bolt.TStd"]["write_to"], os.path.join(moved, "Bolt.TStd"))
         # Two of theirs may share a name: each is known by its place there
-        self.assertEqual(files["Part.FCStd"]["theirs"], os.path.join(sub, "Part.FCStd").replace("\\", "/"))
+        self.assertEqual(files["Part.TStd"]["theirs"], os.path.join(sub, "Part.TStd").replace("\\", "/"))
         self.assertFalse(m["refused"], m)
         self.assertEqual([f["error"] for f in m["files"]], [""] * 3)
-        self.assertTrue(os.path.isfile(os.path.join(moved, "Bolt.FCStd")))
+        self.assertTrue(os.path.isfile(os.path.join(moved, "Bolt.TStd")))
         self.assertFalse(os.path.exists(ours))
         self.assertEqual(doc.L.LinkedObject.Length.Value, 25)
         self.assertEqual(doc.L2.LinkedObject.Name, "Cyl")
@@ -13548,41 +13584,41 @@ class TransactionBranchCases(unittest.TestCase):
         # record says, it is the one file of that name our top links that has
         # the set's branch. With two that could be it, none is taken for it.
         ours, _theirs, sub = self.pendingSet()
-        top = os.path.join(ours, "Asm.FCStd")
+        top = os.path.join(ours, "Asm.TStd")
         doc = self.openedSet(top)
         part = doc.L.LinkedObject.Document
         os.makedirs(os.path.join(ours, "new"))
-        part.saveAs(os.path.join(ours, "new", "Part.FCStd"))
+        part.saveAs(os.path.join(ours, "new", "Part.TStd"))
         doc.save()
         self.closeAll()
         shutil.rmtree(os.path.join(ours, sub))
         shutil.copyfile(top, top + ".one")
         os.makedirs(os.path.join(ours, "other"))
         shutil.copyfile(
-            os.path.join(ours, "new", "Part.FCStd"), os.path.join(ours, "other", "Part.FCStd")
+            os.path.join(ours, "new", "Part.TStd"), os.path.join(ours, "other", "Part.TStd")
         )
         doc = self.openedSet(top)
-        two = FreeCAD.openDocument(os.path.join(ours, "other", "Part.FCStd"))
+        two = FreeCAD.openDocument(os.path.join(ours, "other", "Part.TStd"))
         doc.addObject("App::Link", "Other").LinkedObject = two.Box
         doc.save()
         self.closeAll()
 
         doc, files, m = self.mergePending(top)
-        self.assertEqual(files["Part.FCStd"]["our_file"], "Part.FCStd")
-        self.assertIn("several files", files["Part.FCStd"]["error"])
+        self.assertEqual(files["Part.TStd"]["our_file"], "Part.TStd")
+        self.assertIn("several files", files["Part.TStd"]["error"])
         self.assertTrue(m["refused"], m)
         said = {os.path.basename(f["theirs"]): f["error"] for f in m["files"]}
-        self.assertIn("several files", said["Part.FCStd"])
+        self.assertIn("several files", said["Part.TStd"])
         self.assertEqual(doc.L.LinkedObject.Length.Value, 10)
         self.assertEqual(doc.Other.LinkedObject.Length.Value, 10)
-        self.assertFalse(os.path.exists(os.path.join(ours, "Bolt.FCStd")))
+        self.assertFalse(os.path.exists(os.path.join(ours, "Bolt.TStd")))
         self.closeAll()
 
         shutil.copyfile(top + ".one", top)
         doc, files, m = self.mergePending(top)
         self.assertEqual(
-            os.path.realpath(files["Part.FCStd"]["our_file"]),
-            os.path.realpath(os.path.join(ours, "new", "Part.FCStd")),
+            os.path.realpath(files["Part.TStd"]["our_file"]),
+            os.path.realpath(os.path.join(ours, "new", "Part.TStd")),
         )
         self.assertFalse(m["refused"], m)
         self.assertEqual(doc.L.LinkedObject.Length.Value, 25)
@@ -13602,8 +13638,8 @@ class TransactionBranchCases(unittest.TestCase):
             doc.openTransaction("text %d" % i)
             obj.Text = text
             doc.commitTransaction()
-        path = os.path.join(self.dir, "like-a-path.FCStd")
-        copy = os.path.join(self.dir, "like-a-path-copy.FCStd")
+        path = os.path.join(self.dir, "like-a-path.TStd")
+        copy = os.path.join(self.dir, "like-a-path-copy.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         doc = self.track(FreeCAD.openDocument(path))
@@ -13648,17 +13684,17 @@ class TransactionBranchCases(unittest.TestCase):
         # there, our top's links plain links to ours -- one undo step, its
         # id every document's -- and the held file let go.
         ours, theirs = self.assemblyCopies(2, rows=True)
-        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         for d in FreeCAD.listDocuments().values():
             d.UndoMode = 1   # as the Gui has it
         got = {os.path.basename(f["theirs"]): f for f in res["files"]}
         self.assertEqual(
             {k: v["action"] for k, v in got.items()},
-            {"Part.FCStd": "merge", "Asm.FCStd": "merge", "Bolt.FCStd": "write"},
+            {"Part.TStd": "merge", "Asm.TStd": "merge", "Bolt.TStd": "write"},
         )
-        bolt = os.path.join(ours, "Bolt.FCStd")
-        self.assertEqual(os.path.realpath(got["Bolt.FCStd"]["write_to"]), os.path.realpath(bolt))
+        bolt = os.path.join(ours, "Bolt.TStd")
+        self.assertEqual(os.path.realpath(got["Bolt.TStd"]["write_to"]), os.path.realpath(bolt))
         # Q9: the set pending, its map in our top's log, its name in each
         # file's import record.
         pending = doc.getLinkedSetImports()
@@ -13674,7 +13710,7 @@ class TransactionBranchCases(unittest.TestCase):
             f.write("in the way")
         m = doc.mergeLinkedSet(res["files"])
         self.assertTrue(m["refused"])
-        self.assertIn("is there", {os.path.basename(f["theirs"]): f for f in m["files"]}["Bolt.FCStd"]["error"])
+        self.assertIn("is there", {os.path.basename(f["theirs"]): f for f in m["files"]}["Bolt.TStd"]["error"])
         self.assertEqual(doc.L.LinkedObject.Length.Value, 10)
         self.assertIsNone(doc.getObject("L2"))
 
@@ -13686,19 +13722,19 @@ class TransactionBranchCases(unittest.TestCase):
         for f in m["files"]:
             self.assertEqual(f["error"], "", f)
         done = {os.path.basename(f["theirs"]): f for f in m["files"]}
-        for name in ("Part.FCStd", "Asm.FCStd"):
+        for name in ("Part.TStd", "Asm.TStd"):
             self.assertGreater(done[name]["seq"], 0, done[name])
             self.assertEqual(done[name]["undo_id"], m["transaction"], done[name])
         self.assertTrue(os.path.isfile(bolt))
 
         box = doc.L.LinkedObject
         self.assertEqual(box.Length.Value, 25)
-        self.assertEqual(os.path.realpath(box.Document.FileName), os.path.realpath(os.path.join(ours, "Part.FCStd")))
+        self.assertEqual(os.path.realpath(box.Document.FileName), os.path.realpath(os.path.join(ours, "Part.TStd")))
         cyl = doc.L2.LinkedObject
         self.assertEqual(cyl.Name, "Cyl")
         self.assertEqual(os.path.realpath(cyl.Document.FileName), os.path.realpath(bolt))
         self.assertNotIn(
-            got["Bolt.FCStd"]["held"], [f["seq"] for f in doc.getTransactionSentFiles()]
+            got["Bolt.TStd"]["held"], [f["seq"] for f in doc.getTransactionSentFiles()]
         )
 
     def testAStrangersSetIsTakenWhole(self):
@@ -13717,18 +13753,18 @@ class TransactionBranchCases(unittest.TestCase):
             made = part.addObject(kind, name)
             part.recompute()
             part.commitTransaction()
-            part.saveAs(os.path.join(folder, "Part.FCStd"))
+            part.saveAs(os.path.join(folder, "Part.TStd"))
             asm = FreeCAD.newDocument("StrangeAsm")
             asm.UndoMode = 1
             asm.openTransaction("link")
             asm.addObject("App::Link", "L").LinkedObject = made
             asm.commitTransaction()
-            asm.saveAs(os.path.join(folder, "Asm.FCStd"))
+            asm.saveAs(os.path.join(folder, "Asm.TStd"))
             FreeCAD.closeDocument(asm.Name)
             FreeCAD.closeDocument(part.Name)
 
-        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        doc = self.openedSet(os.path.join(ours, "Asm.TStd"))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         for d in FreeCAD.listDocuments().values():
             d.UndoMode = 1   # as the Gui has it
         self.assertEqual({f["action"] for f in res["files"]}, {"theirs"})
@@ -13743,7 +13779,7 @@ class TransactionBranchCases(unittest.TestCase):
         cyl = links[0].LinkedObject
         self.assertEqual(cyl.Name, "Cyl")
         part = cyl.Document
-        self.assertEqual(os.path.realpath(part.FileName), os.path.realpath(os.path.join(ours, "Part.FCStd")))
+        self.assertEqual(os.path.realpath(part.FileName), os.path.realpath(os.path.join(ours, "Part.TStd")))
         self.assertIsNone(part.getObject("Box"))
 
     def testAnObjectKeepsItsUid(self):
@@ -13765,7 +13801,7 @@ class TransactionBranchCases(unittest.TestCase):
         doc.commitTransaction()
         doc.undo()
         self.assertEqual(doc.getObject("A").ObjectUid, uid)
-        path = os.path.join(self.dir, "uid.FCStd")
+        path = os.path.join(self.dir, "uid.TStd")
         doc.saveAs(path)
         saved = max(v["num"] for v in doc.getTransactionVersions())
         doc.openTransaction("remove again")
@@ -13800,12 +13836,12 @@ class TransactionBranchCases(unittest.TestCase):
         doc = self.track(FreeCAD.newDocument("UidOlder"))
         doc.addObject("App::FeatureTest", "A")
         doc.addObject("App::FeatureTest", "B")
-        path = os.path.join(self.dir, "older.FCStd")
+        path = os.path.join(self.dir, "older.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         copies = []
         for i in range(2):
-            copy = os.path.join(self.dir, "older%d.FCStd" % i)
+            copy = os.path.join(self.dir, "older%d.TStd" % i)
             with zipfile.ZipFile(path) as src, zipfile.ZipFile(copy, "w") as dst:
                 for item in src.infolist():
                     data = src.read(item.filename)
@@ -13867,7 +13903,7 @@ class TransactionBranchCases(unittest.TestCase):
             return out
 
         FreeCAD.closeDocument(doc.Name)
-        doc = self.track(FreeCAD.openDocument(rewritten("again.FCStd", lambda d: d)))
+        doc = self.track(FreeCAD.openDocument(rewritten("again.TStd", lambda d: d)))
         self.assertEqual({o.Name: o.ObjectUid for o in doc.Objects}, want)
         doc.SaveSchemaVersion = 5
         doc.save()
@@ -13877,7 +13913,7 @@ class TransactionBranchCases(unittest.TestCase):
 
         # Two objects carrying one UID: the first has it, the second the one
         # derived from the file.
-        same = rewritten("same.FCStd", lambda d: d.replace(want["B"].encode(), want["A"].encode()))
+        same = rewritten("same.TStd", lambda d: d.replace(want["B"].encode(), want["A"].encode()))
         doc = self.track(FreeCAD.openDocument(same))
         self.assertEqual(doc.getObject("A").ObjectUid, want["A"])
         self.assertNotIn(doc.getObject("B").ObjectUid, want.values())
@@ -14011,7 +14047,7 @@ class TransactionBranchCases(unittest.TestCase):
             [Part.makeBox(1, 1, 1), Part.makeBox(2, 2, 2, FreeCAD.Vector(5, 0, 0))]
         )
         feat.addProperty("App::PropertyLinkList", "ShapeContents", "ShapeContent")
-        path = os.path.join(self.dir, "content.FCStd")
+        path = os.path.join(self.dir, "content.TStd")
         doc.saveAs(path)
         content = feat.ShapeContents[1]
         self.assertAlmostEqual(content.Shape.Volume, 8)
@@ -14166,7 +14202,7 @@ class TransactionBranchCases(unittest.TestCase):
         self.param.SetInt("TransactionLog", 0)
         ours = FreeCAD.newDocument("UidOurs")
         ours.addObject("App::FeatureTest", "Obj").Integer = 1
-        path = os.path.join(self.dir, "uid-ours.FCStd")
+        path = os.path.join(self.dir, "uid-ours.TStd")
         ours.saveAs(path)
         theirs = FreeCAD.newDocument("UidTheirs")
         own = theirs.addObject("App::FeatureTest", "Obj")
@@ -14176,7 +14212,7 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual(copied.ObjectUid, ours.Obj.ObjectUid)
         self.assertNotEqual(copied.Name, "Obj")
         ownUid = own.ObjectUid
-        copy = os.path.join(self.dir, "uid-theirs.FCStd")
+        copy = os.path.join(self.dir, "uid-theirs.TStd")
         theirs.saveAs(copy)
         FreeCAD.closeDocument(theirs.Name)
         FreeCAD.closeDocument(ours.Name)
@@ -14223,7 +14259,7 @@ class TransactionBranchCases(unittest.TestCase):
         obj = part.addObject("App::FeatureTest", "Obj")
         obj.Integer = 1
         part.commitTransaction()
-        part.saveAs(os.path.join(top, "Part.FCStd"))
+        part.saveAs(os.path.join(top, "Part.TStd"))
         asm = self.track(FreeCAD.newDocument("TripAsm"))
         asm.UndoMode = 1
         asm.openTransaction("links")
@@ -14232,7 +14268,7 @@ class TransactionBranchCases(unittest.TestCase):
         pin.LinkedObject = obj
         asm.commitTransaction()
         pin.pinLink("LinkedObject")
-        asm.saveAs(os.path.join(top, "Asm.FCStd"))
+        asm.saveAs(os.path.join(top, "Asm.TStd"))
         part.openTransaction("two")
         obj.Integer = 2
         part.commitTransaction()
@@ -14242,7 +14278,7 @@ class TransactionBranchCases(unittest.TestCase):
         asm.exportLinkedSet(out)
 
         self.param.SetInt("TransactionLog", 0)
-        copy = FreeCAD.openDocument(os.path.join(out, "Asm.FCStd"))
+        copy = FreeCAD.openDocument(os.path.join(out, "Asm.TStd"))
         their = FreeCAD.getDocument(copy.Live.LinkedObject.Document.Name)
         their.Obj.Integer = 5
         their.save()
@@ -14254,20 +14290,20 @@ class TransactionBranchCases(unittest.TestCase):
                 FreeCAD.closeDocument(name)
         self.param.SetInt("TransactionLog", 2)
 
-        res = asm.importLinkedSet(os.path.join(out, "Asm.FCStd"))
+        res = asm.importLinkedSet(os.path.join(out, "Asm.TStd"))
         got = {pathKey(f["theirs"]): f for f in res["files"]}
         for f in res["files"]:
             self.assertEqual(f["error"], "", f)
             self.assertEqual(f["stopped_at"], 0, f)
             self.assertNotEqual(f["our_file"], "", f)
-        theirAsm = got[pathKey(os.path.join(out, "Asm.FCStd"))]
-        theirPart = got[pathKey(os.path.join(out, "Part.FCStd"))]
+        theirAsm = got[pathKey(os.path.join(out, "Asm.TStd"))]
+        theirPart = got[pathKey(os.path.join(out, "Part.TStd"))]
         self.assertNotEqual(theirPart["branch"], "")
         self.assertNotEqual(theirAsm["branch"], "")
         self.assertEqual((obj.Integer, asm.Pin.LinkedObject.Integer), (2, 1))
 
         tip = self.track(
-            FreeCAD.openDocument(os.path.join(top, "Asm.FCStd") + "@" + theirAsm["branch"] + "@")
+            FreeCAD.openDocument(os.path.join(top, "Asm.TStd") + "@" + theirAsm["branch"] + "@")
         )
         for d in FreeCAD.listDocuments().values():
             self.track(d)
@@ -14289,14 +14325,14 @@ class TransactionBranchCases(unittest.TestCase):
         obj = part.addObject("App::FeatureTest", "Obj")
         obj.Integer = 1
         part.commitTransaction()
-        part.saveAs(os.path.join(top, "Part.FCStd"))
+        part.saveAs(os.path.join(top, "Part.TStd"))
         v = int(part.Version.split()[0])
         asm = self.track(FreeCAD.newDocument("BackAsm"))
         asm.addObject("App::Link", "Live").LinkedObject = obj
         pin = asm.addObject("App::Link", "Pin")
         pin.LinkedObject = obj
         pin.pinLink("LinkedObject")
-        asm.saveAs(os.path.join(top, "Asm.FCStd"))
+        asm.saveAs(os.path.join(top, "Asm.TStd"))
         part.openTransaction("two")
         obj.Integer = 2
         part.commitTransaction()
@@ -14308,19 +14344,19 @@ class TransactionBranchCases(unittest.TestCase):
 
         # Theirs: edited with the log off.
         self.param.SetInt("TransactionLog", 0)
-        copy = FreeCAD.openDocument(os.path.join(out, "Part.FCStd"))
+        copy = FreeCAD.openDocument(os.path.join(out, "Part.TStd"))
         copy.Obj.Integer = 5
         copy.save()
         FreeCAD.closeDocument(copy.Name)
         self.param.SetInt("TransactionLog", 2)
 
-        plan = asm.planLinkedSetImport(os.path.join(out, "Asm.FCStd"))
+        plan = asm.planLinkedSetImport(os.path.join(out, "Asm.TStd"))
         got = {f["relative"]: f for f in plan["files"]}
-        pinned = "Part.v%d.FCStd" % v
-        self.assertEqual(sorted(got), sorted(["Asm.FCStd", "Part.FCStd", pinned]))
-        self.assertEqual(got["Asm.FCStd"]["pairing"], "save")
-        self.assertEqual(got["Part.FCStd"]["pairing"], "save")
-        self.assertEqual(got["Part.FCStd"]["ours"], part.Name)
+        pinned = "Part.v%d.TStd" % v
+        self.assertEqual(sorted(got), sorted(["Asm.TStd", "Part.TStd", pinned]))
+        self.assertEqual(got["Asm.TStd"]["pairing"], "save")
+        self.assertEqual(got["Part.TStd"]["pairing"], "save")
+        self.assertEqual(got["Part.TStd"]["ours"], part.Name)
         self.assertTrue(got[pinned]["certain"], got[pinned])
         self.assertEqual(got[pinned]["ours"], part.Name)
         self.assertEqual(got[pinned]["version"], v)
@@ -14338,8 +14374,8 @@ class TransactionBranchCases(unittest.TestCase):
         obj = doc.addObject("App::FeatureTest", "Obj")
         obj.Integer = 1
         doc.commitTransaction()
-        path = os.path.join(self.dir, "request-ours.FCStd")
-        copy = os.path.join(self.dir, "request-theirs.FCStd")
+        path = os.path.join(self.dir, "request-ours.TStd")
+        copy = os.path.join(self.dir, "request-theirs.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
         self.assertEqual(doc.getTransactionRequests(), [])
@@ -14437,8 +14473,8 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        path = os.path.join(self.dir, "reopen-ours.FCStd")
-        copy = os.path.join(self.dir, "reopen-theirs.FCStd")
+        path = os.path.join(self.dir, "reopen-ours.TStd")
+        copy = os.path.join(self.dir, "reopen-theirs.TStd")
         doc.saveAs(path)
         first = doc.getTransactionVersions()[-1]["num"]
         doc.nameTransactionVersion(first, "first")
@@ -14523,12 +14559,12 @@ class TransactionBranchCases(unittest.TestCase):
         doc.openTransaction("create")
         doc.addObject("App::FeatureTest", "Obj")
         doc.commitTransaction()
-        path = os.path.join(self.dir, "moved-ours.FCStd")
+        path = os.path.join(self.dir, "moved-ours.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         copies = []
         for name, prop, value in (("one", "Integer", 21), ("two", "Float", 2.5)):
-            copy = os.path.join(self.dir, "moved-%s.FCStd" % name)
+            copy = os.path.join(self.dir, "moved-%s.TStd" % name)
             shutil.copyfile(path, copy)
             fork = self.track(FreeCAD.openDocument(copy))
             fork.UndoMode = 1
@@ -14577,7 +14613,7 @@ class TransactionBranchCases(unittest.TestCase):
             doc.addObject("App::FeatureTest", "Obj")
             doc.Obj.Integer = 1
             doc.commitTransaction()
-            path = os.path.join(self.dir, name + ".FCStd")
+            path = os.path.join(self.dir, name + ".TStd")
             doc.saveAs(path)
             doc.openTransaction("not in the file")
             doc.Obj.Integer = 2
@@ -14616,8 +14652,8 @@ class TransactionBranchCases(unittest.TestCase):
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        path = os.path.join(self.dir, "sent-ours.FCStd")
-        copy = os.path.join(self.dir, "sent-theirs.FCStd")
+        path = os.path.join(self.dir, "sent-ours.TStd")
+        copy = os.path.join(self.dir, "sent-theirs.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
 
@@ -14641,17 +14677,17 @@ class TransactionBranchCases(unittest.TestCase):
         undo = list(doc.UndoNames)
         documents = len(FreeCAD.listDocuments())
         branches = [b["name"] for b in doc.getTransactionBranches()]
-        seq = doc.keepTransactionSentFile(copy, "mine.FCStd", "lei", "invited")
+        seq = doc.keepTransactionSentFile(copy, "mine.TStd", "lei", "invited")
         held = doc.getTransactionSentFiles()
         self.assertEqual(len(held), 1)
         self.assertEqual(held[0]["seq"], seq)
-        self.assertEqual(held[0]["name"], "mine.FCStd")
+        self.assertEqual(held[0]["name"], "mine.TStd")
         self.assertEqual(held[0]["size"], len(sent))
         self.assertEqual((held[0]["sender"], held[0]["sender_kind"]), ("lei", "invited"))
         self.assertEqual(held[0]["branch"], "")
         request = rows(doc, "request")
         self.assertEqual([t["seq"] for t in request], [seq])
-        self.assertEqual(request[0]["name"], "mine.FCStd")
+        self.assertEqual(request[0]["name"], "mine.TStd")
         self.assertEqual(json.loads(request[0]["script"])["request"]["file"], held[0]["hash"])
         self.assertEqual(doc.getTransactionOps(seq), [])
         # H6: not read. No branch, no document, no request of the other kind.
@@ -14660,7 +14696,7 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual([b["name"] for b in doc.getTransactionBranches()], branches)
         self.assertEqual(doc.getTransactionRequests(False), [])
         self.assertEqual(doc.Box.Length.Value, 10)
-        back = os.path.join(self.dir, "sent-back.FCStd")
+        back = os.path.join(self.dir, "sent-back.TStd")
         doc.writeTransactionSentFile(seq, back)
         with open(back, "rb") as handle:
             self.assertEqual(handle.read(), sent)
@@ -14668,7 +14704,7 @@ class TransactionBranchCases(unittest.TestCase):
         # It is in the log, and the log is in the file: saved, closed and
         # opened again, it is still there, as it came.
         doc.save()
-        plain = os.path.join(self.dir, "sent-plain.FCStd")
+        plain = os.path.join(self.dir, "sent-plain.TStd")
         doc.saveCopy(plain, False)
         FreeCAD.closeDocument(doc.Name)
         doc = self.track(FreeCAD.openDocument(path))
@@ -14706,31 +14742,31 @@ class TransactionBranchCases(unittest.TestCase):
         with self.assertRaises(ValueError):
             doc.writeTransactionSentFile(seq, back)
         # The row stays, and says what was sent.
-        self.assertEqual([t["name"] for t in rows(doc, "request")], ["mine.FCStd"])
+        self.assertEqual([t["name"] for t in rows(doc, "request")], ["mine.TStd"])
 
         # The same file again has nothing to give: let go at once, and said.
-        seq2 = doc.keepTransactionSentFile(copy, "mine.FCStd", "lei", "invited")
+        seq2 = doc.keepTransactionSentFile(copy, "mine.TStd", "lei", "invited")
         self.assertEqual(len(doc.getTransactionSentFiles()), 1)
         res = doc.importTransactionSentFile(seq2)
         self.assertEqual((res["rows"], res["stopped_at"]), (0, 0), res)
         self.assertEqual(doc.getTransactionSentFiles(), [])
         drops = [json.loads(t["script"])["drop"] for t in rows(doc, "drop")]
-        self.assertEqual([(d["name"], d["reason"]) for d in drops], [("mine.FCStd", "nothing new")])
+        self.assertEqual([(d["name"], d["reason"]) for d in drops], [("mine.TStd", "nothing new")])
 
         # Dropped unread.
-        seq3 = doc.keepTransactionSentFile(copy, "other.FCStd", "eve", "declared")
+        seq3 = doc.keepTransactionSentFile(copy, "other.TStd", "eve", "declared")
         self.assertTrue(doc.dropTransactionSentFile(seq3))
         self.assertFalse(doc.dropTransactionSentFile(seq3))
         self.assertEqual(doc.getTransactionSentFiles(), [])
         drops = [json.loads(t["script"])["drop"] for t in rows(doc, "drop")]
-        self.assertEqual((drops[-1]["name"], drops[-1]["reason"]), ("other.FCStd", "unread"))
+        self.assertEqual((drops[-1]["name"], drops[-1]["reason"]), ("other.TStd", "unread"))
         self.assertEqual(doc.getTransactionRequests(False), [])
 
         # A waiting file is kept by its row, whatever number the row has: a
         # fast-forward of another branch writes this branch's records again.
         side = self.track(doc.openTransactionBranch("side", False))
         FreeCAD.setActiveDocument(doc.Name)
-        seq5 = doc.keepTransactionSentFile(copy, "waits.FCStd", "lei", "invited")
+        seq5 = doc.keepTransactionSentFile(copy, "waits.TStd", "lei", "invited")
         side.UndoMode = 1
         side.openTransaction("side wider")
         side.Box.Width = 17
@@ -14742,7 +14778,7 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertGreater(forwarded["forwarded"], 0, forwarded)
         self.assertEqual(doc.Box.Width.Value, 17)
         waiting = doc.getTransactionSentFiles()
-        self.assertEqual([f["name"] for f in waiting], ["waits.FCStd"])
+        self.assertEqual([f["name"] for f in waiting], ["waits.TStd"])
         self.assertNotEqual(waiting[0]["seq"], seq5)
         doc.writeTransactionSentFile(waiting[0]["seq"], back)
         with open(back, "rb") as handle:
@@ -14759,7 +14795,7 @@ class TransactionBranchCases(unittest.TestCase):
         fork.save()
         FreeCAD.closeDocument(fork.Name)
         FreeCAD.setActiveDocument(doc.Name)
-        seq4 = doc.keepTransactionSentFile(copy, "mine.FCStd", "lei", "invited")
+        seq4 = doc.keepTransactionSentFile(copy, "mine.TStd", "lei", "invited")
         res = doc.importTransactionSentFile(seq4)
         self.assertEqual(res["rows"], 1, res)
         self.assertEqual([f["seq"] for f in doc.getTransactionSentFiles()], [seq4])
@@ -14856,7 +14892,7 @@ class EntriesStayInTheirFolderCases(unittest.TestCase):
 
         from freecad import project_utility
 
-        path = os.path.join(self.dir, "part.FCStd")
+        path = os.path.join(self.dir, "part.TStd")
         doc = FreeCAD.newDocument("Entries")
         doc.BlobCompression = "Deflate"  # which zipfile here reads
         for n in range(3):
@@ -14877,7 +14913,7 @@ class EntriesStayInTheirFolderCases(unittest.TestCase):
         for name in names:
             self.assertTrue(os.path.isfile(os.path.join(out, name)), name)
 
-        made = os.path.join(self.dir, "made.FCStd")
+        made = os.path.join(self.dir, "made.TStd")
         with zipfile.ZipFile(made, "w") as z:
             z.writestr("Document.xml", "x")
             z.writestr("../outside.txt", "x")
@@ -15290,7 +15326,7 @@ class FolderSaveCases(unittest.TestCase):
         # save-as to a folder points them at its files; one to an archive
         # copies them in; a copy saved elsewhere leaves them be.
         doc, path = self.withFile("Along")
-        copyPath = os.path.join(self.dir, "AlongCopy.FCStd")
+        copyPath = os.path.join(self.dir, "AlongCopy.TStd")
         doc.saveCopy(copyPath)
         blobs = os.path.realpath(os.path.join(path, "blobs"))
         self.assertTrue(os.path.realpath(doc.F.File).startswith(blobs + os.sep))
@@ -15299,7 +15335,7 @@ class FolderSaveCases(unittest.TestCase):
         doc.saveAs(there)
         blobs = os.path.realpath(os.path.join(there, "blobs"))
         self.assertTrue(os.path.realpath(doc.F.File).startswith(blobs + os.sep), doc.F.File)
-        archive = os.path.join(self.dir, "Along.FCStd")
+        archive = os.path.join(self.dir, "Along.TStd")
         doc.saveAs(archive)
         self.assertTrue(
             os.path.realpath(doc.F.File).startswith(os.path.realpath(doc.TransientDir) + os.sep),
@@ -15652,7 +15688,7 @@ class FolderSaveCases(unittest.TestCase):
         self.edit(other, "create", make)
         names = ("A", "B", "Cut")
         theirs = {n: other.getObject(n).Shape.ElementMap for n in names}
-        archive = os.path.join(self.dir, "From.FCStd")
+        archive = os.path.join(self.dir, "From.TStd")
         other.saveAs(archive)
         FreeCAD.closeDocument(other.Name)
         # A process numbers maps above any it has seen; another starts low.
@@ -15774,7 +15810,7 @@ class FolderSaveCases(unittest.TestCase):
         self.edit(doc, "create", make)
         self.edit(doc, "longer", lambda d: setattr(d.Box, "Length", 20))
         doc.BlobCompression = "Deflate"
-        arch = os.path.join(self.dir, "Deflated.FCStd")
+        arch = os.path.join(self.dir, "Deflated.TStd")
         doc.saveAs(arch)
         FreeCAD.closeDocument(doc.Name)
         z = zipfile.ZipFile(arch)
@@ -15996,7 +16032,7 @@ class HistoryKeptBySaveCases(unittest.TestCase):
         doc.commitTransaction()
 
     def saved(self, name, folder):
-        path = os.path.join(self.dir, name if folder else name + ".FCStd")
+        path = os.path.join(self.dir, name if folder else name + ".TStd")
         if folder:
             os.makedirs(path)
         doc = self.track(FreeCAD.newDocument(name))
@@ -16177,8 +16213,8 @@ class HistoryKeptBySaveCases(unittest.TestCase):
         self.assertEqual(self.everything(path), before)
         # Nothing beside it, and the document is open with its change.
         beside = [n for n in os.listdir(self.dir)
-                  if n.endswith(".save") or (n.startswith("Refused") and ".FCStd." in n
-                                             and not n.endswith(".FCBak"))]
+                  if n.endswith(".save") or (n.startswith("Refused") and ".TStd." in n
+                                             and not n.endswith(".TBak"))]
         self.assertEqual(beside, [])
         self.assertEqual(doc.Obj.Integer, 3)
         doc.save()
@@ -16200,7 +16236,7 @@ class HistoryKeptBySaveCases(unittest.TestCase):
                 doc, path = self.saved(name, folder)
                 doc = self.again(doc, path)
                 before = self.history(path)
-                there = os.path.join(self.dir, name + "There" + ("" if toFolder else ".FCStd"))
+                there = os.path.join(self.dir, name + "There" + ("" if toFolder else ".TStd"))
                 if toFolder:
                     os.makedirs(there)
                 self.edit(doc, "three", 3)
@@ -16270,7 +16306,7 @@ class HistoryKeptBySaveCases(unittest.TestCase):
         os.remove(name)
 
     def place(self, name, folder):
-        path = os.path.join(self.dir, name + ("" if folder else ".FCStd"))
+        path = os.path.join(self.dir, name + ("" if folder else ".TStd"))
         if folder:
             os.makedirs(path)
         return path
@@ -16405,7 +16441,7 @@ class HistoryKeptBySaveCases(unittest.TestCase):
             there = os.path.join(self.dir, "none.txt")
             with open(there, "w"):
                 pass
-            there = os.path.join(there, "Away.FCStd")
+            there = os.path.join(there, "Away.TStd")
         with self.noRoom(doc, 64):
             with self.assertRaises(Exception):
                 doc.saveAs(there)
@@ -16490,7 +16526,7 @@ class HistoryKeptBySaveCases(unittest.TestCase):
                     self.edit(doc, "three", 3)
                     self.assertEqual(doc.Obj.Integer, 3)
                     # Nor is the model held back: it can be saved elsewhere.
-                    there = os.path.join(self.dir, "Opens %s.FCStd" % what)
+                    there = os.path.join(self.dir, "Opens %s.TStd" % what)
                     doc.saveAs(there)
                 finally:
                     FreeCAD.closeDocument(doc.Name)
@@ -16545,7 +16581,7 @@ class HistoryKeptBySaveCases(unittest.TestCase):
             self.assertIn("changed", str(caught.exception))
             self.assertIn("another name", str(caught.exception))
             self.assertEqual(self.everything(path), before)
-            there = os.path.join(self.dir, "MeanwhileThere.FCStd")
+            there = os.path.join(self.dir, "MeanwhileThere.TStd")
             doc.saveAs(there)
             self.assertEqual(self.everything(path), before)
             doc = self.again(doc, there)
@@ -16629,9 +16665,9 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
 
     def steps(self, folder):
         """A document with a step for each link, saved after them"""
-        near = self.part(self.FOLDER, "Near.FCStd")
-        below = self.part(self.FOLDER, "sub", "Below.FCStd")
-        outside = self.part("zz-outside", "Outside.FCStd")
+        near = self.part(self.FOLDER, "Near.TStd")
+        below = self.part(self.FOLDER, "sub", "Below.TStd")
+        outside = self.part("zz-outside", "Outside.TStd")
         doc = FreeCAD.newDocument("Before")
         doc.UndoMode = 1
 
@@ -16642,7 +16678,7 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
 
         self.edit(doc, "near", make)
         self.edit(doc, "below", lambda d: setattr(d.L, "LinkedObject", below))
-        path = os.path.join(self.home, "Asm" + ("" if folder else ".FCStd"))
+        path = os.path.join(self.home, "Asm" + ("" if folder else ".TStd"))
         if folder:
             os.makedirs(path)
         return doc, path
@@ -16754,8 +16790,8 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
     def undoneAndRedone(self, folder):
         doc, path = self.steps(folder)
         doc.saveAs(path)
-        near = os.path.realpath(os.path.join(self.home, "Near.FCStd"))
-        below = os.path.realpath(os.path.join(self.home, "sub", "Below.FCStd"))
+        near = os.path.realpath(os.path.join(self.home, "Near.TStd"))
+        below = os.path.realpath(os.path.join(self.home, "sub", "Below.TStd"))
         self.assertEqual(self.file(doc.L), below)
         doc.undo()
         self.assertEqual(self.file(doc.L), near)
@@ -16779,11 +16815,11 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
             doc = FreeCAD.openDocument(os.path.join(moved, os.path.basename(path)))
             doc.UndoMode = 1
             self.assertEqual(self.file(doc.L),
-                             os.path.realpath(os.path.join(moved, "sub", "Below.FCStd")))
+                             os.path.realpath(os.path.join(moved, "sub", "Below.TStd")))
             seq = {t["name"]: t["seq"] for t in doc.getTransactionLog()}
             doc.createTransactionBranch("then", seq=seq["near"])
             self.assertEqual(self.file(doc.L),
-                             os.path.realpath(os.path.join(moved, "Near.FCStd")))
+                             os.path.realpath(os.path.join(moved, "Near.TStd")))
             self.assertEqual(doc.Reads.ExpressionEngine[0][1].split("#")[0], "Near")
             # ... and reads that file there
             self.allow(doc)
@@ -16791,7 +16827,7 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
             self.assertEqual(doc.Reads.Integer, doc.L.LinkedObject.Integer)
             doc.switchTransactionBranch("main")
             self.assertEqual(self.file(doc.L),
-                             os.path.realpath(os.path.join(moved, "sub", "Below.FCStd")))
+                             os.path.realpath(os.path.join(moved, "sub", "Below.TStd")))
         finally:
             self.closeAll()
             os.rename(moved, self.home)
@@ -16811,7 +16847,7 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
             doc.saveAs(path)
         os.rename(doc.F.File + ".away", doc.F.File)
         self.assertEqual(doc.FileName, "")
-        near = os.path.realpath(os.path.join(self.home, "Near.FCStd"))
+        near = os.path.realpath(os.path.join(self.home, "Near.TStd"))
         seq = {t["name"]: t["seq"] for t in doc.getTransactionLog()}
         doc.createTransactionBranch("then", seq=seq["near"])
         self.assertEqual(self.file(doc.L), near)
@@ -16822,8 +16858,8 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
     def around(self, folder):
         """A document never saved with a link to a file in what will be its
         folder, below it, beside it and above it"""
-        files = [self.part(self.FOLDER, "In.FCStd"), self.part(self.FOLDER, "sub", "Under.FCStd"),
-                 self.part("zz-outside", "Beside.FCStd"), self.part("Above.FCStd")]
+        files = [self.part(self.FOLDER, "In.TStd"), self.part(self.FOLDER, "sub", "Under.TStd"),
+                 self.part("zz-outside", "Beside.TStd"), self.part("Above.TStd")]
         doc = FreeCAD.newDocument("Before")
         doc.UndoMode = 1
 
@@ -16835,7 +16871,7 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
 
         self.edit(doc, "two", make(files[:2]))
         self.edit(doc, "more", make(files[2:]))
-        path = os.path.join(self.home, "Asm" + ("" if folder else ".FCStd"))
+        path = os.path.join(self.home, "Asm" + ("" if folder else ".TStd"))
         if folder:
             os.makedirs(path)
         return doc, path
@@ -16872,8 +16908,8 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
         self.both(self.givenUp)
 
     def givenUp(self, folder):
-        beside = self.part("zz-outside", "Beside.FCStd")
-        other = self.part("zz-outside", "Other.FCStd")
+        beside = self.part("zz-outside", "Beside.TStd")
+        other = self.part("zz-outside", "Other.TStd")
         doc = FreeCAD.newDocument("Before")
         doc.UndoMode = 1
         self.edit(doc, "made", lambda d: setattr(
@@ -16884,7 +16920,7 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
             d.addObject("App::Link", "M"), "LinkedObject", other))
         doc.undo()
         self.edit(doc, "else", lambda d: d.addObject("App::FeatureTest", "Plain"))
-        path = os.path.join(self.home, "Asm" + ("" if folder else ".FCStd"))
+        path = os.path.join(self.home, "Asm" + ("" if folder else ".TStd"))
         if folder:
             os.makedirs(path)
         doc.saveAs(path)
@@ -16911,7 +16947,7 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
         doc, path = self.around(folder)
         doc.saveAs(path)
         other = os.path.join(self.dir, "zz-outside", "deeper",
-                             "Asm2" + ("" if folder else ".FCStd"))
+                             "Asm2" + ("" if folder else ".TStd"))
         os.makedirs(other if folder else os.path.dirname(other))
         try:
             doc.saveAs(other)
@@ -16934,7 +16970,7 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
         # sec 39.10): from deep enough a folder the way to a file near the top
         # is longer than its path, as it is to another volume, and the value
         # keeps the path. The document says the way, and the step finds the file.
-        far = self.part("Far.FCStd")
+        far = self.part("Far.TStd")
         full = far.Document.FileName
         deep = os.path.join(self.home, *("d" * (len(self.dir) // 3 + 1)))
         os.makedirs(deep)
@@ -16942,7 +16978,7 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
         doc.UndoMode = 1
         self.edit(doc, "far", lambda d: setattr(
             d.addObject("App::Link", "L"), "LinkedObject", far))
-        path = os.path.join(deep, "Asm.FCStd")
+        path = os.path.join(deep, "Asm.TStd")
         doc.saveAs(path)
         written = self.written(path)
         self.assertEqual(len(written), 1, written)
@@ -17008,12 +17044,12 @@ class SaveAsKeepsLinksCases(unittest.TestCase):
     def linked(self, folder=False, save=True):
         """A document in folder a with links to a file there, to one below and
         to one beside the folder, of every kind a link is kept by"""
-        files = {"In": self.part(11, "a", "In.FCStd"),
-                 "Under": self.part(12, "a", "sub", "Under.FCStd"),
-                 "Beside": self.part(13, "c", "Beside.FCStd")}
+        files = {"In": self.part(11, "a", "In.TStd"),
+                 "Under": self.part(12, "a", "sub", "Under.TStd"),
+                 "Beside": self.part(13, "c", "Beside.TStd")}
         doc = FreeCAD.newDocument("SaveAsAsm")
         doc.UndoMode = 1
-        path = os.path.join(self.dir, "a", "Asm" + ("" if folder else ".FCStd"))
+        path = os.path.join(self.dir, "a", "Asm" + ("" if folder else ".TStd"))
         if folder:
             os.makedirs(path)
         doc.saveAs(path)
@@ -17087,7 +17123,7 @@ class SaveAsKeepsLinksCases(unittest.TestCase):
                         os.makedirs(os.path.join(self.dir, *made))
 
     def elsewhere(self, folder, name="Asm2"):
-        path = os.path.join(self.dir, "e", "f", name + ("" if folder else ".FCStd"))
+        path = os.path.join(self.dir, "e", "f", name + ("" if folder else ".TStd"))
         if folder:
             os.makedirs(path)
         return path
@@ -17124,11 +17160,11 @@ class SaveAsKeepsLinksCases(unittest.TestCase):
         doc, path = self.linked()
         was = self.names(doc)
         # What the old way leads to from the new folder: another file
-        decoy = self.part(99, "e", "f", "In.FCStd")
+        decoy = self.part(99, "e", "f", "In.TStd")
         FreeCAD.closeDocument(decoy.Document.Name)
         os.makedirs(os.path.join(self.dir, "e", "f", "sub"))
-        shutil.copyfile(os.path.join(self.dir, "e", "f", "In.FCStd"),
-                        os.path.join(self.dir, "e", "f", "sub", "Under.FCStd"))
+        shutil.copyfile(os.path.join(self.dir, "e", "f", "In.TStd"),
+                        os.path.join(self.dir, "e", "f", "sub", "Under.TStd"))
         other = self.elsewhere(False)
         doc.saveAs(other)
         self.whole(doc, was)
@@ -17189,7 +17225,7 @@ class SaveAsKeepsLinksCases(unittest.TestCase):
         doc, path = self.linked()
         was = self.names(doc)
         self.closeAll()
-        beside = os.path.join(self.dir, "c", "Beside.FCStd")
+        beside = os.path.join(self.dir, "c", "Beside.TStd")
         os.rename(beside, beside + ".away")
         doc = FreeCAD.openDocument(path)
         self.assertIsNone(doc.Beside.LinkedObject)
@@ -17197,8 +17233,8 @@ class SaveAsKeepsLinksCases(unittest.TestCase):
         other = self.elsewhere(False)
         # A file of that name where the old way leads from the new folder
         os.makedirs(os.path.join(self.dir, "e", "c"))
-        shutil.copyfile(os.path.join(self.dir, "a", "In.FCStd"),
-                        os.path.join(self.dir, "e", "c", "Beside.FCStd"))
+        shutil.copyfile(os.path.join(self.dir, "a", "In.TStd"),
+                        os.path.join(self.dir, "e", "c", "Beside.TStd"))
         doc.saveAs(other)
         self.assertIsNone(doc.Beside.LinkedObject)
         self.closeAll()
@@ -17221,7 +17257,7 @@ class SaveAsKeepsLinksCases(unittest.TestCase):
         with open(plain, "w") as f:
             f.write("no folder")
         with self.assertRaises(Exception):
-            doc.saveAs(os.path.join(plain, "Asm2.FCStd"))
+            doc.saveAs(os.path.join(plain, "Asm2.TStd"))
         self.assertEqual(os.path.realpath(doc.FileName), os.path.realpath(path))
         self.whole(doc, was)
         doc.Reads.Float = 2.0
@@ -17264,7 +17300,7 @@ class SaveAsOtherSpellingCases(unittest.TestCase):
     # down by the other one: the names of the folders went into the document,
     # and with the folder copied to another computer the link was lost.
 
-    WAYS = {"In.FCStd", "sub/Under.FCStd"}
+    WAYS = {"In.TStd", "sub/Under.TStd"}
 
     def setUp(self):
         self.dir = os.path.realpath(tempfile.mkdtemp(prefix="fc-spelled-"))
@@ -17306,11 +17342,11 @@ class SaveAsOtherSpellingCases(unittest.TestCase):
     def made(self, folder, at):
         """A document in the folder spelled `at`, with a step that links it to
         a file there and to one below"""
-        near = self.part("In", 11, at, "In.FCStd")
-        below = self.part("Under", 12, at, "sub", "Under.FCStd")
+        near = self.part("In", 11, at, "In.TStd")
+        below = self.part("Under", 12, at, "sub", "Under.TStd")
         doc = FreeCAD.newDocument("SaveAsAsm")
         doc.UndoMode = 1
-        path = os.path.join(at, "Asm" + ("" if folder else ".FCStd"))
+        path = os.path.join(at, "Asm" + ("" if folder else ".TStd"))
         if folder:
             os.makedirs(path)
         doc.saveAs(path)
@@ -17367,7 +17403,7 @@ class SaveAsOtherSpellingCases(unittest.TestCase):
         doc, path = self.made(folder, at)
         self.assertEqual(self.written(path), self.WAYS)
         self.assertEqual(self.said(path), self.WAYS)
-        other = os.path.join(by, "Asm2" + ("" if folder else ".FCStd"))
+        other = os.path.join(by, "Asm2" + ("" if folder else ".TStd"))
         if folder:
             os.makedirs(other)
         doc.saveAs(other)
@@ -17436,7 +17472,7 @@ class SaveAsOtherSpellingCases(unittest.TestCase):
         doc = FreeCAD.openDocument(path)
         self.assertIsNone(doc.Below.LinkedObject)
         self.assertEqual(doc.L.LinkedObject.Integer, 11)
-        other = os.path.join(by, "Asm2" + ("" if folder else ".FCStd"))
+        other = os.path.join(by, "Asm2" + ("" if folder else ".TStd"))
         if folder:
             os.makedirs(other)
         doc.saveAs(other)
@@ -17541,7 +17577,7 @@ class OneFileOneDocumentCases(unittest.TestCase):
             self.skipTest("no second way to a folder can be made here")
 
     def saved(self, folder, at=None, name="Doc"):
-        path = os.path.join(at or self.real, name + ("" if folder else ".FCStd"))
+        path = os.path.join(at or self.real, name + ("" if folder else ".TStd"))
         if folder:
             os.makedirs(path)
         doc = FreeCAD.newDocument("OneFile" + name)
@@ -17635,7 +17671,7 @@ class OneFileOneDocumentCases(unittest.TestCase):
         # A save puts a new file in the place of the old: the two names part
         # with the first one, and each has its own change
         doc, name = self.saved(False)
-        other = os.path.join(self.real, "by a hard link.FCStd")
+        other = os.path.join(self.real, "by a hard link.TStd")
         try:
             os.link(os.path.join(self.real, name), other)
         except OSError as e:
@@ -17665,13 +17701,13 @@ class OneFileOneDocumentCases(unittest.TestCase):
     def saidFromTheFolder(self, folder, other):
         part, _ = self.saved(False, self.real, "Part")
         doc = FreeCAD.newDocument("OneFileAsm")
-        path = os.path.join(other, "Asm" + ("" if folder else ".FCStd"))
+        path = os.path.join(other, "Asm" + ("" if folder else ".TStd"))
         if folder:
             os.makedirs(path)
         doc.saveAs(path)
         doc.addObject("App::Link", "L").LinkedObject = part.A
         doc.save()
-        self.assertEqual(self.written(path), {"Part.FCStd"})
+        self.assertEqual(self.written(path), {"Part.TStd"})
 
     def testAFolderDocumentByAnotherWayWritesWhatChanged(self):
         for way in self.WAYS:
@@ -17839,7 +17875,7 @@ class RecoveredLinksCases(unittest.TestCase):
             self.assertIn(file, (os.path.realpath(path), os.path.realpath(other)))
         # A recovery opens no file a link names: they are opened from where
         # they are, and the links of the document find them
-        for name in ("a/In.FCStd", "a/sub/Under.FCStd", "c/Beside.FCStd"):
+        for name in ("a/In.TStd", "a/sub/Under.TStd", "c/Beside.TStd"):
             FreeCAD.openDocument(os.path.join(self.dir, *name.split("/")))
         doc.recompute()
         self.assertEqual(self.names(doc), turned)
@@ -17878,7 +17914,7 @@ class RecoveredLinksCases(unittest.TestCase):
         FreeCAD.closeDocument(opened.Name)
         self.closeAll()
         # ... and of a file no document has open
-        for name in ("a/In.FCStd", "a/sub/Under.FCStd", "c/Beside.FCStd"):
+        for name in ("a/In.TStd", "a/sub/Under.TStd", "c/Beside.TStd"):
             FreeCAD.openDocument(os.path.join(self.dir, *name.split("/")))
         opened = FreeCAD.openFileVersion(path, num, False)
         try:
@@ -17991,16 +18027,16 @@ class SaveAsHistoryCases(unittest.TestCase):
         lies at the way the first had. The three files are one file's bytes."""
         for made in (("w", "a"), ("w", "c"), ("w", "e", "f"), ("w", "e", "c")):
             os.makedirs(os.path.join(self.dir, *made))
-        first = self.part(13, "w", "c", "Beside.FCStd")
-        files = [self.at("w/c/Beside.FCStd"), self.at("c/Beside.FCStd"),
-                 self.at("w/e/c/Beside.FCStd")]
+        first = self.part(13, "w", "c", "Beside.TStd")
+        files = [self.at("w/c/Beside.TStd"), self.at("c/Beside.TStd"),
+                 self.at("w/e/c/Beside.TStd")]
         FreeCAD.closeDocument(first.Document.Name)
         for copy in files[1:]:
             shutil.copyfile(files[0], copy)
         opened = [FreeCAD.openDocument(f) for f in files]
         doc = FreeCAD.newDocument("SaveAsAsm")
         doc.UndoMode = 1
-        doc.saveAs(os.path.join(self.dir, "w", "a", "Asm.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "w", "a", "Asm.TStd"))
         link = doc.addObject("App::Link", "L")
         for name, to in (("one", 0), ("two", 1), ("three", 0)):
             doc.openTransaction(name)
@@ -18009,9 +18045,9 @@ class SaveAsHistoryCases(unittest.TestCase):
             doc.commitTransaction()
             self.assertEqual(self.fileOf(link), files[to])
         doc.save()
-        self.assertEqual(self.written(doc.FileName), {"../c/Beside.FCStd"})
-        doc.saveAs(os.path.join(self.dir, "w", "e", "f", "Asm2.FCStd"))
-        self.assertEqual(self.written(doc.FileName), {"../../c/Beside.FCStd"})
+        self.assertEqual(self.written(doc.FileName), {"../c/Beside.TStd"})
+        doc.saveAs(os.path.join(self.dir, "w", "e", "f", "Asm2.TStd"))
+        self.assertEqual(self.written(doc.FileName), {"../../c/Beside.TStd"})
         return doc, files, opened
 
     def stepsFind(self, doc, wanted):
@@ -18038,7 +18074,7 @@ class SaveAsHistoryCases(unittest.TestCase):
         wanted = {"one": files[0], "two": files[1], "three": files[0], "third": files[2]}
         self.stepsFind(doc, wanted)
         doc.save()
-        self.assertEqual(self.written(doc.FileName), {"../c/Beside.FCStd"})
+        self.assertEqual(self.written(doc.FileName), {"../c/Beside.TStd"})
         other = doc.FileName
         self.closeAll()
         doc = FreeCAD.openDocument(other)
@@ -18138,7 +18174,7 @@ class SaveAsHistoryCases(unittest.TestCase):
         doc, path = self.linked()
         doc.Reads.Label = "saved once more"
         doc.save()
-        fork = os.path.join(self.dir, "a", "Fork.FCStd")
+        fork = os.path.join(self.dir, "a", "Fork.TStd")
         shutil.copyfile(path, fork)
         return doc, fork
 
@@ -18241,14 +18277,14 @@ class SaveAsHistoryCases(unittest.TestCase):
         os.makedirs(os.path.join(lib, "f"))
         part = FreeCAD.newDocument("SaveAsBolt")
         part.addObject("App::FeatureTest", "Bolt").Integer = 21
-        part.saveAs(os.path.join(lib, "f", "bolt.FCStd"))
+        part.saveAs(os.path.join(lib, "f", "bolt.TStd"))
         file = os.path.realpath(part.FileName)
         FreeCAD.setLibraryPath("SaveAsLib", lib)
         self.addCleanup(FreeCAD.removeLibraryPath, "SaveAsLib")
-        token = "%SaveAsLib%/f/bolt.FCStd"
+        token = "%SaveAsLib%/f/bolt.TStd"
         doc = FreeCAD.newDocument("SaveAsAsm")
         doc.UndoMode = 1
-        doc.saveAs(os.path.join(self.dir, "a", "Asm.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "a", "Asm.TStd"))
         doc.openTransaction("library")
         holder = doc.addObject("App::FeatureTest", "Holder")
         holder.addProperty("App::PropertyXLink", "L")
@@ -18296,7 +18332,7 @@ class SaveAsHistoryCases(unittest.TestCase):
         link = doc.addObject("App::Link", "L")
         link.LinkedObject = obj
         doc.commitTransaction()
-        doc.saveAs(os.path.join(self.dir, "a", "Asm.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "a", "Asm.TStd"))
         first = int(doc.Version.split()[0])
         doc.openTransaction("two")
         obj.Integer = 2
@@ -18336,7 +18372,7 @@ class SaveAsHistoryCases(unittest.TestCase):
         doc.openTransaction("create")
         doc.addObject("App::FeatureTest", "Obj").Integer = 1
         doc.commitTransaction()
-        path = os.path.join(self.dir, "a", "Asm.FCStd")
+        path = os.path.join(self.dir, "a", "Asm.TStd")
         doc.saveAs(path)
         first = int(doc.Version.split()[0])
         editable = FreeCAD.openFileVersion(path, first, False)
@@ -18371,7 +18407,7 @@ class SaveAsHistoryCases(unittest.TestCase):
         with open(blocked, "w") as f:
             f.write("a file where a folder is asked for")
         with self.assertRaises(Exception):
-            doc.saveAs(os.path.join(blocked, "Asm2.FCStd"))
+            doc.saveAs(os.path.join(blocked, "Asm2.TStd"))
         self.assertEqual(os.path.realpath(doc.FileName), os.path.realpath(path))
         seq = {t["name"]: t["seq"] for t in doc.getTransactionLog()}
         was = self.names(doc)
@@ -18405,7 +18441,7 @@ class LostFileKeptCases(unittest.TestCase):
         doc.addObject("App::FeatureTest", "Obj").Integer = value
         doc.addObject("Part::Box", "Box")
         doc.recompute()
-        doc.saveAs(os.path.join(self.dir, "c", name + ".FCStd"))
+        doc.saveAs(os.path.join(self.dir, "c", name + ".TStd"))
         return doc
 
     def made(self, folder):
@@ -18414,7 +18450,7 @@ class LostFileKeptCases(unittest.TestCase):
         away = self.part("Away", 13)
         here = self.part("Here", 11)
         doc = FreeCAD.newDocument("SaveAsAsm")
-        path = os.path.join(self.dir, "a", "Asm" + ("" if folder else ".FCStd"))
+        path = os.path.join(self.dir, "a", "Asm" + ("" if folder else ".TStd"))
         if folder:
             os.makedirs(path)
         doc.saveAs(path)
@@ -18492,7 +18528,7 @@ class LostFileKeptCases(unittest.TestCase):
         file back"""
         doc, path = self.made(folder)
         self.closeAll()
-        away = os.path.join(self.dir, "c", "Away.FCStd")
+        away = os.path.join(self.dir, "c", "Away.TStd")
         os.rename(away, away + ".away")
         doc = FreeCAD.openDocument(path)
         # What is there is read
@@ -18522,7 +18558,7 @@ class LostFileKeptCases(unittest.TestCase):
             doc, path = self.savedWhileAway(folder)
             self.assertEqual(self.state(doc), self.WHOLE)
             for name in ("Reads", "Sum", "Sheet"):
-                self.assertIn("Away.FCStd", self.links(path, name), name)
+                self.assertIn("Away.TStd", self.links(path, name), name)
 
         self.both(keeps)
 
@@ -18559,7 +18595,7 @@ class LostFileKeptCases(unittest.TestCase):
             doc, path = self.savedWhileAway(folder, undone)
             self.assertEqual(self.state(doc), self.WHOLE)
             for name in ("Reads", "Sum", "Sheet"):
-                self.assertIn("Away.FCStd", self.links(path, name), name)
+                self.assertIn("Away.TStd", self.links(path, name), name)
 
         self.both(keeps)
 
@@ -18584,7 +18620,7 @@ class LostFileKeptCases(unittest.TestCase):
             doc, path = self.savedWhileAway(folder, back)
             self.assertEqual(self.state(doc), self.WHOLE)
             for name in ("Reads", "Sum", "Sheet"):
-                self.assertIn("Away.FCStd", self.links(path, name), name)
+                self.assertIn("Away.TStd", self.links(path, name), name)
 
         self.both(keeps)
 
@@ -18594,7 +18630,7 @@ class LostFileKeptCases(unittest.TestCase):
         def keeps(folder):
             doc, path = self.made(folder)
             self.closeAll()
-            away = os.path.join(self.dir, "c", "Away.FCStd")
+            away = os.path.join(self.dir, "c", "Away.TStd")
             os.rename(away, away + ".away")
             doc = FreeCAD.openDocument(path)
             os.rename(away + ".away", away)
@@ -18609,7 +18645,7 @@ class LostFileKeptCases(unittest.TestCase):
             # and saved again it says each file once
             doc.Sum.Float = 3.0
             doc.save()
-            self.assertEqual(self.links(path, "Sum"), ["Away.FCStd", "Here.FCStd"])
+            self.assertEqual(self.links(path, "Sum"), ["Away.TStd", "Here.TStd"])
             self.assertEqual(self.count(path, "Sum"), 3)
             self.closeAll()
             self.assertEqual(self.state(FreeCAD.openDocument(path)), self.WHOLE)
@@ -18621,7 +18657,7 @@ class LostFileKeptCases(unittest.TestCase):
         def out(doc):
             # A document opened is named by its file
             here = [name for name, other in FreeCAD.listDocuments().items()
-                    if os.path.basename(other.FileName) == "Here.FCStd"]
+                    if os.path.basename(other.FileName) == "Here.TStd"]
             doc.Reads.setExpression("Integer", None)
             doc.Sum.setExpression("Integer", here[0] + "#Obj.Integer")
             doc.Sheet.set("A1", "=7")
@@ -18630,8 +18666,8 @@ class LostFileKeptCases(unittest.TestCase):
         def gone(folder):
             doc, path = self.savedWhileAway(folder, out)
             self.assertEqual(self.links(path, "Reads"), [])
-            self.assertEqual(self.links(path, "Sum"), ["Here.FCStd"])
-            self.assertEqual(self.links(path, "Sheet"), ["Here.FCStd"])
+            self.assertEqual(self.links(path, "Sum"), ["Here.TStd"])
+            self.assertEqual(self.links(path, "Sheet"), ["Here.TStd"])
             self.allow(doc)
             self.assertEqual(doc.Sum.Integer, 11)
             self.assertEqual(doc.Sheet.get("A1"), 7)
@@ -18643,7 +18679,7 @@ class LostFileKeptCases(unittest.TestCase):
         def keeps(folder):
             doc, path = self.made(folder)
             self.closeAll()
-            away = os.path.join(self.dir, "c", "Away.FCStd")
+            away = os.path.join(self.dir, "c", "Away.TStd")
             os.rename(away, away + ".away")
             for value in (2.0, 3.0):
                 doc = FreeCAD.openDocument(path)
@@ -19045,7 +19081,7 @@ class TransactionTwoProcessCases(unittest.TestCase):
         self.assertEqual(rows, [])
 
     def testAPlainFileMergesAgainstWhatThisProcessLeft(self):
-        # Sec 29.7 Q3: no history in the file, an .FCStd at schema 4. What
+        # Sec 29.7 Q3: no history in the file, an .TStd at schema 4. What
         # each side changed is told by the state this process left the file
         # in, so the two widths and lengths do not conflict.
         doc, path = self.made("Plain", schema=4)
@@ -19491,14 +19527,14 @@ class TransactionAuditCases(unittest.TestCase):
     def testADeletedBranchLeavesAVersionALinkPins(self):
         # V1: 16.7 keeps a pinned version through a delete of its branch.
         part = self.made("PinPart")
-        part.saveAs(os.path.join(self.dir, "pinpart.FCStd"))
+        part.saveAs(os.path.join(self.dir, "pinpart.TStd"))
         part.createTransactionBranch("side")
         self.commit(part, "side", lambda: setattr(part.Obj, "Integer", 2))
         part.save()
         asm = self.track(FreeCAD.newDocument("PinAsm"))
         asm.UndoMode = 1
         self.commit(asm, "link", lambda: setattr(asm.addObject("App::Link", "L"), "LinkedObject", part.Obj))
-        asm.saveAs(os.path.join(self.dir, "pinasm.FCStd"))
+        asm.saveAs(os.path.join(self.dir, "pinasm.TStd"))
         asm.openTransaction("pin")
         pinned = asm.L.pinLink("LinkedObject")
         asm.commitTransaction()
@@ -19608,7 +19644,7 @@ class TransactionAuditCases(unittest.TestCase):
             self.skipTest("no FreeCADCmd beside this build")
         doc = self.made("Recovered")
         self.commit(doc, "float", lambda: setattr(doc.Obj, "Float", 1.0))
-        path = os.path.join(self.dir, "recovered.FCStd")
+        path = os.path.join(self.dir, "recovered.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         script = os.path.join(self.dir, "killed.py")
@@ -19657,11 +19693,11 @@ class TransactionAuditCases(unittest.TestCase):
         part.UndoMode = 1
         self.commit(part, "box", lambda: part.addObject("Part::Box", "Box"))
         part.recompute()
-        part.saveAs(os.path.join(ours, "Part.FCStd"))
+        part.saveAs(os.path.join(ours, "Part.TStd"))
         asm = self.track(FreeCAD.newDocument("SetAsm"))
         asm.UndoMode = 1
         self.commit(asm, "link", lambda: setattr(asm.addObject("App::Link", "L"), "LinkedObject", part.Box))
-        asm.saveAs(os.path.join(ours, "Asm.FCStd"))
+        asm.saveAs(os.path.join(ours, "Asm.TStd"))
         FreeCAD.closeDocument(asm.Name)
         FreeCAD.closeDocument(part.Name)
         shutil.copytree(ours, theirs)
@@ -19669,8 +19705,8 @@ class TransactionAuditCases(unittest.TestCase):
         bolt = self.track(FreeCAD.newDocument("SetBolt"))
         cyl = bolt.addObject("Part::Cylinder", "Cyl")
         bolt.recompute()
-        bolt.saveAs(os.path.join(lib, "Bolt.FCStd"))
-        asm = self.track(FreeCAD.openDocument(os.path.join(theirs, "Asm.FCStd")))
+        bolt.saveAs(os.path.join(lib, "Bolt.TStd"))
+        asm = self.track(FreeCAD.openDocument(os.path.join(theirs, "Asm.TStd")))
         asm.addObject("App::Link", "L2").LinkedObject = cyl
         asm.recompute()
         asm.save()
@@ -19683,17 +19719,17 @@ class TransactionAuditCases(unittest.TestCase):
         # _external/ in ours, as an export lays it out -- never back over
         # their own file.
         ours, theirs, lib = self.setOf(True)
-        bolt = os.path.join(lib, "Bolt.FCStd")
+        bolt = os.path.join(lib, "Bolt.TStd")
         was = open(bolt, "rb").read()
-        doc = self.track(FreeCAD.openDocument(os.path.join(ours, "Asm.FCStd")))
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        doc = self.track(FreeCAD.openDocument(os.path.join(ours, "Asm.TStd")))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         for d in FreeCAD.listDocuments().values():
             self.track(d)
             d.UndoMode = 1
-        row = [f for f in res["files"] if f["relative"].endswith("Bolt.FCStd")][0]
+        row = [f for f in res["files"] if f["relative"].endswith("Bolt.TStd")][0]
         self.assertNotEqual(os.path.realpath(row["write_to"]), os.path.realpath(bolt))
         self.assertEqual(os.path.realpath(row["write_to"]),
-                         os.path.realpath(os.path.join(ours, "_external", "Bolt.FCStd")))
+                         os.path.realpath(os.path.join(ours, "_external", "Bolt.TStd")))
         # Named as their own file by hand, the write is refused.
         row["write_to"] = bolt
         m = doc.mergeLinkedSet(res["files"], overwrite=True, set=res["set"])
@@ -19709,22 +19745,22 @@ class TransactionAuditCases(unittest.TestCase):
         bolt = self.track(FreeCAD.newDocument("Bolt"))
         cyl = bolt.addObject("Part::Cylinder", "Cyl")
         bolt.recompute()
-        bolt.saveAs(os.path.join(self.dir, "Bolt.FCStd"))
+        bolt.saveAs(os.path.join(self.dir, "Bolt.TStd"))
         c = self.track(FreeCAD.newDocument("C"))
         c.addObject("App::Link", "L").LinkedObject = cyl
         c.recompute()
-        c.saveAs(os.path.join(self.dir, "C.FCStd"))
+        c.saveAs(os.path.join(self.dir, "C.TStd"))
         FreeCAD.closeDocument(c.Name)
         FreeCAD.closeDocument(bolt.Name)
         a = self.track(FreeCAD.newDocument("A"))
-        a.saveAs(os.path.join(self.dir, "A.FCStd"))
-        seq = a.keepTransactionSentFile(os.path.join(self.dir, "Bolt.FCStd"), "Bolt.FCStd", "x", "request")
+        a.saveAs(os.path.join(self.dir, "A.TStd"))
+        seq = a.keepTransactionSentFile(os.path.join(self.dir, "Bolt.TStd"), "Bolt.TStd", "x", "request")
         digest = [f["hash"] for f in a.getTransactionSentFiles() if f["seq"] == seq][0]
         os.makedirs(os.path.join(a.TransientDir, "held"), exist_ok=True)
-        evil = os.path.join(self.dir, "evil", "x.FCStd")
+        evil = os.path.join(self.dir, "evil", "x.TStd")
         os.makedirs(os.path.dirname(evil))
-        crafted = os.path.join(self.dir, "C2.FCStd")
-        with zipfile.ZipFile(os.path.join(self.dir, "C.FCStd")) as zin, \
+        crafted = os.path.join(self.dir, "C2.TStd")
+        with zipfile.ZipFile(os.path.join(self.dir, "C.TStd")) as zin, \
                 zipfile.ZipFile(crafted, "w") as zout:
             for item in zin.infolist():
                 try:
@@ -19738,7 +19774,7 @@ class TransactionAuditCases(unittest.TestCase):
                     # The replacement is a function: a Windows path's
                     # backslashes would be read as escapes.
                     tail = os.path.splitdrive(evil)[1].replace("\\", "/").lstrip("/")
-                    link = '<XLink file="gone.FCStd" held="%s" heldpath="%s"' % (
+                    link = '<XLink file="gone.TStd" held="%s" heldpath="%s"' % (
                         digest, "../" * 12 + tail)
                     text = re.sub(r'<XLink file="[^"]*"', lambda m: link,
                                   data.decode("utf-8"))
@@ -19777,7 +19813,7 @@ class TransactionAuditCases(unittest.TestCase):
         # taken across a save-as, which reopens the store; other rows name
         # rows by them.
         doc = self.made("Seq")
-        doc.saveAs(os.path.join(self.dir, "a.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "a.TStd"))
         doc.createTransactionBranch("side")
         self.commit(doc, "side", lambda: setattr(doc.Obj, "Integer", 2))
         doc.switchTransactionBranch("main")
@@ -19787,7 +19823,7 @@ class TransactionAuditCases(unittest.TestCase):
         top = max(r["seq"] for r in doc.getTransactionLog())
         self.assertTrue(doc.rollBackTransactionMerge())
         self.assertLess(max(r["seq"] for r in doc.getTransactionLog()), top)
-        doc.saveAs(os.path.join(self.dir, "b.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "b.TStd"))
         self.commit(doc, "after", lambda: setattr(doc.Obj, "Integer", 7))
         self.assertGreater(min(r["seq"] for r in doc.getTransactionLog()[-2:]), top)
 
@@ -19806,19 +19842,19 @@ class TransactionAuditCases(unittest.TestCase):
             made = part.addObject(kind, name)
             part.recompute()
             part.commitTransaction()
-            part.saveAs(os.path.join(folder, "Part.FCStd"))
+            part.saveAs(os.path.join(folder, "Part.TStd"))
             asm = self.track(FreeCAD.newDocument("TakeAsm"))
             asm.UndoMode = 1
             self.commit(asm, "link", lambda: setattr(asm.addObject("App::Link", "L"), "LinkedObject", made))
-            asm.saveAs(os.path.join(folder, "Asm.FCStd"))
+            asm.saveAs(os.path.join(folder, "Asm.TStd"))
             FreeCAD.closeDocument(asm.Name)
             FreeCAD.closeDocument(part.Name)
-        doc = self.track(FreeCAD.openDocument(os.path.join(ours, "Asm.FCStd")))
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        doc = self.track(FreeCAD.openDocument(os.path.join(ours, "Asm.TStd")))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         for d in FreeCAD.listDocuments().values():
             self.track(d)
             d.UndoMode = 1
-        partRow = [f for f in res["files"] if f["relative"].endswith("Part.FCStd")][0]
+        partRow = [f for f in res["files"] if f["relative"].endswith("Part.TStd")][0]
         self.assertEqual(partRow["action"], "theirs")
         m = doc.mergeLinkedSet(res["files"], set=res["set"])
         self.assertFalse(m["refused"])
@@ -19846,15 +19882,15 @@ class TransactionAuditCases(unittest.TestCase):
             made = part.addObject(kind, name)
             part.recompute()
             part.commitTransaction()
-            part.saveAs(os.path.join(folder, "Part.FCStd"))
+            part.saveAs(os.path.join(folder, "Part.TStd"))
             asm = self.track(FreeCAD.newDocument("SetsAsm"))
             asm.UndoMode = 1
             self.commit(asm, "link", lambda: setattr(asm.addObject("App::Link", "L"), "LinkedObject", made))
-            asm.saveAs(os.path.join(folder, "Asm.FCStd"))
+            asm.saveAs(os.path.join(folder, "Asm.TStd"))
             FreeCAD.closeDocument(asm.Name)
             FreeCAD.closeDocument(part.Name)
-        doc = self.track(FreeCAD.openDocument(os.path.join(ours, "Asm.FCStd")))
-        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        doc = self.track(FreeCAD.openDocument(os.path.join(ours, "Asm.TStd")))
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.TStd"))
         for d in FreeCAD.listDocuments().values():
             self.track(d)
             d.UndoMode = 1
@@ -19865,7 +19901,7 @@ class TransactionAuditCases(unittest.TestCase):
         # it leaves every file undecided, Keep ours too; merged again, the
         # file takes the new choice.
         doc, res = self.twoSets()
-        row = [f for f in res["files"] if f["relative"].endswith("Part.FCStd")][0]
+        row = [f for f in res["files"] if f["relative"].endswith("Part.TStd")][0]
         row["action"] = "ours"
         m = doc.mergeLinkedSet(res["files"], set=res["set"])
         self.assertFalse(m["refused"], m)
@@ -19932,10 +19968,10 @@ class TransactionAuditCases(unittest.TestCase):
         import time
 
         doc = self.made("Marker")
-        path = os.path.join(self.dir, "marker.FCStd")
+        path = os.path.join(self.dir, "marker.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
-        marker = os.path.join(self.dir, ".~marker.FCStd.open")
+        marker = os.path.join(self.dir, ".~marker.TStd.open")
         now = time.time()
         with open(marker, "w") as f:
             f.write("gone-host 4242 %r\n" % (now - 40 * 86400))
@@ -19958,13 +19994,13 @@ class XLinkIntoUnsavedCases(unittest.TestCase):
             os.makedirs(os.path.join(self.dir, sub))
         part = FreeCAD.newDocument("XUnsavedPart")
         part.addObject("App::FeatureTest", "Bolt")
-        self.part = os.path.join(self.dir, "part", "bolt.FCStd")
+        self.part = os.path.join(self.dir, "part", "bolt.TStd")
         part.saveAs(self.part)
         self.src = FreeCAD.newDocument("XUnsavedSrc")
         holder = self.src.addObject("App::FeatureTest", "Holder")
         holder.addProperty("App::PropertyXLink", "L")
         holder.L = part.Bolt
-        self.src.saveAs(os.path.join(self.dir, "src", "src.FCStd"))
+        self.src.saveAs(os.path.join(self.dir, "src", "src.TStd"))
 
     def tearDown(self):
         # And what was opened from the folder by its file: the reopened copy
@@ -19992,9 +20028,9 @@ class XLinkIntoUnsavedCases(unittest.TestCase):
         self.assertTrue(self.same(copy.L.Document.FileName, self.part))
         # Saved, the link is written relative to the new file, as one set
         # in a saved document is.
-        path = os.path.join(self.dir, "dst", "dst.FCStd")
+        path = os.path.join(self.dir, "dst", "dst.TStd")
         doc.saveAs(path)
-        self.assertEqual(self.savedPath(path).replace("\\", "/"), "../part/bolt.FCStd")
+        self.assertEqual(self.savedPath(path).replace("\\", "/"), "../part/bolt.TStd")
         FreeCAD.closeDocument(doc.Name)
         FreeCAD.closeDocument("XUnsavedPart")
         doc = FreeCAD.openDocument(path)
@@ -20013,7 +20049,7 @@ class XLinkIntoUnsavedCases(unittest.TestCase):
         for name in ("XUnsavedDst", "XUnsavedDstNoFile"):
             doc = FreeCAD.newDocument(name)
             if name == "XUnsavedDst":
-                doc.saveAs(os.path.join(self.dir, "dst", "dst.FCStd"))
+                doc.saveAs(os.path.join(self.dir, "dst", "dst.TStd"))
             copy = doc.copyObject(self.src.Holder)
             self.assertEqual(copy.L.Name, "Nut")
             self.assertEqual(copy.L.Document.Name, unsaved.Name)
@@ -20023,9 +20059,9 @@ class XLinkIntoUnsavedCases(unittest.TestCase):
         doc.copyObject(self.src.Holder)
         FreeCAD.closeDocument(self.src.Name)
         FreeCAD.closeDocument("XUnsavedPart")
-        path = os.path.join(self.dir, "dst", "dst.FCStd")
+        path = os.path.join(self.dir, "dst", "dst.TStd")
         doc.saveAs(path)
-        self.assertEqual(self.savedPath(path).replace("\\", "/"), "../part/bolt.FCStd")
+        self.assertEqual(self.savedPath(path).replace("\\", "/"), "../part/bolt.TStd")
 
 
 class LinkIntoUnsavedObjectDeletedCases(unittest.TestCase):
@@ -20059,7 +20095,7 @@ class LinkIntoUnsavedObjectDeletedCases(unittest.TestCase):
         self.made.append(doc.Name)
         doc.UndoMode = undo
         if saved:
-            doc.saveAs(os.path.join(self.dir, doc.Name + ".FCStd"))
+            doc.saveAs(os.path.join(self.dir, doc.Name + ".TStd"))
         return doc
 
     def after(self, kind, undo, targetSaved, ownerSaved):
@@ -20154,17 +20190,17 @@ class LibraryPathCases(unittest.TestCase):
         part = FreeCAD.newDocument("PyLibPart")
         part.addObject("App::FeatureTest", "Bolt")
         part.addObject("App::FeatureTest", "Nut")
-        self.part = os.path.join(self.lib, "f", "bolt.FCStd")
+        self.part = os.path.join(self.lib, "f", "bolt.TStd")
         part.saveAs(self.part)
         FreeCAD.closeDocument(part.Name)
         FreeCAD.setLibraryPath(self.NAME, self.lib)
         self.doc = FreeCAD.newDocument("PyLibOwner")
         os.makedirs(os.path.join(self.dir, "asm"))
-        self.doc.saveAs(os.path.join(self.dir, "asm", "asm.FCStd"))
+        self.doc.saveAs(os.path.join(self.dir, "asm", "asm.TStd"))
         self.holder = self.doc.addObject("App::FeatureTest", "Holder")
         self.holder.addProperty("App::PropertyXLink", "L")
         self.holder.addProperty("App::PropertyXLinkSubList", "LL")
-        self.token = "%" + self.NAME + "%/f/bolt.FCStd"
+        self.token = "%" + self.NAME + "%/f/bolt.TStd"
 
     def tearDown(self):
         FreeCAD.removeLibraryPath(self.NAME)
@@ -20191,7 +20227,7 @@ class LibraryPathCases(unittest.TestCase):
 
     def testALinkByPath(self):
         # Relative to the owner's file, as a link's path is; and absolute.
-        self.holder.L = (os.path.join("..", "lib", "f", "bolt.FCStd"), "Nut")
+        self.holder.L = (os.path.join("..", "lib", "f", "bolt.TStd"), "Nut")
         self.assertEqual(self.holder.L.Name, "Nut")
         self.holder.L = (self.part, "Bolt")
         self.assertEqual(self.holder.L.Name, "Bolt")
@@ -20206,11 +20242,11 @@ class LibraryPathCases(unittest.TestCase):
 
     def testWhatIsRefused(self):
         with self.assertRaises(ValueError):
-            self.holder.L = ("%TestPyNone%/f/bolt.FCStd", "Bolt")
+            self.holder.L = ("%TestPyNone%/f/bolt.TStd", "Bolt")
         with self.assertRaises(ValueError):
             self.holder.L = (self.token, "NoSuchObject")
         with self.assertRaises(ValueError):
-            self.holder.L = (os.path.join(self.dir, "none.FCStd"), "Bolt")
+            self.holder.L = (os.path.join(self.dir, "none.TStd"), "Bolt")
         with self.assertRaises(TypeError):
             self.holder.L = (self.token, 1)
         with self.assertRaises(ValueError):
@@ -20220,7 +20256,7 @@ class LibraryPathCases(unittest.TestCase):
         h = unsaved.addObject("App::FeatureTest", "Holder")
         h.addProperty("App::PropertyXLink", "L")
         with self.assertRaises(ValueError):
-            h.L = (os.path.join("lib", "f", "bolt.FCStd"), "Bolt")
+            h.L = (os.path.join("lib", "f", "bolt.TStd"), "Bolt")
         # A token needs no saved owner (3.8).
         h.L = (self.token, "Bolt")
         self.assertEqual(h.L.Name, "Bolt")
@@ -20234,10 +20270,10 @@ class LibraryPathCases(unittest.TestCase):
         gone = tempfile.mkdtemp(prefix="fc-libpaths-gone-")
         stale = FreeCAD.newDocument("PyLibStale")
         stale.addObject("App::FeatureTest", "Bolt")
-        stale.saveAs(os.path.join(gone, "bolt.FCStd"))
+        stale.saveAs(os.path.join(gone, "bolt.TStd"))
         shutil.rmtree(gone)
         with self.assertRaises(ValueError):
-            self.holder.L = (os.path.join(self.dir, "none.FCStd"), "Bolt")
+            self.holder.L = (os.path.join(self.dir, "none.TStd"), "Bolt")
 
     def testAnExportedSetLeavesItsLibraryFiles(self):
         # docs/LibraryPaths.md step 4: the set exported (TransactionLog sec
@@ -20252,20 +20288,20 @@ class LibraryPathCases(unittest.TestCase):
         out = os.path.join(self.dir, "copied")
         files = self.doc.exportLinkedSet(out)["files"]
         self.assertEqual(
-            sorted(f["path"] for f in files), ["_external/bolt.FCStd", "asm.FCStd"]
+            sorted(f["path"] for f in files), ["_external/bolt.TStd", "asm.TStd"]
         )
 
         out = os.path.join(self.dir, "kept")
         res = self.doc.exportLinkedSet(out, keepLibraries=True)
         got = {f["path"]: f for f in res["files"]}
-        self.assertEqual(sorted(got), ["", "asm.FCStd"])
-        self.assertEqual((got[""]["lib"], got[""]["libfile"]), (self.NAME, "f/bolt.FCStd"))
-        self.assertEqual(sorted(os.listdir(out)), ["FreeCAD-set.json", "asm.FCStd"])
+        self.assertEqual(sorted(got), ["", "asm.TStd"])
+        self.assertEqual((got[""]["lib"], got[""]["libfile"]), (self.NAME, "f/bolt.TStd"))
+        self.assertEqual(sorted(os.listdir(out)), ["FreeCAD-set.json", "asm.TStd"])
         with open(res["manifest"]) as f:
             manifest = json.load(f)
-        self.assertEqual([e["path"] for e in manifest["files"]], ["asm.FCStd"])
+        self.assertEqual([e["path"] for e in manifest["files"]], ["asm.TStd"])
         self.assertEqual(
-            [(e["lib"], e["libfile"]) for e in manifest["library"]], [(self.NAME, "f/bolt.FCStd")]
+            [(e["lib"], e["libfile"]) for e in manifest["library"]], [(self.NAME, "f/bolt.TStd")]
         )
 
         # The recipient: the library elsewhere, under the same name.
@@ -20275,12 +20311,12 @@ class LibraryPathCases(unittest.TestCase):
         moved = os.path.join(self.dir, "moved")
         shutil.move(self.lib, moved)
         FreeCAD.setLibraryPath(self.NAME, moved)
-        copy = FreeCAD.openDocument(os.path.join(out, "asm.FCStd"))
+        copy = FreeCAD.openDocument(os.path.join(out, "asm.TStd"))
         bolt = copy.getObject("Holder").L
         self.assertIsNotNone(bolt)
         self.assertEqual(bolt.Name, "Bolt")
         self.assertTrue(
-            self.same(bolt.Document.FileName, os.path.join(moved, "f", "bolt.FCStd"))
+            self.same(bolt.Document.FileName, os.path.join(moved, "f", "bolt.TStd"))
         )
         boltDoc = bolt.Document.Name
         FreeCAD.closeDocument(copy.Name)
@@ -20350,7 +20386,7 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         snap = doc.snapshotTransactionLog()
         self.assertEqual(self.versions(doc)[snap].get("cause"), "user")
         self.assertIs(self.versions(doc)[snap].get("auto"), False)
-        doc.saveAs(os.path.join(self.dir, "cadence.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "cadence.TStd"))
         saved = max(self.versions(doc))
         self.assertNotEqual(saved, snap)
         self.assertEqual(self.versions(doc)[saved].get("cause"), "user")
@@ -20366,7 +20402,7 @@ class VersionCauseAndCommentCases(unittest.TestCase):
 
     def testSaveToHistoryIsTheUsers(self):
         doc = self.made("ToHistory")
-        doc.saveAs(os.path.join(self.dir, "tohistory.FCStd"))
+        doc.saveAs(os.path.join(self.dir, "tohistory.TStd"))
         self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 3))
         before = set(self.versions(doc))
         num = doc.saveToLog()
@@ -20378,7 +20414,7 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         # file as found (as an older format's open does)
         self.param.SetInt("TransactionLog", 0)
         doc = self.made("Opened")
-        path = os.path.join(self.dir, "opened.FCStd")
+        path = os.path.join(self.dir, "opened.TStd")
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         self.param.SetInt("TransactionLog", 2)
@@ -20393,9 +20429,9 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         # 660: a file that carries its history is the version its save
         # became; the open takes it again from the file, and it is the
         # user's save, not one the open took on its own
-        for name, path in (("ReArchive", os.path.join(self.dir, "re.FCStd")),
+        for name, path in (("ReArchive", os.path.join(self.dir, "re.TStd")),
                            ("ReFolder", os.path.join(self.dir, "ReFolder"))):
-            if not path.endswith(".FCStd"):
+            if not path.endswith(".TStd"):
                 os.makedirs(path)
             doc = self.made(name)
             doc.saveAs(path)

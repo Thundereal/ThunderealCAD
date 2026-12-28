@@ -206,7 +206,7 @@ std::string NoLongPaths::_cache;
 
 TEST_F(NoLongPaths, aSaveWhoseHistoryCannotBeWrittenSaysSo)
 {
-    const std::string file = root() + "-save.FCStd";
+    const std::string file = root() + "-save.TStd";
     App::Document* doc = App::GetApplication().newDocument("NoLongPathsSave", "NoLongPathsSave");
     doc->setUndoMode(1);
     edit(doc, "make");

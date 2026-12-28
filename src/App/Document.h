@@ -400,11 +400,39 @@ public:
     /// Save a copy under another name; `withHistory` false leaves the
     /// embedded history out of the copy (docs/TransactionLogJournal.md sec 13.3).
     bool saveCopy(const char* file, bool withHistory = true) const;
-    /** Where a plain save() writes: the document's own file, or -- when that
-     * file is in a format other builds read and the save is not -- a sibling
-     * with this schema's extension, so the readable file is left as it was.
+    /** Where a plain save() writes: the document's own file, or a sibling with
+     * the extension of the format, where that file's name has the other one's:
+     *   - a file in a format other builds read, and the save is not: the
+     *     readable file is left as it was;
+     *   - a file whose name does not fit what it holds, one renamed by hand
+     *     (register 1220) -- unless the sibling is there already, which nobody
+     *     has asked to write over: then it stays where it is.
      */
     std::string getSaveFileName() const;
+
+    /** @name Saving by a script (register 1220)
+     *
+     * The name decides the format, in saveAs() and saveCopy() for whoever
+     * calls them: x.FCStd is the standard one, which every FreeCAD opens, and
+     * x.TStd this program's own. So a script finds its file under the name it
+     * gave, and the name is true. It has no box to ask in: what the standard
+     * format can not hold is said, once for a document.
+     */
+    //@{
+    /// The format a document file of this name is in; 0 for a name that does not say
+    static long schemaForName(const std::string& file);
+    /// saveAs(); the document goes on in that format
+    bool saveAsNamed(const char* file);
+    /// saveCopy(); the document itself keeps the format it has
+    bool saveCopyNamed(const char* file, bool withHistory = true);
+    /** save(): a standard x.FCStd is written again as one, where a Save in the
+     * window raises it to this program's format beside it. The document is not
+     * lowered by it, and keeps its history.
+     */
+    bool saveNamed();
+    /// The format the file at FileName holds, as read or last written; 0 for none
+    long getFileSchemaVersion() const;
+    //@}
     void save(Base::Writer &writer, bool archive) const;
     /// Restore the document from the file in Property Path
     void restore (const char *filename=nullptr,
@@ -1550,7 +1578,8 @@ public:
      */
     void noteTouched(const DocumentObject& obj, bool purged = false);
     /// Schema version this document asks to be written with -- the user's
-    /// cap, validated against the writable list.
+    /// cap, validated against the writable list, or the one a script's name
+    /// asks for while that save runs.
     long getSaveSchemaVersion() const;
     /// Schema version one particular save actually comes out as. The cap
     /// answers "what may this document be?", this answers "what is this

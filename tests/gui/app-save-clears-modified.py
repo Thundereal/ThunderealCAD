@@ -74,7 +74,7 @@ def run():
         doc.recompute()
         settle(0.5)
         check("a new document with a box is marked modified", gdoc.Modified, gdoc.Modified)
-        doc.saveAs(os.path.join(OUT, "marked.FCStd"))
+        doc.saveAs(os.path.join(OUT, "marked.TStd"))
         settle(0.5)
         check("saveAs through App: the mark goes", not gdoc.Modified, gdoc.Modified)
 
@@ -82,10 +82,10 @@ def run():
         doc.recompute()
         settle(0.5)
         check("changed again: the mark is back", gdoc.Modified, gdoc.Modified)
-        doc.saveCopy(os.path.join(OUT, "copy.FCStd"))
+        doc.saveCopy(os.path.join(OUT, "copy.TStd"))
         settle(0.5)
         check("saveCopy to another file: the mark stays", gdoc.Modified
-              and os.path.exists(os.path.join(OUT, "copy.FCStd")), gdoc.Modified)
+              and os.path.exists(os.path.join(OUT, "copy.TStd")), gdoc.Modified)
 
         version = doc.snapshotTransactionLog()
         settle(0.5)

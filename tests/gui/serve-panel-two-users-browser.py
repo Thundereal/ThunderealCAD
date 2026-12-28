@@ -200,7 +200,7 @@ def build():
         pad(doc.addObject("PartDesign::Body", "BodyB"), "PadB", 30, 5)
         doc.recompute()
         doc.UndoMode = 1
-        doc.saveAs(os.path.join(made_temp(prefix="fc-panel-browser-"), "p.FCStd"))
+        doc.saveAs(os.path.join(made_temp(prefix="fc-panel-browser-"), "p.TStd"))
         doc.clearUndos()
         FreeCADGui.SendMsgToActiveView("ViewFit")
         port = free_port()

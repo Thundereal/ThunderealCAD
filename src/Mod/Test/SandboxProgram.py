@@ -211,7 +211,7 @@ class SandboxProgramLibraryCases(unittest.TestCase):
         self.doc.recompute()
         directory = _temp.mkdtemp()
         self.tempdirs.append(directory)
-        path = os.path.join(directory, "library.FCStd")
+        path = os.path.join(directory, "library.TStd")
         self.doc.saveAs(path)
         FreeCAD.closeDocument(self.doc.Name)
         self.doc = FreeCAD.openDocument(path)
@@ -259,7 +259,7 @@ class SandboxProgramLinkedCases(unittest.TestCase):
         self.lib.Module = "brackets"
         self.lib.Text = BRACKETS
         self.source.recompute()
-        self.sourcePath = os.path.join(self.directory, "source.FCStd")
+        self.sourcePath = os.path.join(self.directory, "source.TStd")
         self.source.saveAs(self.sourcePath)
         self.doc = FreeCAD.newDocument("LibConsumer")
 
@@ -283,7 +283,7 @@ class SandboxProgramLinkedCases(unittest.TestCase):
         return obj
 
     def saveConsumerAndCloseAll(self):
-        path = os.path.join(self.directory, "consumer.FCStd")
+        path = os.path.join(self.directory, "consumer.TStd")
         self.doc.saveAs(path)
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)

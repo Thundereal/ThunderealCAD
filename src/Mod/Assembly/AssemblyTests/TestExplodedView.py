@@ -53,7 +53,7 @@ def saveInGui(doc):
     Modified flag alone"""
     import FreeCADGui as Gui
 
-    doc.saveAs(os.path.join(_temp.mkdtemp(), doc.Name + ".FCStd"))
+    doc.saveAs(os.path.join(_temp.mkdtemp(), doc.Name + ".TStd"))
     Gui.setActiveDocument(doc.Name)
     Gui.runCommand("Std_Save")
 
@@ -473,7 +473,7 @@ class TestExplodedViewShown(PlacementAsserts, JointTestBase):
         b, view = self.twoSteps()
         self.settle()
         view.pose()
-        path = os.path.join(_temp.mkdtemp(), "Posed.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "Posed.TStd")
         self.doc.saveAs(path)
         # Still on show after the save
         self.assertPlc(b.Placement, plc(50, 0, 20))

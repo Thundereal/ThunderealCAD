@@ -119,7 +119,7 @@ def run():
         step("DrawStyle", lambda: Gui.runCommand("Std_DrawStyle", 1))
         step("Std_ToggleSelectability", lambda: Gui.runCommand("Std_ToggleSelectability"))
         step("tree select only", lambda: sel(box))
-        step("save", lambda: doc.saveAs(os.path.join(os.path.dirname(OUT), "audit.FCStd")))
+        step("save", lambda: doc.saveAs(os.path.join(os.path.dirname(OUT), "audit.TStd")))
         lines.append("undo names: %s" % doc.UndoNames[:12])
     except Exception:
         lines.append("FAIL exception\n" + traceback.format_exc())

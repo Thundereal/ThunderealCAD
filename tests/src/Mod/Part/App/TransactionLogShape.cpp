@@ -103,7 +103,7 @@ TEST_F(TransactionLogShapeTest, savedShapeAnswersWithItsBlob)
 
     // Saved: the shape holds its blob, and the next edit's before value is
     // the fragment naming it, with nothing attached.
-    const std::string path = Base::FileInfo::getTempPath() + "txnshape.FCStd";
+    const std::string path = Base::FileInfo::getTempPath() + "txnshape.TStd";
     ASSERT_TRUE(_doc->saveAs(path.c_str()));
     ASSERT_TRUE(box->Shape.getBlob());
     const std::string blobHash = box->Shape.getBlob()->hash();
@@ -158,7 +158,7 @@ TEST_F(TransactionLogShapeTest, composedSnapshotChecksOutAChangedShape)
     auto box = static_cast<Part::Box*>(_doc->addObject("Part::Box", "Box"));
     _doc->commitTransaction();
     _doc->recompute();
-    const std::string path = Base::FileInfo::getTempPath() + "txnshape-composed.FCStd";
+    const std::string path = Base::FileInfo::getTempPath() + "txnshape-composed.TStd";
     ASSERT_TRUE(_doc->saveAs(path.c_str()));
     for (double length : {20.0, 30.0}) {
         _doc->openTransaction("length");
@@ -221,7 +221,7 @@ TEST_F(TransactionLogShapeTest, borrowedFilesAreHeld)
     compound->Links.setValues({box, cyl});
     _doc->commitTransaction();
     _doc->recompute();
-    const std::string path = Base::FileInfo::getTempPath() + "txnshape-borrow.FCStd";
+    const std::string path = Base::FileInfo::getTempPath() + "txnshape-borrow.TStd";
     ASSERT_TRUE(_doc->saveAs(path.c_str()));
     const App::FileBlobHandle held = compound->Shape.getBlob();
     ASSERT_TRUE(held);
@@ -276,7 +276,7 @@ TEST_F(TransactionLogShapeTest, recoversShapesFromTheLeftoverStore)
     auto box = static_cast<Part::Box*>(_doc->addObject("Part::Box", "Box"));
     _doc->commitTransaction();
     _doc->recompute();
-    const std::string path = Base::FileInfo::getTempPath() + "txnshape-recover.FCStd";
+    const std::string path = Base::FileInfo::getTempPath() + "txnshape-recover.TStd";
     ASSERT_TRUE(_doc->saveAs(path.c_str()));   // the anchor
 
     _doc->openTransaction("length");
@@ -351,7 +351,7 @@ TEST_F(TransactionLogShapeTest, coldUndoReadoptsADeltaBlob)
     auto box = static_cast<Part::Box*>(_doc->addObject("Part::Box", "Box"));
     _doc->recompute();
     _doc->commitTransaction();
-    const std::string path = Base::FileInfo::getTempPath() + "txnshape-cold.FCStd";
+    const std::string path = Base::FileInfo::getTempPath() + "txnshape-cold.TStd";
     ASSERT_TRUE(_doc->saveAs(path.c_str()));
     ASSERT_TRUE(box->Shape.getBlob());
     const std::string saved = box->Shape.getBlob()->hash();

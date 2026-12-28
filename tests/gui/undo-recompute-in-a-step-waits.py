@@ -265,7 +265,7 @@ CASES = (("recompute object, from the tree", by_tree, ["Recompute object", "Move
 
 
 def opened(tag, made):
-    path = os.path.join(OUT, "%s.FCStd" % "".join(c for c in tag if c.isalpha()))
+    path = os.path.join(OUT, "%s.TStd" % "".join(c for c in tag if c.isalpha()))
     shutil.copyfile(made, path)
     doc = FreeCAD.openDocument(path)
     settle(doc)
@@ -364,7 +364,7 @@ def run():
     boxes()
     DOCUMENT.SetBool("RecomputeOnUndo", True)       # as the user has it
     try:
-        made = os.path.join(OUT, "made.FCStd")
+        made = os.path.join(OUT, "made.TStd")
         build(made)
         for tag, steps, names in CASES:
             try:

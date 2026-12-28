@@ -120,7 +120,7 @@ protected:
     {
         if (_file.empty()) {
             _file = Base::FileInfo::getTempFileName();
-            _file += ".FCStd";
+            _file += ".TStd";
         }
         ASSERT_TRUE(_doc->saveAs(_file.c_str()));
         App::GetApplication().closeDocument(_doc->getName());

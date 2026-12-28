@@ -1025,7 +1025,7 @@ TEST_F(TransactionLogTest, saveRecordAndVersion)
     // The after values are written with the commit (sec 25.4).
     EXPECT_EQ(log().pendingCount(), 0u);
 
-    const std::string path = tmp() + "txnlog-save.FCStd";
+    const std::string path = tmp() + "txnlog-save.TStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
 
     // A snapshot resolves what was pending first (sec 21).
@@ -1091,7 +1091,7 @@ TEST_F(TransactionLogTest, historyInitialisedFromFile)
     auto obj = make("Obj");
     obj->Integer.setValue(11);
     doc()->commitTransaction();
-    const std::string path = tmp() + "txnlog-open.FCStd";
+    const std::string path = tmp() + "txnlog-open.TStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
 
     zipios::ZipFile zip(path);
@@ -1101,7 +1101,7 @@ TEST_F(TransactionLogTest, historyInitialisedFromFile)
     ASSERT_FALSE(fromFile.empty());
     // openDocument() hands back a document already open at that path, so
     // the file is opened under another name.
-    const std::string copy = tmp() + "txnlog-open-copy.FCStd";
+    const std::string copy = tmp() + "txnlog-open-copy.TStd";
     ASSERT_TRUE(Base::FileInfo(path).copyTo(copy.c_str()));
 
     // Both archive readers: the random-access one and the forward-only one
@@ -1168,7 +1168,7 @@ TEST_F(TransactionLogTest, historyInitialisedFromFile)
 TEST_F(TransactionLogTest, anOpenPutOffBehindAStepIsNoJump)
 {
     const std::string path = tmp() + "txnlog-putoff.FCStd";
-    const std::string next = tmp() + "txnlog-putoff-next.FCStd";
+    const std::string next = tmp() + "txnlog-putoff-next.TStd";
     App::DocumentParams::setTransactionLog(0);
     auto& app = App::GetApplication();
     App::Document* old = app.newDocument("putOffOld", "testUser");
@@ -1522,7 +1522,7 @@ TEST_F(TransactionLogTest, aSaveCollectsWhatVersionsLeft)
     for (int i = 0; i < 6; ++i)
         editAndVersion(doc(), obj, i);
     ASSERT_TRUE(log().store().uncollected());
-    const std::string path = tmp() + "txnlog-save-collects.FCStd";
+    const std::string path = tmp() + "txnlog-save-collects.TStd";
     removeAtEnd(path);
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     EXPECT_FALSE(log().store().uncollected());
@@ -1986,9 +1986,9 @@ TEST_F(TransactionLogTest, anAdoptedHistoryIsAFileOfItsOwn)
     auto obj = make("Obj");
     obj->Integer.setValue(1);
     doc()->commitTransaction();
-    const std::string path = tmp() + "txnlog-own.FCStd";
+    const std::string path = tmp() + "txnlog-own.TStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
-    const std::string copy = tmp() + "txnlog-own-copy.FCStd";
+    const std::string copy = tmp() + "txnlog-own-copy.TStd";
     ASSERT_TRUE(Base::FileInfo(path).copyTo(copy.c_str()));
 
     App::Document* opened = App::GetApplication().openDocument(copy.c_str(), false);
@@ -2035,7 +2035,7 @@ TEST_F(TransactionLogTest, embeddedHistoryRoundTrips)
     doc()->commitTransaction();
     const int64_t seqBefore = log().lastSeq();
 
-    const std::string path = tmp() + "txnlog-embed.FCStd";
+    const std::string path = tmp() + "txnlog-embed.TStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     // The save embedded the copy and named the version it becomes.
     auto history = Base::freecad_dynamic_cast<App::PropertyHistory>(doc()->getPropertyByName("History"));
@@ -2054,7 +2054,7 @@ TEST_F(TransactionLogTest, embeddedHistoryRoundTrips)
 
     // Opened elsewhere: the log continues from the embedded copy -- the
     // ops are there, v1 is there, and the file as found is version 2.
-    const std::string copy = tmp() + "txnlog-embed-copy.FCStd";
+    const std::string copy = tmp() + "txnlog-embed-copy.TStd";
     ASSERT_TRUE(Base::FileInfo(path).copyTo(copy.c_str()));
     App::Document* opened = App::GetApplication().openDocument(copy.c_str(), false);
     ASSERT_TRUE(opened);
@@ -2100,7 +2100,7 @@ TEST_F(TransactionLogTest, embeddedHistoryRoundTrips)
     App::GetApplication().closeDocument(opened->getName());
 
     // A copy without history carries none, and the live document keeps its.
-    const std::string plain = tmp() + "txnlog-embed-plain.FCStd";
+    const std::string plain = tmp() + "txnlog-embed-plain.TStd";
     ASSERT_TRUE(doc()->saveCopy(plain.c_str(), false));
     EXPECT_FALSE(history->isEmpty());
     {
@@ -2317,7 +2317,7 @@ TEST_F(TransactionLogTest, composedSnapshotIsTheFile)
     make("Other");
     doc()->commitTransaction();
 
-    const std::string path = tmp() + "txnlog-composed.FCStd";
+    const std::string path = tmp() + "txnlog-composed.TStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     zipios::ZipFile zip(path);
     std::unique_ptr<std::istream> entry(zip.getInputStream("Document.xml"));
@@ -2509,7 +2509,7 @@ TEST_F(TransactionLogTest, blobsAreEntitiesTheLogHolds)
     doc()->commitTransaction();
     setContent(obj, blobText(-1));
 
-    const std::string path = tmp + "txnlog-blob.FCStd";
+    const std::string path = tmp + "txnlog-blob.TStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     auto& store = log().store();
     // A version's blob is an entity under the name the archive gives it,
@@ -4278,9 +4278,9 @@ TEST_F(TransactionLogTest, whatVersionsLeftDoesNotTravelInAFile)
             editAndVersion(doc(), obj, ++value);
         ASSERT_TRUE(log().store().uncollected());
     };
-    const std::string file = tmp() + "txnlog-left.FCStd";
-    const std::string copy = tmp() + "txnlog-left-copy.FCStd";
-    const std::string again = tmp() + "txnlog-left-again.FCStd";
+    const std::string file = tmp() + "txnlog-left.TStd";
+    const std::string copy = tmp() + "txnlog-left-copy.TStd";
+    const std::string again = tmp() + "txnlog-left-again.TStd";
     const std::string folder = tmp() + "txnlog-left.d";
     for (const auto& path : {file, copy, again, folder})
         removeAtEnd(path);
@@ -4402,7 +4402,7 @@ TEST_F(TransactionLogTest, aSaveThatCannotCollectKeepsItsVersion)
     KeepVersions keep(50);
     const size_t before = log().store().versions().size();
     refuseCollections(log().path());
-    const std::string path = tmp() + "txnlog-save-cannot-collect.FCStd";
+    const std::string path = tmp() + "txnlog-save-cannot-collect.TStd";
     removeAtEnd(path);
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     log().flush();
@@ -4435,7 +4435,7 @@ TEST_F(TransactionLogTest, aSaveThatEvictsAndCannotCollectKeepsItsVersion)
     ASSERT_FALSE(log().store().uncollected());
     KeepVersions keep(2);
     refuseCollections(log().path());
-    const std::string path = tmp() + "txnlog-save-cannot-evict.FCStd";
+    const std::string path = tmp() + "txnlog-save-cannot-evict.TStd";
     removeAtEnd(path);
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     log().flush();
@@ -4467,8 +4467,8 @@ TEST_F(TransactionLogTest, aSaveThatCannotCollectWritesItsFileWhole)
         refuseCollections(log().path());
         refused = true;
     });
-    const std::string path = tmp() + "txnlog-save-file-whole.FCStd";
-    const std::string copy = tmp() + "txnlog-save-file-whole-copy.FCStd";
+    const std::string path = tmp() + "txnlog-save-file-whole.TStd";
+    const std::string copy = tmp() + "txnlog-save-file-whole-copy.TStd";
     removeAtEnd(path);
     removeAtEnd(copy);
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -5796,7 +5796,7 @@ TEST_F(TransactionLogTest, fileHistoryIsTheFilesAndLivesInItsDirectory)
     // the document's transient directory, registered under the file once
     // the document has one, and gone -- directory and registration -- with
     // the last document of the file.
-    const std::string path = tmp() + "txnlog-filehistory.FCStd";
+    const std::string path = tmp() + "txnlog-filehistory.TStd";
     Base::FileInfo(path).deleteFile();
     auto& history = doc()->getFileHistory();
     EXPECT_EQ(history.directory(), doc()->TransientDir.getStrValue());
@@ -5863,7 +5863,7 @@ TEST_F(TransactionLogTest, versionDocumentsShareTheFilesLog)
     obj->Integer.setValue(3);
     doc()->commitTransaction();
 
-    const std::string path = tmp() + "txnlog-versions.FCStd";
+    const std::string path = tmp() + "txnlog-versions.TStd";
     Base::FileInfo(path).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
 
@@ -5983,7 +5983,7 @@ TEST_F(TransactionLogTest, aNameSaysVersionOrBranch)
     // Sec 27.23, 27.24: after the file, `@v<num>`, `@<branch>@v<num>` or
     // `@<branch>@`; the file is the longest prefix that is one, so a branch
     // name may hold `@v`.
-    const std::string path = tmp() + "txnlog-names.FCStd";
+    const std::string path = tmp() + "txnlog-names.TStd";
     Base::FileInfo(path).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     App::FileHistory::NameParts parts;
@@ -6024,7 +6024,7 @@ TEST_F(TransactionLogTest, aPinnedVersionIsFrozen)
     doc()->openTransaction("two");
     obj->Integer.setValue(2);
     doc()->commitTransaction();
-    const std::string path = tmp() + "txnlog-frozen.FCStd";
+    const std::string path = tmp() + "txnlog-frozen.TStd";
     Base::FileInfo(path).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     auto history = App::FileHistory::find(path);
@@ -6185,7 +6185,7 @@ TEST_F(TransactionLogTest, aClosedFilesHistoryIsReadFromTheArchive)
     doc()->openTransaction("two");
     obj->Integer.setValue(2);
     doc()->commitTransaction();
-    const std::string path = tmp() + "txnlog-archive.FCStd";
+    const std::string path = tmp() + "txnlog-archive.TStd";
     Base::FileInfo(path).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     auto version = Base::freecad_dynamic_cast<App::PropertyString>(doc()->getPropertyByName("Version"));
@@ -6245,7 +6245,7 @@ TEST_F(TransactionLogTest, aClosedFilesHistoryIsReadFromTheArchive)
     EXPECT_FALSE(Base::FileInfo(dir).exists());
 
     // A file with no history in it has none to open.
-    const std::string plain = tmp() + "txnlog-archive-plain.FCStd";
+    const std::string plain = tmp() + "txnlog-archive-plain.TStd";
     Base::FileInfo(plain).deleteFile();
     App::DocumentParams::setTransactionLog(1);
     doc()->openTransaction("plain");
@@ -7764,7 +7764,7 @@ TEST_F(TransactionLogTest, redoAfterRedoEndsInTheSameState)
     App::GetApplication().closeDocument(recovered->getName());
 
     // Saved and opened again: the rows go on where they ended
-    const std::string path = tmp() + "redo.FCStd";
+    const std::string path = tmp() + "redo.TStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     const auto saved = stateOf(doc());
     closeAndRenew();
@@ -7930,9 +7930,9 @@ TEST_F(TransactionLogTest, anUndoLeavesWaitingWhatItsStepsRecomputeMade)
     EXPECT_FALSE(a->isTouched());
 
     // saved so and opened again, they are still marked
-    const std::string path = tmp() + "txnlog-waits-on.FCStd";
+    const std::string path = tmp() + "txnlog-waits-on.TStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
-    const std::string copy = tmp() + "txnlog-waits-on-copy.FCStd";
+    const std::string copy = tmp() + "txnlog-waits-on-copy.TStd";
     ASSERT_TRUE(Base::FileInfo(path).copyTo(copy.c_str()));
     App::Document* opened = App::GetApplication().openDocument(copy.c_str(), false);
     ASSERT_TRUE(opened);
@@ -8857,8 +8857,8 @@ TEST_F(TransactionLogTest, aRowIsKnownAcrossCopiesOfItsFile)
     App::DocumentParams::setTransactionLog(2);   // embedded
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
     edit(doc(), "two", [&]() { featureOf(doc(), "Obj")->Integer.setValue(2); });
-    const std::string path = tmp() + "txnlog-fork-ours.FCStd";
-    const std::string fork = tmp() + "txnlog-fork-theirs.FCStd";
+    const std::string path = tmp() + "txnlog-fork-ours.TStd";
+    const std::string fork = tmp() + "txnlog-fork-theirs.TStd";
     Base::FileInfo(path).deleteFile();
     Base::FileInfo(fork).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -8963,8 +8963,8 @@ TEST_F(TransactionLogTest, aForkIsImportedAsABranch)
         make("Obj")->Integer.setValue(1);
         make("Gone");
     });
-    const std::string path = tmp() + "txnlog-import-ours.FCStd";
-    const std::string fork = tmp() + "txnlog-import-theirs.FCStd";
+    const std::string path = tmp() + "txnlog-import-ours.TStd";
+    const std::string fork = tmp() + "txnlog-import-theirs.TStd";
     Base::FileInfo(path).deleteFile();
     Base::FileInfo(fork).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -9162,7 +9162,7 @@ TEST_F(TransactionLogTest, aForkIsImportedAsABranch)
     App::Document* stranger = App::GetApplication().newDocument("txnlogStranger", "stranger");
     stranger->setUndoMode(1);
     edit(stranger, "alone", [&]() { stranger->addObject("App::FeatureTest", "X"); });
-    const std::string strange = tmp() + "txnlog-import-stranger.FCStd";
+    const std::string strange = tmp() + "txnlog-import-stranger.TStd";
     Base::FileInfo(strange).deleteFile();
     ASSERT_TRUE(stranger->saveAs(strange.c_str()));
     App::GetApplication().closeDocument("txnlogStranger");
@@ -9216,8 +9216,8 @@ TEST_F(TransactionLogTest, aForkImportTakesTheBranchAskedForAndTheFilesItNames)
     App::DocumentParams::setTransactionLog(2);   // embedded
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
     const std::string tmp = this->tmp();
-    const std::string path = tmp + "txnlog-import2-ours.FCStd";
-    const std::string fork = tmp + "txnlog-import2-theirs.FCStd";
+    const std::string path = tmp + "txnlog-import2-ours.TStd";
+    const std::string fork = tmp + "txnlog-import2-theirs.TStd";
     Base::FileInfo(path).deleteFile();
     Base::FileInfo(fork).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -9353,8 +9353,8 @@ TEST_F(TransactionLogTest, aVersionOpenedWaitsForNoHistoryFile)
     App::DocumentParams::setTransactionLog(2);   // embedded
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
     const std::string tmp = this->tmp();
-    const std::string path = tmp + "txnlog-nohist-ours.FCStd";
-    const std::string fork = tmp + "txnlog-nohist-theirs.FCStd";
+    const std::string path = tmp + "txnlog-nohist-ours.TStd";
+    const std::string fork = tmp + "txnlog-nohist-theirs.TStd";
     Base::FileInfo(path).deleteFile();
     Base::FileInfo(fork).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -9413,8 +9413,8 @@ TEST_F(TransactionLogTest, aCopyThatTookFromThisFileNamesItsObjects)
     doc()->setLastObjectId(6000);
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
     const std::string tmp = this->tmp();
-    const std::string path = tmp + "txnlog-round-ours.FCStd";
-    const std::string fork = tmp + "txnlog-round-theirs.FCStd";
+    const std::string path = tmp + "txnlog-round-ours.TStd";
+    const std::string fork = tmp + "txnlog-round-theirs.TStd";
     Base::FileInfo(path).deleteFile();
     Base::FileInfo(fork).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -9530,7 +9530,7 @@ TEST_F(TransactionLogTest, aSentFileIsThereAfterACrash)
     std::string bytes;
     for (int i = 0; i < 5000; ++i)
         bytes += static_cast<char>((i * 31 + 7) & 0xff);
-    const int64_t kept = doc()->keepSentFile(bytes, "sent.FCStd", "lei", "invited");
+    const int64_t kept = doc()->keepSentFile(bytes, "sent.TStd", "lei", "invited");
     ASSERT_GT(kept, 0);
     doc()->openTransaction("after");
     featureOf(doc(), "Obj")->Integer.setValue(2);
@@ -9557,7 +9557,7 @@ TEST_F(TransactionLogTest, aSentFileIsThereAfterACrash)
     EXPECT_EQ(featureOf(recovered, "Obj")->Integer.getValue(), 2);
     const auto held = recovered->sentFiles();
     ASSERT_EQ(held.size(), 1u);
-    EXPECT_EQ(held.front().name, "sent.FCStd");
+    EXPECT_EQ(held.front().name, "sent.TStd");
     EXPECT_EQ(held.front().sender, "lei");
     EXPECT_EQ(held.front().senderKind, "invited");
     EXPECT_EQ(held.front().size, static_cast<int64_t>(bytes.size()));
@@ -9592,8 +9592,8 @@ TEST_F(TransactionLogTest, anObjectTheCopyBringsBackIsNotASecondOne)
     });
     const long back = featureOf(doc(), "Back")->getID();
     const std::string tmp = this->tmp();
-    const std::string path = tmp + "txnlog-undo-ours.FCStd";
-    const std::string fork = tmp + "txnlog-undo-theirs.FCStd";
+    const std::string path = tmp + "txnlog-undo-ours.TStd";
+    const std::string fork = tmp + "txnlog-undo-theirs.TStd";
     Base::FileInfo(path).deleteFile();
     Base::FileInfo(fork).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -9670,8 +9670,8 @@ TEST_F(TransactionLogTest, aMergeOfThisFilesRowsStaysAMerge)
     doc()->setLastObjectId(6000);
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
     const std::string tmp = this->tmp();
-    const std::string path = tmp + "txnlog-back-ours.FCStd";
-    const std::string fork = tmp + "txnlog-back-theirs.FCStd";
+    const std::string path = tmp + "txnlog-back-ours.TStd";
+    const std::string fork = tmp + "txnlog-back-theirs.TStd";
     Base::FileInfo(path).deleteFile();
     Base::FileInfo(fork).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -9810,8 +9810,8 @@ TEST_F(TransactionLogTest, aMergeThatLeftSomethingOutIsARowLikeAny)
     App::DocumentParams::setTransactionLog(2);   // embedded
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
     const std::string tmp = this->tmp();
-    const std::string path = tmp + "txnlog-left-ours.FCStd";
-    const std::string fork = tmp + "txnlog-left-theirs.FCStd";
+    const std::string path = tmp + "txnlog-left-ours.TStd";
+    const std::string fork = tmp + "txnlog-left-theirs.TStd";
     Base::FileInfo(path).deleteFile();
     Base::FileInfo(fork).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -9894,9 +9894,9 @@ TEST_F(TransactionLogTest, aFileWithNoHistoryIsImportedAsOneRow)
         make("Gone");
     });
     const std::string tmp = this->tmp();
-    const std::string path = tmp + "txnlog-state-ours.FCStd";
-    const std::string fork = tmp + "txnlog-state-theirs.FCStd";
-    const std::string strange = tmp + "txnlog-state-stranger.FCStd";
+    const std::string path = tmp + "txnlog-state-ours.TStd";
+    const std::string fork = tmp + "txnlog-state-theirs.TStd";
+    const std::string strange = tmp + "txnlog-state-stranger.TStd";
     for (const auto& file : {path, fork, strange})
         Base::FileInfo(file).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -10573,8 +10573,8 @@ TEST(FileHistorySamePath, aShortNameAndItsLongOneAreOneFile)
     EXPECT_TRUE(App::FileHistory::samePath(longPath, shortPath));
     EXPECT_TRUE(App::FileHistory::samePath(shortPath, longPath));
     // a file not there yet, under either spelling of its folder
-    EXPECT_TRUE(App::FileHistory::samePath(longPath + "\\New.FCStd", shortPath + "/New.FCStd"));
-    EXPECT_FALSE(App::FileHistory::samePath(longPath + "\\New.FCStd", shortPath + "\\Other.FCStd"));
+    EXPECT_TRUE(App::FileHistory::samePath(longPath + "\\New.TStd", shortPath + "/New.TStd"));
+    EXPECT_FALSE(App::FileHistory::samePath(longPath + "\\New.TStd", shortPath + "\\Other.TStd"));
     EXPECT_FALSE(App::FileHistory::samePath(longPath, fs::temp_directory_path().string()));
     fs::remove_all(dir);
 }
@@ -10596,10 +10596,10 @@ TEST(FileHistorySamePath, aFolderThatTellsCasesApartHasTwoFiles)
     const auto write = [](const fs::path& file) {
         std::ofstream(file) << file.filename().string();
     };
-    write(top / "any" / "Doc.FCStd");
-    EXPECT_TRUE(same(top / "any" / "Doc.FCStd", top / "any" / "DOC.fcstd"));
+    write(top / "any" / "Doc.TStd");
+    EXPECT_TRUE(same(top / "any" / "Doc.TStd", top / "any" / "DOC.tstd"));
     // not there yet
-    EXPECT_TRUE(same(top / "any" / "New.FCStd", top / "ANY" / "new.fcstd"));
+    EXPECT_TRUE(same(top / "any" / "New.TStd", top / "ANY" / "new.tstd"));
 
     // FileCaseSensitiveInfo, not in every SDK
     ULONG flags = 1;
@@ -10614,10 +10614,10 @@ TEST(FileHistorySamePath, aFolderThatTellsCasesApartHasTwoFiles)
         fs::remove_all(top, ec);
         GTEST_SKIP() << "this system sets no folder to tell cases apart";
     }
-    write(top / "apart" / "Doc.FCStd");
-    write(top / "apart" / "doc.FCStd");
-    EXPECT_FALSE(same(top / "apart" / "Doc.FCStd", top / "apart" / "doc.FCStd"));
-    EXPECT_TRUE(same(top / "apart" / "Doc.FCStd", top / "APART" / "Doc.FCStd"));
+    write(top / "apart" / "Doc.TStd");
+    write(top / "apart" / "doc.TStd");
+    EXPECT_FALSE(same(top / "apart" / "Doc.TStd", top / "apart" / "doc.TStd"));
+    EXPECT_TRUE(same(top / "apart" / "Doc.TStd", top / "APART" / "Doc.TStd"));
     fs::remove_all(top, ec);
 }
 #endif
@@ -11227,7 +11227,7 @@ TEST_F(TransactionLogTest, aVersionOpenedLeavesTheLogItsDocumentsName)
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
     const int64_t first = doc()->snapshotToLog();
     edit(doc(), "two", [&]() { featureOf(doc(), "Obj")->Integer.setValue(2); });
-    const std::string path = tmp() + "txnlog-names.FCStd";
+    const std::string path = tmp() + "txnlog-names.TStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     const std::string label = doc()->Label.getValue();
     ASSERT_EQ(log().store().getMeta("file"), path);
@@ -11264,8 +11264,8 @@ TEST_F(TransactionLogTest, noFolderLeavesWithADocument)
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
     for (const bool folder : {false, true}) {
         SCOPED_TRACE(folder ? "a folder" : "a file");
-        const std::string path = dir["zz saving"] + (folder ? "ours.d" : "ours.FCStd");
-        const std::string theirs = dir["zz-merged"] + (folder ? "copy2.FCStd" : "copy.FCStd");
+        const std::string path = dir["zz saving"] + (folder ? "ours.d" : "ours.TStd");
+        const std::string theirs = dir["zz-merged"] + (folder ? "copy2.TStd" : "copy.TStd");
         if (folder)
             fs::create_directories(fs::u8path(path));
         const App::SaveTrigger script("python:" + dir["zz-script"] + "save.py:20");
@@ -11326,7 +11326,7 @@ TEST_F(TransactionLogTest, noFolderLeavesWithADocument)
                       ->getOriginalFileName(), note);
 
         // Opened, what is stored in its history, unpacked: nor there
-        const std::string again = tmp() + (folder ? "again.d" : "again.FCStd");
+        const std::string again = tmp() + (folder ? "again.d" : "again.TStd");
         fs::copy(fs::u8path(path), fs::u8path(again), fs::copy_options::recursive);
         auto opened = App::GetApplication().openDocument(again.c_str());
         ASSERT_TRUE(opened);
@@ -11415,8 +11415,8 @@ TEST_F(TransactionLogTest, aLogSavedBeforeIsCleanedAndMergesBothWays)
     // delta on one, and what is put into a log cleaned already.
     App::DocumentParams::setTransactionLog(2);   // embedded
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
-    const std::string ours = tmp() + "txnlog-old-ours.FCStd";
-    const std::string theirs = tmp() + "txnlog-old-theirs.FCStd";
+    const std::string ours = tmp() + "txnlog-old-ours.TStd";
+    const std::string theirs = tmp() + "txnlog-old-theirs.TStd";
     ASSERT_TRUE(doc()->saveAs(ours.c_str()));
 
     const std::string rest(400, 'x');

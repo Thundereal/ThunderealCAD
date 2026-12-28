@@ -57,7 +57,7 @@ def crash():
             " height 50\n}\n"
         )
         lines.append("camera " + cameraPosition(view))
-        path = os.path.join(os.path.dirname(OUT), "recovercheck.FCStd")
+        path = os.path.join(os.path.dirname(OUT), "recovercheck.TStd")
         doc.saveAs(path)
         view.viewIsometric()
         doc.openTransaction("length")

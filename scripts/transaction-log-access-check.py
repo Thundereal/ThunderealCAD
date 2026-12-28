@@ -238,7 +238,7 @@ def run():
         box = doc.addObject("Part::Box", "Box")
         doc.commitTransaction()
         doc.recompute()
-        doc.saveAs(os.path.join(where, "access.FCStd"))
+        doc.saveAs(os.path.join(where, "access.TStd"))
         settle()
 
         # Two who came to it and wrote a row each: the log knows them.
@@ -549,7 +549,7 @@ def run():
         part = two.addObject("Part::Box", "Box")
         two.commitTransaction()
         two.recompute()
-        two.saveAs(os.path.join(where, "refusal.FCStd"))
+        two.saveAs(os.path.join(where, "refusal.TStd"))
 
         def step(name, prop, value):
             two.openTransaction(name)

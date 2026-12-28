@@ -129,7 +129,7 @@ class ElementAppearanceMadeTest(unittest.TestCase):
         was = [tuple(round(v, 3) for v in m.DiffuseColor) for m in drawn(self.cut)]
         self.assertIn(GREEN, was)
         folder = _temp.mkdtemp(prefix="fc-ea-")
-        path = os.path.join(folder, "made.FCStd")
+        path = os.path.join(folder, "made.TStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)
@@ -297,7 +297,7 @@ class ElementAppearanceNamesTest(unittest.TestCase):
         self.box.Transparency = 30
         self.box.LineColor = BLUE[:3]
         folder = _temp.mkdtemp(prefix="fc-ea-")
-        path = os.path.join(folder, "names.FCStd")
+        path = os.path.join(folder, "names.TStd")
         self.doc.saveAs(path)
         with zipfile.ZipFile(path) as z:
             xml = z.read("Document.xml").decode("utf-8")
@@ -498,7 +498,7 @@ class ElementAppearanceLinkTest(unittest.TestCase):
         self.give(RED)
         self.link.ElementAppearance["Face6"] = BLUE
         folder = _temp.mkdtemp(prefix="fc-ea-")
-        path = os.path.join(folder, "link.FCStd")
+        path = os.path.join(folder, "link.TStd")
         self.doc.saveAs(path)
         with zipfile.ZipFile(path) as z:
             xml = z.read("Document.xml").decode("utf-8")
@@ -551,9 +551,9 @@ class ElementAppearanceLinkTest(unittest.TestCase):
         # look was in nothing else
         folder = _temp.mkdtemp(prefix="fc-ea-")
         paths = []
-        for schema in (5, 4):
+        for schema, name in ((5, "kept.TStd"), (4, "kept.FCStd")):
             self.doc.SaveSchemaVersion = schema
-            paths.append(os.path.join(folder, "kept%d.FCStd" % schema))
+            paths.append(os.path.join(folder, name))
             self.doc.saveAs(paths[-1])
         for path in paths:
             App.closeDocument(self.doc.Name)
@@ -706,7 +706,7 @@ class ElementAppearanceMergeTest(unittest.TestCase):
         self.bare.Shape = Part.makeBox(10, 10, 10)
         self.doc.recompute()
         self.doc.commitTransaction()
-        self.doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-ea-merge-"), "merge.FCStd"))
+        self.doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-ea-merge-"), "merge.TStd"))
 
     def tearDown(self):
         App.closeDocument(self.doc.Name)
@@ -844,7 +844,7 @@ class ElementAppearanceLinkMergeTest(unittest.TestCase):
         self.part.Placement.Base = App.Vector(0, 0, 20)
         self.doc.recompute()
         self.doc.commitTransaction()
-        self.doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-ea-lmerge-"), "merge.FCStd"))
+        self.doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-ea-lmerge-"), "merge.TStd"))
         self.at = "main"
 
     def tearDown(self):

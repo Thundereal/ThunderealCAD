@@ -131,7 +131,7 @@ def run():
         image = make_image(os.path.join(tmp, "env.png"))
         image_hash = sha1(image)
         image_bytes = read_bytes(image)
-        project = os.path.join(tmp, "viewblob.FCStd")
+        project = os.path.join(tmp, "viewblob.TStd")
 
         # --- Embed the environment image on the view.
         doc = FreeCAD.newDocument("BlobGui")

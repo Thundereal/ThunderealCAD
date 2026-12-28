@@ -113,7 +113,7 @@ def run():
         doc = App.newDocument("Outer")
         doc.addObject("Part::Box", "Box")
         doc.recompute()
-        doc.saveAs(os.path.join(where, "outer.FCStd"))
+        doc.saveAs(os.path.join(where, "outer.TStd"))
         Gui.getDocument(doc.Name).save()   # as the desktop saves: not modified
         settle(300)
         outer = doc.Name
@@ -135,7 +135,7 @@ def run():
         text = seen.get("text", "")
         check("saving it says first that it is not the branch the file is checked out on, "
               "and which is (%r)" % (text,),
-              text.startswith("This is branch away of outer.FCStd, not the branch the file is "
+              text.startswith("This is branch away of outer.TStd, not the branch the file is "
                               "checked out on: that is main, in %s." % doc.Label)
               and "left open" not in seen)
         check("and still offers to save it over the file, or to history (%r)"

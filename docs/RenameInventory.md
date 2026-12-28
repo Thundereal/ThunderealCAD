@@ -220,8 +220,27 @@ the ecosystem the product depends on:
     the document lives at `Part.TStd` from then on. The Gui says so in one
     dialog (`Document::getSaveFileName`).
   - Save As and Save a Copy name the file for the format chosen; the name
-    field follows the Standard/Compact toggle as it is flipped. A Python
-    `saveAs()` given an explicit name writes exactly that name.
+    field follows the Standard/Compact toggle as it is flipped.
+  - **Revised 2026-12-27 (register 1220): the name and the format match
+    everywhere.** FreeCAD 1.1 and older open a schema 5 file named `.FCStd` as
+    an empty document, and save that over it.
+    - A script's name decides the format: `saveAs("x.FCStd")` and
+      `saveCopy("x.FCStd")` write a standard file, `.TStd` a compact one
+      (`Document::saveAsNamed`, `saveCopyNamed`), whatever `SaveSchemaVersion`
+      says. A script's `save()` of a standard file writes a standard file again
+      (`saveNamed`); the raise above is for a Save in the window, which a
+      script is told apart from by `SaveTrigger`.
+    - A schema 5 file renamed to `.FCStd` is saved as its `.TStd` sibling, the
+      renamed one untouched -- unless that sibling is there: nobody asked to
+      write over it, so the save stays where it is and says so.
+    - What a standard file does not hold is said in the Report view, once for a
+      document: texture images, a user's own materials, and the history, where
+      the file had one or it has a named or commented version or a second
+      branch.
+    - Files the program names itself (parts of a STEP import, an exported set)
+      take the ending of the format they are in.
+    - Every schema 5 file begins with a readable text, `README.txt`, on which
+      another FreeCAD refuses the archive (`compactFileNote()`).
   - Links are NOT redirected. Opening a missing `Part.FCStd` whose
     `Part.TStd` exists -- a link's target, a recent file -- fails as before,
     and the error names the sibling.

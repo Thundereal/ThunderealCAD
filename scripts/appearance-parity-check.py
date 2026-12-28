@@ -296,7 +296,7 @@ def run():
     check("the cut's face takes the whole of it (%r)" % sorted(set(glossy)), 0.25 in glossy)
 
     # Saved and read: what is drawn is in the file, and is not made again.
-    path = os.path.join(folder, "ParityCut.FCStd")
+    path = os.path.join(folder, "ParityCut.TStd")
     doc.saveAs(path)
     was = {o.Name: colours(o) for o in doc.Objects if ours(o)}
     App.closeDocument(doc.Name)
@@ -437,7 +437,7 @@ def run():
     kept = []
     for schema in (5, 4):
         doc.SaveSchemaVersion = schema
-        kept.append(os.path.join(folder, "kept%d.FCStd" % schema))
+        kept.append(os.path.join(folder, "kept%d.TStd" % schema))
         doc.saveAs(kept[-1])
     App.closeDocument(doc.Name)
     for schema, path in zip((5, 4), kept):

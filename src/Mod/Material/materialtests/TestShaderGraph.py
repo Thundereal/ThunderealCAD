@@ -294,7 +294,7 @@ class ShaderGraphTestCases(unittest.TestCase):
         doc, obj = self.boxWith(self.libraryCard())
         binding = Materials.materializeShaderGraph(obj, "ShapeMaterial")
         program = binding.ElementList[0].Programs[0]
-        path = os.path.join(self.tmp, "materialized.FCStd")
+        path = os.path.join(self.tmp, "materialized.TStd")
         doc.saveAs(path)
         docName, objName = doc.Name, obj.Name
         bindingName, programName = binding.Name, program.Name

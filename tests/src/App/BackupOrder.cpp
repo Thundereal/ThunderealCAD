@@ -74,9 +74,9 @@ private:
 TEST_F(BackupOrderTest, theOldestGoesNotTheLargest)
 {
     App::DocumentParams::setCountBackupFiles(5);
-    ASSERT_TRUE(_doc->saveAs((_dir + "/part.FCStd").c_str()));
-    const fs::path old = path("part.old.FCBak");
-    const fs::path large = path("part.large.FCBak");
+    ASSERT_TRUE(_doc->saveAs((_dir + "/part.TStd").c_str()));
+    const fs::path old = path("part.old.TBak");
+    const fs::path large = path("part.large.TBak");
     std::ofstream(old, std::ios::binary) << "old";
     if (!tests::makeHoleFile(large, std::uint64_t(3) << 30)) {
         GTEST_SKIP() << "no file of 3 GB without its room here";

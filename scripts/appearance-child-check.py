@@ -177,7 +177,7 @@ def bound(tmp):
     check("asked again they are the parts'", faces(ch) == "B Y G Y Y Y B40 B40 B40 B40", faces(ch))
     for schema in (5, 4):
         doc.SaveSchemaVersion = schema
-        path = os.path.join(tmp, "bound%d.FCStd" % schema)
+        path = os.path.join(tmp, "bound%d.TStd" % schema)
         doc.saveCopy(path)
         other = opened(path)
         c = other.getObject("Group").ViewObject.ChildViewProvider
@@ -291,7 +291,7 @@ def unbound(tmp):
     check("a new shape is drawn the same", faces(ch) == "R G G G R G", faces(ch))
     for schema in (5, 4):
         doc.SaveSchemaVersion = schema
-        path = os.path.join(tmp, "unbound%d.FCStd" % schema)
+        path = os.path.join(tmp, "unbound%d.TStd" % schema)
         doc.saveCopy(path)
         other = opened(path)
         l = other.getObject("Plain")

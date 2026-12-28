@@ -1663,7 +1663,7 @@ class RegressionTests(unittest.TestCase):
         import FreeCAD
 
         doc = FreeCAD.newDocument("ShapeMaterialType")
-        path = os.path.join(_temp.mkdtemp(), "shape_material_type.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "shape_material_type.TStd")
         try:
             obj = doc.addObject("Part::Feature", "Box")
             obj.Shape = Part.makeBox(1, 1, 1)

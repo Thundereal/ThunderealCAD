@@ -369,7 +369,7 @@ def judge_back():
 def abort_after_snap(how):
     select_only([])
     doc().recompute()
-    path = os.path.join(OUT, DOC + ".FCStd")
+    path = os.path.join(OUT, DOC + ".TStd")
     if not doc().FileName:
         doc().saveAs(path)
     gdoc().save()

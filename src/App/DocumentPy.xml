@@ -24,13 +24,25 @@ segments.</UserDocu>
     </Methode>
     <Methode Name="save">
       <Documentation>
-        <UserDocu>Save the document to disk</UserDocu>
+        <UserDocu>save() -> None
+
+Save the document to its file, in the format its name says: x.FCStd is a standard
+file, which every FreeCAD opens, and x.TStd a compact one, for this program. A
+compact file somebody has renamed to x.FCStd is left as it is, and the document
+saved as x.TStd beside it: FileName says where it is.</UserDocu>
       </Documentation>
       <Sandbox tier="call"/>
     </Methode>
     <Methode Name="saveAs">
       <Documentation>
-        <UserDocu>Save the document under a new name to disk</UserDocu>
+        <UserDocu>saveAs(path) -> None
+
+Save the document under a new name to disk. The name decides the format, and the
+document goes on in it: x.FCStd is a standard file, which every FreeCAD opens, and
+x.TStd a compact one, for this program. With no such ending the document keeps its
+format and the name gets the ending. A standard file does not hold the document's
+history, texture images, nor materials of your own; where there are any, the Report
+view says so.</UserDocu>
       </Documentation>
       <Sandbox tier="call"/>
     </Methode>
@@ -52,7 +64,8 @@ off or the history holds no such save.</UserDocu>
       <Documentation>
         <UserDocu>saveCopy(path, withHistory=True)
 
-Save a copy of the document under a new name to disk. withHistory=False
+Save a copy of the document under a new name to disk, in the format the name
+says, as saveAs() does; the document itself keeps its own. withHistory=False
 leaves the embedded transaction log out of the copy
 (docs/TransactionLogJournal.md sec 13.3).</UserDocu>
       </Documentation>

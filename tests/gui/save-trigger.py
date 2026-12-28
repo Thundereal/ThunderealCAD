@@ -90,7 +90,7 @@ def run():
         settle(0.5)
 
         # -- Python ----------------------------------------------------
-        path = os.path.join(OUT, DOC + ".FCStd")
+        path = os.path.join(OUT, DOC + ".TStd")
         doc.saveAs(path)
         settle(0.5)
         t = trigger_of(doc)

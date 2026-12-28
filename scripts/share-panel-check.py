@@ -251,7 +251,7 @@ def served_branches(panel):
         logged = App.newDocument("Logged")
         logged.addObject("Part::Box", "Box")
         logged.recompute()
-        logged.saveAs(os.path.join(where, "logged.FCStd"))
+        logged.saveAs(os.path.join(where, "logged.TStd"))
         first = [b["name"] for b in logged.getTransactionBranches()
                  if b["id"] == logged.getTransactionCursor()["branch"]][0]
         check("no branch served, the panel lists none %r" % (branch_rows(panel),),
@@ -361,12 +361,12 @@ def run():
         check("changed there, the preference follows at once %r"
               % (share.GetInt("UploadLimitMB", 0),), share.GetInt("UploadLimitMB", 0) == 1)
         big = base64.b64encode(b"x" * (1024 * 1024 + 4096)).decode()
-        reply = control({"op": "requests.send", "name": "big.FCStd", "data": big})
+        reply = control({"op": "requests.send", "name": "big.TStd", "data": big})
         check("and the next file past it is refused %r" % (reply.get("code"),),
               reply.get("ok") is False and reply.get("code") == "TooLarge")
         spin.setValue(2)
         settle()
-        reply = control({"op": "requests.send", "name": "big.FCStd", "data": big})
+        reply = control({"op": "requests.send", "name": "big.TStd", "data": big})
         check("raised, the same file is taken %r" % (reply.get("ok"),), reply.get("ok") is True)
         # What waits is bounded too: all of one document's files together.
         total = panel.findChild(QtWidgets.QSpinBox, "shareRequestsTotal")
@@ -374,14 +374,14 @@ def run():
               total.value() == 64 and total.isEnabled())
         total.setValue(2)
         settle()
-        reply = control({"op": "requests.send", "name": "more.FCStd", "data": big})
+        reply = control({"op": "requests.send", "name": "more.TStd", "data": big})
         check("a file that would take it past is refused %r"
               % ((share.GetInt("RequestsTotalMB", 0), reply.get("code")),),
               share.GetInt("RequestsTotalMB", 0) == 2 and reply.get("ok") is False
               and reply.get("code") == "TooMany")
         for r in Gui.serveRequests():
             Gui.serveDropRequest(r["id"], r["doc"])
-        reply = control({"op": "requests.send", "name": "more.FCStd", "data": big})
+        reply = control({"op": "requests.send", "name": "more.TStd", "data": big})
         check("and taken once the one that waited is dealt with %r" % (reply.get("ok"),),
               reply.get("ok") is True)
         total.setValue(64)

@@ -1617,7 +1617,7 @@ class TestAnimation(unittest.TestCase):
         self.assertGreaterEqual(cache["Loaded"], len(times) - 2)
         # A save writes the design, and keeps the workers' frames: they name
         # their strings in tables of their own, not the file's
-        path = os.path.join(_temp.folder(), "TestAnimationWorkers.FCStd")
+        path = os.path.join(_temp.folder(), "TestAnimationWorkers.TStd")
         self.files.append(path)
         self.doc.saveAs(path)
         self.assertEqual(len(self.anim.cacheInfo()["Times"]), len(times))
@@ -1697,7 +1697,7 @@ class TestAnimation(unittest.TestCase):
             self.assertEqual(self.frameFacts(cut), facts, t)
         # And they are the file's: saved, and back as they were
         self.anim.stop()
-        path = os.path.join(_temp.folder(), "TestAnimationWorkerIds.FCStd")
+        path = os.path.join(_temp.folder(), "TestAnimationWorkerIds.TStd")
         self.files.append(path)
         self.doc.saveAs(path)
         cutName = cut.Name

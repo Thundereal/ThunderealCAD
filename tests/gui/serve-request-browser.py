@@ -257,11 +257,11 @@ def build():
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(where, "served.FCStd"))
+        doc.saveAs(os.path.join(where, "served.TStd"))
 
         # The host keeps a sent file unread (H6), so what it holds need not
         # be a document: bytes no two runs share, compared as they come.
-        sent = os.path.join(where, "large.FCStd")
+        sent = os.path.join(where, "large.TStd")
         data = os.urandom(SIZE)
         state["sha"] = hashlib.sha1(data).hexdigest()
         with open(sent, "wb") as f:
@@ -322,7 +322,7 @@ def verify():
             note("---- driver log")
             note(run.tail(25))
         check("the page has the row, and says the file was sent",
-              out.get("row") is True and (out.get("alert") or "").startswith("Sent large.FCStd")
+              out.get("row") is True and (out.get("alert") or "").startswith("Sent large.TStd")
               and run.code == 0, (run.code, out.get("alert"), run.error))
         progress = out.get("progress") or []
         check("while it went, the page said how far it had got, and ended at the whole",
@@ -336,12 +336,12 @@ def verify():
         doc = state["doc"]
         waiting = FreeCADGui.serveRequests(doc.Name)
         check("the host has it waiting, unread, under the page's name",
-              len(waiting) == 1 and waiting[0]["name"] == "large.FCStd"
+              len(waiting) == 1 and waiting[0]["name"] == "large.TStd"
               and waiting[0]["size"] == SIZE and waiting[0]["sender"] == CLIENT
               and waiting[0]["inLog"] is True,
               [(r["name"], r["size"], r["sender"]) for r in waiting])
         if waiting:
-            copy = os.path.join(state["where"], "kept.FCStd")
+            copy = os.path.join(state["where"], "kept.TStd")
             doc.writeTransactionSentFile(waiting[0]["id"], copy)
             with open(copy, "rb") as f:
                 kept = hashlib.sha1(f.read()).hexdigest()

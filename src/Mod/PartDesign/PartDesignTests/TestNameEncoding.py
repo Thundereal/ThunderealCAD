@@ -138,7 +138,7 @@ class TestNameEncoding(unittest.TestCase):
             ("FaceRefs_v1-1-4.FCStd", True),
         ):
             self.open(name)
-            path = os.path.join(_temp.folder(), "PartDesignTestNameEncoding.FCStd")
+            path = os.path.join(_temp.folder(), "PartDesignTestNameEncoding.TStd")
             self.Doc.saveAs(path)
             FreeCAD.closeDocument(self.Doc.Name)
             self.Doc = FreeCAD.openDocument(path)
@@ -179,7 +179,7 @@ class TestNameEncodingAcrossDocuments(unittest.TestCase):
         return doc
 
     def save(self, doc):
-        path = os.path.join(_temp.folder(), doc.Name + ".FCStd")
+        path = os.path.join(_temp.folder(), doc.Name + ".TStd")
         doc.saveAs(path)
         self.files.append(path)
         return path

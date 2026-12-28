@@ -265,7 +265,7 @@ def run():
         # A save draws the file's thumbnail, once
         import zipfile
 
-        path = os.path.join(OUT, "Saved.FCStd")
+        path = os.path.join(OUT, "Saved.TStd")
         drawn = FreeCADGui.thumbnailRenders()
         doc.saveAs(path)
         drawn = FreeCADGui.thumbnailRenders() - drawn

@@ -144,8 +144,8 @@ def run():
         box = doc.addObject("Part::Box", "Box")
         doc.commitTransaction()
         doc.recompute()
-        path = os.path.join(where, "ours.FCStd")
-        copy = os.path.join(where, "mine.FCStd")
+        path = os.path.join(where, "ours.TStd")
+        copy = os.path.join(where, "mine.TStd")
         doc.saveAs(path)
         shutil.copyfile(path, copy)
         settle()
@@ -173,19 +173,19 @@ def run():
             check("no request, no list", not requests.isVisible() and Gui.serveRequests() == [])
 
             # H5: a connection that may only look may not send.
-            reply = send(copy, "mine.FCStd", 7, "view")
+            reply = send(copy, "mine.TStd", 7, "view")
             check("a view-only connection is refused (%r)" % reply.get("code"),
                   reply.get("ok") is False and Gui.serveRequests() == [])
             # H4: the name is a name, the data is the file, the cap is a setting.
             reply = control({"op": "requests.send", "name": "", "data": ""})
             check("no name is refused", reply.get("ok") is False)
-            reply = control({"op": "requests.send", "name": "x.FCStd", "data": "!!!!"})
+            reply = control({"op": "requests.send", "name": "x.TStd", "data": "!!!!"})
             check("what is not base64 is refused", reply.get("ok") is False)
             big = os.path.join(where, "big.bin")
             with open(big, "wb") as handle:
                 handle.write(os.urandom(1024 * 1024 + 4096))
             share.SetInt("UploadLimitMB", 1)
-            reply = send(big, "big.FCStd")
+            reply = send(big, "big.TStd")
             check("past the limit set, refused as too large (%r)" % reply.get("code"),
                   reply.get("ok") is False and reply.get("code") == "TooLarge"
                   and Gui.serveRequests() == [])
@@ -206,9 +206,9 @@ def run():
             branches = [b["name"] for b in doc.getTransactionBranches()]
             documents = len(App.listDocuments())
             undo = list(doc.UndoNames)
-            reply = send(copy, "../../mine.FCStd", 7, "edit")
+            reply = send(copy, "../../mine.TStd", 7, "edit")
             check("an editor's file is taken (%r)" % reply,
-                  reply.get("ok") is True and reply.get("name") == "mine.FCStd"
+                  reply.get("ok") is True and reply.get("name") == "mine.TStd"
                   and reply.get("size") == os.path.getsize(copy) and "path" not in reply)
             sent = Gui.serveRequests(doc.Name)
             held = doc.getTransactionSentFiles()
@@ -222,17 +222,17 @@ def run():
             check("and not read: one row that says so, no branch, no document, no undo step (%r)"
                   % [(t["kind"], t["name"], t["author"]) for t in now[log:]],
                   len(now) == log + 1 and now[-1]["kind"] == "request"
-                  and now[-1]["name"] == "mine.FCStd" and "guest" in now[-1]["author"]
+                  and now[-1]["name"] == "mine.TStd" and "guest" in now[-1]["author"]
                   and doc.getTransactionOps(now[-1]["seq"]) == []
                   and [b["name"] for b in doc.getTransactionBranches()] == branches
                   and len(App.listDocuments()) == documents and list(doc.UndoNames) == undo)
             listed = rows(requests)
             check("the panel lists it with who sent it (%r)" % listed,
-                  requests.isVisible() and len(listed) == 1 and listed[0][0] == "mine.FCStd"
+                  requests.isVisible() and len(listed) == 1 and listed[0][0] == "mine.TStd"
                   and "guest" in listed[0][1] and "not read" in listed[0][3])
 
             # A copy of it, to look at somewhere else: the bytes as they came.
-            aside = os.path.join(where, "aside.FCStd")
+            aside = os.path.join(where, "aside.TStd")
             QtCore.QMetaObject.invokeMethod(
                 dock, "saveRequestAs", QtCore.Qt.DirectConnection,
                 QtCore.Q_ARG("qulonglong", sent[0]["id"]), QtCore.Q_ARG(str, aside),
@@ -245,7 +245,7 @@ def run():
             total = share.GetInt("RequestsTotalMB", 64)
             share.SetInt("UploadLimitMB", 2)
             share.SetInt("RequestsTotalMB", 1)
-            reply = send(big, "big.FCStd")
+            reply = send(big, "big.TStd")
             check("past what may wait, refused as too many (%r)" % reply.get("code"),
                   reply.get("ok") is False and reply.get("code") == "TooMany"
                   and len(Gui.serveRequests()) == 1)
@@ -253,7 +253,7 @@ def run():
             share.SetInt("UploadLimitMB", limit)
 
             # A second one, dropped unread.
-            reply = send(copy, "mine.FCStd", 7, "edit")
+            reply = send(copy, "mine.TStd", 7, "edit")
             # The panel rebuilds on its timer, not in the signal (TransactionLog
             # sec 37.7 item 14)
             settle()
@@ -312,7 +312,7 @@ def run():
             reply = part(0)
             check("pieces: the first taken (%r)" % (reply.get("received"),),
                   reply.get("received") == piece and Gui.serveUploads() == (1, piece))
-            reply = control({"op": "requests.send", "name": "large.FCStd", "upload": upload})
+            reply = control({"op": "requests.send", "name": "large.TStd", "upload": upload})
             check("pieces: the file named before it has all come is refused (%r)"
                   % (reply.get("message"),),
                   reply.get("code") == "BadRequest" and len(Gui.serveRequests()) == 1)
@@ -321,16 +321,16 @@ def run():
             check("pieces: all of it come, held until taken (%r)" % (Gui.serveUploads(),),
                   reply.get("received") == len(large)
                   and Gui.serveUploads() == (1, len(large)))
-            reply = control({"op": "requests.send", "name": "large.FCStd", "upload": upload},
+            reply = control({"op": "requests.send", "name": "large.TStd", "upload": upload},
                             8)
             check("pieces: another connection cannot take it (%r)" % reply.get("code"),
                   reply.get("code") == "UnknownUpload" and len(Gui.serveRequests()) == 1)
-            reply = control({"op": "requests.send", "name": "large.FCStd", "upload": upload})
+            reply = control({"op": "requests.send", "name": "large.TStd", "upload": upload})
             check("pieces: taken as a request, 60 MB (%r)" % (reply,),
                   reply.get("ok") is True and reply.get("size") == len(large)
                   and len(Gui.serveRequests()) == 2 and Gui.serveUploads() == (0, 0))
             bigone = reply.get("request")
-            aside = os.path.join(where, "large.FCStd")
+            aside = os.path.join(where, "large.TStd")
             QtCore.QMetaObject.invokeMethod(
                 dock, "saveRequestAs", QtCore.Qt.DirectConnection,
                 QtCore.Q_ARG("qulonglong", bigone), QtCore.Q_ARG(str, aside),
@@ -339,7 +339,7 @@ def run():
                   os.path.isfile(aside) and open(aside, "rb").read() == large)
             if os.path.isfile(aside):
                 os.remove(aside)
-            reply = control({"op": "requests.send", "name": "large.FCStd", "upload": upload})
+            reply = control({"op": "requests.send", "name": "large.TStd", "upload": upload})
             check("pieces: taken once, the number let go (%r)" % reply.get("code"),
                   reply.get("code") == "UnknownUpload" and len(Gui.serveRequests()) == 2)
             Gui.serveDropRequest(bigone, doc.Name)
@@ -394,13 +394,13 @@ def run():
                   reply.get("code") == "UnknownUpload")
             for at in range(2 * piece, len(large), piece):
                 reply = part(at, 9)
-            reply = control({"op": "requests.send", "name": "resumed.FCStd", "upload": upload},
+            reply = control({"op": "requests.send", "name": "resumed.TStd", "upload": upload},
                             9)
             check("resume: the rest sent from there, and taken whole (%r)" % (reply.get("size"),),
                   reply.get("ok") is True and reply.get("size") == len(large)
                   and Gui.serveUploads() == (0, 0) and not os.path.exists(on_disk))
             resumed = reply.get("request")
-            aside = os.path.join(where, "resumed.FCStd")
+            aside = os.path.join(where, "resumed.TStd")
             QtCore.QMetaObject.invokeMethod(
                 dock, "saveRequestAs", QtCore.Qt.DirectConnection,
                 QtCore.Q_ARG("qulonglong", resumed), QtCore.Q_ARG(str, aside),
@@ -488,7 +488,7 @@ def run():
             App.closeDocument(fork.Name)
             App.setActiveDocument(doc.Name)
             settle()
-            reply = send(copy, "mine.FCStd", 7, "edit")
+            reply = send(copy, "mine.TStd", 7, "edit")
             seen = {}
             QtCore.QTimer.singleShot(300, lambda: drive(seen, "Width"))
             QtCore.QMetaObject.invokeMethod(
@@ -500,8 +500,8 @@ def run():
                   % seen.get("title"),
                   seen.get("found") is True and abs(doc.getObject("Box").Height.Value - 25) < 1e-9
                   and doc.getTransactionSentFiles() == [] and Gui.serveRequests() == [])
-            send(copy, "one.FCStd", 7, "edit")
-            send(copy, "two.FCStd", 7, "edit")
+            send(copy, "one.TStd", 7, "edit")
+            send(copy, "two.TStd", 7, "edit")
             settle(100)
             check("two more wait", len(Gui.serveRequests()) == 2 and len(rows(requests)) == 2)
             QtCore.QMetaObject.invokeMethod(dock, "dropAllRequests", QtCore.Qt.DirectConnection)
@@ -554,7 +554,7 @@ def run():
             App.closeDocument(fork.Name)
             App.setActiveDocument(doc.Name)
             settle()
-            reply = send(copy, "stops.FCStd", 7, "edit")
+            reply = send(copy, "stops.TStd", 7, "edit")
             os.environ["FC_TXNLOG_IMPORT_STOP_AT"] = "theirs second"
             QtCore.QMetaObject.invokeMethod(
                 dock, "bringRequestOnly", QtCore.Qt.DirectConnection,

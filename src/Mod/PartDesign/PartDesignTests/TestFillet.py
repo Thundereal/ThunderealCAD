@@ -237,7 +237,7 @@ class TestFillet(unittest.TestCase):
         self.Doc.recompute()
         self.assertTrue(fillet.isValid())
         # the document's name kept: tearDown closes it by that
-        path = os.path.join(_temp.mkdtemp(), 'PartDesignTestFillet.FCStd')
+        path = os.path.join(_temp.mkdtemp(), 'PartDesignTestFillet.TStd')
         self.Doc.saveAs(path)
         FreeCAD.closeDocument(self.Doc.Name)
         self.Doc = FreeCAD.openDocument(path)
@@ -702,7 +702,7 @@ class TestFilletCorners(unittest.TestCase):
         volume = self.recompute()
         path = _temp.mkdtemp(prefix='FilletCorners')
         try:
-            name = os.path.join(path, 'corners.FCStd')
+            name = os.path.join(path, 'corners.TStd')
             self.Doc.saveAs(name)
             FreeCAD.closeDocument(self.Doc.Name)
             self.Doc = FreeCAD.openDocument(name)
@@ -733,7 +733,7 @@ class TestFilletCorners(unittest.TestCase):
         # saved and restored
         path = _temp.mkdtemp(prefix='FilletCorners')
         try:
-            name = os.path.join(path, 'depth.FCStd')
+            name = os.path.join(path, 'depth.TStd')
             self.Doc.saveAs(name)
             FreeCAD.closeDocument(self.Doc.Name)
             self.Doc = FreeCAD.openDocument(name)
@@ -779,8 +779,8 @@ class TestFilletCorners(unittest.TestCase):
         volume = self.recompute()
         path = _temp.mkdtemp(prefix='FilletCorners')
         try:
-            name = os.path.join(path, 'corners.FCStd')
-            old = os.path.join(path, 'old.FCStd')
+            name = os.path.join(path, 'corners.TStd')
+            old = os.path.join(path, 'old.TStd')
             self.Doc.saveAs(name)
             FreeCAD.closeDocument(self.Doc.Name)
             _toOldCorners(name, old, self.Vertex)
@@ -974,7 +974,7 @@ class TestFilletGroups(unittest.TestCase):
         self.assertEqual(self.group('Edge3'), 2)
 
     def saveAndOpen(self, strip=False):
-        path = os.path.join(_temp.mkdtemp(), 'groups.FCStd')
+        path = os.path.join(_temp.mkdtemp(), 'groups.TStd')
         self.Doc.saveAs(path)
         name = self.Doc.Name
         if strip:

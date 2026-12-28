@@ -283,7 +283,7 @@ def run():
     doc.recompute()
     settle(lambda: tallest(view) == 15 and longest(detail) == 15)
     settle(seconds=2.0)
-    path = os.path.join(made_temp(prefix="td-undo-"), "stored.FCStd")
+    path = os.path.join(made_temp(prefix="td-undo-"), "stored.TStd")
     doc.saveAs(path)
     FreeCAD.closeDocument(doc.Name)
     settle(seconds=0.5)

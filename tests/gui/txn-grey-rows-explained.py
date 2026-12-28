@@ -155,7 +155,7 @@ def run():
         doc.recompute()
         pump(800)
         grey(panel, "recompute", r"^The document was recomputed", r"Cut failed: \S")
-        doc.saveAs(os.path.join(OUT, "Greys.FCStd"))
+        doc.saveAs(os.path.join(OUT, "Greys.TStd"))
         pump(500)
         doc.snapshotTransactionLog()
         pump(500)

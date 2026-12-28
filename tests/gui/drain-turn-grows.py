@@ -81,7 +81,7 @@ from PySide import QtCore
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
-PATH = os.path.join(OUT, "drain-turn.FCStd")
+PATH = os.path.join(OUT, "drain-turn.TStd")
 COUNT = int(os.environ.get("GT_COUNT", "2400"))
 BUDGET_MS = int(os.environ.get("GT_BUDGET", "10"))
 BUDGET = BUDGET_MS / 1000.0

@@ -126,7 +126,7 @@ class BlobTestCase(unittest.TestCase):
         obj.File = (src, saveName) if saveName else src
         return obj
 
-    def projectPath(self, name="project.FCStd"):
+    def projectPath(self, name="project.TStd"):
         return os.path.join(self.tmp, name)
 
     def directoryPath(self, name="project_dir"):
@@ -562,20 +562,20 @@ class BlobPersistenceCases(BlobTestCase):
         """saveAs changes TransientDir; stored paths must be repaired."""
         doc = self.newDocument()
         obj = self.fileObject(doc, "File1", b"relocated")
-        doc.saveAs(self.projectPath("first.FCStd"))
-        doc.saveAs(self.projectPath("second.FCStd"))
+        doc.saveAs(self.projectPath("first.TStd"))
+        doc.saveAs(self.projectPath("second.TStd"))
         self.assertContent(obj, b"relocated")
         FreeCAD.closeDocument(doc.Name)
-        reopened = self.openDocument(self.projectPath("second.FCStd"))
+        reopened = self.openDocument(self.projectPath("second.TStd"))
         self.assertContent(reopened.getObject("File1"), b"relocated")
 
     def testSaveCopyKeepsDocumentUsable(self):
         doc = self.newDocument()
         obj = self.fileObject(doc, "File1", b"copy")
-        doc.saveAs(self.projectPath("main.FCStd"))
-        doc.saveCopy(self.projectPath("copy.FCStd"))
+        doc.saveAs(self.projectPath("main.TStd"))
+        doc.saveCopy(self.projectPath("copy.TStd"))
         self.assertContent(obj, b"copy")
-        self.assertEqual(len(self.blobEntries(self.projectPath("copy.FCStd"))), 1)
+        self.assertEqual(len(self.blobEntries(self.projectPath("copy.TStd"))), 1)
 
     def testRevertRestoresContent(self):
         doc = self.newDocument()
@@ -590,7 +590,7 @@ class BlobPersistenceCases(BlobTestCase):
         doc = self.newDocument()
         self.fileObject(doc, "File1", b"legacy", saveName="legacy.txt")
         doc.SaveSchemaVersion = 4
-        project = self.projectPath()
+        project = self.projectPath("project.FCStd")
         doc.saveAs(project)
         self.assertEqual(self.blobEntries(project), [])
         self.assertIn("legacy.txt", zipfile.ZipFile(project).namelist())
@@ -604,7 +604,7 @@ class BlobPersistenceCases(BlobTestCase):
         self.fileObject(doc, "File1", b"shared", saveName="a.txt")
         self.fileObject(doc, "File2", b"shared", saveName="b.txt")
         doc.SaveSchemaVersion = 4
-        project = self.projectPath()
+        project = self.projectPath("project.FCStd")
         doc.saveAs(project)
         names = zipfile.ZipFile(project).namelist()
         self.assertIn("a.txt", names)
@@ -624,7 +624,7 @@ class BlobPersistenceCases(BlobTestCase):
             self.fileObject(doc, "File%d" % i, content, saveName="page%d.svg" % i)
         self.fileObject(doc, "Other", b"other", saveName="other.txt")
         doc.SaveSchemaVersion = 4
-        project = self.projectPath()
+        project = self.projectPath("project.FCStd")
         doc.saveAs(project)
         FreeCAD.closeDocument(doc.Name)
         reopened = self.openDocument(project)
@@ -1113,7 +1113,7 @@ class BlobExportImportCases(BlobTestCase):
         copies = target.copyObject([obj])
         FreeCAD.closeDocument(source.Name)
         self.assertContent(copies[0], b"owned")
-        project = self.projectPath("target.FCStd")
+        project = self.projectPath("target.TStd")
         target.saveAs(project)
         FreeCAD.closeDocument(target.Name)
         reopened = self.openDocument(project)
@@ -1129,7 +1129,7 @@ class BlobExportImportCases(BlobTestCase):
         # has a file only once asked for a path.
         self.assertEqual(len(set(copy.File for copy in copies)), 1)
         self.assertEqual(len(self.storedBlobs(target)), 1)
-        project = self.projectPath("target.FCStd")
+        project = self.projectPath("target.TStd")
         target.saveAs(project)
         self.assertEqual(len(self.blobEntries(project)), 1)
 
@@ -1144,7 +1144,7 @@ class BlobExportImportCases(BlobTestCase):
         # file is not seen by the count, so the saved target is counted too.
         self.assertContent(copies[0], b"wanted")
         self.assertEqual(len(self.storedBlobs(target)), 1)
-        project = self.projectPath("target.FCStd")
+        project = self.projectPath("target.TStd")
         target.saveAs(project)
         self.assertEqual(len(self.blobEntries(project)), 1)
 
@@ -1155,13 +1155,13 @@ class BlobExportImportCases(BlobTestCase):
         shared entries, that manager still said so during the export, and the
         shapes were written as a hash the fragment did not carry -- found
         again only because the source was open, with a warning (entry 166:
-        a binder's temporary copy of scanner.FCStd)."""
+        a binder's temporary copy of scanner.TStd)."""
         source = self.newDocument("BlobSource")
         target = self.newDocument("BlobTarget")
         box = source.addObject("Part::Feature", "Box")
         box.Shape = Part.makeBox(1, 2, 3)
         self.fileObject(source, "File1", b"carried")
-        source.saveAs(self.projectPath("source.FCStd"))
+        source.saveAs(self.projectPath("source.TStd"))
         heard = []
 
         def listen(notifier, message, level):
@@ -1287,7 +1287,7 @@ class BlobStringPropertyCases(BlobTestCase):
         doc = self.newDocument()
         doc.SaveSchemaVersion = 4
         self.program(doc)
-        project = self.projectPath()
+        project = self.projectPath("project.FCStd")
         doc.saveAs(project)
         self.assertIn("materialx version", self.documentXml(project))
         FreeCAD.closeDocument(doc.Name)
@@ -1300,7 +1300,7 @@ class BlobStringPropertyCases(BlobTestCase):
         doc = self.newDocument()
         doc.SaveSchemaVersion = 4  # the inline spelling, as it was written then
         self.program(doc)
-        project = self.projectPath()
+        project = self.projectPath("project.FCStd")
         doc.saveAs(project)
         FreeCAD.closeDocument(doc.Name)
 
@@ -1395,13 +1395,13 @@ class BlobArchiveStoreCases(BlobTestCase):
         reopened = self.openDocument(project)
         self.assertContent(reopened.getObject("File0"), b"read first")
         before = reopened.TransientDir
-        reopened.saveAs(self.projectPath("second.FCStd"))
+        reopened.saveAs(self.projectPath("second.TStd"))
         self.assertNotEqual(reopened.TransientDir, before)
         self.assertFalse(os.path.exists(before))
         self.assertEqual(len(self.archiveCopies(reopened)), 1)
         self.assertContent(reopened.getObject("File1"), b"read after the move")
         FreeCAD.closeDocument(reopened.Name)
-        again = self.openDocument(self.projectPath("second.FCStd"))
+        again = self.openDocument(self.projectPath("second.TStd"))
         self.assertContent(again.getObject("File1"), b"read after the move")
 
     def testClosingRemovesTheTransientDirectory(self):

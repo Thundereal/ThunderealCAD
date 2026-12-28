@@ -197,7 +197,7 @@ class ShapeAtAStateTest(unittest.TestCase):
         self.cut.Base, self.cut.Tool = self.box, self.cyl
         self.doc.recompute()
         self.doc.commitTransaction()
-        self.doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-sd-state-"), "state.FCStd"))
+        self.doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-sd-state-"), "state.TStd"))
 
     def tearDown(self):
         App.closeDocument(self.doc.Name)
@@ -417,7 +417,7 @@ class KeptShapesTest(unittest.TestCase):
         cut.Base, cut.Tool = box, cyl
         self.doc.recompute()
         self.doc.commitTransaction()
-        self.path = os.path.join(_temp.mkdtemp(prefix="fc-sd-kept-"), "kept.FCStd")
+        self.path = os.path.join(_temp.mkdtemp(prefix="fc-sd-kept-"), "kept.TStd")
         self.doc.saveAs(self.path)
         self.shapes = {}
         for height in (12, 14, 16, 18):
@@ -600,7 +600,7 @@ class MergedResultTest(unittest.TestCase):
         self.cut.Base, self.cut.Tool = self.box, self.cyl
         self.doc.recompute()
         self.doc.commitTransaction()
-        self.doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-sd-result-"), "result.FCStd"))
+        self.doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-sd-result-"), "result.TStd"))
         self.results = []
 
     def tearDown(self):

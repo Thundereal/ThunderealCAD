@@ -591,7 +591,7 @@ def recompute_for_abort(how):
 def abort_after_snap(how):
     """Other pressed, dragged sideways until it has snapped onto View's line,
     then Esc or a right press, more moves, the release"""
-    path = os.path.join(OUT, DOC + ".FCStd")
+    path = os.path.join(OUT, DOC + ".TStd")
     if not doc().FileName:
         doc().saveAs(path)
     gdoc().save()

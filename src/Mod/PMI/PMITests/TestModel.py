@@ -2953,6 +2953,32 @@ class TestView(Base):
                 App.closeDocument(again.Name)
         finally:
             shutil.rmtree(folder, ignore_errors=True)
+        # As a build before it leaves the file, which reads the reader alone and
+        # has put the text back: it stays there, in no error
+        base = App.Placement(was)
+        base.Base -= was.Rotation.multVec(V(by[3], by[4], 0))
+        obj.setPropertyStatus("PlacedBy", "-ReadOnly")
+        obj.PlacedBy = by[:3]
+        for what in ("written", "opened"):
+            if what == "opened":
+                folder = tempfile.mkdtemp()
+                try:
+                    path = os.path.join(folder, "Before.FCStd")
+                    self.doc.saveCopy(path)
+                    again = App.openDocument(path)
+                    there = again.getObject(obj.Name)
+                    there.touch()
+                    again.recompute()
+                    found = (App.Placement(there.Plane), len(there.PlacedBy), there.isValid())
+                    App.closeDocument(again.Name)
+                finally:
+                    shutil.rmtree(folder, ignore_errors=True)
+            else:
+                obj.touch()
+                self.recompute()
+                found = (App.Placement(obj.Plane), len(obj.PlacedBy), obj.isValid())
+            self.assertTrue(found[0].isSame(base, 1e-6), (what, found, base))
+            self.assertEqual(found[1:], (3, True), what)
         # Moved by hand it is the user's
         moved = App.Placement(obj.Plane)
         moved.Base += V(3, 4, 0)

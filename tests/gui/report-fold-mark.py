@@ -21,12 +21,16 @@ Claims, on a line printed six times and an ordinary one:
 Scored against the tree before the change: see the commit message.
 """
 import os
+import sys
 import time
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -86,7 +90,7 @@ def margin_ink(edit, block, name):
     """How far the pixels ahead of a line's text are from the view's own
     colour, at the line's height."""
     top, height, left = row(edit, block)
-    image = edit.viewport().grab().toImage().convertToFormat(QtGui.QImage.Format_RGB32)
+    image = per_point(edit.viewport().grab().toImage()).convertToFormat(QtGui.QImage.Format_RGB32)
     image.save(os.path.join(OUT, name + ".png"))
     back = QtGui.QColor(image.pixel(image.width() - 4, top + height // 2)).lightness()
     off = 0

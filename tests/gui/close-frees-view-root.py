@@ -29,6 +29,7 @@ Needs the renderer, so a screen: under QT_QPA_PLATFORM=offscreen it says
 SKIP.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -40,6 +41,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_to_window  # noqa: E402
 
 Qt = QtCore.Qt
 OUT = os.environ["GT_OUT"]
@@ -106,11 +110,7 @@ def selection():
 
 def window_point(v, model_point):
     x, y = v.getPointOnViewport(model_point)
-    w = v.graphicsView()
-    height = v.getSize()[1]
-    local = QtCore.QPoint(int(round(x)), int(round(height - 1 - y)))
-    target = w.viewport() if hasattr(w, "viewport") else w
-    return mw().mapFromGlobal(target.mapToGlobal(local)), (int(round(x)), int(round(y)))
+    return view_to_window(v, x, y), (int(round(x)), int(round(y)))
 
 
 def pick_in(v, model_point):

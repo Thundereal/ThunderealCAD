@@ -306,6 +306,90 @@ class MeshServiceTest(unittest.TestCase):
         self.assertEqual(res["ended"], 0, res)
         self.assertGreaterEqual(res["waited"], 1, res)
 
+    def twoFlatSolids(self, room):
+        """Two solids of 992 flat faces asked for at once in a machine with
+        `room` MB free"""
+        return self.withRoom(
+            "def prism(n):\n"
+            "    at = [2 * math.pi * k / n for k in range(n)]\n"
+            "    pts = [App.Vector(30 * math.cos(a), 30 * math.sin(a), 0) for a in at]\n"
+            "    return Part.Face(Part.makePolygon(pts + pts[:1])).extrude(App.Vector(0, 0, 10))\n"
+            "work = [prism(990), prism(990)]\n"
+            "def both():\n"
+            "    done = []\n"
+            "    mesh = lambda s: done.append(Part.meshShape(s, 0.05, 0.1, 'worker'))\n"
+            "    ts = [threading.Thread(target=mesh, args=(s,)) for s in work]\n"
+            "    [t.start() for t in ts]\n"
+            "    [t.join() for t in ts]\n"
+            "    return done\n"
+            "done, most = peak(both)\n"
+            "info = Part.meshServiceInfo()\n"
+            "print('RESULT ' + json.dumps({'done': done, 'most': most, 'sent': info['Sent'],\n"
+            "    'ended': info.get('MemoryEnded'), 'waited': info.get('Waited')}), flush=True)\n",
+            room=room,
+        )
+
+    def testFlatShapesGoBesideEachOther(self):
+        """Two solids of flat faces, 313 MB reckoned for each (register 1310),
+        go out together in 888 MB, where two at 512 MB would not"""
+        res = self.twoFlatSolids(room=1400)
+        self.assertGreater(res["sent"], 2 * 64 * 1024, "small requests: %s" % res)
+        self.assertEqual(res["done"], [True, True], res)
+        self.assertEqual(res["ended"], 0, res)
+        self.assertEqual(res["waited"], 0, res)
+
+    def testFlatShapesWaitWhereThereIsNoRoomForBoth(self):
+        """The same two in 488 MB: the second waits for the first"""
+        res = self.twoFlatSolids(room=1000)
+        self.assertEqual(res["done"], [True, True], res)
+        self.assertEqual(res["ended"], 0, res)
+        self.assertGreaterEqual(res["waited"], 1, res)
+
+    def testWhatAMeshIsReckonedToTake(self):
+        """Told of flat faces with straight edges alone, by the edges and the
+        face with the most of them; any other shape is reckoned at the 512 MB
+        nothing is known of (docs/WorkerProcess.md sec 126.1)"""
+
+        def polygon(points):
+            pts = [App.Vector(*p) for p in points]
+            return Part.Face(Part.makePolygon(pts + pts[:1]))
+
+        def prism(n):
+            at = [2 * math.pi * k / n for k in range(n)]
+            face = polygon([(30 * math.cos(a), 30 * math.sin(a), 0) for a in at])
+            return face.extrude(App.Vector(0, 0, 10))
+
+        def of(edges, widest):
+            return 1.25 * 42 * 1024 * edges + 172 * widest * widest
+
+        mb = 1 << 20
+        box = Part.makeBox(5, 5, 5)
+        flat = prism(990)
+        needles = polygon([(0.001 * k, 1000 * (k % 2), 0) for k in range(990)])
+        for name, shape, want in (
+            ("a box: the least", box, 64 * mb),
+            ("a flat solid", flat, of(2970, 990)),
+            ("a face of needles", needles, of(990, 990)),
+            ("many flat solids: the most",
+             Part.makeCompound([prism(500) for _ in range(20)]), 512 * mb),
+            ("one flat solid many times, which is meshed once",
+             Part.makeCompound([prism(500)] * 20), of(1500, 500)),
+            ("a cylinder", Part.makeCylinder(3, 10), 512 * mb),
+            ("a flat solid with a cylinder beside it",
+             Part.makeCompound([flat, Part.makeCylinder(3, 10)]), 512 * mb),
+            ("a flat solid with a round edge beside it",
+             Part.makeCompound([flat, Part.makeCircle(3)]), 512 * mb),
+            ("a flat face with a round hole",
+             polygon([(0, 0, 0), (9, 0, 0), (9, 9, 0), (0, 9, 0)]).cut(
+                 Part.makeCylinder(1, 2, App.Vector(4, 4, -1))), 512 * mb),
+            ("a face of a surface that is flat, not a plane",
+             Part.BSplineSurface().toShape(), 512 * mb),
+        ):
+            with self.subTest(name):
+                self.assertAlmostEqual(Part.meshReserve(shape) / mb, want / mb, delta=0.01)
+        self.assertAlmostEqual(Part.meshReserve(flat) / mb, 313, delta=1)
+        self.assertAlmostEqual(Part.meshReserve(needles) / mb, 212, delta=1)
+
     def testTheApplicationsThreadDoesNotWaitForRoom(self):
         """A call from the main thread is not held for room: the window would
         stand for as long as another's mesh takes"""

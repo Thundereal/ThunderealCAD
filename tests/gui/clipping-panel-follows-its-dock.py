@@ -97,9 +97,15 @@ class Panel:
                 and w.width() < w.minimumSizeHint().width()]
 
     def hidden(self):
-        """The areas with something out of sight across and no bar to it"""
+        """The areas with something out of sight across and no bar to it: their own, or
+        the one an overlay lays over them, which shows with the pointer near"""
+        def laid(area):
+            return any(b.objectName() == "OverlayScrollBarH" and b.parentWidget() == area
+                       and b.maximum() > 0 for b in area.findChildren(QtWidgets.QScrollBar))
+
         return [a.objectName() or "the page" for a in (self.inner, self.outer)
-                if a.horizontalScrollBar().maximum() > 0 and not a.horizontalScrollBar().isVisible()]
+                if a.horizontalScrollBar().maximum() > 0
+                and not a.horizontalScrollBar().isVisible() and not laid(a)]
 
     def bars(self):
         return [a.horizontalScrollBar().isVisible() for a in (self.inner, self.outer)]

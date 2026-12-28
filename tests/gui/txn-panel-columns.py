@@ -254,10 +254,11 @@ def run():
               and has.get("Seq") == str(row["seq"]) and has.get("Branch") == "main", has)
         check("7. its author and its time", bool(has.get("Author")) and bool(has.get("Time")), has)
         check("7. its objects", has.get("Objects") == "Box", has.get("Objects"))
-        check("7. the row it inverts, with its name",
-              has.get("Inverts") == "%d ('Pad')" % row["inverts"], has.get("Inverts"))
-        check("7. its parent, with its name", has.get("Parent", "").startswith(
-            "%d (" % row["parent"]), has.get("Parent"))
+        check("7. the row it inverts, named as the list names it",
+              has.get("Inverts") == "%d ('Redo Pad')" % row["inverts"], has.get("Inverts"))
+        named = {int(m.index(r, seq_at).data()): n for r, n in enumerate(shown)}
+        check("7. its parent, the same", has.get("Parent") == "%d ('%s')" % (
+            row["parent"], named.get(row["parent"])), (has.get("Parent"), named))
         check("7. no line for what has no value", "Merged" not in has, has)
 
         # 8.

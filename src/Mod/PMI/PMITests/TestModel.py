@@ -2834,6 +2834,133 @@ class TestView(Base):
         side("EdgeBack", back, V(0, 1, 0), Text=["DEBURR"],
              References=[(self.solid, [self.edge_at(V(0, 20, 5))])])
 
+    def plain(self, name, shape):
+        part = self.doc.addObject("Part::Feature", name)
+        part.Shape = shape
+        return part
+
+    def on_part(self, kind, part, sub, point, reader, **props):
+        """an annotation on the sub-element of a plain part at a point"""
+        found = getattr(part.Shape, sub + "s")
+        here = min(range(len(found)),
+                   key=lambda i: found[i].distToShape(Part.Vertex(point))[0])
+        obj = self.add(kind, kind, Reader=reader, TextHeight=3.5,
+                       References=[(part, ["%s%d" % (sub, here + 1)])], **props)
+        self.recompute()
+        return obj
+
+    def beside(self, obj, part, reader):
+        """How far the text of an annotation on a leader stands off its part's
+        box, as its reader sees both; negative where it lies over it"""
+        plane = App.Placement(obj.Plane)
+        obj.ShowLeader = False
+        self.recompute()
+        self.assertTrue(obj.Plane.isSame(plane, 1e-9))
+        drawn = [plane.inverse().multVec(v.Point) for v in obj.Presentation.Vertexes]
+        obj.ShowLeader = True
+        self.recompute()
+        x = [p.x for p in drawn]
+        y = [p.y for p in drawn]
+        text = [plane.multVec(V(u, v, 0)) for u in (min(x), max(x)) for v in (min(y), max(y))]
+        box = part.Shape.BoundBox
+        corners = [box.getPoint(i) for i in range(8)]
+        sides = [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1),
+                 plane.Rotation.multVec(V(1, 0, 0)), plane.Rotation.multVec(V(0, 1, 0))]
+        off = []
+        for side in sides:
+            across = reader.cross(side)
+            if across.Length > 1e-9:
+                across.normalize()
+                t = [p.dot(across) for p in text]
+                b = [p.dot(across) for p in corners]
+                off.append(max(min(t) - max(b), min(b) - max(t)))
+        return max(off)
+
+    def test_a_text_on_a_leader_stands_clear_of_its_part(self):
+        # "how move the hole annotation a bit out like A" (1295): it stood 3 and
+        # 2 text heights from the hole's rim, across the edge of the block
+        aside = V(0.567, -0.616, 0.547).normalize()
+        back = V(-0.567, 0.616, 0.547).normalize()
+        block = self.plain("Block", Part.makeBox(60, 40, 25).cut(
+            Part.makeCylinder(7, 25, V(30, 20, 0))))
+        plate = Part.makeBox(200, 140, 10)
+        middle = self.plain("Middle", plate.cut(Part.makeCylinder(7, 10, V(100, 70, 0))))
+        near = self.plain("Near", plate.cut(Part.makeCylinder(7, 10, V(182, 70, 0))))
+        size, note = dict(Type="Diameter"), dict(Text=["DEBURR"])
+        rows = (("size, aside", "Dimension", block, "Face", V(37, 20, 12), aside, size),
+                ("edge, aside", "Note", block, "Edge", V(60, 0, 12), aside, note),
+                ("size, back", "Dimension", block, "Face", V(37, 20, 12), back, size),
+                ("edge, back", "Note", block, "Edge", V(0, 40, 12), back, note),
+                ("near the edge", "Dimension", near, "Face", V(189, 70, 5), aside, size),
+                # Across the edge it goes out, though that is far
+                ("long", "Note", middle, "Face", V(107, 70, 5), aside, dict(Text=["M" * 60])))
+        for name, kind, part, sub, point, reader, props in rows:
+            with self.subTest(name=name):
+                obj = self.on_part(kind, part, sub, point, reader, **props)
+                # One text height off, in the plane it had, its leader longer
+                self.assertAlmostEqual(self.beside(obj, part, reader), 3.5, 5)
+                self.assertEqual(len(obj.PlacedBy), 5)
+                right, up = obj.PlacedBy[3:]
+                self.assertGreater(right, 0)
+                self.assertGreaterEqual(up, 0)
+                self.assertTrue(obj.AutoPlace)
+                was = App.Placement(obj.Plane)
+                # Automatic chosen again: the same
+                obj.AutoPlace = False
+                obj.AutoPlace = True
+                self.recompute()
+                self.assertTrue(obj.Plane.isSame(was, 1e-9), (obj.Plane, was))
+                self.doc.removeObject(obj.Name)
+
+        # Nobody looked, a script: where it always stood
+        script = self.on_part("Dimension", block, "Face", V(37, 20, 12), V(), **size)
+        self.assertLess(self.beside(script, block, aside), 0)
+        self.assertEqual(tuple(script.PlacedBy), (0.0,))
+        # Wholly on the part and the edge far off: it is read there
+        for part, point in ((middle, V(107, 70, 5)),):
+            looked = self.on_part("Dimension", part, "Face", point, aside, **size)
+            nobody = self.on_part("Dimension", part, "Face", point, V(), **size)
+            self.set.removeObject(nobody)
+            self.recompute()
+            self.assertLess(self.beside(looked, part, aside), 0)
+            self.assertEqual(len(looked.PlacedBy), 3)
+            self.assertTrue((looked.Plane.Base - nobody.Plane.Base).Length < 3 * 3.5 + 1e-6)
+
+    def test_a_text_clear_of_its_part_stays_where_it_was_put(self):
+        aside = V(0.567, -0.616, 0.547).normalize()
+        block = self.plain("Block", Part.makeBox(60, 40, 25).cut(
+            Part.makeCylinder(7, 25, V(30, 20, 0))))
+        obj = self.on_part("Dimension", block, "Face", V(37, 20, 12), aside, Type="Diameter")
+        by, was = tuple(obj.PlacedBy), App.Placement(obj.Plane)
+        self.assertEqual(len(by), 5)
+        # The part grows under it: chosen once, as its plane is
+        block.Shape = Part.makeBox(90, 40, 25).cut(Part.makeCylinder(7, 25, V(30, 20, 0)))
+        self.recompute()
+        self.assertEqual(tuple(obj.PlacedBy), by)
+        self.assertTrue(obj.Plane.isSame(was, 1e-6), (obj.Plane, was))
+        # Saved and opened
+        folder = tempfile.mkdtemp()
+        try:
+            path = os.path.join(folder, "Clear.FCStd")
+            self.doc.saveCopy(path)
+            again = App.openDocument(path)
+            try:
+                there = again.getObject(obj.Name)
+                there.touch()
+                again.recompute()
+                self.assertTrue(there.Plane.isSame(was, 1e-6), (there.Plane, was))
+            finally:
+                App.closeDocument(again.Name)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+        # Moved by hand it is the user's
+        moved = App.Placement(obj.Plane)
+        moved.Base += V(3, 4, 0)
+        obj.Plane = moved
+        self.recompute()
+        self.assertFalse(obj.AutoPlace)
+        self.assertTrue(obj.Plane.isSame(moved, 1e-9))
+
     def turned(self, name, angle=30.0, holder=False):
         """The part turned about z and moved, alone or in an App::Part that is
         too; a PMI view looking square at its front. Where it stands, the view"""

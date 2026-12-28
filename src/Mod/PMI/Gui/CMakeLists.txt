@@ -46,6 +46,8 @@ set(PMIGui_SRCS
     PropertyExactUnitItem.h
     TaskCallout.cpp
     TaskCallout.h
+    TaskClip.cpp
+    TaskClip.h
     TaskGeometricTolerance.cpp
     TaskGeometricTolerance.h
     TaskQuery.cpp

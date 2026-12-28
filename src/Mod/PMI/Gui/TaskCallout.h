@@ -297,6 +297,11 @@ public:
     {
         return _host.getObject();
     }
+    /// Its edit is over, and it goes as soon as the event handled now is done
+    bool isOver() const
+    {
+        return _ended;
+    }
     /// On to another annotation of the same document: the present one's
     /// step ends, and the panel shows this one
     void setObject(PMI::Callout* next);

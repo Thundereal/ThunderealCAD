@@ -56,6 +56,7 @@
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
+#include <Gui/Control.h>
 #include <Gui/Document.h>
 #include <Gui/MDIView.h>
 #include <Gui/MainWindow.h>
@@ -74,6 +75,7 @@
 
 #include "TaskCallout.h"
 #include "ViewProviderCallout.h"
+#include "TaskClip.h"
 #include "ViewProviderView.h"
 
 using namespace PMIGui;
@@ -437,6 +439,7 @@ void ViewProviderView::activateIn(Gui::ViewerContext* viewer)
     relayer(*a);
     apply(*a);
     redrawEyes(view->getDocument());
+    TaskDlgClip::left(viewer);
 }
 
 void ViewProviderView::deactivateIn(Gui::ViewerContext* viewer)
@@ -451,6 +454,7 @@ void ViewProviderView::deactivateIn(Gui::ViewerContext* viewer)
                 a.saved->unref();
             }
             redrawEyes(a.doc);
+            TaskDlgClip::left(viewer);
             return;
         }
     }
@@ -1196,12 +1200,89 @@ void ViewProviderView::setupContextMenu(QMenu* menu, QObject* receiver, const ch
         QObject::connect(save, &QAction::triggered, [this] {
             saveCurrentCamera();
         });
+        QAction* cut = menu->addAction(QObject::tr("Set Up Clipping"));
+        cut->setObjectName(QStringLiteral("PMISetUpClipping"));
+        cut->setToolTip(QObject::tr("Cut the part open in this PMI view, with a handle in the 3D "
+                                    "view to move and tilt the cut"));
+        // Of the panels only an annotation's or another PMI view's makes way
+        auto up = Gui::Control().activeDialog();
+        cut->setEnabled(!up || qobject_cast<TaskDlgCallout*>(up) || qobject_cast<TaskDlgClip*>(up));
+        QObject::connect(cut, &QAction::triggered, [this] {
+            auto obj = getObject();
+            if (TaskDlgClip::of(obj)) {
+                Gui::Control().showTaskView();
+                return;
+            }
+            const char* doc = obj->getDocument()->getName();
+            Gui::Command::doCommand(
+                Gui::Command::Gui,
+                "Gui.getDocument('%s').setEdit(App.getDocument('%s').getObject('%s'))",
+                doc,
+                doc,
+                obj->getNameInDocument());
+        });
         QAction* act = menu->addAction(QObject::tr("Show in new 3D view"));
         QObject::connect(act, &QAction::triggered, [this] {
             showInNewView();
         });
     }
     ViewProviderDocumentObject::setupContextMenu(menu, receiver, member);
+}
+
+bool ViewProviderView::setEdit(int ModNum)
+{
+    auto view = freecad_cast<PMI::View*>(getObject());
+    if (ModNum != ViewProvider::Default || !view) {
+        return ViewProviderDocumentObject::setEdit(ModNum);
+    }
+    auto mdi = qobject_cast<Gui::View3DInventor*>(getDocument()->getActiveView());
+    if (!mdi || Gui::ViewerContext::current()) {
+        // A browser's view is not cut
+        return false;
+    }
+    if (auto dlg = Gui::Control().activeDialog()) {
+        if (dlg == TaskDlgClip::of(view)) {
+            Gui::Control().showDialog(dlg);
+            return true;
+        }
+        // An annotation's or another PMI view's, whose edit this one has just
+        // ended: gone with the next event, and in the way until then
+        auto callout = qobject_cast<TaskDlgCallout*>(dlg);
+        auto clip = qobject_cast<TaskDlgClip*>(dlg);
+        if (!(callout && callout->isOver()) && !(clip && clip->isOver())) {
+            return false;
+        }
+        Gui::Control().closeDialog(dlg->owner());
+    }
+    Gui::Control().showDialog(new TaskDlgClip(view, mdi));
+    return true;
+}
+
+void ViewProviderView::unsetEdit(int ModNum)
+{
+    if (ModNum == ViewProvider::Default) {
+        // Ended from elsewhere than its panel's buttons: what was set stays
+        if (auto mine = TaskDlgClip::of(getObject())) {
+            mine->keep();
+        }
+        Gui::Control().closeEditDialogLater(this);
+        return;
+    }
+    ViewProviderDocumentObject::unsetEdit(ModNum);
+}
+
+bool ViewProviderView::acceptDeletionInEdit(const App::DocumentObject* obj)
+{
+    return obj && (obj->isDerivedFrom<PMI::View>() || obj->isDerivedFrom<PMI::Callout>())
+        && obj->getDocument() == getObject()->getDocument();
+}
+
+void ViewProviderView::makeWayForDeletion(const std::vector<App::DocumentObject*>& objs)
+{
+    if (std::find(objs.begin(), objs.end(), getObject()) != objs.end()
+        && TaskDlgClip::of(getObject())) {
+        getDocument()->resetEditOf(this);
+    }
 }
 
 void ViewProviderView::addViewsMenu(QMenu* menu, const PMI::Callout* callout)
@@ -1334,6 +1415,9 @@ void ViewProviderView::updateData(const App::Property* prop)
     }
     if (view && (prop == &view->Clip || prop == &view->ClipPlane)) {
         clipEverywhere();
+    }
+    if (view && (prop == &view->Clip || prop == &view->ClipPlane || prop == &view->Camera)) {
+        TaskDlgClip::changed(view);
     }
     if (view && prop == &view->Objects) {
         relayerEverywhere();

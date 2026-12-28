@@ -19,6 +19,10 @@
 #*                                                                         *
 #***************************************************************************
 
+import math
+import os
+import shutil
+import tempfile
 import unittest
 
 import FreeCAD
@@ -469,9 +473,6 @@ class TestPad(unittest.TestCase):
         that cannot be edited, not the outer one: as made, changed, opened from
         a file -- one that has the outer ones marked, as files up to 1141 do --
         and as its method is chosen, before any recompute (1141)"""
-        import os
-        import shutil
-        import tempfile
 
         body = self.Doc.addObject("PartDesign::Body", "Body")
         sketch = body.newObject("Sketcher::SketchObject", "Square")
@@ -509,6 +510,157 @@ class TestPad(unittest.TestCase):
                 self.assertEqual(doc.Pad.TaperInnerAngleRev.Value, -2)
             finally:
                 FreeCAD.closeDocument(doc.Name)
+
+    # Inner tolerance (register 1325)
+
+    _HOLES = {
+        # width as drawn; the rectangle and the slot the other way round too
+        "rectangle": 30, "rectangle back": 30, "circle": 10, "circle back": 10,
+        "large circle": 16, "slot": 30, "slot back": 30, "ellipse": 20,
+    }
+
+    def _hole(self, kind, x):
+        """The geometry of a hole of _HOLES, its left end at \\a x"""
+        V = FreeCAD.Vector
+        back = kind.endswith("back")
+        if "circle" in kind:
+            r = self._HOLES[kind] / 2
+            return [Part.Circle(V(x + r, 30, 0), V(0, 0, -1 if back else 1), r)]
+        if kind == "ellipse":
+            return [Part.Ellipse(V(x + 10, 30, 0), 10, 6)]
+        if kind.startswith("rectangle"):
+            at = [V(x, 20, 0), V(x + 30, 20, 0), V(x + 30, 40, 0), V(x, 40, 0)]
+            if back:
+                at.reverse()
+            return [Part.LineSegment(at[i], at[(i + 1) % 4]) for i in range(4)]
+        a, b, c, d = V(x + 5, 25, 0), V(x + 25, 25, 0), V(x + 25, 35, 0), V(x + 5, 35, 0)
+        right, left = V(x + 30, 30, 0), V(x, 30, 0)
+        if back:
+            return [Part.LineSegment(d, c), Part.Arc(c, right, b),
+                    Part.LineSegment(b, a), Part.Arc(a, left, d)]
+        return [Part.LineSegment(a, b), Part.Arc(b, right, c),
+                Part.LineSegment(c, d), Part.Arc(d, left, a)]
+
+    def _plate(self, *holes, place=None):
+        """A pad of a 60 high plate, \\a holes in it side by side, 20 apart"""
+        V = FreeCAD.Vector
+        geometry, x = [], 20
+        for kind in holes:
+            geometry += self._hole(kind, x)
+            x += self._HOLES[kind] + 20
+        at = [V(0, 0, 0), V(x, 0, 0), V(x, 60, 0), V(0, 60, 0)]
+        geometry += [Part.LineSegment(at[i], at[(i + 1) % 4]) for i in range(4)]
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        if place:
+            sketch.Placement = place
+        sketch.addGeometry(geometry, False)
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 10
+        return pad, x
+
+    def _widths(self, pad):
+        """The width of the plate, and of its holes from left to right"""
+        self.Doc.recompute()
+        self.assertTrue(pad.isValid(), pad.getStatusString())
+        self.assertTrue(pad.Shape.isValid())
+        shape = pad.AddSubShape.copy()
+        shape.Placement = pad.Profile[0].Placement.inverse().multiply(shape.Placement)
+        top = [f for f in shape.Faces if abs(f.CenterOfMass.z - 10) < 1e-6]
+        self.assertEqual(len(top), 1)
+        boxes = sorted((w.BoundBox for w in top[0].Wires), key=lambda b: -b.XLength)
+        return [round(b.XLength, 1) for b in
+                boxes[:1] + sorted(boxes[1:], key=lambda b: b.Center.x)]
+
+    def _follow(self, *holes, place=None):
+        """Each hole grows by twice a positive Inner tolerance, shrinks by a negative"""
+        pad, width = self._plate(*holes, place=place)
+        drawn = [self._HOLES[kind] for kind in holes]
+        self.assertEqual(self._widths(pad), [width] + drawn)
+        for fit in (2, -2, 0.5):
+            pad.InnerFit = fit
+            self.assertEqual(self._widths(pad), [width] + [w + 2 * fit for w in drawn],
+                             (holes, fit))
+        # with the outline's own: neither changes the other
+        pad.Fit = 1
+        self.assertEqual(self._widths(pad), [width + 2] + [w + 1 for w in drawn], holes)
+
+    def testInnerFitOfACircleBesideARectangle(self):
+        for holes in (("rectangle", "circle"), ("circle", "rectangle back"),
+                      ("rectangle", "circle back")):
+            with self.subTest(holes=holes):
+                self._follow(*holes)
+
+    def testInnerFitOfTwoCircles(self):
+        self._follow("circle", "large circle")
+        self._follow("circle back", "large circle")
+
+    def testInnerFitOfACircleASlotAndAnEllipse(self):
+        self._follow("circle", "slot")
+        self._follow("slot back", "circle", "ellipse", "rectangle")
+
+    def testInnerFitOnATurnedSketch(self):
+        for turn in ((180, 0, 0), (30, 40, 50)):
+            place = FreeCAD.Placement(FreeCAD.Vector(5, 6, 7), FreeCAD.Rotation(*turn))
+            self._follow("rectangle", "circle", "slot back", place=place)
+
+    def testInnerFitOfOneHoleOfEachKind(self):
+        for kind in self._HOLES:
+            with self.subTest(kind=kind):
+                self._follow(kind)
+
+    def testInnerFitWhereHolesMeetOrClose(self):
+        pad, width = self._plate("circle", "large circle", "rectangle")
+        # 20 apart, grown by 11 each the three are one; the area says it is
+        # neither lost nor counted twice
+        pad.InnerFit = 11
+        self.assertEqual(self._widths(pad), [width, width - 40 + 22])
+        # Two circles of 16 and 19 with their middles 33 apart, and a rounded
+        # rectangle of 52 by 42 the larger one runs into
+        def lens(r, s, d):
+            a = 2 * math.acos((d * d + r * r - s * s) / (2 * d * r))
+            b = 2 * math.acos((d * d + s * s - r * r) / (2 * d * s))
+            return (r * r * (a - math.sin(a)) + s * s * (b - math.sin(b))) / 2
+
+        # the part of the larger circle past the rectangle's side, 17 from it
+        over = 2 * math.acos(17 / 19)
+        area = (math.pi * (16 ** 2 + 19 ** 2) - lens(16, 19, 33)
+                + 52 * 42 - (4 - math.pi) * 11 ** 2
+                - 19 ** 2 * (over - math.sin(over)) / 2)
+        self.assertAlmostEqual(pad.AddSubShape.Volume / 10, width * 60 - area, places=3)
+        # the small one closes, the others stay
+        pad.InnerFit = -6
+        self.assertEqual(self._widths(pad), [width, 4, 18])
+        # none is left: told, and not drawn as a plate without holes
+        pad.InnerFit = -11
+        self.Doc.recompute()
+        self.assertFalse(pad.isValid())
+        pad.InnerFit = 1
+        self.assertEqual(self._widths(pad), [width, 12, 18, 32])
+
+    def testInnerFitOfAnOlderFileStaysUntilSetAgain(self):
+        pad, width = self._plate("rectangle", "circle")
+        pad.InnerFit = 2
+        self.assertEqual(self._widths(pad), [width, 34, 14])
+        # As from before: its holes offset together, one shrunk as the other
+        # grew. The file's sizes stay
+        pad._InnerFitRule = 0
+        pad.touch()
+        older = self._widths(pad)
+        self.assertNotEqual(older, [width, 34, 14])
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "older.FCStd")
+        self.Doc.saveCopy(path)
+        doc = FreeCAD.openDocument(path)
+        try:
+            self.assertEqual(doc.Pad._InnerFitRule, 0)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+        pad.InnerFit = 2.5
+        self.assertEqual(pad._InnerFitRule, 1)
+        self.assertEqual(self._widths(pad), [width, 35, 15])
 
     def tearDown(self):
         #closing doc

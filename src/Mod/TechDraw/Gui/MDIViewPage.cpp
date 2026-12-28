@@ -1484,7 +1484,9 @@ Py::Object MDIViewPagePy::getPage(const Py::Tuple& args)
     if (!PyArg_ParseTuple(args.ptr(), "")) {
         throw Py::Exception();
     }
-    return Py::asObject(new TechDraw::DrawPagePy(getMDIViewPagePtr()->getPage()));
+    // The page's own Python object: one made here is equal to none of the document's
+    auto page = getMDIViewPagePtr()->getPage();
+    return page ? Py::asObject(page->getPyObject()) : Py::None();
 }
 
 Py::Object MDIViewPagePy::cast_to_base(const Py::Tuple&)

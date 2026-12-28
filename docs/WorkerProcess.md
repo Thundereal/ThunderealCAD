@@ -8311,8 +8311,8 @@ the size of a request says little of it.
   Where the helpers' growth is small another program has the memory, and none is
   ended.
 - **Before a call goes out** beside others there must be room for it: 64 MB for a
-  small request, 512 MB for one past 64 KB (some 85 faces), and what the others may still take of
-  theirs. Without it the call waits. The only call never does: nothing would make
+  small request, 512 MB for one past 64 KB (some 85 faces; less for one of flat faces,
+  sec 126.1), and what the others may still take of theirs. Without it the call waits. The only call never does: nothing would make
   the room, and an ordinary part takes little. Nor does one from the application's
   thread or with Python's lock: it goes at once, and the looks are what bounds it.
 - **The reply says `noMemory`**, not `died`. So does that of a helper killed from
@@ -8342,6 +8342,65 @@ Tests: `MeshServiceTest` (`testAMeshThatTakesTheFreeMemoryIsEnded`,
 `testAShapeWhoseHelperRanOutOfMemoryIsMadeCoarser`,
 `testTheSameAskIsNotMadeAgainAfterItRanOutOfMemory`), `GroupMemoryTest`,
 `tests/gui/meshes-keep-to-the-memory.py`, `tests/gui/level-mesh-not-made.py`.
+
+### 126.1 What a flat shape takes (register 1310, 2026-12-28)
+
+With 1.7 GB over the floor, 512 MB a call lets three go out at once. Opening two
+documents of many solids of 992 flat faces each on a Mac of 8 GB, 14 to 18 of
+the later one's 20 calls waited, and the document behind went ahead of the one
+in front in 10 openings of 10; the helpers held 410 MB together.
+
+Measured there (Apple M2, OCCT 8.0.1), one helper by itself: the most it held over
+the call, less what it stood at before.
+
+Of a shape with a curved face nothing sent tells it. A plate with 194 round holes,
+148 KB sent, takes 64, 173 and 933 MB from coarse to fine; one with 1000, 755 KB,
+511 and 1799 MB, and at the finest it was ended at 5.8 GB; `terrain.brep`, 2.5 MB,
+919 MB, and at a tenth of that deviation it was ended at 6.1 GB. These stay at
+512 MB.
+
+Of flat faces with straight edges alone the mesh takes the same at any deviation
+and angle (tried from a view's to a hundredth of it):
+
+| shape | edges | most on a face | sent, KB | held, MB | KB an edge | reckoned, MB |
+|---|---:|---:|---:|---:|---:|---:|
+| prism of 100 sides | 300 | 100 | 46 | 12 | 41 | 64 |
+| prism of 990 sides | 2970 | 990 | 450 | 110 | 38 | 313 |
+| star of 990 corners, extruded | 2970 | 990 | 450 | 113 | 39 | 313 |
+| 1800 triangles, a face each | 5400 | 3 | 1132 | 138 | 26 | 276 |
+| 500 boxes | 6000 | 4 | 2223 | 228 | 39 | 307 |
+| prism of 4000 sides | 12000 | 4000 | 1887 | 487 | 42 | 512 |
+| 100 prisms of 990 sides | 297000 | 990 | 96830 | 11431 | 39 | 512 |
+| comb of 247 teeth, 100 long | 2970 | 990 | 450 | 156 | 54 | 313 |
+| the same, 10000 long | 2970 | 990 | 450 | 237 | 82 | 313 |
+| one face of needles | 250 | 250 | 40 | 10 | 41 | 64 |
+| one face of needles | 500 | 500 | 80 | 41 | 84 | 66 |
+| one face of needles | 990 | 990 | 158 | 161 | 167 | 212 |
+| two such faces | 1980 | 990 | 437 | 322 | 167 | 262 |
+| five such faces | 4950 | 990 | 1094 | 792 | 164 | 414 |
+
+So `Part::meshReserve()` reckons such a shape at 52.5 KB an edge -- the 42 of the
+ordinary ones and a quarter more -- and 172 bytes times the square of the edges of
+the face that has the most, which is what one face of needles takes while it is
+meshed; 64 MB at least, 512 MB at most. A curved face or edge anywhere, or a
+surface that is flat but no plane, and it is 512 MB.
+
+It is no bound. A helper meshes several faces at once, and several faces of needles
+in one shape take more than is reckoned: 6 of the 49 flat shapes measured, by 1.13
+to 1.91 times. The 512 MB were none either (the 100 prisms: 22 times). The room a
+call waits for only ever became less, and the looks at the helpers are what bounds
+them.
+
+The two documents of above, with 2.0 to 2.3 GB free: 11 to 16 of the 20 calls
+waited, and the one in front was filled in first in 6 openings of 6, after 1.65 to
+1.83 s where the other took 2.09 to 2.23.
+
+Of a shape so large that it comes to 512 MB no more is looked at than it takes to
+come to that: the asking took 0.7 ms for the prism of 990 sides and 1.5 ms for the
+100 of them, whose mesh takes 19.6 s.
+Python's door is `Part.meshReserve(shape)`. Tests: `MeshServiceTest`
+(`testFlatShapesGoBesideEachOther`, `testFlatShapesWaitWhereThereIsNoRoomForBoth`,
+`testWhatAMeshIsReckonedToTake`), `tests/gui/hold-per-document.py`.
 
 ## 127. What somebody asked for is that, or an error (register 1203, 2026-12-26)
 

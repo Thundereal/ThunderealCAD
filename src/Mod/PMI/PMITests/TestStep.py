@@ -1440,6 +1440,18 @@ class TestNistSet(Base):
                                  count)
                 back = [g for g in objects(again, "GeometricTolerance") if g.Composite]
                 self.assertEqual(len(back), count)
+                # In its upper's PMI views and plane, read from either file: the
+                # written one says neither of a row its upper's graphic draws (1294)
+                for g in lowers + back:
+                    upper = g.Composite
+                    if g.ImportedWith != upper:
+                        continue
+                    self.assertEqual({v.Label for v in g.Views},
+                                     {v.Label for v in upper.Views}, g.Label)
+                    self.assertEqual(g.AutoPlace, upper.AutoPlace, g.Label)
+                    if not upper.AutoPlace:
+                        self.assertTrue(g.Plane.Rotation.isSame(upper.Plane.Rotation, 1e-6),
+                                        (g.Label, g.Plane, upper.Plane))
 
     def test_features_named_as_stc_07_names_them(self):
         """STC-07 names its holes' surfaces through an item identified

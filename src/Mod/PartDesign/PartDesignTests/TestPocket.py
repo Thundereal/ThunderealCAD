@@ -533,6 +533,15 @@ class TestPocket(unittest.TestCase):
         self.assertNotIn('Invalid', pocket.State)
         self.assertAlmostEqual(pocket.AddSubShape.Volume,
                                (100 + 4 * 10 * 0.4 + math.pi * 0.4 ** 2) * 2, places=3)
+        # the number it has, set again, is that too (register 1325)
+        pocket._FitRule = -1
+        pocket.touch()
+        self.Doc.recompute()
+        self.assertIn('Invalid', pocket.State)
+        pocket.Fit = 0.4
+        self.assertEqual(pocket._FitRule, 2)
+        self.Doc.recompute()
+        self.assertNotIn('Invalid', pocket.State)
 
     def tearDown(self):
         #closing doc

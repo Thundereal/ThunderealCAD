@@ -7404,6 +7404,9 @@ bool View3DInventorViewer::Private::lightManipEvent(const SoEvent *ev)
         lightManipAction = std::make_unique<SoHandleEventAction>(region);
     else
         lightManipAction->setViewportRegion(region);
+    // Coin's own radius (SoRayPickAction's), as far in points on every screen
+    constexpr float reach = 5.0F;
+    lightManipAction->setPickRadius(reach * static_cast<float>(owner->devicePixelRatio()));
     lightManipAction->setEvent(ev);
     lightManipAction->apply(lightManipEvents);
     return lightManipAction->isHandled();
@@ -9080,6 +9083,8 @@ bool View3DInventorViewer::pickPoint(const SbVec2s& pos, SbVec3f& point, SbVec3f
     // attempting raypick in the event_cb() callback method
     SoRayPickAction rp(getSoRenderManager()->getViewportRegion());
     rp.setPoint(pos);
+    // Coin's own radius, as far in points on every screen
+    rp.setRadius(rp.getRadius() * static_cast<float>(devicePixelRatio()));
     rp.apply(getSoRenderManager()->getSceneGraph());
     SoPickedPoint* Point = rp.getPickedPoint();
 
@@ -9102,6 +9107,8 @@ SoPickedPoint* View3DInventorViewer::pickPoint(const SbVec2s& pos) const
 {
     SoRayPickAction rp(getSoRenderManager()->getViewportRegion());
     rp.setPoint(pos);
+    // Coin's own radius, as far in points on every screen
+    rp.setRadius(rp.getRadius() * static_cast<float>(devicePixelRatio()));
     rp.apply(getSoRenderManager()->getSceneGraph());
 
     // returns a copy of the point

@@ -4012,6 +4012,10 @@ fc_add_gui_test(GuiNotificationDeletedWhileShown_tests_run notification-deleted-
 # area shows a bubble for; anything with no bubble still pops it
 fc_add_gui_test(GuiReportViewQuietWhenBubbled_tests_run report-view-quiet-when-bubbled.py
                 --timeout 120)
+# register 1313: a notice is wholly on one screen with the main window hanging over the
+# screen's edge, the bell off it or a sliver left on it
+fc_add_gui_test(GuiNotificationOnTheScreen_tests_run notification-on-the-screen.py
+                --timeout 120)
 
 # A Qt warning or critical in a logging category of its own (qt.qpa.wayland,
 # qt.text.font.db, ...) goes to the Report view and the log as a developer

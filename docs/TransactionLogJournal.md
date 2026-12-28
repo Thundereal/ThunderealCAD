@@ -27772,3 +27772,32 @@ values, which a worker's copy is, and 3 ms more for one recorded as read.
 Tests: `FilesByRole` (`tests/src/Mod/Part/App/TransactionLogShape.cpp`), each case with
 the preference on and off; `tests/gui/txn-version-view-file.py`;
 `TestWorkerRecompute.testAWorkerReadsTheShapesThisProcessHas`.
+
+### 39.19 What a restore to a version could not take back (register 1282, 2026-12-28)
+
+A restore did what it could and said nothing of the rest: a value that threw was an error
+line of the walk, a value of a property the document has not was passed over where the
+version was read whole, and a file that was not found was a warning of the blob store. The
+panel showed the step.
+
+`Document::_notRestored()` is the one place all three go through, from the walk along the
+log and from a version read whole. In a restore it puts them on a list
+(`DocumentP::notRestored`), each object or property once, with its reason;
+`restoreVersion()` hands the list back and says each in the report view. In a walk nobody
+collects for -- a branch switch, a worker's copy moved along -- it is the error line it
+was; a worker's copy goes on saying which files it lacks (docs/WorkerProcess.md, "A copy
+that lacks a file of the document").
+
+What is on the list keeps what it had, whole. A value whose file is missing used to be half
+in: an included file had the version's name and the old content. `_putValue()` puts back
+what was there.
+
+- The versions panel shows a message: the first five by the names the property view shows,
+  and how many more. None where all came back.
+- Python: `restoreTransactionVersion(num, left)` adds to a list.
+- The scene server's `log.restore` has them in its reply, `notRestored`.
+
+The bool of `restoreVersion()` says that the step was made, as before.
+
+Tests: `TransactionLogRestoreTest` (`tests/src/App/TransactionLog.cpp`),
+`tests/gui/txn-restore-names-what-stayed.py`.

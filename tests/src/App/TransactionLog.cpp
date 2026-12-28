@@ -267,11 +267,12 @@ protected:
         _doc->setUndoMode(1);
     }
 
+    std::string _docName;
+    App::Document* _doc {};
+
 private:
     long _mode {0};
     long _coalesce {0};
-    std::string _docName;
-    App::Document* _doc {};
     std::vector<std::string> _removeAtEnd;
     std::string _tmp;
 };
@@ -11515,4 +11516,216 @@ TEST_F(TransactionLogTest, aLogSavedBeforeIsCleanedAndMergesBothWays)
     }
     for (const auto& path : {ours, theirs})
         EXPECT_EQ(joined(placesHolding(path, tmp(), {"zz-old"})), "") << path;
+}
+
+/* What a restore to a version cannot take back is given back by name, and
+ * keeps what it had (register 1282). The document is a file opened again,
+ * so that the version's values are read from its log and nowhere else.
+ */
+class TransactionLogRestoreTest: public TransactionLogTest
+{
+protected:
+    void SetUp() override
+    {
+        TransactionLogTest::SetUp();
+        App::DocumentParams::setTransactionLog(2);  // in the file
+        doc()->openTransaction("create");
+        auto obj = make("Obj");
+        obj->Label.setValue("Bracket");
+        obj->addDynamicProperty("App::PropertyFileIncluded", "File");
+        obj->addDynamicProperty("App::PropertyInteger", "Extra");
+        doc()->commitTransaction();
+        change("first", 1);
+        _path = tmp() + "restored.TStd";
+        ASSERT_TRUE(doc()->saveAs(_path.c_str()));
+        change("second", 2);
+        ASSERT_TRUE(doc()->save());
+        ASSERT_EQ(state(), "2 second second second.txt 2");
+    }
+
+    void open()
+    {
+        App::GetApplication().closeDocument(_docName.c_str());
+        _doc = App::GetApplication().openDocument(_path.c_str(), false);
+        ASSERT_TRUE(_doc);
+        _docName = _doc->getName();
+        _doc->setUndoMode(1);
+        log().flush();
+        const auto versions = log().store().versions();
+        ASSERT_GE(versions.size(), 2u);
+        _first = versions.front().num;
+    }
+
+    App::FeatureTest* obj()
+    {
+        return static_cast<App::FeatureTest*>(doc()->getObject("Obj"));
+    }
+
+    void change(const std::string& text, int number)
+    {
+        const std::string source = tmp() + text + ".txt";
+        {
+            Base::ofstream out(Base::FileInfo(source), std::ios::out | std::ios::binary);
+            out << text;
+        }
+        doc()->openTransaction("change");
+        obj()->Integer.setValue(number);
+        obj()->String.setValue(text);
+        static_cast<App::PropertyFileIncluded*>(obj()->getPropertyByName("File"))
+            ->setValue(source.c_str(), (text + ".txt").c_str());
+        static_cast<App::PropertyInteger*>(obj()->getPropertyByName("Extra"))->setValue(number);
+        doc()->commitTransaction();
+    }
+
+    /// The object's values: two of its own, a file's content and name, one added
+    std::string state()
+    {
+        auto file = static_cast<App::PropertyFileIncluded*>(obj()->getPropertyByName("File"));
+        std::ostringstream content;
+        content << Base::ifstream(Base::FileInfo(file->getValue()), std::ios::in | std::ios::binary)
+                       .rdbuf();
+        auto extra = dynamic_cast<App::PropertyInteger*>(obj()->getPropertyByName("Extra"));
+        return std::to_string(obj()->Integer.getValue()) + " " + obj()->String.getValue() + " "
+            + content.str() + " " + file->getBaseFileName() + " "
+            + (extra ? std::to_string(extra->getValue()) : std::string("none"));
+    }
+
+    /// The value of `prop` with `was` in it: in the log as `text` from now on
+    void setLogged(const char* prop, const char* was, const std::string& text)
+    {
+        std::string hash;
+        for (const auto& t : log().store().transactions()) {
+            for (const auto& op : log().store().ops(t.seq)) {
+                App::CapturedValue value;
+                if (op.op == "set" && op.prop == prop && !op.vbefore.empty()
+                        && log().readValue(op.vbefore, value)
+                        && value.fragment.find(was) != std::string::npos)
+                    hash = op.vbefore;
+            }
+        }
+        ASSERT_EQ(hash.size(), 40u) << prop;
+        const std::string sql = "UPDATE entity SET enc='raw',base=NULL,size="
+            + std::to_string(text.size()) + ",data=CAST('" + text + "' AS BLOB) WHERE hash=X'"
+            + hash + "'";
+        rawSql(_doc->TransientDir.getStrValue() + "/history/log.db", sql.c_str());
+    }
+
+    void loseTheFile()
+    {
+        setLogged("File", "first.txt",
+                  "<FileIncluded hash=\"00000000000000000000000000000000000000aa\""
+                  " name=\"first.txt\"/>\n");
+    }
+
+    std::vector<App::NotRestored> restore()
+    {
+        std::vector<App::NotRestored> left;
+        EXPECT_TRUE(doc()->restoreVersion(_first, {}, &left));
+        std::sort(left.begin(), left.end(), [](const auto& a, const auto& b) {
+            return a.property < b.property;
+        });
+        return left;
+    }
+
+    std::string _path;
+    int64_t _first {0};
+};
+
+/// The errors and warnings of the report view that have a text in them
+class RestoreHeard: public Base::ILogger
+{
+public:
+    explicit RestoreHeard(const char* text)
+        : _text(text)
+    {
+        Base::Console().AttachObserver(this);
+    }
+    ~RestoreHeard() override
+    {
+        Base::Console().DetachObserver(this);
+    }
+    void SendLog(const std::string&, const std::string& msg, Base::LogStyle level,
+                 Base::IntendedRecipient, Base::ContentType) override
+    {
+        if ((level == Base::LogStyle::Warning || level == Base::LogStyle::Error)
+                && msg.find(_text) != std::string::npos)
+            said.push_back(msg);
+    }
+    const char* Name() override
+    {
+        return "TxnRestoreHeard";
+    }
+    std::vector<std::string> said;
+
+private:
+    std::string _text;
+};
+
+TEST_F(TransactionLogRestoreTest, aRestoreThatTakesAllBackLeavesNothing)
+{
+    open();
+    RestoreHeard heard("not taken back");
+    EXPECT_TRUE(restore().empty());
+    EXPECT_EQ(state(), "1 first first first.txt 1");
+    EXPECT_TRUE(heard.said.empty()) << heard.said.front();
+}
+
+TEST_F(TransactionLogRestoreTest, whatStayedIsNamedAndHasWhatItHad)
+{
+    open();
+    loseTheFile();
+    setLogged("String", "first", "<String valu");
+    RestoreHeard heard("not taken back");
+    const auto left = restore();
+    ASSERT_EQ(left.size(), 2u);
+    for (const auto& each : left) {
+        EXPECT_EQ(each.object, "Obj");
+        EXPECT_EQ(each.label, "Bracket");
+        EXPECT_FALSE(each.why.empty());
+    }
+    EXPECT_EQ(left[0].property, "File");
+    EXPECT_EQ(left[1].property, "String");
+    EXPECT_EQ(state(), "1 second second second.txt 1") << "the rest is the version's";
+    ASSERT_EQ(heard.said.size(), 2u) << "each once in the report view";
+    for (const auto& line : heard.said)
+        EXPECT_NE(line.find("Bracket"), std::string::npos) << line;
+    // One step, and taken back whole
+    ASSERT_TRUE(doc()->undo());
+    EXPECT_EQ(state(), "2 second second second.txt 2");
+    ASSERT_TRUE(doc()->redo());
+    EXPECT_EQ(state(), "1 second second second.txt 1");
+}
+
+TEST_F(TransactionLogRestoreTest, aValueOfAPropertyThatIsNotThereIsNamed)
+{
+    open();
+    rawSql(_doc->TransientDir.getStrValue() + "/history/log.db",
+           "INSERT INTO name(text) VALUES('Vanished');"
+           "UPDATE op SET prop=(SELECT id FROM name WHERE text='Vanished')"
+           " WHERE op='set' AND prop=(SELECT id FROM name WHERE text='Extra')");
+    const auto left = restore();
+    ASSERT_EQ(left.size(), 1u);
+    EXPECT_EQ(left[0].object, "Obj");
+    EXPECT_EQ(left[0].property, "Vanished");
+    EXPECT_NE(left[0].why.find("no such property"), std::string::npos) << left[0].why;
+    EXPECT_EQ(state(), "1 first first first.txt 2");
+}
+
+// With no rows between, the version is read whole
+TEST_F(TransactionLogRestoreTest, whatStayedIsNamedWhereTheVersionIsReadWhole)
+{
+    doc()->nameLogVersion(log().store().versions().front().num, "kept");
+    change("third", 3);
+    ASSERT_TRUE(doc()->save());
+    open();
+    loseTheFile();
+    const auto versions = log().store().versions();
+    ASSERT_GE(versions.size(), 3u);
+    ASSERT_GT(doc()->trimBranch("main", versions.back().num), 0u);
+    const auto left = restore();
+    ASSERT_EQ(left.size(), 1u);
+    EXPECT_EQ(left[0].object, "Obj");
+    EXPECT_EQ(left[0].label, "Bracket");
+    EXPECT_EQ(left[0].property, "File");
+    EXPECT_EQ(state(), "1 first third third.txt 1");
 }

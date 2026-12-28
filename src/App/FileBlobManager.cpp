@@ -2624,10 +2624,20 @@ std::string nameOfReferrer(BlobReferrerProperty* referrer)
     if (!prop) {
         return "a property";
     }
-    auto obj = Base::freecad_dynamic_cast<DocumentObject>(prop->getContainer());
-    const char* object = obj ? obj->getNameInDocument() : nullptr;
-    return (object ? std::string(object) + "." : std::string())
-        + (prop->getName() ? prop->getName() : "");
+    const std::string name = prop->getName() ? prop->getName() : "";
+    auto container = prop->getContainer();
+    if (auto obj = Base::freecad_dynamic_cast<DocumentObject>(container)) {
+        const char* object = obj->getNameInDocument();
+        return (object ? std::string(object) + "." : std::string()) + name;
+    }
+    if (!container || container->isDerivedFrom(Document::getClassTypeId())) {
+        return name;
+    }
+    // A view provider's, as Object.ViewObject.Property: its own name alone
+    // reads as the document's
+    std::string owner = container->getFullName();
+    owner.erase(0, owner.find('#') + 1);
+    return owner + "." + name;
 }
 }  // namespace
 

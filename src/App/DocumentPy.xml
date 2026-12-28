@@ -551,13 +551,17 @@ archive written. Returns the version number, 0 if there is no log.</UserDocu>
     </Methode>
     <Methode Name="restoreTransactionVersion">
       <Documentation>
-        <UserDocu>restoreTransactionVersion(num) -> bool
+        <UserDocu>restoreTransactionVersion(num, left=[]) -> bool
 
 Restore the document to version `num` of its transaction log
 (docs/TransactionLogJournal.md sec 24.5): one transaction, kind `restore`, makes
 the document what the version was, and is an undo step like any. The
 document is not reloaded; view providers are not restored. False if there
-is no log; raises if the version is missing.</UserDocu>
+is no log; raises if the version is missing.
+
+What could not be taken back keeps what it had, and is added to the list
+`left`: a dict for each, with object, label, property (empty for the object
+itself), view (True for a property of its view) and why.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="openTransactionVersion">

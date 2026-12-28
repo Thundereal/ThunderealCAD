@@ -116,6 +116,7 @@
 #include "Selection.h"
 #include "View3DInventor.h"
 #include "View3DInventorViewer.h"
+#include "propertyeditor/PropertyItem.h"
 #include "ViewProviderDocumentObject.h"
 #include "WaitCursor.h"
 #include "Widgets.h"
@@ -6883,6 +6884,61 @@ void TransactionLogView::transactionMenu(int64_t seq, const QPoint& global)
     }
 }
 
+void TransactionLogView::restoreTo(qlonglong version)
+{
+    App::Document* doc = _doc;
+    if (!doc)
+        return;
+    // A transaction: the panel refreshes on its commit.
+    std::vector<App::NotRestored> left;
+    try {
+        doc->restoreVersion(version, {}, &left);
+    }
+    catch (const Base::Exception& e) {
+        FC_ERR("version " << version << ": " << e.what());
+        QMessageBox::warning(this, tr("Restore version %1").arg(version),
+                             tr("Version %1 could not be read, so nothing was restored. The document "
+                                "is as it was before.\n\n"
+                                "A version before or after it may still be good: restore that one "
+                                "instead. The report view says what is wrong with this one.")
+                                 .arg(version));
+        return;
+    }
+    if (left.empty())
+        return;
+    QStringList names;
+    for (const auto& each : left) {
+        if (names.size() == 5) {
+            names << tr("... and %n more", nullptr, static_cast<int>(left.size()) - 5);
+            break;
+        }
+        const App::DocumentObject* obj = doc->getObject(each.object.c_str());
+        const QString label =
+            QString::fromStdString(each.label.empty() ? each.object : each.label);
+        if (each.property.empty()) {
+            names << label;
+            continue;
+        }
+        // By the names the property view shows
+        const App::PropertyContainer* owner = obj;
+        if (obj && each.view)
+            owner = Application::Instance->getViewProvider(obj);
+        else if (each.object.empty())
+            owner = doc;
+        const App::Property* prop =
+            owner ? owner->getPropertyByName(each.property.c_str()) : nullptr;
+        const QString property = prop ? PropertyEditor::PropertyItem::displayName(*prop)
+                                      : QString::fromStdString(each.property);
+        names << (label.isEmpty() ? property : tr("%1 of %2").arg(property, label));
+    }
+    QMessageBox::warning(this, tr("Restore version %1").arg(version),
+                         tr("Version %1 was restored, but not all of it. "
+                            "This kept what it had:").arg(version)
+                             + QStringLiteral("\n\n") + names.join(QLatin1Char('\n'))
+                             + QStringLiteral("\n\n")
+                             + tr("The report view says why. Undo takes the whole restore back."));
+}
+
 void TransactionLogView::squashTo(qlonglong version)
 {
     // docs/TransactionLogJournal.md sec 16.7: the rows between an older version
@@ -7145,8 +7201,7 @@ void TransactionLogView::onVersionContextMenu(const QPoint& pos)
     App::Document* doc = _doc;
     try {
         if (chosen == restore) {
-            // A transaction: the panel refreshes on its commit.
-            doc->restoreVersion(num);
+            restoreTo(num);
             return;
         }
         if (chosen == open) {

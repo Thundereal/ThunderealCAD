@@ -108,6 +108,21 @@ private:
     ImportSetRecord* _outer;
 };
 
+struct CapturedValue;
+
+/** An object, or a property of one, that a restore to a version could not
+ * take back (Document::restoreVersion(), register 1282)
+ */
+struct NotRestored
+{
+    long id {0};           ///< the object's; 0 for the document's own property
+    std::string object;    ///< its name
+    std::string label;     ///< its label, where the document has it
+    std::string property;  ///< empty for the object itself
+    bool view {false};     ///< the property is its view provider's
+    std::string why;
+};
+
 /// A step an undo or a redo of a view lists: its id, its name and the group
 /// of an edit's steps it is one of, 0 for none (docs/MultiViewEdit.md sec
 /// 12.11)
@@ -668,8 +683,14 @@ public:
      * through the same map -- where the name is free once the restore has
      * removed what goes (docs/TransactionLogJournal.md sec 36 U7): Take theirs
      * gives their objects the names the import could not.
+     *
+     * What cannot be made what the version has -- its file is not in the
+     * history, its value cannot be read, the document has no such property
+     * -- keeps what it had. It is added to `left`, and said in the report
+     * view; the rest of the restore is done, one step that undo takes back.
      */
-    bool restoreVersion(int64_t num, const std::map<std::string, std::string>& names);
+    bool restoreVersion(int64_t num, const std::map<std::string, std::string>& names,
+                        std::vector<NotRestored>* left = nullptr);
     /** The names the import of a file onto `branch` could not keep (sec
      * 30.4 P4): the name an object has here, to the one its file gave it.
      */
@@ -2498,6 +2519,16 @@ protected:
     /// Make this document what `version` (a scratch document holding a
     /// version) is, recorded into the open transaction (sec 24.5); the view
     /// providers too when `views`, or under ViewObjectTransaction.
+    /** What a walk to another state could not make what the log has: an
+     * object, or a property of it. The one place all of them go through:
+     * onto the list of the restore in progress (DocumentP::notRestored),
+     * each once, or said as an error of the walk, `doing`.
+     */
+    void _notRestored(const char* doing, long id, const std::string& object,
+                      const std::string& property, bool view, const std::string& why);
+    /// `prop` made `value`. In a restore that keeps a list, one that cannot
+    /// be is `now` again, what it had, and throws why
+    void _putValue(Property& prop, const CapturedValue& value, const CapturedValue& now);
     void _applyVersion(Document& version, bool views = false,
                        const std::map<std::string, std::string>* names = nullptr);
     /// Version `num` read into a document of its own as openFileVersion()

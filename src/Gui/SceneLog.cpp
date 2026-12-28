@@ -1208,11 +1208,26 @@ QJsonObject restoreOp(const QJsonObject& req, const std::string& boundDoc, uint6
             return notReached(id, kNeedsWrite);
         if (!reach.version(version))
             return notReached(id, kBeforePoint);
-        if (!doc->restoreVersion(num))
+        std::vector<App::NotRestored> left;
+        if (!doc->restoreVersion(num, {}, &left))
             return sceneControlError(id, "Refused", QStringLiteral("not restored"));
         objectsMoved(doc);
         QJsonObject reply = placeReply(id, doc, log);
         reply[QLatin1String("version")] = double(num);
+        // What kept what it had, for the client to say
+        if (!left.empty()) {
+            QJsonArray kept;
+            for (const auto& each : left) {
+                QJsonObject one;
+                one[QLatin1String("object")] = QString::fromStdString(each.object);
+                one[QLatin1String("label")] = QString::fromStdString(each.label);
+                one[QLatin1String("property")] = QString::fromStdString(each.property);
+                one[QLatin1String("view")] = each.view;
+                one[QLatin1String("why")] = QString::fromStdString(each.why);
+                kept.append(one);
+            }
+            reply[QLatin1String("notRestored")] = kept;
+        }
         return reply;
     }
     catch (const Base::Exception& e) {

@@ -965,6 +965,70 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.assertIsNone(self.doc.getObject("Own"))
         self.assertEqual(TechDrawPMI.syncViews([page]), ([], []))
 
+    def test_views_onto_a_page_that_is_there(self):
+        """PMI views drawn on a page with views on it (register 1324): in free places
+        of the sheet at the page's scale, what is there untouched; beside the sheet
+        where it is full. An empty page is laid out as a new one"""
+        pset = self.doc.getObject("PMI")
+
+        def view(name, standard, clip=False):
+            v = self.doc.addObject("PMI::View", name)
+            pset.addObject(v)
+            v.Standard = standard
+            if clip:
+                v.Clip = True
+                v.ClipPlane = App.Placement(V(120, 60, 10), App.Rotation())
+            self.doc.recompute()
+            return v
+
+        def box(dv):
+            at = dv.X.Value, dv.Y.Value
+            size = TechDrawPMI._plan(dv.PMIView)["size"] if dv.PMIView else (0, 0)
+            w, h = (s * dv.getScale() / 2 for s in size)
+            return at[0] - w, at[1] - h, at[0] + w, at[1] + h
+
+        def clear(boxes):
+            return not any(TechDrawPMI._overlap(p, q)
+                           for i, p in enumerate(boxes) for q in boxes[:i])
+
+        page, (first,) = TechDrawPMI.pageFromViews([view("A", "Top")])
+        page.Scale = page.Scale / 4
+        first.X, first.Y = 60, 170
+        self.doc.recompute()
+        pages = self.doc.findObjects("TechDraw::DrawPage")
+        was = page.Scale, page.Views, first.X.Value, first.Y.Value, first.Label
+        again, made = TechDrawPMI.pageFromViews([view("B", "Front"), view("C", "Top", True)],
+                                                page=page)
+        self.assertEqual(again, page)
+        self.assertEqual(self.doc.findObjects("TechDraw::DrawPage"), pages)
+        self.assertEqual((page.Scale, page.Views[:len(was[1])], first.X.Value, first.Y.Value,
+                          first.Label), was)
+        self.assertEqual([v.PMIView.Name for v in made], ["B", "C"])
+        self.assertTrue(made[1].isDerivedFrom("TechDraw::DrawViewSection"))
+        boxes = [box(v) for v in [first] + made]
+        for b in boxes[1:]:
+            self.assertTrue(0 < b[0] and 0 < b[1] and b[2] < page.PageWidth
+                            and b[3] < page.PageHeight, boxes)
+        self.assertTrue(clear(boxes), boxes)
+        base = made[1].BaseView
+        self.assertIn(base, page.Views)
+        self.assertEqual(base.X.Value, made[1].X.Value)
+        self.assertLess(base.Y.Value, made[1].Y.Value)
+        self.assertGreater(base.Y.Value, 0)
+        # full: beside the sheet, one under another
+        page.Scale = page.Scale * 10
+        self.doc.recompute()
+        _page, late = TechDrawPMI.pageFromViews([view("D", "Top"), view("E", "Top")], page=page)
+        boxes = [box(v) for v in late]
+        self.assertTrue(all(b[0] > page.PageWidth for b in boxes), boxes)
+        self.assertTrue(clear(boxes), boxes)
+        empty = self.doc.addObject("TechDraw::DrawPage", "Empty")
+        template = self.doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+        template.Template = page.Template.Template
+        empty.Template = template
+        _page, (alone,) = TechDrawPMI.pageFromViews([pset.Document.getObject("A")], page=empty)
+        self.assertEqual((empty.Scale, alone.X.Value > 0), (was[0] * 4, True))
+
     def test_what_was_imported_goes_to_the_view_drawn_anew(self):
         """A PMI view cut open after its page was made: the marks and dimensions in
         its drawing are the same ones after, one the user moved where they put it"""

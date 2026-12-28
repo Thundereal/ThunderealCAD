@@ -5210,6 +5210,8 @@ fc_add_gui_test(GuiPMITechDrawCallouts_tests_run pmi-techdraw-callouts.py --time
 fc_add_gui_test(GuiPMITechDrawPageFromViews_tests_run pmi-techdraw-page-from-views.py --timeout 240)
 # A PMI view's camera saved again, and Sync PMI Views with nothing, a PMI view or a page
 fc_add_gui_test(GuiPMISavedCameraToThePage_tests_run pmi-saved-camera-to-the-page.py --timeout 180)
+# PMI views drawn on a page that is there: chosen when asked, or selected with them
+fc_add_gui_test(GuiPMIViewsOntoAPage_tests_run pmi-views-onto-a-page.py --timeout 180)
 
 # A composite frame's lower row after a STEP export and import: in its upper's PMI
 # view, drawn there, and on a drawing page made of it, which lost it (1294)

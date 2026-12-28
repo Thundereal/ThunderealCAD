@@ -26,7 +26,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore
+from PySide import QtCore, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -67,6 +67,16 @@ def on(view):
     return calls, dims
 
 
+def a_new_page(tries=40):
+    """Where a page is there already the command asks on which: a new one"""
+    box = QtWidgets.QApplication.activeModalWidget()
+    if box is not None and box.objectName() == "PMIViewsPage":
+        box.findChild(QtWidgets.QComboBox).setCurrentIndex(0)
+        box.accept()
+    elif tries:
+        QtCore.QTimer.singleShot(100, lambda: a_new_page(tries - 1))
+
+
 @step(1000)
 def make():
     import TechDrawGui  # noqa: F401 -- the view providers
@@ -105,6 +115,7 @@ def run_command():
     for v in STATE["pviews"]:
         FreeCADGui.Selection.addSelection(v)
     before = set(o.Name for o in STATE["doc"].Objects)
+    a_new_page()
     FreeCADGui.runCommand("TechDraw_PageFromPMIViews")
     FreeCADGui.Selection.clearSelection()
     pages = [o for o in STATE["doc"].Objects

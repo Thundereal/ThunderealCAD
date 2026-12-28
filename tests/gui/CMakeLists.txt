@@ -2326,6 +2326,15 @@ fc_add_gui_test(GuiNavigationDoubleClickDistance_tests_run
                 navigation-double-click-distance.py
                 --timeout 200)
 
+# A pick reaches as far under the hand on every screen: View/PickRadius is in
+# points, and a view multiplies it by its screen's ratio (register 1339).
+fc_add_gui_test(GuiPickReachInPoints_tests_run pick-reach-in-points.py
+                --timeout 300)
+fc_add_gui_test(GuiPickReachInPoints_2x_tests_run pick-reach-in-points.py
+                --timeout 300)
+set_property(TEST GuiPickReachInPoints_2x_tests_run APPEND PROPERTY
+             ENVIRONMENT "QT_SCALE_FACTOR=2")
+
 # Cancelling a sketch edit reverts it, by undo while the history reaches
 # back, else from a copy taken on entry; Esc keeps the edit (upstream
 # 189d86ee53, facca5c426).

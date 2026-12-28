@@ -6638,6 +6638,12 @@ set_property(TEST GuiTdPageUndoWithFrameRefresh_tests_run APPEND PROPERTY ENVIRO
 fc_add_gui_test(GuiOpenDamagedDocumentSaysSo_tests_run open-damaged-document-says-so.py
                 --timeout 180)
 
+# register 1342: a damaged entry costs what is in it, the view's entries too
+fc_add_gui_test(GuiDamagedEntryCostsItsValue_tests_run damaged-entry-costs-its-value.py
+                --timeout 240)
+fc_add_gui_test(GuiStartPageWithDamagedFiles_tests_run start-page-with-damaged-files.py
+                --timeout 180)
+
 # register 506: Insert Landmark Dimension's refusal says plainly what to
 # select, under the title the other dimension commands use
 fc_add_gui_test(GuiTdLandmarkRefusalSaysWhatToSelect_tests_run

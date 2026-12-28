@@ -61,6 +61,7 @@
 #include <App/DocumentObject.h>
 #include <App/DocumentParams.h>
 #include <App/DocumentObjectGroup.h>
+#include <App/PropertyHistory.h>
 #include <App/PropertyPythonObject.h>
 #include <App/FileBlobManager.h>
 #include <App/FileHistory.h>
@@ -3030,6 +3031,8 @@ namespace {
  * (App::BlobReferrerProperty::blobContentNeedsStore). View provider
  * properties are scanned too -- ShapeAppearance, today's only such
  * referrer, is one of them.
+ *
+ * The history is not asked here: see losesHistory().
  */
 bool needsBlobStore(App::Document *doc)
 {
@@ -3037,6 +3040,8 @@ bool needsBlobStore(App::Document *doc)
         std::vector<App::Property*> props;
         container->getPropertyList(props);
         for (auto prop : props) {
+            if (prop->isDerivedFrom<App::PropertyHistory>())
+                continue;
             auto referrer = dynamic_cast<const App::BlobReferrerProperty*>(prop);
             if (referrer && referrer->blobContentNeedsStore())
                 return true;
@@ -3058,6 +3063,19 @@ bool needsBlobStore(App::Document *doc)
         }
     }
     return false;
+}
+
+/** Whether a standard file in the place of the document's own loses a history.
+ *
+ * Its file has to hold one: a document that is a standard file already has none
+ * in it, whatever the session still remembers, and one that came from a .TStd
+ * file has the property left, empty.
+ */
+bool losesHistory(App::Document *doc)
+{
+    auto history = Base::freecad_dynamic_cast<App::PropertyHistory>(
+        doc->getPropertyByName("History"));
+    return history && !history->isEmpty() && doc->getFileSchemaVersion() >= 5;
 }
 
 /// What a format prompt settles: the format to write, or nothing because the
@@ -3113,18 +3131,26 @@ FormatAnswer confirmCompactFormat(ParameterGrp::handle hGrp)
  * because the alternative loses data. `acked` comes back set when the user
  * asked not to be told again about this document.
  */
-FormatAnswer confirmSchemaUpgrade(const QStringList &docs, bool *acked)
+FormatAnswer confirmSchemaUpgrade(const QStringList &docs, bool history, bool content,
+                                  bool *acked)
 {
     QMessageBox box(getMainWindow());
     box.setIcon(QMessageBox::Warning);
     box.setWindowTitle(QObject::tr("File content will be dropped"));
     box.setText(QObject::tr("<b>The standard format cannot store everything this "
                             "document holds.</b>"));
-    QString detail = QObject::tr(
+    QString detail;
+    if (history)
+        detail += QObject::tr(
+                "The file does not keep the history of the document and its versions.")
+            + QStringLiteral("\n\n");
+    if (content)
+        detail += QObject::tr(
                 "Texture images are missing when the file is opened again. A material "
                 "of your own is found again only on a computer that has it in its "
-                "material library.\n\n"
-                "A .TStd file keeps both, and only this FreeCAD opens it.");
+                "material library.")
+            + QStringLiteral("\n\n");
+    detail += QObject::tr("A .TStd file keeps all of this. Only this program opens it.");
     if (docs.size() > 1)
         detail += QObject::tr("\n\nAffected documents: %1").arg(docs.join(QStringLiteral(", ")));
     box.setInformativeText(detail);
@@ -3233,6 +3259,8 @@ bool Document::offerSchemaUpgrade(const std::vector<App::Document*> &docs)
     // anyway" is remembered on the document it was given for.
     std::vector<Document*> upgrade;
     QStringList names;
+    bool history = false;
+    bool content = false;
     for (auto doc : docs) {
         auto gdoc = Application::Instance->getDocument(doc);
         if (!gdoc || gdoc->d->_schemaDowngradeAcked
@@ -3240,9 +3268,14 @@ bool Document::offerSchemaUpgrade(const std::vector<App::Document*> &docs)
                 || doc->testStatus(App::Document::VersionDoc)
                 || doc->testStatus(App::Document::TempDoc)
                 || !doc->isSaved()
-                || doc->getSaveSchemaVersion() >= 5
-                || !needsBlobStore(doc))
+                || doc->getSaveSchemaVersion() >= 5)
             continue;
+        const bool past = losesHistory(doc);
+        const bool own = needsBlobStore(doc);
+        if (!past && !own)
+            continue;
+        history = history || past;
+        content = content || own;
         upgrade.push_back(gdoc);
         names << QString::fromUtf8(doc->Label.getValue());
     }
@@ -3250,7 +3283,7 @@ bool Document::offerSchemaUpgrade(const std::vector<App::Document*> &docs)
         return true;
 
     bool acked = false;
-    switch (confirmSchemaUpgrade(names, &acked)) {
+    switch (confirmSchemaUpgrade(names, history, content, &acked)) {
     case FormatAnswer::Compact:
         for (auto gdoc : upgrade)
             Command::doCommand(Command::Doc,
@@ -3840,11 +3873,14 @@ bool Document::saveAs()
                 return false;
             }
         }
-        if (!chosen.compact && !d->_schemaDowngradeAcked && needsBlobStore(getDocument())) {
+        const bool ask = !chosen.compact && !d->_schemaDowngradeAcked;
+        const bool past = ask && losesHistory(getDocument());
+        const bool own = ask && needsBlobStore(getDocument());
+        if (past || own) {
             bool acked = false;
             QStringList names;
             names << QString::fromUtf8(getDocument()->Label.getValue());
-            switch (confirmSchemaUpgrade(names, &acked)) {
+            switch (confirmSchemaUpgrade(names, past, own, &acked)) {
             case FormatAnswer::Compact:
                 chosen.compact = true;
                 break;

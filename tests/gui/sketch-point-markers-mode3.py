@@ -10,7 +10,7 @@ covered the squares; once the edit graph was drawn only by the backend
 
 The measurement: the backend's own framebuffer (saveRenderDump, source
 "renderer", read before Coin composites anything), around isolated
-points placed off the grid lines. Each footprint must span the marker
+points, the grid switched off. Each footprint must span the marker
 size, not the point size, leave the corners of its box empty, and fill
 about pi/4 of that box, as a disk does and a square does not.
 
@@ -18,16 +18,20 @@ Scored against the tree before the fix: every footprint was 8x8 with
 all 64 pixels set.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_picture, view_ratio  # noqa: E402
+
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "PointMarkers"
-# Off the 10 mm grid lines, so nothing but the marker is near them.
+# Off the axes, and the grid is off: nothing but the marker is near them.
 POINTS = [(23.5, 13.5), (-23.5, 13.5), (23.5, -13.5)]
 state = {"done": False}
 
@@ -55,6 +59,8 @@ def run():
         for x, y in POINTS:
             sketch.addGeometry(Part.Point(V(x, y, 0)), False)
         doc.recompute()
+        # its lines are near enough to a marker to be counted with it
+        sketch.ViewObject.ShowGrid = False
         FreeCADGui.activeDocument().setEdit(sketch)
         state["view"] = FreeCADGui.activeDocument().activeView()
         state["view"].fitAll()
@@ -89,13 +95,15 @@ def measure():
         if not check("the bgfx renderer draws the view", active, detail):
             finish()
             return
-        img = QtGui.QImage(path)
+        # one pixel for each point, whatever the screen: a marker's size is in points
+        img = view_picture(view, path)
+        ratio = view_ratio(view)
         size = FreeCAD.ParamGet(
             "User parameter:BaseApp/Preferences/View").GetInt("MarkerSize", 7)
         h = img.height()
         for x, y in POINTS:
             vx, vy = view.getPointOnViewport(FreeCAD.Vector(x, y, 0))
-            cx, cy = int(vx), int(h - 1 - vy)
+            cx, cy = int(vx / ratio), int(h - 1 - vy / ratio)
             bg = QtGui.QColor(img.pixel(cx + 16, cy + 16))
             on = footprint(img, cx, cy, 8, bg)
             if not check("a marker is drawn at (%g, %g)" % (x, y), on):

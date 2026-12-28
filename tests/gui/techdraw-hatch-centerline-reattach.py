@@ -28,6 +28,7 @@ Runs on the hidden desktop (scripts/gui-test.cmd).
 """
 import glob
 import os
+import sys
 import time
 import traceback
 
@@ -35,6 +36,9 @@ import FreeCAD
 import FreeCADGui
 import Part
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -179,7 +183,7 @@ def ink(view, shot):
     port = gv.viewport()
     port.repaint()
     settle(0.3)
-    img = port.grab().toImage()
+    img = per_point(port.grab().toImage())
     img.save(os.path.join(OUT, shot + ".png"))
     out = []
     for r in rects:

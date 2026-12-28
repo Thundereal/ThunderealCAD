@@ -26,14 +26,20 @@ picture that a widget grab lacks there.
     img = window_image()          # the main window, a QImage (RGB32)
     img = widget_image(view_gl)   # the part a widget covers, its coordinates
     img = per_point(w.grab().toImage())   # one pixel for each point of w
+    img = view_picture(view, path)        # a view's saved picture, the same
+    at = view_point(view, x, y)           # a view's pixel, a point of its widget
+    at = view_to_window(view, x, y)       # the same, a point of the main window
 
 On a screen of 2x a picture has two pixels for each point, each way: read at a
 widget's coordinates it shows another place (register 935). per_point() makes
-the two the same.
+the two the same. A 3D view counts in the screen's pixels as well, from below
+(getPointOnViewport(), getSize(), the pictures it saves), and a mouse event in
+points, from above: view_point() is the way from the one to the other.
 """
 
 import sys
 
+import FreeCADGui
 from PySide import QtCore, QtGui
 
 
@@ -54,6 +60,45 @@ def per_point(img):
                      QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.FastTransformation)
     out.setDevicePixelRatio(1.0)
     return out
+
+
+def view_widget(view):
+    """The widget that shows a 3D view, whose points a mouse event is in."""
+    shown = view.graphicsView()
+    return shown.viewport() if hasattr(shown, "viewport") else shown
+
+
+def view_ratio(view):
+    """How many of a 3D view's pixels, each way, its widget has in a point."""
+    return view_widget(view).devicePixelRatioF()
+
+
+def view_point(view, x, y):
+    """The point of view_widget(view), a QPoint, at a 3D view's pixel (x, y)
+    as getPointOnViewport() gives it: y from below."""
+    at = view_pointf(view, x, y)
+    return QtCore.QPoint(int(round(at.x())), int(round(at.y())))
+
+
+def view_pointf(view, x, y):
+    """As view_point(), not rounded: a QPointF."""
+    ratio = view_ratio(view)
+    return QtCore.QPointF(x / ratio, (view.getSize()[1] - 1 - y) / ratio)
+
+
+def view_to_window(view, x, y):
+    """The point of the main window at a 3D view's pixel (x, y): where a mouse
+    event sent to the window is over what the view shows there."""
+    at = view_widget(view).mapToGlobal(view_point(view, x, y))
+    return FreeCADGui.getMainWindow().mapFromGlobal(at)
+
+
+def view_picture(view, path):
+    """A picture the 3D view saved in its own size (saveRenderDump()), with one
+    pixel for each point of its widget."""
+    img = QtGui.QImage(path)
+    img.setDevicePixelRatio(view_ratio(view))
+    return per_point(img)
 
 
 def window_image(window=None):

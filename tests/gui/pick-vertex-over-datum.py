@@ -34,6 +34,7 @@ window (QTest), preselection read before the click, selection after:
     empty space: the line.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -45,6 +46,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_point, view_ratio, view_widget  # noqa: E402
 
 Qt = QtCore.Qt
 OUT = os.environ["GT_OUT"]
@@ -85,11 +89,7 @@ def doc():
 
 
 def to_window(x, y):
-    height = view().getSize()[1]
-    w = view().graphicsView()
-    local = QtCore.QPoint(int(round(x)), int(round(height - 1 - y)))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return mw().mapFromGlobal(view_widget(view()).mapToGlobal(view_point(view(), x, y)))
 
 
 def move(x, y):
@@ -242,7 +242,7 @@ def lcs_cases():
         point = S["near"] + V(t, 0, 0)
         x, y = view().getPointOnViewport(point)
         d = ((x - x0) ** 2 + (y - y0) ** 2) ** 0.5
-        if d < 12:
+        if d < 12 * view_ratio(view()):
             continue
         sx, sy = view().getPointOnScreen(point)
         hits = view().getObjectsInfo((int(round(sx)), int(round(sy))), 1.0) or []

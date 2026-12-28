@@ -466,6 +466,24 @@ void RecoveryWriter::writeFiles()
 
         index++;
     }
+
+    // The names it gives without a file are those of values whose file is lost
+    // (Base::Writer::addFile()). The folder is the last save's, and may have one
+    // of the name: of a value set since and undone. It would be read for the
+    // lost one (register 1304)
+    std::set<std::string> written;
+    for (const auto& entry : FileList) {
+        written.insert(entry.FileName);
+    }
+    for (const auto& name : getFilenames()) {
+        if (!written.count(name) && !isKept(name)) {
+            dropFile(name);
+            // Written again, should its value come back
+            for (auto it = saver.fileMap.begin(); it != saver.fileMap.end();) {
+                it = it->second == name ? saver.fileMap.erase(it) : std::next(it);
+            }
+        }
+    }
 }
 
 

@@ -587,7 +587,7 @@ protected:
 
     std::string file(const char* name) const
     {
-        return _tmp + name + ".FCStd";
+        return _tmp + name + ".TStd";
     }
 
     /// The bytes of the first attachment a value of `object`.`prop` carries

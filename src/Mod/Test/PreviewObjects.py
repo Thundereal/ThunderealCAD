@@ -250,7 +250,9 @@ class PreviewObjects(unittest.TestCase):
         group.addObject(real)
         doc.addObject("App::FeatureTest", "Shown", preview=True)
         self.add(doc, "Later", "later")
-        for how, path in (("saveAs", "saved.FCStd"), ("saveCopy", "copy.FCStd")):
+        files = (("saveAs", "saved.FCStd"), ("saveCopy", "copy.FCStd"),
+                 ("saveAs", "saved.TStd"), ("saveCopy", "copy.TStd"))
+        for how, path in files:
             path = os.path.join(self.dir, path)
             getattr(doc, how)(path)
             with zipfile.ZipFile(path) as z:
@@ -259,7 +261,7 @@ class PreviewObjects(unittest.TestCase):
             self.assertEqual([n for n, text in texts.items() if re.search(r'"Shown"', text)], [], how)
             self.assertIsNotNone(doc.getObject("Shown"), how)
         FreeCAD.closeDocument(doc.Name)
-        for path in ("saved.FCStd", "copy.FCStd"):
+        for _, path in files:
             back = self.opened(os.path.join(self.dir, path))
             self.assertEqual(self.names(back), ["Group", "Later", "Real"], path)
             self.assertEqual([o.Name for o in back.Group.Group], ["Real"], path)

@@ -2854,7 +2854,7 @@ class TestWorkerRecompute(unittest.TestCase):
         worker makes it as any other (register 1280)"""
         import Part
 
-        path = os.path.join(_temp.mkdtemp(), "lacking.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "lacking.TStd")
         given = self.doc.addObject("Part::Feature", "Given")
         given.Shape = Part.makeBox(1, 2, 3)
         whole = self.doc.addObject("Part::Feature", "Whole")

@@ -1682,10 +1682,10 @@ class BlobAppearanceImageCases(BlobTestCase):
         with open(path, "rb") as handle:
             return handle.read()
 
-    def twice(self, doc, ext="FCStd"):
+    def twice(self, doc):
         """Saved, opened, saved again with a change, and opened: each opened
         document and its file"""
-        paths = [self.projectPath("%s%d.%s" % (doc.Name, n, ext)) for n in (1, 2)]
+        paths = [self.projectPath("%s%d.TStd" % (doc.Name, n)) for n in (1, 2)]
         for path in paths:
             doc.saveAs(path)
             FreeCAD.closeDocument(doc.Name)
@@ -1694,20 +1694,44 @@ class BlobAppearanceImageCases(BlobTestCase):
             doc.Objects[0].Label = "changed"
 
     def testAnImageOfTheWholeObjectIsKept(self):
-        for ext in ("FCStd", "TStd"):
-            doc = self.newDocument()
-            obj = self.box(doc)
-            for slot in self.SLOTS:
-                self.put(obj, slot.encode(), slot)
-            for n, (opened, path) in enumerate(self.twice(doc, ext)):
-                with self.subTest(ext=ext, opened=n + 1):
-                    whole = opened.getObject("Whole")
-                    self.assertEqual(
-                        [self.look(whole, slot) for slot in self.SLOTS],
-                        [slot.encode() for slot in self.SLOTS],
-                    )
-                    kept = [e for e in self.blobEntries(path) if ".ElementAppearance." in e]
-                    self.assertEqual(len(kept), len(self.SLOTS), kept)
+        doc = self.newDocument()
+        obj = self.box(doc)
+        for slot in self.SLOTS:
+            self.put(obj, slot.encode(), slot)
+        for n, (opened, path) in enumerate(self.twice(doc)):
+            with self.subTest(opened=n + 1):
+                whole = opened.getObject("Whole")
+                self.assertEqual(
+                    [self.look(whole, slot) for slot in self.SLOTS],
+                    [slot.encode() for slot in self.SLOTS],
+                )
+                kept = [e for e in self.blobEntries(path) if ".ElementAppearance." in e]
+                self.assertEqual(len(kept), len(self.SLOTS), kept)
+
+    def testAStandardFileIsSaidToKeepNoImage(self):
+        """The standard format has no place for one: said as the file is
+        written, with the name that keeps it (register 1220). The document
+        that is open still has it"""
+        doc = self.newDocument()
+        obj = self.box(doc)
+        self.put(obj, b"not in the file")
+        heard = []
+
+        def listen(notifier, message, level):
+            if "standard format" in message:
+                heard.append(message)
+
+        FreeCAD.Console.AttachObserver(listen)
+        self.addCleanup(FreeCAD.Console.DetachObserver, listen)
+        path = self.projectPath("standard.FCStd")
+        doc.saveAs(path)
+        self.assertEqual(len(heard), 1, heard)
+        self.assertIn("texture images", heard[0])
+        self.assertIn("standard.TStd", heard[0])
+        self.assertEqual(self.look(obj), b"not in the file")
+        FreeCAD.closeDocument(doc.Name)
+        opened = self.openDocument(path).getObject("Whole")
+        self.assertIn(self.look(opened), (None, "lost"))
 
     def testFacesOfTheirOwnBesideTheWholeObjectsImage(self):
         doc = self.newDocument()
@@ -1780,7 +1804,7 @@ class BlobAppearanceImageCases(BlobTestCase):
         self.assertIsNone(self.look(obj))
         doc.undo()
         self.assertEqual(self.look(obj), b"undone to")
-        again = self.projectPath("again.FCStd")
+        again = self.projectPath("again.TStd")
         doc.saveAs(again)
         FreeCAD.closeDocument(doc.Name)
         self.assertEqual(self.look(self.openDocument(again).getObject("Whole")), b"undone to")
@@ -1825,10 +1849,10 @@ class BlobAppearanceImageCases(BlobTestCase):
         self.addCleanup(FreeCAD.Console.DetachObserver, listen)
         doc = self.openDocument(path)
         self.assertEqual(self.look(doc.getObject("Lost")), "lost")
-        for name in ("first.FCStd", "second.FCStd"):
+        for name in ("first.TStd", "second.TStd"):
             doc.saveAs(self.projectPath(name))
         self.assertEqual(len(heard), 1, heard)
         self.assertIn("Lost box", heard[0])
         self.put(doc.getObject("Lost"), b"put on again")
-        doc.saveAs(self.projectPath("third.FCStd"))
+        doc.saveAs(self.projectPath("third.TStd"))
         self.assertEqual(len(heard), 1, heard)

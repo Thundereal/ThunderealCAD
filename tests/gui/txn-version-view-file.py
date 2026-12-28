@@ -80,7 +80,7 @@ def case(folder, binary):
     view.addProperty("App::PropertyFileIncluded", "Note")
     view.Note = source
     check(kind + ": the view holds the file", contentOf(view, "Note") == held)
-    path = os.path.join(folder, kind + ".FCStd")
+    path = os.path.join(folder, kind + ".TStd")
     doc.saveAs(path)
     with open(source, "wb") as f:
         f.write(b"other")

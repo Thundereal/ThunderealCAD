@@ -208,7 +208,7 @@ def while_loading():
     for i in range(300):
         doc.addObject("Part::Box", "Many%d" % i)
     doc.recompute()
-    path = os.path.join(OUT, "many.FCStd")
+    path = os.path.join(OUT, "many.TStd")
     doc.saveAs(path)
     FreeCAD.closeDocument(doc.Name)
     doc = FreeCAD.openDocument(path)

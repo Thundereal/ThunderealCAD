@@ -5250,6 +5250,8 @@ if(UNIX AND NOT APPLE)
                "FC_BGFX_READBACK_SHARE=0"
                "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/vulkan-default-named-vulkan.user.cfg")
 endif()
+# Save current camera on a PMI view that is active in the 3D view
+fc_add_gui_test(GuiPMISaveCameraWhileActive_tests_run pmi-save-camera-while-active.py --timeout 120)
 # A PMI view comes with the annotations that face the reader, or those selected; an
 # annotation's menu puts it into one or takes it out; the page command asks about an
 # empty one and says the true reason; both page commands on TechDraw's tool bar (1124)

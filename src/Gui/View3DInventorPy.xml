@@ -469,6 +469,10 @@ the underlying geometry in the scenegraph.
 
 If no geometry was found 'None' is returned, instead.
 
+The position and pick_radius are in the view's own pixels, of which a screen
+of high resolution has more than one to a point. Without a pick_radius the
+reach is that of the pointer (setting PickRadius, in points).
+
 This is a plain ray pick: the hit nearest along the view, without the
 selection's priorities (a vertex over an edge over a face, a datum's line
 giving way to a vertex), so it may name another element than a click there

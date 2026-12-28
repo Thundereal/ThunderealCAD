@@ -2160,8 +2160,7 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
         .setDoc("Limit the selected point size when applying size scale."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "PickRadius", "PickRadius", App::ParamInfo::Float, 5.0)
         .setTitle("Pick radius (px)")
-        .setDoc("Area for picking elements in 3D view. Larger value make it easy to pick things,\n"
-"but can also make small features impossible to select.")
+        .setDoc("How near the pointer has to be to an edge or a point to pick it. The distance grows with the scaling of the screen. A larger one makes things easy to pick, but can make small ones impossible to select.")
         .setProxy("SpinBox")
         .setRange(0.5, 200.0, 1.0, 1),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "TouchLoupeLift", "TouchLoupeLift", App::ParamInfo::Float, 28.0)
@@ -4408,8 +4407,7 @@ void ViewParams::removeSelectionPointMaxSize() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPickRadius() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"Area for picking elements in 3D view. Larger value make it easy to pick things,\n"
-"but can also make small features impossible to select.");
+"How near the pointer has to be to an edge or a point to pick it. The distance grows with the scaling of the screen. A larger one makes things easy to pick, but can make small ones impossible to select.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

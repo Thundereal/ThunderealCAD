@@ -518,6 +518,7 @@ public:
      * the context the event arrived through.
      */
     //@{
+    /// How far from the pointer a pick reaches, in the view's own (device) pixels
     virtual float getPickRadius() const = 0;
     virtual double devicePixelRatio() const = 0;
     /// The mouse buttons this view last saw held down.

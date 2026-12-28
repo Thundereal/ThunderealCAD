@@ -369,8 +369,9 @@ Params = [
         title="Unnamed versions kept",
         doc="How many unnamed versions the transaction log keeps. When a new one is taken, the "
             "oldest unnamed ones over this count are dropped; named versions and the newest "
-            "version of each branch are never dropped. 0 keeps all. In a saved file at least one "
-            "is kept per branch."),
+            "version of each branch are never dropped. The versions of copies saved with Save a "
+            "Copy are counted apart, up to the same number. 0 keeps all. In a saved file at least "
+            "one is kept per branch."),
     ParamInt('TransactionLogCacheSize', 256,
         title="History cache size (MB)",
         doc="Size limit, in MB, of the recomputed shapes the change history keeps only for undo. "

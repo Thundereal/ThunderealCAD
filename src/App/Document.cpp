@@ -7767,7 +7767,7 @@ bool Document::saveCopy(const char* _file, bool withHistory) const
             bool was;
             Guard(bool& f, bool v) : flag(f), was(f) { flag = v; }
             ~Guard() { flag = was; }
-        } guard(d->savingWithoutHistory, !withHistory);
+        } guard(d->savingWithoutHistory, !withHistory), copying(d->savingCopy, true);
         App::LibraryPaths::settle(const_cast<Document&>(*this), true);
         // Its links say their files from where the copy is (register 1069)
         CopyPaths copy(this, file);
@@ -9204,7 +9204,7 @@ bool Document::saveToFile(const char* filename) const
     // choice -- is not what the log keeps: the version of this save is the
     // document as it is, serialised at the current schema (sec 27.62).
     if (getSaveSchemaVersion() < getCurrentSchemaVersion() && getTransactionLog())
-        const_cast<Document*>(this)->_snapshotToLog("save", "user");
+        const_cast<Document*>(this)->_snapshotToLog("save", d->savingCopy ? "copy" : "user");
 
     // Every write of a project file says so, and by whom (docs/HandsOnQueue.md
     // entry 167): a save writes no other console line, and a console log kept
@@ -9462,7 +9462,8 @@ void Document::save(Base::Writer &writer, bool archive) const {
             entries.emplace_back(name, std::move(kept));
         }
         const int64_t version =
-            log->onSave(FileName.getValue(), entries, blobs, writer.getSchemaVersion());
+            log->onSave(FileName.getValue(), entries, blobs, writer.getSchemaVersion(),
+                        d->savingCopy ? "copy" : "user");
         if (version)
             const_cast<Document*>(this)->noteVersionTaken();
         d->folderNext.version = version;

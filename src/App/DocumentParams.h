@@ -749,7 +749,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLogKeepVersions
     ///
-    /// How many unnamed versions the transaction log keeps. When a new one is taken, the oldest unnamed ones over this count are dropped; named versions and the newest version of each branch are never dropped. 0 keeps all. In a saved file at least one is kept per branch.
+    /// How many unnamed versions the transaction log keeps. When a new one is taken, the oldest unnamed ones over this count are dropped; named versions and the newest version of each branch are never dropped. The versions of copies saved with Save a Copy are counted apart, up to the same number. 0 keeps all. In a saved file at least one is kept per branch.
     static long getTransactionLogKeepVersions();
     static const long & defaultTransactionLogKeepVersions();
     static void removeTransactionLogKeepVersions();

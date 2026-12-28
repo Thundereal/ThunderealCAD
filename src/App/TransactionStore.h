@@ -378,7 +378,9 @@ struct LogVersion
     /// "open" a file opened that carried no history or was in an older
     /// format (one that carried its history is its save's version again,
     /// "user"), "workers" the workers' copy, "branch" the
-    /// tip a branch switch leaves, "merge" one a merge takes. "" for a
+    /// tip a branch switch leaves, "merge" one a merge takes. "copy" one a
+    /// saved copy makes in the log of the document it is of (register 1300):
+    /// the user asked for it, and it is not the document's own save. "" for a
     /// version from before the mark: its trigger is not known. The
     /// `version` table's column, added with no new layout number.
     std::string cause;
@@ -390,7 +392,15 @@ struct LogVersion
     /// wherever versions are listed. Not one from before the mark.
     bool takenOnItsOwn() const
     {
-        return !cause.empty() && cause != "user";
+        return !cause.empty() && cause != "user" && !ofCopy();
+    }
+
+    /// A saved copy's, in the log of the document it is of: counted apart
+    /// from the document's own where unnamed versions are limited in number,
+    /// so that copies push no save out (register 1300)
+    bool ofCopy() const
+    {
+        return cause == "copy";
     }
 };
 

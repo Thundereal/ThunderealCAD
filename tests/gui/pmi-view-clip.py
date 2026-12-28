@@ -1,5 +1,5 @@
 """A PMI view's clipping: the cut is filled, and an edit of it leaves the
-camera alone (register 1305).
+camera alone (registers 1305 and 1308).
 
 Two boxes of different colours, cut by one plane that a PMI view holds. The
 script runs once per backend (GT_CLIP_BACKEND, set by the row; the row's
@@ -9,13 +9,17 @@ left open on Vulkan. What is checked:
   - the backend asked for is the one that draws;
   - with the PMI view active, the cut of either box is filled: with the
     preference SectionFill off the same pixels show the inside of the box;
-  - View > Clipping Plane's kind of plane (toggleClippingPlane) fills too;
+  - a clipping plane of the 3D view (toggleClippingPlane) fills the same, and
+    so does the plane of View > Clipping Plane's panel;
+  - the section style the user set by hand in the 3D view is after the PMI
+    view what it was before it;
   - another PMI view made active, its own cut is filled, and let go, the
     parts are whole again;
   - the clip switched, the clip plane moved and the objects changed while the
     user has turned and zoomed the 3D view: the camera stays where it is, and
     the picture follows the change;
-  - the PMI view's own camera changed: the 3D view takes it, as before.
+  - the PMI view's own camera changed: the 3D view takes it, as before, and
+    so it does when the PMI view is made active again.
 
   scripts/gui-test.sh tests/gui/pmi-view-clip.py /tmp/pmi-view-clip
 """
@@ -106,6 +110,67 @@ def filled(view, name):
     return differing(on, off, 0.22, 0.42), differing(on, off, 0.58, 0.78)
 
 
+def from_panel(view):
+    """View > Clipping Plane, driven by its panel"""
+    main = Gui.getMainWindow()
+    Gui.runCommand("Std_ToggleClipPlane")
+    pump()
+    group = main.findChild(QtWidgets.QGroupBox, "groupBoxY")
+    place = main.findChild(QtWidgets.QDoubleSpinBox, "clipY")
+    if not check("View > Clipping Plane opens its panel", group and place):
+        return
+    group.setChecked(True)
+    place.setValue(20)
+    pump()
+    share = filled(view, "panel")
+    check("its plane fills the same", min(share) > 0.9, share)
+    group.setChecked(False)
+    pump()
+    Gui.Control.closeDialog()
+    pump()
+    share = filled(view, "panel-gone")
+    check("its panel closed, nothing is there to fill", max(share) < 0.02, share)
+
+
+def style_of(view):
+    return {
+        name: getattr(view, name) for name in view.PropertiesList if name.startswith("Section_")
+    }
+
+
+def by_hand(view, cut):
+    """The section style of this 3D view, set by the user, is the user's"""
+    for kind, name, value in (
+        ("App::PropertyBool", "Section_Fill", True),
+        ("App::PropertyBool", "Section_Hatch", True),
+        ("App::PropertyFloat", "Section_HatchScale", 2.5),
+        ("App::PropertyBool", "Section_FillInvert", True),
+    ):
+        if name not in view.PropertiesList:
+            view.addProperty(kind, name)
+        setattr(view, name, value)
+    pump()
+    mine = style_of(view)
+    prefs = {name: VIEW.GetBool(name, True) for name in ("SectionFill", "NoSectionOnTop")}
+    view.setActiveObject("pmiview", cut)
+    pump()
+    during = style_of(view)
+    view.setActiveObject("pmiview", None)
+    pump()
+    check(
+        "a section style set by hand is the user's, during a PMI view and after it",
+        len(mine) >= 4 and during == mine and style_of(view) == mine,
+        (mine, during, style_of(view)),
+    )
+    check(
+        "and so are the preferences",
+        prefs == {name: VIEW.GetBool(name, True) for name in prefs},
+    )
+    for name in mine:
+        view.removeProperty(name)
+    pump()
+
+
 def run():
     # The plain colour of each box: no hatch, not inverted
     VIEW.SetBool("SectionHatchTextureEnable", False)
@@ -167,6 +232,8 @@ def run():
     check("a clipping plane of the 3D view fills the same", min(share) > 0.9, share)
     view.toggleClippingPlane(0)
     pump()
+    from_panel(view)
+    by_hand(view, middle)
 
     # Edited, with the 3D view turned by hand meanwhile
     view.setActiveObject("pmiview", middle)
@@ -220,6 +287,13 @@ def run():
         abs(now[3] - 60) < 1e-3 and not same(now, mine),
         now,
     )
+    view.setActiveObject("pmiview", None)
+    pump()
+    view.viewIsometric()
+    pump()
+    view.setActiveObject("pmiview", middle)
+    pump()
+    check("made active again, it turns the 3D view", same(camera_of(view), now), camera_of(view))
 
 
 def start():

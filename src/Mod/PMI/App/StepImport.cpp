@@ -2937,6 +2937,19 @@ Step::Report Step::read(const Import::PostImport& info)
             if (auto other = reader.drawnWith(c)) {
                 c->ImportedWith.setValue(other);
                 c->UseImported.setValue(true);
+                // A composite frame's lower row linked to no annotation, as
+                // this program writes one: the file says neither its view nor
+                // its plane. It is a row of the upper, and is where that is
+                auto gt = freecad_cast<GeometricTolerance*>(c);
+                if (gt && gt->compositeUpper() == other) {
+                    if (c->Views.getValues().empty()) {
+                        c->Views.setValues(other->Views.getValues());
+                    }
+                    if (c->AutoPlace.getValue() && !other->AutoPlace.getValue()) {
+                        c->AutoPlace.setValue(false);
+                        c->Plane.setValue(other->Plane.getValue());
+                    }
+                }
             }
         }
         // A graphic alone that PMI are drawn in is no note: it is theirs. The

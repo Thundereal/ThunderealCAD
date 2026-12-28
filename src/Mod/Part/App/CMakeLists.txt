@@ -542,6 +542,10 @@ SET(Part_SRCS
     AppPartPy.cpp
     BRepOffsetAPI_MakeOffsetFix.cpp
     BRepOffsetAPI_MakeOffsetFix.h
+    MakeOffsetWires.cpp
+    MakeOffsetWires.h
+    Offset2DRule.cpp
+    Offset2DRule.h
     BSplineCurveBiArcs.cpp
     BSplineCurveBiArcs.h
     CrossSection.cpp

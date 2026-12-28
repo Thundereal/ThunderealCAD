@@ -550,8 +550,8 @@ intersection
 * fill: if true, the output is a face filling the space covered by offset. If
 false, the output is a wire.
 
-* openResult: affects the way open wires are processed. If False, an open wire
-is made. If True, a closed wire is made from a double-sided offset, with rounds
+* openResult: affects the way open wires are processed. If True, an open wire
+is made. If False, a closed wire is made from a double-sided offset, with rounds
 around open vertices.
 
 * intersection: affects the way compounds are processed. If False, all children
@@ -559,6 +559,11 @@ are offset independently. If True, and children are edges/wires, the children
 are offset in a collective manner. If compounding is nested, collectiveness
 does not spread across compounds (only direct children of a compound are taken
 collectively).
+
+Wires offset together, those of one face too, all grow by a positive offset and
+all shrink by a negative one, whichever way each of them was drawn. A wire that
+lies in another is a hole in it, and goes the other way; one in that hole is an
+outline again. Where the results meet they are joined into one.
 
 Returns: result of offsetting (wire or face or compound of those). Compounding
 structure follows that of source shape.</UserDocu>

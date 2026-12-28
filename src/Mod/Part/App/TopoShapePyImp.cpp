@@ -1906,10 +1906,12 @@ PyObject* TopoShapePy::makeOffset2D(PyObject *args, PyObject *keywds) const
 
     try {
 #ifndef FC_NO_ELEMENT_MAP
+        TopoShape::EachWire each;
         return Py::new_reference_to(shape2pyshape(getTopoShapePtr()->makEOffset2D(
             offset, static_cast<TopoShape::JoinType>(join), PyObject_IsTrue(fill) ? true : false,
             PyObject_IsTrue(openResult) ? true : false,
-            PyObject_IsTrue(inter) ? true : false)));
+            PyObject_IsTrue(inter) ? true : false,
+            nullptr, &each)));
 #else
         TopoDS_Shape resultShape = this->getTopoShapePtr()->makeOffset2D(offset, join,
             Base::asBoolean(fill), Base::asBoolean(openResult), Base::asBoolean(inter));

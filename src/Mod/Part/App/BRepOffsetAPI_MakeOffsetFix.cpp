@@ -176,7 +176,9 @@ void BRepOffsetAPI_MakeOffsetFix::MakeWire(TopoDS_Shape& wire)
         xp.Next();
     }
 
-    myMap.clear();
+    if (!myKeepsAll) {
+        myMap.clear();
+    }
     std::list<TopoDS_Edge> edgeList;
     for (const auto& itLoc : myLocations) {
         TopTools_ListOfShape newShapes = mkOffset->Generated(itLoc.first);

@@ -235,6 +235,7 @@
 #include "Tools.h"
 #include "FaceMaker.h"
 #include "BRepOffsetAPI_MakeOffsetFix.h"
+#include "MakeOffsetWires.h"
 #include "ShapeAnalysis_FreeBoundsFix.h"
 #include "Geometry.h"
 #include "FaceMakerBullseye.h"
@@ -3157,7 +3158,7 @@ TopoShape &TopoShape::makEOffsetFace(const TopoShape &_shape,
 }
 
 TopoShape &TopoShape::makEOffset2D(const TopoShape &shape, double offset, JoinType joinType,
-        bool fill, bool allowOpenResult, bool intersection, const char *op)
+        bool fill, bool allowOpenResult, bool intersection, const char *op, EachWire *each)
 {
     if(!op) op = Part::OpCodes::Offset2D;
 
@@ -3196,7 +3197,7 @@ TopoShape &TopoShape::makEOffset2D(const TopoShape &shape, double offset, JoinTy
                 if(s.getShape().ShapeType() == TopAbs_COMPOUND){
                     //recursively process subcompounds
                     shapesToReturn.push_back(TopoShape(Tag,Hasher).makEOffset2D(
-                                s, offset, joinType, fill, allowOpenResult, intersection, op));
+                                s, offset, joinType, fill, allowOpenResult, intersection, op, each));
                     forceOutputCompound = true;
                 } else {
                     shapesToProcess.push_back(s);
@@ -3251,28 +3252,44 @@ TopoShape &TopoShape::makEOffset2D(const TopoShape &shape, double offset, JoinTy
         //do the offset..
         TopoShape offsetShape;
         if (fabs(offset) > Precision::Confusion()){
-            BRepOffsetAPI_MakeOffsetFix mkOffset(GeomAbs_JoinType(joinType), allowOpenResult);
-            for(auto &w : sourceWires) {
-                mkOffset.AddWire(TopoDS::Wire(w.getShape()));
-            }
+            std::unique_ptr<BRepBuilderAPI_MakeShape> maker;
             try {
 #if defined(__GNUC__) && defined (FC_OS_LINUX)
                 Base::SignalException se;
 #endif
-                mkOffset.Perform(offset);
+                if (each && sourceWires.size() > 1) {
+                    auto mkWires = std::make_unique<MakeOffsetWires>(
+                            workingPlane, GeomAbs_JoinType(joinType), allowOpenResult);
+                    for (auto &w : sourceWires)
+                        mkWires->addWire(TopoDS::Wire(w.getShape()));
+                    mkWires->perform(offset);
+                    each->swallowed += mkWires->swallowed();
+                    maker = std::move(mkWires);
+                }
+                else {
+                    auto mkOffset = std::make_unique<BRepOffsetAPI_MakeOffsetFix>(
+                            GeomAbs_JoinType(joinType), allowOpenResult);
+                    for (auto &w : sourceWires)
+                        mkOffset->AddWire(TopoDS::Wire(w.getShape()));
+                    mkOffset->Perform(offset);
+                    maker = std::move(mkOffset);
+                }
             }
             catch (Standard_Failure &){
+                throw;
+            }
+            catch (Base::CADKernelError &){
                 throw;
             }
             catch (...) {
                 FC_THROWM(Base::CADKernelError,"BRepOffsetAPI_MakeOffset has crashed! (Unknown exception caught)");
             }
-            if(mkOffset.Shape().IsNull())
+            if((each && sourceWires.size() > 1 && !maker->IsDone()) || maker->Shape().IsNull())
                 FC_THROWM(NullShapeException, "makeOffset2D: result of offsetting is null!");
 
             //Copying shape to fix strange orientation behavior, OCC7.0.0. See bug #2699
             // http://www.freecadweb.org/tracker/view.php?id=2699
-            offsetShape = shape.makEShape(mkOffset,op).makECopy();
+            offsetShape = shape.makEShape(*maker,op).makECopy();
 
         } else {
             offsetShape = TopoShape(Tag,Hasher).makECompound(sourceWires,0,false);

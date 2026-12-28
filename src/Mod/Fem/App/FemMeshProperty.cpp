@@ -62,6 +62,7 @@ void PropertyFemMesh::setValue(const FemMesh& sh)
 
 const FemMesh& PropertyFemMesh::getValue() const
 {
+    checkRead();
     return *_FemMesh;
 }
 
@@ -94,6 +95,7 @@ void PropertyFemMesh::transformGeometry(const Base::Matrix4D& rclMat)
 
 PyObject* PropertyFemMesh::getPyObject()
 {
+    checkRead();
     FemMeshPy* mesh = new FemMeshPy(&*_FemMesh);
     mesh->setConst();
     return mesh;

@@ -1076,6 +1076,42 @@ public:
     static std::string takeInputViolation();
     //@}
 
+    /** @name A value whose file is lost, read by who is made anew
+     *
+     * Such a value (Property::lostDocFile()) reads as empty. An object whose
+     * execute() takes it for one makes something valid and wrong of it, a
+     * compound without that part (register 1304).
+     */
+    //@{
+    /** The object being made anew on this thread, the innermost: its execute()
+     * or its expressions run. Null outside a recompute, and while those who
+     * watch the document are told of a change: a view or the tree that reads a
+     * value makes nothing of it.
+     */
+    static const DocumentObject *executingObject();
+    /// `obj` is being made anew while this lives; null: whoever reads is not
+    class AppExport MadeAnew
+    {
+    public:
+        explicit MadeAnew(const DocumentObject *obj);
+        ~MadeAnew();
+        MadeAnew(const MadeAnew &) = delete;
+        MadeAnew &operator=(const MadeAnew &) = delete;
+
+    private:
+        const DocumentObject *_was;
+    };
+    /** Keep why the recompute under way cannot be made, for an execute() that
+     * catches what the read throws. Document::_recomputeFeature() takes it.
+     */
+    static void reportLostRead(const std::string &why);
+    static std::string takeLostRead();
+    /** Why this object has no value of its own to show: that of one of its
+     * properties, or of what a link stands for, is lost. Empty if none is.
+     */
+    std::string whyLost() const;
+    //@}
+
 protected:
     /** Called when trying to skip recomputing this object
      * @return Return false to force recompute

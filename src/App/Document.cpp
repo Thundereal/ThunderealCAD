@@ -4599,8 +4599,10 @@ void Document::onChanged(const Property* prop)
 
 void Document::onBeforeChangeProperty(const TransactionalObject *Who, const Property *What)
 {
-    if(Who->isDerivedFrom(App::DocumentObject::getClassTypeId()))
+    if(Who->isDerivedFrom(App::DocumentObject::getClassTypeId())) {
+        DocumentObject::MadeAnew nobody(nullptr);
         signalBeforeChangeObject(*static_cast<const App::DocumentObject*>(Who), *What);
+    }
     // A value served to an object under its own Restore status, in a
     // document that is not restoring: a deferred load (docs/DocumentLoad.md
     // sec 14), which runs when the value is first read. It is the restore's
@@ -4661,6 +4663,8 @@ void Document::onChangedProperty(const DocumentObject *Who, const Property *What
                 d->treeRanks.second = r;
         }
     }
+    // They look at the document, and make nothing of what they read
+    DocumentObject::MadeAnew nobody(nullptr);
     signalChangedObject(*Who, *What);
     noteChanged(*What);
 }
@@ -21478,6 +21482,15 @@ bool Document::afterRestore(const std::vector<DocumentObject *> &objArray, bool 
             }
         }
 
+        // One whose value is lost is in error with that, and due: one that
+        // makes its value is made again at the next recompute (register 1304)
+        const std::string lost = obj->isError() ? std::string() : obj->whyLost();
+        if (!lost.empty()) {
+            FC_ERR(obj->getFullName() << ": " << lost);
+            d->addRecomputeLog(lost, obj);
+            obj->touch();
+        }
+
         if(checkPartial && !d->touchedObjs.empty()) {
             // partial document touched, signal full reload
             return false;
@@ -22397,6 +22410,8 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
     // passed over, touched, for DocumentObject::waitsForInputs(): made by the
     // work they wait for when it ends, not still touched for this recompute
     std::set<App::DocumentObject *> waiting;
+    // In error for a value of their own that is lost (register 1304)
+    std::set<App::DocumentObject *> stillLost;
     size_t idx = 0;
 
     // For the recompute record (docs/TransactionLogJournal.md sec 27.53): each
@@ -22495,6 +22510,13 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
                             passes = 2;
                             break;
                         }
+                        // One whose value is lost stops no one: who reads the
+                        // value is refused there, and who only holds the
+                        // object is made (register 1304)
+                        if (!obj->whyLost().empty()) {
+                            stillLost.insert(obj);
+                            continue;
+                        }
                         // if something happened filter all object in its
                         // inListRecursive from the queue then proceed
                         obj->getInListEx(filter,true);
@@ -22533,7 +22555,8 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
             for (size_t i=0;i<topoSortedObjects.size();++i) {
                 auto obj = topoSortedObjects[i];
                 obj->setStatus(ObjectStatus::Recompute2,false);
-                if(!filter.count(obj) && !waiting.count(obj) && obj->isTouched()) {
+                if(!filter.count(obj) && !waiting.count(obj) && !stillLost.count(obj)
+                        && obj->isTouched()) {
                     if(passes>0)
                         FC_ERR(obj->getFullName() << " still touched after recompute");
                     else{
@@ -22927,8 +22950,36 @@ int Document::_recomputeFeature(DocumentObject* Feat)
     // alone and its document says no Recomputing: an expression's value is
     // set before the object's own recompute begins (register 1027)
     TransactionRecomputing recomputing;
+    // Runs a part of it. Where that read a value whose file is lost, it is not
+    // made whatever else came of it, and keeps what it had (register 1304)
+    auto readsLost = [&](const std::function<DocumentObjectExecReturn*()>& make) {
+        DocumentObject::MadeAnew anew(Feat);
+        DocumentObject::takeLostRead();
+        std::string lost;
+        try {
+            returnCode = make();
+            lost = DocumentObject::takeLostRead();
+        }
+        catch (...) {
+            lost = DocumentObject::takeLostRead();
+            if (lost.empty())
+                throw;
+        }
+        if (lost.empty())
+            return false;
+        if (returnCode != DocumentObject::StdReturn) {
+            delete returnCode;
+            returnCode = DocumentObject::StdReturn;
+        }
+        FC_ERR("Failed to recompute " << Feat->getFullName() << ": " << lost);
+        d->addRecomputeLog(lost, Feat);
+        return true;
+    };
     try {
-        returnCode = Feat->ExpressionEngine.execute(PropertyExpressionEngine::ExecuteNonOutput);
+        if (readsLost([&]() {
+                return Feat->ExpressionEngine.execute(PropertyExpressionEngine::ExecuteNonOutput);
+            }))
+            return 1;
         if (returnCode == DocumentObject::StdReturn) {
             bool doRecompute = Feat->isError() || Feat->_enforceRecompute
                                                || !DocumentParams::getOptimizeRecompute()
@@ -22974,7 +23025,8 @@ int Document::_recomputeFeature(DocumentObject* Feat)
                     // What it and its helpers warn of names it
                     // (docs/HandsOnQueue.md entry 164)
                     Base::ConsoleContext context(Feat->getFullName());
-                    returnCode = Feat->recompute();
+                    if (readsLost([&]() { return Feat->recompute(); }))
+                        return 1;
                 }
                 // A link whose values a worker made was not executed here,
                 // and its execute is what tells those that listen to it and
@@ -23045,6 +23097,16 @@ int Document::_recomputeFeature(DocumentObject* Feat)
         return 1;
     }
 #endif
+
+    // Made anew, and its own value is still the one that is lost: it is not one
+    // the object makes (register 1304)
+    if (returnCode == DocumentObject::StdReturn) {
+        const std::string lost = Feat->whyLost();
+        if (!lost.empty()) {
+            d->addRecomputeLog(lost, Feat);
+            return 1;
+        }
+    }
 
     if (returnCode == DocumentObject::StdReturn) {
         Feat->resetError();

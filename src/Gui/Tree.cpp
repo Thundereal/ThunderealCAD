@@ -935,6 +935,42 @@ struct TimingInfo {
 
 using DocumentObjectItems = std::set<DocumentObjectItem*>;
 
+/// The rows from the top of the tree down to an item: of two items, the one
+/// whose rows compare less is drawn above the other
+static std::vector<int> rowsDownTo(QTreeWidgetItem *item)
+{
+    std::vector<int> rows;
+    // (the row by its index, which Qt keeps a guess of: indexOfChild() goes
+    // through all of the parent's children)
+    if (auto tree = item ? item->treeWidget() : nullptr) {
+        for (; item; item = item->parent())
+            rows.push_back(tree->indexFromItem(item).row());
+        std::reverse(rows.begin(), rows.end());
+    }
+    return rows;
+}
+
+/// Of the items of one object the one nearest to the root, and of those the
+/// first from the top. Their set is ordered by address: the first of it is
+/// another one from one start of the program to the next
+template<class Items>
+static DocumentObjectItem *firstInTree(const Items &items)
+{
+    if (items.size() == 1)
+        return *items.begin();
+    DocumentObjectItem *best = nullptr;
+    std::vector<int> bestRows;
+    for (auto item : items) {
+        auto rows = rowsDownTo(item);
+        if (!best || rows.size() < bestRows.size()
+                || (rows.size() == bestRows.size() && rows < bestRows)) {
+            best = item;
+            bestRows = std::move(rows);
+        }
+    }
+    return best;
+}
+
 class Gui::DocumentObjectData {
 public:
     DocumentItem *docItem;
@@ -5082,27 +5118,7 @@ DocumentObjectItem *TreeWidget::pickRevealItem(const DocumentObjectDataPtr &data
             }
         }
     }
-    // the rows from the top down to an item, by their indexes
-    auto rowPath = [](QTreeWidgetItem *item) {
-        std::vector<int> path;
-        for (; item && item->parent(); item = item->parent())
-            path.push_back(item->parent()->indexOfChild(item));
-        if (item && item->treeWidget())
-            path.push_back(item->treeWidget()->indexOfTopLevelItem(item));
-        std::reverse(path.begin(), path.end());
-        return path;
-    };
-    DocumentObjectItem *best = nullptr;
-    std::vector<int> bestPath;
-    for (auto item : data->items) {
-        auto path = rowPath(item);
-        if (!best || path.size() < bestPath.size()
-                || (path.size() == bestPath.size() && path < bestPath)) {
-            best = item;
-            bestPath = std::move(path);
-        }
-    }
-    return best;
+    return firstInTree(data->items);
 }
 
 void TreeWidget::onUpdateStatus()
@@ -6464,7 +6480,7 @@ void TreeWidget::_selectLinkedObject(App::DocumentObject *linked) {
     }
     auto linkedItem = it->second->rootItem;
     if(!linkedItem)
-        linkedItem = *it->second->items.begin();
+        linkedItem = firstInTree(it->second->items);
 
     if(linkedDoc->showItem(linkedItem, true, true)) {
         pimpl->syncView(linkedItem);
@@ -6722,10 +6738,13 @@ void DocumentItem::moveEditMark(const ViewProviderDocumentObject &edit,
     // An object may have several items: the one selected, as that is what the
     // user has clicked on
     DocumentObjectItem *next = nullptr;
+    std::vector<DocumentObjectItem*> selected;
     FOREACH_ITEM(item,shown)
-        if (item->isSelected() && !next)
-            next = item;
+        if (item->isSelected())
+            selected.push_back(item);
     END_FOREACH_ITEM
+    if (!selected.empty())
+        next = firstInTree(selected);
     if (!next)
         next = findItemByObject(true, shown.getObject(), "");
     if (!next)
@@ -7594,7 +7613,7 @@ void DocumentItem::slotScrollToObject(const Gui::ViewProviderDocumentObject& obj
         return;
     auto item = it->second->rootItem;
     if(!item)
-        item = *it->second->items.begin();
+        item = firstInTree(it->second->items);
     getTree()->_updateStatus(false);
     getTree()->scrollToItem(item);
 }
@@ -7929,7 +7948,11 @@ App::DocumentObject *DocumentItem::getTopParent(
     std::string curSub;
     App::DocumentObject *topParent = nullptr;
     int curLevel = -1;
-    auto countLevel = [&](QTreeWidgetItem *item) {
+    DocumentObjectItem *curItem = nullptr;
+    std::vector<int> curRows;
+    // With firstOfEquals, between items as near to the root as each other the
+    // first from the top is taken, not the first asked about
+    auto countLevel = [&](QTreeWidgetItem *item, bool firstOfEquals = false) {
         int count = -1;
         DocumentObjectItem *objItem = nullptr;
         for (auto parent = item; parent; parent = parent->parent()) {
@@ -7949,17 +7972,31 @@ App::DocumentObject *DocumentItem::getTopParent(
         if (!objItem)
             return false;
 
+        std::vector<int> rows;
+        auto nearer = [&]() {
+            if (curLevel < 0 || count != curLevel)
+                return curLevel < 0 || count < curLevel;
+            if (!firstOfEquals)
+                return false;
+            if (curRows.empty())
+                curRows = rowsDownTo(curItem);
+            rows = rowsDownTo(objItem);
+            return rows < curRows;
+        };
+
         ss.str("");
         App::DocumentObject *parentObj = nullptr;
         objItem->getSubName(ss, parentObj);
         // prefer item with no logical top parent so that we don't need to
         // correct the given sub object path.
         if (!parentObj) {
-            if (noParent && curLevel >= 0 && count >= curLevel)
+            if (noParent && !nearer())
                 return false;
             noParent = true;
-        } else if (noParent || (curLevel >= 0 && count >= curLevel))
+        } else if (noParent || !nearer())
             return false;
+        curItem = objItem;
+        curRows = std::move(rows);
         if (ppitem)
             *ppitem = objItem;
         topParent = parentObj;
@@ -7996,7 +8033,7 @@ App::DocumentObject *DocumentItem::getTopParent(
             // check all items corresponding to the requested object, pick one
             // that's nearest to the root
             _FOREACH_ITEM(item, obj)
-                countLevel(item);
+                countLevel(item, true);
             END_FOREACH_ITEM;
         }
     }
@@ -8423,11 +8460,12 @@ void DocumentItem::selectAllInstances(const ViewProviderDocumentObject &vpd) {
     // need to populate the oldest parent first
     populateParents(&vpd);
 
-    DocumentObjectItem *first = nullptr;
+    std::vector<DocumentObjectItem*> shown;
     FOREACH_ITEM(item,vpd);
-        if(showItem(item,true) && !first)
-            first = item;
+        if(showItem(item,true))
+            shown.push_back(item);
     END_FOREACH_ITEM;
+    auto first = firstInTree(shown);
 
     getTree()->blockSelection(lock);
     if(first) {
@@ -9104,7 +9142,7 @@ int DocumentObjectItem::getSubName(std::ostringstream &str, App::DocumentObject 
     auto it = myOwner->ObjectMap.find(group);
     if (it == myOwner->ObjectMap.end() || it->second->items.empty())
         return res;
-    auto item = *it->second->items.begin();
+    auto item = firstInTree(it->second->items);
     if (item == this || item->isChildOfItem(this)) {
         // This could happen on documents with cyclic dependency
         return res;

@@ -24,10 +24,10 @@ seen read from the view's picture:
     one farthest from the box's edges as drawn: showing it changes the
     picture at its place, the box in front;
   - on its place the point is preselected and selected, not the face;
-  - it is picked through the face on every pixel within 3 of its place, in a
-    row and in a column, and no farther than a pixel beyond where it is
+  - it is picked through the face everywhere within 3 points of its place, in a
+    row and in a column, and no farther than a point beyond where it is
     picked with the box hidden;
-  - 12 pixels off its place the box's face is picked (these two only where
+  - 12 points off its place the box's face is picked (these two only where
     no edge of the box is drawn within the pick radius of the pixels used;
     else they SKIP with the numbers);
   - the point hidden: the face is picked on its place; its body hidden, the
@@ -42,6 +42,7 @@ Needs the renderer, so a screen: under QT_QPA_PLATFORM=offscreen it says
 SKIP.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -53,6 +54,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_ratio, view_to_window  # noqa: E402
 
 Qt = QtCore.Qt
 OUT = os.environ["GT_OUT"]
@@ -93,11 +97,7 @@ def doc():
 
 
 def to_window(x, y):
-    height = view().getSize()[1]
-    w = view().graphicsView()
-    local = QtCore.QPoint(int(round(x)), int(round(height - 1 - y)))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return view_to_window(view(), x, y)
 
 
 def move(x, y):
@@ -135,12 +135,14 @@ def selection():
 
 
 def pick(point, dx=0, dy=0):
-    """Move to a point of the model (and so many pixels beside it), read the
-    preselection, click, read the selection; the selection cleared first."""
+    """Move to a point of the model (and so many points of the screen beside
+    it), read the preselection, click, read the selection; the selection
+    cleared first."""
     FreeCADGui.Selection.clearSelection()
     pump(10)
     x, y = view().getPointOnViewport(point)
-    x, y = int(round(x)) + dx, int(round(y)) + dy
+    x = int(round(x + dx * view_ratio(view())))
+    y = int(round(y + dy * view_ratio(view())))
     move(x, y)
     pre = preselection()
     click(x, y)
@@ -163,7 +165,8 @@ REACH = 7
 
 
 def sweep(point, name):
-    """The pixels of the row and of the column through a point's pixel,
+    """The places on the row and on the column through a point's pixel, a point
+    of the screen apart,
     REACH each way, where a move and a click both give the named object."""
     row = [d for d in range(-REACH, REACH + 1) if both(*pick(point, d, 0)[:2], name)]
     column = [d for d in range(-REACH, REACH + 1) if both(*pick(point, 0, d)[:2], name)]
@@ -253,9 +256,9 @@ def camera(kind):
 
 
 def off_the_box(x, y):
-    """How far a pixel is from the nearest edge of the box as drawn, and
-    which edge that is. Every edge counts, a hidden one too: which of them
-    could take a pick is not worked out here."""
+    """How far a pixel is from the nearest edge of the box as drawn, in points
+    of the screen, and which edge that is. Every edge counts, a hidden one
+    too: which of them could take a pick is not worked out here."""
     best = None
     for i, edge in enumerate(doc().getObject("Box").Shape.Edges):
         ax, ay = view().getPointOnViewport(edge.Vertexes[0].Point)
@@ -263,7 +266,7 @@ def off_the_box(x, y):
         ux, uy = bx - ax, by - ay
         length = ux * ux + uy * uy
         t = 0.0 if length == 0 else max(0.0, min(1.0, ((x - ax) * ux + (y - ay) * uy) / length))
-        d = ((ax + t * ux - x) ** 2 + (ay + t * uy - y) ** 2) ** 0.5
+        d = ((ax + t * ux - x) ** 2 + (ay + t * uy - y) ** 2) ** 0.5 / view_ratio(view())
         if best is None or d < best[0]:
             best = (d, "Edge%d" % (i + 1))
     return best
@@ -293,7 +296,7 @@ def place(tag):
     doc().recompute()
     pump(60)
     note("INFO " + tag + "the point is put at %s, pixel %s; the nearest edge of the box, %s, is "
-         "drawn %.1f pixels from it" % (at, pixel, room[1], room[0]))
+         "drawn %.1f points from it" % (at, pixel, room[1], room[0]))
     return room
 
 
@@ -317,14 +320,14 @@ def claims(tag, kind):
     # the sweep's farthest pixel, and the radius round it, clear of the edges
     if room[0] <= REACH + radius + 1.0:
         note("SKIP " + tag + "the pixels the point is picked on through the box's face | %s of "
-             "the box is drawn %.1f pixels from the point's place, within %.1f (the sweep's %d, "
+             "the box is drawn %.1f points from the point's place, within %.1f (the sweep's %d, "
              "the pick radius and 1)" % (room[1], room[0], REACH + radius + 1.0, REACH))
     else:
         through = sweep(at, NAME)
         show_box(False)
         bare = sweep(at, NAME)
         show_box(True)
-        note("INFO " + tag + "the point is picked on %d pixels of the row through its place and "
+        note("INFO " + tag + "the point is picked at %d places of the row through its place and "
              "%d of the column, the box hidden (%s, %s)" % (len(bare[0]), len(bare[1]),
                                                            bare[0], bare[1]))
         # The edge of the radius is not claimed to the pixel: on Linux the
@@ -333,18 +336,18 @@ def claims(tag, kind):
         near = list(range(-3, 4))
         wide = [[d for d in got if not any(abs(d - b) <= 1 for b in bare[i])]
                 for i, got in enumerate(through)]
-        check(tag + "the point is picked through the box's face on every pixel within 3 of its "
-              "place, and no farther than a pixel beyond where it is picked with the box hidden",
+        check(tag + "the point is picked through the box's face everywhere within 3 points of its "
+              "place, and no farther than a point beyond where it is picked with the box hidden",
               all(d in through[0] and d in through[1] for d in near) and wide == [[], []],
               "in front %s, hidden %s" % (through, bare))
-    # 12 pixels each way is 17 off; the radius round that clear of the edges
+    # 12 points each way is 17 off; the radius round that clear of the edges
     if room[0] <= 17.0 + radius + 1.0:
-        note("SKIP " + tag + "12 pixels off the point's place the box's face is picked | %s of "
-             "the box is drawn %.1f pixels from the point's place, within %.1f"
+        note("SKIP " + tag + "12 points off the point's place the box's face is picked | %s of "
+             "the box is drawn %.1f points from the point's place, within %.1f"
              % (room[1], room[0], 17.0 + radius + 1.0))
     else:
         pre, sel, pos = pick(at, 12, -12)
-        check(tag + "12 pixels off the point's place the box's face is picked",
+        check(tag + "12 points off the point's place the box's face is picked",
               ".Box.Face" in pre and len(sel) == 1 and "Face" in sel[0] and ".Box." in sel[0],
               "pre %s, sel %s at %s" % (pre, sel, pos))
 

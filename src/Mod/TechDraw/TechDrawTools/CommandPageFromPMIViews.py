@@ -190,24 +190,37 @@ Gui.addCommand("TechDraw_PageFromPMIViews", CommandPageFromPMIViews())
 
 
 def _synced_views():
+    """The views to sync: those selected, on the selected pages, or drawn from
+    the selected PMI views; with none of these selected those on the page in
+    front, else all of the document"""
     import TechDrawPMI
 
-    return TechDrawPMI.pmiViews(Gui.Selection.getSelection())
+    chosen = []
+    for obj in Gui.Selection.getSelection():
+        chosen += obj.InList if obj.TypeId == "PMI::View" else [obj]
+    views = TechDrawPMI.pmiViews(chosen)
+    if views or App.ActiveDocument is None:
+        return views
+    front = Gui.ActiveDocument.ActiveView if Gui.ActiveDocument else None
+    page = front.getPage() if hasattr(front, "getPage") else None
+    return (TechDrawPMI.pmiViews([page] if page else [])
+            or TechDrawPMI.pmiViews(App.ActiveDocument.findObjects("TechDraw::DrawPage")))
 
 
 class CommandSyncPMIViews:
-    """The selected views drawn from PMI views, or those on the selected
-    pages, made to look again as their PMI views' cameras do"""
+    """The views drawn from PMI views (_synced_views), made to look again as
+    their PMI views' cameras do"""
 
     def GetResources(self):
         return {"Pixmap": "actions/TechDraw_SyncPMIViews",
                 "MenuText": QT_TRANSLATE_NOOP("TechDraw_SyncPMIViews", "Sync PMI Views"),
                 "ToolTip": QT_TRANSLATE_NOOP(
                     "TechDraw_SyncPMIViews",
-                    "The selected views drawn from PMI views, or those on the selected "
-                    "pages, look again as their PMI views' cameras do now, at what they "
-                    "show. Annotations put into the PMI views since come, those taken out "
-                    "of them go. The page's scale and the views' places stay; what you "
+                    "The views drawn from PMI views look again as their PMI views' cameras "
+                    "do now, at what they show. Annotations put into the PMI views since "
+                    "come, those taken out of them go. It works on the selected views, pages "
+                    "or PMI views; with none selected on the page in front, else on every "
+                    "page of the document. The page's scale and the views' places stay; what you "
                     "moved is kept, and what you deleted from the page stays away")}
 
     def IsActive(self):

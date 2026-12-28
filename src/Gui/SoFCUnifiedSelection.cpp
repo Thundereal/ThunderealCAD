@@ -109,6 +109,7 @@
 #include <App/DocumentObject.h>
 #include <App/DocumentObserver.h>
 #include <App/GeoFeature.h>
+#include <App/GeoFeatureGroupExtension.h>
 #include <App/ComplexGeoData.h>
 #include <App/MappedElement.h>
 #include <Base/Console.h>
@@ -930,6 +931,49 @@ bool SoFCUnifiedSelection::beatsCoplanarFace(const SoPickedPoint *face, const So
         && !isCoplanarOverlay(face->getPath());
 }
 
+namespace {
+/// The names on the way \a sub leads from \a top, up to its last dot; without
+/// those of plain groups, which the tree and an edit name and a pick does not
+std::vector<std::string> namesOnWay(const App::DocumentObject *top, const std::string &sub)
+{
+    std::vector<std::string> names;
+    std::size_t begin = 0;
+    for (std::size_t dot; (dot = sub.find('.', begin)) != std::string::npos; begin = dot + 1) {
+        auto obj = top->getSubObject(sub.substr(0, dot + 1).c_str());
+        if (obj && App::GeoFeatureGroupExtension::isNonGeoGroup(obj))
+            continue;
+        names.push_back(sub.substr(begin, dot - begin));
+    }
+    return names;
+}
+
+/// Whether \a sub, a pick below \a top, is on the object in edit at \a editSub,
+/// and \a element then what follows it. The way counts, not the object alone:
+/// of a Body linked twice one instance is in edit, and the other one is not
+/// (register 1243)
+bool isOnEdited(const App::DocumentObject *top, const std::string &sub,
+                const std::string &editSub, std::string &element)
+{
+    if (boost::starts_with(sub, editSub)) {
+        element = sub.substr(editSub.size());
+        return true;
+    }
+    // By their last names first, which tells nearly all apart: this is asked
+    // of each hit at each move of the pointer
+    const std::size_t end = sub.rfind('.');
+    if (!top || end == std::string::npos || editSub.empty() || editSub.back() != '.')
+        return false;
+    const std::string last = editSub.substr(editSub.rfind('.', editSub.size() - 2) + 1);
+    const std::size_t at = end + 1 - std::min(end + 1, last.size());
+    if (sub.compare(at, end + 1 - at, last) != 0 || (at && sub[at - 1] != '.'))
+        return false;
+    if (namesOnWay(top, sub) != namesOnWay(top, editSub))
+        return false;
+    element = sub.substr(end + 1);
+    return true;
+}
+}  // namespace
+
 void
 SoFCUnifiedSelection::Private::getPickedInfo(std::vector<PickedInfo> &ret,
                                              const SoPickedPointList &points,
@@ -1034,11 +1078,12 @@ SoFCUnifiedSelection::Private::getPickedInfo(std::vector<PickedInfo> &ret,
                     }
                 }
             }
-            else if (info.vpd == vpParent && !editSub.empty()
-                        && boost::starts_with(info.subname, editSub)
-                        && !vpEditOpen->isEditingPickSelectable(
-                            info.subname.substr(editSub.size())))
-                continue;
+            else if (info.vpd == vpParent && !editSub.empty()) {
+                std::string element;
+                if (isOnEdited(vpParent->getObject(), info.subname, editSub, element)
+                        && !vpEditOpen->isEditingPickSelectable(element))
+                    continue;
+            }
         }
 
         if ((info.vpd == vpEdit || editPick) && vpParent && vpParent != info.vpd) {

@@ -8069,6 +8069,56 @@ bool Document::saveCopy(const char* _file, bool withHistory) const
         const char* written = CopyPaths::fileOf(this);
         Told::tell(getTransactionLog(), written ? std::string(written) : std::string());
         Told told {*this};
+        // The history, version and branch the save stamps are the copy's: the
+        // document has its own again after, or none where it had none
+        // (register 1291)
+        struct Stamps
+        {
+            Document& doc;
+            std::unique_ptr<Property> history;
+            std::string version;
+            std::string branch;
+            PropertyString* text(const char* name) const
+            {
+                return Base::freecad_dynamic_cast<PropertyString>(doc.getPropertyByName(name));
+            }
+            explicit Stamps(Document& d)
+                : doc(d)
+            {
+                if (auto now = doc.getPropertyByName("History"))
+                    history.reset(now->Copy());
+                if (auto now = text("Version"))
+                    version = now->getValue();
+                if (auto now = text("Branch"))
+                    branch = now->getValue();
+            }
+            ~Stamps()
+            {
+                try {
+                    Base::FlagToggler<> quiet(doc.d->bookkeeping, false);
+                    // of a save cut short: what it was to put back is here
+                    doc.d->restoreHistory = nullptr;
+                    if (auto now = Base::freecad_dynamic_cast<PropertyHistory>(
+                            doc.getPropertyByName("History"))) {
+                        if (history)
+                            now->Paste(*history);
+                        else
+                            now->setValue({}, {}, {});
+                    }
+                    if (auto now = text("Version"))
+                        now->setValue(version);
+                    if (auto now = text("Branch"))
+                        now->setValue(branch);
+                }
+                catch (const Base::Exception& e) {
+                    e.ReportException();
+                }
+                catch (...) {
+                }
+            }
+            Stamps(const Stamps&) = delete;
+            Stamps& operator=(const Stamps&) = delete;
+        } stamps(const_cast<Document&>(*this));
         bool result = saveToFile(file.c_str());
         return result;
     }

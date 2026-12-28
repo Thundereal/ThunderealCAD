@@ -14,7 +14,14 @@ Claims, with the program's own commands and dialogs:
   3. asked about are a texture image on a look, a card of the user's own library (the file is for
      another computer), a card in no library, and a card of the program's with a value changed;
      Cancel writes no file, and the text names what is lost and the .TStd that keeps it;
-  4. with "Save anyway" the file is written.
+  4. with "Save anyway" the file is written;
+  5. a document out of a .TStd file has a history, which the standard format has no place for: it is
+     asked about, the text names the history, and names images and materials only where there are
+     any;
+  6. once the document is a standard file its history is gone, and a standard save asks no more:
+     not in the same session, and not when the file is opened again, nor for a standard file that was
+     opened and worked on;
+  7. the .TStd file is left as it was, and what was done can still be undone after the save.
 """
 import os
 import time
@@ -153,6 +160,73 @@ def asked(name, material=None, texture=None):
     FreeCAD.closeDocument(doc.Name)
 
 
+def grown(doc):
+    """The questions a change and Std_Save bring"""
+    dialogs.clear()
+    answers[:] = ["Save anyway"]
+    doc.openTransaction("Longer")
+    doc.Box.Length = doc.Box.Length.Value + 1
+    doc.recompute()
+    doc.commitTransaction()
+    settle()
+    FreeCADGui.runCommand("Std_Save")
+    settle(1.0)
+    return list(dialogs)
+
+
+def history(name, texture=None):
+    doc = box(name)
+    if texture:
+        doc.Box.ViewObject.ShapeAppearance.setTextureFile("basecolor", texture)
+        settle()
+    path = os.path.join(OUT, name.lower() + ".TStd")
+    doc.SaveSchemaVersion = 5
+    doc.saveAs(path)
+    FreeCAD.closeDocument(doc.Name)
+    doc = FreeCAD.openDocument(path)
+    doc.SaveSchemaVersion = 4
+    settle()
+    check("5 %s: the instrument: it has a history" % name, bool(doc.History))
+    with open(path, "rb") as f:
+        before = f.read()
+    file = name.lower() + ".FCStd"
+    said = saveAs(file, "Cancel")
+    text = said[0].lower() if said else ""
+    check("5 %s: asked about, and the history is named" % name,
+          len(said) == 1 and "history" in text and ".tstd" in text, said)
+    check("5 %s: images and materials are named only where there are any" % name,
+          bool(said) and ("image" in text) == ("material" in text) == bool(texture), said)
+    check("5 %s: Cancel writes no file" % name, not os.path.exists(os.path.join(OUT, file)))
+    said = saveAs(file, "Save anyway")
+    check("5 %s: Save anyway writes it" % name, len(said) == 1 and standard(file), said)
+    with open(path, "rb") as f:
+        check("7 %s: the .TStd file is as it was" % name, f.read() == before)
+    if not texture:
+        said = grown(doc)
+        check("6 %s: saved again, no question" % name, not said and standard(file), said)
+        length = doc.Box.Length.Value
+        FreeCADGui.runCommand("Std_Undo")
+        settle()
+        check("7 %s: Undo goes on after the save" % name, doc.Box.Length.Value == length - 1,
+              (length, doc.Box.Length.Value))
+        FreeCAD.closeDocument(doc.Name)
+        doc = FreeCAD.openDocument(os.path.join(OUT, file))
+        settle()
+        doc.SaveSchemaVersion = 4
+        doc.openTransaction("Wider")
+        doc.Box.Width = 23
+        doc.commitTransaction()
+        doc.recompute()
+        settle()
+        again = name.lower() + "-again.FCStd"
+        said = saveAs(again, "Save anyway")
+        check("6 %s: opened and saved as a standard file, no question" % name,
+              not said and standard(again), said)
+        check("6 %s: the instrument: it was saved" % name,
+              not FreeCADGui.getDocument(doc.Name).Modified)
+    FreeCAD.closeDocument(doc.Name)
+
+
 def run():
     timer = QtCore.QTimer()
     timer.timeout.connect(answer)
@@ -183,6 +257,8 @@ def run():
         asked("Library", mine)
         asked("Nowhere", own("7002 kg/m^3"))
         asked("Changed", own("12345 kg/m^3", STEEL))
+        history("Past")
+        history("PastAndTexture", texture=os.path.join(OUT, "look.png"))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

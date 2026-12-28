@@ -5877,6 +5877,11 @@ fc_add_gui_test(GuiPropertyGroupRank_tests_run
                 property-group-rank.py
                 --timeout 180)
 
+# A group's name in the property view has the whole row, and the group is open.
+fc_add_gui_test(GuiPropertyGroupSpansTheRow_tests_run
+                property-group-spans-the-row.py
+                --timeout 180)
+
 # The Document Recovery dialog has a check box for all its rows.
 fc_add_gui_test(GuiRecoveryDialogCheckAll_tests_run
                 recovery-dialog-check-all.py

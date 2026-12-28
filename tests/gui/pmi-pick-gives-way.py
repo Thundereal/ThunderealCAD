@@ -48,13 +48,6 @@ def settle(seconds):
         time.sleep(0.003)
 
 
-def face_at(shape, point):
-    for i, face in enumerate(shape.Faces):
-        if face.isInside(point, 1e-6, True):
-            return "Face%d" % (i + 1)
-    raise AssertionError("no face at %s" % point)
-
-
 def shown(name):
     for w in Gui.getMainWindow().findChildren(QtWidgets.QWidget, name):
         if w.isVisible():
@@ -63,21 +56,23 @@ def shown(name):
 
 
 def width_of_a_part():
-    """A box with a hole, and the box' length as a dimension; its panel is up"""
+    """A prism of 120 sides, and the width over two of them as a dimension; its panel is up.
+    So many sides for their numbers: "Face1, Face6" is short enough to be whole beside the
+    button at the panel's least width, in some fonts, and then nothing has to give way."""
     doc = App.newDocument("Panel")
     body = doc.addObject("PartDesign::Body", "Body")
-    box = body.newObjectAt("PartDesign::AdditiveBox", "Box")
-    box.Length, box.Width, box.Height = 40, 20, 10
-    hole = body.newObjectAt("PartDesign::SubtractiveCylinder", "ThroughHoleOfTheBracket")
-    hole.Radius, hole.Height = 3, 10
-    hole.Placement = App.Placement(V(20, 10, 0), App.Rotation())
+    prism = body.newObjectAt("PartDesign::AdditivePrism", "Prism")
+    prism.Polygon, prism.Circumradius, prism.Height = 120, 40, 10
     doc.recompute()
+    sides = {i + 1: f.CenterOfMass for i, f in enumerate(prism.Shape.Faces)
+             if abs(f.normalAt(0, 0).z) < 0.5}
+    high = max(sides)
+    across = min(sides, key=lambda i: (sides[i] + sides[high] - V(0, 0, 10)).Length)
     Gui.activateWorkbench("PMIWorkbench")
     settle(0.5)
     Gui.Selection.clearSelection()
-    for p in (V(0, 5, 5), V(40, 5, 5)):
-        Gui.Selection.addSelection(doc.Name, body.Name,
-                                   "%s.%s" % (hole.Name, face_at(hole.Shape, p)))
+    for i in (across, high):
+        Gui.Selection.addSelection(doc.Name, body.Name, "%s.Face%d" % (prism.Name, i))
     Gui.runCommand("PMI_Dimension")
     settle(0.5)
     if Gui.Control.activeDialog():

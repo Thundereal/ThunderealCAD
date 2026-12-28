@@ -219,9 +219,10 @@ def run(kind):
                 looks.append(round(o.Camera.Rotation.multVec(TOP).dot(normal), 6))
                 aside.append(round((o.Camera.Base - out.multVec(face.CenterOfMass))
                                    .cross(normal).Length, 3))
-        # The fit's middle is that of what was in the view, not of the part
+        # Past its middle by as much as the 3D view, whose fit took in more than the part
+        by = (there.inverse().multVec(view.Camera.Base) - V(20, 10, 10)).cross(TOP).Length
         check(kind + ": in a STEP file of %s it looks at its top" % what,
-              looks == [1.0] and aside[0] < 7, (looks, aside))
+              looks == [1.0] and abs(aside[0] - by) < 0.01, (looks, aside, by))
         App.closeDocument(read.Name)
     App.setActiveDocument(doc.Name)
 

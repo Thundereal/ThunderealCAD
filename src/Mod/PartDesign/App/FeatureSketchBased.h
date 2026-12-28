@@ -269,6 +269,8 @@ protected:
     void getAxis(const App::DocumentObject* pcReferenceAxis, const std::vector<std::string>& subReferenceAxis,
                  Base::Vector3d& base, Base::Vector3d& dir, ForbiddenAxis checkAxis) const;
 
+    /// Hears a tolerance set to the value it has too: that is set again
+    void onBeforeChange(const App::Property* prop) override;
     void onChanged(const App::Property* prop) override;
     /// An older feature's Fit keeps the side its file made (_FitRule)
     void onDocumentRestored() override;

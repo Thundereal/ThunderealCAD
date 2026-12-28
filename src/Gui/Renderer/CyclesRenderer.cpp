@@ -30,6 +30,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <iterator>
 #include <memory>
 #include <chrono>
 #include <mutex>
@@ -55,6 +58,7 @@
 #include "session/output_driver.h"
 #include "session/session.h"
 #include "util/array.h"
+#include "util/log.h"
 #include "util/path.h"
 #include "util/transform.h"
 #include "util/types.h"
@@ -132,6 +136,31 @@ void compositeFrame(const void *, int, int, const Background &, bool, int, bool,
 
 #else  // HAVE_CYCLES
 
+/// What the engine says, written as it writes it itself, but for one thing:
+/// that the library of a maker whose card is not in this computer is missing
+/// is no warning. The engine looks for every maker's as the devices are
+/// listed, and has no other word for it.
+static void writeLog(const ccl::LogLevel level, const char *, const char *, const char *msg)
+{
+    static const char *const missing[] = {
+        "CUEW initialization failed: Error opening the library",
+        "HIPEW initialization failed: Error opening HIP dynamic library",
+    };
+    const bool isMissing = level == ccl::LOG_LEVEL_WARNING
+        && std::any_of(std::begin(missing), std::end(missing), [msg](const char *text) {
+               return std::strcmp(msg, text) == 0;
+           });
+    const ccl::LogLevel shown = isMissing ? ccl::LOG_LEVEL_INFO : level;
+    if (shown > ccl::LOG_LEVEL)
+        return;
+    if (shown >= ccl::LOG_LEVEL_INFO_IMPORTANT) {
+        std::printf("Cycles: %s\n", msg);
+        return;
+    }
+    std::fflush(stdout);
+    std::fprintf(stderr, "Cycles: %s: %s\n", ccl::log_level_to_string(shown), msg);
+}
+
 /// The engine's data root is the renderer resource tree's cycles/
 /// directory: the GPU devices compile their kernels at runtime from
 /// source/kernel under it (the build copies and installs that tree,
@@ -143,6 +172,7 @@ void initEngine()
 {
     static std::once_flag once;
     std::call_once(once, [] {
+        ccl::log_init(writeLog);
         ccl::path_init(Render::RendererFactory::resourcePath() + "cycles");
     });
 }

@@ -1580,6 +1580,68 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
                               "SphericalRadius": TechDrawPMI.KIND, "Depth": TechDrawPMI.KIND,
                               "CurveLength": TechDrawPMI.KIND})
 
+    def corner(self, point):
+        for i, v in enumerate(self.solid.Shape.Vertexes):
+            if v.Point.isEqual(point, 1e-6):
+                return "Vertex%d" % (i + 1)
+        self.fail("no corner at %s" % point)
+
+    def test_a_distance_to_a_corner(self):
+        """Between two corners, or a corner and a face, it comes over on the corners
+        the view shows, by its 3D number, and follows the model; not where the view
+        shows it shorter (register 1327)"""
+        notch = Part.makeBox(20, 15, 10, V(40, 25, 0))
+        self.part(Part.makeBox(60, 40, 10).cut(notch))
+        shape = self.solid.Shape
+        a, b, high = V(40, 40, 10), V(60, 25, 10), V(0, 0, 0)
+        up = App.Placement(V(30, 20, 10), App.Rotation())
+        left_face = face_at(shape, V(0, 20, 5))
+        for name, first, second in (
+                ("Slanting", self.corner(a), self.corner(b)),
+                ("Level", self.corner(V(0, 0, 10)), self.corner(V(60, 0, 10))),
+                ("ToFace", left_face, self.corner(a)),
+                ("Through", self.corner(high), self.corner(a))):
+            self.add("Dimension", name, Type="Distance", Plane=up, AutoPlace=False,
+                     References=[(self.solid, [first])],
+                     SecondReferences=[(self.solid, [second])])
+        self.doc.recompute()
+        view = self.look()
+        result = TechDrawPMI.importAnnotations(view)
+        got = {o.Source.Name: o for o in result[0]}
+        self.assertEqual(sorted(got), ["Level", "Slanting", "ToFace"])
+        self.assertEqual({o.Name: why for o, why in result.left},
+                         {"Through": TechDrawPMI.NOT_TRUE})
+        self.doc.recompute()
+        for name, kind, value in (("Slanting", "Distance", 25), ("Level", "DistanceX", 60),
+                                  ("ToFace", "DistanceX", 40)):
+            self.assertEqual(got[name].Type, kind, name)
+            self.assertAlmostEqual(got[name].getRawValue(), value, places=4, msg=name)
+            self.assertAlmostEqual(got[name].Source.Nominal.Value, value, places=6, msg=name)
+        # aslant: on the same corners, by the same number
+        slant = App.Rotation(V(1, 0, 0), 50).multiply(App.Rotation(V(0, 1, 0), 25))
+        view = self.look(slant.multVec(V(0, 0, 1)), slant.multVec(V(1, 0, 0)))
+        result = TechDrawPMI.importAnnotations(view, every=True)
+        self.assertIn("Level", {o.Source.Name for o in result[0]},
+                      [(o.Name, why) for o, why in result.left])
+
+    def test_what_is_left_out_is_named_at_each_sync(self):
+        """An annotation the page cannot show is told of at each sync, as news only
+        the first time (register 1327)"""
+        self.plate()
+        pview = self.add("View", "Plan", Standard="Top")
+        self.add("Dimension", "Height", Type="Distance", Views=[pview],
+                 References=[(self.solid, [self.corner(V(0, 0, 0))])],
+                 SecondReferences=[(self.solid, [self.corner(V(60, 40, 10))])],
+                 Plane=App.Placement(V(5, 5, 10), App.Rotation()), AutoPlace=False)
+        self.doc.recompute()
+        _page, (view,) = TechDrawPMI.pageFromViews([pview])
+        height = self.doc.getObject("Height")
+        self.assertEqual(TechDrawPMI.missing(view), [height])
+        for _again in range(2):
+            got = TechDrawPMI.importAnnotations(view, sync=True)
+            self.assertEqual((got.left, got.news), ([(height, TechDrawPMI.NOT_TRUE)], False))
+        self.assertEqual(TechDrawPMI.missing(view), [height])
+
     def edge(self, *points):
         for i, e in enumerate(self.solid.Shape.Edges):
             if all(e.distToShape(Part.Vertex(p))[0] < 1e-6 for p in points):

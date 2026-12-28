@@ -3583,8 +3583,7 @@ QStringList TransactionLogView::rowFields(int64_t seq) const
     // The user: "let's put all the column info in the 'Name' tooltip so user
     // can glance it without needing to scroll"
     QStringList lines;
-    auto l = log();
-    if (!l)
+    if (!log())
         return lines;
     auto add = [&](int column, const QString& text) {
         if (!text.isEmpty())
@@ -3596,14 +3595,7 @@ QStringList TransactionLogView::rowFields(int64_t seq) const
         const int64_t of = rowText(seq, column).toLongLong();
         if (of <= 0)
             return;
-        QString name;
-        try {
-            for (const auto& t : l->store().transactionsBetween(of, of, false))
-                name = QString::fromStdString(t.name);
-        }
-        catch (Base::Exception& e) {
-            FC_ERR("transaction log view: " << e.what());
-        }
+        const QString name = _txnModel->rowName(of);
         add(column, name.isEmpty() ? QString::number(of)
                                    : QStringLiteral("%1 ('%2')").arg(of).arg(name));
     };

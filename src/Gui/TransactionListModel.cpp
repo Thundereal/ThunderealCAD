@@ -559,6 +559,13 @@ std::vector<TransactionListModel::RowObject> TransactionListModel::rowObjects(in
     return t ? t->objects : std::vector<RowObject>();
 }
 
+QString TransactionListModel::rowName(int64_t seq) const
+{
+    const std::size_t i = indexOf(seq);
+    const Texts* t = i < _heads.size() ? texts(i) : nullptr;
+    return t ? t->shown : QString();
+}
+
 QString TransactionListModel::rowView(int64_t seq) const
 {
     const std::size_t i = indexOf(seq);

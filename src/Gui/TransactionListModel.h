@@ -142,6 +142,8 @@ public:
     std::vector<RowObject> rowObjects(int64_t seq) const;
     /// The view identity a row kept ("3d", "page:12", ...), empty for none
     QString rowView(int64_t seq) const;
+    /// The name the list shows a row under, filtered away or not
+    QString rowName(int64_t seq) const;
     /// The objects shown in a row's Objects cell; the rest are counted
     static constexpr int ObjectsShown = 3;
     /// The names a row's tooltip lists, each at most TipLineWidth long; the

@@ -5199,6 +5199,10 @@ fc_add_gui_test(GuiPMITechDrawPageFromViews_tests_run pmi-techdraw-page-from-vie
 # view, drawn there, and on a drawing page made of it, which lost it (1294)
 fc_add_gui_test(GuiPMICompositeRowView_tests_run pmi-composite-row-view.py --timeout 600)
 
+# The coordinate systems of a STEP file's supplemental geometry, by the three
+# ways in of the window: whole and not faulty, with no recompute after (1311)
+fc_add_gui_test(GuiPMIStepCoordinateSystems_tests_run pmi-step-coordinate-systems.py --timeout 200)
+
 # Page From PMI Views and Sync PMI Views are one undo step each (872); what an
 # import does not bring over is told in a notice, with the reasons (873).
 fc_add_gui_test(GuiPMITechDrawOneStepAndTold_tests_run pmi-techdraw-one-step-and-told.py --timeout 240)

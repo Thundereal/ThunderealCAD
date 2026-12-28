@@ -726,7 +726,13 @@ PyObject* Application::sOpenDocument(PyObject * /*self*/, PyObject *args, PyObje
     PyMem_Free(Name);
     try {
         // return new document
-        return (GetApplication().openDocument(EncodedName.c_str(),!PyObject_IsTrue(hidden))->getPyObject());
+        auto doc = GetApplication().openDocument(EncodedName.c_str(), !PyObject_IsTrue(hidden));
+        if (!doc) {
+            PyErr_Format(Base::PyExc_FC_GeneralError, "'%s' was closed while it was being opened",
+                         EncodedName.c_str());
+            return nullptr;
+        }
+        return doc->getPyObject();
     } PY_CATCH
 }
 

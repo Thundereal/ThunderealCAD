@@ -95,6 +95,9 @@ class LostFileSaveTest(unittest.TestCase):
     def path(self, name):
         return os.path.join(self.dir, name)
 
+    def fill(self, doc):
+        """More of the document, for a class made from this one"""
+
     def made(self, ext):
         """The file of a document with a value of each kind, whole"""
         import Mesh
@@ -111,6 +114,7 @@ class LostFileSaveTest(unittest.TestCase):
         cloud.addPoints([(1, 2, 3), (4, 5, 6)])
         doc.addObject("Points::Feature", "Cloud").Points = cloud
         doc.recompute()
+        self.fill(doc)
         path = self.path("whole" + ext)
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)

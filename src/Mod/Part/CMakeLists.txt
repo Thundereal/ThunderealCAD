@@ -93,6 +93,7 @@ set(Part_tests
     parttests/ColorPerFaceTest.py
     parttests/ElementAppearanceTest.py
     parttests/ExportKeepsFileTest.py
+    parttests/LostFileReadersTest.py
     parttests/LostFileSaveTest.py
     parttests/ElementNameTest.py
     parttests/ElementTest.py

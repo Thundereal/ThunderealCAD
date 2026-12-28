@@ -7721,6 +7721,22 @@ std::string Document::getSaveFileName() const
     return named;
 }
 
+std::string Document::getFileInTheWay() const
+{
+    const std::string target = getSaveFileName();
+    if (target == FileName.getStrValue() || !Base::FileInfo(target).exists())
+        return {};
+    const auto own = d->ownStamps.find(target);
+    if (own != d->ownStamps.end() && DiskStamp::of(target).sameAs(own->second))
+        return {};
+    return target;
+}
+
+void Document::mayReplaceOnSave(const std::string& file)
+{
+    d->mayReplace = DiskStamp::of(file);
+}
+
 namespace
 {
 /// Whether the document has content the standard format has no place for: the
@@ -8142,6 +8158,8 @@ bool Document::save ()
         return true;
     }
 
+    // Good for this save alone, whatever becomes of it
+    const DiskStamp allowed = std::exchange(d->mayReplace, DiskStamp());
     if (*(FileName.getValue()) != '\0') {
         // Raising a file other builds read into a format they do not is not
         // done in place: the current format goes to a sibling under its own
@@ -8151,6 +8169,15 @@ bool Document::save ()
         if (target != FileName.getStrValue()) {
             // A new file on the host, not the document's own (7.29).
             ExpressionSecurity::checkHostPath(ExpressionSecurity::Permission::FsWrite, target);
+            // One that is there is somebody's, and may be the newer one: the
+            // window asks, and without its word it stays (register 1261)
+            if (!getFileInTheWay().empty()
+                    && !(allowed.path == target && allowed.valid()
+                         && DiskStamp::of(target).sameAs(allowed)))
+                THROWM(Base::FileException, ("Not saved: '" + target + "' is there already, and "
+                                             "is not replaced. Use Save As to give the document "
+                                             "another name.").c_str(),
+                       Base::FileInfo(target));
             // Said where a script will see it: a macro that saves what it
             // opened finds a new file, not the one it read.
             FC_MSG("'" << Label.getValue() << "' saved as " << target << ", beside "
@@ -8259,6 +8286,7 @@ bool Document::save ()
             return false;
         d->fileSchema = getSaveSchemaVersion();
         _noteDiskState(file);
+        d->ownStamps[file] = d->diskStamp;
         // The save into another folder is in: what the log holds of the
         // links is said from there (register 1069 step two). Also what a
         // save before this one could not say, with no room for it then

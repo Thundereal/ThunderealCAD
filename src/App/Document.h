@@ -409,6 +409,14 @@ public:
      *     has asked to write over: then it stays where it is.
      */
     std::string getSaveFileName() const;
+    /** The file that is there already where a plain save() puts the document
+     * beside its own file; empty with none, and where it is this document's
+     * own, written since it was opened and by nobody since. save() refuses to
+     * replace one, unless it was named to mayReplaceOnSave() before, and is
+     * still the file it was then.
+     */
+    std::string getFileInTheWay() const;
+    void mayReplaceOnSave(const std::string& file);
 
     /** @name Saving by a script (register 1220)
      *

@@ -359,6 +359,10 @@ struct DocumentP
     long fileSchema {0};
     /// The format of the save under way, where a name decided it; 0 with none
     long saveSchemaOnce {0};
+    /// The files this document has written while it is open, as it left them
+    std::map<std::string, DiskStamp> ownStamps;
+    /// The file the next save() may replace, as it was when the user said so
+    DiskStamp mayReplace;
     /// Said already what a standard file of this document does not hold
     bool saidNotHeld {false};
     /// The sent file importFork() is bringing in (sec 30.29), by its hash,

@@ -1404,6 +1404,7 @@ SET(Widget_HPP_SRCS
     MainWindow.h
     MainWindowPy.h
     NotificationBox.h
+    NotificationPlace.h
     NotificationArea.h
     PrefWidgets.h
     InputField.h

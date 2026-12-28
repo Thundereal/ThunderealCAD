@@ -20474,7 +20474,7 @@ class VersionCauseAndCommentCases(unittest.TestCase):
 
     def savedAndCopied(self, name, folder, history=True, saves=5, copies=6):
         def place(what):
-            path = os.path.join(self.dir, name + what + ("" if folder else ".FCStd"))
+            path = os.path.join(self.dir, name + what + ("" if folder else ".TStd"))
             if folder:
                 os.makedirs(path)
             return path
@@ -20543,7 +20543,7 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         self.param.SetInt("TransactionLogKeepVersions", 2)
         doc.nameTransactionVersion(6, "sent to the shop")
         for i in range(3):
-            doc.saveCopy(os.path.join(self.dir, "More%d.FCStd" % i))
+            doc.saveCopy(os.path.join(self.dir, "More%d.TStd" % i))
         self.assertEqual(self.own(doc), [4, 5])
         self.assertEqual(self.copies(doc), [6, 13, 14])
         self.assertEqual(self.versions(doc)[6]["name"], "sent to the shop")

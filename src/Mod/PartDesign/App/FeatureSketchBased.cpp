@@ -64,6 +64,7 @@
 #include <App/Document.h>
 #include <App/ElementNamingUtils.h>
 #include <App/MappedElement.h>
+#include <App/ObjectIdentifier.h>
 #include <App/OriginFeature.h>
 #include <Base/Console.h>
 #include <Base/Reader.h>
@@ -892,7 +893,7 @@ TopoShape ProfileBased::getVerifiedFace(bool silent,
                 else if (holes && !silent && holesRunApart(shape, fitted, InnerFit.getValue()))
                     FC_WARN(getFullName() << ": some of its profile's holes grew and others "
                             "shrank by its Inner tolerance, as its file has them; set the "
-                            "Inner tolerance again to have all go the same way");
+                            "Inner tolerance again, the same number too, to have all go the same way");
                 shape = fitted;
             }
             // the open wires (a revolution's profile) from rule 3 on; an
@@ -1192,6 +1193,34 @@ void ProfileBased::onBaseFeatureRerouted(App::DocumentObject* oldBase, App::Docu
     relinkToMatchingSubElements(UpToFace, oldBase, newBase);
 }
 
+void ProfileBased::onBeforeChange(const App::Property* prop)
+{
+    FeatureAddSub::onBeforeChange(prop);
+
+    if (prop != &Fit && prop != &InnerFit)
+        return;
+    // Set by somebody, to another value or to the one it has, of which
+    // onChanged() is not told: not read from a file, undone, or computed
+    const auto doc = getDocument();
+    if (!doc || isRestoring() || isRecomputing() || doc->isPerformingTransaction()
+        || doc->testStatus(App::Document::Importing)
+        || doc->testStatus(App::Document::Recomputing)
+        || getExpression(App::ObjectIdentifier(*prop)).expression)
+        return;
+    if (_FitRule.getValue() < 0) {
+        // A Fit whose side its file could not tell: it runs by the rule now
+        // (onDocumentRestored(), entry 197)
+        _FitRule.setValue(2);
+        _FitFlip.setValue(false);
+        touch();
+    }
+    if (prop == &InnerFit && _InnerFitRule.getValue() < 1) {
+        // All the holes the same way
+        _InnerFitRule.setValue(1);
+        touch();
+    }
+}
+
 void ProfileBased::onChanged(const App::Property* prop)
 {
     if (prop == &Profile) {
@@ -1201,17 +1230,10 @@ void ProfileBased::onChanged(const App::Property* prop)
     else if ((prop == &Fit || prop == &InnerFit) && _FitRule.getValue() < 0
              && !isRestoring() && getDocument()
              && !getDocument()->isPerformingTransaction()) {
-        // A Fit whose side its file could not tell, set again: it runs by
-        // the rule now (onDocumentRestored(), entry 197)
+        // The same for one an expression gives another value: it fails until
+        // then
         _FitRule.setValue(2);
         _FitFlip.setValue(false);
-    }
-
-    if (prop == &InnerFit && _InnerFitRule.getValue() < 1
-        && !isRestoring() && getDocument()
-        && !getDocument()->isPerformingTransaction()) {
-        // Set again, or for the first time: all the holes the same way
-        _InnerFitRule.setValue(1);
     }
 
     FeatureAddSub::onChanged(prop);

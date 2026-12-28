@@ -7726,7 +7726,7 @@ std::string Document::getFileInTheWay() const
     const std::string target = getSaveFileName();
     if (target == FileName.getStrValue() || !Base::FileInfo(target).exists())
         return {};
-    const auto own = d->ownStamps.find(target);
+    const auto own = d->ownStamps.find(FileHistory::pathKey(target));
     if (own != d->ownStamps.end() && DiskStamp::of(target).sameAs(own->second))
         return {};
     return target;
@@ -8322,7 +8322,7 @@ bool Document::save ()
                     << beside << ", which is left as it was");
         d->fileSchema = getSaveSchemaVersion();
         _noteDiskState(file);
-        d->ownStamps[file] = d->diskStamp;
+        d->ownStamps[FileHistory::pathKey(file)] = d->diskStamp;
         // The save into another folder is in: what the log holds of the
         // links is said from there (register 1069 step two). Also what a
         // save before this one could not say, with no room for it then

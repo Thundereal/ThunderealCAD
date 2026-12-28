@@ -204,7 +204,7 @@ def txn_view(log):
     """the list: the view whose column 1 is Seq and shown"""
     for v in log.findChildren(QtWidgets.QTreeView):
         m = v.model()
-        if m is None or m.columnCount() < 2 or v.isColumnHidden(1):
+        if m is None or m.columnCount() < 2 or v.isColumnHidden(4):
             continue
         if m.headerData(1, Qt.Horizontal) == "Seq":
             return v

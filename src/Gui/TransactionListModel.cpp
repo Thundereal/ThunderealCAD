@@ -175,8 +175,14 @@ void TransactionListModel::setFilters(const Filters& filters)
         return;
     }
     const bool textChanged = filters.text != _filters.text;
+    const bool columnsChanged = filters.columns != _filters.columns;
+    Filters before = _filters;
     _filters = filters;
-    if (textChanged) {
+    before.columns = _filters.columns;
+    if (columnsChanged && _filters.text.isEmpty() && before == _filters) {
+        return;   // which columns show is asked by a text alone
+    }
+    if (textChanged || (columnsChanged && !_filters.text.isEmpty())) {
         _scan.running = false;
         ++_scan.generation;
         if (!_filters.text.isEmpty()) {
@@ -236,6 +242,7 @@ void TransactionListModel::scanSlice(int generation)
                 scripts[i - _scan.next] = QString::fromStdString(t.script);
                 read[i - _scan.next] = true;
             }
+            nameInverses(made, _scan.next);
             readObjects(made, _scan.next, end - 1);
             for (std::size_t k = 0; k < made.size(); ++k) {
                 const std::size_t i = _scan.next + k;
@@ -377,6 +384,7 @@ TransactionListModel::Texts TransactionListModel::makeTexts(const App::LogTransa
     x.kind = QString::fromStdString(t.kind);
     x.origin = QString::fromStdString(t.origin);
     x.name = QString::fromStdString(t.name);
+    x.shown = x.name;
     // A name a login verified, or the desktop's, stands alone; one nothing
     // verified says so beside it (sec 30.6).
     auto s = _sessions.find(t.session);
@@ -398,6 +406,32 @@ TransactionListModel::Texts TransactionListModel::makeTexts(const App::LogTransa
     x.inverts = t.inverts;
     x.view = QString::fromStdString(t.view);
     return x;
+}
+
+void TransactionListModel::nameInverses(std::vector<Texts>& made, std::size_t first) const
+{
+    // A plain undo or redo is logged under the name of the step it took, so
+    // the list had two rows "Pad" with only the Kind to tell them apart. An
+    // undo of a row chosen in the log says "Undo ..." in its name already.
+    for (auto& t : made) {
+        const bool undo = t.kind == QLatin1String("undo");
+        if (t.inverts <= 0 || t.name.isEmpty() || (!undo && t.kind != QLatin1String("redo"))) {
+            continue;
+        }
+        QString of;
+        const std::size_t i = indexOf(t.inverts);
+        if (i >= first && i - first < made.size()) {
+            of = made[i - first].name;
+        }
+        else {
+            for (const auto& row : _store->transactionsBetween(t.inverts, t.inverts, false)) {
+                of = QString::fromStdString(row.name);
+            }
+        }
+        if (of.isEmpty() ? !t.name.startsWith(QLatin1String("Undo ")) : of == t.name) {
+            t.shown = (undo ? tr("Undo %1") : tr("Redo %1")).arg(t.name);
+        }
+    }
 }
 
 void TransactionListModel::readObjects(std::vector<Texts>& made, std::size_t first,
@@ -526,6 +560,7 @@ const TransactionListModel::Texts* TransactionListModel::texts(std::size_t index
                     made[i - first] = makeTexts(t);
                 }
             }
+            nameInverses(made, first);
             readObjects(made, first, last);
         }
         catch (Base::Exception& e) {
@@ -557,7 +592,7 @@ QString TransactionListModel::columnText(const App::LogRowHead& h, const Texts& 
         case ColOrigin:
             return t.origin;
         case ColName:
-            return t.name;
+            return t.shown;
         case ColAuthor:
             return t.author;
         case ColTime:
@@ -584,8 +619,11 @@ QString TransactionListModel::columnText(const App::LogRowHead& h, const Texts& 
 bool TransactionListModel::matches(const App::LogRowHead& h, const Texts& t,
                                    const QString& script) const
 {
-    // as the list matched its items: every column's text, then the script
+    // what the user sees: the columns shown, then the script
     for (int c = 0; c < ColCount; ++c) {
+        if (!_filters.columns.empty() && _filters.columns.count(c) == 0) {
+            continue;
+        }
         if (columnText(h, t, c).contains(_scan.running ? _scan.text : _filters.text,
                                          Qt::CaseInsensitive)) {
             return true;
@@ -680,6 +718,10 @@ QVariant TransactionListModel::data(const QModelIndex& index, int role) const
     }
     if (role == RoleScript && column == ColName) {
         return script(seq);
+    }
+    if (role == RoleName && column == ColName) {
+        const Texts* t = texts(i);
+        return t ? t->name : QString();
     }
     if (role == RoleParent && column == ColParent) {
         return QVariant::fromValue(static_cast<qlonglong>(h.parent));

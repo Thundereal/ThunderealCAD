@@ -116,7 +116,8 @@ def selected_row(leg, splitter, graph, rows, model, it12):
     seam_x = handle.mapTo(splitter, QtCore.QPoint(handle.width() // 2, 0)).x()
     seam_y = rows.viewport().mapTo(splitter, QtCore.QPoint(0, y)).y()
     seam = QtGui.QColor(img.pixel(seam_x, seam_y)).name()
-    right = colour_at(img, rows.viewport(), splitter, rows.viewport().width() - 3, y)
+    # as far in at the list's right, where its last column ends (register 1301)
+    right = colour_at(img, rows.viewport(), splitter, rows.viewport().width() - 12, y)
     note("INFO %s, the selected row: the lanes %s, the band past them %s, seam %s, "
          "list's right %s" % (leg, left, band, seam, right))
     far = max(apart(c, right) for c in (left, band, seam))
@@ -149,7 +150,7 @@ def run():
             m = t.model()
             if m is not None and m.columnCount() > 1 \
                     and m.headerData(1, QtCore.Qt.Horizontal) == "Seq" \
-                    and not t.isColumnHidden(1):
+                    and not t.isColumnHidden(4):
                 rows = t
         for t in log.findChildren(QtWidgets.QTreeView):
             if rows is not None and t is not rows and t.model() is rows.model():

@@ -514,6 +514,8 @@ def run():
         rows.scrollToTop()
         t = tip("Three hundred")
         note("INFO the 300 objects' Name tip: %d lines" % len(t.split("\n")))
+        # the row's fields come after, the Objects one of them (register 1301)
+        t = t.split("\nObjects: ")[0]
         check("12. the Name tip of a row of 300: 20 of the objects it made, then '... and 280 "
               "more'", len(re.findall(r"Item\s+\d{3}\s", t)) == 20 and "... and 280 more" in t,
               (len(re.findall(r"Item\s+\d{3}\s", t)), t[-120:]))

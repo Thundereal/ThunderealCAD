@@ -111,18 +111,23 @@ def grey(panel, kind, *words):
                  seq is not None and panel.rows()[seq][2], panel.rows()):
         return ""
     name, of_kind = panel.tip(seq, "Name"), panel.tip(seq, "Kind")
+    # the fields of the row come after it (register 1301)
+    said = name[:name.find(END) + len(END)] if END in name else ""
     check("1. %s: the Name says what it is" % kind,
-          all(re.search(w, name) for w in words) and name.endswith(END), name)
+          said != "" and all(re.search(w, said) for w in words), name)
     check("1. %s: the Kind says the same" % kind, of_kind == name and name != "", of_kind)
     texts = panel.pane(seq)
     check("2. %s: selected, the value pane says it" % kind,
-          name != "" and any(t.startswith(name) for t in texts), texts)
+          said != "" and any(t.startswith(said) for t in texts), texts)
     return name
 
 
 def run():
     doc = None
     try:
+        # the Kind is not shown by itself (register 1301)
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/TransactionLogView").SetString(
+            "ColumnsShown", "Kind,Seq")
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
             "AutoSaveTimeout", 0)
         panel = Panel()

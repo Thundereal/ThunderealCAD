@@ -639,6 +639,41 @@ class TestPad(unittest.TestCase):
         pad.InnerFit = 1
         self.assertEqual(self._widths(pad), [width, 12, 18, 32])
 
+    def testInnerFitThatClosesAHoleSaysSo(self):
+        """A hole gone from the part is told, once at a recompute (register 1325)"""
+        said = []
+
+        def hear(_who, text, _level):
+            if "of its profile" in text:
+                said.append(text)
+
+        def heard():
+            FreeCAD.Console.PrintLog("")
+            told = [text.split(" mm ")[-1].strip() for text in said]
+            del said[:]
+            return told
+
+        FreeCAD.Console.AttachObserver(hear)
+        self.addCleanup(FreeCAD.Console.DetachObserver, hear)
+        pad, width = self._plate("circle", "rectangle")
+        pad.InnerFit = -2
+        self.assertEqual(self._widths(pad), [width, 6, 26])
+        self.assertEqual(heard(), [])
+        pad.InnerFit = -6
+        self.assertEqual(self._widths(pad), [width, 18])
+        self.assertEqual(heard(), ["closes 1 of the 2 holes of its profile"])
+        # A triangle 16 wide and 14 high, with room for a circle of 4.6 only: not
+        # told by its size, it closes in the offset
+        V = FreeCAD.Vector
+        at = [V(30, 44, 0), V(46, 44, 0), V(38, 44 + 8 * math.sqrt(3), 0)]
+        pad.Profile[0].addGeometry(
+            [Part.LineSegment(at[i], at[(i + 1) % 3]) for i in range(3)], False)
+        self.assertEqual(self._widths(pad), [width, 18])
+        self.assertEqual(heard(), ["closes 2 of the 3 holes of its profile"])
+        pad.InnerFit = 0
+        self.assertEqual(self._widths(pad), [width, 10, 16, 30])
+        self.assertEqual(heard(), [])
+
     def testInnerFitOfAnOlderFileStaysUntilSetAgain(self):
         pad, width = self._plate("rectangle", "circle")
         pad.InnerFit = 2

@@ -979,9 +979,10 @@ class DocumentSaveRestoreCases(unittest.TestCase):
         FreeCAD.closeDocument("RestoreTests")
 
     def testCompactSaveBesideStandardFile(self):
-        # A plain save that would raise a standard-format file into schema 5,
-        # which no other reader opens, writes Part.TStd beside it and leaves
-        # Part.FCStd as it was (ruling 2026-10-14).
+        # Part.FCStd, a standard file, saved by a script under Part.TStd: the
+        # compact file goes beside it and the standard one stays as it was. A
+        # Save in the window does so by itself (ruling 2026-10-14,
+        # GuiNamedFormatSaves); a script's writes the name it has (1220).
         import shutil
         import zipfile
 
@@ -1001,7 +1002,7 @@ class DocumentSaveRestoreCases(unittest.TestCase):
         try:
             self.assertEqual(doc.SaveSchemaVersion, 5)
             doc.getObject("Obj").Integer = 1
-            doc.save()
+            doc.saveAs(compact)
             self.assertEqual(os.path.normcase(doc.FileName), os.path.normcase(compact))
             with open(standard, "rb") as f:
                 self.assertEqual(f.read(), before)
@@ -12966,7 +12967,18 @@ class TransactionBranchCases(unittest.TestCase):
                     changed.append(n)
                 target.writestr(item, data)
         self.assertEqual(changed, [1])
-        os.replace(edited, part)
+        import time
+
+        for attempt in range(20):
+            try:
+                os.replace(edited, part)
+                break
+            except PermissionError:
+                # A file just written is looked at by what watches this disk, on
+                # some Windows machines: refused, and free a fifth of a second on
+                if attempt == 19:
+                    raise
+                time.sleep(0.1)
         for branches in (0, 1):
             if branches:
                 self.addBranch(part)

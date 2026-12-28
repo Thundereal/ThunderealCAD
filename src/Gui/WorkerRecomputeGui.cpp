@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 
@@ -60,6 +61,24 @@ using namespace Gui;
 namespace
 {
 
+/// What the user asked to be recomputed -- Refresh, the migration prompt's
+/// Yes -- kept until it is made: an edit under it drops the worker's job, and
+/// it is then taken up again (register 1268; the user, 2026-12-10)
+struct Asked
+{
+    /// By id: the objects it was to make
+    std::set<long> objects;
+    bool force = false;
+    bool warnErrors = false;
+    /// How often an edit dropped it
+    int drops = 0;
+};
+
+/// After so many drops it is made here
+constexpr int MostDrops = 3;
+
+void takeUpAgain(const App::Document& doc, std::shared_ptr<Asked> asked);
+
 /// What a document's recompute had come to when it was handed over: a
 /// change of these says how it ended
 struct Watch
@@ -73,6 +92,8 @@ struct Watch
     bool force = false;
     /// Ending with an object in error is said in a box (the migration prompt)
     bool warnErrors = false;
+    /// Set for one the user asked for: taken up again after an edit's drop
+    std::shared_ptr<Asked> asked;
 };
 
 std::map<std::string, Watch>& watched()
@@ -390,7 +411,13 @@ void onChanged(const App::Document& doc)
                            .arg(info.applySeconds, 0, 'f', 1);
         if (info.applied > was.applied && info.leftOut > 0) {
             // A split one with a part an edit dropped: that part is left as
-            // the edit left it (docs/WorkerProcess.md sec 77)
+            // the edit left it (docs/WorkerProcess.md sec 77), and one the
+            // user asked for is taken up again
+            if (was.asked) {
+                say(text, 8000);
+                takeUpAgain(doc, was.asked);
+                return;
+            }
             text += QObject::tr("; %1 objects left to recompute, the design changed under them")
                         .arg(info.leftOut);
         }
@@ -401,6 +428,16 @@ void onChanged(const App::Document& doc)
         return;
     }
     if (info.cancelled > was.cancelled && info.failed == was.failed && info.unfit == was.unfit) {
+        // One the user asked for does not end so (register 1268). Not when
+        // it was stopped: that is the user's word too
+        if (was.asked && App::WorkerPool::isDesignChanged(info.reason)) {
+            say(QObject::tr("%1: the recompute by a worker was dropped (%2); it is taken up "
+                            "again")
+                    .arg(label, QString::fromUtf8(info.reason.c_str())),
+                15000);
+            takeUpAgain(doc, was.asked);
+            return;
+        }
         // An edit changed the design under it: what is touched stays
         // touched, as the edit leaves it, and the edit's own recompute --
         // the next one, here or by a worker -- makes it with the rest. Said
@@ -481,7 +518,8 @@ void saidMadeHere(const App::Document& doc, const std::string& why)
 }
 
 bool handOver(App::Document& doc, bool force = false, bool warnErrors = false,
-              const std::vector<App::DocumentObject*>& objs = {})
+              const std::vector<App::DocumentObject*>& objs = {},
+              std::shared_ptr<Asked> asked = {})
 {
     static fastsignals::scoped_connection conn =
         App::WorkerRecompute::signalChanged.connect(&onChanged);
@@ -510,6 +548,7 @@ bool handOver(App::Document& doc, bool force = false, bool warnErrors = false,
     Watch watch = watchOf(App::WorkerRecompute::info(doc));
     watch.force = force;
     watch.warnErrors = warnErrors;
+    watch.asked = std::move(asked);
     watched()[doc.getName()] = watch;
     say(QObject::tr("%1: recomputing in a worker process")
             .arg(QString::fromUtf8(doc.Label.getValue())));
@@ -517,11 +556,158 @@ bool handOver(App::Document& doc, bool force = false, bool warnErrors = false,
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// A recompute the user asked for and an edit dropped, taken up again
+// (register 1268)
+
+struct Waiting
+{
+    std::shared_ptr<Asked> asked;
+    /// Looks passed with nothing under way
+    int quiet = 0;
+    /// Whether a recompute here ended since the drop: what it left in error
+    /// it made, and has not to be made again
+    bool remade = false;
+    fastsignals::scoped_connection ended;
+};
+
+std::map<std::string, Waiting>& waiting()
+{
+    static std::map<std::string, Waiting> map;
+    return map;
+}
+
+/// What of `asked` is still to be made, with what it depends on; empty when
+/// an edit's own recompute has made it, or it is deleted
+std::vector<App::DocumentObject*> stillToMake(const App::Document& doc, const Waiting& one)
+{
+    std::set<App::DocumentObject*> left;
+    for (auto obj : doc.getObjects()) {
+        if (one.asked->objects.count(obj->getID()) && obj->isDueForRecompute()
+            && !(one.remade && obj->isError())) {
+            left.insert(obj);
+        }
+    }
+    std::set<App::DocumentObject*> all = left;
+    for (auto obj : left) {
+        for (auto dep : obj->getOutListRecursive()) {
+            if (dep && dep->getDocument() == &doc && dep->isDueForRecompute()) {
+                all.insert(dep);
+            }
+        }
+    }
+    return {all.begin(), all.end()};
+}
+
+/// In the middle of something of the user's: a step open (an edit, a panel
+/// with a step of its own), a drag, an undo
+bool underWay(const App::Document& doc)
+{
+    return doc.testStatus(App::Document::Recomputing) || doc.isPerformingTransaction()
+        || doc.hasPendingTransaction() || App::WorkerRecompute::running(doc)
+        || QApplication::mouseButtons() != Qt::NoButton;
+}
+
+void makeHere(App::Document& doc, const std::vector<App::DocumentObject*>& objs,
+              const Asked& asked)
+{
+    const std::string name = doc.getName();
+    const QString label = QString::fromUtf8(doc.Label.getValue());
+    say(QObject::tr("%1: recomputing here, as the design changed under the worker %2 times")
+            .arg(label)
+            .arg(asked.drops),
+        8000);
+    try {
+        doc.recompute(objs, asked.force);
+    }
+    catch (const Base::AbortException&) {
+        // Stopped by the user: left marked, and no error
+        say(QObject::tr("%1: the recompute was stopped; what is left is marked for the next one")
+                .arg(label),
+            15000);
+        return;
+    }
+    catch (Base::Exception& e) {
+        e.ReportException();
+    }
+    if (asked.warnErrors) {
+        warnOfErrors(name);
+    }
+}
+
+void lookAtWaiting()
+{
+    for (auto it = waiting().begin(); it != waiting().end();) {
+        auto doc = App::GetApplication().getDocument(it->first.c_str());
+        if (!doc
+            || (doc->testStatus(App::Document::SkipRecompute) && !it->second.asked->force)) {
+            it = waiting().erase(it);
+            continue;
+        }
+        it->second.quiet = underWay(*doc) ? 0 : it->second.quiet + 1;
+        ++it;
+    }
+    for (auto it = waiting().begin(); it != waiting().end(); ++it) {
+        if (it->second.quiet < 3) {
+            continue;
+        }
+        auto doc = App::GetApplication().getDocument(it->first.c_str());
+        const std::vector<App::DocumentObject*> objs = stillToMake(*doc, it->second);
+        const auto asked = it->second.asked;
+        // Out before it is acted on: what is done may put it in again
+        waiting().erase(it);
+        if (objs.empty()) {
+            // The edit's own recompute made it
+            if (asked->warnErrors) {
+                warnOfErrors(doc->getName());
+            }
+        }
+        else if (asked->drops >= MostDrops
+                 || !handOver(*doc, asked->force, asked->warnErrors, objs, asked)) {
+            makeHere(*doc, objs, *asked);
+        }
+        // One at a look: the document's map may have changed
+        return;
+    }
+}
+
+void takeUpAgain(const App::Document& doc, std::shared_ptr<Asked> asked)
+{
+    static QTimer* timer = nullptr;
+    if (!timer) {
+        timer = new QTimer(qApp);
+        timer->setInterval(200);
+        QObject::connect(timer, &QTimer::timeout, qApp, []() {
+            lookAtWaiting();
+            if (waiting().empty()) {
+                timer->stop();
+            }
+        });
+        static fastsignals::scoped_connection closed =
+            App::GetApplication().signalDeleteDocument.connect(
+                [](const App::Document& d) { waiting().erase(d.getName()); });
+    }
+    ++asked->drops;
+    const std::string name = doc.getName();
+    Waiting& one = waiting()[name];
+    one.asked = std::move(asked);
+    one.quiet = 0;
+    one.remade = false;
+    one.ended = const_cast<App::Document&>(doc).signalRecomputeEnded.connect(
+        [name](const App::Document&) {
+            auto it = waiting().find(name);
+            if (it != waiting().end()) {
+                it->second.remade = true;
+            }
+        });
+    timer->start();
+}
+
 }  // namespace
 
 bool Gui::workerRecomputesToStop()
 {
-    return !cancellable().empty();
+    return !cancellable().empty() || !waiting().empty();
 }
 
 int Gui::stopWorkerRecomputes()
@@ -532,7 +718,10 @@ int Gui::stopWorkerRecomputes()
     for (auto doc : docs) {
         App::WorkerRecompute::cancel(*doc, "stopped by the user");
     }
-    return static_cast<int>(docs.size());
+    // Nor is one an edit dropped taken up again: it is left marked
+    const auto left = waiting().size();
+    waiting().clear();
+    return static_cast<int>(docs.size() + left);
 }
 
 bool Gui::recomputeByWorkers(App::Document& doc, bool force, bool warnErrors)
@@ -541,7 +730,26 @@ bool Gui::recomputeByWorkers(App::Document& doc, bool force, bool warnErrors)
     if (!App::WorkerParams::getRecomputeCommand()) {
         return false;
     }
-    return handOver(doc, force, warnErrors);
+    auto asked = std::make_shared<Asked>();
+    asked->force = force;
+    asked->warnErrors = warnErrors;
+    // Asked again with one waiting to be taken up: this one makes it all
+    if (auto it = waiting().find(doc.getName()); it != waiting().end()) {
+        asked->warnErrors = warnErrors || it->second.asked->warnErrors;
+        waiting().erase(it);
+    }
+    for (auto obj : doc.getObjects()) {
+        if (obj->isDueForRecompute()) {
+            asked->objects.insert(obj->getID());
+            for (auto user : obj->getInListEx(true)) {
+                if (user && user->getDocument() == &doc) {
+                    asked->objects.insert(user->getID());
+                }
+            }
+        }
+    }
+    const bool box = asked->warnErrors;
+    return handOver(doc, force, box, {}, std::move(asked));
 }
 
 bool Gui::editRecomputeIsLong(const App::Document& doc)

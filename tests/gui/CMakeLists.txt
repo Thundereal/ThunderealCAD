@@ -3273,6 +3273,11 @@ fc_add_gui_test(GuiSheetViewReopen_tests_run sheet-view-reopen.py
 # with the file reopened in the same breath, then a load left to finish.
 # Scored against the tree before: three runs of three dead or hung before
 # the first check.
+# A large standard file that was only opened is not changed, and its close asks
+# nothing (register 1274)
+fc_add_gui_test(GuiOpenedFileIsNotChanged_tests_run opened-file-is-not-changed.py
+                --timeout 400)
+
 fc_add_gui_test(GuiCloseDuringVisualDrain_tests_run close-during-visual-drain.py
                 --timeout 240)
 

@@ -121,6 +121,10 @@ public:
                            "facing(view) -> [annotations] of the PMI view's part that lie "
                            "square to its camera, read from its side; from a slant all that "
                            "are seen from their front");
+        add_varargs_method("toOwnPlace", &Module::toOwnPlace,
+                           "toOwnPlace(view) -> Placement taking the PMI view's Camera and "
+                           "ClipPlane from where its part was seen, through a link, to where "
+                           "the part stands itself; the identity for any other view");
         add_varargs_method("show", &Module::show,
                            "show(view, annotations=facing(view)) -> how many came into the PMI "
                            "view that were not in it; the views they are in already stay, and "
@@ -385,6 +389,16 @@ private:
             res.append(Py::asObject(callout->getPyObject()));
         }
         return res;
+    }
+
+    Py::Object toOwnPlace(const Py::Tuple& args)
+    {
+        PyObject* pyobj;
+        if (!PyArg_ParseTuple(args.ptr(), "O", &pyobj)) {
+            throw Py::Exception();
+        }
+        return Py::asObject(
+            new Base::PlacementPy(new Base::Placement(viewArg(pyobj)->toOwnPlace())));
     }
 
     Py::Object show(const Py::Tuple& args)

@@ -76,6 +76,11 @@ public:
     /// shows them all. A hidden link: the view lives in the set inside the
     /// Body it would name, and depends on nothing it shows
     App::PropertyLinkListHidden Objects;
+    /// Where the annotations' coordinates (Api::space()) stood where the part
+    /// was seen as the view was made, through a link to it or to what it is
+    /// in; empty where the part stands itself. The camera is of that place,
+    /// so the two are kept together (register 1276)
+    App::PropertyPlacementList PartSeenAt;
 
     enum StandardValue
     {
@@ -92,6 +97,11 @@ public:
     /// toward the viewer, x to the right. Where they stand turned, this is
     /// not the camera's own
     gp_Ax3 frame() const;
+    /// What takes the camera and ClipPlane from where the part was seen to
+    /// where it stands itself, in the document's coordinates: nothing, but
+    /// for a view through a link. For who takes the part from there: the
+    /// annotations, a drawing, a STEP file
+    Base::Placement toOwnPlace() const;
     /// The annotations it shows: the callouts naming it
     std::vector<App::DocumentObject*> members() const;
 

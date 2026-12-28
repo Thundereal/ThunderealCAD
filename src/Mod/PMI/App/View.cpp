@@ -59,6 +59,10 @@ View::View()
                       "The objects that show while the view is active; empty shows all");
     // Refers, as the set's Part does: claims nothing
     Objects.setReferOnly(true);
+    ADD_PROPERTY_TYPE(PartSeenAt, (), "View", App::Prop_Hidden,
+                      "Where the part stood that the view was made of, if it was seen through "
+                      "a link");
+    PartSeenAt.setSize(0);
 }
 
 Base::Rotation View::standardRotation(StandardValue which)
@@ -127,9 +131,19 @@ App::DocumentObjectExecReturn* View::execute()
     return App::DocumentObject::StdReturn;
 }
 
+Base::Placement View::toOwnPlace() const
+{
+    auto set = getSet();
+    auto part = set ? set->getPart() : nullptr;
+    if (!part || !PartSeenAt.getSize()) {
+        return Base::Placement();
+    }
+    return Api::space(part) * PartSeenAt[0].inverse();
+}
+
 gp_Ax3 View::frame() const
 {
-    Base::Placement pla = Camera.getValue();
+    Base::Placement pla = toOwnPlace() * Camera.getValue();
     auto set = getSet();
     if (auto part = set ? set->getPart() : nullptr) {
         pla = Api::space(part).inverse() * pla;

@@ -1140,6 +1140,45 @@ App::DocumentObject* onlyPart(App::Document* doc)
     const auto& parts = bodies.empty() ? shapes : bodies;
     return parts.size() == 1 ? parts.front() : nullptr;
 }
+/// Where the coordinates of \a part's annotations are seen (Api::spaceAt()):
+/// as what is selected of it was picked, which may be through a link; else as
+/// the active Body is; else, where the part itself is hidden, at the one link
+/// to it that shows. Where the part stands itself, if none of these
+Base::Placement whereSeen(const Gui::MDIView* mdi, App::DocumentObject* part)
+{
+    for (auto& sel : Gui::Selection().getSelectionEx(nullptr,
+                                                     App::DocumentObject::getClassTypeId(),
+                                                     Gui::ResolveMode::NoResolve)) {
+        auto subs = sel.getSubNames();
+        if (subs.empty()) {
+            subs.emplace_back();
+        }
+        for (auto& sub : subs) {
+            for (auto one : sel.getObject()->getSubObjectList(sub.c_str())) {
+                if (one == part || (one && one->getLinkedObject(true) == part)) {
+                    return PMI::Api::spaceAt(sel.getObject(), sub, part);
+                }
+            }
+        }
+    }
+    App::DocumentObject* top = nullptr;
+    std::string way;
+    if (mdi->getActiveObject<App::DocumentObject*>("pdbody", &top, &way) == part && top) {
+        return PMI::Api::spaceAt(top, way, part);
+    }
+    if (!part->Visibility.getValue()) {
+        std::vector<App::DocumentObject*> links;
+        for (auto obj : part->getDocument()->getObjects()) {
+            if (obj != part && obj->Visibility.getValue() && obj->getLinkedObject(true) == part) {
+                links.push_back(obj);
+            }
+        }
+        if (links.size() == 1) {
+            return PMI::Api::spaceAt(links.front(), std::string(), part);
+        }
+    }
+    return PMI::Api::space(part);
+}
 }  // namespace
 
 void CmdPMIView::activated(int)
@@ -1192,6 +1231,11 @@ void CmdPMIView::activated(int)
                                              "its annotations, first."));
         return;
     }
+    auto shownSet = freecad_cast<PMI::AnnotationSet*>(set);
+    App::DocumentObject* of = shownSet ? shownSet->getPart() : part;
+    const Base::Placement own = of ? PMI::Api::space(of) : Base::Placement();
+    const Base::Placement seen = of ? whereSeen(mdi, of) : Base::Placement();
+    const bool elsewhere = !seen.isSame(own, 1e-7);
 
     SoCamera* cam = mdi->getViewer()->getSoRenderManager()->getCamera();
     SbRotation rot = cam->orientation.getValue();
@@ -1231,14 +1275,21 @@ void CmdPMIView::activated(int)
     else {
         doCommand(Doc, "_obj.Perspective = True");
     }
+    if (elsewhere) {
+        // The part is seen through a link: the camera is of that place
+        const Base::Vector3d p = seen.getPosition();
+        double s0, s1, s2, s3;
+        seen.getRotation().getValue(s0, s1, s2, s3);
+        doCommand(Doc,
+                  "_obj.PartSeenAt = [App.Placement(App.Vector(%.17g, %.17g, %.17g), "
+                  "App.Rotation(%.17g, %.17g, %.17g, %.17g))]",
+                  p.x, p.y, p.z, s0, s1, s2, s3);
+    }
     // From a slant it gives its plane to nothing: what is made in it lies as
     // it would without it, and shows so in every other view
-    const Base::Rotation toPart = [&]() {
-        auto shown = freecad_cast<PMI::AnnotationSet*>(set);
-        auto of = shown ? shown->Part.getValue() : part;
-        return of ? App::GeoFeature::getGlobalPlacement(of).getRotation().inverse()
-                  : Base::Rotation();
-    }();
+    const Base::Rotation toPart = of
+        ? (seen * own.inverse() * App::GeoFeature::getGlobalPlacement(of)).getRotation().inverse()
+        : Base::Rotation();
     const Base::Vector3d toward = toPart.multVec(Base::Vector3d(z[0], z[1], z[2]));
     if (std::max({std::fabs(toward.x), std::fabs(toward.y), std::fabs(toward.z)}) < 1 - 1e-6) {
         doCommand(Doc, "_obj.AnnotationPlane = False");
@@ -1263,25 +1314,25 @@ void CmdPMIView::activated(int)
 
     // What is in it, and how the rest gets there
     auto made = freecad_cast<PMI::View*>(PMIGui::ViewProviderView::active(gdoc->getDocument()));
-    auto of = made ? made->getSet() : nullptr;
-    if (!of) {
+    auto madeOf = made ? made->getSet() : nullptr;
+    if (!madeOf) {
         return;
     }
     int all = 0;
-    for (auto obj : of->Group.getValues()) {
+    for (auto obj : madeOf->Group.getValues()) {
         all += obj && obj->isDerivedFrom<PMI::Callout>() ? 1 : 0;
     }
     const int in = int(made->members().size());
     // Those that face it and were left to the views they are in
-    const int elsewhere = chosen.empty() ? int(PMI::Api::facing(made).size()) - in : 0;
+    const int others = chosen.empty() ? int(PMI::Api::facing(made).size()) - in : 0;
     const QString name = QString::fromUtf8(made->Label.getValue());
     QString text;
     if (!all) {
         text = QObject::tr("%1 has no annotation yet: those you make now are shown in it.")
                    .arg(name);
     }
-    else if (!in && elsewhere > 0) {
-        text = elsewhere == 1
+    else if (!in && others > 0) {
+        text = others == 1
             ? QObject::tr("%1 is empty: the annotation that faces you is in another PMI view. To "
                           "have it in this one too, right-click it and choose %1 under PMI views.")
                   .arg(name)
@@ -1289,7 +1340,7 @@ void CmdPMIView::activated(int)
                           "To have one in this one too, right-click it and choose %1 under PMI "
                           "views.")
                   .arg(name)
-                  .arg(elsewhere);
+                  .arg(others);
     }
     else if (!in) {
         text = QObject::tr("%1 is empty: none of the part's %2 annotations faces you. To put one "
@@ -1297,7 +1348,7 @@ void CmdPMIView::activated(int)
                    .arg(name)
                    .arg(all);
     }
-    else if (elsewhere > 0) {
+    else if (others > 0) {
         text = QObject::tr("%1 shows %2 of the part's %3 annotations: those that face you and are "
                            "in no other PMI view. To put another in it, right-click the "
                            "annotation and choose it under PMI views.")

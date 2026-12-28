@@ -2889,6 +2889,24 @@ again clear it.
 Tests: `PMITests.TestModel` (`test_of_planes_as_good...`, `test_the_plane_once_chosen_stays`,
 `test_the_side_of_an_angle...`), `tests/gui/pmi-plane-by-the-reader.py`.
 
+### 10.45 A view of a part seen through a link (register 1276, 2026-12-28)
+
+A view's camera is in the document's coordinates and the annotations in the part's. A part seen
+only through a link, turned, was taken where it stands itself: a view straight on its top gave its
+plane to nothing, did not know what faces the reader, and drew the part askew on a page.
+
+`View::PartSeenAt` (hidden, saved; one placement or none) keeps where the part's coordinates
+stood where it was seen as PMI View made it: by the way of what is selected, else of the active
+Body, else at the one link to it that shows while the part itself is hidden. None where the part
+stands itself, in a script and in an older file. `View::toOwnPlace()` takes the camera and the
+clipping plane from there to where the part stands; the view's frame, what faces it, a STEP file
+and a drawing go by it. The 3D view is turned by the camera as it is.
+
+**Its limits.** The link moved later, the view looks where it was, as one of a part moved does.
+A view that lists the link in `Objects` draws the link as it stands.
+
+Test: `tests/gui/pmi-view-through-a-link.py`.
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

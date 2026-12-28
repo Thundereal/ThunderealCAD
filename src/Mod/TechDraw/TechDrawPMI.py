@@ -2313,10 +2313,17 @@ def _standard_scale(s):
 
 
 def _camera(pview):
-    """\\a pview's camera, which is the document's: (rotation, the set's placement)"""
+    """\\a pview's camera, which is the document's: (rotation, the set's placement,
+    its clipping plane). Of a part seen through a link, which is drawn where it
+    stands itself, taken there with it (register 1276); a link that the view names
+    itself is drawn as it stands"""
+    import PMI
+
     pset = _set_of(pview)
     to_doc = pset.Part.getGlobalPlacement() if pset and pset.Part else App.Placement()
-    return pview.Camera.Rotation, to_doc
+    named = [o for o in pview.Objects if not o.TypeId.startswith("PMI::")]
+    own = App.Placement() if named else PMI.toOwnPlace(pview)
+    return own.Rotation * pview.Camera.Rotation, to_doc, own * pview.ClipPlane
 
 
 def _shown(pview):
@@ -2362,7 +2369,7 @@ def _plan(pv):
     objs = _shown(pv)
     if not objs:
         return None
-    rot, to_doc = _camera(pv)
+    rot, to_doc, clip = _camera(pv)
     # The camera is the document's, the drawing its sources' container's
     drawn = _container(objs[0]).inverse()
     to_doc = drawn * to_doc
@@ -2370,13 +2377,13 @@ def _plan(pv):
     x = (drawn.Rotation * rot).multVec(App.Vector(1, 0, 0))
     plan = {"pview": pv, "objs": objs, "dir": z, "x": x, "size": _extent(objs, rot)}
     if pv.Clip:
-        normal = (drawn.Rotation * pv.ClipPlane.Rotation).multVec(App.Vector(0, 0, 1))
+        normal = (drawn.Rotation * clip.Rotation).multVec(App.Vector(0, 0, 1))
         if abs(normal.dot(z)) >= PARALLEL:
             bd, bx = _base_direction(normal, to_doc)
             brot = drawn.Rotation.inverted() * App.Rotation(bx, bd.cross(bx), bd, "ZXY")
             base = {"pview": None, "objs": objs, "dir": bd, "x": bx,
                     "size": _extent(objs, brot), "label": pv.Label + " base"}
-            plan["section"] = (base, normal, drawn.multVec(pv.ClipPlane.Base))
+            plan["section"] = (base, normal, drawn.multVec(clip.Base))
         else:
             plan["askew"] = True
     return plan

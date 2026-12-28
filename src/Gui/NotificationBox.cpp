@@ -35,6 +35,7 @@
 #endif
 
 #include "NotificationBox.h"
+#include "NotificationPlace.h"
 #include "Widgets.h"
 
 
@@ -258,42 +259,12 @@ bool NotificationLabel::eventFilter(QObject* o, QEvent* e)
 
 void NotificationLabel::placeNotificationLabel(const QPoint& pos)
 {
-    QPoint p = pos;
-    const QScreen* screen = QGuiApplication::screenAt(pos);
-    // a QScreen's handle *should* never be null, so this is a bit paranoid
-    if (screen && screen->handle()) {
-        const QSize cursorSize = QSize(16, 16);
-
-        QPoint offset(2, cursorSize.height());
-        // assuming an arrow shape, we can just move to the side for very large cursors
-        if (cursorSize.height() > 2 * this->height())
-            offset = QPoint(cursorSize.width() / 2, 0);
-
-        p += offset;
-
-        QRect actinglimit = screen->geometry();
-
-        if (!restrictionArea.isNull())
-            actinglimit = restrictionArea;
-
-        const int standard_x_padding = 4;
-        const int standard_y_padding = 24;
-
-        if (p.x() + this->width() > actinglimit.x() + actinglimit.width())
-            p.rx() -= standard_x_padding + this->width();
-        if (p.y() + standard_y_padding + this->height() > actinglimit.y() + actinglimit.height())
-            p.ry() -= standard_y_padding + this->height();
-        if (p.y() < actinglimit.y())
-            p.setY(actinglimit.y());
-        if (p.x() + this->width() > actinglimit.x() + actinglimit.width())
-            p.setX(actinglimit.x() + actinglimit.width() - this->width());
-        if (p.x() < actinglimit.x())
-            p.setX(actinglimit.x());
-        if (p.y() + this->height() > actinglimit.y() + actinglimit.height())
-            p.setY(actinglimit.y() + actinglimit.height() - this->height());
+    // The primary screen comes first
+    QVector<NotificationScreen> screens;
+    for (const QScreen* screen : QGuiApplication::screens()) {
+        screens.append({screen->geometry(), screen->availableGeometry()});
     }
-
-    this->move(p);
+    this->move(notificationPlace(pos, this->size(), restrictionArea, screens));
 }
 
 void NotificationLabel::setTipRect(const QRect& restrictionarea)

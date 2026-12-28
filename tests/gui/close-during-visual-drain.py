@@ -46,7 +46,7 @@ COUNT = 600
 DELAYS = [0, 20, 40, 70, 100, 140, 190, 250]
 
 state = {"done": False, "cycle": -1, "armed": False, "seen": 0, "closed": 0, "left": 0,
-         "reopen": False}
+         "reopen": False, "under": 0}
 
 
 def note(msg):
@@ -69,6 +69,16 @@ def observe(notifier, msg, level):
         QtCore.QTimer.singleShot(delay, close_now)
 
 
+def open_it():
+    """A close may come before the open is through, which then says so (register 1270)"""
+    try:
+        FreeCAD.openDocument(PATH)
+    except FreeCAD.Base.FreeCADError as error:
+        if "was closed while it was being opened" not in str(error):
+            raise
+        state["under"] += 1
+
+
 def close_now():
     try:
         for name in list(FreeCAD.listDocuments().keys()):
@@ -77,7 +87,7 @@ def close_now():
         state["left"] += len(FreeCAD.listDocuments())
         if state["reopen"]:
             # In the same breath: the same name is a new document's now
-            FreeCAD.openDocument(PATH)
+            open_it()
     except Exception:
         note("ABORT closing:\n" + traceback.format_exc())
         finish()
@@ -98,7 +108,7 @@ def next_cycle():
         # The cycle past the delays is the close-and-reopen
         state["reopen"] = state["cycle"] == len(DELAYS)
         state["armed"] = True
-        FreeCAD.openDocument(PATH)
+        open_it()
         # A load whose line never came is not left waiting
         cycle = state["cycle"]
         QtCore.QTimer.singleShot(15000, lambda: unseen(cycle))
@@ -133,6 +143,7 @@ def verdict():
         check("the process lived through every close and came back to its event loop",
               state["closed"] == cycles, "%d of %d" % (state["closed"], cycles))
         check("no document was left over by a close", state["left"] == 0, state["left"])
+        note("INFO %d of the closes came before the open was through" % state["under"])
         doc = FreeCAD.getDocument(state["last"])
         built = 0
         for obj in doc.Objects:

@@ -39,11 +39,15 @@ number of tenths of a millimetre (QGIPrimPath::setTools), 0.3 for 0.35,
 and its pattern follows that.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -162,7 +166,7 @@ def profile(tag):
                                   -(VIEW_Y + LINE_Y) * 10.0))
         for _ in range(3):
             QtWidgets.QApplication.processEvents()
-        img = v.grab().toImage()
+        img = per_point(v.grab().toImage())
         img.save(os.path.join(OUT, "%s-%d.png" % (tag, piece)))
         piece += 1
         if paper is None:

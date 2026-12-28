@@ -16,12 +16,16 @@ on a patch of the backdrop beside it, outside the view, which is the
 backdrop in both.
 """
 import os
+import sys
 import time
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -183,7 +187,7 @@ def grab(tag):
     v = page_view()
     v.viewport().update()
     pump(1.0)
-    img = v.viewport().grab().toImage().convertToFormat(QtGui.QImage.Format_RGB32)
+    img = per_point(v.viewport().grab().toImage()).convertToFormat(QtGui.QImage.Format_RGB32)
     img.save(os.path.join(OUT, tag + ".png"))
     # past the sheet, inside the face: 5 to 15 mm left of the edge, the
     # middle third of the box's height
@@ -202,7 +206,7 @@ def grab(tag):
     pump(1.0)
     v.viewport().update()
     pump(1.0)
-    img2 = v.viewport().grab().toImage().convertToFormat(QtGui.QImage.Format_RGB32)
+    img2 = per_point(v.viewport().grab().toImage()).convertToFormat(QtGui.QImage.Format_RGB32)
     img2.save(os.path.join(OUT, tag + "-right.png"))
     right = at(SHEET_W, 0.0).x()
     strips.append(QtCore.QRect(right + 2, 0, max(0, img2.width() - right - 2), img2.height()))

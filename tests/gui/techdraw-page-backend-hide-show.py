@@ -24,12 +24,16 @@ The view's ink is counted around the view, on the white sheet: past the
 sheet the page's background is the profile's, which may be dark.
 """
 import os
+import sys
 import time
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -118,7 +122,7 @@ def look():
 
 def picture(tag):
     """the viewport painted now: a grab paints it"""
-    img = page_view().viewport().grab().toImage().convertToFormat(QtGui.QImage.Format_RGB32)
+    img = per_point(page_view().viewport().grab().toImage()).convertToFormat(QtGui.QImage.Format_RGB32)
     img.save(os.path.join(OUT, tag + ".png"))
     return img
 

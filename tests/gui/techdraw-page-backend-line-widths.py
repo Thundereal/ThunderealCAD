@@ -45,11 +45,15 @@ four lines is added up, fractions of a pixel included:
 """
 import math
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -194,11 +198,11 @@ def grab_at(my):
     v.centerOn(QtCore.QPointF(VIEW_X * 10.0, -(VIEW_Y + my) * 10.0))
     for _ in range(3):
         QtWidgets.QApplication.processEvents()
-    return v.grab().toImage()
+    return per_point(v.grab().toImage())
 
 
 def measure(tag):
-    img = page_view().grab().toImage()
+    img = per_point(page_view().grab().toImage())
     img.save(os.path.join(OUT, tag + ".png"))
     # the middle of the view, where nothing is drawn
     blank = at(0.0, 0.0)

@@ -521,6 +521,15 @@ def leg(tag, doc, page, front, top, dims):
     # pixel (the zoom moves the page by up to a pixel or two under it)
     stays = any(it.type() == T_DOT and (it.scenePos() - corner).manhattanLength() < 1.0
                 for it in gv.items(pos.toPoint()))
+    # how far off the pointer is then, and how far the vertex reaches, in points
+    # of the screen
+    seen = gv.viewportTransform().map(QtCore.QPointF(corner))
+    off = QtCore.QLineF(seen, QtCore.QPointF(pos.toPoint()) + QtCore.QPointF(0.5, 0.5)).length()
+    dots = [it for it in gv.scene().items()
+            if it.type() == T_DOT and (it.scenePos() - corner).manhattanLength() < 1.0]
+    reach = max(it.mapToScene(it.shape()).boundingRect().width() for it in dots) / 2.0 * zoomed
+    note("INFO %s: after the zoom the pointer is %.2f px from the vertex, which reaches %.2f px"
+         % (tag, off, reach))
     check("%s: zoomed by the wheel with the pointer at rest on a label over a vertex: "
           "the vertex" % tag,
           lit_off[0] == "DimV" and zoomed > scale * 1.01 and stays and lit[0] == "Front"
@@ -559,6 +568,13 @@ def run():
     had = (GEN.GetBool("PickByKind", True), GEN.GetBool("PageRendererVg", False),
            GEN.GetBool("PageRendererVgComposite", True))
     try:
+        # a view the sheet is larger than, at the zoom the claims are made at: in a
+        # window that takes in all of it the page cannot be moved to have a vertex
+        # in the middle, and the wheel then moves the vertex from under the pointer
+        window = FreeCADGui.getMainWindow()
+        window.showNormal()
+        window.resize(1280, 800)
+        settle(0.5)
         doc, page, front, top, dims = make()
         for on in (False, True):
             renderer(on)

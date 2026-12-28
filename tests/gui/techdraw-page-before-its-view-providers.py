@@ -34,12 +34,16 @@ opened by hand as soon as the view's view provider exists (the load still
 flagging the document as restoring): a click on the view's edge selects it.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 import shiboken6
 from PySide import QtCore, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -167,7 +171,7 @@ def measure(tag):
         if v is None:
             SEEN[tag] = None
             return
-        img = v.grab().toImage()
+        img = per_point(v.grab().toImage())
         img.save(os.path.join(OUT, tag + ".png"))
         mid = v.mapFromScene(QtCore.QPointF(VIEW_X * 10.0, -(VIEW_Y + 4.0) * 10.0))
         left = v.mapFromScene(QtCore.QPointF((VIEW_X - 26.0) * 10.0, 0)).x()

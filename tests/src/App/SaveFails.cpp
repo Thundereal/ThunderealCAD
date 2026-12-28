@@ -28,6 +28,7 @@
 #include "App/DocumentObject.h"
 #include "App/DocumentParams.h"
 #include "App/Link.h"
+#include "App/PropertyFile.h"
 #include "App/PropertyStandard.h"
 #include "App/SaveBackupHook.h"
 #include "Base/Exception.h"
@@ -743,5 +744,116 @@ TEST_F(SaveFailsTest, aFolderStaysAsItWas)
     EXPECT_GT(all().size(), 0U);
 }
 #endif
+
+// Register 1261: an old file raised to this program's format is saved in a file
+// beside it. Where that is refused or fails with nothing written, the document has
+// the name it had: under the new one the next save took the file there for its own,
+// and replaced it without a word
+class RaiseFailsTest: public SaveFailsTest
+{
+protected:
+    /// The document in part.FCStd, with a file it includes, raised and not saved
+    void raised()
+    {
+        old = path("part.FCStd");
+        there = path("part.TStd");
+        fill(1000);
+        std::ofstream(path("note.txt")) << "included";
+        auto holder = _doc->getObject("Holder");
+        auto file = dynamic_cast<App::PropertyFileIncluded*>(
+            holder->addDynamicProperty("App::PropertyFileIncluded", "Note"));
+        ASSERT_NE(file, nullptr);
+        file->setValue(path("note.txt").c_str());
+        ASSERT_TRUE(_doc->saveAs(old.c_str()));
+        _doc->SaveSchemaVersion.setValue(App::Document::getCurrentSchemaVersion());
+        ASSERT_EQ(_doc->getSaveFileName(), there);
+        fill(1000);
+    }
+
+    /// Named as it was, with its folder and the file it includes
+    void asItWas() const
+    {
+        EXPECT_EQ(_doc->FileName.getStrValue(), old);
+        EXPECT_EQ(_doc->getSaveFileName(), there);
+        hasItsFile();
+    }
+
+    void hasItsFile() const
+    {
+        EXPECT_TRUE(Base::FileInfo(_doc->TransientDir.getStrValue()).isDir());
+        auto file = dynamic_cast<App::PropertyFileIncluded*>(
+            _doc->getObject("Holder")->getPropertyByName("Note"));
+        std::ifstream in(file->getValue(), std::ios::binary);
+        EXPECT_EQ(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()),
+                  "included");
+    }
+
+    std::string old;
+    std::string there;
+};
+
+TEST_F(RaiseFailsTest, refusedForAnotherDocumentItIsAskedAgain)
+{
+    raised();
+    const std::string name = App::GetApplication().getUniqueDocumentName("saveOther");
+    App::Document* other = App::GetApplication().newDocument(name.c_str(), "testUser");
+    ASSERT_TRUE(other->saveAs(there.c_str()));
+    const auto before = all();
+
+    ASSERT_EQ(_doc->getFileInTheWay(), there);
+    _doc->mayReplaceOnSave(there);
+    EXPECT_THROW(_doc->save(), Base::FileException);
+    nothingChanged(before);
+    asItWas();
+
+    // the other one closed, its file is still in the way
+    App::GetApplication().closeDocument(name.c_str());
+    EXPECT_EQ(_doc->getFileInTheWay(), there);
+    EXPECT_THROW(_doc->save(), Base::FileException);
+    nothingChanged(before);
+    asItWas();
+
+    // and goes by a word for it
+    _doc->mayReplaceOnSave(there);
+    ASSERT_TRUE(_doc->save());
+    EXPECT_EQ(_doc->FileName.getStrValue(), there);
+    hasItsFile();
+    opens(there, _text->getValue());
+}
+
+TEST_F(RaiseFailsTest, notWrittenItHasItsNameBack)
+{
+    raised();
+    const auto before = all();
+    for (int n = 0; n < 2; ++n) {
+        notRenamed([&] { _doc->save(); });
+        nothingChanged(before);
+        asItWas();
+    }
+    // somebody else's file is there by now
+    std::ofstream(there) << "another file";
+    EXPECT_THROW(_doc->save(), Base::FileException);
+    EXPECT_EQ(std::filesystem::file_size(there), 12U);
+    std::filesystem::remove(there);
+    ASSERT_TRUE(_doc->save());
+    EXPECT_EQ(_doc->FileName.getStrValue(), there);
+    hasItsFile();
+    opens(there, _text->getValue());
+}
+
+TEST_F(RaiseFailsTest, writtenAndFailedAfterItKeepsTheNewName)
+{
+    raised();
+    {
+        fastsignals::scoped_connection fails = _doc->signalFinishSave.connect(
+            [](const App::Document&, const std::string&) { throw Base::RuntimeError("after"); });
+        EXPECT_THROW(_doc->save(), Base::RuntimeError);
+    }
+    EXPECT_EQ(_doc->FileName.getStrValue(), there);
+    hasItsFile();
+    opens(there, _text->getValue());
+    ASSERT_TRUE(_doc->save());
+    EXPECT_EQ(_doc->FileName.getStrValue(), there);
+}
 
 // NOLINTEND(readability-magic-numbers)

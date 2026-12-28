@@ -5378,6 +5378,9 @@ fc_add_gui_test(GuiStartPageShowsTStdThumbnails_tests_run start-page-shows-tstd-
 # .FCStd alike, shows its parts and colours, read through FreeCAD's own loader
 fc_add_gui_test(GuiBimReferenceReadsOwnFiles_tests_run bim-reference-reads-own-files.py
                 --timeout 300)
+# Link in BIM's Objects Library links the library's document chosen, and says
+# what is the matter where it can not (register 1228)
+fc_add_gui_test(GuiBimLibraryLink_tests_run bim-library-link.py --timeout 240)
 
 # Seven scripts that ran only when someone remembered them, registered so the
 # suite runs them (2026-11-30). The first six hold only on the offscreen

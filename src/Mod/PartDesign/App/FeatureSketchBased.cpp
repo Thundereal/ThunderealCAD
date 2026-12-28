@@ -31,6 +31,7 @@
 # include <BRepBuilderAPI_Copy.hxx>
 # include <BRepBuilderAPI_MakeEdge.hxx>
 # include <BRepBuilderAPI_MakeFace.hxx>
+# include <BRepBuilderAPI_MakeWire.hxx>
 # include <BRepExtrema_DistShapeShape.hxx>
 # include <BRepGProp.hxx>
 # include <BRepGProp_Face.hxx>
@@ -52,6 +53,7 @@
 # include <TopTools_IndexedMapOfShape.hxx>
 #endif
 
+#include <functional>
 #include <BRepTools_WireExplorer.hxx>
 #include <ElSLib.hxx>
 #include <ShapeExtend_WireData.hxx>
@@ -111,6 +113,8 @@ ProfileBased::ProfileBased()
                       (App::PropertyType)(App::Prop_Hidden | App::Prop_Output), 0);
     ADD_PROPERTY_TYPE(_FitFlip,(false),"Part Design",
                       (App::PropertyType)(App::Prop_Hidden | App::Prop_Output), 0);
+    ADD_PROPERTY_TYPE(_InnerFitRule,(0),"Part Design",
+                      (App::PropertyType)(App::Prop_Hidden | App::Prop_Output), 0);
 }
 
 short ProfileBased::mustExecute() const
@@ -130,6 +134,7 @@ void ProfileBased::setupObject()
     Linearize.setValue(Part::PartParams::getLinearizeExtrusionDraft());
     _ProfileBasedVersion.setValue(2);
     _FitRule.setValue(3);
+    _InnerFitRule.setValue(1);
 }
 
 /// \a shape with each of its faces forward, which is what rule 1 offset
@@ -335,6 +340,214 @@ static TopoShape fitOpenWires(const TopoShape &open, double fit, TopoShape::Join
     }
     return TopoShape(open.Tag, open.Hasher).makECompound(fitted, nullptr, false);
 }
+
+namespace {
+/// \a holes, each a forward wire (splitWires()), run the same way round in
+/// \a pln, by which an offset of them all together goes. Of a wire of one
+/// edge it reads the curve, a circle's axis, and not the orientation.
+void runAlike(std::vector<TopoShape> &holes, const gp_Pln &pln)
+{
+    const double way = chordArea(holes.front(), pln);
+    for (auto &hole : holes) {
+        if (chordArea(hole, pln) * way >= 0.0)
+            continue;
+        if (hole.countSubShapes(TopAbs_EDGE) != 1) {
+            hole.setShape(hole.getShape().Reversed(), false);
+            continue;
+        }
+        const TopoDS_Edge edge = TopoDS::Edge(hole.getSubShape(TopAbs_EDGE, 1));
+        double first, last;
+        Handle(Geom_Curve) curve = BRep_Tool::Curve(edge, first, last);
+        if (curve.IsNull())
+            continue;
+        const TopoDS_Vertex v = TopExp::FirstVertex(edge);
+        BRepBuilderAPI_MakeEdge mkEdge(curve->Reversed(), v, v,
+                                       curve->ReversedParameter(last),
+                                       curve->ReversedParameter(first));
+        if (mkEdge.IsDone())
+            hole.setShape(BRepBuilderAPI_MakeWire(mkEdge.Edge()).Shape(), false);
+    }
+}
+
+/// Whether of the holes of \a before, a profile, some grew and others shrank
+/// in \a after, the same with \a fit for its holes: told where they are as
+/// many, each by the one in the same place
+bool holesRunApart(const TopoShape &before, const TopoShape &after, double fit)
+{
+    auto boxes = [](const TopoShape &shape) {
+        std::vector<Bnd_Box> res;
+        for (auto &face : shape.getSubTopoShapes(TopAbs_FACE)) {
+            std::vector<TopoShape> holes;
+            face.splitWires(&holes, TopoShape::ReorientForward);
+            for (auto &hole : holes) {
+                res.emplace_back();
+                BRepBndLib::AddOptimal(hole.getShape(), res.back(), false, false);
+            }
+        }
+        return res;
+    };
+    auto middle = [](const Bnd_Box &box) {
+        return gp_Pnt((box.CornerMin().XYZ() + box.CornerMax().XYZ()) / 2.0);
+    };
+    const auto was = boxes(before), is = boxes(after);
+    if (was.size() < 2 || was.size() != is.size())
+        return false;
+    bool grew = false, shrank = false;
+    for (const auto &box : was) {
+        const auto same = std::min_element(is.begin(), is.end(), [&](const auto &a, const auto &b) {
+            return middle(a).Distance(middle(box)) < middle(b).Distance(middle(box));
+        });
+        if (middle(*same).Distance(middle(box)) > std::abs(fit))
+            return false;
+        (same->SquareExtent() > box.SquareExtent() ? grew : shrank) = true;
+    }
+    return grew && shrank;
+}
+
+/// Whether two of \a holes, wires in one plane, touch, cross or lie in one
+/// another
+bool meet(const std::vector<TopoShape> &holes)
+{
+    std::vector<Bnd_Box> boxes;
+    std::vector<TopoDS_Shape> faces;
+    for (const auto &hole : holes) {
+        Bnd_Box box;
+        BRepBndLib::Add(hole.getShape(), box);
+        for (size_t i = 0; i < boxes.size(); ++i) {
+            if (box.IsOut(boxes[i]))
+                continue;
+            for (size_t j : {i, boxes.size()}) {
+                faces.resize(holes.size());
+                if (faces[j].IsNull())
+                    faces[j] = BRepBuilderAPI_MakeFace(TopoDS::Wire(holes[j].getShape()), true);
+            }
+            BRepExtrema_DistShapeShape apart(faces[i], faces[boxes.size()]);
+            if (!apart.IsDone() || apart.Value() <= Precision::Confusion())
+                return true;
+        }
+        boxes.push_back(box);
+    }
+    return false;
+}
+
+/// The width and the height of \a shape in \a pln
+std::pair<double, double> sizeIn(const TopoShape &shape, const gp_Pln &pln)
+{
+    gp_Trsf toPlane;
+    toPlane.SetTransformation(pln.Position());
+    Bnd_Box box;
+    BRepBndLib::AddOptimal(shape.getShape().Moved(TopLoc_Location(toPlane)), box, false, false);
+    if (box.IsVoid())
+        return {0.0, 0.0};
+    double x0, y0, z0, x1, y1, z1;
+    box.Get(x0, y0, z0, x1, y1, z1);
+    return {x1 - x0, y1 - y0};
+}
+
+/// Holes of the size \a before offset by \a fit, a positive one growing them,
+/// by \a offset, which may run the other way: told by the size, which goes by
+/// twice the fit at least, and not by the area, for a circle shrunk past its
+/// middle comes out larger again. None where neither way is right.
+std::vector<TopoShape> offsetRight(
+    const std::function<std::vector<TopoShape>(double)> &offset,
+    const std::pair<double, double> &before, double fit, const gp_Pln &pln)
+{
+    for (const double by : {fit, -fit}) {
+        std::vector<TopoShape> wires;
+        try {
+            wires = offset(by);
+        }
+        catch (const Base::Exception &) {
+        }
+        catch (const Standard_Failure &) {
+        }
+        if (wires.empty())
+            continue;
+        const auto after = sizeIn(TopoShape().makECompound(wires, "", false), pln);
+        const double slack = 1e-4 * std::max(1.0, std::abs(fit));
+        const double wide = after.first - before.first - 2.0 * fit;
+        const double high = after.second - before.second - 2.0 * fit;
+        if (fit > 0.0 ? (wide > -slack && high > -slack) : (wide < slack && high < slack))
+            return wires;
+    }
+    return {};
+}
+
+/// The outlines of \a holes, wires in \a pln that meet, as one: OCCT's offset
+/// of circles that grow into one another has half of it only
+std::vector<TopoShape> united(const std::vector<TopoShape> &holes, const gp_Pln &pln,
+                              const App::StringHasherRef &hasher)
+{
+    std::vector<TopoShape> faces;
+    for (const auto &hole : holes)
+        faces.push_back(TopoShape(0, hasher).makEFace(std::vector<TopoShape>{hole},
+                                                      nullptr, nullptr, &pln));
+    std::vector<TopoShape> wires;
+    const TopoShape all = TopoShape(0, hasher).makEFuse(faces).makERefine();
+    for (auto &face : all.getSubTopoShapes(TopAbs_FACE)) {
+        TopoShape outer = face.splitWires(&wires, TopoShape::ReorientForward);
+        wires.push_back(outer);
+    }
+    return wires;
+}
+
+/// The holes of \a shape's faces fitted, a positive \a fit growing each of
+/// them. One by one, since an offset of several at once goes by the way each
+/// runs, and grew some as it shrank others (register 1325). Those grown into
+/// one another are united; together only where one by itself fails, which a
+/// shrunk one does that comes apart.
+TopoShape fitHoles(const TopoShape &shape, double fit, TopoShape::JoinType join)
+{
+    std::vector<TopoShape> fitted;
+    for (auto &face : shape.getSubTopoShapes(TopAbs_FACE)) {
+        std::vector<TopoShape> holes;
+        TopoShape outer = face.splitWires(&holes, TopoShape::ReorientForward);
+        gp_Pln pln;
+        if (holes.empty() || outer.isNull() || !face.findPlane(pln)) {
+            fitted.push_back(face);
+            continue;
+        }
+        std::vector<TopoShape> wires;
+        bool together = false;
+        for (auto &hole : holes) {
+            const auto size = sizeIn(hole, pln);
+            // no circle of that radius fits between two of its sides
+            if (fit < 0.0
+                && std::min(size.first, size.second) <= -2.0 * fit + Precision::Confusion())
+                continue;
+            const auto found = offsetRight(
+                [&](double by) {
+                    return hole.makEOffset2D(by, join).getSubTopoShapes(TopAbs_WIRE);
+                },
+                size, fit, pln);
+            if (found.size() != 1) {
+                together = true;
+                break;
+            }
+            wires.push_back(found.front());
+        }
+        // with none left it is for the offset of them all to say so
+        if (together || wires.empty()) {
+            runAlike(holes, pln);
+            const TopoShape all = TopoShape(0, shape.Hasher).makECompound(holes, "", false);
+            auto offset = [&](double by) {
+                return all.makEOffset2D(by, join, false, false, true)
+                    .getSubTopoShapes(TopAbs_WIRE);
+            };
+            wires = offsetRight(offset, sizeIn(all, pln), fit, pln);
+            if (wires.empty())
+                THROWM(Base::CADKernelError,
+                       QT_TRANSLATE_NOOP("Exception",
+                                         "The holes cannot be offset by the Inner tolerance"))
+        }
+        else if (fit > 0.0 && meet(wires))
+            wires = united(wires, pln, shape.Hasher);
+        wires.push_back(outer);
+        fitted.push_back(TopoShape(0, shape.Hasher).makEFace(wires, nullptr, nullptr, &pln));
+    }
+    return TopoShape(shape.Tag, shape.Hasher).makECompound(fitted, "", false);
+}
+} // namespace
 
 void ProfileBased::onDocumentRestored()
 {
@@ -624,11 +837,30 @@ TopoShape ProfileBased::getVerifiedFace(bool silent,
                                          "a positive Fit expands the profile, a negative "
                                          "one shrinks it."))
             }
-            if (!shape.isNull())
-                shape = fitProfile(shape, _FitRule.getValue(), _FitFlip.getValue(),
-                                   Fit.getValue(), InnerFit.getValue(),
-                                   static_cast<Part::TopoShape::JoinType>(FitJoin.getValue()),
-                                   static_cast<Part::TopoShape::JoinType>(InnerFitJoin.getValue()));
+            if (!shape.isNull()) {
+                const auto join = static_cast<Part::TopoShape::JoinType>(FitJoin.getValue());
+                const auto innerJoin =
+                    static_cast<Part::TopoShape::JoinType>(InnerFitJoin.getValue());
+                const bool holes = std::abs(InnerFit.getValue()) > Precision::Confusion();
+                const bool alone = holes && _InnerFitRule.getValue() > 0;
+                TopoShape fitted = shape;
+                if (!alone || std::abs(Fit.getValue()) > Precision::Confusion())
+                    fitted = fitProfile(shape, _FitRule.getValue(), _FitFlip.getValue(),
+                                        Fit.getValue(), alone ? 0.0 : InnerFit.getValue(),
+                                        join, innerJoin);
+                else
+                    fitted = shape.makERefine();
+                if (alone)
+                    fitted = fitHoles(fitted,
+                                      _FitFlip.getValue() ? -InnerFit.getValue()
+                                                          : InnerFit.getValue(),
+                                      innerJoin);
+                else if (holes && !silent && holesRunApart(shape, fitted, InnerFit.getValue()))
+                    FC_WARN(getFullName() << ": some of its profile's holes grew and others "
+                            "shrank by its Inner tolerance, as its file has them; set the "
+                            "Inner tolerance again to have all go the same way");
+                shape = fitted;
+            }
             // the open wires (a revolution's profile) from rule 3 on; an
             // older feature never had them fitted, its file showing them
             // as drawn (entry 198)
@@ -939,6 +1171,13 @@ void ProfileBased::onChanged(const App::Property* prop)
         // the rule now (onDocumentRestored(), entry 197)
         _FitRule.setValue(2);
         _FitFlip.setValue(false);
+    }
+
+    if (prop == &InnerFit && _InnerFitRule.getValue() < 1
+        && !isRestoring() && getDocument()
+        && !getDocument()->isPerformingTransaction()) {
+        // Set again, or for the first time: all the holes the same way
+        _InnerFitRule.setValue(1);
     }
 
     FeatureAddSub::onChanged(prop);

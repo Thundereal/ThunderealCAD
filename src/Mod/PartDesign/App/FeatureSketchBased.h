@@ -88,6 +88,11 @@ public:
     /// Fit and InnerFit run the other way: an older feature whose Fit made
     /// the other side of its profile in its file than the rule does
     App::PropertyBool    _FitFlip;
+    /// How InnerFit runs: 0, the holes offset together, where one drawn the
+    /// other way round, or a circle, may shrink as the others grow: a
+    /// feature from before keeps what its file shows, until InnerFit is set
+    /// again; 1, each hole by itself, all the same way (register 1325)
+    App::PropertyInteger _InnerFitRule;
 
     short mustExecute() const override;
 

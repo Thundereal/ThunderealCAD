@@ -748,9 +748,15 @@ Document::Document(App::Document* pcDocument,Application * app)
 
     d->connectChangePropertyEditor = pcDocument->signalChangePropertyEditor.connect
         (std::bind(&Gui::Document::slotChangePropertyEditor, this, sp::_1, sp::_2));
-    d->connectChangeDocument = d->_pcDocument->signalChanged.connect // use the same slot function
-        (std::bind(&Gui::Document::slotChangePropertyEditor, this, sp::_1, sp::_2),
-         fastsignals::advanced_tag {});
+    // The same slot, but not for what App writes of its own accord and says
+    // is no change of the document (Property::NoModify): the version and the
+    // history a save stamps, which a saved copy stamps too (register 1291)
+    d->connectChangeDocument = d->_pcDocument->signalChanged.connect(
+        [this](const App::Document& doc, const App::Property& prop) {
+            if (!prop.testStatus(App::Property::NoModify))
+                slotChangePropertyEditor(doc, prop);
+        },
+        fastsignals::advanced_tag {});
     d->connectChangeDocumentBlocker = fastsignals::shared_connection_block
         (d->connectChangeDocument, true);
     d->connectFinishRestoreObject = pcDocument->signalFinishRestoreObject.connect

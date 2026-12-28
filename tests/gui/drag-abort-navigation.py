@@ -32,6 +32,7 @@ compared with main's to the last digit (a plain gesture ends as before).
 """
 
 import os
+import sys
 import time
 import traceback
 
@@ -43,6 +44,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_to_window  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -93,9 +97,7 @@ def win():
 
 def at(world):
     x, y = view3d().getPointOnViewport(V(*world))
-    h = view3d().getSize()[1]
-    g = gl().mapToGlobal(QtCore.QPoint(int(round(x)), int(round(h - 1 - y))))
-    return FreeCADGui.getMainWindow().mapFromGlobal(g)
+    return view_to_window(view3d(), x, y)
 
 
 def move(p, held=False):

@@ -42,6 +42,7 @@ Claims:
 """
 import math
 import os
+import sys
 import time
 import traceback
 
@@ -55,6 +56,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import edge_arrow, view_to_window  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -98,11 +102,7 @@ def viewer_widget():
 
 
 def to_window(x, y):
-    width, height = view().getSize()
-    w = viewer_widget()
-    local = QtCore.QPoint(int(round(x)), int(round(height - 1 - y)))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return view_to_window(view(), x, y)
 
 
 def view_place():
@@ -427,14 +427,7 @@ def fillet_leg(bubbles):
         "on" if bubbles else "off")
     middle = bottom_edge.valueAt((bottom_edge.FirstParameter + bottom_edge.LastParameter) / 2)
     cx, cy = view().getPointOnViewport(middle)
-    arrow = None
-    for r in range(0, 70, 2):
-        for dx in range(-r, r + 1, 2):
-            for dy in ((-r, r) if abs(dx) != r else range(-r, r + 1, 2)):
-                if arrow is None and dragger_at(cx + dx, cy + dy):
-                    arrow = (cx + dx, cy + dy)
-        if arrow is not None:
-            break
+    arrow = edge_arrow(view(), bottom_edge)
     if not check("%s: the bottom edge's arrow is found" % what, arrow is not None):
         return
     check("%s: the fillet in error before the drag" % what, not fillet.isValid(), fillet.State)

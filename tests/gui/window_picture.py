@@ -29,6 +29,8 @@ picture that a widget grab lacks there.
     img = view_picture(view, path)        # a view's saved picture, the same
     at = view_point(view, x, y)           # a view's pixel, a point of its widget
     at = view_to_window(view, x, y)       # the same, a point of the main window
+    x, y = window_to_view(view, at)       # and back
+    pixel = edge_arrow(view, edge)        # a view's pixel on the arrow of an edge
 
 On a screen of 2x a picture has two pixels for each point, each way: read at a
 widget's coordinates it shows another place (register 935). per_point() makes
@@ -91,6 +93,89 @@ def view_to_window(view, x, y):
     event sent to the window is over what the view shows there."""
     at = view_widget(view).mapToGlobal(view_point(view, x, y))
     return FreeCADGui.getMainWindow().mapFromGlobal(at)
+
+
+def window_to_view(view, at):
+    """The 3D view's pixel (x, y), y from below, at a point of the main window:
+    what view_to_window() gives a point for. A point is a whole number, so the
+    way there and back is up to half a point off, on a screen of 2x one pixel."""
+    ratio = view_ratio(view)
+    local = view_widget(view).mapFromGlobal(FreeCADGui.getMainWindow().mapToGlobal(at))
+    return local.x() * ratio, view.getSize()[1] - 1 - local.y() * ratio
+
+
+def edge_arrow(view, edge, reach=400):
+    """A pixel of the 3D view, (x, y) with y from below, on the arrow (a linear
+    dragger) that stands on `edge`, a Part.Edge, nearest its middle; None where
+    no shown arrow stands on it, or nothing of it is in front.
+
+    Asked of the draggers, not searched for around the edge's middle: there
+    another edge's arrow may lie nearer on the screen, and how far off its own
+    is goes with the size of the window. `reach` is in points."""
+    import FreeCAD
+    import Part
+    from pivy import coin
+
+    manager = view.getViewer().getSoRenderManager()
+    region, root = manager.getViewportRegion(), manager.getSceneGraph()
+    search = coin.SoSearchAction()
+    search.setType(coin.SoType.fromName("SoLinearDraggerContainer"))
+    search.setInterest(coin.SoSearchAction.ALL)
+    search.setSearchingAll(True)
+    search.apply(root)
+    middle = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+    best = None
+    for path in search.getPaths():
+        container = path.getTail()
+        if not container.visible.getValue():
+            continue
+        action = coin.SoGetMatrixAction(region)
+        action.apply(path)
+        matrix = action.getMatrix()
+        foot = container.translation.getValue()
+        way = container.rotation.getValue().multVec(coin.SbVec3f(0, 1, 0))
+        base = FreeCAD.Vector(*matrix.multVecMatrix(foot).getValue())
+        tip = FreeCAD.Vector(*matrix.multVecMatrix(foot + way).getValue())
+        if edge.distToShape(Part.Vertex(base))[0] > 0.01:
+            continue
+        if best is None or (base - middle).Length < best[0]:
+            best = ((base - middle).Length, base, tip, foot.getValue())
+    if best is None:
+        return None
+    _far, base, tip, foot = best
+
+    def its_own(x, y):
+        pick = coin.SoRayPickAction(region)
+        pick.setPoint(coin.SbVec2s(int(x), int(y)))
+        pick.setRadius(1)
+        pick.apply(root)
+        point = pick.getPickedPoint()
+        if point is None:
+            return False
+        path = point.getPath()
+        for i in range(path.getLength()):
+            node = path.getNode(i)
+            if node.getTypeId().getName().getString().endswith("LinearDraggerContainer"):
+                return node.translation.getValue().getValue() == foot
+        return False
+
+    # out along the arrow from where it stands, the longest run of it in front
+    ax, ay = view.getPointOnViewport(base)
+    bx, by = view.getPointOnViewport(tip)
+    long = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5
+    if long < 1e-6:
+        return (ax, ay) if its_own(ax, ay) else None
+    ux, uy = (bx - ax) / long, (by - ay) / long
+    run, longest = [], []
+    for k in range(0, int(reach * view_ratio(view))):
+        at = (int(round(ax + ux * k)), int(round(ay + uy * k)))
+        if its_own(*at):
+            run.append(at)
+            if len(run) > len(longest):
+                longest = list(run)
+        elif longest:
+            run = []
+    return longest[len(longest) // 2] if longest else None
 
 
 def view_picture(view, path):

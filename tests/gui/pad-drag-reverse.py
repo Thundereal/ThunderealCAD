@@ -21,6 +21,7 @@ edit's menu and the script waited on it for ever. And no scripted press may
 wait on a menu: one that opens a popup is a FAIL by name, the popup closed.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -34,6 +35,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_point, view_to_window  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -85,8 +89,7 @@ def view_takes(x, y):
     widget under it is the view's own, no widget over it"""
     w = viewer_widget()
     port = w.viewport() if hasattr(w, "viewport") else w
-    width, height = view().getSize()
-    g = port.mapToGlobal(QtCore.QPoint(int(x), int(height - 1 - y)))
+    g = port.mapToGlobal(view_point(view(), x, y))
     import shiboken6
 
     ours = {shiboken6.getCppPointer(port)[0], shiboken6.getCppPointer(w)[0]}
@@ -203,11 +206,7 @@ def pick_arrow(center, reach=80, step=2):
 
 
 def to_window(x, y):
-    width, height = view().getSize()
-    w = viewer_widget()
-    local = QtCore.QPoint(int(x), int(height - 1 - y))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return view_to_window(view(), x, y)
 
 
 def vp(v):

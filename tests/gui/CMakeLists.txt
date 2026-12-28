@@ -6945,6 +6945,12 @@ fc_add_gui_test(GuiAppSaveClearsModified_tests_run
                 app-save-clears-modified.py
                 --timeout 300)
 
+# register 1291: File > Save a Copy leaves the document's mark, undo list and
+# history as they were, and closing it asks nothing
+fc_add_gui_test(GuiSaveCopyLeavesDocument_tests_run
+                save-copy-leaves-document.py
+                --timeout 200)
+
 # register 1100: a file opened by another path to it is the document that has
 # it, with no question then or at a save; a second document of it, made by a
 # script, does not save over the first

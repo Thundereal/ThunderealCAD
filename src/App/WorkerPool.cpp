@@ -2238,6 +2238,22 @@ void WorkerPool::Private::installCopy(const std::string& where, const std::strin
                     || obj->isDerivedFrom<Animation>()) {
                     return;
                 }
+                // One that no save writes is no part of the design, and the
+                // copy has none of it: a shape's cache, given to an object the
+                // first time a shape is asked of it, dropped the recompute a
+                // worker was making (register 1266)
+                if (WorkerRecompute::notSaved(prop)) {
+                    return;
+                }
+                // Added or removed by a recompute: as a value it wrote, above
+                if (obj->isRecomputing()
+                    || (WriteScope::causes() & (WriteCause::Recompute | WriteCause::Adoption))) {
+                    stale = true;
+                    ++staleMarks;
+                    armMove();
+                    changedNotice();
+                    return;
+                }
                 FC_LOG(doc.getName() << ": " << (obj->getNameInDocument() ? obj->getNameInDocument() : "?")
                        << "." << (prop.getName() ? prop.getName() : "?") << " " << what
                        << " (causes " << WriteScope::causes() << ")");

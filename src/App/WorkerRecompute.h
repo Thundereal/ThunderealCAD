@@ -286,6 +286,11 @@ public:
     /// `prop` of `obj` (docs/WorkerProcess.md sec 29)
     static bool sent(const std::string& obj, const std::string& prop);
 
+    /// Not of the design: a value no save writes -- a shape's cache, made on
+    /// demand by whoever asks -- and the document's bookkeeping in a name of
+    /// upstream's (`_ObjectUUID`, Property::Legacy) are each process's own
+    static bool notSaved(const Property& prop);
+
     /** In a worker: the object being executed used `what`, a part of
      * FreeCADGui or a view object the worker only stands in for
      * (freecad.worker_gui). Its value is not sent: the asking process

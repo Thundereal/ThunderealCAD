@@ -7126,6 +7126,10 @@ fc_add_gui_test(GuiSaveThatFailsSaysSo_tests_run
                 save-that-fails-says-so.py
                 --timeout 200)
 
+# register 1345: a .TStd or .FCStd typed in Save As, or a file picked in its
+# list, switches the format chosen there; a format clicked renames
+fc_add_gui_test(GuiSaveAsTypedEnding_tests_run save-as-typed-ending.py --timeout 180)
+
 # register 959: a document opened with no room for temporary files says what it
 # could not read whole, by its object's label, and keeps it
 if(BUILD_FEM)

@@ -5177,6 +5177,19 @@ fc_add_gui_test(GuiPMITechDrawRoomForOwnItems_tests_run pmi-techdraw-room-for-ow
 # only its members and clips; an annotation made in it joins it, in its plane;
 # let go, the camera and clipping come back; the command makes one.
 fc_add_gui_test(GuiPMIViews_tests_run pmi-views.py --timeout 300)
+# A PMI view's cut is filled, on OpenGL and on Vulkan, and an edit of its clip or its
+# objects leaves the camera alone (1305). A row per backend, named in the profile
+fc_add_gui_test(GuiPMIViewClip_gl_tests_run pmi-view-clip.py --timeout 180)
+set_property(TEST GuiPMIViewClip_gl_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_CLIP_BACKEND=OpenGL"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/vulkan-default-named-gl.user.cfg")
+if(UNIX AND NOT APPLE)
+  fc_add_gui_test(GuiPMIViewClip_vulkan_tests_run pmi-view-clip.py --timeout 180)
+  set_property(TEST GuiPMIViewClip_vulkan_tests_run APPEND PROPERTY ENVIRONMENT
+               "GT_CLIP_BACKEND=Vulkan"
+               "FC_BGFX_READBACK_SHARE=0"
+               "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/vulkan-default-named-vulkan.user.cfg")
+endif()
 # A PMI view comes with the annotations that face the reader, or those selected; an
 # annotation's menu puts it into one or takes it out; the page command asks about an
 # empty one and says the true reason; both page commands on TechDraw's tool bar (1124)

@@ -121,6 +121,20 @@ def hovered(where):
     return (pre.ObjectName, (list(pre.SubElementNames) or [""])[0])
 
 
+def until_lit(where):
+    """as hovered(), again until something lights"""
+    end = time.monotonic() + 10
+    tries = 1
+    got = hovered(where)
+    while not got[0] and time.monotonic() < end:
+        settle(0.3)
+        tries += 1
+        got = hovered(where)
+    if tries > 1:
+        note("INFO lit as %s at hover %d" % (got, tries))
+    return got
+
+
 def pressed(where):
     """the item a press at a scene point goes to; released where it was"""
     gv = page_view()
@@ -276,12 +290,15 @@ def run():
             return
         ink = found[1]
         m = middle()
-        # what the letter and the dimension light up as, where no band reaches
-        letter_lights = hovered(m)
-        dim_lights = hovered(ink)
-        check("set up: close up, the letter and the dimension light up as two things",
-              letter_lights != dim_lights and letter_lights[0] and dim_lights[0] == "Dim",
-              (letter_lights, dim_lights))
+        # what the letter and the dimension light up as: said here, not taken
+        # from a hover, which would carry an empty one along
+        letter_lights, dim_lights = ("Detail", ""), ("Dim", "")
+        # close up no band reaches from the one to the other; the first hover
+        # over a page just zoomed may light nothing, so it is waited for
+        close = [until_lit(m), until_lit(ink)]
+        if not check("set up: close up, the letter and the dimension light up as two things",
+                     close == [letter_lights, dim_lights], close):
+            return
         for zoom in (0.5, 0.68):
             zoom_to(zoom, m)
             tag = "at %s px a unit, " % zoom

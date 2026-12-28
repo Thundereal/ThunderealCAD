@@ -2257,23 +2257,13 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
         [this](const App::LogOp& op) { return derivedText(op); },
         [](const std::string& ref) { return shortRef(ref); },
     });
-    // an owner's line, its view provider's and a "+N more" across the
-    // columns: Qt spans a row once it is in the view
-    auto span = [this](const QModelIndex& parent, int first, int last) {
-        for (int r = first; r <= last; ++r) {
-            const QModelIndex index = _opsModel->index(r, OpIdx, parent);
-            if (!index.data(Gui::TransactionOpsModel::RoleSpanned).toBool())
-                continue;
-            _ops->setFirstColumnSpanned(r, parent, true);
-            // a view provider's node of an owner opened with the tree
-            if (parent.isValid() && index.data(RoleOwner).isValid()
-                && _opsAutoOpen.count(parent.data(RoleOwner).toLongLong()))
-                _ops->expand(index);
-        }
-    };
-    connect(_opsModel, &QAbstractItemModel::rowsInserted, this, span);
-    connect(_opsModel, &QAbstractItemModel::modelReset, this,
-            [this, span]() { span(QModelIndex(), 0, _opsModel->rowCount() - 1); });
+    // said once the view has laid the opened node out
+    connect(_ops, &QTreeView::expanded, this, [this](const QModelIndex& index) {
+        spanOps(index);
+        if (!index.parent().isValid()
+            && !_opsOpened.count(index.data(RoleOwner).toLongLong()))
+            openOpsOwner(index);
+    });
     // a tree by owner (register 649): the owner's node says what the
     // container column said
     _ops->setRootIsDecorated(true);
@@ -2286,7 +2276,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     watchUserSizing(_ops);
     // the owners' nodes span it: sized for the ops' numbers alone
     _ops->header()->resizeSection(OpIdx, _ops->fontMetrics().horizontalAdvance(
-                                             QStringLiteral("99999")) + 2 * _ops->indentation());
+                                             QStringLiteral("99999")) + 3 * _ops->indentation());
 
     // A version's detail: what is not now as it was there, by object -- the
     // whole of it is this list, and the view shows the objects chosen
@@ -3985,10 +3975,9 @@ void TransactionLogView::showOps(const std::vector<std::pair<int64_t, int64_t>>&
 {
     // The ops of the rows chosen, under their owners (register 649, the
     // user: "use a tree to show the transaction content to group the owner
-    // object or view"): an object's own ops under it, its view provider's
-    // under a node of its own beneath, the document's last; one tree over
-    // all the rows chosen. The owners counted, their ops read when opened
-    // (item 11).
+    // object or view"): an object's view provider's in one group and its own
+    // in another (register 1302), the document's last; one tree over all the
+    // rows chosen. The owners counted, their ops read when opened (item 11).
     auto l = log();
     _keptRead = false;
     if (!l) {
@@ -3999,19 +3988,45 @@ void TransactionLogView::showOps(const std::vector<std::pair<int64_t, int64_t>>&
     // open where there are few owners to open; one a row made or deleted
     // stays closed, its content behind one line (item 10)
     // -- opened one by one, not expandAll(), which would read the folded
-    // ones' ops too; their view providers' nodes open as they come in
+    // ones' ops too
     const int owners = _opsModel->rowCount();
-    _opsAutoOpen.clear();
+    _opsOpened.clear();
+    spanOps(QModelIndex());
     if (owners <= OwnersExpanded) {
         for (int r = 0; r < owners; ++r) {
             const QModelIndex index = _opsModel->index(r, OpIdx);
             if (index.data(Gui::TransactionOpsModel::RoleFolded).toBool())
                 continue;
-            _opsAutoOpen.insert(index.data(RoleOwner).toLongLong());
-            _ops->expand(index);
+            openOpsOwner(index);
         }
     }
     fitTreeColumns(_ops, OpProp, {OpIdx});
+}
+
+void TransactionLogView::spanOps(const QModelIndex& parent)
+{
+    for (int r = 0, n = _opsModel->rowCount(parent); r < n; ++r) {
+        if (_opsModel->index(r, OpIdx, parent).data(Gui::TransactionOpsModel::RoleSpanned).toBool())
+            _ops->setFirstColumnSpanned(r, parent, true);
+    }
+}
+
+void TransactionLogView::openOpsOwner(const QModelIndex& owner)
+{
+    _opsOpened.insert(owner.data(RoleOwner).toLongLong());
+    // read before anything is opened, so that the view reads nothing while
+    // it lays out
+    _opsModel->fetchMore(owner);
+    spanOps(owner);
+    for (int r = 0; r < _opsModel->rowCount(owner); ++r) {
+        const QModelIndex group = _opsModel->index(r, OpIdx, owner);
+        if (!group.data(Gui::TransactionOpsModel::RoleOwnGroup).toBool())
+            continue;
+        _opsModel->fetchMore(group);
+        spanOps(group);
+        _ops->expand(group);
+    }
+    _ops->expand(owner);
 }
 
 QString TransactionLogView::derivedText(const App::LogOp& op)
@@ -4057,6 +4072,7 @@ void TransactionLogView::onOpSelected()
     if (item.data(Gui::TransactionOpsModel::RoleMore).toBool()) {
         const QModelIndex parent = item.parent();
         _opsModel->fetchPage(item);
+        spanOps(parent);
         // the choice moves to the first op the page put in
         const QModelIndex next = _opsModel->index(item.row(), OpIdx, parent);
         if (next.isValid() && !next.data(Gui::TransactionOpsModel::RoleMore).toBool())

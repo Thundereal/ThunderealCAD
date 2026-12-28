@@ -430,9 +430,17 @@ private:
     QTreeView* _graphView {nullptr};
     QTreeView* _ops {nullptr};
     Gui::TransactionOpsModel* _opsModel {nullptr};
-    /// The owners the tree opened as it came (few owners): an owner's
-    /// view provider's node opens as it is read
-    std::set<qlonglong> _opsAutoOpen;
+    /// The owners opened since the tree was filled: the group of an
+    /// object's own properties opens with it the first time, and is as the
+    /// user leaves it from then on
+    std::set<qlonglong> _opsOpened;
+    /// The nodes under `parent` that go across the columns do. Not from
+    /// inside the view's own layout, as from rowsInserted: both this and an
+    /// expand lay the tree out, and one within the other has every row
+    /// twice (register 1302)
+    void spanOps(const QModelIndex& parent);
+    /// An owner read, its own properties' group opened, and then it
+    void openOpsOwner(const QModelIndex& owner);
     /// What a save keeps (sec 32.11), read for the ops' Derived cells
     bool _keptRead {false};
     std::set<std::string> _keptValueSet;

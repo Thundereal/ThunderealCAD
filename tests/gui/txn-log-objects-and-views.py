@@ -25,8 +25,8 @@ Claims:
   6. the operations are a tree by owner (the user: "use a tree to show the transaction
      content to group the owner object or view"): the plate's step one node, "Plate
      (Box) -- 2 changes" (its height, and the shape its recompute made), its Height op
-     under it; the recolour's op under a "view
-     provider" node beneath the plate's (the line width); the Container column gone; two rows chosen,
+     in the group "Properties" under it; the recolour's op in a group "Display (view
+     properties)" (the line width); the Container column gone; two rows chosen,
      one tree over both; a click on an owner's node selects the object; a tree of five
      owners open, one of six closed;
   7. every list's columns can be sized by the user (the user: "Why I cannot resize the
@@ -411,22 +411,24 @@ def run():
         check("6. the taller plate's step: one owner, Plate (Box), its height and the shape "
               "the recompute made", [x.text(0) for x in t] == ["Plate (Box) -- 2 changes"],
               [x.text(0) for x in t])
-        check("6. its Height op under it", len(t) == 1
-              and "Height" in [t[0].child(k).text(3) for k in range(t[0].childCount())],
-              t and [t[0].child(k).text(3) for k in range(t[0].childCount())])
+        sub = [t[0].child(k) for k in range(t[0].childCount())] if t else []
+        check("6. its Height op in the group of its own properties", len(t) == 1
+              and [x.text(0) for x in sub] == ["Properties -- 2 changes"]
+              and "Height" in [x.text(3) for x in walk(sub[0])],
+              ([x.text(0) for x in sub], t and [x.text(3) for x in walk(t[0])]))
         check("6. the Container column gone", ops.isColumnHidden(2))
         choose("Recolour plate")
         t = tops()
         sub = [t[0].child(k) for k in range(t[0].childCount())] if t else []
-        check("6. the recolour's op under a view provider node beneath the plate's",
+        check("6. the recolour's op in the group of the plate's display",
               [x.text(0) for x in t] == ["Plate (Box) -- 1 change"]
-              and [x.text(0) for x in sub] == ["view provider -- 1 change"]
-              and sub[0].child(0).text(3) == "LineWidth",
+              and [x.text(0) for x in sub] == ["Display (view properties) -- 1 change"]
+              and [x.text(3) for x in walk(sub[0])] == ["LineWidth"],
               ([x.text(0) for x in t], [x.text(0) for x in sub]))
         choose("Make", "Taller plate")
         t = tops()
         plate = [x for x in t if "Plate (Box)" in x.text(0)]
-        props = [plate[0].child(k).text(3) for k in range(plate[0].childCount())] if plate else []
+        props = [x.text(3) for x in walk(plate[0])] if plate else []
         check("6. two rows chosen: one tree over both, the plate's ops of both under it",
               len(t) == 2 and plate and "Height" in props and "Label" in props,
               ([x.text(0) for x in t], props))
@@ -453,7 +455,7 @@ def run():
               bool(made), [x.text(0) for x in t])
         check("10. ... closed, its properties under it", bool(made) and not made[0].isExpanded()
               and made[0].childCount() > 0 and not any(
-                  made[0].child(k).text(1) == "create" for k in range(made[0].childCount())),
+                  x.text(1) == "create" for x in walk(made[0])),
               made and (made[0].isExpanded(), made[0].childCount()))
         rows.clearSelection()
 

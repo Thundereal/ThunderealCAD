@@ -155,25 +155,55 @@ void TransactionOpsModel::setRows(App::TransactionStore* store,
     endResetModel();
 }
 
-void TransactionOpsModel::readPage(Node* node, const QModelIndex& index)
+void TransactionOpsModel::addGroups(Node* node, const QModelIndex& index)
 {
-    if (!_store || (node->kind != Node::Owner && node->kind != Node::View)) {
+    if (node->fetched) {
         return;
     }
-    // what goes in: on the first page an owner's view provider's node,
-    // first, then the ops from where the last page ended
+    node->fetched = true;
     std::vector<std::unique_ptr<Node>> made;
-    if (!node->fetched && node->kind == Node::Owner && node->viewTotal > 0) {
-        auto view = std::make_unique<Node>();
-        view->kind = Node::View;
-        view->ckind = "view";
-        view->cid = node->cid;
-        view->ctype = node->ctype;
-        view->parts = node->viewParts;
-        view->total = node->viewTotal;
-        view->all = node->viewTotal;
-        made.push_back(std::move(view));
+    auto add = [&](Node::Kind kind, const char* ckind, const std::vector<Part>& parts, int total) {
+        if (total <= 0) {
+            return;
+        }
+        auto group = std::make_unique<Node>();
+        group->kind = kind;
+        group->ckind = ckind;
+        group->cid = node->cid;
+        group->ctype = node->ctype;
+        group->parts = parts;
+        group->total = total;
+        group->all = total;
+        made.push_back(std::move(group));
+    };
+    add(Node::View, "view", node->viewParts, node->viewTotal);
+    add(Node::Own, "obj", node->parts, node->total);
+    append(node, index, std::move(made));
+}
+
+void TransactionOpsModel::append(Node* node, const QModelIndex& index,
+                                 std::vector<std::unique_ptr<Node>> made)
+{
+    if (made.empty()) {
+        return;
     }
+    const int first = static_cast<int>(node->children.size());
+    beginInsertRows(index, first, first + static_cast<int>(made.size()) - 1);
+    for (auto& child : made) {
+        child->up = node;
+        child->row = static_cast<int>(node->children.size());
+        node->children.push_back(std::move(child));
+    }
+    endInsertRows();
+}
+
+void TransactionOpsModel::readPage(Node* node, const QModelIndex& index)
+{
+    if (!_store || !holdsOps(*node)) {
+        return;
+    }
+    // the ops from where the last page ended
+    std::vector<std::unique_ptr<Node>> made;
     node->fetched = true;
     int skip = node->read;
     int want = PageOps;
@@ -219,17 +249,7 @@ void TransactionOpsModel::readPage(Node* node, const QModelIndex& index)
         more->kind = Node::More;
         made.push_back(std::move(more));
     }
-    if (made.empty()) {
-        return;
-    }
-    const int first = static_cast<int>(node->children.size());
-    beginInsertRows(index, first, first + static_cast<int>(made.size()) - 1);
-    for (auto& child : made) {
-        child->up = node;
-        child->row = static_cast<int>(node->children.size());
-        node->children.push_back(std::move(child));
-    }
-    endInsertRows();
+    append(node, index, std::move(made));
 }
 
 void TransactionOpsModel::fetchPage(const QModelIndex& parent)
@@ -322,7 +342,7 @@ bool TransactionOpsModel::hasChildren(const QModelIndex& parent) const
     if (parent.column() != 0) {
         return false;
     }
-    return (node->kind == Node::Owner || node->kind == Node::View) && node->all > 0;
+    return node->kind != Node::Op && node->kind != Node::More && node->all > 0;
 }
 
 bool TransactionOpsModel::canFetchMore(const QModelIndex& parent) const
@@ -330,14 +350,22 @@ bool TransactionOpsModel::canFetchMore(const QModelIndex& parent) const
     // the first page only: the view asks again on every layout, and the
     // rest is read when its "+N more" node is chosen (fetchPage())
     Node* node = nodeOf(parent);
-    return node && node != &_root && (node->kind == Node::Owner || node->kind == Node::View)
+    return node && node != &_root && node->kind != Node::Op && node->kind != Node::More
         && !node->fetched && node->all > 0;
 }
 
 void TransactionOpsModel::fetchMore(const QModelIndex& parent)
 {
-    if (canFetchMore(parent)) {
-        readPage(nodeOf(parent), parent.sibling(parent.row(), 0));
+    if (!canFetchMore(parent)) {
+        return;
+    }
+    Node* node = nodeOf(parent);
+    const QModelIndex index = parent.sibling(parent.row(), 0);
+    if (holdsOps(*node)) {
+        readPage(node, index);
+    }
+    else {
+        addGroups(node, index);
     }
 }
 
@@ -381,7 +409,10 @@ QString TransactionOpsModel::ownerLine(const Node& node) const
     QString line;
     switch (node.kind) {
         case Node::View:
-            line = changes(panelTr("view provider"), node.all);
+            line = changes(panelTr("Display (view properties)"), node.all);
+            break;
+        case Node::Own:
+            line = changes(panelTr("Properties"), node.all);
             break;
         case Node::More:
             line = panelTr("+%1 more").arg(node.up ? node.up->total - node.up->read : 0);
@@ -423,7 +454,7 @@ QVariant TransactionOpsModel::data(const QModelIndex& index, int role) const
             case Qt::DisplayRole:
                 return ownerLine(node);
             case Qt::FontRole:
-                if (node.kind != Node::More) {
+                if (node.kind == Node::Owner) {
                     QFont font;
                     font.setBold(true);
                     return font;
@@ -447,6 +478,8 @@ QVariant TransactionOpsModel::data(const QModelIndex& index, int role) const
                 return true;
             case RoleFolded:
                 return node.kind == Node::Owner && (node.made || node.deleted);
+            case RoleOwnGroup:
+                return node.kind == Node::Own;
             default:
                 return {};
         }
@@ -493,11 +526,6 @@ QVariant TransactionOpsModel::data(const QModelIndex& index, int role) const
             }
             if (column == ColProp && !op.meta.empty()) {
                 return QString::fromStdString(op.meta);
-            }
-            return {};
-        case Qt::TextAlignmentRole:
-            if (column == ColIdx) {
-                return QVariant::fromValue(Qt::Alignment(Qt::AlignRight | Qt::AlignVCenter));
             }
             return {};
         case Qt::UserRole:

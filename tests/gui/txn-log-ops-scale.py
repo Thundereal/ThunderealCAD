@@ -341,15 +341,18 @@ def run():
         if t:
             ops.expand(t[10])
             pump(0.3)
-            kids = m.rowCount(t[10])
-            sub = [m.index(k, 0, t[10]) for k in range(kids)]
-            view = [ix for ix in sub if m.rowCount(ix) or m.canFetchMore(ix)
-                    or m.hasChildren(ix)]
-            note("INFO one owner opened: %d children (%s), %d ops read, %d nodes held"
-                 % (kids, [ix.data() for ix in view], ops_read(ops), held(ops)))
+            sub = [m.index(k, 0, t[10]) for k in range(m.rowCount(t[10]))]
+            kids = len(sub) + sum(m.rowCount(ix) for ix in sub)
+            note("INFO one owner opened: %s, %d ops read, %d nodes held"
+                 % ([ix.data() for ix in sub], ops_read(ops), held(ops)))
+            check("2. its own properties open, its display not read",
+                  [ops.isExpanded(ix) for ix in sub] == [ix.data().startswith("Properties")
+                                                         for ix in sub]
+                  and any(ix.data().startswith("Properties") for ix in sub),
+                  [(ix.data(), ops.isExpanded(ix)) for ix in sub])
             check("2. one owner opened: its ops read, a page at most",
                   0 < ops_read(ops) <= 200, ops_read(ops))
-            check("2. the nodes held: the owners and its children",
+            check("2. the nodes held: the owners, its groups and what is in the open one",
                   held(ops) == BOXES + kids, (held(ops), BOXES, kids))
 
         # 3. a page and "+N more"
@@ -362,17 +365,19 @@ def run():
                   and ops_read(ops) == 0, ops_read(ops))
             ops.expand(owner[0])
             pump(0.3)
-            kids = [m.index(k, 0, owner[0]) for k in range(m.rowCount(owner[0]))]
+            groups = [m.index(k, 0, owner[0]) for k in range(m.rowCount(owner[0]))]
+            own = next((g for g in groups if g.data().startswith("Properties")), owner[0])
+            kids = [m.index(k, 0, own) for k in range(m.rowCount(own))]
             last = kids[-1].data() if kids else None
-            note("INFO opened: %d children, last %r, %d ops read" % (len(kids), last,
-                                                                       ops_read(ops)))
+            note("INFO opened: %s, %d in it, last %r, %d ops read"
+                 % ([g.data() for g in groups], len(kids), last, ops_read(ops)))
             check("3. opened: one page read, 200 ops", ops_read(ops) == 200, ops_read(ops))
-            check("3. and a '+N more' node last", bool(last) and last.startswith("+")
+            check("3. and a '+N more' node last in its group", bool(last) and last.startswith("+")
                   and last.endswith(" more"), last)
             if kids:
                 ops.setCurrentIndex(kids[-1])
                 pump(0.3)
-                kids = [m.index(k, 0, owner[0]) for k in range(m.rowCount(owner[0]))]
+                kids = [m.index(k, 0, own) for k in range(m.rowCount(own))]
                 last = kids[-1].data() if kids else None
                 note("INFO '+N more' chosen: %d children, last %r, %d ops read"
                      % (len(kids), last, ops_read(ops)))
@@ -394,13 +399,12 @@ def run():
             ops.expand(t[0])
             pump(0.3)
             seqs = set()
-            k = 0
-            while k < m.rowCount(t[0]):
-                ix = m.index(k, 0, t[0])
-                v = ix.data(QtCore.Qt.UserRole + 41)
-                if v:
-                    seqs.add(v)
-                k += 1
+            for g in range(m.rowCount(t[0])):
+                group = m.index(g, 0, t[0])
+                for k in range(m.rowCount(group)):
+                    v = m.index(k, 0, group).data(QtCore.Qt.UserRole + 41)
+                    if v:
+                        seqs.add(v)
             check("4. an owner's ops of both rows under it", len(seqs) == 2, sorted(seqs))
 
         # 6. what is compared is what it was, and read as the sets alone

@@ -7586,6 +7586,10 @@ fc_add_gui_test(GuiTxnVersionCauses_tests_run txn-version-causes.py --timeout 24
 # file, whatever else in the log has its bytes
 fc_add_gui_test(GuiTxnVersionViewFile_tests_run txn-version-view-file.py --timeout 240)
 
+# register 1282: a restore that could not take everything back names what kept what it had
+fc_add_gui_test(GuiTxnRestoreNamesWhatStayed_tests_run txn-restore-names-what-stayed.py
+                --timeout 300)
+
 # A weight typed into Change Appearance of Lines' Weight cell is the weight: the
 # live update no longer writes the open editor's text anew after each key, and
 # the editor stays open on its row (register 670)

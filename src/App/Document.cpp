@@ -8160,6 +8160,37 @@ bool Document::save ()
 
     // Good for this save alone, whatever becomes of it
     const DiskStamp allowed = std::exchange(d->mayReplace, DiskStamp());
+    // Refused, or failed with nothing written, a save beside the document's file
+    // leaves it the name it had, as saveAs() does. Under the new one the next save
+    // took the file there for the document's own and asked nothing (register 1261)
+    struct NameBack
+    {
+        Document& doc;
+        std::string had;    // none: this save is not beside the file
+        DiskStamp there;
+        bool hadLock {false};
+        ~NameBack()
+        {
+            const std::string file = doc.FileName.getStrValue();
+            if (had.empty() || !DiskStamp::of(file).sameAs(there))
+                return;
+            try {
+                Base::FlagToggler<> quiet(doc.d->bookkeeping, false);
+                doc.FileName.setValue(had);
+                doc.Uid.touch();
+                if (doc.d->transactionLog)
+                    doc.d->transactionLog->placesTakenBack();
+                const std::string lockFile = SaveLock::lockPath(file);
+                if (!hadLock && !there.valid() && !SaveLock::heldHere(file))
+                    Base::FileInfo(lockFile).deleteFile();
+            }
+            catch (const Base::Exception& e) {
+                e.ReportException();
+            }
+            catch (...) {
+            }
+        }
+    } nameBack {*this, {}, {}};
     if (*(FileName.getValue()) != '\0') {
         // Raising a file other builds read into a format they do not is not
         // done in place: the current format goes to a sibling under its own
@@ -8178,10 +8209,9 @@ bool Document::save ()
                                              "is not replaced. Use Save As to give the document "
                                              "another name.").c_str(),
                        Base::FileInfo(target));
-            // Said where a script will see it: a macro that saves what it
-            // opened finds a new file, not the one it read.
-            FC_MSG("'" << Label.getValue() << "' saved as " << target << ", beside "
-                    << FileName.getValue() << ", which is left as it was");
+            nameBack.had = FileName.getStrValue();
+            nameBack.there = DiskStamp::of(target);
+            nameBack.hadLock = Base::FileInfo(SaveLock::lockPath(target)).exists();
             Base::FlagToggler<> quiet(d->bookkeeping, false);
             FileName.setValue(target);
             Uid.touch(); // a different file: rename the transient directory, as saveAs does
@@ -8284,6 +8314,12 @@ bool Document::save ()
 
         if (!saveToFile(FileName.getValue()))
             return false;
+        const std::string beside = std::exchange(nameBack.had, std::string());
+        // Said where a script will see it: a macro that saves what it
+        // opened finds a new file, not the one it read.
+        if (!beside.empty())
+            FC_MSG("'" << Label.getValue() << "' saved as " << file << ", beside "
+                    << beside << ", which is left as it was");
         d->fileSchema = getSaveSchemaVersion();
         _noteDiskState(file);
         d->ownStamps[file] = d->diskStamp;

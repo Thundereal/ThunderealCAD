@@ -16,11 +16,15 @@ preselected through Gui.Selection the way sketch-undo-during-drag.py does
 Scored against the tree before the fix: see the commit message.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_pointf  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -62,7 +66,7 @@ def mouse(w, typ, world, button, buttons):
     from PySide import QtWidgets
     view = FreeCADGui.getDocument(DOC).ActiveView
     p = view.getPointOnViewport(FreeCAD.Vector(world[0], world[1], 0))
-    p = QtCore.QPointF(p[0], w.height() - 1 - p[1])
+    p = view_pointf(view, *p)
     QtWidgets.QApplication.sendEvent(
         w, QtGui.QMouseEvent(typ, p, w.mapToGlobal(p), button, buttons,
                              QtCore.Qt.NoModifier))

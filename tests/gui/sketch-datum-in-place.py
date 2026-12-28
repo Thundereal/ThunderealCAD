@@ -31,12 +31,16 @@ A watchdog closes any modal dialog and counts it, so a dialog where a box
 was expected is a failed check and not a hung run.
 """
 import os
+import sys
 import time
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_pointf  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -105,8 +109,7 @@ def viewer_widget():
 def click(view, point):
     """a move, a press and a release of the first button at a model point"""
     target = viewer_widget()
-    p = view.getPointOnViewport(point)
-    pos = QtCore.QPointF(p[0], target.height() - 1 - p[1])
+    pos = view_pointf(view, *view.getPointOnViewport(point))
     for kind, buttons in ((QtCore.QEvent.MouseMove, QtCore.Qt.NoButton),
                           (QtCore.QEvent.MouseMove, QtCore.Qt.NoButton),
                           (QtCore.QEvent.MouseButtonPress, QtCore.Qt.LeftButton),

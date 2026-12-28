@@ -59,6 +59,7 @@ never read. Before the Layer menu its four checks fail: the menu has no
 Layer entry, and nothing moves.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -66,6 +67,9 @@ import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
 from pivy import coin
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_pointf  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -219,8 +223,7 @@ def run():
         dashedCurve = dashedSet.materialIndex.getValues()[0] if dashedSet else -1
         vp = [w for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QWidget)
               if "View3DInventorViewer" in w.metaObject().className() and w.isVisible()][0]
-        p = view.getPointOnViewport(FreeCAD.Vector(20, 30, 0))
-        pos = QtCore.QPointF(p[0], vp.height() - 1 - p[1])
+        pos = view_pointf(view, *view.getPointOnViewport(FreeCAD.Vector(20, 30, 0)))
         QtWidgets.QApplication.sendEvent(vp, QtGui.QMouseEvent(
             QtCore.QEvent.MouseMove, pos, vp.mapToGlobal(pos), QtCore.Qt.NoButton,
             QtCore.Qt.NoButton, QtCore.Qt.NoModifier))

@@ -6,7 +6,7 @@ script runs once per backend (GT_CLIP_BACKEND, set by the row; the row's
 GT_SEED_CFG names it in the profile), since the cut was filled on OpenGL and
 left open on Vulkan. What is checked:
 
-  - the backend asked for is the one that draws;
+  - the backend asked for is the one that draws (Metal on macOS, which has no OpenGL one);
   - with the PMI view active, the cut of either box is filled: with the
     preference SectionFill off the same pixels show the inside of the box;
   - a clipping plane of the 3D view (toggleClippingPlane) fills the same, and
@@ -26,6 +26,7 @@ left open on Vulkan. What is checked:
 
 import json
 import os
+import sys
 import time
 import traceback
 
@@ -36,6 +37,8 @@ from PySide import QtCore, QtGui, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 BACKEND = os.environ.get("GT_CLIP_BACKEND", "")
+if BACKEND and sys.platform == "darwin":
+    BACKEND = "Metal"
 VIEW = App.ParamGet("User parameter:BaseApp/Preferences/View")
 V = App.Vector
 W, H = 600, 400

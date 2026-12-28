@@ -99,8 +99,10 @@ ProfileBased::ProfileBased()
     ADD_PROPERTY_TYPE(FitJoin,(long(0)),"SketchBased",App::Prop_None,"Fit join type");
     FitJoin.setEnums(Part::Offset::JoinEnums);
 
-    ADD_PROPERTY_TYPE(InnerFit, (0.0), "SketchBased", App::Prop_None, "Shrink or expand the profile inner holes for fitting");
-    ADD_PROPERTY_TYPE(InnerFitJoin,(long(0)),"SketchBased",App::Prop_None,"Fit join type of inner holes");
+    ADD_PROPERTY_TYPE(InnerFit, (0.0), "SketchBased", App::Prop_None, 
+            "Inner tolerance: grows all the holes of the profile by this much on each side,\n"
+            "a negative value shrinks them");
+    ADD_PROPERTY_TYPE(InnerFitJoin,(long(0)),"SketchBased",App::Prop_None,"How the corners of the profile's holes are made when Inner tolerance grows them");
     InnerFitJoin.setEnums(Part::Offset::JoinEnums);
 
     ADD_PROPERTY_TYPE(Linearize,(false), "SketchBased", App::Prop_None,

@@ -189,9 +189,7 @@ void TaskRevolutionParameters::setupGizmos(ViewProvider* vp)
     onViewValues->addValue(ui->revolveAngle, tr("Angle"), Gui::OnViewValueSet::Place::TopMiddle);
     onViewValues->addValue(ui->revolveAngle2, tr("Angle 2"), beside);
     onViewValues->addValue(ui->startOffsetEdit, tr("Start offset"), beside);
-    if (fitEdit) {
-        onViewValues->addValue(fitEdit, tr("Tolerance"), beside);
-    }
+    addFitValues(*onViewValues, beside);
     for (int i = AngleValue; i <= StartOffsetValue; ++i) {
         const int side = i == Angle2Value ? 2 : 1;
         onViewValues->setMenu(i, [this, side](QMenu& menu, Gui::Gizmo*) {
@@ -222,10 +220,7 @@ void TaskRevolutionParameters::setupGizmos(ViewProvider* vp)
         onViewValues->addHandle(StartOffsetValue, startOffsetGizmo);
 
         gizmoContainer = GizmoContainer::create({rotationGizmo, rotationGizmo2, startOffsetGizmo}, vp);
-        if (auto fit = makeFitGizmo()) {
-            onViewValues->addHandle(FitValue, fit);
-            gizmoContainer->appendGizmo(fit);
-        }
+        addFitGizmos(*onViewValues, *gizmoContainer);
         rotationGizmo->flipArrow();
         rotationGizmo2->flipArrow();
 
@@ -265,7 +260,7 @@ void TaskRevolutionParameters::updateOnViewValues()
     onViewValues->setHidden(Angle2Value, !twoSides || method2 != RevolMethod::Angle);
     onViewValues->setHidden(StartOffsetValue,
                             strcmp(feature->StartType.getValueAsString(), "Profile plane") == 0);
-    onViewValues->setHidden(FitValue, !placeFitGizmo());
+    placeFitGizmos(onViewValues.get());
 }
 
 void TaskRevolutionParameters::fillValueMenu(QMenu& menu, int side)
@@ -336,7 +331,7 @@ void TaskRevolutionParameters::setGizmoPositions()
                 Base::toRadians(start - feature->StartOffset.getValue())).multVec(normalComp);
         fitStart = Base::Placement(Base::Vector3d(),
                                    Base::Rotation(startAxisDir, Base::toRadians(start)), basePos);
-        placeFitGizmo();
+        placeFitGizmos(onViewValues.get());
     }
     catch (const Base::Exception&) {
     }

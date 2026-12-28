@@ -39,6 +39,7 @@
 # include <BRepAdaptor_Curve.hxx>
 # include <BRepAdaptor_Surface.hxx>
 # include <BRepBndLib.hxx>
+# include <BRepBuilderAPI_MakeFace.hxx>
 # include <BRepGProp.hxx>
 # include <BRepTools.hxx>
 # include <BRep_Tool.hxx>
@@ -1715,7 +1716,7 @@ void TaskSketchBasedParameters::addFittingWidgets(QBoxLayout *parentLayout)
     boxLayout->addLayout(layout);
 
     layout = new QHBoxLayout();
-    layout->addWidget(new QLabel(tr("Inner fit"), this));
+    layout->addWidget(new QLabel(tr("Inner tolerance"), this));
     innerFitEdit = new Gui::PrefQuantitySpinBox(this);
     innerFitEdit->setParamGrpPath(QByteArray("User parameter:BaseApp/History/ProfileInnerFit"));
     innerFitEdit->bind(pcSketchBased->InnerFit);
@@ -1743,41 +1744,76 @@ void TaskSketchBasedParameters::addFittingWidgets(QBoxLayout *parentLayout)
     parentLayout->addWidget(groupBox);
 }
 
-struct TaskSketchBasedParameters::FitPlace
+struct TaskSketchBasedParameters::FitPlaces
 {
+    struct Side
+    {
+        /// The outline it is on, the largest so far, and its middle
+        TopoDS_Wire outline;
+        gp_Pln plane;
+        gp_Pnt middle;
+        double area = 0.0;
+
+        bool found = false;
+        Base::Vector3d position;
+        Base::Vector3d outwards;
+
+        void take(const TopoDS_Wire& wire, const TopoDS_Face& face, const gp_Pln& on);
+        void find();
+    };
     TopoDS_Shape profile;
-    bool found = false;
-    Base::Vector3d position;
-    Base::Vector3d outwards;
+    Side outer;
+    Side inner;
 
     void find(const Part::TopoShape& shape);
 };
 
-void TaskSketchBasedParameters::FitPlace::find(const Part::TopoShape& shape)
+void TaskSketchBasedParameters::FitPlaces::find(const Part::TopoShape& shape)
 {
-    found = false;
-    // Several outlines grow alike: on that of the largest
-    TopoDS_Face face;
-    gp_Pnt middle;
-    double area = 0.0;
+    outer = inner = Side();
     for (TopExp_Explorer xp(shape.getShape(), TopAbs_FACE); xp.More(); xp.Next()) {
-        const TopoDS_Face& f = TopoDS::Face(xp.Current());
-        if (BRepAdaptor_Surface(f).GetType() != GeomAbs_Plane) {
+        const TopoDS_Face& face = TopoDS::Face(xp.Current());
+        BRepAdaptor_Surface surface(face);
+        if (surface.GetType() != GeomAbs_Plane) {
             continue;
         }
-        GProp_GProps props;
-        BRepGProp::SurfaceProperties(f, props);
-        if (std::abs(props.Mass()) > area * (1.0 + 1e-6)) {
-            area = std::abs(props.Mass());
-            middle = props.CentreOfMass();
-            face = f;
+        const gp_Pln plane = surface.Plane();
+        const TopoDS_Wire outline = BRepTools::OuterWire(face);
+        outer.take(outline, face, plane);
+        for (TopExp_Explorer xpw(face, TopAbs_WIRE); xpw.More(); xpw.Next()) {
+            const TopoDS_Wire& wire = TopoDS::Wire(xpw.Current());
+            if (!wire.IsSame(outline)) {
+                BRepBuilderAPI_MakeFace filled(plane, wire);
+                if (filled.IsDone()) {
+                    inner.take(wire, filled.Face(), plane);
+                }
+            }
         }
     }
-    const TopoDS_Wire outline = face.IsNull() ? TopoDS_Wire() : BRepTools::OuterWire(face);
+    outer.find();
+    inner.find();
+}
+
+void TaskSketchBasedParameters::FitPlaces::Side::take(const TopoDS_Wire& wire,
+                                                      const TopoDS_Face& face,
+                                                      const gp_Pln& on)
+{
+    // Several outlines grow alike, and so do holes: on the largest
+    GProp_GProps props;
+    BRepGProp::SurfaceProperties(face, props);
+    if (std::abs(props.Mass()) > area * (1.0 + 1e-6)) {
+        area = std::abs(props.Mass());
+        middle = props.CentreOfMass();
+        outline = wire;
+        plane = on;
+    }
+}
+
+void TaskSketchBasedParameters::FitPlaces::Side::find()
+{
     if (outline.IsNull()) {
         return;
     }
-    const gp_Pln plane = BRepAdaptor_Surface(face).Plane();
 
     gp_Trsf flat;
     flat.SetTransformation(plane.Position());
@@ -1866,54 +1902,90 @@ void TaskSketchBasedParameters::FitPlace::find(const Part::TopoShape& shape)
     outwards = Base::Vector3d(out.X(), out.Y(), out.Z());
 }
 
-Gui::LinearGizmo* TaskSketchBasedParameters::makeFitGizmo()
+void TaskSketchBasedParameters::addFitValues(Gui::OnViewValueSet& values,
+                                             Gui::OnViewValueSet::Place place)
 {
+    auto add = [this, &values, place](Gui::QuantitySpinBox* box, const QString& title,
+                                      QComboBox* joins, const QString& joinTitle) {
+        const int index = values.addValue(box, title, place);
+        values.setMenu(index, [this, joins, joinTitle](QMenu& menu, Gui::Gizmo*) {
+            addChoicesMenu(menu, joinTitle, comboItems(joins), joins->currentIndex(), this,
+                           [joins](int i) {
+                               joins->setCurrentIndex(i);
+                           });
+        });
+        return index;
+    };
     if (fitEdit) {
-        fitGizmo = new Gui::LinearGizmo(fitEdit);
-        // not to be taken for a length's
-        fitGizmo->setDraggerStyle(Gui::LinearDraggerStyle::Sphere);
-        fitGizmo->setSmallSteps(true);
+        fitValue = add(fitEdit, tr("Tolerance"), fitJoinType, tr("Join type"));
+        innerFitValue = add(innerFitEdit, tr("Inner tolerance"), innerFitJoinType,
+                            tr("Inner join type"));
     }
-    return fitGizmo;
 }
 
-bool TaskSketchBasedParameters::placeFitGizmo()
+void TaskSketchBasedParameters::addFitGizmos(Gui::OnViewValueSet& values,
+                                             Gui::GizmoContainer& container)
+{
+    auto add = [&values, &container](Gui::QuantitySpinBox* box, int index) {
+        auto gizmo = new Gui::LinearGizmo(box);
+        // not to be taken for a length's
+        gizmo->setDraggerStyle(Gui::LinearDraggerStyle::Sphere);
+        gizmo->setSmallSteps(true);
+        // before the container makes it: its menu and tool tip
+        values.addHandle(index, gizmo);
+        container.appendGizmo(gizmo);
+        return gizmo;
+    };
+    if (fitEdit) {
+        fitGizmo = add(fitEdit, fitValue);
+        innerFitGizmo = add(innerFitEdit, innerFitValue);
+    }
+}
+
+void TaskSketchBasedParameters::placeFitGizmos(Gui::OnViewValueSet* values)
 {
     auto feature = vp ? freecad_cast<PartDesign::ProfileBased*>(vp->getObject()) : nullptr;
     if (!feature || !fitEdit) {
-        return false;
+        return;
     }
-    if (!fitPlace) {
-        fitPlace = std::make_unique<FitPlace>();
+    if (!fitPlaces) {
+        fitPlaces = std::make_unique<FitPlaces>();
     }
     try {
         // The faces are made once for a profile, not at each move of a drag
         const TopoDS_Shape profile = feature->getProfileShape().getShape();
-        if (fitPlace->profile.IsNull() || !fitPlace->profile.IsSame(profile)) {
-            fitPlace->profile = profile;
-            fitPlace->find(feature->getVerifiedFace(/*silent*/ true, /*doFit*/ false,
-                                                    /*allowOpen*/ true));
+        if (fitPlaces->profile.IsNull() || !fitPlaces->profile.IsSame(profile)) {
+            fitPlaces->profile = profile;
+            fitPlaces->find(feature->getVerifiedFace(/*silent*/ true, /*doFit*/ false,
+                                                     /*allowOpen*/ true));
         }
     }
     catch (const Base::Exception&) {
-        fitPlace->found = false;
+        fitPlaces->outer.found = fitPlaces->inner.found = false;
     }
     catch (const Standard_Failure&) {
-        fitPlace->found = false;
+        fitPlaces->outer.found = fitPlaces->inner.found = false;
     }
-    if (fitGizmo) {
-        if (fitPlace->found) {
+    auto place = [&](const FitPlaces::Side& side, Gui::LinearGizmo* gizmo, int index) {
+        if (values) {
+            values->setHidden(index, !side.found);
+        }
+        if (!gizmo) {
+            return;
+        }
+        if (side.found) {
             // An older feature's may run the other way (ProfileBased::_FitFlip)
             Base::Vector3d position;
-            fitStart.multVec(fitPlace->position, position);
-            const Base::Vector3d outwards = fitStart.getRotation().multVec(fitPlace->outwards);
-            fitGizmo->Gizmo::setDraggerPlacement(
+            fitStart.multVec(side.position, position);
+            const Base::Vector3d outwards = fitStart.getRotation().multVec(side.outwards);
+            gizmo->Gizmo::setDraggerPlacement(
                 position,
                 feature->_FitFlip.getValue() ? -outwards : outwards);
         }
-        fitGizmo->setVisibility(fitPlace->found);
-    }
-    return fitPlace->found;
+        gizmo->setVisibility(side.found);
+    };
+    place(fitPlaces->outer, fitGizmo, fitValue);
+    place(fitPlaces->inner, innerFitGizmo, innerFitValue);
 }
 
 void TaskSketchBasedParameters::_refresh()
@@ -1967,6 +2039,8 @@ void TaskSketchBasedParameters::onFitChanged(double v)
 void TaskSketchBasedParameters::onFitJoinChanged(int v)
 {
     PartDesign::ProfileBased* pcSketchBased = static_cast<PartDesign::ProfileBased*>(vp->getObject());
+    // from the handle's menu it comes after the event that opened a step
+    setupTransaction(tr("join type"));
     pcSketchBased->FitJoin.setValue((long)v);
     recomputeFeature();
 }
@@ -1981,6 +2055,7 @@ void TaskSketchBasedParameters::onInnerFitChanged(double v)
 void TaskSketchBasedParameters::onInnerFitJoinChanged(int v)
 {
     PartDesign::ProfileBased* pcSketchBased = static_cast<PartDesign::ProfileBased*>(vp->getObject());
+    setupTransaction(tr("inner join type"));
     pcSketchBased->InnerFitJoin.setValue((long)v);
     recomputeFeature();
 }

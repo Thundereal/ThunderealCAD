@@ -33,6 +33,7 @@
 #include <QItemDelegate>
 #include <QGroupBox>
 
+#include <Gui/OnViewValue.h>
 #include <Gui/Selection.h>
 #include <fastsignals/signal.h>
 #include "ViewProvider.h"
@@ -44,6 +45,7 @@
 #include "Utils.h"
 
 class QLabel;
+class QMenu;
 
 class QComboBox;
 class QCheckBox;
@@ -163,27 +165,37 @@ protected:
 
     LinkSubWidget *profileWidget = nullptr;
 
-    /** @name The handle of the Fitting group's Tolerance (register 1260)
+    /** @name The handles of the Fitting group's Tolerance (register 1260)
+     * and Inner tolerance
+     *
      * On the side of what the feature makes, where that starts, and pointing
      * out of it: it moves with the side, and inwards is at the middle as
-     * nothing is left (the user, 2026-12-27).
+     * nothing is left (the user, 2026-12-27). The inner one the same on the
+     * profile's largest hole.
      */
     //@{
-    /// Made where the panel has the Fitting group, else null. The caller's
-    /// container owns it
-    Gui::LinearGizmo* makeFitGizmo();
-    /// To where the outline is now. False where it has no place -- no closed
-    /// profile, or none that is flat -- and is hidden
-    bool placeFitGizmo();
-    Gui::LinearGizmo* fitGizmo = nullptr;
+    /// Where the panel has the Fitting group: its two values, with their
+    /// menus -- the join type, by which the corners are made
+    void addFitValues(Gui::OnViewValueSet& values, Gui::OnViewValueSet::Place place);
+    /// ... and their handles, the container's from then on
+    void addFitGizmos(Gui::OnViewValueSet& values, Gui::GizmoContainer& container);
+    /// To where the outline and the hole are now. Hidden, the value too,
+    /// where there is no place -- no closed profile, none that is flat, no
+    /// hole
+    void placeFitGizmos(Gui::OnViewValueSet* values);
     /// From the profile's plane to where the feature starts
     Base::Placement fitStart;
     //@}
 
 private:
-    /// Where the outline's handle stood last, and for which profile
-    struct FitPlace;
-    std::unique_ptr<FitPlace> fitPlace;
+    /// Where the handles stood last, and for which profile
+    struct FitPlaces;
+    std::unique_ptr<FitPlaces> fitPlaces;
+    Gui::LinearGizmo* fitGizmo = nullptr;
+    Gui::LinearGizmo* innerFitGizmo = nullptr;
+    /// Their values' places in the set, -1 without the group
+    int fitValue = -1;
+    int innerFitValue = -1;
     SelectionMode selectionMode = SelectionMode::none;
     Gui::SelectionGate *selectionGate = nullptr;
 };

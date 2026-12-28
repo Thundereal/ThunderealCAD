@@ -252,9 +252,7 @@ void TaskExtrudeParameters::setupGizmos()
     onViewValues->addValue(taper1, tr("Taper angle"), beside);
     onViewValues->addValue(taper2, tr("Taper angle 2"), beside);
     onViewValues->addValue(startOffset, tr("Start offset"), beside);
-    if (fitEdit) {
-        onViewValues->addValue(fitEdit, tr("Tolerance"), beside);
-    }
+    addFitValues(*onViewValues, beside);
     for (int i = LengthValue; i <= StartOffsetValue; ++i) {
         const int side = i == Length2Value || i == Taper2Value ? 2 : 1;
         onViewValues->setMenu(i, [this, side](QMenu& menu, Gui::Gizmo*) {
@@ -293,10 +291,7 @@ void TaskExtrudeParameters::setupGizmos()
             {lengthGizmo1, lengthGizmo2, startOffsetGizmo, taperAngleGizmo1, taperAngleGizmo2},
             vp
         );
-        if (auto fit = makeFitGizmo()) {
-            onViewValues->addHandle(FitValue, fit);
-            gizmoContainer->appendGizmo(fit);
-        }
+        addFitGizmos(*onViewValues, *gizmoContainer);
     }
 
     setGizmoPositions();
@@ -335,7 +330,7 @@ void TaskExtrudeParameters::updateOnViewValues()
     onViewValues->setHidden(Length2Value, !length2);
     onViewValues->setHidden(Taper2Value, !length2);
     onViewValues->setHidden(StartOffsetValue, !hasStart);
-    onViewValues->setHidden(FitValue, !placeFitGizmo());
+    placeFitGizmos(onViewValues.get());
 }
 
 void TaskExtrudeParameters::fillValueMenu(QMenu& menu, int side)
@@ -395,7 +390,7 @@ void TaskExtrudeParameters::setGizmoPositions()
             center + startDir * (start - extrude->StartOffset.getValue()), direction);
         center += startDir * start;
         fitStart = Base::Placement(startDir * start, Base::Rotation());
-        placeFitGizmo();
+        placeFitGizmos(onViewValues.get());
     }
     catch (const Base::Exception&) {
         // an unreachable reference: the feature is in error and says so

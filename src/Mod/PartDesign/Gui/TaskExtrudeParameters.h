@@ -185,8 +185,6 @@ private:
         TaperValue,
         Taper2Value,
         StartOffsetValue,
-        /// Last: there only where the panel has the Fitting group
-        FitValue,
     };
     /// Show the values in the view the edit runs in, and restate them
     void attachOnViewValues();

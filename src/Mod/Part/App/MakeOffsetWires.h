@@ -67,6 +67,9 @@ class PartExport MakeOffsetWires: public BRepBuilderAPI_MakeShape
 public:
     MakeOffsetWires(const gp_Pln& plane, GeomAbs_JoinType join, bool openResult);
     ~MakeOffsetWires() override;
+    // Said for Windows, where a class that is exported gets both made
+    MakeOffsetWires(const MakeOffsetWires&) = delete;
+    MakeOffsetWires& operator=(const MakeOffsetWires&) = delete;
 
     void addWire(const TopoDS_Wire& wire);
     /// Throws Base::CADKernelError where a wire cannot be offset by itself.

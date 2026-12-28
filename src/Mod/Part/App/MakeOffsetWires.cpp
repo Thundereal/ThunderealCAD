@@ -551,21 +551,21 @@ std::vector<TopoDS_Shape> MakeOffsetWires::join(const std::vector<size_t>& set)
                                                                      SideNear));
         }
         for (const auto& point : points) {
-            bool wanted = false, is = false, near = false;
+            bool wanted = false, is = false, onEdge = false;
             for (const auto& [cut, part] : parts) {
                 // from the outermost level inwards
                 const auto state = part->Perform(point);
-                near = near || state == TopAbs_ON;
+                onEdge = onEdge || state == TopAbs_ON;
                 if (state == TopAbs_IN) {
                     wanted = !cut;
                 }
             }
             for (const auto& face : made) {
                 const auto state = face->Perform(point);
-                near = near || state == TopAbs_ON;
+                onEdge = onEdge || state == TopAbs_ON;
                 is = is || state == TopAbs_IN;
             }
-            if (!near && is != wanted) {
+            if (!onEdge && is != wanted) {
                 return false;
             }
         }

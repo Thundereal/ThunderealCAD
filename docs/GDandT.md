@@ -2928,8 +2928,10 @@ stands itself, in a script and in an older file. `View::toOwnPlace()` takes the 
 clipping plane from there to where the part stands; the view's frame, what faces it, a STEP file
 and a drawing go by it. The 3D view is turned by the camera as it is.
 
-**Its limits.** The link moved later, the view looks where it was, as one of a part moved does.
-A view that lists the link in `Objects` draws the link as it stands.
+**Its limits.** The link moved later, the view looks where it was, as one of a part moved does:
+"Save current camera" takes it anew, the place with the camera. A view made through a link before
+this has no place kept and stays as it was: it is to be taken anew the same way. A view that lists
+the link in `Objects` draws the link as it stands.
 
 Test: `tests/gui/pmi-view-through-a-link.py`.
 

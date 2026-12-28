@@ -5012,6 +5012,11 @@ fc_add_gui_test(GuiSaveTrigger_tests_run
                 save-trigger.py
                 --timeout 180)
 
+# A Save that puts a document beside its old file asks before it replaces one (register 1261)
+fc_add_gui_test(GuiAskBeforeReplacing_tests_run
+                ask-before-replacing.py
+                --timeout 240)
+
 # The Assembly workbench's tests in the GUI (TestAssemblyWorkbench.py): the
 # panels, the tree and the 3D view the headless run skips. 751 of them, 1132
 # s alone on 2026-11-17 at a load of 8 -- 1200 s in ctest beside the others

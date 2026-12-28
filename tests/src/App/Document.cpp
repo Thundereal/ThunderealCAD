@@ -4,6 +4,7 @@
 #include <gmock/gmock.h>
 
 #include <filesystem>
+#include <fstream>
 #ifdef _WIN32
 #include <process.h>
 #include <windows.h>
@@ -653,6 +654,26 @@ TEST_F(DocumentTest, theNameOfAFileDecidesItsFormat)
     // Not saved, it has the format it had
     EXPECT_ANY_THROW(doc()->saveAs((dir + "/doc.TStd/no.FCStd").c_str()));
     EXPECT_GE(doc()->getSaveSchemaVersion(), 5);
+    Base::FileInfo(dir).deleteDirectoryRecursive();
+}
+
+// A save that raises a document into a file beside its own replaces none that is
+// there, but by a word for it (register 1261)
+TEST_F(DocumentTest, aSaveBesideItsFileReplacesNone)
+{
+    const std::string dir = Base::FileInfo::getTempFileName("beside");
+    Base::FileInfo(dir).deleteFile();
+    ASSERT_TRUE(Base::FileInfo(dir).createDirectory());
+    const std::string old = dir + "/part.FCStd";
+    const std::string there = dir + "/part.TStd";
+    ASSERT_TRUE(doc()->saveAs(old.c_str()));
+    {
+        std::ofstream(there) << "another file";
+    }
+    doc()->SaveSchemaVersion.setValue(5);
+    EXPECT_ANY_THROW(doc()->save());
+    EXPECT_EQ(doc()->FileName.getStrValue(), old);
+    EXPECT_EQ(std::filesystem::file_size(there), 12U);
     Base::FileInfo(dir).deleteDirectoryRecursive();
 }
 

@@ -63,6 +63,7 @@ SKIP.
 """
 
 import os
+import sys
 import time
 import traceback
 
@@ -74,6 +75,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_to_window  # noqa: E402
 
 Qt = QtCore.Qt
 OUT = os.environ["GT_OUT"]
@@ -114,11 +118,7 @@ def doc():
 
 
 def to_window(x, y):
-    height = view().getSize()[1]
-    w = view().graphicsView()
-    local = QtCore.QPoint(int(round(x)), int(round(height - 1 - y)))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return view_to_window(view(), x, y)
 
 
 def move(x, y):

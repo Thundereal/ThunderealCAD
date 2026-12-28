@@ -25,24 +25,25 @@ picked without the datums (GuiPickVertexOverDatum's rule for a datum's lines).
 Claims, by the user's steps -- the pointer moved and clicked through the
 window (QTest), preselection read before the click, selection after. Where a
 claim needs pixels clear of the box's edges as drawn and the view leaves
-none, it SKIPs with its numbers:
+none, it SKIPs with its numbers. Distances are in points of the screen, as the
+pick radius is (1339): one pixel each on a screen of 1x, two on one of 2x:
   - the body's origin point alone shown, inside the box: on its mark the
     point is preselected and selected, not the face in front;
-  - in a row and a column through the mark: picked on every pixel within 3
-    of it, with the box in front and with the box hidden; 7 and 8 pixels
+  - in a row and a column through the mark: picked everywhere within 3 points
+    of it, with the box in front and with the box hidden; 7 and 8 points
     off it is not -- the face in front, nothing with the box hidden (the
-    pixels 4 to 6 off, the edge of the radius, are not claimed);
+    points 4 to 6 off, the edge of the radius, are not claimed);
   - the same for a datum point of Part behind the box's top face, at a
     place looked for, clear of the box's edges;
-  - that point hidden: the face is picked on its place and 2 pixels off;
-  - with PickRadius 9: picked 7 pixels off, not 11 and 12 off;
-  - an origin's point and its X axis, behind the face: 3 pixels along the
+  - that point hidden: the face is picked on its place and 2 points off;
+  - with PickRadius 9: picked 7 points off, not 11 and 12 off;
+  - an origin's point and its X axis, behind the face: 3 points along the
     axis the point, 9 along it the axis;
   - a datum point of Part in the plane of the box's top face, seen: 3
-    pixels off it the point, 9 off the face;
+    points off it the point, 9 off the face;
   - a datum point of Part with a datum line of Part through it (a point on
     a line), behind the box's top face at a place looked for: on the mark
-    the point, 8, 11 and 14 pixels along the line the line;
+    the point, 8, 11 and 14 points along the line the line;
   - a datum point of Part behind a vertex of the box along the view: the
     box's vertex -- the pick through a face is entered only where the pick
     has ended on a face;
@@ -61,6 +62,7 @@ Needs the renderer, so a screen: under QT_QPA_PLATFORM=offscreen it says
 SKIP.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -72,6 +74,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_ratio, view_to_window  # noqa: E402
 
 Qt = QtCore.Qt
 OUT = os.environ["GT_OUT"]
@@ -112,11 +117,7 @@ def doc():
 
 
 def to_window(x, y):
-    height = view().getSize()[1]
-    w = view().graphicsView()
-    local = QtCore.QPoint(int(round(x)), int(round(height - 1 - y)))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return view_to_window(view(), x, y)
 
 
 def move(x, y):
@@ -154,12 +155,14 @@ def selection():
 
 
 def pick(point, dx=0, dy=0):
-    """Move to a point of the model (and so many pixels beside it), read the
-    preselection, click, read the selection; the selection cleared first."""
+    """Move to a point of the model (and so many points of the screen beside
+    it), read the preselection, click, read the selection; the selection
+    cleared first."""
     FreeCADGui.Selection.clearSelection()
     pump(10)
     x, y = view().getPointOnViewport(point)
-    x, y = int(round(x)) + dx, int(round(y)) + dy
+    x = int(round(x + dx * view_ratio(view())))
+    y = int(round(y + dy * view_ratio(view())))
     move(x, y)
     pre = preselection()
     click(x, y)
@@ -237,9 +240,9 @@ def camera(kind):
 
 
 def off_the_box(x, y):
-    """How far a pixel is from the nearest edge of the box as drawn, and
-    which edge that is. Every edge counts, a hidden one too: which of them
-    could take a pick is not worked out here."""
+    """How far a pixel is from the nearest edge of the box as drawn, in points
+    of the screen, and which edge that is. Every edge counts, a hidden one
+    too: which of them could take a pick is not worked out here."""
     best = None
     for i, edge in enumerate(doc().getObject("Box").Shape.Edges):
         ax, ay = view().getPointOnViewport(edge.Vertexes[0].Point)
@@ -247,7 +250,7 @@ def off_the_box(x, y):
         ux, uy = bx - ax, by - ay
         length = ux * ux + uy * uy
         t = 0.0 if length == 0 else max(0.0, min(1.0, ((x - ax) * ux + (y - ay) * uy) / length))
-        d = ((ax + t * ux - x) ** 2 + (ay + t * uy - y) ** 2) ** 0.5
+        d = ((ax + t * ux - x) ** 2 + (ay + t * uy - y) ** 2) ** 0.5 / view_ratio(view())
         if best is None or d < best[0]:
             best = (d, "Edge%d" % (i + 1))
     return best
@@ -258,7 +261,7 @@ OUTSIDE = (-8, -7, 7, 8)
 
 
 def got(point, name, offsets, column=False):
-    """Of some pixels of the row (or column) through a point's pixel, the
+    """Of some places on the row (or column) through a point's pixel, the
     ones where a move and a click both give the named object; and what the
     others gave."""
     hit, other = [], []
@@ -300,19 +303,19 @@ def radius_claims(tag, what, name, point):
     room = room_at(point)
     need = max(abs(d) for d in OUTSIDE) + radius + 1.0
     note("INFO " + tag + what + " at pixel %s; the nearest edge of the box, %s, is drawn %.1f "
-         "pixels from it" % (tuple(int(round(c)) for c in view().getPointOnViewport(point)),
+         "points from it" % (tuple(int(round(c)) for c in view().getPointOnViewport(point)),
                              room[1], room[0]))
     if room[0] <= need:
         note("SKIP " + tag + what + ": the pixels it is picked on | %s of the box is drawn %.1f "
-             "pixels from its place, within %.1f (8, the pick radius and 1)" % (room[1], room[0], need))
+             "points from its place, within %.1f (8, the pick radius and 1)" % (room[1], room[0], need))
         return
     for column in (False, True):
         line = "column" if column else "row"
         hit, other = got(point, name, INSIDE, column)
-        check(tag + what + " behind the box's face: picked on every pixel within 3 of its mark, "
+        check(tag + what + " behind the box's face: picked everywhere within 3 points of its mark, "
               "in a " + line, hit == list(INSIDE), "picked at %s, else %s" % (hit, other))
         hit, other = got(point, name, OUTSIDE, column)
-        check(tag + what + " behind the box's face: 7 and 8 pixels off its mark the box's face "
+        check(tag + what + " behind the box's face: 7 and 8 points off its mark the box's face "
               "is picked, in a " + line,
               hit == [] and all(is_face(o[1], o[2]) for o in other), "picked at %s, else %s" % (hit, other))
     show_box(False)
@@ -320,10 +323,10 @@ def radius_claims(tag, what, name, point):
         for column in (False, True):
             line = "column" if column else "row"
             hit, other = got(point, name, INSIDE, column)
-            check(tag + what + ", the box hidden: picked on every pixel within 3 of its mark, in "
+            check(tag + what + ", the box hidden: picked everywhere within 3 points of its mark, in "
                   "a " + line, hit == list(INSIDE), "picked at %s, else %s" % (hit, other))
             hit, other = got(point, name, OUTSIDE, column)
-            check(tag + what + ", the box hidden: 7 and 8 pixels off its mark nothing is picked, "
+            check(tag + what + ", the box hidden: 7 and 8 points off its mark nothing is picked, "
                   "in a " + line, hit == [] and all(o[1] == "" and o[2] == [] for o in other),
                   "picked at %s, else %s" % (hit, other))
     finally:
@@ -377,7 +380,7 @@ def hidden_point():
     pump(60)
     try:
         seen = [pick(S["at"], d, 0)[:2] for d in (0, 2, -2)]
-        check("a datum point of Part hidden: the box's face is picked on its place and 2 pixels "
+        check("a datum point of Part hidden: the box's face is picked on its place and 2 points "
               "off it", all(is_face(pre, sel) for pre, sel in seen), seen)
     finally:
         point.ViewObject.Visibility = True
@@ -388,7 +391,7 @@ def wider_radius():
     """The radius is the view's: with PickRadius 9."""
     room = room_at(S["at"])
     if room[0] <= 12 + 9.0 + 1.0:
-        note("SKIP with PickRadius 9 | %s of the box is drawn %.1f pixels from the point's "
+        note("SKIP with PickRadius 9 | %s of the box is drawn %.1f points from the point's "
              "place, within 22 (12, the radius and 1)" % (room[1], room[0]))
         return
     before = VIEW.GetFloat("PickRadius", 5.0)
@@ -396,17 +399,17 @@ def wider_radius():
     pump(60)
     try:
         hit, other = got(S["at"], "PartPoint", (-7, 0, 7))
-        check("with PickRadius 9, a datum point of Part behind the box's face is picked 7 pixels "
+        check("with PickRadius 9, a datum point of Part behind the box's face is picked 7 points "
               "off its mark", hit == [-7, 0, 7], "picked at %s, else %s" % (hit, other))
         hit, other = got(S["at"], "PartPoint", (-12, -11, 11, 12))
-        check("with PickRadius 9, 11 and 12 pixels off its mark the box's face is picked",
+        check("with PickRadius 9, 11 and 12 points off its mark the box's face is picked",
               hit == [] and all(is_face(o[1], o[2]) for o in other),
               "picked at %s, else %s" % (hit, other))
     finally:
         VIEW.SetFloat("PickRadius", before)
         pump(60)
     hit, other = got(S["at"], "PartPoint", (7,))
-    check("with PickRadius %s again, 7 pixels off its mark the box's face is picked" % before,
+    check("with PickRadius %s again, 7 points off its mark the box's face is picked" % before,
           hit == [] and all(is_face(o[1], o[2]) for o in other), "picked at %s, else %s" % (hit, other))
 
 
@@ -419,17 +422,17 @@ def own_axis():
         ox, oy = view().getPointOnViewport(V(0, 0, 0))
         ax, ay = view().getPointOnViewport(V(10, 0, 0))
         length = ((ax - ox) ** 2 + (ay - oy) ** 2) ** 0.5
-        along = lambda px: V(10.0 * px / length, 0, 0)
+        along = lambda points: V(10.0 * points * view_ratio(view()) / length, 0, 0)
         near = min(room_at(along(3))[0], room_at(along(9))[0])
         if near <= VIEW.GetFloat("PickRadius", 5.0) + 3.0:
             note("SKIP an origin's point and its X axis | an edge of the box is drawn %.1f "
-                 "pixels from the pixels used" % near)
+                 "points from the pixels used" % near)
             return
         pre, sel, pos = pick(along(3))
-        check("an origin's point and its X axis behind the box's face: 3 pixels along the axis "
+        check("an origin's point and its X axis behind the box's face: 3 points along the axis "
               "the point is picked", both(pre, sel, S["origin"]), "pre %s, sel %s at %s" % (pre, sel, pos))
         pre, sel, pos = pick(along(9))
-        check("an origin's point and its X axis behind the box's face: 9 pixels along the axis "
+        check("an origin's point and its X axis behind the box's face: 9 points along the axis "
               "the axis is picked", both(pre, sel, axis.Name), "pre %s, sel %s at %s" % (pre, sel, pos))
     finally:
         axis.ViewObject.Visibility = False
@@ -440,7 +443,7 @@ def on_a_face():
     """A datum point of Part in the plane of the box's top face, seen."""
     at, room = clear_place(0.0)
     if room[0] <= 9 + VIEW.GetFloat("PickRadius", 5.0) + 1.0:
-        note("SKIP a datum point in a face's plane | %s of the box is drawn %.1f pixels from "
+        note("SKIP a datum point in a face's plane | %s of the box is drawn %.1f points from "
              "its place" % (room[1], room[0]))
         return
     point = doc().addObject("Part::DatumPoint", "FacePoint")
@@ -450,9 +453,9 @@ def on_a_face():
     try:
         hit, other = got(at, "FacePoint", (-3, 0, 3))
         check("a datum point of Part in the plane of the box's top face: picked on its mark and "
-              "3 pixels off it", hit == [-3, 0, 3], "picked at %s, else %s" % (hit, other))
+              "3 points off it", hit == [-3, 0, 3], "picked at %s, else %s" % (hit, other))
         hit, other = got(at, "FacePoint", (-9, 9))
-        check("a datum point of Part in the plane of the box's top face: 9 pixels off it the "
+        check("a datum point of Part in the plane of the box's top face: 9 points off it the "
               "face is picked", hit == [] and all(is_face(o[1], o[2]) for o in other),
               "picked at %s, else %s" % (hit, other))
     finally:
@@ -509,11 +512,11 @@ def gives_way():
         pump(60)
         if room[0] <= VIEW.GetFloat("PickRadius", 5.0) + 4.0 or empty[0] != "":
             note("SKIP a datum point of Part over nothing | the place beside the box is not empty "
-                 "(%s of the box %.1f pixels from it; without the point pre %r)"
+                 "(%s of the box %.1f points from it; without the point pre %r)"
                  % (room[1], room[0], empty[0]))
         else:
             pre, sel, pos = pick(beside, 3, 0)
-            check("a datum point of Part with nothing behind it: 3 pixels off its mark the point "
+            check("a datum point of Part with nothing behind it: 3 points off its mark the point "
                   "is picked", both(pre, sel, "RulePoint"), "pre %s, sel %s at %s" % (pre, sel, pos))
     finally:
         doc().removeObject("RulePoint")
@@ -558,12 +561,12 @@ def on_a_line(tag):
                   box.ZMax) + S["dir"] * 30.0
             x, y = view().getPointOnViewport(p)
             x, y = int(round(x)), int(round(y))
-            room = min(off_the_box(x + d, y)[0] for d in (0,) + ALONG)
+            room = min(off_the_box(x + d * view_ratio(view()), y)[0] for d in (0,) + ALONG)
             if best is None or room > best[0]:
                 best = (room, p, (x, y))
     room, at, pixel = best
     note("INFO " + tag + "a datum point on a datum line: put at %s, pixel %s; the nearest edge "
-         "of the box is drawn %.1f pixels from the pixels used" % (at, pixel, room))
+         "of the box is drawn %.1f points from the pixels used" % (at, pixel, room))
     # Alone with its line: the datum point of the claims before is put by
     # the same search, and on a view 401 high both came to one pixel -- the
     # earlier point, shown, had the pick (macOS 2026-12-04). It is hidden for
@@ -585,13 +588,13 @@ def on_a_line(tag):
               "point is picked", both(pre, sel, point.Name), "pre %s, sel %s at %s" % (pre, sel, pos))
         got = []
         for d in ALONG:
-            near = off_the_box(pixel[0] + d, pixel[1])
+            near = off_the_box(pixel[0] + d * view_ratio(view()), pixel[1])
             if near[0] <= clear:
-                note("SKIP " + tag + "a datum point on a datum line: %d pixels along the line | "
-                     "%s of the box is drawn %.1f pixels from there, within %.1f (the pick "
+                note("SKIP " + tag + "a datum point on a datum line: %d points along the line | "
+                     "%s of the box is drawn %.1f points from there, within %.1f (the pick "
                      "radius and 3)" % (d, near[1], near[0], clear))
                 continue
-            got.append((d, "%.1f px from %s" % near) + pick(at, d, 0)[:2])
+            got.append((d, "%.1f points from %s" % near) + pick(at, d, 0)[:2])
         check(tag + "a datum point on a datum line, behind the box's face: along the line away "
               "from the mark the line is picked", bool(got) and all(both(g[2], g[3], line.Name)
                                                                     for g in got),

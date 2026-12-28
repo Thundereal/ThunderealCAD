@@ -58,7 +58,8 @@ count of calls by what was meshed and the drain's own lines:
     opens of 0.15-0.30 s);
   - every visual is built at the end;
   - the meshes are the same with MeshInWorker on and off (Part.meshDigest
-    of each object's shape, the last two loads).
+    of each object's shape, the last two loads), once the view has done with
+    refining them.
 
 Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout). Scored against the tree before the change: see the commit
@@ -270,12 +271,10 @@ def loaded():
         cur["calls"] = {k: after.get(k, 0) - cur["before"].get(k, 0) for k in after}
         doc = FreeCAD.getDocument(cur["name"])
         made = 0
-        cur["digests"] = {}
         for obj in doc.Objects:
             box = obj.ViewObject.getBoundingBox()
             if box.isValid() and box.DiagonalLength > 0:
                 made += 1
-            cur["digests"][obj.Name] = Part.meshDigest(obj.Shape)
         cur["made"] = made
         cur["objects"] = len(doc.Objects)
         state["runs"].append(cur)
@@ -287,7 +286,30 @@ def loaded():
         note("ABORT after load %d:\n%s" % (state["load"], traceback.format_exc()))
         finish()
         return
-    QtCore.QTimer.singleShot(700, next_load)
+    cur["digests"], cur["same"], cur["until"] = None, 0, time.monotonic() + 30
+    QtCore.QTimer.singleShot(700, lambda: digest(cur))
+
+
+def digest(cur):
+    """The meshes, once they have not changed for a second and a half: after the
+    drain a view asks for finer ones of what is large in it, and on a screen of two
+    pixels per point that lands a moment before this looks or a moment after"""
+    if state["done"]:
+        return
+    try:
+        doc = FreeCAD.getDocument(cur["name"])
+        now = {obj.Name: Part.meshDigest(obj.Shape) for obj in doc.Objects}
+    except Exception:
+        note("ABORT after load %d:\n%s" % (state["load"], traceback.format_exc()))
+        finish()
+        return
+    cur["same"] = cur["same"] + 1 if now == cur["digests"] else 0
+    cur["digests"] = now
+    if cur["same"] < 3 and time.monotonic() < cur["until"]:
+        QtCore.QTimer.singleShot(500, lambda: digest(cur))
+        return
+    note("INFO load %d: Plate0 at the end %s" % (state["load"], now.get("Plate0")))
+    next_load()
 
 
 def gap_bound(open_s):

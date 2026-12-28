@@ -32,6 +32,7 @@ from PySide import QtCore
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+WAIT_MS = 10000
 state = {"done": False}
 
 
@@ -96,7 +97,18 @@ def case(name, with_link, placed=True):
     settle()
     doc = FreeCAD.openDocument(path)
     settle(30)
-    after = sweep(front(doc))
+    # The parts' meshes are built after the open, in slices beside the event loop
+    # (docs/DocumentLoad.md): until then nothing is drawn, nor picked. A child that is
+    # switched off is never built, and the wait for it runs out
+    view = front(doc)
+    clock = QtCore.QElapsedTimer()
+    clock.start()
+    after = sweep(view)
+    while after != live and clock.elapsed() < WAIT_MS:
+        loop = QtCore.QEventLoop()
+        QtCore.QTimer.singleShot(50, loop.quit)
+        loop.exec()
+        after = sweep(view)
     which = doc.getObject("Box2").ViewObject.SwitchNode.whichChild.getValue()
     tag = ("Link" if placed else "Link, unplaced") if with_link else "control"
     check("%s: Box2's display switch is on after reopen" % tag, which >= 0, which)

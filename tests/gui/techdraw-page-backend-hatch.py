@@ -112,7 +112,9 @@ def at(mm_x, mm_y):
     # puts the viewport a frame's width in -- 2 px in the Windows 11 style,
     # enough at 2 px/mm to lay the strip's first column on the face's outline
     v = page_view()
-    return v.viewport().mapTo(v, v.mapFromScene(QtCore.QPointF(mm_x * 10.0, -mm_y * 10.0)))
+    p = v.viewportTransform().map(QtCore.QPointF(mm_x * 10.0, -mm_y * 10.0))
+    p += QtCore.QPointF(v.viewport().mapTo(v, QtCore.QPoint(0, 0)))
+    return (p * v.devicePixelRatioF()).toPoint()
 
 
 def rgb(p):
@@ -144,13 +146,15 @@ def lines_in(row, prominence):
 
 def measure(tag, zoom):
     img = page_view().grab().toImage()
+    img.setDevicePixelRatio(1.0)
     img.save(os.path.join(OUT, "%s-%g.png" % (tag, zoom)))
     a, b = at(STRIP[0], STRIP[3]), at(STRIP[2], STRIP[1])
     # zoomed far in the strip is taller than the view: what of it is on screen
     # (the picture is the widget's, scroll bars and all: the viewport's height)
     port = page_view().viewport().geometry()
-    top = max(a.y(), port.top() + 4)
-    bottom = min(b.y(), port.bottom() - 4)
+    ratio = page_view().devicePixelRatioF()
+    top = max(a.y(), int(port.top() * ratio) + 4)
+    bottom = min(b.y(), int((port.bottom() + 1) * ratio) - 5)
     fill, hatch = COLOURS["fill"], COLOURS["hatch"]
     axis = [hatch[i] - fill[i] for i in range(3)]
     norm = float(sum(c * c for c in axis)) or 1.0
@@ -213,7 +217,10 @@ def apart(qt, vg):
 def set_zoom(zoom):
     v = page_view()
     v.resetTransform()
-    v.scale(zoom / 10.0, zoom / 10.0)
+    # so many of the screen's own pixels to the millimetre: the picture is the
+    # same whether a point has one of them or two each way
+    scale = zoom / 10.0 / v.devicePixelRatioF()
+    v.scale(scale, scale)
     v.centerOn(QtCore.QPointF((SEC_X + 5.0) * 10.0, -SEC_Y * 10.0))
 
 

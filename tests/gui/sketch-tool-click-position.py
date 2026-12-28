@@ -23,12 +23,16 @@ four clicks makes a pole within a pixel of the click.
 Clicks are real press / release events on the viewport.
 """
 import os
+import sys
 import time
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_point, view_ratio  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -56,12 +60,19 @@ def settle(seconds=0.3):
         time.sleep(0.01)
 
 
+def under_pointer(view, pt):
+    """The sketch's point the pointer is on when it is sent to `pt`: a mouse
+    event is at a whole point, on a screen of 2x every other pixel"""
+    ratio = view_ratio(view)
+    at = view_point(view, *view.getPointOnViewport(pt))
+    p = view.getPoint(int(at.x() * ratio), int(view.getSize()[1] - (at.y() + 1) * ratio))
+    return V(p.x, p.y, 0)
+
+
 def mouse(view, kind, pt, button, buttons):
     gv = view.graphicsView()
     vp = gv.viewport()
-    x, y = view.getPointOnViewport(pt)
-    dpr = vp.devicePixelRatioF()
-    pos = QtCore.QPointF(x / dpr, vp.height() - 1 - y / dpr)
+    pos = QtCore.QPointF(view_point(view, *view.getPointOnViewport(pt)))
     QtWidgets.QApplication.sendEvent(
         vp, QtGui.QMouseEvent(kind, pos, gv.mapToGlobal(pos.toPoint()), button, buttons,
                               QtCore.Qt.NoModifier))
@@ -92,11 +103,12 @@ def escape():
 def one(command, sk, view, pixel):
     FreeCADGui.runCommand(command)
     settle(0.6)
+    wanted = [under_pointer(view, p) for p in POINTS]
     for p in POINTS:
         click(view, p)
     # the poles, before the curve is made: each click adds a circle
     poles = [g.Center for g in sk.Geometry if g.TypeId == "Part::GeomCircle"]
-    off = [round(c.distanceToPoint(p), 3) for c, p in zip(poles, POINTS)]
+    off = [round(c.distanceToPoint(p), 3) for c, p in zip(poles, wanted)]
     note("%s poles %s" % (command, [(round(c.x, 3), round(c.y, 3)) for c in poles]))
     check("%s: four clicks, four poles, each within a pixel of its click" % command,
           len(poles) == 4 and max(off) <= pixel, (off, "pixel %.3f" % pixel))

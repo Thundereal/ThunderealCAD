@@ -71,6 +71,7 @@ from parttests.ShapeCacheUnlistedTest import ShapeCacheUnlistedTest
 from parttests.LinkInItselfTest import LinkInItselfTest
 from parttests.MeshServiceTest import MeshServiceTest
 from parttests.ExportKeepsFileTest import ExportKeepsFileTest
+from parttests.LostFileSaveTest import LostFileSaveTest
 
 #---------------------------------------------------------------------------
 # define the test cases to test the FreeCAD Part module

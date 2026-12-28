@@ -434,7 +434,7 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.doc.recompute()
         page, views = TechDrawPMI.pageFromViews([top, front])
         self.assertIsNot(page, self.page)
-        self.assertEqual([v.Label for v in views], ["TopView view", "FrontView view"])
+        self.assertEqual([v.Label for v in views], ["PMI Drawing", "PMI Drawing001"])
         self.assertEqual([v.Caption for v in views], ["TopView", "FrontView"])
         self.assertEqual([v.PMIView for v in views], [top, front])
         dt, df = views
@@ -525,7 +525,7 @@ class TestImportModelAnnotations(unittest.TestCase):
         sec = views[0]
         self.assertTrue(sec.isDerivedFrom("TechDraw::DrawViewSection"), sec.TypeId)
         base = sec.BaseView
-        self.assertEqual(base.Label, "CutView base")
+        self.assertEqual(base.Label, "PMI Drawing Base")
         self.assertTrue(base.Direction.isEqual(V(0, -1, 0), 1e-9), base.Direction)
         self.assertTrue(sec.SectionNormal.isEqual(V(0, 0, 1), 1e-9), sec.SectionNormal)
         # The Body is at z 5: the cut at 10, the part below it kept
@@ -535,7 +535,7 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.assertAlmostEqual(box.ZMax, 10.0, places=6)
         self.assertEqual(sorted(o.Label for o in page.Views
                                 if o.isDerivedFrom("TechDraw::DrawViewPart")),
-                         ["CutView base", "CutView view"])
+                         ["PMI Drawing", "PMI Drawing Base"])
         on = sorted(c.Source.Name for c in self.doc.Objects
                     if c.isDerivedFrom("TechDraw::DrawPMICallout") and c.SourceView == sec)
         self.assertEqual(on, ["Position"])

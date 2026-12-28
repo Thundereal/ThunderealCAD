@@ -385,6 +385,11 @@ def run():
               slant is not None and members(slant) == [] and "is empty" in told()
               and "right-click the annotation" in told(), (slant and members(slant), said))
 
+        check("they are named PMIView, and shown so with a space, numbered alike (1323)",
+              all(v.Name.startswith("PMIView")
+                  and v.Label == "PMI View" + v.Name[len("PMIView"):]
+                  for v in (iso, slant)), [(v.Name, v.Label) for v in (iso, slant)])
+
         # ---- the annotation's menu ----
         steps = doc.UndoCount
         entries = views_menu(front)

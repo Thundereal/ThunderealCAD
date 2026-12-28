@@ -148,7 +148,9 @@ def asked(name, material=None, texture=None):
         doc.Box.ViewObject.ShapeAppearance.setTextureFile("basecolor", texture)
         settle()
     said = saveAs(name.lower() + ".FCStd", "Cancel")
-    check("3 %s: asked about" % name, len(said) == 1 and "dropped" in said[0], said)
+    # By its text: macOS shows no title on a message box, and Qt gives none
+    check("3 %s: asked about" % name,
+          len(said) == 1 and "cannot store everything" in said[0], said)
     text = said[0].lower() if said else ""
     check("3 %s: the text names images, materials and .TStd" % name,
           "image" in text and "material" in text and ".tstd" in text)

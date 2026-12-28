@@ -948,7 +948,9 @@ class Edit(gui_base_original.Modifier):
         """Send a ray through the scene and return the nearest entity."""
         ray_pick = coin.SoRayPickAction(self.render_manager.getViewportRegion())
         ray_pick.setPoint(coin.SbVec2s(*mouse_pos))
-        ray_pick.setRadius(self.pick_radius)
+        # the radius is in points, the ray's in the view's own pixels
+        ratio = self.view.graphicsView().viewport().devicePixelRatioF()
+        ray_pick.setRadius(self.pick_radius * ratio)
         ray_pick.setPickAll(True)
         ray_pick.apply(self.render_manager.getSceneGraph())
         picked_point = ray_pick.getPickedPointList()

@@ -332,7 +332,7 @@ accidentally and modifying the entered value.</string>
       <item row="8" column="1">
        <widget class="Gui::PrefSpinBox" name="spinBox_DraftEditPickRadius">
         <property name="toolTip">
-         <string>The pick radius of edit nodes</string>
+         <string>How near the pointer has to be to an edge or a point to pick it. The distance grows with the scaling of the screen.</string>
         </property>
         <property name="suffix">
          <string> px</string>

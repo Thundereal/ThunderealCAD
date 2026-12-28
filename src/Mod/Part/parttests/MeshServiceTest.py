@@ -695,7 +695,9 @@ class MeshServiceTest(unittest.TestCase):
     def testTheObjectGoesWhileItIsMeshed(self):
         """Python's lock is let go while a helper meshes: another thread
         removes the very objects, and closes their document, in between. What
-        was asked for comes whole"""
+        was asked for comes whole. A mesh made before the change was over says
+        nothing of it: asked for again of new objects, finer, which takes about
+        six times as long each time"""
         res = self.consoleRun(
             "import math, os, sys, time\n"
             "App.ensureCoreApplication()\n" + self.ASKED +
@@ -723,45 +725,55 @@ class MeshServiceTest(unittest.TestCase):
             "    done.append('changed')\n"
             "    t.join()\n"
             "    return out[0] if out else None, done\n"
-            "def export(d, objects):\n"
+            "def close():\n"
+            "    for name in list(App.listDocuments()):\n"
+            "        App.closeDocument(name)\n"
+            "def case(make, ask, change):\n"
+            "    # ask(what make() gives, deviation) with change() of it under way,\n"
+            "    # and the same with nothing changed\n"
+            "    tried = []\n"
+            "    for deviation in (0.01, 0.005, 0.0025):\n"
+            "        it = make()\n"
+            "        made, order = during(lambda: ask(it, deviation), lambda: change(it))\n"
+            "        close()\n"
+            "        tried.append([deviation, order])\n"
+            "        if order != ['made', 'changed']:\n"
+            "            break\n"
+            "    whole = ask(make(), deviation)\n"
+            "    close()\n"
+            "    return made, whole, tried\n"
+            "def asked():\n"
+            "    d = doc()\n"
+            "    return d, [d.G, d.F002]\n"
+            "def export(it, deviation):\n"
             "    path = os.path.join(tmp, 'x.stl')\n"
-            "    Mesh.export(objects, path, tolerance=0.01)\n"
+            "    Mesh.export(it[1], path, tolerance=deviation)\n"
             "    return Mesh.Mesh(path).CountFacets\n"
-            "def tessellate(o):\n"
-            "    return len(o.Shape.tessellate(0.01)[1])\n"
-            "res = {}\n"
-            "d = doc()\n"
-            "whole = export(d, [d.G, d.F002]), tessellate(d.F)\n"
-            "App.closeDocument(d.Name)\n"
-            "d = doc()\n"
-            "d.UndoMode = 0\n"
-            "objects = [d.G, d.F002]\n"
-            "def remove():\n"
+            "def tessellate(o, deviation):\n"
+            "    return len(o.Shape.tessellate(deviation)[1])\n"
+            "def remove(it):\n"
+            "    it[0].UndoMode = 0\n"
             "    for n in ('G', 'F', 'F001', 'F002'):\n"
-            "        d.removeObject(n)\n"
-            "res['removed'] = during(lambda: export(d, objects), remove)\n"
-            "App.closeDocument(d.Name)\n"
-            "d = doc()\n"
-            "objects = [d.G, d.F002]\n"
-            "close = lambda: App.closeDocument(d.Name)\n"
-            "res['closed'] = during(lambda: export(d, objects), close)\n"
-            "d = doc()\n"
-            "o = d.F\n"
-            "res['one'] = during(lambda: tessellate(o), close)\n"
-            "s = Part.makeSphere(10)\n"
-            "def nothing():\n"
+            "        it[0].removeObject(n)\n"
+            "def other(s):\n"
             "    s.Placement = App.Placement(App.Vector(5, 0, 0), App.Rotation())\n"
             "    s.importBrepFromString(Part.makeBox(1, 1, 1).exportBrepToString())\n"
-            "res['shape'] = during(lambda: len(s.tessellate(0.01)[1]), nothing)\n"
-            "print('\\nRESULT ' + json.dumps({'whole': whole, 'res': res}), flush=True)\n"
+            "res = {\n"
+            "    'removed': case(asked, export, remove),\n"
+            "    'closed': case(asked, export, lambda it: close()),\n"
+            "    'one': case(lambda: doc().F, tessellate, lambda o: close()),\n"
+            "    'shape': case(lambda: Part.makeSphere(10),\n"
+            "                  lambda s, deviation: len(s.tessellate(deviation)[1]), other),\n"
+            "}\n"
+            "print('\\nRESULT ' + json.dumps(res), flush=True)\n"
         )[0]
-        export, one = res["whole"]
-        for name, expected in (("removed", export), ("closed", export), ("one", one),
-                               ("shape", one)):
+        for name in ("removed", "closed", "one", "shape"):
             with self.subTest(case=name):
-                made, order = res["res"][name]
-                self.assertEqual(order, ["changed", "made"], "the case did not arise")
-                self.assertEqual(made, expected)
+                made, whole, tried = res[name]
+                self.assertEqual(tried[-1][1], ["changed", "made"],
+                                 "the case did not arise: %s" % tried)
+                self.assertGreater(whole, 1000)
+                self.assertEqual(made, whole, tried)
 
     def testAProgramThatIsClosingDoesNotMeshOnHere(self):
         """The helpers stopped, as the application leaves: what was under way

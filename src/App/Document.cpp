@@ -5442,7 +5442,9 @@ unsigned Document::writeEffects(const Property& what) const
         causes |= WriteCause::Transacting;
     if (testStatus(Restoring))
         causes |= WriteCause::Restoring;
-    else if (obj && obj->testStatus(ObjectStatus::Restore))
+    // `owner`: what a view provider derives from the value as it arrives --
+    // the colours for the faces it has -- is the file's too (register 1274)
+    else if (owner && owner->testStatus(ObjectStatus::Restore))
         causes |= WriteCause::DeferredLoad;
     if (testStatus(Recomputing) || (owner && owner->isRecomputing()))
         causes |= WriteCause::Recompute;
@@ -9776,12 +9778,23 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
         return false;
     }
     FC_DURATION_PLUS(d->deferOpenTime, tServe);
-    // Reproduce load-time conditions: observers see a restoring object,
-    // and the owner does not come out touched by being served.
-    bool wasTouched = owner->isTouched();
+    // Reproduce load-time conditions: observers see a restoring object, and
+    // the owner is not touched by being served. Not touched and purged again:
+    // each of the two is an edit to whoever listens, so a file only opened
+    // asked to be saved, the readers in other files were marked, and the purge
+    // took marks of others with it -- a changed property of a frozen object, a
+    // recompute still owed (register 1274). What the read marks is the
+    // properties it writes, and those alone are put back.
+    std::vector<Property*> untouched;
+    owner->getPropertyList(untouched);
+    untouched.erase(std::remove_if(untouched.begin(), untouched.end(),
+                                   [](const Property* p) { return p->testStatus(Property::Touched); }),
+                    untouched.end());
     {
         Base::ObjectStatusLocker<ObjectStatus, DocumentObject> guard(
                 ObjectStatus::Restore, owner);
+        Base::ObjectStatusLocker<ObjectStatus, DocumentObject> quiet(
+                ObjectStatus::NoTouch, owner);
         try {
             Base::ZipReader zipreader(*stream, name);
             obj->RestoreDocFile(zipreader);
@@ -9798,8 +9811,14 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
     // the shape up when they build -- and a per-serve signal costs
     // per-object GUI work (tree, property view) that multiplies into
     // minutes across a large document.
-    if (!wasTouched)
-        owner->purgeTouched();
+    std::vector<Property*> now;
+    owner->getPropertyList(now);
+    const std::set<Property*> still(now.begin(), now.end());
+    for (auto each : untouched) {
+        // One the read removed is gone
+        if (still.count(each))
+            each->setStatus(Property::Touched, false);
+    }
     if (d->deferredFiles.empty())
         d->archiveReader.reset();
     return true;

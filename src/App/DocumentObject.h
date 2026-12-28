@@ -998,6 +998,9 @@ public:
 
     /// Return a revision number that will change if the object changes.
     virtual int getRevision() const { return _revision; }
+    /// The revision its last write made: a touch moves the revision too, and
+    /// writes nothing
+    int getWrittenRevision() const { return _writtenRevision; }
 
     /** What the object gives its readers changed, and no input property of
      * it was written
@@ -1165,6 +1168,7 @@ private:
     // it made the Python Revision attribute read heap garbage. The link
     // properties have always initialised theirs; this matches them.
     int _revision {0};
+    int _writtenRevision {0};
 
     // Borrowed for the duration of one save, see setSaveDefaults().
     const SharedDefaults *_saveDefaults{nullptr};

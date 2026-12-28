@@ -163,7 +163,10 @@ std::string WorkerPool::designChangedBy(const DocumentObject* obj, const Propert
     return text;
 }
 
-bool WorkerPool::runsByALink(const DocumentObject& obj)
+namespace
+{
+/// Whether a link of `obj` that recomputes it answers `moved`
+bool anyRunningLink(const DocumentObject& obj, bool (*moved)(const PropertyLinkBase&))
 {
     std::vector<Property*> props;
     obj.getPropertyList(props);
@@ -173,11 +176,23 @@ bool WorkerPool::runsByALink(const DocumentObject& obj)
             || prop->testStatus(Property::PropNoRecompute)) {
             continue;
         }
-        if (prop->isDerivedFrom<PropertyLinkBase>() && prop->isTouched()) {
+        if (prop->isDerivedFrom<PropertyLinkBase>()
+            && moved(*static_cast<const PropertyLinkBase*>(prop))) {
             return true;
         }
     }
     return false;
+}
+}  // namespace
+
+bool WorkerPool::runsByALink(const DocumentObject& obj)
+{
+    return anyRunningLink(obj, [](const PropertyLinkBase& link) { return link.isTouched(); });
+}
+
+bool WorkerPool::runsByAWrite(const DocumentObject& obj)
+{
+    return anyRunningLink(obj, [](const PropertyLinkBase& link) { return link.readsWritten(); });
 }
 
 bool WorkerPool::anyRunsByALink(const Document& doc)

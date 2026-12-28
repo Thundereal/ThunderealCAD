@@ -121,6 +121,20 @@ public:
     PropertyLinkBase();
     ~PropertyLinkBase() override;
 
+    /** isTouched(), and not only because what it links to was touched: the
+     * link's own value was changed, or what it links to was written since the
+     * link was last purged. A link that cannot tell the two says written.
+     */
+    virtual bool readsWritten() const { return isTouched(); }
+
+    /** Sets the Touched bit alone, with nothing said: for what the link points
+     * to, which came out of an open touched, or for a value of its own. A bit
+     * that is there for a value of its own stays so.
+     */
+    void setTouchedBit(bool forTarget);
+    void touch() override;
+    void purgeTouched() override;
+
     friend class DocInfo;
 
     /** Link type property interface APIs
@@ -645,6 +659,8 @@ public:
         // whose scope must stay what it is (a Hidden link that is no
         // dependency, and must not be one)
         LinkReferOnly,
+        // The Touched bit is there for what it links to (setTouchedBit())
+        LinkTargetTouched,
     };
     inline bool testFlag(int flag) const {
         return _Flags.test((std::size_t)flag);
@@ -752,6 +768,7 @@ public:
             App::DocumentObject *oldObj, App::DocumentObject *newObj) const override;
 
     bool isTouched() const override;
+    bool readsWritten() const override;
     void purgeTouched() override;
 
 protected:
@@ -856,6 +873,7 @@ public:
             App::DocumentObject *oldObj, App::DocumentObject *newObj) const override;
 
     bool isTouched() const override;
+    bool readsWritten() const override;
     void purgeTouched() override;
 
     DocumentObject *find(const std::string &, int *pindex=nullptr) const;
@@ -1499,6 +1517,8 @@ public:
     void setAllowPartial(bool enable) override;
 
     void touch() override;
+    /// It reads what lies along its path too, of which no write is told apart
+    bool readsWritten() const override { return isTouched(); }
     std::string getFullName(bool python=false) const override;
 
     bool isTouched() const override;

@@ -869,6 +869,10 @@ bool setPropertyTouched(Property& prop, bool touched)
         prop.purgeTouched();
         return false;
     }
+    if (auto link = Base::freecad_dynamic_cast<PropertyLinkBase>(&prop)) {
+        link->setTouchedBit(false);
+        return false;
+    }
     if (prop.hasTouchedBit())
         return false;
     Property::StatusBits bit;
@@ -910,7 +914,9 @@ void keepLinksToTouched(DocumentObject& obj,
         link->getLinks(targets);
         for (auto target : targets) {
             if (target && target != &obj && touched.count(target)) {
-                setPropertyTouched(*prop, true);
+                // For the target: neither the link nor, since the file was
+                // written, what it points to has a new value (register 1277)
+                link->setTouchedBit(true);
                 break;
             }
         }
@@ -6429,9 +6435,13 @@ void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
         // In the copy a worker opens, also one that would run here only by
         // a link: no file keeps a link's target moved since it last ran
         // (register 437)
-        if ((*it)->testStatus(ObjectStatus::Touch)
-                || (d->snapshotForWorkers && WorkerPool::runsByALink(**it)))
+        // One that only waits for what it links to is told apart: nothing of
+        // what it was made from has been written yet (register 1277)
+        if ((*it)->testStatus(ObjectStatus::Touch))
             writer.Stream() << "Touched=\"1\" ";
+        else if (d->snapshotForWorkers && WorkerPool::runsByALink(**it))
+            writer.Stream() << (WorkerPool::runsByAWrite(**it) ? "Touched=\"1\" "
+                                                               : "Touched=\"1\" Waits=\"1\" ");
         if ((*it)->testStatus(ObjectStatus::Error)) {
             writer.Stream() << "Invalid=\"1\" ";
             auto desc = getErrorDescription(*it);
@@ -6822,11 +6832,17 @@ bool Document::wasSavedTouched(const DocumentObject* obj) const
     return obj && d->savedTouched.count(obj->getID()) != 0;
 }
 
+bool Document::wasSavedWaiting(const DocumentObject* obj) const
+{
+    return obj && d->savedWaiting.count(obj->getID()) != 0;
+}
+
 std::vector<App::DocumentObject*>
 Document::readObjects(Base::XMLReader& reader)
 {
     d->touchedObjs.clear();
     d->savedTouched.clear();
+    d->savedWaiting.clear();
     d->unsourcedUids.clear();
     bool keepDigits = testStatus(Document::KeepTrailingDigits);
     setStatus(Document::KeepTrailingDigits, !reader.doNameMapping());
@@ -6991,6 +7007,8 @@ Document::readObjects(Base::XMLReader& reader)
                     if(reader.getAttributeAsInteger("Touched") != 0) {
                         d->touchedObjs.insert(obj);
                         d->savedTouched.insert(obj->getID());
+                        if (reader.hasAttribute("Waits"))
+                            d->savedWaiting.insert(obj->getID());
                     }
                 }
                 if (reader.hasAttribute("Invalid")) {

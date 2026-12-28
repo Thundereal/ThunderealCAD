@@ -530,6 +530,7 @@ void DocumentObject::moveRevision()
 {
     if(++_revision == 0)
         ++_revision;
+    _writtenRevision = _revision;
     FC_TRACE("revision " << _revision << " " << getFullName() << ", what it shows");
 }
 
@@ -1294,6 +1295,7 @@ void DocumentObject::onChanged(const Property* prop)
             if(doc && !doc->testStatus(Document::Restoring) && prop->isTouched()) {
                 if(++_revision == 0)
                     ++_revision;
+                _writtenRevision = _revision;
                 FC_TRACE("revision " << _revision << " " << prop->getFullName());
                 markReadersInOtherFiles(*this);
             }

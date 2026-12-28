@@ -1287,6 +1287,11 @@ private:
                     obj = doc->addObject("Part::DatumPlane", "DatumPlane");
                 }
                 else if (kind == "axes") {
+                    // The window's import has the document as Restoring, to put the
+                    // drawing off, and under that a coordinate system makes no axes:
+                    // it was faulty until recomputed later (register 1311)
+                    Base::ObjectStatusLocker<App::Document::Status, App::Document> guard(
+                        App::Document::Restoring, doc, false);
                     obj = doc->addObject("Part::LocalCoordinateSystem", "LocalCoordinateSystem");
                 }
                 else if (kind == "cylinder" && radius > 0) {

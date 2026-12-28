@@ -24,6 +24,7 @@ small screen (the Mac mini's headless 1280x720) is the test rig's
 (scripts/gui-test-profile.py).
 """
 import os
+import sys
 import time
 import traceback
 
@@ -36,6 +37,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import pointer_pixel, view_to_window  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -108,7 +112,7 @@ def handle_pixel(center, step=2):
     for r in range(0, reach, step):
         for dx in range(-r, r + 1, step):
             for dy in (-r, r) if abs(dx) != r else range(-r, r + 1, step):
-                x, y = cx + dx, cy + dy
+                x, y = pointer_pixel(view(), cx + dx, cy + dy)
                 if not is_handle(x, y) or not on_view(x, y):
                     continue
                 score = sum(is_handle(x + i, y + j) for i in (-2, -1, 0, 1, 2)
@@ -121,11 +125,7 @@ def handle_pixel(center, step=2):
 
 
 def to_window(x, y):
-    width, height = view().getSize()
-    w = view().graphicsView()
-    local = QtCore.QPoint(int(x), int(height - 1 - y))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return view_to_window(view(), x, y)
 
 
 def _pressed(userdata, node):

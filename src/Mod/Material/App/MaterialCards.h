@@ -101,6 +101,17 @@ public:
      */
     static std::shared_ptr<const Material> preset(const std::string& hash);
 
+    /** Whether a card is one of the library the program comes with, so that
+     * its uuid alone gives it back on every computer.
+     *
+     * The uuid is not enough: a copy changed in a document keeps it, so the
+     * name and the physical values have to be the library's as well. How the
+     * card looks is not asked: the shipped ones were given other looks over
+     * time, documents hold the older ones, and an object's look is stored
+     * beside its material. A card with a shader graph of its own is none.
+     */
+    static bool shipped(const Material& card);
+
     /// Drop the preset index. The libraries changed under it.
     static void clearPresets();
 

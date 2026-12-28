@@ -184,16 +184,19 @@ public:
 
     void collectBlobs(App::FileBlobManager& manager,
                       const App::DocumentObject* object) const override;
-    /** A card only this document holds has no schema 4 spelling.
+    /** A card of the user's own has no schema 4 spelling.
      *
-     * The fallback form is the uuid alone, which is lossless for a stock
-     * card -- every installation with the library reproduces it -- and
+     * The fallback form is the uuid alone, which is lossless for a card of
+     * the program's own library -- every installation reproduces it -- and
      * lossy for any other: the uuid resolves to nothing on the way back
      * in, and Restore takes the assignUnresolved path, keeping the name
-     * and losing the values. That is exactly what storesContent()
-     * already distinguishes, so it is the answer here too.
+     * and losing the values. A card of the user's library counts as lost
+     * though this computer finds it: a standard file is for others.
+     *
+     * Not storesContent(), which is true of the program's own cards too:
+     * they are carried although nothing is lost without them.
      */
-    bool blobContentNeedsStore() const override { return storesContent(); }
+    bool blobContentNeedsStore() const override;
     void assignRestoredBlob(const App::FileBlobHandle& blob) override;
 
     /** Stand in for content the document turned out not to carry.

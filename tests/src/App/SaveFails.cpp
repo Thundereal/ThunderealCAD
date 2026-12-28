@@ -5,6 +5,7 @@
 
 #include "gtest/gtest.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -854,6 +855,35 @@ TEST_F(RaiseFailsTest, writtenAndFailedAfterItKeepsTheNewName)
     opens(there, _text->getValue());
     ASSERT_TRUE(_doc->save());
     EXPECT_EQ(_doc->FileName.getStrValue(), there);
+}
+
+// The document's own file is not in its way, whatever way its path is written
+TEST_F(RaiseFailsTest, itsOwnFileIsKnownByEveryPath)
+{
+    raised();
+    ASSERT_TRUE(_doc->save());
+    std::vector<std::string> ways {_dir + "/./part.FCStd", _dir + "/none/../part.FCStd",
+        std::filesystem::relative(old).string()};
+#ifdef _WIN32
+    std::string back = old;
+    std::replace(back.begin(), back.end(), '/', '\\');
+    ways.push_back(back);
+    ways.push_back(path("PART.FCStd"));
+#endif
+    for (const auto& way : ways) {
+        SCOPED_TRACE(way);
+        ASSERT_TRUE(_doc->saveAs(way.c_str()));
+        _doc->SaveSchemaVersion.setValue(App::Document::getCurrentSchemaVersion());
+        ASSERT_NE(_doc->getSaveFileName(), _doc->FileName.getStrValue());
+        EXPECT_EQ(_doc->getFileInTheWay(), "");
+        fill(1000);
+        EXPECT_NO_THROW(EXPECT_TRUE(_doc->save()));
+    }
+    // written by somebody else since, it is
+    ASSERT_TRUE(_doc->saveAs(old.c_str()));
+    _doc->SaveSchemaVersion.setValue(App::Document::getCurrentSchemaVersion());
+    std::ofstream(there) << "another file";
+    EXPECT_NE(_doc->getFileInTheWay(), "");
 }
 
 // NOLINTEND(readability-magic-numbers)

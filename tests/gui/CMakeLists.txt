@@ -5203,6 +5203,10 @@ fc_add_gui_test(GuiPMICompositeRowView_tests_run pmi-composite-row-view.py --tim
 # ways in of the window: whole and not faulty, with no recompute after (1311)
 fc_add_gui_test(GuiPMIStepCoordinateSystems_tests_run pmi-step-coordinate-systems.py --timeout 200)
 
+# A PMI view of a part seen only through a turned link: what faces the reader, its
+# plane, a page and a file of it, by where the part is seen (1276)
+fc_add_gui_test(GuiPMIViewThroughALink_tests_run pmi-view-through-a-link.py --timeout 240)
+
 # Page From PMI Views and Sync PMI Views are one undo step each (872); what an
 # import does not bring over is told in a notice, with the reasons (873).
 fc_add_gui_test(GuiPMITechDrawOneStepAndTold_tests_run pmi-techdraw-one-step-and-told.py --timeout 240)

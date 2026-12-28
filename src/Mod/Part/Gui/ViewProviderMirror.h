@@ -171,6 +171,7 @@ public:
     ViewProviderOffset2D(){
         sPixmap = "Part_Offset2D";
     }
+    QString getToolTip(const QByteArray &iconTag) const override;
 };
 
 class ViewProviderThickness : public ViewProviderPart

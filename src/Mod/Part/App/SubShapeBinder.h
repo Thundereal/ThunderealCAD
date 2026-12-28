@@ -78,6 +78,10 @@ public:
     /// (OCCTOffsetFixLevel): the latest for an object made now, 0 for one a
     /// file from before the level brings, which so recomputes as it did
     App::PropertyInteger _OffsetFixLevel;
+    /// How several outlines of one face are offset together (Offset2DRule):
+    /// Each for an object made now, Unset for one from a file before
+    /// register 1326
+    App::PropertyInteger _OffsetRule;
 
     App::PropertyPrecision EdgeTolerance;
     App::PropertyBool Outline;
@@ -134,6 +138,7 @@ protected:
     bool needUpdate() const;
 
     virtual App::DocumentObjectExecReturn* execute(void) override;
+    virtual void onBeforeChange(const App::Property *prop) override;
     virtual void onChanged(const App::Property *prop) override;
 
     virtual void handleChangedPropertyType(

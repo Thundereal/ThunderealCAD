@@ -62,6 +62,7 @@ typedef boost::iterator_range<const char*> CharRange;
 #include <Mod/Part/App/FaceMakerBullseye.h>
 #include "SubShapeBinder.h"
 #include "OCCTFork.h"
+#include "Offset2DRule.h"
 #include "BodyBase.h"
 #include "PartParams.h"
 #include "WireJoiner.h"
@@ -108,6 +109,10 @@ SubShapeBinder::SubShapeBinder()
     ADD_PROPERTY_TYPE(OffsetIntersection, (false), "Offsetting", App::Prop_None, "False = offset child wires independently.");
     ADD_PROPERTY_TYPE(_OffsetFixLevel, (0), "Offsetting", App::Prop_Hidden,
             "The OCCT fork's offset fix level the offset is made at");
+    ADD_PROPERTY_TYPE(_OffsetRule, (Offset2DRule::Unset), "Offsetting",
+            (App::PropertyType)(App::Prop_Hidden | App::Prop_Output),
+            "How outlines offset together are made: 1 for each by itself, all growing or all\n"
+            "shrinking; -1 for the older rule, by the way each was drawn");
     ADD_PROPERTY_TYPE(ClaimChildren, (false), "Base",App::Prop_Output,"Claim linked object as children");
     ADD_PROPERTY_TYPE(Relative, (true), "Base",App::Prop_None,"Enable relative sub-object binding");
     ADD_PROPERTY_TYPE(BindMode, ((long)BindModeEnum::Synchronized), "Base", App::Prop_None, 
@@ -177,6 +182,7 @@ void SubShapeBinder::setupObject() {
     Part::Feature::setupObject();
     _Version.setValue(8);
     _OffsetFixLevel.setValue(OCCTOffsetFixLevelLatest);
+    _OffsetRule.setValue(Offset2DRule::Each);
     Refine.setValue(PartParams::getRefineModel());
     checkPropertyStatus();
 }
@@ -1055,9 +1061,10 @@ void SubShapeBinder::buildShape(TopoShape &result)
         OCCTOffsetFixLevel fixLevel(_OffsetFixLevel.getValue());
         try {
             std::vector<TopoShape> results;
+            Offset2DRule rule(*this, _OffsetRule);
             auto makeOffset = [&](const TopoShape &s, bool is2D) {
                 if (is2D)
-                    results.push_back(s.makEOffset2D(Offset.getValue(),
+                    results.push_back(rule.make(s, s.Hasher, Offset.getValue(),
                                                         static_cast<TopoShape::JoinType>(OffsetJoinType.getValue()),
                                                         OffsetFill.getValue(),
                                                         OffsetOpenResult.getValue(),
@@ -1095,6 +1102,7 @@ void SubShapeBinder::buildShape(TopoShape &result)
                     makeOffset(s, false);
             }
 
+            rule.finish();
             result.makECompound(results);
 
             doFuse();
@@ -1304,6 +1312,13 @@ void SubShapeBinder::collapseGeoChildren()
         Support.removeValue(obj);
     if (newVals.size())
         setLinks(std::move(newVals));
+}
+
+void SubShapeBinder::onBeforeChange(const App::Property *prop) {
+    inherited::onBeforeChange(prop);
+    if (prop == &Offset || prop == &OffsetJoinType || prop == &OffsetFill
+            || prop == &OffsetOpenResult || prop == &OffsetIntersection)
+        Offset2DRule::settingSet(*this, *prop, _OffsetRule);
 }
 
 void SubShapeBinder::onChanged(const App::Property *prop) {

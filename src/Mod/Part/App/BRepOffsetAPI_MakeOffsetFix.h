@@ -99,6 +99,14 @@ public:
     //! must be a wire or a compound of wires
     TopoDS_Shape Replace(GeomAbs_CurveType, const TopoDS_Shape& S) const;
 
+    /// Of a wire of one edge whose offset comes apart into several, Generated()
+    /// tells them all, not only the last. Off by default: the elements of an
+    /// offset made without it keep their names (register 1326).
+    void setKeepsAll(bool on)
+    {
+        myKeepsAll = on;
+    }
+
 private:
     TopoDS_Wire ReplaceEdges(GeomAbs_CurveType, const TopoDS_Wire& S) const;
     void MakeWire(TopoDS_Shape&);
@@ -106,6 +114,7 @@ private:
 private:
     GeomAbs_JoinType myJoin;
     Standard_Boolean myIsOpenResult;
+    bool myKeepsAll = false;
     std::unique_ptr<BRepOffsetAPI_MakeOffset> mkOffset;
     std::list<std::pair<TopoDS_Shape, TopLoc_Location> > myLocations;
     std::unordered_map<TopoDS_Shape, TopTools_ListOfShape, ShapeHasher, ShapeHasher> myMap;

@@ -24,6 +24,7 @@
 
 #ifndef _PreComp_
 # include <QAction>
+# include <QCoreApplication>
 # include <QMenu>
 
 # include <TopExp.hxx>
@@ -48,6 +49,7 @@
 #include <Mod/Part/App/FeatureMirroring.h>
 #include <Mod/Part/App/FeatureOffset.h>
 #include <Mod/Part/App/FeatureRevolution.h>
+#include <Mod/Part/App/Offset2DRule.h>
 #include <Mod/Part/App/PartFeatures.h>
 
 #include "ViewProviderMirror.h"
@@ -567,6 +569,17 @@ bool ViewProviderOffset::onDelete(const std::vector<std::string> &)
 // ---------------------------------------
 
 PROPERTY_SOURCE(PartGui::ViewProviderOffset2D, PartGui::ViewProviderOffset)
+
+QString ViewProviderOffset2D::getToolTip(const QByteArray &iconTag) const
+{
+    const QString tip = ViewProviderOffset::getToolTip(iconTag);
+    const auto offset = Base::freecad_dynamic_cast<Part::Offset2D>(getObject());
+    if (offset && tip.isEmpty()) {
+        if (const char *note = Part::Offset2DRule::note(offset->_OffsetRule))
+            return QCoreApplication::translate("Part::Offset2D", note);
+    }
+    return tip;
+}
 
 
 // ---------------------------------------

@@ -52,6 +52,7 @@
 #include <Gui/Selection.h>
 #include <Gui/Tree.h>
 
+#include <Mod/Part/App/Offset2DRule.h>
 #include <Mod/Part/App/SubShapeBinder.h>
 #include <Mod/Part/App/BodyBase.h>
 #include <Mod/Part/Gui/PartParams.h>
@@ -577,6 +578,11 @@ QString ViewProviderSubShapeBinder::getToolTip(const QByteArray &tag) const
                         hit ? QObject::tr("Bound objects with this icon:")
                             : QObject::tr("Bound objects:"),
                         QString::fromUtf8(ss.str().c_str()));
+    }
+
+    if (const char *note = Part::Offset2DRule::note(self->_OffsetRule)) {
+        const QString older = QApplication::translate("Part::Offset2D", note);
+        bindInfo = bindInfo.isEmpty() ? older : older + QStringLiteral("\n\n") + bindInfo;
     }
 
     if (Gui::isTreeViewDragging()) {

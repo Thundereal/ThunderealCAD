@@ -73,6 +73,10 @@ public:
     Offset2D();
     ~Offset2D() override;
 
+    /// How several outlines are offset together (Offset2DRule): Each for an
+    /// object made now, Unset for one from a file before register 1326
+    App::PropertyInteger _OffsetRule;
+
     /** @name methods override feature */
     //@{
     /// recalculate the feature
@@ -81,7 +85,11 @@ public:
     const char* getViewProviderName() const override {
         return "PartGui::ViewProviderOffset2D";
     }
+    void setupObject() override;
     //@}
+
+protected:
+    void onBeforeChange(const App::Property *prop) override;
 };
 
 }

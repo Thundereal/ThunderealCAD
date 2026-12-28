@@ -30,6 +30,7 @@
 #include <App/Document.h>
 #include "FeatureOffset.h"
 #include "OCCTFork.h"
+#include "Offset2DRule.h"
 
 
 using namespace Part;
@@ -122,6 +123,10 @@ Offset2D::Offset2D()
 {
     this->SelfIntersection.setStatus(App::Property::Status::Hidden, true);
     this->Mode.setValue(1); //switch to Pipe mode by default, because skin mode does not function properly on closed profiles.
+    ADD_PROPERTY_TYPE(_OffsetRule, (Offset2DRule::Unset), "Offset",
+                      (App::PropertyType)(App::Prop_Hidden | App::Prop_Output),
+                      "How outlines offset together are made: 1 for each by itself, all growing or "
+                      "all shrinking; -1 for the older rule, by the way each was drawn");
 }
 
 Offset2D::~Offset2D() = default;
@@ -141,6 +146,19 @@ short Offset2D::mustExecute() const
     if (Intersection.isTouched())
         return 1;
     return 0;
+}
+
+void Offset2D::setupObject()
+{
+    Part::Offset::setupObject();
+    _OffsetRule.setValue(Offset2DRule::Each);
+}
+
+void Offset2D::onBeforeChange(const App::Property *prop)
+{
+    Part::Offset::onBeforeChange(prop);
+    if (prop == &Value || prop == &Mode || prop == &Join || prop == &Intersection || prop == &Fill)
+        Offset2DRule::settingSet(*this, *prop, _OffsetRule);
 }
 
 App::DocumentObjectExecReturn *Offset2D::execute()
@@ -163,8 +181,9 @@ App::DocumentObjectExecReturn *Offset2D::execute()
 #ifdef FC_NO_ELEMENT_MAP
     this->Shape.setValue(shape.makeOffset2D(offset, join, fill, mode == 0, inter));
 #else
-    this->Shape.setValue(TopoShape(0,getDocument()->getStringHasher()).makEOffset2D(
-                shape,offset,join,fill,mode==0,inter));
+    Offset2DRule rule(*this, _OffsetRule);
+    this->Shape.setValue(rule.make(shape,getDocument()->getStringHasher(),offset,join,fill,mode==0,inter));
+    rule.finish();
 #endif
     return Part::Feature::execute();
 }

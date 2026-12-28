@@ -1798,6 +1798,13 @@ public:
                 offsetMode,join,fill,op);
     }
 
+    /// What an offset of several wires, each by itself, tells
+    struct EachWire {
+        /// How many of the wires left nothing: shrunk away, or covered by
+        /// the offset of another
+        int swallowed = 0;
+    };
+
     /** Make a 2D offset of a given shape
      *
      * @param source: source shape of edge, wire, face, or compound
@@ -1810,6 +1817,14 @@ public:
      *                      shape separately.
      * @param op: optional string to be encoded into topo naming for indicating
      *            the operation
+     * @param each: if given, wires that are offset together, those of one
+     *              face too, all grow by a positive offset and all shrink by a
+     *              negative one, a hole the other way, whichever way each runs
+     *              (MakeOffsetWires, register 1326). If not, they go by OCCT's
+     *              own offset of several wires, as they always did: it goes by
+     *              the way each wire runs, and with an ellipse or a spline
+     *              among them it may end the program. One wire alone is the
+     *              same both ways.
      *
      * @return The original content of this TopoShape is discarded and replaced
      *         with the new shape. The function returns the TopoShape itself as
@@ -1817,7 +1832,8 @@ public:
      *         for the same shape in the same line of code.
      */
     TopoShape &makEOffset2D(const TopoShape &source, double offset, JoinType join=JoinType::Arc, bool fill=false, 
-            bool allowOpenResult=false, bool intersection=false, const char *op=nullptr);
+            bool allowOpenResult=false, bool intersection=false, const char *op=nullptr,
+            EachWire *each=nullptr);
     /** Make a 2D offset of a given shape
      *
      * @param source: source shape of edge, wire, face, or compound
@@ -1830,12 +1846,20 @@ public:
      *                      shape separately.
      * @param op: optional string to be encoded into topo naming for indicating
      *            the operation
+     * @param each: if given, wires that are offset together, those of one
+     *              face too, all grow by a positive offset and all shrink by a
+     *              negative one, a hole the other way, whichever way each runs
+     *              (MakeOffsetWires, register 1326). If not, they go by OCCT's
+     *              own offset of several wires, as they always did: it goes by
+     *              the way each wire runs, and with an ellipse or a spline
+     *              among them it may end the program. One wire alone is the
+     *              same both ways.
      *
      * @return Return the new shape. The TopoShape itself is not modified.
      */
     TopoShape makEOffset2D(double offset, JoinType join=JoinType::Arc, bool fill=false, bool allowOpenResult=false, 
-            bool intersection=false, const char *op=nullptr) const {
-        return TopoShape(0,Hasher).makEOffset2D(*this,offset,join,fill,allowOpenResult,intersection,op);
+            bool intersection=false, const char *op=nullptr, EachWire *each=nullptr) const {
+        return TopoShape(0,Hasher).makEOffset2D(*this,offset,join,fill,allowOpenResult,intersection,op,each);
     }
 
     /** Make a 2D offset of face with separate control for outer and inner (hole) wires

@@ -353,6 +353,43 @@ int TransactionListModel::rowOf(int64_t seq) const
     return static_cast<int>(it - _order.begin());
 }
 
+int TransactionListModel::hiddenBy(int64_t seq) const
+{
+    const App::LogRowHead* h = rowHead(seq);
+    if (!h || rowOf(seq) >= 0) {
+        return 0;
+    }
+    int by = 0;
+    if (!_filters.text.isEmpty() && _matched.count(seq) == 0) {
+        by |= HidesText;
+    }
+    if (_filters.hideRecords && h->record) {
+        by |= HidesRecord;
+    }
+    if (!_filters.showLogins && h->login) {
+        by |= HidesLogin;
+    }
+    try {
+        if (!_filters.allBranches && _store && _head) {
+            const auto chain = _store->chainSeqs(_head());
+            if (std::find(chain.begin(), chain.end(), seq) == chain.end()) {
+                by |= HidesBranch;
+            }
+        }
+        if (_filters.onlySelection && _store) {
+            const auto touching = _store->rowsTouching(
+                std::vector<long>(_filters.selected.begin(), _filters.selected.end()));
+            if (std::find(touching.begin(), touching.end(), seq) == touching.end()) {
+                by |= HidesSelection;
+            }
+        }
+    }
+    catch (Base::Exception& e) {
+        FC_ERR("transaction list: " << e.what());
+    }
+    return by;
+}
+
 int64_t TransactionListModel::seqAt(int row) const
 {
     return row >= 0 && row < static_cast<int>(_order.size()) ? _order[row] : 0;

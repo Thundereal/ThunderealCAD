@@ -324,6 +324,7 @@ public:
     { return inner().transactionsBetween(first, last, withScript); }
     std::vector<int64_t> chainSeqs(int64_t head, int64_t from) override
     { return inner().chainSeqs(head, from); }
+    std::vector<int64_t> invertedBy(int64_t seq) override { return inner().invertedBy(seq); }
     std::string script(int64_t seq) override { return inner().script(seq); }
     void setGroup(const std::vector<int64_t>& seqs, int64_t group) override
     { inner().setGroup(seqs, group); }

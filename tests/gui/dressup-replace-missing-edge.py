@@ -22,6 +22,7 @@ so the top edge's reference is missing ("?Edge" row). In edit. Claims:
 Moves the mouse pointer and clicks in the 3D view: run on a real screen.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -33,6 +34,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_to_window  # noqa: E402
 
 Qt = QtCore.Qt
 OUT = os.environ["GT_OUT"]
@@ -107,11 +111,7 @@ def spot(face):
 
 
 def to_window(x, y):
-    width, height = view().getSize()
-    w = view().graphicsView()
-    local = QtCore.QPoint(int(x), int(height - 1 - y))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return view_to_window(view(), x, y)
 
 
 def click(x, y):

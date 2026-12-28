@@ -25,6 +25,7 @@ through the window, as a hand would. Claims:
 Runs with QT_QPA_PLATFORM=offscreen.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -37,6 +38,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_to_window  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -101,10 +105,6 @@ def mw():
 
 def view():
     return FreeCADGui.getDocument(state["doc"]).ActiveView
-
-
-def viewer_widget():
-    return view().graphicsView()
 
 
 def field_text(node, name):
@@ -235,11 +235,7 @@ def find_pixels(center, reach=70, step=2):
 
 def to_window(x, y):
     """A viewport pixel as a point of the main window"""
-    width, height = view().getSize()
-    w = viewer_widget()
-    local = QtCore.QPoint(int(x), int(height - 1 - y))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return view_to_window(view(), x, y)
 
 
 def move_to(x, y):

@@ -16,7 +16,10 @@ Claims, of an offset of a rectangle and of one drawn the other way round:
   - its panel opened and cancelled leaves it;
   - its panel opened and closed with OK, nothing changed in it, has both
     outlines shrunk, and the note is gone from the tip;
-  - one undo has the older one back, with its note.
+  - one undo has the older one back, with its note;
+  - its source gets a spline, with which the older way may end the program: made
+    by the present rule, which the report view says once, and the note is gone,
+    there and from the tip.
 """
 # gui-test: offscreen-only
 # (scripts/gui-test.cmd and gui-test.sh: it holds only on QT_QPA_PLATFORM=offscreen
@@ -36,6 +39,7 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 QTest = QtTest.QTest
 NOTE = "Made by an older rule: some outlines grew and others shrank."
+ANEW = "made anew by the present rule"
 V = FreeCAD.Vector
 
 
@@ -119,11 +123,11 @@ def widths(obj):
     return sorted(round(w.BoundBox.XLength, 3) for w in obj.Shape.Wires)
 
 
-def told():
-    """How often the report view has the note"""
+def told(text=NOTE):
+    """How often the report view has the note, or another text"""
     for w in mw().findChildren(QtWidgets.QTextEdit):
         if w.metaObject().className() == "Gui::DockWnd::ReportOutput":
-            return w.toPlainText().count(NOTE)
+            return w.toPlainText().count(text)
     return None
 
 
@@ -210,6 +214,22 @@ def run():
               and widths(older) == [26, 34], (older._OffsetRule, widths(older)))
         tip = tip_of("Older")
         check("... with its note", NOTE in tip, tip)
+
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(120, 10, 0), V(132, 2, 0), V(144, 10, 0), V(132, 18, 0)],
+                      PeriodicFlag=True)
+    was = told(), told(ANEW)
+    for how in ("a spline comes in", "again"):
+        source.Shape = Part.makeCompound([rectangle(0), rectangle(60, True),
+                                          Part.Wire(curve.toShape())])
+        doc.recompute([older])
+        settle(400)
+        check("%s: by the present rule, all shrank" % how, older._OffsetRule == 1
+              and max(widths(older)) == 26, (older._OffsetRule, widths(older)))
+        check("%s: the report view has said so once, and the note no more" % how,
+              (told(), told(ANEW)) == (was[0], was[1] + 1), (was, told(), told(ANEW)))
+    tip = tip_of("Older")
+    check("the note is gone from its tip then", tip in ("", "Older"), tip)
 
 
 def start():

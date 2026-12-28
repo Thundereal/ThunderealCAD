@@ -3626,6 +3626,49 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(here[("Binder", "Support")], [["Cut", ["Face11"]]])
         self.assertEqual(worker, here)
 
+    def testTheRuleAnOffsetIsFoundToHaveComesBack(self):
+        """An offset of two outlines from an older file (_OffsetRule 0) is made
+        both ways by its execute(), which writes the rule it finds: -1 where one
+        outline grew and the other shrank, 1 where both ways are the same. Found
+        by a worker, it is the document's, with the shape made by it, and the
+        next recompute goes by it (register 1326)"""
+        import Part
+
+        def rectangle(x, back=False):
+            at = [App.Vector(x + u, v, 0) for u, v in ((0, 0), (30, 0), (30, 20), (0, 20))]
+            if back:
+                at.reverse()
+            return Part.makePolygon(at + at[:1])
+
+        def widths(name):
+            wires = self.doc.getObject(name).Shape.Wires
+            return sorted(round(w.BoundBox.XLength, 3) for w in wires)
+
+        for name, back in (("Apart", True), ("Alike", False)):
+            source = self.doc.addObject("Part::Feature", name + "Source")
+            source.Shape = Part.makeCompound([rectangle(0), rectangle(60, back)])
+            offset = self.doc.addObject("Part::Offset2D", name)
+            offset.Source = source
+            offset.Value = -2
+            offset.Intersection = True
+            offset._OffsetRule = 0
+        self.byWorker()
+        apart, alike = self.doc.Apart, self.doc.Alike
+        self.assertEqual((widths("Apart"), widths("Alike")), ([26, 34], [26, 26]))
+        self.assertEqual((apart._OffsetRule, alike._OffsetRule), (-1, 1))
+        self.assertEqual(self.touched(), [])
+        # and from -1 to 1: a spline comes in
+        curve = Part.BSplineCurve()
+        points = [App.Vector(120 + u, v, 0) for u, v in ((0, 10), (12, 2), (24, 10), (12, 18))]
+        curve.interpolate(points, PeriodicFlag=True)
+        self.doc.ApartSource.Shape = Part.makeCompound(
+            [rectangle(0), rectangle(60, True), Part.Wire(curve.toShape())]
+        )
+        self.byWorker()
+        self.assertEqual(apart._OffsetRule, 1)
+        self.assertEqual(widths("Apart")[1:], [26, 26])
+        self.assertEqual(self.touched(), [])
+
     def testABinderOnASplitsSolidIsMadeFromTheSolidTheSplitMade(self):
         """A PartDesign::Split writes its solids' shapes in its own execute()
         (Split::execute(), child->Shape.setValue()), and a binder on one of

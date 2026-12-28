@@ -431,6 +431,33 @@ class Offset2DRuleTest(unittest.TestCase):
         self.assertEqual(offset._OffsetRule, 1)
         self.assertEqual(len(offset.Shape.Wires), 3)
 
+    def test_from_before_then_with_a_spline(self):
+        """By the older rule, and its source gets a spline: the older way may
+        end the program now, and it is by the new one from then on"""
+        source, offset = self.offset(self.DRAWN, rule=0)
+        self.assertEqual(offset._OffsetRule, -1)
+        source.Shape = Part.makeCompound([rectangle(0), rectangle(60, True), spline(120)])
+        self.doc.recompute()
+        self.assertEqual(offset._OffsetRule, 1)
+        got = widths(offset.Shape)
+        self.assertEqual(got[:2], [26, 26])
+        self.assertAlmostEqual(got[2], KINDS[spline][0] - 4, delta=KINDS[spline][1])
+
+    def test_from_before_then_one_alone(self):
+        """By the older rule, and its source is one outline for a while:
+        nothing is made by a rule then, and what comes after is looked at anew"""
+        source, offset = self.offset(self.DRAWN, rule=0)
+        for shapes, rule, made in (
+            ([rectangle(0)], 0, [26]),
+            (self.DRAWN, -1, [26, 34]),
+            ([rectangle(0)], 0, [26]),
+            (self.ALIKE, 1, [26, 26]),
+        ):
+            source.Shape = Part.makeCompound(list(shapes))
+            self.doc.recompute()
+            self.assertEqual(widths(offset.Shape), made)
+            self.assertEqual(offset._OffsetRule, rule)
+
     def test_a_setting_makes_it_anew(self):
         """Any of its settings, set to another value or to the one it has, and
         undone with that"""
@@ -508,16 +535,14 @@ class Offset2DRuleTest(unittest.TestCase):
         finally:
             os.remove(path)
 
-    def binder(self, by, rule=None):
+    def plate(self, *holes):
         source = self.doc.addObject("Part::Feature", "Plate")
-        source.Shape = Part.makeFace(
-            [
-                rectangle(0, width=100, height=60),
-                rectangle(20, y=20, width=20),
-                rectangle(60, y=20, width=20),
-            ],
-            "Part::FaceMakerBullseye",
-        )
+        outline = rectangle(0, width=100, height=60)
+        source.Shape = Part.makeFace([outline, *holes], "Part::FaceMakerBullseye")
+        return source
+
+    def binder(self, by, rule=None):
+        source = self.plate(rectangle(20, y=20, width=20), rectangle(60, y=20, width=20))
         binder = self.doc.addObject("PartDesign::SubShapeBinder", "Binder")
         binder.Support = [(source, ("Face1",))]
         binder.Offset = by
@@ -549,3 +574,25 @@ class Offset2DRuleTest(unittest.TestCase):
         self.doc.undo()
         self.assertEqual(binder._OffsetRule, -1)
         self.assertEqual(widths(binder.Shape), before)
+
+    def test_binder_of_two_faces(self):
+        """One face is as the file has it, by the older rule; the other has a
+        spline and is made by the new one. The rule is the older one's as long
+        as there is such a face"""
+        squares = self.plate(rectangle(20, y=20, width=20), rectangle(60, y=20, width=20))
+        curved = self.plate(spline(30))
+        binder = self.doc.addObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(squares, ("Face1",)), (curved, ("Face1",))]
+        binder.Offset = 2
+        binder._OffsetRule = 0
+        for _ in range(2):
+            self.doc.recompute()
+            self.assertEqual(binder._OffsetRule, -1)
+            self.assertTrue(binder.isValid())
+            made = [widths(f) for f in binder.Shape.Faces]
+            self.assertEqual(sorted(w[0] for w in made), [96, 104])
+            binder.touch()
+        squares.Shape = curved.Shape
+        self.doc.recompute()
+        self.assertEqual(binder._OffsetRule, 1)
+        self.assertEqual([widths(f)[0] for f in binder.Shape.Faces], [104, 104])

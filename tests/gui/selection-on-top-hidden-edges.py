@@ -162,8 +162,11 @@ def plain(kind):
         view = view3d()
         image = picture(kind + "-plain")
         gl = gl_widget()
-        sx = image.width() / float(gl.width())
-        sy = image.height() / float(gl.height())
+        # a point on the viewport is in the view's own pixels, as the picture is;
+        # the widget counts in points, half as many on a screen of 2x
+        across, down = view.getSize()
+        sx = image.width() / float(across)
+        sy = image.height() / float(down)
         box = FreeCAD.ActiveDocument.getObject("Box")
         direction = view.getViewDirection()
         far = max((v.Point for v in box.Shape.Vertexes), key=lambda p: p.dot(direction))

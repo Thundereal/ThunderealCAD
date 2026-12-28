@@ -51,12 +51,16 @@ Scored against the tree before the change: a, b, c, e, f fail, the others
 pass. With the old flush push put back, the same five fail.
 """
 import os
+import sys
 import time
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_point, view_ratio  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -172,18 +176,20 @@ def box_doc(name):
 
 
 def face_pixel(view, w, box):
-    """A pixel (Qt, y down) whose pick is a face of the box, and the face"""
+    """A point of the widget (Qt, y down) whose pick is a face of the box, and the face"""
     for i, f in enumerate(box.Shape.Faces):
         x, y = view.getPointOnScreen(f.CenterOfMass)
         info = view.getObjectInfo((int(x), int(y)))
         if info and str(info.get("Component", "")).endswith("Face%d" % (i + 1)):
-            return (int(x), int(w.height() - y)), "Face%d" % (i + 1)
+            at = view_point(view, int(x), int(y))
+            return (at.x(), at.y()), "Face%d" % (i + 1)
     return None, None
 
 
 def empty_pixel(view, w):
+    ratio = view_ratio(view)
     for x, y in ((8, 8), (w.width() - 8, 8), (8, w.height() - 8)):
-        if not view.getObjectInfo((x, w.height() - y)):
+        if not view.getObjectInfo((int(x * ratio), int((w.height() - y) * ratio))):
             return (x, y)
     return None
 

@@ -96,6 +96,8 @@ public:
     /// drop says its writer where it is shown, with no log on (sec 109)
     static std::string designChangedBy(const DocumentObject* obj, const Property* prop,
                                        const char* what);
+    /// Whether a job's error, or a recompute's reason, is one of these
+    static bool isDesignChanged(const std::string& reason);
     /// Whether `obj` would run at the next recompute by a link: one of its
     /// links that recomputes reads touched -- its target moved since it last
     /// ran -- which no file keeps. So the copy a worker opens writes such an

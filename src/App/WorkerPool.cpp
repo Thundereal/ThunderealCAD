@@ -149,6 +149,11 @@ fastsignals::signal<void(const WorkerPool&)> WorkerPool::signalChanged;
 fastsignals::signal<void(const std::string&)> WorkerPool::signalUnavailable;
 const char* const WorkerPool::NotAnEdit = "the document changed under it, by no edit";
 
+bool WorkerPool::isDesignChanged(const std::string& reason)
+{
+    return reason.rfind("the design changed", 0) == 0;
+}
+
 std::string WorkerPool::designChangedBy(const DocumentObject* obj, const Property* prop,
                                         const char* what)
 {

@@ -5204,6 +5204,12 @@ fc_add_gui_test(GuiSelectingGroupSays_tests_run selecting-group-says.py --timeou
 # put back) is not registered: it needs node, puppeteer-core and a Chrome.
 fc_add_gui_test(GuiServePMIView_tests_run serve-pmi-view.py --timeout 200)
 
+# A part cut open is filled and hatched where it is cut in a real browser's view, by
+# its pixels (1305). Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServeCutBrowser_tests_run
+                serve-cut-browser.py
+                --timeout 300)
+
 # A PMI view made active in a real browser's view (docs/GDandT.md sec 10.16).
 # Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
 fc_add_gui_test(GuiServePmiViewBrowser_tests_run

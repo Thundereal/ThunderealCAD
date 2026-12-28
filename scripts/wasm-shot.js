@@ -22,6 +22,8 @@ const oneScene = require('./browser-capture');
   const out = process.argv[3] || 'shot.png';
   if (!url) { console.error('usage: node wasm-shot.js <url> <out.png>'); process.exit(1); }
   const browser = await puppeteer.launch({
+    // puppeteer-core brings no browser of its own
+    executablePath: process.env.CHROME || undefined,
     headless: 'new',
     args: ['--no-sandbox', '--enable-unsafe-swiftshader',
            '--use-angle=swiftshader', oneScene.windowArg({width: 1100, height: 900})],

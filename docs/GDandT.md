@@ -1439,7 +1439,7 @@ template preference. For each PMI view it adds a part view:
 - looking as the view's camera does (`Direction` and `XDirection` from `Camera`, in the set's
   frame turned into the document's);
 - at the objects the view shows (`Objects`, else the set's part);
-- its label "<name> view", its caption the name;
+- named `PMIDrawing`, shown as "PMI Drawing" (register 1323; a PMI view is `PMIView`, "PMI View"), its caption the PMI view's name;
 - linked to the PMI view by a `PMIView` property (`App::PropertyLinkGlobal`).
 
 A view **clipped** square to its camera becomes a `DrawViewSection`:

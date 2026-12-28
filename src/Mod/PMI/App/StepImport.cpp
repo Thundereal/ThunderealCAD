@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include "PreCompiled.h"
+#include <cstring>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -2699,12 +2700,14 @@ private:
         if (up.IsParallel(z, Precision::Angular())) {
             return skip(l, "view", "its up direction is its direction of sight");
         }
-        auto v = static_cast<View*>(_info.doc->addObject("PMI::View", "View"));
+        auto v = static_cast<View*>(_info.doc->addObject("PMI::View", "PMIView"));
         s->addObject(v);
         std::string name = text(obj->Name());
-        if (!name.empty()) {
-            v->Label.setValue(name);
+        if (name.empty()) {
+            // Numbered as its name is
+            name = "PMI View" + std::string(v->getNameInDocument()).substr(std::strlen("PMIView"));
         }
+        v->Label.setValue(name);
         // The camera looks along -z with y up; its origin the point looked
         // at, here the one on the line of sight nearest the part
         gp_Dir x = up.Crossed(z);

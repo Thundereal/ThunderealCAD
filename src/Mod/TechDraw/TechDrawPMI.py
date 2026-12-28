@@ -2375,7 +2375,7 @@ def _plan(pv):
             bd, bx = _base_direction(normal, to_doc)
             brot = drawn.Rotation.inverted() * App.Rotation(bx, bd.cross(bx), bd, "ZXY")
             base = {"pview": None, "objs": objs, "dir": bd, "x": bx,
-                    "size": _extent(objs, brot), "label": pv.Label + " base"}
+                    "size": _extent(objs, brot)}
             plan["section"] = (base, normal, drawn.multVec(pv.ClipPlane.Base))
         else:
             plan["askew"] = True
@@ -2384,8 +2384,8 @@ def _plan(pv):
 
 def pageFromViews(pviews, page=None, annotate=True):
     """A TechDraw page drawing \\a pviews, PMI views: for each, a part view
-    looking as its camera does at what it shows, its name as caption (its
-    label "<name> view"), linked to it (`PMIView`). A view clipped square to
+    looking as its camera does at what it shows, named "PMI Drawing", the PMI
+    view's name its caption, linked to it (`PMIView`). A view clipped square to
     its camera is a section view, cut where it is clipped, the material in
     front taken away, on a base view seeing the cut edge-on. Laid out in a
     grid above the title block at one standard scale. With \\a annotate,
@@ -2458,28 +2458,28 @@ def pageFromViews(pviews, page=None, annotate=True):
         pv = plan["pview"]
         if "section" in plan:
             base, normal, origin = plan["section"]
-            dv = doc.addObject("TechDraw::DrawViewSection", "Section")
+            dv = doc.addObject("TechDraw::DrawViewSection", "PMIDrawing")
             dv.BaseView = base["view"]
             dv.SectionNormal = normal
             dv.SectionOrigin = origin
             dv.SectionSymbol = next(letters, "A")
         else:
-            dv = doc.addObject("TechDraw::DrawViewPart", "View")
+            dv = doc.addObject("TechDraw::DrawViewPart",
+                               "PMIDrawing" if pv is not None else "PMIDrawingBase")
         plan["view"] = dv
+        # Numbered as its name is
+        dv.Label = dv.Name.replace("PMIDrawing", "PMI Drawing").replace("Base", " Base")
         dv.Source = plan["objs"]
         dv.Direction = plan["dir"]
         dv.XDirection = plan["x"]
         dv.ScaleType = "Page"
-        if pv is None:
-            dv.Label = plan["label"]
-        else:
+        if pv is not None:
             dv.addProperty("App::PropertyLinkGlobal", "PMIView", "PMI",
                            "The PMI view it draws: its annotations are the ones imported")
             dv.PMIView = pv
             # What it has now is what the import to come is of: the page is
             # not out of date meanwhile
             _remember(dv, _members(pv), [])
-            dv.Label = pv.Label + " view"
             dv.Caption = pv.Label
         # Placed once on the page: adding it puts it at the middle
         page.addView(dv)

@@ -97,6 +97,13 @@ public:
     void setDisplayMode(const char* mode) override;
     bool doubleClicked() override;
     void setupContextMenu(QMenu* menu, QObject* receiver, const char* member) override;
+    /// In edit, where it cuts the part open is set in the 3D view (register
+    /// 1306, TaskClip)
+    bool setEdit(int ModNum) override;
+    void unsetEdit(int ModNum) override;
+    /// Itself, another PMI view or an annotation: with itself its edit ends
+    bool acceptDeletionInEdit(const App::DocumentObject* obj) override;
+    void makeWayForDeletion(const std::vector<App::DocumentObject*>& objs) override;
     bool onDelete(const std::vector<std::string>& subs) override;
     /// Removed by any way (an undo of its creation, removeObject, its
     /// set's deletion), not only Std_Delete: the views it is active in get

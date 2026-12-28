@@ -108,6 +108,7 @@
 #include <Gui/View3DInventorViewer.h>
 
 #include "TaskCallout.h"
+#include "TaskClip.h"
 #include "ViewProviderCallout.h"
 #include "ViewProviderView.h"
 
@@ -1143,7 +1144,25 @@ bool ViewProviderCallout::doubleClicked()
         return false;
     }
     if (auto dlg = Gui::Control().activeDialog()) {
+        // The edit up is taken as with OK, and this one opens once its panel
+        // is gone
+        auto goOn = [dlg, callout] {
+            Gui::Control().accept(dlg->owner());
+            App::DocumentObjectT next(callout);
+            const bool pick = pickNext;
+            QTimer::singleShot(0, qApp, [next, pick]() {
+                auto vp = freecad_cast<ViewProviderCallout*>(
+                    Gui::Application::Instance->getViewProvider(next.getObject()));
+                if (vp && !Gui::Control().activeDialog()) {
+                    pick ? vp->reattach() : vp->doubleClicked();
+                }
+            });
+            return true;
+        };
         auto mine = qobject_cast<TaskDlgCallout*>(dlg);
+        if (qobject_cast<TaskDlgClip*>(dlg)) {
+            return goOn();
+        }
         if (!mine) {
             // A panel of something else is up: it stays, with what is in it
             return false;
@@ -1164,19 +1183,8 @@ bool ViewProviderCallout::doubleClicked()
             return true;
         }
         if (mine->object() != callout) {
-            // One of another document: that edit is taken as with OK, and
-            // this one opens once its panel is gone
-            Gui::Control().accept(dlg->owner());
-            App::DocumentObjectT next(callout);
-            const bool pick = pickNext;
-            QTimer::singleShot(0, qApp, [next, pick]() {
-                auto vp = freecad_cast<ViewProviderCallout*>(
-                    Gui::Application::Instance->getViewProvider(next.getObject()));
-                if (vp && !Gui::Control().activeDialog()) {
-                    pick ? vp->reattach() : vp->doubleClicked();
-                }
-            });
-            return true;
+            // One of another document
+            return goOn();
         }
     }
     const char* doc = callout->getDocument()->getName();

@@ -663,7 +663,7 @@ bool Api::slanted(const View* view)
 {
     // By the part's own axes, which for a plain shape that stands turned are
     // not those its annotations are in (View::frame())
-    Base::Rotation turn = view->Camera.getValue().getRotation();
+    Base::Rotation turn = (view->toOwnPlace() * view->Camera.getValue()).getRotation();
     auto set = view->getSet();
     if (auto part = set ? set->getPart() : nullptr) {
         turn = App::GeoFeature::getGlobalPlacement(part).getRotation().inverse() * turn;

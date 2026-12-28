@@ -1841,7 +1841,10 @@ private:
     /// the part's extent fills.
     void view(View* v, Exported& ex)
     {
-        gp_Trsf cam = ex.documentToLabel * trsfOf(v->Camera.getValue());
+        // Of a part seen through a link, as it would be where it stands: the
+        // file has the view with the part's shape (register 1276)
+        const Base::Placement own = v->toOwnPlace();
+        gp_Trsf cam = ex.documentToLabel * trsfOf(own * v->Camera.getValue());
         gp_Ax2 frame = ax2Of(cam);
         gp_Pnt at = frame.Location();
         gp_Dir z = frame.Direction();
@@ -1878,7 +1881,7 @@ private:
         // plane's normal says (NIST FTC-11's section view)
         NCollection_Sequence<TDF_Label> planes;
         if (v->Clip.getValue()) {
-            gp_Ax2 cut = ax2Of(ex.documentToLabel * trsfOf(v->ClipPlane.getValue()));
+            gp_Ax2 cut = ax2Of(ex.documentToLabel * trsfOf(own * v->ClipPlane.getValue()));
             Handle(XCAFDoc_ClippingPlaneTool) clipping =
                 XCAFDoc_DocumentTool::ClippingPlaneTool(_info.hDoc->Main());
             planes.Append(clipping->AddClippingPlane(gp_Pln(gp_Ax3(cut)),

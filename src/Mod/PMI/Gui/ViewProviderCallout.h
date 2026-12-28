@@ -28,6 +28,7 @@
 #include <memory>
 #include <vector>
 #include <gp_Ax3.hxx>
+#include <Inventor/SbMatrix.h>
 #include <Inventor/SbVec2s.h>
 #include <App/DocumentObserver.h>
 #include <Base/Placement.h>
@@ -257,11 +258,20 @@ private:
     /// key says that more than one is being selected
     ViewProviderCallout* pressedOther(const SbVec2s& cursorPos,
                                       const Gui::ViewerContext* viewer) const;
-    /// Whether the pointer at \a cursorPos is on its strokes
-    bool isUnder(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const;
+    /// Whether the pointer at \a cursorPos is on its strokes, wherever that
+    /// view shows it, through links too. \a space is given its own space in
+    /// the view's at the place the pointer is on
+    bool isUnder(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer,
+                 Base::Placement* space = nullptr) const;
+    /// Its space in \a viewer where it is worked on: of the places it is
+    /// shown at the one it was pressed or made at last, else the one its edit
+    /// was opened through, else as for a PMI view (ViewProviderView::whereSeen())
+    /// or the first
+    bool seenIn(const Gui::ViewerContext* viewer, Base::Placement& space) const;
     /// Whether the pointer at \a cursorPos is on its strokes with its panel
-    /// up: where a press takes it for a drag
-    bool grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const;
+    /// up: where a press takes it for a drag. \a space as isUnder()'s
+    bool grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer,
+               Base::Placement* space = nullptr) const;
 
     /// The way to \a obj through its part, as the tree has it
     static App::SubObjectT pathTo(const App::DocumentObject* obj);
@@ -315,6 +325,11 @@ private:
         Base::Vector3d from;         ///< the pointer on that plane at the press
     };
     Drag _drag;
+
+    /// isUnder()'s: the places a view showed it at, and that view's scene then
+    mutable std::vector<SbMatrix> _shownAt;
+    mutable const SoNode* _shownIn = nullptr;
+    mutable SbUniqueId _shownId = 0;
 };
 
 /** A toleranced feature as an object of its own, which files from before

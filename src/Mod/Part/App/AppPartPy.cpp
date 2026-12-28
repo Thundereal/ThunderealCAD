@@ -457,6 +457,11 @@ public:
             "meshDigest(shape) -> str: every triangulation and edge polygon the\n"
             "shape holds, counted and as a digest"
         );
+        add_varargs_method("meshReserve",&Module::meshReserve,
+            "meshReserve(shape) -> int: the memory in bytes a helper is reckoned to take\n"
+            "for a mesh of the shape: how much room its call waits for beside others\n"
+            "(Part::meshReserve)"
+        );
         add_varargs_method("meshServiceInfo",&Module::meshServiceInfo,
             "meshServiceInfo() -> dict: the meshes made here and by helpers, and\n"
             "what they cost (Part::meshServiceInfo, App::ServiceWorkers::info)"
@@ -1229,6 +1234,16 @@ private:
         return Py::None();
     }
 
+    Py::Object meshReserve(const Py::Tuple& args)
+    {
+        PyObject *shape;
+        if (!PyArg_ParseTuple(args.ptr(), "O!", &(Part::TopoShapePy::Type), &shape))
+            throw Py::Exception();
+        const TopoDS_Shape s = static_cast<TopoShapePy*>(shape)->getTopoShapePtr()->getShape();
+        if (s.IsNull())
+            throw Py::ValueError("the shape is null");
+        return Py::Long(static_cast<long>(Part::meshReserve(s)));
+    }
     Py::Object meshServiceInfo(const Py::Tuple& args)
     {
         if (!PyArg_ParseTuple(args.ptr(), ""))

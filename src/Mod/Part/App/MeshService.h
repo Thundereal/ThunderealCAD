@@ -113,6 +113,17 @@ PartExport void meshShapeExactly(const TopoDS_Shape& shape, double deflection, b
 PartExport TopoDS_Shape meshedCopy(const TopoDS_Shape& shape, double deflection, bool relative,
                                    double angle, bool parallel, const char* what = nullptr);
 
+/** The memory a helper is reckoned to take for a mesh of `shape`, in bytes
+ * (docs/WorkerProcess.md sec 126.1): how much room its call waits for beside
+ * others.
+ *
+ * Told of a shape of flat faces and straight edges alone, whose mesh takes the
+ * same however fine it is asked for. Of any other shape, what a call is given
+ * of which nothing is known. Of a large shape no more is looked at than it
+ * takes to come to that.
+ */
+PartExport std::size_t meshReserve(const TopoDS_Shape& shape);
+
 /// Whether meshShape() of `shape` at `deflection` and `angle` would be refused
 /// for the memory an ask no finer did not get: a view then asks for less detail
 PartExport bool meshRefusedForMemory(const TopoDS_Shape& shape, double deflection, double angle);

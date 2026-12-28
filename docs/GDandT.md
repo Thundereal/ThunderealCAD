@@ -2936,6 +2936,22 @@ this PMI view active is cut as it moves. A browser's is not cut, and has no such
 
 Test: `tests/gui/pmi-clip-on-screen.py`.
 
+### 10.47 An annotation dragged where a link shows it (register 1315, 2026-12-28)
+
+An annotation is drawn wherever its part is: by itself, and through every link to it. In edit the
+pointer was looked for at one of those places only, the first the scene has -- the part itself, also
+when it was hidden and seen only through a link. So nothing took it where it was seen, and an empty
+spot did where the hidden part would have had it.
+
+- **The pointer** is on its strokes at any place that 3D view shows it
+  (`ViewProviderCallout::isUnder()`), and at none where it does not. A drag is in the space of the
+  place it was pressed at.
+- **What reads the 3D view** -- the automatic place, "In the present view" -- takes the place it was
+  pressed or made at last, else the one its edit was opened through, else what a PMI view takes
+  (`ViewProviderView::whereSeen()`), else the first in the tree (`seenIn()`).
+
+Test: `tests/gui/pmi-drag-through-a-link.py`.
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

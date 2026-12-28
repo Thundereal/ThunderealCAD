@@ -1372,7 +1372,7 @@ def _unknown(dim):
         return ANGLE
     if dim.Type == "Distance" and len(sides) == 2:
         # A hole's or a pin's rim stands for it as its face does
-        axes = [_axis_of(refs) for refs in _refs(dim)]
+        axes = [_axis_of(refs) or _corner_of(refs) for refs in _refs(dim)]
         if all(axis or any(isinstance(f.Surface, Part.Plane) for f in side)
                for axis, side in zip(axes, sides)):
             return None
@@ -1454,11 +1454,33 @@ def _axis_of(refs):
     return None
 
 
+def _corner_of(refs):
+    """The corner one side of an annotation is on (_refs), a vertex in the document's
+    coordinates; or None: it is on something else, or on more"""
+    corners = _faces_of(refs, "Vertex")
+    return corners[0] if len(corners) == 1 and sum(len(subs) for _o, subs in refs) == 1 else None
+
+
+def _point_in(view, p, offset):
+    """The view's vertex where it shows the 3D point \\a p: (its name, the place), or
+    None"""
+    at = view.projectPoint(p, False) + offset
+    for i in range(len(view.getVertexNames())):
+        q = view.getVertexByIndex(i).Point
+        if abs(q.x - at.x) < 1e-4 and abs(q.y - at.y) < 1e-4:
+            return "Vertex%d" % i, q
+    return None
+
+
 def _hold(view, names, shape, refs, faces, direction, offset):
     """What a distance holds on to in the view for one of its two sides: (the
     view's element, its line's direction or None, a point of it) -- the line of a
-    plane seen edge-on, or, looking along a hole's or a pin's axis, the view's
-    own point at its centre; or None"""
+    plane seen edge-on, a corner's point, or, looking along a hole's or a pin's
+    axis, the view's own point at its centre; or None"""
+    corner = _corner_of(refs)
+    if corner is not None:
+        found = _point_in(view, corner.Point, offset) if offset is not None else None
+        return found and (found[0], None, found[1])
     axis = _axis_of(refs)
     if axis is None:
         found = _edge_on(view, names, shape, faces, direction)
@@ -1468,12 +1490,8 @@ def _hold(view, names, shape, refs, faces, direction, offset):
         return "Edge%d" % i, e.Curve.Direction, e.valueAt((e.FirstParameter + e.LastParameter) / 2)
     if offset is None or abs(axis[1].dot(direction)) < PARALLEL:
         return None
-    at = view.projectPoint(axis[0], False) + offset
-    for i in range(len(view.getVertexNames())):
-        p = view.getVertexByIndex(i).Point
-        if abs(p.x - at.x) < 1e-4 and abs(p.y - at.y) < 1e-4:
-            return "Vertex%d" % i, None, p
-    return None
+    found = _point_in(view, axis[0], offset)
+    return found and (found[0], None, found[1])
 
 
 def _dimension(view, names, shape, dim, direction, scale, extent, at=None, offset=None):
@@ -1574,7 +1592,7 @@ def _corners(view, names, shape, offset):
 
 def _aslant_plan(view, names, shape, dim, to_doc, scale, offset):
     """_dimension's for a length the view shows aslant -- of a straight edge, or
-    between two planes: axonometric, its line and its extension lines as the 3D
+    between two planes or corners: axonometric, its line and its extension lines as the 3D
     dimension's go, between two corners the view shows, one of each side and as
     high over the 3D one's plane as each other, for its line to be as long in the
     view as what it measures is. None where there are none, or the view looks
@@ -1588,8 +1606,12 @@ def _aslant_plan(view, names, shape, dim, to_doc, scale, offset):
         sides = [[edge.Vertexes[0]], [edge.Vertexes[-1]]]
     elif dim.Type in ("Width", "Distance"):
         sides = _sides(dim)
+        if dim.Type == "Distance" and len(sides) == 2:
+            corners = [_corner_of(refs) for refs in _refs(dim)]
+            sides = [[c] if c is not None else side for c, side in zip(corners, sides)]
         if len(sides) != 2 or not all(
-                side and all(isinstance(f.Surface, Part.Plane) for f in side) for side in sides):
+                side and all(isinstance(s, Part.Vertex) or isinstance(s.Surface, Part.Plane)
+                             for s in side) for side in sides):
             return None
     else:
         return None
@@ -1701,9 +1723,11 @@ KEPT = "you moved its mark, which stays as it is"
 
 class Imported(tuple):
     """What an import did: (made, updated, removed), and `left`: the 3D ones it
-    did not bring over, each with why -- [(callout or dimension, reason)]"""
+    did not bring over, each with why -- [(callout or dimension, reason)]; `news`:
+    whether one of those was not left out at the last import already"""
 
     left = ()
+    news = True
 
 
 # Why an annotation is not brought over
@@ -1713,7 +1737,7 @@ NO_FACE = "it is on no face"
 NOT_TRUE = "the view does not show its true size"
 ANGLE = "the angle of a cone is not brought over yet"
 AXIS = "an angle to a hole or a pin is not brought over yet"
-POINT = "a distance to a point, an edge or a curved face is not brought over yet"
+POINT = "a distance to an edge or a curved face is not brought over yet"
 KIND = "dimensions of its kind are not brought over yet"
 CLOSED = "the length of a closed edge is not brought over yet"
 NO_PAGE = "the view is on no page"
@@ -1728,8 +1752,7 @@ def importAnnotations(view, every=False, replace=False, sync=False):
     dimensions kept are placed again as new ones are (the callouts no one
     moved always are). With \\a sync, of a view drawn from a PMI view: one the
     user deleted from the page stays away, one taken out of the PMI view goes
-    also where the user had moved it, and only what is new there is told of
-    when left out. Returns Imported -- (made, updated, removed), and what was
+    also where the user had moved it. Returns Imported -- (made, updated, removed), and what was
     left out with why -- or None when the
     view has no projection yet (nothing changes then: run it once the view
     is computed)"""
@@ -2185,11 +2208,10 @@ def _import(view, every, replace, sync=False):
         made = [o for o in made if o.Name in there]
         updated = [o for o in updated if o.Name in there]
     if only is not None:
-        if sync:
-            left = [(o, why) for o, why in left if _key(o) not in known]
         _remember(view, only + deleted, deleted)
     result = Imported((made, updated, removed))
     result.left = left
+    result.news = any(_key(o) not in known for o, _why in left)
     return result
 
 
@@ -2218,6 +2240,13 @@ def _record(view):
     if not hasattr(view, "PMIHeld"):
         return dict.fromkeys(_on_page(view), True)
     return {entry[:-1]: entry[-1:] == "+" for entry in view.PMIHeld}
+
+
+def missing(view):
+    """The annotations in the PMI view \\a view draws that its last import left
+    out: they are on no page of it"""
+    known = _record(view)
+    return [o for o in _members(view.PMIView) if known.get(_key(o)) is False]
 
 
 def _remember(view, members, deleted):

@@ -84,9 +84,11 @@ def _annotate(step, views, left, turned=None):
                       "Not drawn yet: run Import Model Annotations on it later") + "\n")
     results = [(v, got) for v, got in step.results if _alive(v)]
     if turned is not None:
-        # A sync tells of what it left out and nothing else: that nothing came
-        # is no news where nothing was new
+        # A sync tells of what it left out and nothing else, each time, but
+        # holds the user up with a box only for what is new
         results = [(v, got) for v, got in results if got is not None and got.left]
+        tell(step.title, results, box=any(got.news for _v, got in results))
+        return
     tell(step.title, results, box=True)
 
 
@@ -231,6 +233,13 @@ class CommandSyncPMIViews:
         if not synced and not left:
             App.Console.PrintMessage("Sync PMI views: %s already as their PMI views are\n"
                                      % ", ".join(v.Label for v in views))
+            out = [o.Label for v in views for o in TechDrawPMI.missing(v)]
+            if out:
+                App.Console.PrintTranslatedUserWarning(
+                    ", ".join(v.Label for v in views),
+                    translate("TechDraw_SyncPMIViews",
+                              "Not on the page, left out when it was drawn: {}. Import Model "
+                              "Annotations on the view says why").format(", ".join(out)) + "\n")
             return
         if synced:
             App.Console.PrintMessage("Sync PMI views: %s synced\n"

@@ -301,55 +301,52 @@ class BIM_Library_TaskPanel:
             self.form.framePreview.clear()
             return self.previewDocName, self.previousIndex, self.linked
 
-    def link(self, index):
+    def link(self, *args):
+        """Links the library's document chosen in the current one: a link to each object at
+        its top, in the library's own file"""
 
-        # check if the main document is open
+        def say(text):
+            FreeCAD.Console.PrintWarning(text + "\n")
+
+        doc = FreeCAD.listDocuments().get(self.mainDocName)
+        if not doc:
+            say(translate("BIM", "It is not possible to link because the main document is closed."))
+            return
+        if not doc.FileName:
+            say(translate("BIM", "Save the working file before linking."))
+            return
+        index = self.form.tree.selectedIndexes()
+        if not index:
+            say(translate("BIM", "Choose a document of the library to link."))
+            return
+        if self.modelmode == 1:
+            path = self.dirmodel.filePath(index[0])
+        else:
+            path = self.filemodel.itemFromIndex(index[0]).toolTip()
+        if not os.path.isfile(path) or not FreeCAD.isDocumentFile(path):
+            say(translate("BIM", "Only a FreeCAD document can be linked. Insert the others."))
+            return
         try:
-            # check if the working document is saved
-            if FreeCAD.getDocument(self.mainDocName).FileName == "":
-                FreeCAD.Console.PrintWarning(
-                    translate("BIM", "Save the working file before linking.") + "\n"
-                )
-            else:
-                self.previewOn = PARAMS.GetBool("3DPreview", False)
-                self.linked = True
-                if self.previewOn != True:
-                    BIM_Library_TaskPanel.clicked(self, index, previewDocName="Viewer")
-                self.librarypath = ""
-                # save the file prior to linking
-                BIM_Library_TaskPanel.addtolibrary(self)
-                # link a document if it has been previously saved
-                if self.fileDialog[0] != "":
-                    FreeCADGui.Selection.clearSelection()
-                    # link only root objects
-                    for obj in FreeCAD.ActiveDocument.RootObjects:
-                        FreeCADGui.Selection.addSelection(obj)
-                    objects = FreeCADGui.Selection.getSelection()
-                    # tries to create a link for each object in the selection
-                    for obj in objects:
-                        try:
-                            link = (
-                                FreeCAD.getDocument(self.mainDocName)
-                                .addObject("App::Link", "Link")
-                                .setLink(obj)
-                            )
-                            # FreeCAD.getDocument(self.mainDocName).getObject('Link').Label=FreeCAD.ActiveDocument.ActiveObject.Label
-                            FreeCAD.getDocument(self.mainDocName).getObject(
-                                link
-                            ).Label = FreeCAD.ActiveDocument.ActiveObject.Label
-                        except:
-                            pass
-                    FreeCAD.setActiveDocument(self.mainDocName)
-                    self.librarypath = FreeCAD.ParamGet(
-                        "User parameter:Plugins/parts_library"
-                    ).GetString("destination", "")
-                    self.linked = False
-                    return self.linked
-        except:
-            FreeCAD.Console.PrintWarning(
-                translate("BIM", "It is not possible to link because the main document is closed.")
-                + "\n"
-            )
+            # A link needs its document open: hidden, if it is not already
+            source = FreeCAD.openDocument(path, hidden=True)
+            FreeCAD.setActiveDocument(self.mainDocName)
+            doc.openTransaction(translate("BIM", "Link from library"))
+            links = []
+            for obj in source.RootObjects:
+                link = doc.addObject("App::Link", "Link")
+                link.setLink(obj)
+                link.Label = obj.Label
+                links.append(link)
+            doc.recompute()
+            doc.commitTransaction()
+        except Exception as error:
+            doc.abortTransaction()
+            say(translate("BIM", "Not linked:") + " " + str(error))
+            return
+        FreeCADGui.Selection.clearSelection()
+        for link in links:
+            FreeCADGui.Selection.addSelection(link)
+        FreeCADGui.SendMsgToActiveView("ViewSelection")
 
     def addtolibrary(self):
         # DISABLED

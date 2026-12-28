@@ -38,6 +38,7 @@
 #include <vector>
 #include <stdexcept>
 #include <cstdint>
+#include <functional>
 #include <locale>
 #include <mutex>
 #include <utility>
@@ -1174,6 +1175,48 @@ Base::ZipReader::ZipReader(zipios::ZipInputStream &str, const std::string &name,
 {
 }
 
+namespace {
+/** Offers an entry nobody registered for to the archive handler: whether it is
+ * dealt with. One that cannot be read is: a damaged entry costs what is in it,
+ * not the rest of the document (register 1342).
+ */
+bool offerEntry(const std::string &name, const std::function<bool()> &offer)
+{
+    try {
+        return offer();
+    }
+    catch (const Base::AbortException&) {
+        throw;
+    }
+    catch (const Base::Exception &e) {
+        e.ReportException();
+    }
+    catch (const std::exception &e) {
+        FC_ERR(e.what());
+    }
+    FC_ERR("Reading failed from embedded file: " << name);
+    return true;
+}
+
+/// The archive's stream, or an error the user can read: what zipios throws
+/// where the first entry is damaged is the C++ library's
+template<class Open>
+std::unique_ptr<zipios::ZipInputStream> openFirst(const std::string &fileName, const Open &open)
+{
+    try {
+        return open();
+    }
+    catch (const Base::Exception&) {
+        throw;
+    }
+    catch (const std::exception&) {
+        THROWM(Base::FileException,
+               "The file is incomplete or damaged: its first entry cannot be read",
+               fileName.c_str())
+    }
+}
+}
+
 void Base::ZipReader::readFiles(XMLReader &xmlReader)
 {
     // It's possible that not all objects inside the document could be created, e.g. if a module
@@ -1225,8 +1268,11 @@ void Base::ZipReader::readFiles(XMLReader &xmlReader)
         // they cannot take part in the ordered match below. Offer them first;
         // a consumed entry leaves the match cursor where it was.
         if (xmlReader.hasArchiveHandler()) {
-            Base::ZipReader zipreader(_stream, entry->getName(), &xmlReader);
-            if (xmlReader.handleArchiveEntry(entry->getName(), zipreader)) {
+            const std::string name = entry->getName();
+            if (offerEntry(name, [&]() {
+                    Base::ZipReader zipreader(_stream, name, &xmlReader);
+                    return xmlReader.handleArchiveEntry(name, zipreader);
+                })) {
                 try {
                     entry = _stream.getNextEntry();
                 }
@@ -1585,7 +1631,9 @@ void passOverArchiveNote(zipios::ZipInputStream& entries, const std::string& fil
 std::unique_ptr<zipios::ZipInputStream> Base::openArchive(std::istream& archive)
 {
     const bool note = beginsWithArchiveNote(archive);
-    auto entries = std::make_unique<zipios::ZipInputStream>(archive);
+    auto entries = openFirst(std::string(), [&]() {
+        return std::make_unique<zipios::ZipInputStream>(archive);
+    });
     if (note) {
         passOverArchiveNote(*entries, std::string());
     }
@@ -1599,7 +1647,9 @@ std::unique_ptr<zipios::ZipInputStream> Base::openArchive(const std::string& fil
         Base::ifstream archive(Base::FileInfo(fileName), std::ios::in | std::ios::binary);
         note = beginsWithArchiveNote(archive);
     }
-    auto entries = std::make_unique<zipios::ZipInputStream>(fileName);
+    auto entries = openFirst(fileName, [&]() {
+        return std::make_unique<zipios::ZipInputStream>(fileName);
+    });
     if (note) {
         passOverArchiveNote(*entries, fileName);
     }
@@ -1635,7 +1685,7 @@ Base::ZipFileReader::ZipFileReader(const std::string &fileName, Base::XMLReader 
         THROWM(Base::FileException, "Empty project archive", fileName.c_str());
     // Stream the document's main XML, its first entry, through this
     // reader, as the forward-only reader did.
-    _mainStream = openEntry(_entryOrder.front());
+    _mainStream = openFirst(fileName, [&]() { return openEntry(_entryOrder.front()); });
     rdbuf(_mainStream->rdbuf());
 }
 
@@ -1677,9 +1727,11 @@ void Base::ZipFileReader::readFiles(XMLReader &xmlReader)
             const std::string &name = _entryOrder[i];
             if (!xmlReader.wantsArchiveEntry(name))
                 continue;
-            auto stream = openEntry(name);
-            Base::ZipReader zipreader(*stream, name, &xmlReader);
-            if (xmlReader.handleArchiveEntry(name, zipreader))
+            if (offerEntry(name, [&]() {
+                    auto stream = openEntry(name);
+                    Base::ZipReader zipreader(*stream, name, &xmlReader);
+                    return xmlReader.handleArchiveEntry(name, zipreader);
+                }))
                 consumed.insert(name);
         }
     }

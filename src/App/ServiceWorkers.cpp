@@ -434,7 +434,7 @@ public:
     /// made once more alone where it was ended beside others
     ServiceWorkers::Reply call(const std::string& kind, const std::string& module,
                                const std::string& request, double timeout, bool mayWait,
-                               bool whole)
+                               bool whole, std::size_t mayTake)
     {
         auto c = std::make_shared<Call>();
         c->reply.error = tooBig(request.size());
@@ -470,8 +470,8 @@ public:
         }
         // What a request will take is not known before it is made. One of a
         // few faces takes next to nothing, and most are; how much a large one
-        // can, only the looks at its helper say
-        c->reserve = request.size() < LargeRequest ? SmallReserve : LargeReserve;
+        // can, its caller may know, and else only the looks at its helper say
+        c->reserve = request.size() < LargeRequest ? SmallReserve : std::min(mayTake, LargeReserve);
         if (mayWait && !roomFor(*c)) {
             ++waitedForRoom;
             if (!waitUntil(lock, [&] { return roomFor(*c); })) {
@@ -1297,8 +1297,8 @@ private:
     /// A request from this size on is a large one: some 85 faces, at 770
     /// bytes a face of a plate with holes, or a shape that has a mesh
     static constexpr std::size_t LargeRequest = std::size_t(64) << 10;
-    static constexpr std::size_t SmallReserve = std::size_t(64) << 20;
-    static constexpr std::size_t LargeReserve = std::size_t(512) << 20;
+    static constexpr std::size_t SmallReserve = ServiceWorkers::SmallReserve;
+    static constexpr std::size_t LargeReserve = ServiceWorkers::LargeReserve;
     double nextLook = 0;
     bool plenty = false;  ///< room for a large call on every thread, at the last look
     std::size_t most = 0;
@@ -1338,7 +1338,7 @@ void ServiceWorkers::registerKind(const std::string& kind, Handler handler)
 
 ServiceWorkers::Reply ServiceWorkers::call(const std::string& kind, const std::string& module,
                                            const std::string& request, double timeoutSeconds,
-                                           Need need)
+                                           Need need, std::size_t mayTake)
 {
     ServiceWorkers::Reply reply;
     {
@@ -1356,7 +1356,8 @@ ServiceWorkers::Reply ServiceWorkers::call(const std::string& kind, const std::s
         // waits: the thread stands for all of it in any case
         const bool whole = need == Need::Whole;
         const bool mayWait = whole || (!unlocked && !onAppThread());
-        reply = Service::instance().call(kind, module, request, timeoutSeconds, mayWait, whole);
+        reply = Service::instance().call(kind, module, request, timeoutSeconds, mayWait, whole,
+                                         mayTake);
     }
     if (testOwnerWarning()) {
         static std::atomic<bool> said {false};

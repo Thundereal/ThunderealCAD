@@ -105,10 +105,17 @@ public:
 
     /// Have a helper do `kind` with `request`. `module`, if not empty, is
     /// imported by the helper before its first call of the kind. A timeout
-    /// of 0 or less is none
+    /// of 0 or less is none. `mayTake`: the memory it is reckoned to take, where
+    /// the caller can tell; it has a call wait for less room than the size of
+    /// its request would, never for more
     static Reply call(const std::string& kind, const std::string& module,
                       const std::string& request, double timeoutSeconds,
-                      Need need = Need::Best);
+                      Need need = Need::Best, std::size_t mayTake = LargeReserve);
+
+    /// The room a call waits for beside others: one with a small request
+    static constexpr std::size_t SmallReserve = std::size_t(64) << 20;
+    /// and one with a large request, of which nothing more is known
+    static constexpr std::size_t LargeReserve = std::size_t(512) << 20;
 
     /// Whether a call can go to a helper with nothing made for it first:
     /// there is a Qt application, and this process is no worker, which starts

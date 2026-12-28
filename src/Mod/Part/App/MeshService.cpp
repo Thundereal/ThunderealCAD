@@ -64,6 +64,7 @@
 #include <TopoDS_Face.hxx>
 #include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
 #include <TopTools_IndexedMapOfShape.hxx>
+#include <TopTools_MapOfShape.hxx>
 
 #include <App/Application.h>
 #include <App/ServiceWorkers.h>
@@ -968,6 +969,21 @@ bool Part::meshInWorker()
 namespace
 {
 
+bool isPlane(const TopoDS_Face& face)
+{
+    // As it is: no copy of the surface at its place
+    TopLoc_Location at;
+    return !Handle(Geom_Plane)::DownCast(BRep_Tool::Surface(face, at)).IsNull();
+}
+
+bool isStraight(const TopoDS_Edge& edge)
+{
+    TopLoc_Location at;
+    double first = 0;
+    double last = 0;
+    return !Handle(Geom_Line)::DownCast(BRep_Tool::Curve(edge, at, first, last)).IsNull();
+}
+
 /// What became of a mesh
 enum class Came
 {
@@ -1015,7 +1031,8 @@ Came meshThere(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
     using App::ServiceWorkers;
     ServiceWorkers::Reply reply =
         ServiceWorkers::call(Kind, "Part", o.s, timeout,
-                             whole ? ServiceWorkers::Need::Whole : ServiceWorkers::Need::Best);
+                             whole ? ServiceWorkers::Need::Whole : ServiceWorkers::Need::Best,
+                             Part::meshReserve(shape));
     const double replied = now();
     if (!reply.ok) {
         if (error) {
@@ -1126,18 +1143,12 @@ bool ofItsCorners(const TopoDS_Shape& shape)
     TopExp::MapShapes(shape, TopAbs_FACE, faces);
     for (int i = 1; i <= faces.Extent(); ++i) {
         const TopoDS_Face& face = TopoDS::Face(faces(i));
-        // As it is: no copy of the surface at its place
-        TopLoc_Location at;
-        if (!Handle(Geom_Plane)::DownCast(BRep_Tool::Surface(face, at))) {
+        if (!isPlane(face)) {
             return false;
         }
         int edges = 0;
         for (TopExp_Explorer it(face, TopAbs_EDGE); it.More(); it.Next()) {
-            double first = 0;
-            double last = 0;
-            const TopoDS_Edge& edge = TopoDS::Edge(it.Current());
-            if (++edges > MostEdges
-                || !Handle(Geom_Line)::DownCast(BRep_Tool::Curve(edge, at, first, last))) {
+            if (++edges > MostEdges || !isStraight(TopoDS::Edge(it.Current()))) {
                 return false;
             }
         }
@@ -1189,6 +1200,49 @@ IMeshTools_Parameters asked(double deflection, bool relative, double angle, bool
 }
 
 }  // namespace
+
+std::size_t Part::meshReserve(const TopoDS_Shape& shape)
+{
+    // Measured, one helper by itself, of 49 flat shapes of 12 to 297000 edges
+    // (sec 126.1). Ordinary ones take 25 to 42 KB an edge, whatever the
+    // deviation and the angle; a quarter is added.
+    constexpr double AnEdge = 1.25 * 42 * 1024;
+    // A face of long needles takes besides, while it is meshed, this times the
+    // square of its edges: 10, 41 and 161 MB of 250, 500 and 990. That of one
+    // face: several such in one shape take more than is reckoned here, by up to
+    // twice, and the looks at the helpers are what bounds them.
+    constexpr double AFaceSquared = 172;
+
+    constexpr std::size_t most = App::ServiceWorkers::LargeReserve;
+    TopTools_MapOfShape edges;
+    int widest = 0;
+    const auto takes = [&] {
+        return AnEdge * edges.Extent() + AFaceSquared * widest * widest;
+    };
+    // Whether `edge` can be told of, and there is a use in going on
+    const auto add = [&](const TopoDS_Shape& edge) {
+        return !edges.Add(edge)
+            || (isStraight(TopoDS::Edge(edge)) && takes() < static_cast<double>(most));
+    };
+    for (TopExp_Explorer f(shape, TopAbs_FACE); f.More(); f.Next()) {
+        if (!isPlane(TopoDS::Face(f.Current()))) {
+            return most;
+        }
+        int own = 0;
+        for (TopExp_Explorer e(f.Current(), TopAbs_EDGE); e.More(); e.Next()) {
+            widest = std::max(widest, ++own);
+            if (!add(e.Current())) {
+                return most;
+            }
+        }
+    }
+    for (TopExp_Explorer e(shape, TopAbs_EDGE, TopAbs_FACE); e.More(); e.Next()) {
+        if (!add(e.Current())) {
+            return most;
+        }
+    }
+    return std::clamp(static_cast<std::size_t>(takes()), App::ServiceWorkers::SmallReserve, most);
+}
 
 bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
                      const char* what, const TopoDS_Shape* standsFor, MeshWhere where,

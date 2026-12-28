@@ -936,11 +936,13 @@ class SandboxProgramFixtureCases(unittest.TestCase):
         self.recomputeAll(doc)
         expected = doc.getObject("Bracket").Shape.exportBrepToString()
         doc.getObject("LibB").Pinned = True
+        # the fixture is of our own format: it is saved as a .TStd beside (1220)
         doc.save()
+        saved = doc.FileName
         closeAll()
         os.remove(self.path(Fixtures.SOURCE_FILE))
 
-        doc = FreeCAD.openDocument(self.path(Fixtures.CONSUMER_FILE))
+        doc = FreeCAD.openDocument(saved)
         self.assertEqual(list(FreeCAD.listDocuments()), [doc.Name])
         self.recomputeAll(doc)
         self.assertEqual(doc.getObject("Bracket").Shape.exportBrepToString(), expected)

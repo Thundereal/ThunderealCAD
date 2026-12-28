@@ -1307,6 +1307,12 @@ fc_add_gui_test(GuiTdTemplateTextEditUndoStep_tests_run
                 td-template-text-edit-undo-step.py
                 --timeout 300)
 
+# A page's title fields are those of its template and no more, when it is given
+# another file or the page another template (register 1303).
+fc_add_gui_test(GuiTdTitleFieldsOfTheTemplate_tests_run
+                td-title-fields-of-the-template.py
+                --timeout 200)
+
 # The texts of the title block take a click with the frames on or off; only
 # the underline goes with the frames, and nothing of it is in what is
 # printed or exported (register 1303).

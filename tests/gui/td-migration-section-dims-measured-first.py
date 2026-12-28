@@ -54,6 +54,15 @@ until the section's first making has ended, and nowhere else (bounded at
     the answer comes, not by the format, but no script hits that moment in
     this program's own: a leg with the source touched once all is drawn has
     every view and dimension due in the copy, with centres and names;
+  - and of a standard file, dimensions on the plain view too, whose objects
+    carry any revision: below zero, zero, the largest. An older program saved
+    them uninitialised. With one below zero a source nobody wrote read as
+    written, its section was left undrawn in the worker's copy, and its
+    dimensions ended in error as above (register 1334). Recomputed once more
+    they are the same still: no reference moved to another element;
+  - and where a source was written as the answer came, to the value it has:
+    whatever the reason, a view with such dimensions is drawn as the copy
+    opens (register 1334);
   - the exception is self-limiting: after the migration every entry has its
     centre, and the section touched and recomputed, each dimension is made
     exactly once -- by the making's end, the recompute passing over it;
@@ -65,8 +74,10 @@ until the section's first making has ended, and nowhere else (bounded at
     made exactly once from the migration recompute on.
 """
 import os
+import re
 import time
 import traceback
+import zipfile
 
 import FreeCAD
 import FreeCADGui
@@ -130,7 +141,7 @@ def dimensions(doc):
 def ended_of(doc):
     ended = {}
     for d in dimensions(doc):
-        if not d.Name.startswith("SDim"):
+        if not d.Name.startswith(("SDim", "PDim")):
             continue
         ended[d.Name] = (
             tuple(d.References2D[0][1]),
@@ -140,18 +151,29 @@ def ended_of(doc):
     return ended
 
 
-def make(path, older=True, schema=None):
+def make(path, older=True, schema=None, plain=False):
     # with no projection stored, as the scanner's sections: the open draws
     # nothing until its own making ends. Kept when each projection is made,
     # so off from the start
     TD.SetBool("StoreProjectedGeometry", False)
     try:
-        make_stored_off(path, older, schema)
+        make_stored_off(path, older, schema, plain)
     finally:
         TD.RemBool("StoreProjectedGeometry")
 
 
-def make_stored_off(path, older, schema):
+def edges(view):
+    n = 0
+    while True:
+        try:
+            if view.getEdgeByIndex(n) is None:
+                return n
+        except Exception:
+            return n
+        n += 1
+
+
+def make_stored_off(path, older, schema, plain):
     DOCPARAM.SetBool("ContentStringIds", False)
     try:
         doc = FreeCAD.newDocument("Migrated297")
@@ -209,18 +231,15 @@ def make_stored_off(path, older, schema):
     section.SectionOrigin = V(5, 5, 5)
     doc.recompute()
     settle(doc)
-    n = 0
-    while True:
-        try:
-            if section.getEdgeByIndex(n) is None:
-                break
-        except Exception:
-            break
-        n += 1
-    for i in range(n):
-        dim = doc.addObject("TechDraw::DrawViewDimension", "SDim%02d" % i)
+    on = [("SDim%02d" % i, section, i) for i in range(edges(section))]
+    if plain:
+        # the straight ones, past the field of holes
+        on += [("PDim%02d" % i, view, i) for i in range(edges(view))
+               if view.getEdgeByIndex(i).Curve.TypeId == "Part::GeomLine"]
+    for name, of, i in on:
+        dim = doc.addObject("TechDraw::DrawViewDimension", name)
         dim.Type = "Distance"
-        dim.References2D = [(section, "Edge%d" % i)]
+        dim.References2D = [(of, "Edge%d" % i)]
         page.addView(dim)
     doc.recompute()
     settle(doc)
@@ -249,6 +268,19 @@ def make_stored_off(path, older, schema):
     doc.saveAs(path)
     FreeCAD.closeDocument(doc.Name)
     pump(1)
+
+
+def with_revisions(path, out, revision):
+    """a copy of the file, each object's revision this one; how many"""
+    count = 0
+    with zipfile.ZipFile(path) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = src.read(item)
+            if item.filename == "Document.xml":
+                data, count = re.subn(rb'(<Object [^>]*\brevision=")-?\d+"',
+                                      rb'\g<1>%d"' % revision, data)
+            dst.writestr(item, data)
+    return count
 
 
 class Replay:
@@ -291,7 +323,7 @@ class Replay:
         self.endedInside = not sec.waitingForResult() and obj.Document.Recomputing
 
 
-def migrated(path, worker, inline, after=None, sourceTouched=False):
+def migrated(path, worker, inline, after=None, sourceTouched=False, sourceWritten=False):
     """Opened with the page shown, the migration accepted; what each
     dimension ended with, and the pool's account"""
     WORKERS.SetBool("RecomputeCommand", worker)
@@ -315,6 +347,13 @@ def migrated(path, worker, inline, after=None, sourceTouched=False):
                         doc.getObject("Fuse").touch()
                         note("INFO the source touched: the section %s, %d vertices"
                              % (sec.State, len(vertices(sec))))
+                    if sourceWritten:
+                        # to the value it has, and at once
+                        fuse = doc.getObject("Fuse")
+                        fuse.Refine = not fuse.Refine
+                        fuse.Refine = not fuse.Refine
+                        note("INFO the source written: %d dimensions without a centre"
+                             % len(centred(doc)))
                     w.button(QtWidgets.QMessageBox.Yes).click()
                 elif st["yes"]:
                     w.close()
@@ -441,8 +480,22 @@ def run():
         check("by a worker, the section's dimensions end as with MakeInline", not wdiffer,
               (len(wdiffer), wdiffer[:3]))
 
-        def as_inline(which, file, expected, **more):
-            asked, ended, info, _ = migrated(file, True, False, **more)
+        def as_inline(which, file, expected, again=False, **more):
+            later = {}
+
+            def once_more(doc, _):
+                doc.recompute()
+                settle(doc)
+                pump(1)
+                later.update(ended_of(doc))
+
+            asked, ended, info, _ = migrated(file, True, False,
+                                             after=once_more if again else None, **more)
+            if again:
+                moved = sorted((n, expected.get(n), later.get(n)) for n in expected
+                               if expected.get(n) != later.get(n))
+                check("%s, recomputed once more: the same still, no reference on another "
+                      "element" % which, later and not moved, (len(moved), moved[:3]))
             differ = sorted((n, expected.get(n), ended.get(n))
                             for n in set(expected) | set(ended)
                             if expected.get(n) != ended.get(n))
@@ -454,6 +507,21 @@ def run():
         standard = os.path.join(OUT, "standard297.FCStd")
         make(standard, schema=4)
         as_inline("a standard file", standard, inline)
+        both = os.path.join(OUT, "both297.FCStd")
+        make(both, schema=4, plain=True)
+        asked, bothInline, _, _ = migrated(both, False, True)
+        onPlain = [v for n, v in bothInline.items() if n.startswith("PDim")]
+        check("a standard file, the plain view's dimensions too, MakeInline: the migration "
+              "asked and accepted, some of them valid", asked and any(not v[2] for v in onPlain),
+              (len(onPlain), sum(v[2] for v in onPlain)))
+        as_inline("the source written as the answer came", both, bothInline, again=True,
+                  sourceWritten=True)
+        for which, revision in (("below zero", -1234567), ("zero", 0),
+                                ("the largest", 2147483647)):
+            file = os.path.join(OUT, "revision%d.FCStd" % revision)
+            count = with_revisions(both, file, revision)
+            check("every object's revision %s" % which, count >= len(bothInline), count)
+            as_inline("revisions %s" % which, file, bothInline, again=True)
         as_inline("all due by the source, drawn before,", path, inline, sourceTouched=True)
         named = os.path.join(OUT, "named297.FCStd")
         make(named, older=False, schema=4)

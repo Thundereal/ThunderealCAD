@@ -30,4 +30,5 @@ from TDTest.DrawStoredGeometryTest import DrawStoredGeometryTest  # noqa: F401
 from TDTest.MakingWasteTest import MakingWasteTest  # noqa: F401
 from TDTest.ReferenceByNameTest import ReferenceByNameTest  # noqa: F401
 from TDTest.DefaultSizesTest import DefaultSizesTest  # noqa: F401
+from TDTest.PageOfTheViewTest import PageOfTheViewTest  # noqa: F401
 

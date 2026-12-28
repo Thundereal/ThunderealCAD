@@ -220,6 +220,7 @@ SET(TDTest_SRCS
     TDTest/DrawViewDetailTest.py
     TDTest/DrawStoredGeometryTest.py
     TDTest/MakingWasteTest.py
+    TDTest/PageOfTheViewTest.py
     TDTest/DrawPageRemoveTest.py
     TDTest/DrawViewUndoTest.py
     TDTest/RecomputeOnceTest.py

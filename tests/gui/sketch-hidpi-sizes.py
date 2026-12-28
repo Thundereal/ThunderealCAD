@@ -10,8 +10,9 @@ into the device pixel ratio instead. So on a 2x screen every one of them
 came out at half its size.
 
 Run with QT_SCALE_FACTOR=2 (the ctest registration sets it), which gives
-the viewer a device pixel ratio of 2 under xvfb. The first check is that
-precondition: without it every other check is vacuous.
+the viewer a device pixel ratio of 2 under xvfb, and of 4 on a screen that has
+2 of its own. The first check is that precondition: at a ratio of 1 every other
+check is vacuous. The sizes wanted are counted from the ratio found.
 
 Scored against the tree before the fix: the ratio is 2 and the three
 size checks fail, each at exactly half its expected value.
@@ -80,7 +81,7 @@ def run():
         dpr = view.graphicsView().devicePixelRatioF() \
             if hasattr(view, "graphicsView") else \
             FreeCADGui.getMainWindow().devicePixelRatioF()
-        if not check("the viewer runs at device pixel ratio 2", abs(dpr - 2.0) < 1e-6,
+        if not check("the viewer runs at a device pixel ratio of 2 or more", dpr > 2.0 - 1e-6,
                      "QT_SCALE_FACTOR=%s dpr=%s"
                      % (os.environ.get("QT_SCALE_FACTOR"), dpr)):
             finish()
@@ -91,9 +92,9 @@ def run():
         width = curves.lineWidth.getValue() if curves else None
         size = points.pointSize.getValue() if points else None
         check("curve line width is its preference (EdgeWidth, 2) in device pixels",
-              width == 4.0, width)
-        check("point size is 8 device pixels per logical pixel",
-              size == 16.0, size)
+              width == 2.0 * dpr, "%s at a ratio of %s" % (width, dpr))
+        check("point size is 8 logical pixels in device pixels",
+              size == 8.0 * dpr, "%s at a ratio of %s" % (size, dpr))
 
         # Datum labels take POINTS (SoDatumLabel draws through QFont): the
         # application font's height in logical pixels, times the ratio, in

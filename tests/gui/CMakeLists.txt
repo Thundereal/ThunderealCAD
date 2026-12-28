@@ -5522,6 +5522,11 @@ fc_add_gui_test(GuiTreeErrorTooltipWraps_tests_run tree-error-tooltip-wraps.py
                 --timeout 180)
 set_property(TEST GuiTreeErrorTooltipWraps_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/tree-error-tooltip-wraps.user.cfg")
+# An offset of several outlines a file has from before, where some grew as
+# others shrank, says so in its tip and is made anew by its panel's OK; one
+# undo has it back (register 1326).
+fc_add_gui_test(GuiOffset2DOlderRule_tests_run offset-2d-older-rule.py
+                --timeout 180)
 # And as well once the pointer was on something in the 3D view, from where on
 # the program's own label shows every tip; in the three themes (register 1138).
 fc_add_gui_test(GuiTooltipWrapsAfterViewHover_tests_run

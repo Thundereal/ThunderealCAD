@@ -102,6 +102,7 @@ set(Part_tests
     parttests/FilletCornerTest.py
     parttests/occt_fork.py
     parttests/OffsetFixLevelTest.py
+    parttests/Offset2DTest.py
     parttests/dome_fillet_r3.brep
     parttests/FilletFixLevelTest.py
     parttests/ShapeCacheUnlistedTest.py

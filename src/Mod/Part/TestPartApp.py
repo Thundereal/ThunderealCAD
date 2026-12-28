@@ -65,6 +65,7 @@ from parttests.ShapeDiffTest import MergedResultTest
 from parttests.TopoShapeListTest import TopoShapeListTest
 from parttests.FilletCornerTest import FilletCornerTest
 from parttests.OffsetFixLevelTest import OffsetFixLevelTest
+from parttests.Offset2DTest import Offset2DTogetherTest, Offset2DCurvesTest, Offset2DRuleTest
 from parttests.FilletFixLevelTest import FilletFixLevelTest
 from parttests.ShapeCacheUnlistedTest import ShapeCacheUnlistedTest
 from parttests.LinkInItselfTest import LinkInItselfTest

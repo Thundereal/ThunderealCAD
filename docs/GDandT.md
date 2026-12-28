@@ -2935,6 +2935,33 @@ the link in `Objects` draws the link as it stands.
 
 Test: `tests/gui/pmi-view-through-a-link.py`.
 
+### 10.46 A view's clipping set in the 3D view (register 1306, 2026-12-28)
+
+"Set Up Clipping" in a PMI view's menu puts the view in edit (`ViewProviderView::setEdit`,
+`TaskClip`): the handle of View > Clipping Plane (`Gui/ClipDragger`) stands on the view's own
+`ClipPlane`, and a panel has the same by number. Files, scripts and STEP see what they did before.
+
+**The first plane**: the view's own, if it has one; else one through what is selected; else one
+through the middle of the part, facing the reader. Through a hole, a pin or a round edge it goes
+along the axis, turned to the reader as far as that lets it; a flat face gives its own plane. A
+view looked at along the axis has its upper half cut away.
+
+**The placement.** Its z is the side that is cut away; its position is where the handle stands, on
+the plane, and what a tilt goes about. The handle moved within the plane changes nothing of the
+view and is no step. Position is along the direction that stays, from the document's origin, as in
+View > Clipping Plane. Tilt is from facing the reader -- the view's `Camera`, not how the 3D view
+is turned -- and says the same for the half that is cut away and the other.
+
+**Steps.** A drag, a value, a button: one each. While it is open Undo takes them one by one; ended
+with OK they are one, as with any edit, and Cancel takes them back and gives a Redo. Cancel also
+brings back the PMI view that was active before. The view let go, or another made active in that
+3D view, ends the edit and keeps the plane; so does its deletion.
+
+**Where it shows.** The handle is in the 3D view the edit was started in. Every 3D view that has
+this PMI view active is cut as it moves. A browser's is not cut, and has no such entry.
+
+Test: `tests/gui/pmi-clip-on-screen.py`.
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

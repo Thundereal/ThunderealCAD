@@ -1381,6 +1381,9 @@ fc_add_gui_test(GuiPdEditMenuInView_tests_run
 # A handle in the view for a sketch based feature's Tolerance (1260)
 fc_add_gui_test(GuiPdToleranceHandle_tests_run pd-tolerance-handle.py --timeout 300)
 
+# An older file's Inner tolerance set again in the panel, to the number it has (1325)
+fc_add_gui_test(GuiPdInnerToleranceOlderFile_tests_run pd-inner-tolerance-older-file.py --timeout 180)
+
 # A drag that fails below zero of a value that never turns its feature is held (1260)
 fc_add_gui_test(GuiFailedDragHeldBelowZero_tests_run
                 failed-drag-held-below-zero.py

@@ -697,6 +697,57 @@ class TestPad(unittest.TestCase):
         self.assertEqual(pad._InnerFitRule, 1)
         self.assertEqual(self._widths(pad), [width, 35, 15])
 
+    def _older(self):
+        """A pad whose file has it that one hole grew and the other shrank, up to date"""
+        pad, width = self._plate("rectangle", "circle")
+        pad.InnerFit = 2
+        pad._InnerFitRule = 0
+        pad.touch()
+        older = self._widths(pad)
+        self.assertNotEqual(older, [width, 34, 14])
+        self.assertEqual(pad._InnerFitRule, 0)
+        return pad, older, [width, 34, 14]
+
+    def testInnerFitOfAnOlderFileSetToTheValueItHas(self):
+        """It says "set it again": the same number does it, and one Undo has the older
+        holes back"""
+        pad, older, right = self._older()
+        self.Doc.UndoMode = 1
+        steps = self.Doc.UndoCount
+        self.Doc.openTransaction("Set Inner tolerance")
+        pad.InnerFit = pad.InnerFit
+        self.assertEqual(pad._InnerFitRule, 1)
+        self.assertIn("Touched", pad.State)
+        self.assertEqual(self._widths(pad), right)
+        self.Doc.commitTransaction()
+        self.assertEqual(self.Doc.UndoCount, steps + 1)
+        self.Doc.undo()
+        self.assertEqual(pad._InnerFitRule, 0)
+        self.assertEqual(self._widths(pad), older)
+        self.assertEqual(pad._InnerFitRule, 0)
+        self.Doc.redo()
+        self.assertEqual(pad._InnerFitRule, 1)
+        self.assertEqual(self._widths(pad), right)
+
+    def testInnerFitOfAnOlderFileComputedIsNotSet(self):
+        """Neither what else is set, nor a value an expression computes, has the holes
+        made another way"""
+        pad, older, _right = self._older()
+        pad.Length = 12
+        pad.Length = 10
+        pad.Fit = 0
+        self.assertEqual(self._widths(pad), older)
+        other = self.Doc.addObject("App::FeaturePython", "Other")
+        other.addProperty("App::PropertyFloat", "By")
+        other.By = 2
+        pad.setExpression("InnerFit", "Other.By * 1mm")
+        self.assertEqual(self._widths(pad), older)
+        self.assertEqual(pad._InnerFitRule, 0)
+        other.By = 1
+        self.Doc.recompute()
+        self.assertEqual(pad.InnerFit.Value, 1)
+        self.assertEqual(pad._InnerFitRule, 0)
+
     def tearDown(self):
         #closing doc
         FreeCAD.closeDocument("PartDesignTestPad")

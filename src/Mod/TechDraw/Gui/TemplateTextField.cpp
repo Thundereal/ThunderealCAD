@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #ifndef _PreComp_
+  #include <QApplication>
   #include <QGraphicsSceneMouseEvent>
   #include <QInputDialog>
   #include <QLineEdit>
@@ -90,6 +91,12 @@ void TemplateTextField::hoverLeaveEvent(QGraphicsSceneHoverEvent *event)
 
 void TemplateTextField::mousePressEvent(QGraphicsSceneMouseEvent *event)
 {
+    // the left button alone: the others are the page's, its menu and its
+    // navigation, and the field is there at all times (register 1303)
+    if (event->button() != Qt::LeftButton) {
+        event->ignore();
+        return;
+    }
     if ( tmplte && m_rect->rect().contains(event->pos()) ) {
         event->accept();
     } else {
@@ -99,6 +106,13 @@ void TemplateTextField::mousePressEvent(QGraphicsSceneMouseEvent *event)
 
 void TemplateTextField::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
 {
+    // a click, not the end of a drag that happens to end in the field
+    if (event->button() != Qt::LeftButton
+        || (event->screenPos() - event->buttonDownScreenPos(Qt::LeftButton)).manhattanLength()
+            >= QApplication::startDragDistance()) {
+        event->accept();
+        return;
+    }
     if ( tmplte && m_rect->rect().contains(event->pos()) ) {
         event->accept();
 
@@ -160,6 +174,17 @@ void TemplateTextField::setLine(QPointF from, QPointF to)
     QPainterPath path(from);
     path.lineTo(to);
     m_line->setPath(path);
+}
+
+void TemplateTextField::setMarked(bool marked)
+{
+    m_line->setVisible(marked);
+}
+
+bool TemplateTextField::isMarked() const
+{
+    // its own state, not that of what it is in: a hidden page has none shown
+    return m_line->isVisibleTo(this);
 }
 
 void TemplateTextField::setLineColor(QColor color)

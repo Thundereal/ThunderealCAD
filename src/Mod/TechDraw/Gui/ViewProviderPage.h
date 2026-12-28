@@ -132,7 +132,8 @@ public:
     void setFrameState(bool state);
 
     /// A render of the page -- printed, exported to PDF or SVG -- with the
-    /// views' frames and the template's text marks hidden, and nothing of
+    /// views' frames and all of the template's text fields hidden, their
+    /// marks and the light of a hover (register 1303), and nothing of
     /// the document touched: ShowFrames is not set (no undo step, no
     /// change), and each text mark is put back as it was, also when the
     /// render throws (register 496)
@@ -149,6 +150,7 @@ public:
         bool m_was;
         std::vector<bool> m_marks;
     };
+    bool isRenderedWithoutFrames() const { return m_renderWithoutFrames; }
     void toggleFrameState();
     void setTemplateMarkers(bool state);
     void refreshFrames();
@@ -185,6 +187,8 @@ private:
     /// the template's text marks, shown or not, in their order
     std::vector<bool> templateMarks();
     void setTemplateMarks(const std::vector<bool>& shown);
+    /// the template's text fields themselves: out of a print or an export
+    void setTemplateFieldsShown(bool shown);
     // A Qt child of m_mdiView, deleted with it whichever way that goes
     QPointer<QGVPage> m_graphicsView;
     QGSPage* m_graphicsScene;

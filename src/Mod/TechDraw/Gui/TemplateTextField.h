@@ -59,6 +59,15 @@ class TechDrawGuiExport TemplateTextField : public QGraphicsItemGroup
         void setLine(QPointF from, QPointF to);
         void setLineColor(QColor color);
 
+        /// The coloured line under the text, which goes with the page's
+        /// frames. The field takes the pointer and the click with it or
+        /// without it (register 1303)
+        void setMarked(bool marked);
+        bool isMarked() const;
+
+        /// Lit no more: before a print or an export draws the page
+        void unlight() { setLit(false); }
+
     protected:
         TechDraw::DrawTemplate *tmplte;
         std::string fieldNameStr;

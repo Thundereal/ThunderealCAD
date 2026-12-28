@@ -570,7 +570,7 @@ ViewProviderPage::RenderWithoutFrames::RenderWithoutFrames(ViewProviderPage* vp)
     , m_marks(vp->templateMarks())
 {
     m_vp->m_renderWithoutFrames = true;
-    m_vp->setTemplateMarkers(false);
+    m_vp->setTemplateFieldsShown(false);
     // the page renderer's dots and centre marks follow (register 373)
     if (m_vp->m_graphicsView) {
         m_vp->m_graphicsView->vgFrameStatesChanged();
@@ -581,6 +581,8 @@ ViewProviderPage::RenderWithoutFrames::~RenderWithoutFrames()
 {
     m_vp->m_renderWithoutFrames = m_was;
     m_vp->setTemplateMarks(m_marks);
+    // one render inside another: shown again by the outer one
+    m_vp->setTemplateFieldsShown(!m_was);
     if (m_vp->m_graphicsView) {
         m_vp->m_graphicsView->vgFrameStatesChanged();
     }
@@ -596,7 +598,7 @@ std::vector<bool> ViewProviderPage::templateMarks()
     QGITemplate* qt = vpt ? vpt->getQTemplate() : nullptr;
     if (qt) {
         for (auto field : qt->getTextFields()) {
-            shown.push_back(field && field->isVisible());
+            shown.push_back(field && field->isMarked());
         }
     }
     return shown;
@@ -620,10 +622,32 @@ void ViewProviderPage::setTemplateMarks(const std::vector<bool>& shown)
     }
     for (size_t i = 0; i < fields.size(); i++) {
         if (fields[i]) {
-            fields[i]->setVisible(shown[i]);
+            fields[i]->setMarked(shown[i]);
         }
     }
     qt->updateView(true);
+}
+
+void ViewProviderPage::setTemplateFieldsShown(bool shown)
+{
+    App::DocumentObject* feat = getDrawPage() ? getDrawPage()->Template.getValue() : nullptr;
+    auto vpt = feat ? dynamic_cast<ViewProviderTemplate*>(
+                          Gui::Application::Instance->getViewProvider(feat))
+                    : nullptr;
+    QGITemplate* qt = vpt ? vpt->getQTemplate() : nullptr;
+    if (!qt) {
+        return;
+    }
+    for (auto field : qt->getTextFields()) {
+        if (!field) {
+            continue;
+        }
+        if (!shown) {
+            // hidden, it hears of no pointer leaving it
+            field->unlight();
+        }
+        field->setVisible(shown);
+    }
 }
 
 // The printer and the exporter, which switch frames off around a render and

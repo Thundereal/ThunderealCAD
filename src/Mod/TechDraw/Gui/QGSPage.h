@@ -77,6 +77,7 @@ class TechDrawGuiExport QGSPage: public QGraphicsScene
 
 public:
     explicit QGSPage(ViewProviderPage* vpPage, QWidget* parent = nullptr);
+    ViewProviderPage* getViewProviderPage() const { return m_vpPage; }
     ~QGSPage() override = default;
 
     bool addView(const App::DocumentObject* obj);

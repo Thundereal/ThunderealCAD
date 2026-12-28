@@ -328,11 +328,13 @@ void QGSPage::setPageTemplate(TechDraw::DrawTemplate* templateFeat)
     pageTemplate->updateView();
     // A page with frames off shows no marks at the template's editable
     // texts, as Toggle Frames leaves it; a new page has them off
-    // (docs/HandsOnQueue.md entry 230)
-    if (!m_vpPage->getFrameState()) {
-        for (auto field : pageTemplate->getTextFields()) {
-            field->hide();
-        }
+    // (docs/HandsOnQueue.md entry 230). The texts take a click all the
+    // same (register 1303), but nothing of them is in a print or an export
+    const bool marked = m_vpPage->getFrameState();
+    const bool rendering = m_vpPage->isRenderedWithoutFrames();
+    for (auto field : pageTemplate->getTextFields()) {
+        field->setMarked(marked);
+        field->setVisible(!rendering);
     }
 }
 

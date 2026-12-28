@@ -79,7 +79,6 @@ protected:
     void createClickHandles(void);
 
 protected:
-    bool firstTime;
     QGraphicsSvgItem* m_svgItem;
     QSvgRenderer* m_svgRender;
 };// class QGISVGTemplate

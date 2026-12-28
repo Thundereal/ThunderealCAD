@@ -47,13 +47,14 @@
 #include "QGSPage.h"
 #include "Rez.h"
 #include "TemplateTextField.h"
+#include "ViewProviderPage.h"
 #include "ZVALUE.h"
 
 
 using namespace TechDrawGui;
 using namespace TechDraw;
 
-QGISVGTemplate::QGISVGTemplate(QGSPage* scene) : QGITemplate(scene), firstTime(true)
+QGISVGTemplate::QGISVGTemplate(QGSPage* scene) : QGITemplate(scene)
 {
 
     m_svgItem = new QGraphicsSvgItem(this);
@@ -251,10 +252,8 @@ void QGISVGTemplate::load(const QByteArray& svgCode)
     QSize size = m_svgRender->defaultSize();
     m_svgItem->setSharedRenderer(m_svgRender);
 
-    if (firstTime) {
-        createClickHandles();
-        firstTime = false;
-    }
+    // at each load: a field is as wide as its text is now (register 1303)
+    createClickHandles();
 
     //convert from pixels or mm or inches in svg file to mm page size
     TechDraw::DrawSVGTemplate* tmplte = getSVGTemplate();
@@ -342,6 +341,9 @@ void QGISVGTemplate::createClickHandles()
     QColor editClickBoxColor = PreferencesGui::templateClickBoxColor();
 
     auto textMap = svgTemplate->EditableTexts.getValues();
+    // the fields there are, in the template's order: placed again, not made
+    // again -- one of them may be the one whose click changed the text
+    std::size_t at = 0;
 
     TechDraw::XMLQuery query(templateDocument);
 
@@ -385,7 +387,18 @@ void QGISVGTemplate::createClickHandles()
         }
         double textLength = itemText.length() * charWidth;
         textLength = std::max(charWidth, textLength);
-        auto item(new TemplateTextField(this, svgTemplate, name.toStdString()));
+        const bool known = at < textFields.size()
+            && textFields[at]->fieldName() == name.toStdString();
+        if (!known) {
+            // another template's: none of these is here
+            for (std::size_t i = at; i < textFields.size(); ++i) {
+                delete textFields[i];
+            }
+            textFields.resize(std::min(at, textFields.size()));
+        }
+        TemplateTextField* item = known
+            ? textFields[at]
+            : new TemplateTextField(this, svgTemplate, name.toStdString());
 
         double pad = 1.0;
         double top = Rez::guiX(-svgTemplate->getHeight()) + y - textHeight - pad;
@@ -396,7 +409,14 @@ void QGISVGTemplate::createClickHandles()
         item->setLine(QPointF( left, bottom),
                       QPointF(left + textLength + 2.0 * pad, bottom));
         item->setLineColor(editClickBoxColor);
+        ++at;
+        if (known) {
+            return true;
+        }
 
+        if (auto page = dynamic_cast<QGSPage*>(scene())) {
+            item->setMarked(page->getViewProviderPage()->getFrameState());
+        }
         item->setZValue(ZVALUE::SVGTEMPLATE + 1);
         addToGroup(item);
 

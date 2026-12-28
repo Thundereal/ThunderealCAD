@@ -38,8 +38,10 @@ namespace Gui
  * node an object, and one for the document -- from one grouped query a
  * row (App::TransactionStore::opOwners), and reads an owner's ops when it
  * is first expanded, a page at a time (PageOps), the rest behind a "+N
- * more" node that reads the next page when chosen (fetchPage()). An
- * object's view provider is a node of its own under it, as lazy.
+ * more" node that reads the next page when chosen (fetchPage()). Under an
+ * object are groups only (register 1302; the user: "never insert a group
+ * item before any leaf item"): what its view shows it by, then its own
+ * properties, each as lazy. The document has no view: its ops are under it.
  * Several rows chosen are one tree: an owner of more than one row is one
  * node, its ops those of each row in seq order.
  * The columns and texts are the panel's own (TransactionLogView); what
@@ -73,11 +75,14 @@ public:
     static constexpr int RoleOpParent = Qt::UserRole + 42;
     /// On ColIdx: true for a "+N more" node
     static constexpr int RoleMore = Qt::UserRole + 43;
-    /// On ColIdx: true for a node spanning the columns (owner, view
-    /// provider, "+N more")
+    /// On ColIdx: true for a node spanning the columns (owner, group,
+    /// "+N more")
     static constexpr int RoleSpanned = Qt::UserRole + 44;
     /// On ColIdx: true for an owner a row made or deleted, shown closed
     static constexpr int RoleFolded = Qt::UserRole + 45;
+    /// On ColIdx: true for the group of an object's own properties, which
+    /// opens with its object
+    static constexpr int RoleOwnGroup = Qt::UserRole + 46;
     /// The ops an owner's page reads
     static constexpr int PageOps = 200;
 
@@ -115,7 +120,7 @@ public:
     /// its "+N more" node does
     void fetchPage(const QModelIndex& parent);
 
-    /// Nodes held now: owners, view providers, ops and "+N more" nodes
+    /// Nodes held now: owners, groups, ops and "+N more" nodes
     int nodesHeld() const;
     /// Ops read from the store since the last setRows()
     qint64 opsRead() const
@@ -149,21 +154,22 @@ private:
         enum Kind
         {
             Owner,
-            View,
+            View,   ///< an object's group of its view provider's ops
+            Own,    ///< an object's group of its own ops
             Op,
             More
         } kind = Owner;
         Node* up = nullptr;
         int row = 0;   // its place under `up`
         std::vector<std::unique_ptr<Node>> children;
-        // Owner and View: what it holds, and how far it is read
+        // Owner and the groups: what it holds, and how far it is read
         std::string ckind;   // "obj", "doc"; "view" for a View node
         long cid = 0;
         std::string cname;
         std::string ctype;
         std::vector<Part> parts;
         std::vector<Part> viewParts;   // an Owner's view provider's, its View node's
-        int total = 0;     // its own ops (a View's not in an Owner's)
+        int total = 0;     // its own ops, an object's those of its Own node
         int viewTotal = 0;
         int all = 0;       // the count its line says: an owner's with its view's
         int oneSided = 0;
@@ -181,11 +187,19 @@ private:
         int64_t opParent = 0;
     };
 
+    /// Whether ops stand right under `node`: a group, or the document
+    static bool holdsOps(const Node& node)
+    {
+        return node.kind == Node::View || node.kind == Node::Own
+            || (node.kind == Node::Owner && node.ckind == "doc");
+    }
     Node* nodeOf(const QModelIndex& index) const;
     QModelIndex indexOf(Node* node, int column = 0) const;
     QString ownerLine(const Node& node) const;
     QString ownerName(const Node& node) const;
     void readPage(Node* node, const QModelIndex& index);
+    void addGroups(Node* node, const QModelIndex& index);
+    void append(Node* node, const QModelIndex& index, std::vector<std::unique_ptr<Node>> made);
     void countNodes(const Node& node, int& count) const;
 
     App::TransactionStore* _store = nullptr;

@@ -30,6 +30,7 @@ bar's hint, and the section panel's compass. Claims:
   8. a view turned by hand keeps its turn when flipped.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -37,6 +38,9 @@ import FreeCAD
 import FreeCADGui
 import Part
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -205,7 +209,7 @@ def line_inks(img, mid, span=40):
 
 
 def grab():
-    return page_view().viewport().grab().toImage()
+    return per_point(page_view().viewport().grab().toImage())
 
 
 def normal(name):

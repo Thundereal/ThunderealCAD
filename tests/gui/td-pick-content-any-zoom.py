@@ -27,7 +27,8 @@ taken from the code under test. Claims, at 1, 0.187 and 0.05 pixels a unit:
     the frames shown one across the frame's line selects the view, one inside it
     does not. (The page starts no band by hand today; it is asked for as Qt's own
     asks, QGraphicsScene::setSelectionArea.)
-GT_RATIO=2 with QT_SCALE_FACTOR=2 is the same on a high resolution screen.
+GT_RATIO=2 with QT_SCALE_FACTOR=2 is the same on a high resolution screen: the
+least scale the run is to have, for the factor comes on top of the screen's own.
 """
 import os
 import time
@@ -345,7 +346,7 @@ def body():
     mw().showMaximized()
     settle(1)
     ratio = mw().devicePixelRatioF()
-    if not check("the screen's scale is %g" % RATIO, ratio == RATIO, ratio):
+    if not check("the screen's scale is %g at least" % RATIO, ratio >= RATIO, ratio):
         return
     page = make()
     inks = dict((name, drawn(name)) for name in PLACE)

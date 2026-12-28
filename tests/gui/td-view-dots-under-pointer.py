@@ -26,6 +26,7 @@ renderer's:
   - frames shown: dots on both, wherever the pointer is.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -34,6 +35,9 @@ import FreeCADGui
 import Part
 import shiboken6
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 Qt = QtCore.Qt
 OUT = os.environ["GT_OUT"]
@@ -117,7 +121,7 @@ def count(views):
     """red (dot) and blue (mark) pixels about each view's place, in the
     page's window as it is shown"""
     v = page_view()
-    img = v.viewport().grab().toImage()
+    img = per_point(v.viewport().grab().toImage())
     state["grabs"] = state.get("grabs", 0) + 1
     img.save(os.path.join(OUT, "page-%02d.png" % state["grabs"]))
     out = {}

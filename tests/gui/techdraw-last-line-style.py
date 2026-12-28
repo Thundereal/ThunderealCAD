@@ -16,11 +16,15 @@ view of a box, its four edges decorated through the line decoration panel:
   - with the LAST line of the standard it is broken into dashes too.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -67,7 +71,7 @@ def runs(tag):
     v = page_view()
     if v is None:
         return -1
-    img = v.viewport().grab().toImage()
+    img = per_point(v.viewport().grab().toImage())
     img.save(os.path.join(OUT, tag + ".png"))
     left = v.mapFromScene(QtCore.QPointF((VIEW_X - SIDE / 2 + 5) * 10.0,
                                          -(VIEW_Y + SIDE / 2) * 10.0))

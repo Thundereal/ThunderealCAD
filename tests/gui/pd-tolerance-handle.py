@@ -116,11 +116,12 @@ def handle_at(line):
     return None
 
 
-def middle_of(line, within=None):
+def middle_of(line, within=None, about=None):
     """The handle's middle on `line`: that between its first pixel and its last;
-    `within` as many mm of the line's point, where another handle is on it"""
+    `within` as many mm of the line's point, or the one nearest to `about` mm out,
+    where another handle is on it"""
     at, out = line
-    got = []
+    got, groups = [], []
     for d in [0.5 * k for k in range(-120, 161)]:
         if within is not None and abs(d) > within:
             continue
@@ -128,14 +129,20 @@ def middle_of(line, within=None):
         if dragger_at(x, y, "LinearDraggerContainer"):
             got.append(d)
         elif got:
-            break
-    return (got[0] + got[-1]) / 2 if got else None
+            groups.append((got[0] + got[-1]) / 2)
+            got = []
+            if about is None:
+                break
+    if got:
+        groups.append((got[0] + got[-1]) / 2)
+    return min(groups, key=lambda d: abs(d - (about or 0))) if groups else None
 
 
-def pull(line, travel, moves=12):
-    """The handle pulled `travel` mm along `line`; Fit after each move"""
+def pull(line, travel, moves=12, what="Fit"):
+    """The handle pulled `travel` mm along `line`; `what` after each move"""
     at, out = line
-    start = middle_of(line)
+    feature = FreeCADGui.ActiveDocument.getInEdit().Object
+    start = middle_of(line, about=getattr(feature, what).Value)
     if start is None:
         return None
     win = mw().windowHandle()
@@ -149,12 +156,11 @@ def pull(line, travel, moves=12):
     QtTest.QTest.mousePress(win, Qt.LeftButton, Qt.NoModifier, p)
     pump(5)
     values = []
-    feature = FreeCADGui.ActiveDocument.getInEdit().Object
     for k in range(1, moves + 1):
         p = pixel(start + travel * k / moves)
         QtTest.QTest.mouseMove(win, p)
         pump(10)
-        values.append(round(feature.Fit.Value, 6))
+        values.append(round(getattr(feature, what).Value, 6))
     QtTest.QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, p)
     pump(80)
     QtTest.QTest.mouseMove(win, to_window(5, 5))
@@ -184,13 +190,13 @@ def leave():
     pump(40)
 
 
-def tolerance_box(feature):
-    """The panel's Tolerance: the first length of its Fitting group"""
+def tolerance_box(feature, place=0):
+    """The panel's Tolerance, the first length of its Fitting group; or that at `place`"""
     for group in mw().findChildren(QtWidgets.QGroupBox):
         if group.isVisible() and group.title() == "Fitting":
             boxes = [w for w in group.findChildren(QtWidgets.QAbstractSpinBox)]
             boxes.sort(key=lambda w: w.mapTo(group, QtCore.QPoint(0, 0)).y())
-            return boxes[0] if boxes else None
+            return boxes[place] if boxes else None
     return None
 
 
@@ -333,7 +339,7 @@ def run():
 
     def holed(sk):
         rectangle(sk, 0, 500, 60, 30)
-        sk.addGeometry(Part.Circle(V(20, 515, 0), V(0, 0, 1), 8), False)
+        sk.addGeometry(Part.Circle(V(10, 515, 0), V(0, 0, 1), 4), False)
 
     def round_one(sk):
         sk.addGeometry(Part.Circle(V(30, 600, 0), V(0, 0, 1), 20), False)
@@ -357,7 +363,7 @@ def run():
             ways = [V(math.cos(math.radians(a)), math.sin(math.radians(a)), 0)
                     for a in range(0, 360, 5)]
             places = [(V(30, 600, 0) + 20 * way, way) for way in ways]
-        found = [d for d in (middle_of(p) for p in places) if near(d, 0, 1.5)]
+        found = [d for d in (middle_of(p, about=0) for p in places) if near(d, 0, 1.5)]
         check(what, found, (found, f.State))
         leave()
 
@@ -407,7 +413,7 @@ def run():
     leave()
 
 
-def start():
+def start(run=run):
     try:
         mw().showNormal()
         mw().resize(1200, 850)
@@ -424,4 +430,6 @@ def start():
             QtCore.QTimer.singleShot(500, QtWidgets.QApplication.quit)
 
 
-QtCore.QTimer.singleShot(1500, start)
+# pd-tolerance-join-type.py and pd-inner-tolerance-handle.py take what is above for its own run
+if "HELPERS_ONLY" not in globals():
+    QtCore.QTimer.singleShot(1500, start)

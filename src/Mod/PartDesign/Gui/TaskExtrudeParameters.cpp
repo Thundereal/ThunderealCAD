@@ -261,6 +261,11 @@ void TaskExtrudeParameters::setupGizmos()
             fillValueMenu(menu, side);
         });
     }
+    if (fitEdit) {
+        onViewValues->setMenu(FitValue, [this](QMenu& menu, Gui::Gizmo*) {
+            fillFitMenu(menu);
+        });
+    }
 
     if (handles) {
         lengthGizmo1 = new Gui::LinearGizmo(length1);

@@ -198,6 +198,11 @@ void TaskRevolutionParameters::setupGizmos(ViewProvider* vp)
             fillValueMenu(menu, side);
         });
     }
+    if (fitEdit) {
+        onViewValues->setMenu(FitValue, [this](QMenu& menu, Gui::Gizmo*) {
+            fillFitMenu(menu);
+        });
+    }
 
     if (handles) {
         rotationGizmo = new Gui::RadialGizmo(ui->revolveAngle);

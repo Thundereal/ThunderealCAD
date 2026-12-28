@@ -1892,12 +1892,29 @@ void TaskSketchBasedParameters::FitPlaces::Side::find()
             break;
         }
     }
-    if (!best) {
-        return;
+    gp_Pnt at;
+    gp_Vec out;
+    if (best) {
+        at = best->at;
+        out = best->out;
+    }
+    else {
+        // No side has all of the outline behind it, a star's: at the tip
+        // farthest out, which has. The first of those as far
+        double farthest = 0.0;
+        for (const gp_Pnt& p : points) {
+            const double distance = p.Distance(middle);
+            if (distance > farthest + tiny) {
+                farthest = distance;
+                at = p;
+            }
+        }
+        if (farthest <= tiny) {
+            return;
+        }
+        out = gp_Vec(middle, at).Normalized();
     }
     found = true;
-    const gp_Pnt at = best->at;
-    const gp_Vec out = best->out;
     position = Base::Vector3d(at.X(), at.Y(), at.Z());
     outwards = Base::Vector3d(out.X(), out.Y(), out.Z());
 }

@@ -289,7 +289,7 @@ def run():
         dock.setFloating(True)
         dock.resize(1300, 800)
         pump(1.0)
-        rows = view_with(log, 1, "Seq")
+        rows = view_with(log, 4, "Name")
         ops = view_with(log, 1, "Op")
         if not check("its rows and ops are there", None not in (rows, ops), (rows, ops)):
             return

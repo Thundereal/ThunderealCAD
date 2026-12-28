@@ -132,6 +132,94 @@ namespace {
 enum TxnColumn { TxnGraph, TxnSeq, TxnKind, TxnOrigin, TxnName, TxnAuthor, TxnTime, TxnParent,
                  TxnInverts, TxnMerged, TxnBranch, TxnObjects, TxnView, TxnColumns };
 
+/** The list's columns in their order at first (register 1301, the user: "I
+ * think we don't need dedicated columns for quite a few fields. maybe we
+ * should make the column togglable and only show essential ones by default").
+ * The rest of TxnColumn is in the Name's tooltip alone. `name` is what the
+ * settings call it, and is not translated or changed.
+ */
+struct ListColumn
+{
+    int column;
+    const char* name;
+    bool shown;
+};
+constexpr ListColumn ListColumns[] = {
+    {TxnName, "Name", true},      {TxnObjects, "Objects", true}, {TxnTime, "Time", true},
+    {TxnKind, "Kind", false},     {TxnView, "View", false},      {TxnAuthor, "Author", false},
+    {TxnSeq, "Seq", false},       {TxnBranch, "Branch", false},
+};
+
+const ListColumn* listColumn(const QString& name)
+{
+    for (const auto& c : ListColumns) {
+        if (name == QLatin1String(c.name))
+            return &c;
+    }
+    return nullptr;
+}
+
+QStringList settingItems(const std::string& value)
+{
+    return QString::fromStdString(value).split(QLatin1Char(','), Qt::SkipEmptyParts);
+}
+
+/// Which columns show: the settings', and as at first where they say nothing
+std::set<int> columnsShown()
+{
+    std::set<int> shown;
+    for (const auto& c : ListColumns) {
+        if (c.shown)
+            shown.insert(c.column);
+    }
+    for (const QString& item : settingItems(TransactionLogViewParams::getColumnsShown())) {
+        const bool off = item.startsWith(QLatin1Char('-'));
+        const ListColumn* c = listColumn(off ? item.mid(1) : item);
+        if (!c)
+            continue;
+        if (off)
+            shown.erase(c->column);
+        else
+            shown.insert(c->column);
+    }
+    shown.insert(TxnName);   // a list with no column has no header to ask
+    return shown;
+}
+
+/// Every column from left to right: the settings' order, one they do not
+/// name after the one it follows at first
+std::vector<int> columnOrder()
+{
+    std::vector<int> order;
+    for (const QString& item : settingItems(TransactionLogViewParams::getColumnOrder())) {
+        const ListColumn* c = listColumn(item);
+        if (c && std::find(order.begin(), order.end(), c->column) == order.end())
+            order.push_back(c->column);
+    }
+    int before = -1;
+    for (const auto& c : ListColumns) {
+        if (std::find(order.begin(), order.end(), c.column) == order.end()) {
+            auto at = std::find(order.begin(), order.end(), before);
+            order.insert(at == order.end() ? order.begin() : at + 1, c.column);
+        }
+        before = c.column;
+    }
+    return order;
+}
+
+/// The widths the user left, by column
+std::map<int, int> columnWidths()
+{
+    std::map<int, int> widths;
+    for (const QString& item : settingItems(TransactionLogViewParams::getColumnWidths())) {
+        const ListColumn* c = listColumn(item.section(QLatin1Char('='), 0, 0));
+        const int width = item.section(QLatin1Char('='), 1).toInt();
+        if (c && width > 0)
+            widths[c->column] = std::min(width, 5000);
+    }
+    return widths;
+}
+
 // Item data roles of a transaction row, besides the seq on TxnSeq.
 constexpr int RoleParent = Qt::UserRole + 1;   // on TxnParent: the parent seq
 constexpr int RoleBranch = Qt::UserRole + 2;   // on TxnBranch: the branch id
@@ -1983,7 +2071,10 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     // (register 957)
     auto bar = new QHBoxLayout();
     _filter = new QLineEdit(this);
-    _filter->setPlaceholderText(tr("Filter by object, property, name or kind"));
+    _filter->setPlaceholderText(tr("Filter by object, property or name"));
+    _filter->setToolTip(tr("Show only the rows with this text: in a column shown, in the name "
+                           "or label of any object the row touched, or in the script it carries, "
+                           "where a property is named"));
     _filter->setClearButtonEnabled(true);
     bar->addWidget(_filter, 1);
     _snapshot = new QPushButton(tr("Snapshot"), this);
@@ -2140,10 +2231,6 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     // one row across the two (register 649 item 9)
     graphView->partner = _transactions;
     txnSplitter->graph = graphView;
-    // what each step touched and where, beside its name (register 649)
-    _transactions->header()->moveSection(TxnObjects, TxnName + 1);
-    _transactions->header()->moveSection(TxnView, TxnName + 2);
-    _transactions->hideColumn(TxnGraph);
     _graphView->setModel(_txnModel);
     _graphView->setSelectionModel(_transactions->selectionModel());
     _graphView->setItemDelegateForColumn(TxnGraph, new GraphDelegate(*_graph, _graphView));
@@ -2195,6 +2282,36 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _transactions->setSelectionMode(QAbstractItemView::ExtendedSelection);
     _transactions->setContextMenuPolicy(Qt::CustomContextMenu);
     watchUserSizing(_transactions);
+    // Which columns show, how wide and in what order is the user's, kept in
+    // the settings (register 1301): written once a drag has come to rest
+    _columnsCue = new QTimer(this);
+    _columnsCue->setSingleShot(true);
+    _columnsCue->setInterval(300);
+    connect(_columnsCue, &QTimer::timeout, this, &TransactionLogView::saveColumns);
+    auto header = _transactions->header();
+    header->setSectionsMovable(true);
+    auto left = [this]() {
+        if (!_settingColumns && !_transactions->property(Fitting).toBool())
+            _columnsCue->start();
+    };
+    connect(header, &QHeaderView::sectionResized, this, left);
+    connect(header, &QHeaderView::sectionMoved, this, left);
+    header->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(header, &QWidget::customContextMenuRequested, this,
+            &TransactionLogView::onHeaderContextMenu);
+    applyColumns();
+    // changed elsewhere, as in the parameter editor: read once it is whole
+    _connColumns = App::GetApplication().GetUserParameter().signalParamChanged.connect(
+        [this](ParameterGrp*, ParameterGrp::ParamType, const char* name, const char*) {
+            if (_settingColumns || !name
+                || (strcmp(name, "ColumnsShown") != 0 && strcmp(name, "ColumnWidths") != 0
+                    && strcmp(name, "ColumnOrder") != 0))
+                return;
+            QMetaObject::invokeMethod(this, [this]() {
+                applyColumns();
+                applyVisibility();
+            }, Qt::QueuedConnection);
+        });
     _transactions->viewport()->installEventFilter(this);
 
     _versions = new QTreeWidget(_tabs);
@@ -2462,7 +2579,11 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
         updateStatus();
 }
 
-TransactionLogView::~TransactionLogView() = default;
+TransactionLogView::~TransactionLogView()
+{
+    if (_columnsCue && _columnsCue->isActive())
+        saveColumns();
+}
 
 App::TransactionLog* TransactionLogView::log() const
 {
@@ -3348,6 +3469,157 @@ void TransactionLogView::fitColumns()
     fitTreeColumns(_transactions, TxnName, {TxnGraph});
 }
 
+void TransactionLogView::applyColumns()
+{
+    Base::StateLocker setting(_settingColumns);
+    _transactions->setProperty(Fitting, true);
+    QHeaderView* header = _transactions->header();
+    const std::set<int> shown = columnsShown();
+    // the graph, a pane of its own, stays first and hidden
+    int place = 1;
+    for (int column : columnOrder())
+        header->moveSection(header->visualIndex(column), place++);
+    for (int c = 0; c < TxnColumns; ++c)
+        _transactions->setColumnHidden(c, shown.count(c) == 0);
+    const std::map<int, int> widths = columnWidths();
+    _transactions->setProperty(UserSized, !widths.empty());
+    if (!widths.empty()) {
+        for (int c : shown) {
+            auto width = widths.find(c);
+            if (width != widths.end())
+                header->resizeSection(c, width->second);
+            else
+                _transactions->resizeColumnToContents(c);
+        }
+    }
+    _transactions->setProperty(Fitting, false);
+    fitColumns();
+}
+
+void TransactionLogView::saveColumns()
+{
+    _columnsCue->stop();
+    Base::StateLocker setting(_settingColumns);
+    QHeaderView* header = _transactions->header();
+    auto nameOf = [](int column) -> QString {
+        for (const auto& c : ListColumns) {
+            if (c.column == column)
+                return QString::fromLatin1(c.name);
+        }
+        return {};
+    };
+    std::vector<int> order;
+    QStringList names;
+    for (int v = 0; v < header->count(); ++v) {
+        const QString name = nameOf(header->logicalIndex(v));
+        if (name.isEmpty())
+            continue;
+        order.push_back(header->logicalIndex(v));
+        names << name;
+    }
+    if (order != columnOrder())
+        TransactionLogViewParams::setColumnOrder(names.join(QLatin1Char(',')).toStdString());
+    // only the user's: columns sized to what they show go on being
+    if (!_transactions->property(UserSized).toBool())
+        return;
+    std::map<int, int> widths = columnWidths();   // a hidden one keeps its
+    for (const auto& c : ListColumns) {
+        if (!header->isSectionHidden(c.column))
+            widths[c.column] = header->sectionSize(c.column);
+    }
+    QStringList sizes;
+    for (const auto& w : widths)
+        sizes << QStringLiteral("%1=%2").arg(nameOf(w.first)).arg(w.second);
+    if (sizes.join(QLatin1Char(',')).toStdString() != TransactionLogViewParams::getColumnWidths())
+        TransactionLogViewParams::setColumnWidths(sizes.join(QLatin1Char(',')).toStdString());
+}
+
+void TransactionLogView::onHeaderContextMenu(const QPoint& pos)
+{
+    QMenu menu(this);
+    const std::set<int> shown = columnsShown();
+    for (const auto& c : ListColumns) {
+        if (c.column == TxnName)
+            continue;   // always there: what the rows are known by
+        auto action = menu.addAction(
+            _txnModel->headerData(c.column, Qt::Horizontal, Qt::DisplayRole).toString());
+        action->setCheckable(true);
+        action->setChecked(shown.count(c.column) != 0);
+        action->setData(c.column);
+    }
+    menu.addSeparator();
+    auto reset = menu.addAction(tr("Reset columns"));
+    reset->setToolTip(tr("The columns, their widths and their order as they were at first"));
+    menu.setToolTipsVisible(true);
+    auto chosen = menu.exec(_transactions->header()->mapToGlobal(pos));
+    if (!chosen)
+        return;
+    if (chosen == reset) {
+        _columnsCue->stop();
+        Base::StateLocker setting(_settingColumns);
+        TransactionLogViewParams::removeColumnsShown();
+        TransactionLogViewParams::removeColumnWidths();
+        TransactionLogViewParams::removeColumnOrder();
+    }
+    else {
+        saveColumns();   // a drag just made, before the settings are read
+        Base::StateLocker setting(_settingColumns);
+        const int column = chosen->data().toInt();
+        QStringList items;
+        for (const auto& c : ListColumns) {
+            if (c.column == TxnName)
+                continue;
+            const bool on = c.column == column ? chosen->isChecked() : shown.count(c.column) != 0;
+            items << (on ? QString() : QStringLiteral("-")) + QLatin1String(c.name);
+        }
+        TransactionLogViewParams::setColumnsShown(items.join(QLatin1Char(',')).toStdString());
+    }
+    applyColumns();
+    applyVisibility();   // the filter searches the columns shown
+}
+
+QStringList TransactionLogView::rowFields(int64_t seq) const
+{
+    // The user: "let's put all the column info in the 'Name' tooltip so user
+    // can glance it without needing to scroll"
+    QStringList lines;
+    auto l = log();
+    if (!l)
+        return lines;
+    auto add = [&](int column, const QString& text) {
+        if (!text.isEmpty())
+            lines << QStringLiteral("%1: %2").arg(
+                _txnModel->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString(), text);
+    };
+    // another row, with its name: a number alone says little
+    auto row = [&](int column) {
+        const int64_t of = rowText(seq, column).toLongLong();
+        if (of <= 0)
+            return;
+        QString name;
+        try {
+            for (const auto& t : l->store().transactionsBetween(of, of, false))
+                name = QString::fromStdString(t.name);
+        }
+        catch (Base::Exception& e) {
+            FC_ERR("transaction log view: " << e.what());
+        }
+        add(column, name.isEmpty() ? QString::number(of)
+                                   : QStringLiteral("%1 ('%2')").arg(of).arg(name));
+    };
+    for (const auto& c : ListColumns) {
+        if (c.column != TxnName)
+            add(c.column, rowText(seq, c.column));
+    }
+    row(TxnParent);
+    row(TxnInverts);
+    row(TxnMerged);
+    add(TxnOrigin, rowText(seq, TxnOrigin));
+    for (QString& line : lines)
+        line = Gui::TransactionListModel::clipTipLine(line);
+    return lines;
+}
+
 QString TransactionLogView::recordText(int64_t seq) const
 {
     auto l = log();
@@ -3513,7 +3785,8 @@ QString TransactionLogView::rowSummary(int64_t seq)
         return {};
     const auto* head = _txnModel->rowHead(seq);
     if (head && head->record) {
-        const QString text = wrapToolTip(recordText(seq), true);
+        const QString text = wrapToolTip((QStringList {recordText(seq), QString()}
+                                          + rowFields(seq)).join(QLatin1Char('\n')), true);
         _summaries[seq] = text;
         return text;
     }
@@ -3541,19 +3814,21 @@ QString TransactionLogView::rowSummary(int64_t seq)
         catch (Base::Exception& e) {
             FC_ERR("transaction log view: " << e.what());
         }
+        // nothing where the name says it: "Undo Pad"
         what = of.isEmpty() ? (kind == QLatin1String("undo") ? tr("an undo") : tr("a redo"))
-            : kind == QLatin1String("undo") ? tr("undo of '%1'").arg(of)
-                                            : tr("redo of '%1'").arg(of);
+                            : QString();
     }
     else {
         what = kind;
     }
     const QString view = rowText(seq, TxnView);
+    const QString title = rowText(seq, TxnName);
+    what = what.isEmpty() ? title : QStringLiteral("%1 -- %2").arg(title, what);
     if (view == tr("3D view"))
         what += tr(", in the 3D view");
     else if (!view.isEmpty() && view != tr("every view"))
         what += tr(", in %1").arg(view);
-    QStringList lines {QStringLiteral("%1 -- %2").arg(rowText(seq, TxnName), what)};
+    QStringList lines {what};
     try {
         struct Owner
         {
@@ -3693,6 +3968,7 @@ QString TransactionLogView::rowSummary(int64_t seq)
     catch (Base::Exception& e) {
         FC_ERR("transaction log view: " << e.what());
     }
+    lines << QString() << rowFields(seq);
     const QString text = wrapToolTip(lines.join(QLatin1Char('\n')), true);
     _summaries[seq] = text;
     return text;
@@ -4130,6 +4406,7 @@ void TransactionLogView::applyVisibility()
     // text is matched by a scan of the store from the event loop.
     Gui::TransactionListModel::Filters f;
     f.text = _filter->text().trimmed();
+    f.columns = columnsShown();   // what the user sees is what is searched
     f.allBranches = _allBranches->isChecked();
     f.hideRecords = _hideRecords->isChecked();
     f.showLogins = _showLogins->isChecked();

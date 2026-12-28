@@ -144,6 +144,17 @@ private Q_SLOTS:
     int64_t topSeq() const;
     /// The list's columns sized to what they show, the name's stretched
     void fitColumns();
+    /** The list's columns as Preferences/TransactionLogView has them
+     * (register 1301): which show, their order, their widths. By name: one
+     * the settings do not know is where and as it is at first.
+     */
+    void applyColumns();
+    /// The order and the widths the user left, into the settings
+    void saveColumns();
+    /// Which columns show, and "Reset columns"
+    void onHeaderContextMenu(const QPoint& pos);
+    /// Every column's text of row `seq` that has one, a line each
+    QStringList rowFields(int64_t seq) const;
 
 public Q_SLOTS:
     /// Merge branch `name` into the one the document is on
@@ -428,6 +439,11 @@ private:
     /// The graph, a pane of its own beside the list (sec 26.7): a second
     /// view on the list's model and selection, scrolled with it.
     QTreeView* _graphView {nullptr};
+    /// The list's columns, or their settings, being set by the panel itself
+    bool _settingColumns {false};
+    QTimer* _columnsCue {nullptr};
+    /// The settings changed elsewhere: read again
+    fastsignals::scoped_connection _connColumns;
     QTreeView* _ops {nullptr};
     Gui::TransactionOpsModel* _opsModel {nullptr};
     /// The owners opened since the tree was filled: the group of an

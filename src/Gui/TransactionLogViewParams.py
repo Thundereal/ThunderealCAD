@@ -54,6 +54,26 @@ Params = [
         doc="The heights of the transaction panel's three panes when it is "
             "tall and they are one above the other, as the user left them: "
             "pixels, comma separated. Empty: in the proportion 3:2:2."),
+    # The list of transactions (register 1301): which columns it shows, how
+    # wide and in what order, each by the column's name, so that a column that
+    # comes or goes with a version of the program leaves the rest as they are
+    ParamString('ColumnsShown', '',
+        title='Transaction panel: columns shown',
+        doc="Which columns the list of transactions shows, by name, comma "
+            "separated: \"Kind\" is shown, \"-Time\" is not. One not named here "
+            "is as at first: Name, Objects and Time shown; Kind, View, Author, "
+            "Seq and Branch not."),
+    ParamString('ColumnWidths', '',
+        title='Transaction panel: width of the columns',
+        doc="The widths of the columns of the list of transactions as the user "
+            "left them: \"Name=300,Time=90\", in pixels. Empty: each as wide as "
+            "what it shows, the name as wide as there is room."),
+    ParamString('ColumnOrder', '',
+        title='Transaction panel: order of the columns',
+        doc="The columns of the list of transactions from left to right, by "
+            "name, comma separated, as the user left them. One not named here "
+            "stands after the one it follows at first. Empty: Name, Objects, "
+            "Time, Kind, View, Author, Seq, Branch."),
     # Whether the diff bar draws the two values over their objects (336): it
     # was the pair list's last item, "nothing", which nothing remembered
     ParamBool('DiffInView', True,

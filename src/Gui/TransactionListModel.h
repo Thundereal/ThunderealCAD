@@ -88,20 +88,26 @@ public:
     static constexpr int RoleBranch = Qt::UserRole + 2;   ///< on ColBranch
     static constexpr int RoleRecord = Qt::UserRole + 3;   ///< on ColKind: no op
     static constexpr int RoleMerged = Qt::UserRole + 4;   ///< on ColMerged
+    /// on ColName: the name as logged; what is shown says "Undo" or "Redo"
+    /// before that of a step a plain undo or redo took back or made again
+    static constexpr int RoleName = Qt::UserRole + 5;
 
     /// What the visible order shows
     struct Filters
     {
-        QString text;              ///< matched against every column and the script
+        /// matched against the columns in `columns`, every object's names
+        /// and the script
+        QString text;
         bool allBranches = true;   ///< else only the current branch's chain
         bool hideRecords = false;
         bool showLogins = false;
         /// only the rows whose ops name one of `selected` (register 649)
         bool onlySelection = false;
         std::set<long> selected;
+        std::set<int> columns;   ///< those shown (register 1301); none: all
         bool operator==(const Filters& o) const
         {
-            return text == o.text && allBranches == o.allBranches
+            return text == o.text && columns == o.columns && allBranches == o.allBranches
                 && hideRecords == o.hideRecords && showLogins == o.showLogins
                 && onlySelection == o.onlySelection && selected == o.selected;
         }
@@ -234,6 +240,7 @@ private:
         QString kind;
         QString origin;
         QString name;
+        QString shown;   ///< the Name cell
         QString author;
         QString authorTip;
         QString time;
@@ -243,6 +250,8 @@ private:
     };
     /// The rows' objects into texts `made` of rows `first`..`last` (indices)
     void readObjects(std::vector<Texts>& made, std::size_t first, std::size_t last) const;
+    /// The Name cells of the undo and redo rows among `made` (register 1301)
+    void nameInverses(std::vector<Texts>& made, std::size_t first) const;
     /// The Objects cell (`all` false), or every object a line (true)
     QString objectsText(const Texts& t, bool all) const;
     /// Every object's text and internal name: what a filter text matches

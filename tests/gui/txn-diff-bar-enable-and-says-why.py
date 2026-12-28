@@ -83,7 +83,7 @@ def txn_list(log):
     Seq, is shown (the graph beside it shares the model, Seq hidden)"""
     for v in log.findChildren(QtWidgets.QTreeView):
         m = v.model()
-        if m is None or m.columnCount() < 2 or v.isColumnHidden(1):
+        if m is None or m.columnCount() < 2 or v.isColumnHidden(4):
             continue
         if m.headerData(1, QtCore.Qt.Horizontal) == "Seq":
             return v

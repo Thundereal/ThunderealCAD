@@ -229,18 +229,18 @@ def run():
         dock.resize(1300, 900)
         pump(0.5)
         # the list is a view over the store's model (register 343): the
-        # view whose model's column 1 is Seq and shows it
+        # view whose model's column 1 is Seq and shows the Name, column 4
         lists = [t for t in log.findChildren(QtWidgets.QTreeView)
                  if t.model() is not None and t.model().columnCount() > 1
                  and t.model().headerData(1, QtCore.Qt.Horizontal) == "Seq"
-                 and not t.isColumnHidden(1)]
+                 and not t.isColumnHidden(4)]
         lst = lists[0] if lists else None
 
         def count():
             return lst.model().rowCount() if lst is not None else None
 
         def row_band(i):
-            r = lst.visualRect(lst.model().index(i, 1))
+            r = lst.visualRect(lst.model().index(i, 4))
             return QtCore.QRect(0, r.y(), lst.viewport().width(), r.height())
 
         end = time.time() + 20

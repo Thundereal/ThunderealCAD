@@ -35,7 +35,7 @@ def lists(log):
     for t in log.findChildren(QtWidgets.QTreeView):
         m = t.model()
         heads = [str(m.headerData(c, Qt.Horizontal)) for c in range(m.columnCount())]
-        if "Inverts" in heads and not t.isColumnHidden(heads.index("Kind")):
+        if "Inverts" in heads and not t.isColumnHidden(heads.index("Name")):
             kinds = [m.index(r, heads.index("Kind")).data() for r in range(m.rowCount())]
         elif "Schema" in heads:
             versions = m.rowCount()

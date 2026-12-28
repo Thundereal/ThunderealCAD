@@ -94,7 +94,7 @@ def views(log):
     lst = None
     for v in log.findChildren(QtWidgets.QTreeView):
         m = v.model()
-        if m is not None and m.columnCount() > 1 and not v.isColumnHidden(1) \
+        if m is not None and m.columnCount() > 1 and not v.isColumnHidden(4) \
                 and m.headerData(1, QtCore.Qt.Horizontal) == "Seq":
             lst = v
     if lst is None:

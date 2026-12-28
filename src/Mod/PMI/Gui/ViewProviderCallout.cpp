@@ -51,7 +51,9 @@
 
 #include <Inventor/SoPickedPoint.h>
 #include <Inventor/actions/SoGetMatrixAction.h>
+#include <Inventor/actions/SoRayPickAction.h>
 #include <Inventor/actions/SoSearchAction.h>
+#include <Inventor/nodes/SoCamera.h>
 #include <Inventor/nodes/SoCoordinate3.h>
 #include <Inventor/nodes/SoDrawStyle.h>
 #include <Inventor/nodes/SoIndexedFaceSet.h>
@@ -1233,21 +1235,30 @@ PMI::Callout* ViewProviderCallout::placedBy(PMI::Callout* callout)
 
 namespace
 {
-/// Where the view has what is under \a node: its own space in the view's
-bool spaceOf(const Gui::ViewerContext* viewer, SoNode* node, Base::Placement& space)
+/// Where the view has what is under \a node, its own space in the view's, at
+/// each place it shows it: by itself and through every link to its part. With
+/// \a hidden also where it does not show it, the part itself hidden behind a
+/// link among them
+std::vector<SbMatrix> spacesOf(const Gui::ViewerContext* viewer, SoNode* node, bool hidden = false)
 {
     SoSearchAction search;
     search.setNode(node);
-    search.setSearchingAll(true);
+    search.setInterest(SoSearchAction::ALL);
+    search.setSearchingAll(hidden);
     search.apply(viewer->getSceneGraph());
-    SoPath* path = search.getPath();
-    if (!path) {
-        return false;
+    std::vector<SbMatrix> spaces;
+    const SoPathList& paths = search.getPaths();
+    for (int i = 0; i < paths.getLength(); ++i) {
+        SoGetMatrixAction matrix(viewer->getViewportRegion());
+        matrix.apply(paths[i]);
+        spaces.push_back(matrix.getMatrix());
     }
-    SoGetMatrixAction matrix(viewer->getViewportRegion());
-    matrix.apply(path);
-    space = Base::Placement(Gui::ViewProvider::convert(matrix.getMatrix()));
-    return true;
+    return spaces;
+}
+
+Base::Placement toPlacement(const SbMatrix& matrix)
+{
+    return Base::Placement(Gui::ViewProvider::convert(matrix));
 }
 }  // namespace
 
@@ -1264,6 +1275,55 @@ Base::Vector3d ViewProviderCallout::readerNow(const Base::Placement* seen) const
     }
     const gp_Dir z = frame.Direction();
     return Base::Vector3d(z.X(), z.Y(), z.Z());
+}
+
+bool ViewProviderCallout::seenIn(const Gui::ViewerContext* viewer, Base::Placement& space) const
+{
+    std::vector<Base::Placement> spaces;
+    for (const auto& matrix : spacesOf(viewer, getRoot())) {
+        spaces.push_back(toPlacement(matrix));
+    }
+    if (spaces.empty()) {
+        // Shown nowhere: where it would be
+        const auto all = spacesOf(viewer, getRoot(), true);
+        if (all.empty()) {
+            return false;
+        }
+        space = toPlacement(all.front());
+        return true;
+    }
+    auto take = [&](const Base::Placement& wanted) {
+        for (const auto& one : spaces) {
+            if (one.isSame(wanted, 1e-4)) {
+                space = one;
+                return true;
+            }
+        }
+        return false;
+    };
+    // The one it was pressed at last, or made at
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    if (mine && mine->seenAt() && take(*mine->seenAt())) {
+        return true;
+    }
+    // The one the edit was opened through
+    auto host = mine ? mine->host() : nullptr;
+    auto gdoc = host ? Gui::Application::Instance->getDocument(host->getDocument()) : nullptr;
+    if (gdoc && gdoc->isEditingObject(host)
+        && take(Base::Placement(gdoc->getEditingTransform()))) {
+        return true;
+    }
+    // Nothing says it: as for a PMI view, else the first there is
+    auto callout = freecad_cast<PMI::Callout*>(getObject());
+    auto set = callout ? callout->getSet() : nullptr;
+    auto part = set ? set->Part.getValue() : nullptr;
+    Base::Placement seen;
+    if (gdoc && part && ViewProviderView::whereSeen(gdoc->getActiveView(), part, seen)
+        && take(seen)) {
+        return true;
+    }
+    space = spaces.front();
+    return true;
 }
 
 bool ViewProviderCallout::presentView(gp_Ax3& frame, const Base::Placement* seen) const
@@ -1283,7 +1343,7 @@ bool ViewProviderCallout::presentView(gp_Ax3& frame, const Base::Placement* seen
     if (viewer && seen) {
         space = *seen;
     }
-    else if (!viewer || !spaceOf(viewer, getRoot(), space)) {
+    else if (!viewer || !seenIn(viewer, space)) {
         return false;
     }
     const SbRotation camera = viewer->getCameraOrientation();
@@ -1344,13 +1404,13 @@ bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbV
     _drag = Drag();
     auto callout = freecad_cast<PMI::Callout*>(getObject());
     // On its own strokes only: anywhere else the view turns, picks, as ever
-    if (!callout || !grips(cursorPos, viewer)) {
+    Base::Placement space;
+    if (!callout || !grips(cursorPos, viewer, &space)) {
         return false;
     }
     auto moved = placedBy(callout);
-    Base::Placement space;
-    if (!spaceOf(viewer, getRoot(), space)) {
-        return false;
+    if (auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog())) {
+        mine->setSeenAt(space);
     }
     try {
         _drag.plane = moved->Plane.getValue();
@@ -1486,18 +1546,58 @@ bool ViewProviderCallout::endDrag()
     return moved;
 }
 
-bool ViewProviderCallout::grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const
+bool ViewProviderCallout::grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer,
+                                Base::Placement* space) const
 {
     auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
     // Waiting for a pick the press is for what lies under it
     return mine && mine->object() == getObject() && !mine->isPicking()
-        && isUnder(cursorPos, viewer);
+        && isUnder(cursorPos, viewer, space);
 }
 
-bool ViewProviderCallout::isUnder(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const
+bool ViewProviderCallout::isUnder(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer,
+                                  Base::Placement* space) const
 {
-    std::unique_ptr<SoPickedPoint> hit(viewer ? viewer->getPointOnRay(cursorPos, this) : nullptr);
-    return hit != nullptr;
+    auto camera = viewer ? viewer->getCamera() : nullptr;
+    if (!camera) {
+        return false;
+    }
+    // Not ViewerContext::getPointOnRay(), which looks at one place only, and
+    // at the hidden part itself first
+    // Every move of the pointer asks, more than once: the scene is gone
+    // through again only when something in it has changed
+    auto scene = viewer->getSceneGraph();
+    if (_shownIn != scene || _shownId != scene->getNodeId()) {
+        _shownAt = spacesOf(viewer, getRoot());
+        _shownIn = scene;
+        _shownId = scene->getNodeId();
+    }
+    const auto& spaces = _shownAt;
+    if (spaces.empty()) {
+        return false;
+    }
+    Gui::CoinPtr<SoSeparator> root(new SoSeparator);
+    root->addChild(camera);
+    for (const auto& matrix : spaces) {
+        auto place = new SoSeparator;
+        auto transform = new SoTransform;
+        transform->setMatrix(matrix);
+        place->addChild(transform);
+        place->addChild(getRoot());
+        root->addChild(place);
+    }
+    SoRayPickAction pick(viewer->getViewportRegion());
+    pick.setPoint(cursorPos);
+    pick.setRadius(viewer->getPickRadius());
+    pick.apply(root);
+    auto hit = pick.getPickedPoint();
+    if (!hit) {
+        return false;
+    }
+    if (space) {
+        *space = toPlacement(spaces[hit->getPath()->getIndex(1) - 1]);
+    }
+    return true;
 }
 
 ViewProviderCallout* ViewProviderCallout::pressedOther(const SbVec2s& cursorPos,

@@ -418,6 +418,8 @@ public:
             panel = PMIGui::TaskDlgCallout::takingNew(gdoc->getDocument());
         }
         if (panel) {
+            // Picked there, and read from there
+            panel->setSeenAt(seenAt);
             panel->made(made.front(), step);
         }
     }

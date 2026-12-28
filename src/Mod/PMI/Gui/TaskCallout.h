@@ -27,6 +27,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -35,6 +36,7 @@
 #include <fastsignals/signal.h>
 
 #include <App/DocumentObserver.h>
+#include <Base/Placement.h>
 #include <Gui/Selection/Selection.h>
 #include <Mod/PMI/App/Annotation.h>
 #include <Gui/TaskView/TaskDialog.h>
@@ -302,6 +304,16 @@ public:
     {
         return _ended;
     }
+    /// Where the one shown was pressed or made last, of the places a view
+    /// shows it at through links: its space in the view's. Null before
+    const Base::Placement* seenAt() const
+    {
+        return _seenAt ? &*_seenAt : nullptr;
+    }
+    void setSeenAt(const Base::Placement& space)
+    {
+        _seenAt = space;
+    }
     /// On to another annotation of the same document: the present one's
     /// step ends, and the panel shows this one
     void setObject(PMI::Callout* next);
@@ -397,6 +409,7 @@ private:
     int _step = 0;
     bool _goingOn = false;
     double _height = 0.0;
+    std::optional<Base::Placement> _seenAt;
     fastsignals::scoped_connection _deleted;
     fastsignals::scoped_connection _undone;
     fastsignals::scoped_connection _redone;

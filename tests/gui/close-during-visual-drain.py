@@ -183,6 +183,10 @@ def build():
                 obj.Height = 30
             obj.Placement.Base = FreeCAD.Vector(70 * (i % 25), 70 * (i // 25), 0)
         doc.recompute()
+        # in the standard format: an open of such a file lets events in before it
+        # returns, and a close among them left it with a document that was gone
+        # (register 1270)
+        doc.SaveSchemaVersion = 4
         doc.saveAs(PATH)
         FreeCAD.closeDocument(doc.Name)
         note("INFO %d objects saved" % COUNT)

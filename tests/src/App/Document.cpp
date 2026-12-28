@@ -15,6 +15,7 @@
 #include "App/Document.h"
 #include "App/DocumentObject.h"
 #include "App/DocumentParams.h"
+#include "App/Link.h"
 #include "App/SaveBackupHook.h"
 #include "App/PropertyLinks.h"
 #include "App/StringHasher.h"
@@ -494,6 +495,128 @@ TEST_F(DocumentTest, aDocumentReadAgainInPlaceEndsAsAnOpen)
     inside.disconnect();
     onStart.disconnect();
     onFinish.disconnect();
+    Base::FileInfo(dir).deleteDirectoryRecursive();
+}
+
+// A document closed by an event that runs while files are being opened -- a
+// script's timer under the progress bar -- was made the active one and given to
+// the caller once it was gone (register 1270)
+TEST_F(DocumentTest, aDocumentClosedUnderTheOpenKeepsItsPlaceEmpty)
+{
+    auto& app = App::GetApplication();
+#ifdef _WIN32
+    const auto pid = std::to_string(_getpid());
+#else
+    const auto pid = std::to_string(getpid());
+#endif
+    const std::string dir = Base::FileInfo::getTempPath() + "closed-under-open-" + pid + "/";
+    ASSERT_TRUE(Base::FileInfo(dir).createDirectories());
+    std::vector<std::string> files;
+    std::vector<std::string> names;
+    for (const char* name : {"One", "Two", "Three"}) {
+        auto made = app.newDocument(name, name);
+        made->addObject("App::FeatureTest", name);
+        files.push_back(dir + name + ".TStd");
+        ASSERT_TRUE(made->saveAs(files.back().c_str()));
+        names.emplace_back(made->getName());
+        app.closeDocument(names.back().c_str());
+    }
+
+    // Each of the three in turn closed as one of them is finished
+    for (std::size_t gone = 0; gone < files.size(); ++gone) {
+        std::string closed;
+        fastsignals::scoped_connection each = app.signalFinishRestoreDocument.connect(
+            [&](const App::Document& finished) {
+                // not the one that is finishing: the event comes after it
+                if (!closed.empty()) {
+                    return;
+                }
+                for (auto doc : app.getDocuments()) {
+                    if (doc != &finished
+                        && doc->FileName.getStrValue().find(names[gone] + ".TStd")
+                            != std::string::npos) {
+                        closed = doc->getName();
+                    }
+                }
+                if (!closed.empty()) {
+                    app.closeDocument(closed.c_str());
+                }
+            });
+        std::vector<std::string> errs;
+        const auto docs = app.openDocuments(files, nullptr, nullptr, &errs);
+        each.disconnect();
+        ASSERT_EQ(docs.size(), files.size());
+        ASSERT_EQ(errs.size(), files.size());
+        ASSERT_FALSE(closed.empty()) << "the instrument: one was closed under it";
+        for (std::size_t i = 0; i < files.size(); ++i) {
+            if (i == gone) {
+                EXPECT_EQ(docs[i], nullptr) << names[gone] << " was closed";
+                EXPECT_FALSE(errs[i].empty()) << "and that is said";
+                continue;
+            }
+            ASSERT_NE(docs[i], nullptr) << names[i] << " with " << names[gone] << " closed";
+            EXPECT_TRUE(errs[i].empty()) << errs[i];
+            EXPECT_NE(docs[i]->getObject(names[i].c_str()), nullptr) << "in its own place";
+        }
+        const auto open = app.getDocuments();
+        auto active = app.getActiveDocument();
+        EXPECT_NE(std::find(open.begin(), open.end(), active), open.end())
+            << "the active document is an open one";
+        for (auto doc : docs) {
+            if (doc) {
+                app.closeDocument(doc->getName());
+            }
+        }
+    }
+    Base::FileInfo(dir).deleteDirectoryRecursive();
+}
+
+// A linked file that the same call opens, closed under it: the document that
+// links it comes back all the same
+TEST_F(DocumentTest, aLinkedFileClosedUnderTheOpenIsLetGoOf)
+{
+    auto& app = App::GetApplication();
+#ifdef _WIN32
+    const auto pid = std::to_string(_getpid());
+#else
+    const auto pid = std::to_string(getpid());
+#endif
+    const std::string dir = Base::FileInfo::getTempPath() + "linked-closed-" + pid + "/";
+    ASSERT_TRUE(Base::FileInfo(dir).createDirectories());
+    auto part = app.newDocument("LinkedPart", "LinkedPart");
+    auto thing = part->addObject("App::FeatureTest", "Thing");
+    ASSERT_TRUE(part->saveAs((dir + "part.TStd").c_str()));
+    auto top = app.newDocument("LinkingTop", "LinkingTop");
+    ASSERT_TRUE(top->saveAs((dir + "top.TStd").c_str()));
+    auto link = dynamic_cast<App::Link*>(top->addObject("App::Link", "Link"));
+    ASSERT_NE(link, nullptr);
+    link->LinkedObject.setValue(thing);
+    ASSERT_TRUE(top->save());
+    const std::string topName = top->getName();
+    const std::string partName = part->getName();
+    app.closeDocument(topName.c_str());
+    app.closeDocument(partName.c_str());
+
+    bool closed = false;
+    // The part is restored before the document that links it: closed at the
+    // first word that a document's links are brought together again
+    fastsignals::scoped_connection each = app.signalFinishRestoreDocument.connect(
+        [&](const App::Document& finished) {
+            for (auto doc : app.getDocuments()) {
+                if (!closed && doc != &finished
+                    && doc->FileName.getStrValue().find("part.TStd") != std::string::npos) {
+                    closed = true;
+                    app.closeDocument(doc->getName());
+                }
+            }
+        });
+    auto opened = app.openDocument((dir + "top.TStd").c_str());
+    each.disconnect();
+    EXPECT_TRUE(closed) << "the instrument: the linked one was closed under it";
+    ASSERT_NE(opened, nullptr);
+    EXPECT_EQ(app.getActiveDocument(), opened);
+    EXPECT_NE(opened->getObject("Link"), nullptr);
+    app.closeDocument(opened->getName());
     Base::FileInfo(dir).deleteDirectoryRecursive();
 }
 

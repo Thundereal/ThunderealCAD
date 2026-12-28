@@ -2073,6 +2073,25 @@ class TestWorkerPool(unittest.TestCase):
         got = self.droppedBy(lambda: self.obj.removeProperty("Extra"))
         self.assertEqual(got, ("Cancelled", "the design changed: Feature.Extra removed"))
 
+    def testAPropertyThatIsNotSavedDropsNoJob(self):
+        """... but one that no save writes, added or removed, is no change of
+        the design: a shape's cache is one, which the program gives an object
+        the first time a shape is asked of it (register 1266)"""
+        self.settings(1)
+        self.assertTrue(self.pool.start())
+        for what, change in (
+                ("added", lambda: self.obj.addProperty(
+                    "App::PropertyInteger", "Kept", "", "", App.PropertyType.Prop_NoPersist)),
+                ("removed", lambda: self.obj.removeProperty("Kept"))):
+            with self.subTest(what):
+                job = self.submit("test.sleep", {"Seconds": 0.5})
+                self.assertTrue(self.waitFor(lambda: self.pool.state(job) == "Running"))
+                change()
+                self.assertEqual(self.pool.state(job), "Running")
+                self.assertTrue(self.pool.wait(120))
+                result = self.pool.result(job)
+                self.assertEqual((result["Status"], result["Error"]), ("Done", ""))
+
     def testAnEditDropsTheJobsAndMovesTheWorkers(self):
         """An edit drops the jobs that say nothing of what they read; the
         workers stay, and move to the next copy along the log's rows

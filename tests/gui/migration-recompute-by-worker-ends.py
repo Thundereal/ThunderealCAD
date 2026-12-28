@@ -100,6 +100,9 @@ def make(path):
         obj.purgeTouched()
     # Saved touched, to fail when the recompute reaches it
     failing.ExceptionType = 2
+    # in the standard format, as the older file it stands for: such a one has
+    # things put in after its open that no save keeps (register 1266)
+    doc.SaveSchemaVersion = 4
     doc.saveAs(path)
     FreeCAD.closeDocument(doc.Name)
     pump(20)

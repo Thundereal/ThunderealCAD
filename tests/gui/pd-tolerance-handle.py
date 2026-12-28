@@ -17,8 +17,8 @@ A Pad of 100 x 60, in edit:
   - a value the profile can not take goes back to one that works;
   - with a start offset it is where the pad starts, and turned with a revolution's;
 with two outlines it is on the larger one; on a circle at the radius; on a rounded
-rectangle at the middle of a long side; on an L at one of its outer sides; a hole does not
-move it; a Pocket, a Revolution and a Groove have it; one of an open profile has none, and
+rectangle at the middle of a long side; on an L at one of its outer sides; on a star, which
+has no side with all of it behind, at a tip; a hole does not move it; a Pocket, a Revolution and a Groove have it; one of an open profile has none, and
 no value of it in the view.
 
   scripts/gui-test.sh tests/gui/pd-tolerance-handle.py /tmp/pd-tolerance-handle
@@ -344,6 +344,13 @@ def run():
     def round_one(sk):
         sk.addGeometry(Part.Circle(V(30, 600, 0), V(0, 0, 1), 20), False)
 
+    def star(sk):
+        pts = [V(30, 700, 0) + (12 if i % 2 else 30) * V(math.cos(a), math.sin(a), 0)
+               for i, a in ((i, math.radians(90 + 36 * i)) for i in range(10))]
+        sk.addGeometry([Part.LineSegment(pts[i], pts[(i + 1) % 10]) for i in range(10)], False)
+
+    tips = [V(math.cos(a), math.sin(a), 0) for a in
+            (math.radians(90 + 72 * i) for i in range(5))]
     for what, draw, places in (
             ("a rounded rectangle: at the middle of a long side", rounded,
              [(V(30, 300, 0), V(0, -1, 0)), (V(30, 330, 0), V(0, 1, 0))]),
@@ -351,6 +358,7 @@ def run():
              [(V(30, 400, 0), V(0, -1, 0)), (V(0, 425, 0), V(-1, 0, 0))]),
             ("a profile with a hole: on its outer outline", holed,
              [(V(30, 500, 0), V(0, -1, 0)), (V(30, 530, 0), V(0, 1, 0))]),
+            ("a star: at a tip", star, [(V(30, 700, 0) + 30 * way, way) for way in tips]),
             ("a circle: at the radius", round_one, None)):
         sk = body.newObject("Sketcher::SketchObject", "Outline")
         draw(sk)

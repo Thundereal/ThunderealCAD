@@ -934,8 +934,16 @@ bool DrawViewPart::canReuseStoredGeometry() const
 bool DrawViewPart::leftToTheJob() const
 {
     auto doc = getDocument();
-    return m_restoredOutOfDate && !m_restoredWaiting && makesInline() && doc
-        && doc->testStatus(App::Document::VersionDoc);
+    if (!m_restoredOutOfDate || m_restoredWaiting || !makesInline() || !doc
+        || !doc->testStatus(App::Document::VersionDoc)) {
+        return false;
+    }
+    for (auto d : getDimensions()) {
+        if (d->needsDrawingOfFile()) {
+            return false;
+        }
+    }
+    return true;
 }
 
 //! The projection was cancelled -- its progress bar, the application

@@ -488,7 +488,9 @@ public:
     //! source: what it is drawn of is the file's still, and it is drawn as the
     //! file opened by the main process is -- without it an older dimension,
     //! no name nor centre saved, had nothing to be matched against after the
-    //! source was made, and ended in error (register 1277)
+    //! source was made, and ended in error (register 1277). And not a view
+    //! with such a dimension, whatever it was touched for: only the drawing
+    //! it had tells which elements that one means (register 1334)
     bool leftToTheJob() const;
     //! What this process's makings came to, for the tests
     //! (TechDraw._makingCounts(), docs/TechDrawStoredGeometry.md sec 12):

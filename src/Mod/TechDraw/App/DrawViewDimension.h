@@ -152,6 +152,10 @@ enum DimensionType {
     /// A view it measures is still projecting: made at its end
     /// (DrawViewPart::postHlrTasks, postFaceExtractionTasks; register 297)
     bool waitsForInputs() const override;
+    //! An older file's, not yet matched against any drawing since names and
+    //! centres are kept: its saved geometry has neither, and only a drawing
+    //! of its view as the file has it tells which elements it means
+    bool needsDrawingOfFile() const;
     virtual bool has2DReferences() const;
     virtual bool has3DReferences() const;
     bool hasOverUnderTolerance() const;

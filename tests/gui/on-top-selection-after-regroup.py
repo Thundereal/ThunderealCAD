@@ -31,6 +31,7 @@ emptied; the same count after the document is closed with the child selected.
 """
 
 import os
+import sys
 import time
 import traceback
 
@@ -39,6 +40,9 @@ import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -88,8 +92,7 @@ def port():
 
 
 def pixel(at):
-    x, y = view().getPointOnViewport(FreeCAD.Vector(*at))
-    return QtCore.QPoint(round(x), port().height() - 1 - round(y))
+    return view_point(view(), *view().getPointOnViewport(FreeCAD.Vector(*at)))
 
 
 def window(p):

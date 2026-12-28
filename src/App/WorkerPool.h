@@ -102,6 +102,9 @@ public:
     /// object as touched, and a version written otherwise is not reused for
     /// one (register 437)
     static bool runsByALink(const DocumentObject& obj);
+    /// Of those, whether what one of the links points to was written since
+    /// `obj` last ran, and not only touched, itself waiting to run (1277)
+    static bool runsByAWrite(const DocumentObject& obj);
     /// runsByALink() of any of `doc`'s objects
     static bool anyRunsByALink(const Document& doc);
 

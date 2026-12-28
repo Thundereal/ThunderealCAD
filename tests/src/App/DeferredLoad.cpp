@@ -28,6 +28,7 @@
 #include <App/DocumentParams.h>
 #include <App/PropertyLinks.h>
 #include <App/PropertyStandard.h>
+#include <App/WorkerPool.h>
 #include <App/WriteScope.h>
 #include <Base/BaseClass.h>
 #include <Base/FileInfo.h>
@@ -191,9 +192,13 @@ public:
     {
         ADD_PROPERTY_TYPE(Number, (0), "Test", App::Prop_None, "an input of its own");
         ADD_PROPERTY_TYPE(Source, (nullptr), "Test", App::Prop_None, "what it reads");
+        ADD_PROPERTY_TYPE(One, (nullptr), "Test", App::Prop_None, "what it reads");
+        ADD_PROPERTY_TYPE(Many, (nullptr), "Test", App::Prop_None, "what it reads");
     }
     App::PropertyInteger Number;
     App::PropertyXLink Source;
+    App::PropertyLink One;
+    App::PropertyLinkList Many;
 };
 
 }  // namespace App
@@ -460,6 +465,107 @@ TEST_F(DeferredLoadTest, WhatAViewMakesOfAnEntryIsNoEdit)
     EXPECT_EQ(feature(1)->Payload.text(), payloadFor(1));
     EXPECT_EQ(fx, 0U);
     EXPECT_TRUE(doc->writeEffects(view.colours) & App::WriteEffect::Modified);
+}
+
+// Whether a link's reader is only waiting for what the link points to -- it
+// was touched -- or that has been written since the reader last ran. A worker
+// draws a view that waits as its copy opens, and not one whose source moved
+// under it (register 1277).
+TEST_F(DeferredLoadTest, ALinkTellsATouchOfItsTargetFromAWrite)
+{
+    auto doc = App::GetApplication().newDocument("deferwrite", "test");
+    auto target = static_cast<TestInputsFeature*>(
+        doc->addObject("App::TestInputsFeature", "target"));
+    auto reader = static_cast<TestInputsFeature*>(
+        doc->addObject("App::TestInputsFeature", "reader"));
+    reader->One.setValue(target);
+    reader->Many.setValues({target});
+    target->purgeTouched();
+    reader->purgeTouched();
+    EXPECT_FALSE(reader->One.isTouched());
+    EXPECT_FALSE(reader->Many.isTouched());
+
+    target->touch();
+    EXPECT_TRUE(reader->One.isTouched());
+    EXPECT_TRUE(reader->Many.isTouched());
+    EXPECT_FALSE(reader->One.readsWritten());
+    EXPECT_FALSE(reader->Many.readsWritten());
+
+    // Written, then touched: written still
+    target->Number.setValue(3);
+    target->purgeTouched();
+    target->touch();
+    EXPECT_TRUE(reader->One.readsWritten());
+    EXPECT_TRUE(reader->Many.readsWritten());
+
+    reader->purgeTouched();
+    EXPECT_FALSE(reader->One.readsWritten());
+    EXPECT_FALSE(reader->Many.readsWritten());
+    // Its own value
+    reader->Many.setValues({target, target});
+    EXPECT_TRUE(reader->Many.readsWritten());
+    reader->purgeTouched();
+
+    // One source only touched and another written: written, whichever link
+    // is asked first
+    auto other = static_cast<TestInputsFeature*>(
+        doc->addObject("App::TestInputsFeature", "other"));
+    reader->One.setValue(other);
+    reader->Many.setValues({target});
+    reader->purgeTouched();
+    EXPECT_FALSE(App::WorkerPool::runsByALink(*reader));
+    target->touch();
+    EXPECT_TRUE(App::WorkerPool::runsByALink(*reader));
+    EXPECT_FALSE(App::WorkerPool::runsByAWrite(*reader));
+    other->Number.setValue(4);
+    EXPECT_TRUE(App::WorkerPool::runsByAWrite(*reader));
+    reader->purgeTouched();
+    other->touch();
+    EXPECT_FALSE(App::WorkerPool::runsByAWrite(*reader));
+    target->Number.setValue(5);
+    EXPECT_TRUE(App::WorkerPool::runsByAWrite(*reader));
+    App::GetApplication().closeDocument(doc->getName());
+}
+
+// A file saved with the target touched: its readers wait for it after the open
+// (register 441), and all are as the file has them. That is no write.
+TEST_F(DeferredLoadTest, ALinkToATargetSavedTouchedWaitsForIt)
+{
+    {
+        auto doc = App::GetApplication().newDocument("deferwaits", "test");
+        auto target = static_cast<TestInputsFeature*>(
+            doc->addObject("App::TestInputsFeature", "target"));
+        auto reader = static_cast<TestInputsFeature*>(
+            doc->addObject("App::TestInputsFeature", "reader"));
+        reader->One.setValue(target);
+        reader->Many.setValues({target});
+        target->purgeTouched();
+        reader->purgeTouched();
+        target->Number.setValue(3);
+        ASSERT_TRUE(doc->saveAs(_file.c_str()));
+        App::GetApplication().closeDocument(doc->getName());
+    }
+    auto doc = openArchive();
+    ASSERT_NE(doc, nullptr);
+    auto target = static_cast<TestInputsFeature*>(doc->getObject("target"));
+    auto reader = static_cast<TestInputsFeature*>(doc->getObject("reader"));
+    ASSERT_TRUE(target->isTouched());
+    ASSERT_FALSE(reader->isTouched());
+    EXPECT_TRUE(reader->One.isTouched());
+    EXPECT_TRUE(reader->Many.isTouched());
+    EXPECT_TRUE(App::WorkerPool::runsByALink(*reader));
+    EXPECT_FALSE(App::WorkerPool::runsByAWrite(*reader)) << "the file has both as they are";
+
+    // Written here, by the target or by the link itself, it is one
+    target->Number.setValue(4);
+    EXPECT_TRUE(reader->One.readsWritten());
+    EXPECT_TRUE(reader->Many.readsWritten());
+    reader->purgeTouched();
+    EXPECT_FALSE(reader->One.isTouched());
+    reader->One.setTouchedBit(true);
+    EXPECT_FALSE(reader->One.readsWritten());
+    reader->One.setValue(nullptr);
+    EXPECT_TRUE(reader->One.readsWritten());
 }
 
 // What is marked stays marked: by the file, by the open, by a change made

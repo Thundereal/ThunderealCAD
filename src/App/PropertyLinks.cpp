@@ -98,6 +98,31 @@ void PropertyLinkBase::setReturnNewElement(bool enable)
     setFlag(LinkNewElement, enable);
 }
 
+void PropertyLinkBase::setTouchedBit(bool forTarget)
+{
+    if (hasTouchedBit()) {
+        if (!forTarget)
+            setFlag(LinkTargetTouched, false);
+        return;
+    }
+    setFlag(LinkTargetTouched, forTarget);
+    Property::StatusBits bit;
+    bit.set(Property::Touched);
+    setStatus(bit, true);
+}
+
+void PropertyLinkBase::touch()
+{
+    setFlag(LinkTargetTouched, false);
+    Property::touch();
+}
+
+void PropertyLinkBase::purgeTouched()
+{
+    setFlag(LinkTargetTouched, false);
+    Property::purgeTouched();
+}
+
 void PropertyLinkBase::hasSetValue() {
     auto owner = Base::freecad_dynamic_cast<DocumentObject>(getContainer());
     if(owner)
@@ -1316,6 +1341,13 @@ bool PropertyLink::isTouched() const {
         && linkRevision(_pcLink) != _revision;
 }
 
+bool PropertyLink::readsWritten() const {
+    if(hasTouchedBit() && !testFlag(LinkTargetTouched))
+        return true;
+    return _pcScope != LinkScope::Hidden
+        && _pcLink && _pcLink->getWrittenRevision() > _revision;
+}
+
 void PropertyLink::purgeTouched() {
     PropertyLinkBase::purgeTouched();
     _revision = linkRevision(_pcLink);
@@ -1667,6 +1699,22 @@ bool PropertyLinkList::isTouched() const {
     int i=0;
     for(auto l : this->getValues()) {
         if(linkRevision(l) != _revisions[i++])
+            return true;
+    }
+    return false;
+}
+
+bool PropertyLinkList::readsWritten() const {
+    if(hasTouchedBit() && !testFlag(LinkTargetTouched))
+        return true;
+    if(_pcScope == LinkScope::Hidden)
+        return false;
+    if(this->getValues().size() != _revisions.size())
+        return true;
+    int i=0;
+    for(auto l : this->getValues()) {
+        const int seen = _revisions[i++];
+        if(l && l->getWrittenRevision() > seen)
             return true;
     }
     return false;

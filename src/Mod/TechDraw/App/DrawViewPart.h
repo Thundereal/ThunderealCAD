@@ -484,7 +484,11 @@ public:
     //! touched as it was taken: the job makes it, and tells what that
     //! changed. Made as the copy opens, a dimension it leaves without its
     //! edge was marked before anything was recorded, and only the error went
-    //! back, not the mark (register 971)
+    //! back, not the mark (register 971). Not a view that only waits for its
+    //! source: what it is drawn of is the file's still, and it is drawn as the
+    //! file opened by the main process is -- without it an older dimension,
+    //! no name nor centre saved, had nothing to be matched against after the
+    //! source was made, and ended in error (register 1277)
     bool leftToTheJob() const;
     //! What this process's makings came to, for the tests
     //! (TechDraw._makingCounts(), docs/TechDrawStoredGeometry.md sec 12):
@@ -619,6 +623,9 @@ private:
     //! in onDocumentRestored, because the restore purges the touched flag
     //! before the page that has to make the decision is reached.
     bool m_restoredOutOfDate = false;
+    //! out of date, but only waiting for its source, which was not written
+    //! yet: said by a worker's copy
+    bool m_restoredWaiting = false;
     //! since the file was opened: whether a making drew edges, and whether
     //! one ended with none before any did. A view made in this session has
     //! drawn (noteDrawing)

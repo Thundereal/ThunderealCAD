@@ -934,7 +934,7 @@ bool DrawViewPart::canReuseStoredGeometry() const
 bool DrawViewPart::leftToTheJob() const
 {
     auto doc = getDocument();
-    return m_restoredOutOfDate && makesInline() && doc
+    return m_restoredOutOfDate && !m_restoredWaiting && makesInline() && doc
         && doc->testStatus(App::Document::VersionDoc);
 }
 
@@ -1329,6 +1329,7 @@ void DrawViewPart::onDocumentRestored()
     // touched when the page asks (canReuseStoredGeometry).
     auto doc = getDocument();
     m_restoredOutOfDate = doc ? doc->wasSavedTouched(this) : isTouched();
+    m_restoredWaiting = doc && doc->wasSavedWaiting(this);
     m_drewSinceOpen = false;
     m_emptyAtOpen = false;
     m_drawingUnchecked = false;

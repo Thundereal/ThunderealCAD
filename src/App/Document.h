@@ -1941,6 +1941,11 @@ public:
      * isTouched() cannot say that there.
      */
     bool wasSavedTouched(const DocumentObject* obj) const;
+    /** Whether, of those, `obj` was written so only because it waits for what
+     * it links to: that was touched, and neither it nor `obj` was written
+     * since `obj` last ran. Said in the copy a worker opens, in no file.
+     */
+    bool wasSavedWaiting(const DocumentObject* obj) const;
     /// set the document to be closable, this is on by default.
     void setClosable(bool);
     /// check whether the document can be closed

@@ -138,6 +138,11 @@ def middle_of(line, within=None, about=None):
     return min(groups, key=lambda d: abs(d - (about or 0))) if groups else None
 
 
+# How far along its line the last pull() took the pointer, in mm: Qt's points are whole,
+# half a mm and more in these views, so it is not quite the travel asked for
+MOVED = [0.0]
+
+
 def pull(line, travel, moves=12, what="Fit"):
     """The handle pulled `travel` mm along `line`; `what` after each move"""
     at, out = line
@@ -150,7 +155,7 @@ def pull(line, travel, moves=12, what="Fit"):
     def pixel(d):
         return to_window(*view().getPointOnViewport(at + out * d))
 
-    p = pixel(start)
+    p = first = pixel(start)
     QtTest.QTest.mouseMove(win, p)
     pump(8)
     QtTest.QTest.mousePress(win, Qt.LeftButton, Qt.NoModifier, p)
@@ -162,6 +167,10 @@ def pull(line, travel, moves=12, what="Fit"):
         pump(10)
         values.append(round(getattr(feature, what).Value, 6))
     QtTest.QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, p)
+    (x0, y0), (x1, y1) = (view().getPointOnViewport(at + out * d) for d in (0, 100))
+    ratio = viewer_widget().devicePixelRatioF()
+    x, y = ((x1 - x0) / ratio / 100, (y0 - y1) / ratio / 100)  # points a mm, y down
+    MOVED[0] = ((p.x() - first.x()) * x + (p.y() - first.y()) * y) / (x * x + y * y)
     pump(80)
     QtTest.QTest.mouseMove(win, to_window(5, 5))
     pump(20)

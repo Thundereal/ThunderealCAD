@@ -204,9 +204,9 @@ def run():
         pull(line, 3, what="InnerFit")
         d = f.InnerFit.Value
         check("it keeps it as the other becomes larger",
-              near(d, 3, 0.6) and on_one([line], d)
+              near(d, shared["MOVED"][0], 0.15) and near(d, 3, 1.1) and on_one([line], d)
               and all(middle_of(e, 6) is None for e in sides(50, 620, 40, 4)),
-              (d, middle_of(line, 9)))
+              (d, shared["MOVED"][0], middle_of(line, 9)))
         box = tolerance_box(f, 1)
         ends = []
         # (the first value typed after a drag, failing, goes back to the drag's)

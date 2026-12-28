@@ -30,6 +30,8 @@
 #ifndef _PreComp_
 # include <mutex>
 # include <optional>
+# include <algorithm>
+# include <set>
 # include <QApplication>
 # include <QPointer>
 # include <QThread>
@@ -3534,6 +3536,55 @@ bool saveUnsavedDependents(App::Document* doc)
 }
 }  // namespace
 
+namespace {
+/** Before a save writes anything: whether it may replace each file that is
+ * there already where it puts a document beside its own (register 1261). One
+ * the user gives another name instead has been saved by its Save As, and leaves
+ * \a docs. False when the user calls the save off.
+ */
+bool askToReplace(std::vector<App::Document*>& docs)
+{
+    std::vector<std::pair<App::Document*, std::string>> replaced;
+    std::vector<App::Document*> renamed;
+    for (auto doc : docs) {
+        const std::string file = doc->getFileInTheWay();
+        if (file.empty())
+            continue;
+        QMessageBox box(QMessageBox::Question, QObject::tr("Replace file"),
+                        QObject::tr("%1 already exists. Replace it?")
+                            .arg(QString::fromUtf8(Base::FileInfo(file).fileName().c_str())),
+                        QMessageBox::Yes | QMessageBox::Cancel, getMainWindow());
+        box.setTextFormat(Qt::PlainText);
+        box.setInformativeText(QObject::tr("%1 is in the standard format. Save writes the current "
+                                           "format into a file beside it, and one of that name is "
+                                           "there already.")
+                                   .arg(QString::fromUtf8(
+                                       Base::FileInfo(doc->FileName.getStrValue())
+                                           .fileName().c_str())));
+        auto another = box.addButton(QObject::tr("Another Name..."), QMessageBox::ActionRole);
+        box.setDefaultButton(another);
+        box.setEscapeButton(QMessageBox::Cancel);
+        box.exec();
+        if (box.clickedButton() == another)
+            renamed.push_back(doc);
+        else if (box.clickedButton() == box.button(QMessageBox::Yes))
+            replaced.emplace_back(doc, file);
+        else
+            return false;
+    }
+    // Asked all of it before the first of them is written
+    for (auto doc : renamed) {
+        auto gdoc = Application::Instance->getDocument(doc);
+        if (!gdoc || !gdoc->saveAs())
+            return false;
+        docs.erase(std::remove(docs.begin(), docs.end(), doc), docs.end());
+    }
+    for (const auto& [doc, file] : replaced)
+        doc->mayReplaceOnSave(file);
+    return true;
+}
+}  // namespace
+
 bool Document::save()
 {
     if (d->_pcDocument->testStatus(App::Document::VersionDoc))
@@ -3622,6 +3673,10 @@ bool Document::save()
             // actually be dropped.
             if (!offerSchemaUpgrade(docs))
                 return false;
+            if (!askToReplace(docs)) {
+                getMainWindow()->showMessage(QObject::tr("Saving aborted"), 2000);
+                return false;
+            }
 
             Gui::WaitCursor wc;
             // save all documents
@@ -3987,6 +4042,20 @@ void Document::saveAll()
     // before the first one is written.
     if (!offerSchemaUpgrade(docs))
         return;
+    std::vector<App::Document*> named;
+    for (auto doc : docs) {
+        if (dmap.count(doc) && doc->isSaved())
+            named.push_back(doc);
+    }
+    const std::set<App::Document*> asked(named.begin(), named.end());
+    if (!askToReplace(named)) {
+        getMainWindow()->showMessage(QObject::tr("Saving aborted"), 2000);
+        return;
+    }
+    // Those given another name are saved
+    docs.erase(std::remove_if(docs.begin(), docs.end(), [&](App::Document* doc) {
+        return asked.count(doc) && std::find(named.begin(), named.end(), doc) == named.end();
+    }), docs.end());
 
     for(auto doc : docs) {
         if (doc->testStatus(App::Document::PartialDoc) || doc->testStatus(App::Document::VersionDoc)

@@ -44,6 +44,16 @@ until the section's first making has ended, and nowhere else (bounded at
   - by a worker (the migration recompute handed to it): the same end. The
     route does not exist there: the worker makes inline, so the section's
     first making ends inside the worker's open, as with MakeInline;
+  - the same of the file in the standard format, which is what an older file
+    is; and of a standard file whose dimensions have their names. The answer
+    comes there as the section has its edges and not yet its faces: the copy
+    then says that the section is touched, for its source is, a worker left a
+    touched view undrawn as the copy opened, and a dimension with neither
+    names nor centres had no first drawing to be matched against: it ended in
+    error, "the element it was made on is missing" (register 1277). By when
+    the answer comes, not by the format, but no script hits that moment in
+    this program's own: a leg with the source touched once all is drawn has
+    every view and dimension due in the copy, with centres and names;
   - the exception is self-limiting: after the migration every entry has its
     centre, and the section touched and recomputed, each dimension is made
     exactly once -- by the making's end, the recompute passing over it;
@@ -130,18 +140,18 @@ def ended_of(doc):
     return ended
 
 
-def make(path, older=True):
+def make(path, older=True, schema=None):
     # with no projection stored, as the scanner's sections: the open draws
     # nothing until its own making ends. Kept when each projection is made,
     # so off from the start
     TD.SetBool("StoreProjectedGeometry", False)
     try:
-        make_stored_off(path, older)
+        make_stored_off(path, older, schema)
     finally:
         TD.RemBool("StoreProjectedGeometry")
 
 
-def make_stored_off(path, older):
+def make_stored_off(path, older, schema):
     DOCPARAM.SetBool("ContentStringIds", False)
     try:
         doc = FreeCAD.newDocument("Migrated297")
@@ -234,6 +244,8 @@ def make_stored_off(path, older):
     for obj in doc.Objects:
         if obj not in (a, fuse):
             obj.purgeTouched()
+    if schema:
+        doc.SaveSchemaVersion = schema
     doc.saveAs(path)
     FreeCAD.closeDocument(doc.Name)
     pump(1)
@@ -279,7 +291,7 @@ class Replay:
         self.endedInside = not sec.waitingForResult() and obj.Document.Recomputing
 
 
-def migrated(path, worker, inline, after=None):
+def migrated(path, worker, inline, after=None, sourceTouched=False):
     """Opened with the page shown, the migration accepted; what each
     dimension ended with, and the pool's account"""
     WORKERS.SetBool("RecomputeCommand", worker)
@@ -297,6 +309,12 @@ def migrated(path, worker, inline, after=None):
                     sec = doc.getObject("Section")
                     st["before"] = vertices(sec)
                     st["beforeWaiting"] = sec.waitingForResult()
+                    if sourceTouched:
+                        # all drawn first, then due by the source
+                        settle(doc)
+                        doc.getObject("Fuse").touch()
+                        note("INFO the source touched: the section %s, %d vertices"
+                             % (sec.State, len(vertices(sec))))
                     w.button(QtWidgets.QMessageBox.Yes).click()
                 elif st["yes"]:
                     w.close()
@@ -422,6 +440,26 @@ def run():
                          if inline.get(n) != byWorker.get(n))
         check("by a worker, the section's dimensions end as with MakeInline", not wdiffer,
               (len(wdiffer), wdiffer[:3]))
+
+        def as_inline(which, file, expected, **more):
+            asked, ended, info, _ = migrated(file, True, False, **more)
+            differ = sorted((n, expected.get(n), ended.get(n))
+                            for n in set(expected) | set(ended)
+                            if expected.get(n) != ended.get(n))
+            check("%s by a worker: asked, made by it, and the section's dimensions end as "
+                  "with MakeInline" % which,
+                  asked and info.get("Applied", 0) >= 1 and len(expected) >= 10 and not differ,
+                  (info.get("Applied"), len(differ), differ[:3]))
+
+        standard = os.path.join(OUT, "standard297.FCStd")
+        make(standard, schema=4)
+        as_inline("a standard file", standard, inline)
+        as_inline("all due by the source, drawn before,", path, inline, sourceTouched=True)
+        named = os.path.join(OUT, "named297.FCStd")
+        make(named, older=False, schema=4)
+        asked, namedInline, _, _ = migrated(named, False, True)
+        check("a standard file with names, MakeInline: the migration asked and accepted", asked)
+        as_inline("a standard file with names", named, namedInline)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

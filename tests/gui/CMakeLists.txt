@@ -1393,6 +1393,8 @@ fc_add_gui_test(GuiPdEditMenuInView_tests_run
 
 # A handle in the view for a sketch based feature's Tolerance (1260)
 fc_add_gui_test(GuiPdToleranceHandle_tests_run pd-tolerance-handle.py --timeout 300)
+# ... and its menu's join type (1318)
+fc_add_gui_test(GuiPdToleranceJoinType_tests_run pd-tolerance-join-type.py --timeout 300)
 
 # A drag that fails below zero of a value that never turns its feature is held (1260)
 fc_add_gui_test(GuiFailedDragHeldBelowZero_tests_run

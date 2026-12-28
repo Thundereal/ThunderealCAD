@@ -852,13 +852,7 @@ void ViewProviderView::writeCamera(const std::string& var, const Gui::View3DInve
     SbVec3f z;
     rot.multVec(SbVec3f(0, 0, 1), z);
     const SbVec3f target = cam->position.getValue() - z * cam->focalDistance.getValue();
-    Gui::Command::doCommand(Gui::Command::Doc,
-                            "_followed = PMI.lookFrom(%s, App.Placement(App.Vector(%.9g, %.9g, "
-                            "%.9g), App.Rotation(%.9g, %.9g, %.9g, %.9g)))",
-                            var.c_str(), target[0], target[1], target[2], q0, q1, q2, q3);
     const bool ortho = cam->isOfType(SoOrthographicCamera::getClassTypeId());
-    Gui::Command::doCommand(Gui::Command::Doc, "%s.Perspective = %s", var.c_str(),
-                            ortho ? "False" : "True");
     double height = 0.0;
     if (ortho) {
         height = static_cast<SoOrthographicCamera*>(cam)->height.getValue();
@@ -868,6 +862,15 @@ void ViewProviderView::writeCamera(const std::string& var, const Gui::View3DInve
         height = 2.0 * cam->focalDistance.getValue()
             * std::tan(static_cast<SoPerspectiveCamera*>(cam)->heightAngle.getValue() / 2.0);
     }
+    // All of it read before the first is written: active in this 3D view, the
+    // PMI view sets the camera at each, to the height it had before, and to
+    // another camera, this one gone, where it was of the other type
+    Gui::Command::doCommand(Gui::Command::Doc,
+                            "_followed = PMI.lookFrom(%s, App.Placement(App.Vector(%.9g, %.9g, "
+                            "%.9g), App.Rotation(%.9g, %.9g, %.9g, %.9g)))",
+                            var.c_str(), target[0], target[1], target[2], q0, q1, q2, q3);
+    Gui::Command::doCommand(Gui::Command::Doc, "%s.Perspective = %s", var.c_str(),
+                            ortho ? "False" : "True");
     Gui::Command::doCommand(Gui::Command::Doc, "%s.Height = %.9g", var.c_str(), height);
 }
 

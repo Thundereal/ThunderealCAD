@@ -143,6 +143,22 @@ public:
      */
     virtual void RestoreDocFile(Reader& /*reader*/);
 
+    /** Told by the reader that a file asked for with XMLReader::addFile() is not
+     * in the document. An object whose value is that file remembers the name and
+     * answers lostDocFile() with it, until it is given a value again (register
+     * 1304). One with several files, or that can do without, need not.
+     */
+    virtual void docFileNotThere(const std::string& /*name*/)
+    {}
+    /** The name of the file the object's value was in, where that file is not in
+     * the document: the value reads as empty and is not. Null for any other
+     * object. Writer::addFile() keeps the name and writes no file for it.
+     */
+    virtual const std::string* lostDocFile() const
+    {
+        return nullptr;
+    }
+
     /// Called by reader to set restoring error
     virtual void SetRestoreError(const char *) {}
 

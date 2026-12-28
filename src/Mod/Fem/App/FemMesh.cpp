@@ -2394,7 +2394,7 @@ void FemMesh::Save(Base::Writer& writer) const
     writer.Stream() << " a41=\"" << _Mtrx[3][0] << "\" a42=\"" << _Mtrx[3][1] << "\" a43=\""
                     << _Mtrx[3][2] << "\" a44=\"" << _Mtrx[3][3] << "\"";
 
-    if (writer.isForceXML() < 2) {
+    if (writer.isForceXML() < 2 || lostDocFile()) {
         // See SaveDocFile(), RestoreDocFile()
         std::string filename = _persistenceName;
         if (filename.empty()) {

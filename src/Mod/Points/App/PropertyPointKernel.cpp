@@ -98,6 +98,7 @@ void PropertyPointKernel::setPyObject(PyObject* value)
 void PropertyPointKernel::Save(Base::Writer& writer) const
 {
     _cPoints->setPersistenceFileName(getFileName().c_str());
+    _cPoints->setLostDocFile(lostDocFile());
     _cPoints->Save(writer);
 }
 
@@ -117,6 +118,15 @@ void PropertyPointKernel::SaveDocFile(Base::Writer& writer) const
 void PropertyPointKernel::RestoreDocFile(Base::Reader& reader)
 {
     (void)reader;
+}
+
+void PropertyPointKernel::afterRestore()
+{
+    if (const std::string* lost = _cPoints->lostDocFile()) {
+        docFileNotThere(*lost);
+        _cPoints->setLostDocFile(nullptr);
+    }
+    App::PropertyComplexGeoData::afterRestore();
 }
 
 App::Property* PropertyPointKernel::Copy() const

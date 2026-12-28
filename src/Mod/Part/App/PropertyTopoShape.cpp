@@ -986,6 +986,46 @@ void PropertyPartShape::assignRestoredBlob(const App::FileBlobHandle& blob)
     _PendingManager = nullptr;
 }
 
+void PropertyPartShape::docFileNotThere(const std::string &name)
+{
+    // Nothing is on its way any more. The null shape there is reads as one,
+    // and lostDocFile() says that it is none
+    _RestorePending = false;
+    _RestoreHash.clear();
+    _PendingManager = nullptr;
+    PropertyComplexGeoData::docFileNotThere(name);
+}
+
+void PropertyPartShape::takeLostDocFile(const App::Property &from)
+{
+    PropertyComplexGeoData::takeLostDocFile(from);
+    if (!lostDocFile())
+        return;
+    // Where the geometry goes once it is found again (Save())
+    if (auto other = Base::freecad_dynamic_cast<const PropertyPartShape>(&from)) {
+        _RestoreLoc = other->_RestoreLoc;
+        _RestoreMotion = other->_RestoreMotion;
+    }
+}
+
+/// The hash a lost file had, whether it is named by that alone or by that and
+/// an extension (Writer::addFile()); empty for a file with another name
+static std::string hashOfLostFile(const std::string &name)
+{
+    const std::string stem = name.substr(0, name.find('.'));
+    return stem.size() == 40 && stem.find_first_not_of("0123456789abcdef") == std::string::npos
+        ? stem : std::string();
+}
+
+void PropertyPartShape::moveLostDocFile(const TopLoc_Location &loc)
+{
+    // A file known by its hash was written at the origin; one with another
+    // name has its place in it
+    const std::string *lost = lostDocFile();
+    if (lost && !hashOfLostFile(*lost).empty())
+        _RestoreLoc = loc;
+}
+
 void PropertyPartShape::serveFromBlob()
 {
     // Cleared first, for the same reason the pending flag is: anything the
@@ -1693,7 +1733,8 @@ void PropertyPartShape::beforeSave(Base::Writer &writer) const
     // schema 5 on (docs/SharedShapeStorage.md sec 12.3). Done here rather than
     // in Save() because the entries are planned, named and pruned as a set --
     // this pass is the last point at which the set can still grow.
-    if (usesBlob(writer)) {
+    // Of a value without its file there is nothing to store.
+    if (usesBlob(writer) && !lostDocFile()) {
         makeBlob(writer);
         noteBlob(writer);
     }
@@ -1785,20 +1826,32 @@ void PropertyPartShape::Save (Base::Writer &writer) const
     // The top level location, taken off the geometry below and written here
     // instead (docs/SharedShapeStorage.md sec 11.4). Absent means the geometry
     // carries its own location, which is what every schema below 5 writes.
-    const TopLoc_Location loc = stripsLocation(writer) ? _Shape.getShape().Location()
-                                                       : TopLoc_Location();
+    const std::string *lost = lostDocFile();
+    const TopLoc_Location loc = lost ? _RestoreLoc
+        : stripsLocation(writer) ? _Shape.getShape().Location() : TopLoc_Location();
     if (!isIdentityLocation(loc))
         writer.Stream() << " loc=\"" << locationToString(loc) << '"';
     // Present only when this shape borrows the file of another instance of
     // the same part: the motion from that instance's geometry to this one's,
     // applied to the geometry on the way in. Absent is the ordinary case and
     // costs nothing.
-    if (!isIdentityLocation(_blobMotion))
-        writer.Stream() << " motion=\"" << locationToString(_blobMotion) << '"';
+    const TopLoc_Location &motion = lost ? _RestoreMotion : _blobMotion;
+    if (!isIdentityLocation(motion))
+        writer.Stream() << " motion=\"" << locationToString(motion) << '"';
 
     bool binary = writer.getMode("BinaryBrep");
     bool toXML = writer.getFileVersion()>1 && writer.isForceXML()>=(binary?3:2);
-    if (_blob && writer.getMode("BlobRef")) {
+    const std::string lostHash = lost ? hashOfLostFile(*lost) : std::string();
+    if (!lostHash.empty() && (writer.getMode("BlobRef") || usesBlob(writer))) {
+        // The value's file is lost: the hash says which one, and no file is
+        // written, least of all an empty shape under the name of it
+        writer.Stream() << " hash=\"" << lostHash << "\"/>\n";
+    } else if (lost) {
+        // By the name of a file, which addFile() keeps and does not write
+        writer.Stream() << " file=\""
+            << writer.addFile(getFileName(binary?".bin":".brp"), this)
+            << "\"/>\n";
+    } else if (_blob && writer.getMode("BlobRef")) {
         // A writer that wants the content's hash and not the content: the
         // transaction log's capture of a copy (docs/TransactionLogJournal.md sec
         // 20.2, decision 6b). The blob is the value's bytes as last saved,
@@ -1880,7 +1933,12 @@ void PropertyPartShape::checkedByMigration()
     // As a change of the value, without the change announced: the step a
     // transaction has open takes the value before, so undoing the migration
     // asks again; and the shape, which is the same, is not drawn again.
+    // Which is no new value either: one without its file stays so
+    const std::string *lost = lostDocFile();
+    const std::string kept = lost ? *lost : std::string();
     aboutToSetValue();
+    if (!kept.empty())
+        PropertyComplexGeoData::docFileNotThere(kept);
     _VerChecked = current;
     FC_LOG(getFullName() << ": " << _Ver << " checked as " << current);
 }
@@ -1942,8 +2000,10 @@ void PropertyPartShape::Restore(Base::XMLReader &reader)
             _blobPlan.clear();
             _blobMotion = TopLoc_Location();
             _PendingManager = &blobManager();
-            _PendingManager->addPendingReferrer(_RestoreHash, this);
+            // Told at once where the file is not there and will not come
+            // (docFileNotThere())
             _RestorePending = true;
+            _PendingManager->addPendingReferrer(_RestoreHash, this);
             parked = true;
         }
     } else if(reader.hasAttribute("store")) {

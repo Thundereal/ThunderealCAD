@@ -459,6 +459,7 @@ void App::restoreValue(Property& prop, const CapturedValue& value)
         }
         if (!found) {
             FC_WARN("transaction value: attachment " << entry.FileName << " missing");
+            entry.Object->docFileNotThere(entry.FileName);
             continue;
         }
         std::istringstream bytes(found->bytes);

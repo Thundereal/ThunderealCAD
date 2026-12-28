@@ -5432,7 +5432,8 @@ int64_t TransactionLog::onCommit(const Transaction& txn, const char* kind, const
                         task(share(*first), "durable", last(), it->first, first->logHash);
                         continue;
                     }
-                    std::shared_ptr<const Property> copy(kv.second->Copy());
+                    std::shared_ptr<Property> copy(kv.second->Copy());
+                    copy->takeLostDocFile(*kv.second);
                     task(std::move(copy), "durable", last(), kv.second->getID());
                 }
                 // Dynamic properties the cascade removed before the object:
@@ -5593,6 +5594,7 @@ int64_t TransactionLog::onCommit(const Transaction& txn, const char* kind, const
             const Property* rest = Animation::heldRestValue(*live);
             std::shared_ptr<Property> copy((rest ? rest : live)->Copy());
             copy->setStatusValue(live->getStatus());
+            copy->takeLostDocFile(rest ? *rest : *live);
             ValueTask v;
             v.copy = copy;
             v.key = newPending[i].first;
@@ -5678,6 +5680,7 @@ void TransactionLog::resolvePending(const std::set<int64_t>* rows)
         Property* copy = (rest ? rest : prop)->Copy();
         if (rest)
             copy->setStatusValue(prop->getStatus());
+        copy->takeLostDocFile(rest ? *rest : *prop);
         v.copy.reset(copy);
         v.key = kv.first;
         v.tier = kv.second.tier;

@@ -2463,11 +2463,17 @@ void Feature::onChanged(const App::Property* prop)
     App::AppearanceUpdater appearances;
 
     // if the placement has changed apply the change to the point data as well
-    if (prop == &this->Placement
+    const bool shapeFollows = prop == &this->Placement
             || (getDocument()
                 && !getDocument()->testStatus(App::Document::Restoring)
-                && ( prop == &this->FixShape 
-                    || prop == &this->ValidateShape))) {
+                && ( prop == &this->FixShape
+                    || prop == &this->ValidateShape));
+    if (shapeFollows && this->Shape.lostDocFile()) {
+        // An empty shape set for one whose file is lost would be a value, and
+        // the lost one forgotten at the next save (register 1304)
+        this->Shape.moveLostDocFile(getLocation());
+    }
+    else if (shapeFollows) {
         // The following code bypasses transaction, which may cause problem to
         // undo/redo
         //

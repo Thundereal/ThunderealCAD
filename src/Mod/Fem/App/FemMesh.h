@@ -110,6 +110,24 @@ public:
     void Restore(Base::XMLReader& /*reader*/) override;
     void SaveDocFile(Base::Writer& writer) const override;
     void RestoreDocFile(Base::Reader& reader) override;
+
+    /** Without the file it was in (Base::Persistence::lostDocFile()). It asks for
+     * that file itself; the property it is the value of keeps the name.
+     */
+    //@{
+    void docFileNotThere(const std::string& name) override
+    {
+        _lostDocFile = name;
+    }
+    const std::string* lostDocFile() const override
+    {
+        return _lostDocFile.empty() ? nullptr : &_lostDocFile;
+    }
+    void setLostDocFile(const std::string* name)
+    {
+        _lostDocFile = name ? *name : std::string();
+    }
+    //@}
     /// The mesh could not be read when it was restored, for want of room on the
     /// disk: this one is empty, and is saved as the file had it (register 959)
     bool isUnread() const;
@@ -261,6 +279,7 @@ private:
     Base::Matrix4D _Mtrx;
     /// What the file had where that could not be read (isUnread())
     std::shared_ptr<const std::string> _unread;
+    std::string _lostDocFile;
     SMESH_Mesh* myMesh;
 #if SMESH_VERSION_MAJOR < 9
     const int myStudyId;

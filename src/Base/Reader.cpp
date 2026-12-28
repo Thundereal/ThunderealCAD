@@ -688,6 +688,17 @@ const std::vector<std::string>& Base::XMLReader::getFilenames() const
     return FileNames;
 }
 
+void Base::XMLReader::fileNotThere(const FileEntry &entry)
+{
+    if (!entry.Object)
+        return;
+    entry.Object->docFileNotThere(entry.FileName);
+    // Said of a value alone: many a file may be left out, such as those of the
+    // window in a document saved without one
+    if (entry.Object->lostDocFile())
+        FC_WARN("File " << entry.FileName << " is missing from the document");
+}
+
 const std::vector<Base::XMLReader::FileEntry> &Base::XMLReader::getFileList() const {
     return FileList;
 }
@@ -1173,6 +1184,17 @@ void Base::ZipReader::readFiles(XMLReader &xmlReader)
     // up. In this case the associated GUI document asks for its file which is not part of the ZIP
     // file, then.
     // In either case it's guaranteed that the order of the files is kept.
+    const auto &FileList = xmlReader.getFileList();
+    // By its place in the list, which grows while it is walked
+    std::unordered_set<std::size_t> served;
+    auto tellMissing = [&]() {
+        for (std::size_t i = 0; i < FileList.size(); ++i) {
+            if (!served.count(i)) {
+                const XMLReader::FileEntry missing = FileList[i];
+                XMLReader::fileNotThere(missing);
+            }
+        }
+    };
     zipios::ConstEntryPointer entry;
     try {
         entry = _stream.getNextEntry();
@@ -1180,9 +1202,9 @@ void Base::ZipReader::readFiles(XMLReader &xmlReader)
     catch (const std::exception&) {
         // There is no further file at all. This can happen if the
         // project file was created without GUI
+        tellMissing();
         return;
     }
-    const auto &FileList = xmlReader.getFileList();
     std::size_t it = 0;
     Base::SequencerLauncher seq("Importing project files...", FileList.size());
 
@@ -1228,6 +1250,7 @@ void Base::ZipReader::readFiles(XMLReader &xmlReader)
         // no file name for the current entry in the zip was registered.
         if (jt < FileList.size()) {
             FC_DURATION_PLUS(dAdvance, tAdvance);
+            served.insert(jt);
             try {
                 Base::ZipReader zipreader(_stream, FileList[jt].FileName, &xmlReader);
                 xmlReader.serveEntry(zipreader, FileList[jt].Object, FileList[jt].FileName);
@@ -1267,6 +1290,8 @@ void Base::ZipReader::readFiles(XMLReader &xmlReader)
             break;
         }
     }
+
+    tellMissing();
 
     FC_DURATION_PLUS(dAdvance, tAdvance);
     if (FC_LOG_INSTANCE.isEnabled(FC_LOGLEVEL_LOG)) {
@@ -1666,11 +1691,10 @@ void Base::ZipFileReader::readFiles(XMLReader &xmlReader)
     std::size_t deferred = 0;
     for (std::size_t i = 0; i < FileList.size(); ++i) {
         FileEntry entry = FileList[i];
-        if (consumed.count(entry.FileName))
-            continue;
-        if (!hasEntry(entry.FileName)) {
-            // Not an error: e.g. a document saved without GUI serves no
-            // GuiDocument.xml, matching the forward walk's silent skip.
+        if (consumed.count(entry.FileName) || !hasEntry(entry.FileName)) {
+            // Not an error as such: e.g. a document saved without GUI serves
+            // no GuiDocument.xml. The one that asked knows what it is without.
+            XMLReader::fileNotThere(entry);
             continue;
         }
         if (xmlReader.deferFileEntry(entry.FileName, entry.Object)) {
@@ -1745,6 +1769,7 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
             const std::string msg = "Not a file of this document: " + entry.FileName;
             FC_ERR(msg);
             entry.Object->SetRestoreError(msg.c_str());
+            XMLReader::fileNotThere(entry);
             seq.next();
             continue;
         }
@@ -1756,6 +1781,7 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
                 msg += fi.filePath();
                 FC_ERR(msg);
                 entry.Object->SetRestoreError(msg.c_str());
+                XMLReader::fileNotThere(entry);
             } else
                 xmlReader.serveEntry(freader, entry.Object, entry.FileName);
         } catch(Base::AbortException &e) {

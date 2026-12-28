@@ -757,6 +757,7 @@ void LinkBaseExtension::syncCopyOnChange()
         if (p && p->getTypeId() == prop->getTypeId()) {
             std::unique_ptr<Property> pCopy(prop->Copy());
             p->Paste(*pCopy);
+            p->takeLostDocFile(*prop);
         }
     }
 
@@ -956,6 +957,7 @@ bool LinkBaseExtension::setupCopyOnChange(DocumentObject *parent, DocumentObject
             Base::ObjectStatusLocker<Property::Status,Property> guard(Property::User3, p);
             if(pcopy) {
                 p->Paste(*pcopy);
+                p->takeLostDocFile(*prop);
             }
             p->setStatusValue(prop->getStatus());
         }
@@ -991,8 +993,10 @@ bool LinkBaseExtension::setupCopyOnChange(DocumentObject *parent, DocumentObject
                 p->setStatus(Property::Output, true);
                 // temperoray block copy on change
                 Base::ObjectStatusLocker<Property::Status,Property> guard(Property::User3, p);
-                if(pcopy)
+                if(pcopy) {
                     p->Paste(*pcopy);
+                    p->takeLostDocFile(prop);
+                }
                 p->setStatusValue(prop.getStatus());
             }
         }));
@@ -1019,8 +1023,10 @@ void LinkBaseExtension::checkCopyOnChange(App::DocumentObject *parent, const App
         auto p = linked->getPropertyByName(prop.getName());
         if(p && p->getTypeId()==prop.getTypeId()) {
             std::unique_ptr<Property> pcopy(prop.Copy());
-            if(pcopy)
+            if(pcopy) {
                 p->Paste(*pcopy);
+                p->takeLostDocFile(prop);
+            }
         }
         return;
     }
@@ -1034,8 +1040,10 @@ void LinkBaseExtension::checkCopyOnChange(App::DocumentObject *parent, const App
         linkedProp = copied->getPropertyByName(prop.getName());
         if(linkedProp && linkedProp->getTypeId()==prop.getTypeId()) {
             std::unique_ptr<Property> pcopy(prop.Copy());
-            if(pcopy)
+            if(pcopy) {
                 linkedProp->Paste(*pcopy);
+                linkedProp->takeLostDocFile(prop);
+            }
         }
     }
 }

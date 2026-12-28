@@ -165,7 +165,7 @@ std::vector<PointKernel::value_type> PointKernel::getValidPoints() const
 
 void PointKernel::Save(Base::Writer& writer) const
 {
-    if(writer.isForceXML()>1) {
+    if(writer.isForceXML()>1 && !lostDocFile()) {
         writer.Stream() << writer.ind()
             << "<Points count=\"" << _Points.size() << "\" " 
             << "mtrx=\"" << _Mtrx.toString() << "\">\n";

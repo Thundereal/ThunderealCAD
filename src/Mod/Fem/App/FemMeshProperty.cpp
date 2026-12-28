@@ -138,6 +138,7 @@ unsigned int PropertyFemMesh::getMemSize() const
 void PropertyFemMesh::Save(Base::Writer& writer) const
 {
     _FemMesh->setPersistenceFileName(getFileName().c_str());
+    _FemMesh->setLostDocFile(lostDocFile());
     _FemMesh->Save(writer);
 }
 
@@ -163,6 +164,10 @@ void PropertyFemMesh::afterRestore()
     // Said here: it is the mesh that reads its file, and it has no owner
     if (_FemMesh->isUnread()) {
         App::noteUnread(*this, "the mesh");
+    }
+    if (const std::string* lost = _FemMesh->lostDocFile()) {
+        docFileNotThere(*lost);
+        _FemMesh->setLostDocFile(nullptr);
     }
     App::PropertyComplexGeoData::afterRestore();
 }

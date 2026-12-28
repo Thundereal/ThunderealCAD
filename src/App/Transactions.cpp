@@ -1007,6 +1007,7 @@ void TransactionObject::applyChn(Document &Doc, TransactionalObject *pcObj, bool
             // }
             try {
                 prop->Paste(*data.property);
+                prop->takeLostDocFile(*data.property);
             } catch (Base::Exception &e) {
                 e.ReportException();
                 FC_ERR("exception while restoring " << prop->getFullName() << ": " << e.what());
@@ -1077,6 +1078,7 @@ void TransactionObject::setProperty(const Property* pcProp)
         if (auto rest = Animation::restValueOf(*pcProp)) {
             data.property = rest->Copy();
             data.property->setStatusValue(pcProp->getStatus());
+            data.property->takeLostDocFile(*pcProp);
         }
         else if (cached.copy && cached.copy->getTypeId() == pcProp->getTypeId()
                 && cached.status == TransactionCopyCache::statusOf(*pcProp)) {
@@ -1098,6 +1100,7 @@ void TransactionObject::setProperty(const Property* pcProp)
         else {
             data.property = pcProp->Copy();
             data.property->setStatusValue(pcProp->getStatus());
+            data.property->takeLostDocFile(*pcProp);
         }
         data.propertyType = pcProp->getTypeId();
         if (auto obj = Base::freecad_dynamic_cast<DocumentObject>(pcProp->getContainer())) {
@@ -1162,6 +1165,7 @@ void TransactionObject::addOrRemoveProperty(const Property* pcProp, bool add)
     else {
         data.property = pcProp->Copy();
         data.property->setStatusValue(pcProp->getStatus());
+        data.property->takeLostDocFile(*pcProp);
     }
 }
 

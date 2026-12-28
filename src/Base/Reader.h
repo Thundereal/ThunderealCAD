@@ -386,6 +386,8 @@ public:
         Base::Persistence *Object;
     };
     const std::vector<FileEntry> &getFileList() const;
+    /// Tell the one who asked for this file that the document has none of the name
+    static void fileNotThere(const FileEntry &entry);
 
     /** Consumer for archive entries that belong to no registered reader.
      *

@@ -414,6 +414,23 @@ const std::string& Writer::addFile(const char* Name,const Base::Persistence *Obj
 {
     assert(Name);
 
+    // The file of this value was not in the document it was read from: the
+    // empty value it reads as is not written in its place. Its name is, for
+    // the next reader to find it lost as well, and no other file gets that
+    // name (register 1304)
+    if (const std::string* lost = Object ? Object->lostDocFile() : nullptr) {
+        std::string kept = portableEntryName(lost->c_str());
+        if (FileInfo(kept).extension().empty()) {
+            kept += '.' + FileInfo(Name).extension();
+        }
+        if (!FileNameSet.insert(kept).second) {
+            kept = getUniqueFileName(kept.c_str());
+            FileNameSet.insert(kept);
+        }
+        FileNames.push_back(kept);
+        return FileNames.back();
+    }
+
     FileList.emplace_back();
     FileEntry &entry = FileList.back();
 

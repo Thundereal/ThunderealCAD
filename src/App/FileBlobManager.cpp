@@ -2639,6 +2639,14 @@ std::string nameOfReferrer(BlobReferrerProperty* referrer)
     owner.erase(0, owner.find('#') + 1);
     return owner + "." + name;
 }
+
+/// The document has no file of this hash, and that is final (register 1304)
+void tellNotThere(BlobReferrerProperty* referrer, const std::string& hash)
+{
+    if (auto prop = dynamic_cast<Property*>(referrer)) {
+        prop->docFileNotThere(hash);
+    }
+}
 }  // namespace
 
 void FileBlobManager::setSource(std::function<FileBlobHandle(const std::string&)> source)
@@ -2685,7 +2693,7 @@ void FileBlobManager::addPendingReferrer(const std::string& hash, BlobReferrerPr
         return;
     }
     FC_TRACE("referrer queued for " << hash);
-    std::lock_guard<std::mutex> guard(_mutex);
+    std::unique_lock<std::mutex> guard(_mutex);
     if (_restoreClosed) {
         // Nothing will dispatch this: the hold is gone and dispatchPending()
         // has already run for the last time. A tier restoring this late has
@@ -2695,6 +2703,8 @@ void FileBlobManager::addPendingReferrer(const std::string& hash, BlobReferrerPr
         // unnoticed once already.
         FC_WARN("Included file " << hash << " requested after the restore closed");
         _unserved[hash].push_back(nameOfReferrer(prop));
+        guard.unlock();
+        tellNotThere(prop, hash);
         return;
     }
     _pending.emplace_back(hash, prop);
@@ -2789,6 +2799,7 @@ void FileBlobManager::dispatchPending()
                 ++counts.second;
             }
             else if (!dynamic_cast<PropertyHistory*>(entry.second)) {
+                tellNotThere(entry.second, entry.first);
                 // Not the property that is the file's history, which a copy is
                 // without: nothing is made from it. By its type, whatever its
                 // name or size

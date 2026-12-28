@@ -1535,6 +1535,29 @@ bool PropertyComplexGeoData::isSame(const Property &_other) const
     return data->isSame(*other);
 }
 
+void PropertyComplexGeoData::docFileNotThere(const std::string &name)
+{
+    _lostDocFile = name;
+}
+
+const std::string *PropertyComplexGeoData::lostDocFile() const
+{
+    return _lostDocFile.empty() ? nullptr : &_lostDocFile;
+}
+
+void PropertyComplexGeoData::takeLostDocFile(const Property &from)
+{
+    const std::string *lost = from.lostDocFile();
+    _lostDocFile = lost ? *lost : std::string();
+}
+
+void PropertyComplexGeoData::aboutToSetValue()
+{
+    // First, for whoever keeps the value there is: a refused change leaves it
+    PropertyGeometry::aboutToSetValue();
+    _lostDocFile.clear();
+}
+
 void PropertyComplexGeoData::afterRestore()
 {
     auto data = getComplexData();

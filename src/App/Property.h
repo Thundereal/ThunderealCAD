@@ -493,6 +493,11 @@ public:
 
     void SetRestoreError(const char *) override;
 
+    /** Whether `from` is without its file (lostDocFile()) goes with a value taken
+     * from it with Copy() or Paste(), as an undo does: called after them.
+     */
+    virtual void takeLostDocFile(const Property & /*from*/) {}
+
     /** Return a unique ID for the property
      *
      * The ID of a property is generated from a monotonically increasing

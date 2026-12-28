@@ -904,7 +904,9 @@ class ghostTracker(Tracker):
         sep = coin.SoSeparator()
         try:
             inputstr = coin.SoInput()
-            inputstr.setBuffer(shape.writeInventor())
+            # SoInput reads from the text itself and keeps no hold of it
+            text = shape.writeInventor()
+            inputstr.setBuffer(text)
             coinobj = coin.SoDB.readAll(inputstr)
             # only add wireframe or full node?
             sep.addChild(coinobj.getChildren()[1])

@@ -16,6 +16,7 @@ visible:
   - the highlight is drawn on it: the plane changes on the screen.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -23,6 +24,9 @@ import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import view_to_window  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -59,11 +63,7 @@ def view():
 
 
 def to_window(x, y):
-    width, height = view().getSize()
-    w = view().graphicsView()
-    local = QtCore.QPoint(int(x), int(height - 1 - y))
-    g = w.viewport().mapToGlobal(local) if hasattr(w, "viewport") else w.mapToGlobal(local)
-    return mw().mapFromGlobal(g)
+    return view_to_window(view(), x, y)
 
 
 def move(x, y):

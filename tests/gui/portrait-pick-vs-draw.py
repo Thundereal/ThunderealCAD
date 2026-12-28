@@ -106,11 +106,18 @@ def canvas_cell(view, tag):
     canvas = shiboken6.wrapInstance(shiboken6.getCppPointer(canvas[0])[0],
                                     QOpenGLWidget)
     size = tuple(view.getSize())
+    # The view and the canvas's picture count in the screen's pixels, two for
+    # a widget's point on a screen of 2x
+    ratio = canvas.devicePixelRatioF()
+
+    def pixels(points):
+        return int(round(points * ratio))
+
     # The viewer is matched by its size, and the cell is its enclosing
     # View3DInventor, which the canvas keeps at the cell rect.
     viewers = [w for w in mw.findChildren(QtWidgets.QWidget)
                if w.metaObject().className() == "Gui::View3DInventorViewer"
-               and (w.width(), w.height()) == size]
+               and (pixels(w.width()), pixels(w.height())) == size]
     if not viewers:
         note("%s: no viewer of size %s" % (tag, size))
         return None
@@ -127,7 +134,9 @@ def canvas_cell(view, tag):
         origin.x(), origin.y(), size[0], size[1]))
     full = canvas.grabFramebuffer()
     full.save(os.path.join(OUT, "%s-canvas.png" % tag))
-    img = full.copy(origin.x(), origin.y(), cell.width(), cell.height())
+    img = full.copy(pixels(origin.x()), pixels(origin.y()),
+                    pixels(cell.width()), pixels(cell.height()))
+    img.setDevicePixelRatio(1.0)
     img.save(os.path.join(OUT, "%s.png" % tag))
     return img
 

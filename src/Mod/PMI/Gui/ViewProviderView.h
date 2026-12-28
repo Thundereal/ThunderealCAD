@@ -47,6 +47,7 @@ class View;
 
 namespace Gui
 {
+class MDIView;
 class View3DInventor;
 class ViewerContext;
 }
@@ -146,7 +147,17 @@ public:
     /// The camera of \a mdi written to the PMI view named \a var in the
     /// command's Python: where it looks from, perspective, height
     static void writeCamera(const std::string& var, const Gui::View3DInventor* mdi);
-    /// The camera of the 3D view in front made this one's, one undo step
+    /// Write \a seen as the PartSeenAt of the view \a var, none if null
+    static void writeSeenAt(const std::string& var, const Base::Placement* seen);
+    /// Where the coordinates of \a part's annotations are seen in \a mdi
+    /// (Api::spaceAt()) put into \a seen: as what is selected of it was picked,
+    /// which may be through a link; else as the active Body is; else where the
+    /// part itself shows, or at the one link to it that does. False if none of
+    /// these says it
+    static bool whereSeen(const Gui::MDIView* mdi, App::DocumentObject* part,
+                          Base::Placement& seen);
+    /// The camera of the 3D view in front made this one's, and where its part
+    /// is seen there, one undo step
     void saveCurrentCamera();
 
 private:

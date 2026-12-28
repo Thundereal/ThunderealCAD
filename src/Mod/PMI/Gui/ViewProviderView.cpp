@@ -52,19 +52,23 @@
 #include <App/DocumentObserver.h>
 #include <App/GroupExtension.h>
 #include <Base/Tools.h>
+#include <Gui/ActiveObjectList.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/Document.h>
+#include <Gui/MDIView.h>
 #include <Gui/MainWindow.h>
 #include <Gui/Notifications.h>
 #include <Gui/Tree.h>
 #include <Gui/Selection/Selection.h>
+#include <Gui/Selection/SelectionObject.h>
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
 #include <Gui/ViewVisibility.h>
 #include <Gui/ViewerContext.h>
 #include <Mod/PMI/App/AnnotationSet.h>
+#include <Mod/PMI/App/Api.h>
 #include <Mod/PMI/App/Callout.h>
 #include <Mod/PMI/App/View.h>
 
@@ -848,6 +852,67 @@ void ViewProviderView::writeCamera(const std::string& var, const Gui::View3DInve
     Gui::Command::doCommand(Gui::Command::Doc, "%s.Height = %.9g", var.c_str(), height);
 }
 
+void ViewProviderView::writeSeenAt(const std::string& var, const Base::Placement* seen)
+{
+    if (!seen) {
+        Gui::Command::doCommand(Gui::Command::Doc, "%s.PartSeenAt = []", var.c_str());
+        return;
+    }
+    const Base::Vector3d p = seen->getPosition();
+    double q0, q1, q2, q3;
+    seen->getRotation().getValue(q0, q1, q2, q3);
+    Gui::Command::doCommand(Gui::Command::Doc,
+                            "%s.PartSeenAt = [App.Placement(App.Vector(%.17g, %.17g, %.17g), "
+                            "App.Rotation(%.17g, %.17g, %.17g, %.17g))]",
+                            var.c_str(), p.x, p.y, p.z, q0, q1, q2, q3);
+}
+
+bool ViewProviderView::whereSeen(const Gui::MDIView* mdi, App::DocumentObject* part,
+                                 Base::Placement& seen)
+{
+    // Chosen in the tree below a part that is hidden there, it is not that
+    // place it is seen at
+    const Base::Placement own = PMI::Api::space(part);
+    const bool shows = part->Visibility.getValue();
+    auto at = [&](App::DocumentObject* top, const std::string& way) {
+        seen = PMI::Api::spaceAt(top, way, part);
+        return shows || !seen.isSame(own, 1e-7);
+    };
+    for (auto& sel : Gui::Selection().getSelectionEx(nullptr,
+                                                     App::DocumentObject::getClassTypeId(),
+                                                     Gui::ResolveMode::NoResolve)) {
+        auto subs = sel.getSubNames();
+        if (subs.empty()) {
+            subs.emplace_back();
+        }
+        for (auto& sub : subs) {
+            for (auto one : sel.getObject()->getSubObjectList(sub.c_str())) {
+                if ((one == part || (one && one->getLinkedObject(true) == part))
+                    && at(sel.getObject(), sub)) {
+                    return true;
+                }
+            }
+        }
+    }
+    App::DocumentObject* top = nullptr;
+    std::string way;
+    if (mdi && mdi->getActiveObject<App::DocumentObject*>("pdbody", &top, &way) == part && top
+        && at(top, way)) {
+        return true;
+    }
+    if (shows) {
+        seen = own;
+        return true;
+    }
+    std::vector<App::DocumentObject*> links;
+    for (auto obj : part->getDocument()->getObjects()) {
+        if (obj != part && obj->Visibility.getValue() && obj->getLinkedObject(true) == part) {
+            links.push_back(obj);
+        }
+    }
+    return links.size() == 1 && at(links.front(), std::string());
+}
+
 void ViewProviderView::saveCurrentCamera()
 {
     auto view = freecad_cast<PMI::View*>(getObject());
@@ -865,6 +930,17 @@ void ViewProviderView::saveCurrentCamera()
     const std::string name = view->getFullName(true);
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Save current camera"));
     Gui::Command::doCommand(Gui::Command::Doc, "import PMI");
+    // Where the part is seen now: a link to it may have moved, or a view from
+    // before 1276 have none. Undecided -- two links to it show -- it stays
+    auto set = view->getSet();
+    auto part = set ? set->getPart() : nullptr;
+    Base::Placement seen;
+    if (part && whereSeen(mdi, part, seen)) {
+        const bool own = seen.isSame(PMI::Api::space(part), 1e-7);
+        if (!own || view->PartSeenAt.getSize()) {
+            writeSeenAt(name, own ? nullptr : &seen);
+        }
+    }
     writeCamera(name, mdi);
     Gui::Command::updateActive();
     Gui::Command::commitCommand();

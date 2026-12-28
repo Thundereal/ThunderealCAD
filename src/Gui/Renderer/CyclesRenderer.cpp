@@ -28,14 +28,30 @@
 
 #ifdef HAVE_CYCLES
 
+#include <FCConfig.h>
+
+#ifdef FC_OS_WIN32
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <windows.h>
+#endif
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <cwchar>
+#include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <memory>
 #include <chrono>
 #include <mutex>
+#include <optional>
+#include <string>
+#include <system_error>
 
 #include <QImage>
 #include <QString>
@@ -136,21 +152,69 @@ void compositeFrame(const void *, int, int, const Background &, bool, int, bool,
 
 #else  // HAVE_CYCLES
 
+/// Whether this computer has a display card of the maker with this PCI
+/// number, with or without a driver; nothing where that cannot be told.
+static std::optional<bool> hasCardOf(unsigned vendor)
+{
+#if defined(FC_OS_LINUX)
+    auto number = [](const std::filesystem::path &file) {
+        std::string text;
+        std::ifstream(file) >> text;
+        return std::strtoul(text.c_str(), nullptr, 16);
+    };
+    std::error_code ec;
+    std::filesystem::directory_iterator device("/sys/bus/pci/devices", ec);
+    if (ec)
+        return std::nullopt;
+    for (; device != std::filesystem::directory_iterator(); device.increment(ec)) {
+        // class 03: display controllers, those without an outlet too
+        if (number(device->path() / "class") >> 16 == 0x03
+            && number(device->path() / "vendor") == vendor)
+            return true;
+    }
+    if (ec)
+        return std::nullopt;
+    return false;
+#elif defined(FC_OS_WIN32)
+    wchar_t id[16];
+    std::swprintf(id, std::size(id), L"VEN_%04X", vendor);
+    DISPLAY_DEVICEW device {};
+    device.cb = sizeof(device);
+    bool any = false;
+    for (DWORD i = 0; EnumDisplayDevicesW(nullptr, i, &device, 0); ++i) {
+        if (std::wcsstr(device.DeviceID, id))
+            return true;
+        any = any || std::wcsstr(device.DeviceID, L"VEN_");
+    }
+    return any ? std::optional<bool>(false) : std::nullopt;
+#else
+    (void)vendor;
+    return std::nullopt;
+#endif
+}
+
 /// What the engine says, written as it writes it itself, but for one thing:
-/// that the library of a maker whose card is not in this computer is missing
-/// is no warning. The engine looks for every maker's as the devices are
-/// listed, and has no other word for it.
+/// that the library of a maker who has no card in this computer is missing is
+/// no warning. The engine looks for every maker's as the devices are listed,
+/// and has no other word for it. With such a card here, or where that cannot
+/// be told, it stays the warning it is: the card is not used for want of it.
 static void writeLog(const ccl::LogLevel level, const char *, const char *, const char *msg)
 {
-    static const char *const missing[] = {
-        "CUEW initialization failed: Error opening the library",
-        "HIPEW initialization failed: Error opening HIP dynamic library",
+    static const struct
+    {
+        const char *text;
+        unsigned vendor;
+    } missing[] = {
+        {"CUEW initialization failed: Error opening the library", 0x10de},
+        {"HIPEW initialization failed: Error opening HIP dynamic library", 0x1002},
     };
-    const bool isMissing = level == ccl::LOG_LEVEL_WARNING
-        && std::any_of(std::begin(missing), std::end(missing), [msg](const char *text) {
-               return std::strcmp(msg, text) == 0;
-           });
-    const ccl::LogLevel shown = isMissing ? ccl::LOG_LEVEL_INFO : level;
+    ccl::LogLevel shown = level;
+    if (level == ccl::LOG_LEVEL_WARNING) {
+        for (const auto &library : missing) {
+            if (std::strcmp(msg, library.text) == 0 && hasCardOf(library.vendor) == false)
+                shown = ccl::LOG_LEVEL_INFO;
+        }
+    }
     if (shown > ccl::LOG_LEVEL)
         return;
     if (shown >= ccl::LOG_LEVEL_INFO_IMPORTANT) {

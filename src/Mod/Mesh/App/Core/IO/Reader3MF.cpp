@@ -86,13 +86,12 @@ bool Reader3MF::Load()
 bool Reader3MF::LoadModel(std::istream& str)
 {
     try {
-        std::unique_ptr<XercesDOMParser> parser(new XercesDOMParser);
+        std::unique_ptr<XercesDOMParser> parser(new PlainXMLParser);
         parser->setValidationScheme(XercesDOMParser::Val_Auto);
         parser->setDoNamespaces(false);
         parser->setDoSchema(false);
         parser->setValidationSchemaFullChecking(false);
         parser->setCreateEntityReferenceNodes(false);
-        XMLTools::onlyTheText(*parser);
 
         Base::StdInputSource inputSource(str, "3dmodel.model");
         parser->parse(inputSource);
@@ -103,6 +102,9 @@ bool Reader3MF::LoadModel(std::istream& str)
         return false;
     }
     catch (const DOMException&) {
+        return false;
+    }
+    catch (const Base::Exception&) {
         return false;
     }
 }

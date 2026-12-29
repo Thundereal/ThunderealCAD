@@ -168,6 +168,11 @@ void Base::XMLReader::init(std::size_t bufsize) {
         XMLString::release(&message);
         _valid = false;
     }
+    catch (const Base::Exception& e) {
+        cerr << "Exception message is: \n" << e.what() << "\n";
+        noteFailure(e.what(), 0);
+        _valid = false;
+    }
 #ifndef FC_DEBUG
     catch (...) {
         cerr << "Unexpected Exception \n";

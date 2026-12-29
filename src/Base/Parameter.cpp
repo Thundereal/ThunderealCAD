@@ -2706,13 +2706,12 @@ int ParameterManager::LoadDocument(const XERCES_CPP_NAMESPACE_QUALIFIER InputSou
     //  The parser will call back to methods of the ErrorHandler if it
     //  discovers errors during the course of parsing the XML document.
     //
-    XercesDOMParser* parser = new XercesDOMParser;
+    XercesDOMParser* parser = new PlainXMLParser;
     parser->setValidationScheme(gValScheme);
     parser->setDoNamespaces(gDoNamespaces);
     parser->setDoSchema(gDoSchema);
     parser->setValidationSchemaFullChecking(gSchemaFullChecking);
     parser->setCreateEntityReferenceNodes(gDoCreate);
-    XMLTools::onlyTheText(*parser);
 
     DOMTreeErrorReporter* errReporter = new DOMTreeErrorReporter();
     parser->setErrorHandler(errReporter);
@@ -2722,8 +2721,14 @@ int ParameterManager::LoadDocument(const XERCES_CPP_NAMESPACE_QUALIFIER InputSou
     //  out of it.
     //
     bool errorsOccured = false;
+    std::string refused;
     try {
         parser->parse(inputSource);
+    }
+
+    catch (const Base::Exception& e) {
+        refused = e.what();
+        errorsOccured = true;
     }
 
     catch (const XMLException& e) {
@@ -2752,7 +2757,7 @@ int ParameterManager::LoadDocument(const XERCES_CPP_NAMESPACE_QUALIFIER InputSou
     const bool sawErrors = errReporter->getSawErrors();
     if (errorsOccured) {
         if (lastLoadError.empty()) {
-            lastLoadError = "a parse error";
+            lastLoadError = refused.empty() ? std::string("a parse error") : refused;
         }
         delete parser;
         delete errReporter;

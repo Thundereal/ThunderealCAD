@@ -24,6 +24,7 @@
 #include "PreCompiled.h"
 
 #include <xercesc/parsers/XercesDOMParser.hpp>
+#include <xercesc/sax2/LexicalHandler.hpp>
 #include <xercesc/sax2/SAX2XMLReader.hpp>
 #include <xercesc/util/SecurityManager.hpp>
 #include <xercesc/util/XMLUni.hpp>
@@ -49,6 +50,36 @@ SecurityManager* noExpansion()
     return manager;
 }
 
+[[noreturn]] void refuseDocumentType()
+{
+    THROWM(Base::XMLParseException,
+           "The file declares a document type, which is not supported")
+}
+
+/// Is told of a document type before anything declared in it is read
+class NoDocumentType: public LexicalHandler
+{
+public:
+    void startDTD(const XMLCh* const /*name*/,
+                  const XMLCh* const /*publicId*/,
+                  const XMLCh* const /*systemId*/) override
+    {
+        refuseDocumentType();
+    }
+    void endDTD() override
+    {}
+    void comment(const XMLCh* const /*chars*/, const XMLSize_t /*length*/) override
+    {}
+    void startCDATA() override
+    {}
+    void endCDATA() override
+    {}
+    void startEntity(const XMLCh* const /*name*/) override
+    {}
+    void endEntity(const XMLCh* const /*name*/) override
+    {}
+};
+
 }  // namespace
 
 void XMLTools::onlyTheText(XercesDOMParser& parser)
@@ -65,6 +96,22 @@ void XMLTools::onlyTheText(SAX2XMLReader& parser)
     parser.setFeature(XMLUni::fgXercesDisableDefaultEntityResolution, true);
     parser.setFeature(XMLUni::fgXercesLoadExternalDTD, false);
     parser.setProperty(XMLUni::fgXercesSecurityManager, noExpansion());
+    static NoDocumentType noDocumentType;
+    parser.setLexicalHandler(&noDocumentType);
+}
+
+PlainXMLParser::PlainXMLParser()
+{
+    XMLTools::onlyTheText(*this);
+}
+
+void PlainXMLParser::doctypeDecl(const DTDElementDecl& /*root*/,
+                                 const XMLCh* const /*publicId*/,
+                                 const XMLCh* const /*systemId*/,
+                                 const bool /*hasIntSubset*/,
+                                 const bool /*hasExtSubset*/)
+{
+    refuseDocumentType();
 }
 
 void XMLTools::initialize()

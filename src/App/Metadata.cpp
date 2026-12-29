@@ -137,10 +137,9 @@ void Metadata::loadFromInputSource(const InputSource& source)
     // Any exception thrown by the XML code propagates out and prevents object creation
     XMLPlatformUtils::Initialize();
 
-    _parser = std::make_shared<XercesDOMParser>();
+    _parser = std::make_shared<PlainXMLParser>();
     _parser->setValidationScheme(XercesDOMParser::Val_Never);
     _parser->setDoNamespaces(true);
-    XMLTools::onlyTheText(*_parser);
 
     auto errHandler = std::make_unique<MetadataInternal::XMLErrorHandler>();
     _parser->setErrorHandler(errHandler.get());

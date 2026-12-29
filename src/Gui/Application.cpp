@@ -5301,15 +5301,18 @@ App::Document *Application::reopen(App::Document *doc) {
         App::GetApplication().openDocument(name.c_str());
     } else {
         std::vector<std::string> docs;
-        std::vector<App::Document*> gone;
+        // By name: closing one may close another that was open for it only
+        std::vector<std::string> gone;
         for(auto d : doc->getDependentDocuments(true)) {
             if(d != doc && again(d)) {
                 docs.emplace_back(d->FileName.getValue());
-                gone.push_back(d);
+                gone.emplace_back(d->getName());
             }
         }
-        for(auto d : gone)
-            close(d);
+        for(const auto &each : gone) {
+            if(auto open = App::GetApplication().getDocument(each.c_str()))
+                close(open);
+        }
 
         if(docs.empty()) {
             Document *gdoc = getDocument(doc);

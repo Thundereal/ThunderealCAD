@@ -8545,7 +8545,6 @@ bool Document::saveCopy(const char* _file, bool withHistory) const
     return false;
 }
 
-// Save the document under the name it has been opened
 void Document::checkWhole() const
 {
     if (!testStatus(PartialDoc))
@@ -8642,6 +8641,7 @@ std::uint64_t saveCount {0};
 }
 }  // namespace
 
+// Save the document under the name it has been opened
 bool Document::save ()
 {
     if (!d->incompleteOf.empty() && !isSaved()) {

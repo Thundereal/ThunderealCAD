@@ -531,6 +531,16 @@ public:
     /// The values whose file is not in the document or cannot be read, as far as
     /// that is known: a shape that is put off is read when it is first asked for
     std::vector<NotRestored> lostValues() const;
+    /** What else of the file is not as it was saved: an object or a property
+     * whose restore threw, a link whose document or object is not found. Its
+     * value is what could be read, or the default, and a save writes that. In
+     * the report view as it happened; the window says it in one box.
+     */
+    const std::vector<NotRestored>& notRead() const;
+    /// Adds to notRead() while the file of `container`'s document is read.
+    /// `property` empty: the object as a whole
+    static void noteNotRead(const PropertyContainer& container, const std::string& property,
+                            const std::string& why);
     /// Whether \a obj still has a parked entry.
     bool hasDeferredFile(const Base::Persistence *obj) const;
     /// Whether anything at all is still parked, i.e. whether this document

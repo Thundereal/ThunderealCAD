@@ -6825,18 +6825,23 @@ void Document::readObject(Base::XMLReader &reader) {
         // by the feature type. For all other exception types abort the process.
         catch (const Base::UnicodeError &e) {
             e.ReportException();
+            noteNotRead(*pObj, "", e.what());
         }
         catch (const Base::ValueError &e) {
             e.ReportException();
+            noteNotRead(*pObj, "", e.what());
         }
         catch (const Base::IndexError &e) {
             e.ReportException();
+            noteNotRead(*pObj, "", e.what());
         }
         catch (const Base::RuntimeError &e) {
             e.ReportException();
+            noteNotRead(*pObj, "", e.what());
         }
         catch (const Base::XMLAttributeError &e) {
             e.ReportException();
+            noteNotRead(*pObj, "", e.what());
         }
 
         pObj->setStatus(ObjectStatus::Restore, false);
@@ -10388,6 +10393,44 @@ void Document::tellLost(DocumentObject *obj)
     }
 }
 
+const std::vector<NotRestored>& Document::notRead() const
+{
+    return d->notRead;
+}
+
+void Document::noteNotRead(const PropertyContainer& container, const std::string& property,
+                           const std::string& why)
+{
+    // For a save, which writes over the file that was read (register 1379)
+    ++propertiesNotRead();
+    auto obj = freecad_cast<const DocumentObject*>(&container);
+    bool view = false;
+    if (!obj) {
+        if (auto part = freecad_cast<const TransactionalObject*>(&container)) {
+            obj = part->getTransactionOwner();
+            view = obj != nullptr;
+        }
+    }
+    const Document* doc = obj ? obj->getDocument() : freecad_cast<const Document*>(&container);
+    if (!doc || !doc->testStatus(Restoring))
+        return;
+    NotRestored one;
+    if (obj) {
+        one.id = obj->getID();
+        one.object = obj->getNameInDocument() ? obj->getNameInDocument() : "";
+        one.label = obj->Label.getStrValue();
+    }
+    one.property = property;
+    one.view = view;
+    one.why = why;
+    auto& list = doc->d->notRead;
+    if (std::none_of(list.begin(), list.end(), [&one](const NotRestored& had) {
+            return had.id == one.id && had.view == one.view
+                && (had.property.empty() || had.property == one.property);
+        }))
+        list.push_back(std::move(one));
+}
+
 std::vector<NotRestored> Document::lostValues() const
 {
     std::vector<NotRestored> lost;
@@ -10582,6 +10625,7 @@ void Document::restore(Base::XMLReader &reader,
     // Whatever is thrown, what was read stays, and whoever opens the file is
     // told that there is more in it (setIncomplete(), register 1363)
     setStatus(Document::RestoreError, false);
+    d->notRead.clear();
     d->incompleteWhy.clear();
     d->incompleteThrown = nullptr;
     const auto incomplete = [this](const std::string& why) {
@@ -21868,6 +21912,7 @@ bool Document::afterRestore(const std::vector<DocumentObject *> &objArray, bool 
                         FC_ERR(obj->getFullName() << '.' << prop->getName() << ": " << errMsg);
                         d->addRecomputeLog(errMsg,obj);
                         setStatus(Document::PartialRestore, true);
+                        noteNotRead(*obj, prop->getName(), errMsg);
                     }
                 }
             }

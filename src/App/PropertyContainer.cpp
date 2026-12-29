@@ -28,6 +28,7 @@
 #include <Base/Reader.h>
 #include <Base/Writer.h>
 
+#include "Document.h"
 #include "Property.h"
 #include "PropertyContainer.h"
 #include "TransactionValue.h"
@@ -834,6 +835,7 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
             if (reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestoreInProperty)) {
                 Base::Console().Error("Property %s of type %s was subject to a partial restore.\n",PropName.c_str(),TypeName.c_str());
                 reader.clearPartialRestoreProperty();
+                Document::noteNotRead(*this, PropName, "not all of it could be read");
             }
         }
         catch (Base::XMLParseException &e) {
@@ -847,17 +849,18 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
             reader.clearPartialRestoreProperty();
             FC_ERR(getFullName() << '.' << PropName << " (" << TypeName
                     << "): was subject to a partial restore.");
+            Document::noteNotRead(*this, PropName, e.what());
         }
         catch (const Base::Exception &e) {
             e.ReportException();
             FC_ERR(getFullName() << '.' << PropName << " (" << TypeName
                     << ") restore error.");
-            ++propertiesNotRead();
+            Document::noteNotRead(*this, PropName, e.what());
         }
         catch (const std::exception &e) {
             FC_ERR(getFullName() << '.' << PropName << " (" << TypeName
                     << ") restore error: " << e.what());
-            ++propertiesNotRead();
+            Document::noteNotRead(*this, PropName, e.what());
         }
         catch (const char* e) {
             FC_ERR(getFullName() << '.' << PropName << " (" << TypeName

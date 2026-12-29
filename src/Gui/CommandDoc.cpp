@@ -180,13 +180,6 @@ void StdCmdOpen::activated(int iMsg)
             getGuiApplication()->open(it.key().toUtf8(), it.value().toUtf8());
 
             getGuiApplication()->setStatus(Gui::Application::UserInitiatedOpenDocument, false);
-
-            App::Document *doc = App::GetApplication().getActiveDocument();
-
-            if(doc && doc->testStatus(App::Document::PartialRestore)) {
-                QMessageBox::critical(getMainWindow(), QObject::tr("Error"),
-                                      QObject::tr("There were errors while loading the file. Some data might have been modified or not recovered at all. Look in the report view for more specific information about the objects involved."));
-            }
         }
     }
 }

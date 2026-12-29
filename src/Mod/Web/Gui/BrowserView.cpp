@@ -653,16 +653,6 @@ void BrowserView::urlFilter(const QUrl& url)
                 catch (const Base::Exception& e) {
                     QMessageBox::critical(this, tr("Error"), QString::fromUtf8(e.what()));
                 }
-
-                App::Document* doc = BaseView::getAppDocument();
-                if (doc && doc->testStatus(App::Document::PartialRestore)) {
-                    QMessageBox::critical(
-                        this,
-                        tr("Error"),
-                        tr("There were errors while loading the file. Some data might have been "
-                           "modified or not recovered at all. Look in the report view for more "
-                           "specific information about the objects involved."));
-                }
             }
         }
         else {

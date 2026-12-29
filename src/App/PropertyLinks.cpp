@@ -5763,6 +5763,26 @@ bool PropertyXLink::upgrade(Base::XMLReader &reader, const char *typeName) {
     return false;
 }
 
+std::string PropertyXLink::notLoadedAdvice() const
+{
+    if (_pcLink || !docInfo || objectName.empty())
+        return {};
+    const Document* doc = docInfo->pcDoc;
+    if (!doc && docInfo->filePath() && *docInfo->filePath())
+        doc = GetApplication().getDocumentByPath(docInfo->filePath(),
+                                                 Application::PathMatchMode::MatchCanonical);
+    if (!doc || !doc->testStatus(Document::PartialDoc) || !doc->isChanged()
+            || doc->getObject(objectName.c_str()))
+        return {};
+    auto owner = Base::freecad_dynamic_cast<DocumentObject>(getContainer());
+    const std::string label = doc->Label.getStrValue();
+    std::string advice = "'" + label + "' is open in part and has changes, so '" + objectName
+        + "' was not loaded from it. Close '" + label + "'";
+    if (owner && owner->getDocument())
+        advice += " and '" + owner->getDocument()->Label.getStrValue() + "', and open that again";
+    return advice + ".";
+}
+
 int PropertyXLink::checkRestore(std::string *msg) const {
     if(!docInfo) {
         if(!testFlag(LinkSilentRestore) && !_pcLink && !objectName.empty()) {
@@ -5796,6 +5816,9 @@ int PropertyXLink::checkRestore(std::string *msg) const {
                 ss << "\nLinked document: " << docInfo->pcDoc->Label.getValue();
             else if(!filePath.empty())
                 ss << "\nLinked file: " << filePath;
+            const std::string advice = notLoadedAdvice();
+            if (!advice.empty())
+                ss << "\n" << advice;
             *msg = ss.str();
         }
         return 2;

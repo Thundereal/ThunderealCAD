@@ -1377,14 +1377,17 @@ Document* Application::openDocumentPrivate(const char * FileName,
             // is requested again, either partial or not. We must check if the
             // document contains the required object
 
-            // Not with a change in it, which would go with no question
-            if(doc->isChanged()) {
-                FC_WARN("'" << doc->Label.getValue() << "' is open in part and was changed. "
-                        "To have all of it, close it and open it again");
-                return isMainDoc ? doc : nullptr;
-            }
-
+            // Closed, a change in it would be gone, and it cannot be saved as
+            // it is: it stays (register 1389)
+            const bool changed = doc->isChanged();
             if(isMainDoc) {
+                if (changed) {
+                    if (doc->testStatus(App::Document::PartialDoc))
+                        FC_WARN("'" << doc->Label.getValue() << "' is open in part and has changes, "
+                                "so the rest of it is not loaded. To load it, close it and open it "
+                                "again");
+                    return doc;
+                }
                 // Main document must be open fully, so close and reopen. By
                 // the path it was open by, as one open in full stays: the
                 // links into it know it by that, and by another path to the
@@ -1403,6 +1406,11 @@ Document* Application::openDocumentPrivate(const char * FileName,
                 for(const auto &name : objNames) {
                     auto obj = doc->getObject(name.c_str());
                     if(!obj || obj->testStatus(App::PartialObject)) {
+                        if (changed) {
+                            FC_WARN("'" << doc->Label.getValue() << "' is open in part and has "
+                                    "changes, so '" << name << "' is not loaded from it");
+                            return nullptr;
+                        }
                         reopen = true;
                         // NOTE: We are about to reload this document with
                         // extra objects. However, it is possible to repeat
@@ -1422,6 +1430,8 @@ Document* Application::openDocumentPrivate(const char * FileName,
             }
 
             if(doc) {
+                if (changed)
+                    return nullptr;
                 // by the path it is open by, which its objects are noted under
                 _pendingDocsReopen.emplace_back(doc->FileName.getValue());
                 return nullptr;

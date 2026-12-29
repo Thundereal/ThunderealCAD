@@ -1770,6 +1770,9 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
     // taken away.
     bool alone = true;
     std::set<std::string> avoid;
+    // Those that are links out of the folder, which were not read
+    // (restoreFromDirectory()): they stay, and so do their names
+    std::map<std::string, BlobIndexEntry> carried;
     if (fileWriter) {
         dir = fileWriter->getDirName() + "/" + archivePrefix();
         // Read the index out of the directory being written, rather than
@@ -1779,6 +1782,19 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
         // read, and rewrites every entry.
         previous = readIndex(dir + indexName());
         alone = FileOpeners::others(fileWriter->getDirName()).empty();
+        Base::InnerFolder folder(fileWriter->getDirName());
+        for (auto it = previous.begin(); it != previous.end();) {
+            if (Base::FileInfo(dir + it->first).exists()
+                && !folder.has(archivePrefix() + it->first)) {
+                // Not where a file of this content is, should there be one now
+                avoid.insert(it->first);
+                carried.insert(*it);
+                it = previous.erase(it);
+            }
+            else {
+                ++it;
+            }
+        }
         if (!alone) {
             for (const auto& entry : previous) {
                 avoid.insert(entry.first);
@@ -1835,7 +1851,9 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
             leaving.push_back(entry.name);
         }
     }
-    std::map<std::string, BlobIndexEntry> carried;
+    for (const auto& entry : carried) {
+        kept.insert(entry.first);
+    }
     for (const auto& file : unread) {
         kept.insert(file.second.name);
         kept.insert(Base::StoredEntry::folderName(file.second.name));

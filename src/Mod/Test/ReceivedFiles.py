@@ -454,6 +454,24 @@ class AFolderDocument(ReceivedFilesCase):
         self.assertIsNotNone(doc.getObject("Another"))
         self.assertEqual(self.content(doc), b"its content")
 
+    def testItsContentGivenAgainIsSavedBesideTheLink(self):
+        """A file of its own, the link and what it leads to as they were"""
+        own = self.write("own.txt", data=b"the user's own")
+        os.remove(self.blob)
+        try:
+            os.symlink(own, self.blob)
+        except (OSError, NotImplementedError):
+            self.skipTest("no links here")
+        doc = FreeCAD.openDocument(self.folder)
+        doc.Obj.File = self.write("again.txt", data=b"its content")
+        doc.save()
+        FreeCAD.closeDocument(doc.Name)
+        self.assertTrue(os.path.islink(self.blob), self.files(self.folder))
+        with open(own, "rb") as f:
+            self.assertEqual(f.read(), b"the user's own")
+        doc = FreeCAD.openDocument(self.folder)
+        self.assertEqual(self.content(doc), b"its content")
+
     def testTheFolderByALink(self):
         """Where the folder itself is reached by one, its files are its own"""
         link = self.path("link")

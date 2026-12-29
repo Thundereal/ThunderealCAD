@@ -1422,7 +1422,8 @@ Document* Application::openDocumentPrivate(const char * FileName,
             }
 
             if(doc) {
-                _pendingDocsReopen.emplace_back(FileName);
+                // by the path it is open by, which its objects are noted under
+                _pendingDocsReopen.emplace_back(doc->FileName.getValue());
                 return nullptr;
             }
         }

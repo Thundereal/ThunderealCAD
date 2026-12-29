@@ -175,6 +175,15 @@ public:
      * docs/WorkerProcess.md sec 39.
      */
     static bool makesInline();
+    /// While one is there, views make inline
+    class TechDrawExport InlineScope
+    {
+    public:
+        InlineScope();
+        ~InlineScope();
+        InlineScope(const InlineScope&) = delete;
+        InlineScope& operator=(const InlineScope&) = delete;
+    };
     /** Whether `obj`, which a view's making asks to be made again at its
      * end, is left to the document's recompute instead: that recompute has
      * it in its queue still and comes to it after the view it depends on.

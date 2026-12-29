@@ -6031,6 +6031,12 @@ fc_add_gui_test(GuiVrmlResourcesNeutral_tests_run
                 vrml-resources-neutral.py
                 --timeout 180)
 
+# What a VRML object's scene names is taken into the document it is added
+# to, and not into one it is read from (register 1359).
+fc_add_gui_test(GuiVrmlNamesInAFile_tests_run
+                vrml-names-in-a-file.py
+                --timeout 180)
+
 # An object made by copying another's properties keeps its own view object:
 # ViewObject is not in Python's PropertiesList and Python cannot assign it,
 # so BIM's covering panel, BIM_Unclone and CAM's tool controller copy no

@@ -1065,6 +1065,37 @@ public:
         return least;
     }
 };
+
+/// Lists behind tabs that stand left of them. The least height is what it is
+/// with the tabs above: the lists' and a row of tabs. A bar at the side asks
+/// for the length of all its tabs where the style has no scroll buttons, as on
+/// macOS: the panel was 450 high there and took it from those beside it
+/// (register 1426).
+class SideTabs: public QTabWidget
+{
+public:
+    explicit SideTabs(QWidget* parent)
+        : QTabWidget(parent)
+    {
+        setDocumentMode(true);
+        setTabPosition(QTabWidget::West);
+        setUsesScrollButtons(true);   // to the tabs there is no room for
+    }
+
+    QSize minimumSizeHint() const override
+    {
+        QSize least = QTabWidget::minimumSizeHint();
+        int pages = 0;
+        for (int i = 0; i < count(); ++i) {
+            const QWidget* page = widget(i);
+            const QSize m = page->minimumSizeHint().expandedTo(page->minimumSize());
+            pages = std::max(pages, m.height());
+        }
+        if (pages > 0)
+            least.setHeight(std::min(least.height(), pages + tabBar()->minimumSizeHint().width()));
+        return least;
+    }
+};
 }  // namespace
 
 class Gui::DockWnd::TransactionDiffBar: public QWidget, public Gui::SelectionObserver
@@ -2051,9 +2082,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     // a transaction, the manifest of a version. The value pane serves both.
     // Their tabs stand at the left: above the list they put its header, and
     // every row, a tab's height below those of the detail beside it.
-    _tabs = new QTabWidget(splitter);
-    _tabs->setDocumentMode(true);
-    _tabs->setTabPosition(QTabWidget::West);
+    _tabs = new SideTabs(splitter);
     // by this name defaults.qss leaves out the border a theme draws round the
     // page, a pixel the operations beside it do not have
     _tabs->setObjectName(QStringLiteral("TransactionTabs"));
@@ -2248,9 +2277,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     // A version's detail: what is not now as it was there, by object -- the
     // whole of it is this list, and the view shows the objects chosen
     // (sec 32.13) -- and the entries of its manifest.
-    auto versionDetail = new QTabWidget(_detail);
-    versionDetail->setDocumentMode(true);
-    versionDetail->setTabPosition(QTabWidget::West);  // as the lists' own
+    auto versionDetail = new SideTabs(_detail);   // as the lists' own
     versionDetail->setObjectName(QStringLiteral("TransactionVersionTabs"));
     _detail->addWidget(versionDetail);
     _changes = new QTreeWidget(versionDetail);

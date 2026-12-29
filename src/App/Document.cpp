@@ -8065,6 +8065,7 @@ void refuseOtherDocumentOfFile(const Document* self, const std::string& file)
 
 bool Document::saveAs(const char* _file)
 {
+    checkWhole();
     // The name decides the format, whoever gives it, and the document goes on
     // in it (register 1220). Not saved, it has the one it had
     const long hadVersion = SaveSchemaVersion.getValue();
@@ -8170,6 +8171,7 @@ bool Document::saveAs(const char* _file)
 
 bool Document::saveCopy(const char* _file, bool withHistory) const
 {
+    checkWhole();
     // The copy is in the format of its name; the document keeps its own
     // (register 1220)
     const NamedFormat once(d->saveSchemaOnce, formatOfName(_file));
@@ -8272,6 +8274,16 @@ bool Document::saveCopy(const char* _file, bool withHistory) const
 }
 
 // Save the document under the name it has been opened
+void Document::checkWhole() const
+{
+    if (!testStatus(PartialDoc))
+        return;
+    THROWM(Base::RuntimeError,
+           "Not saved: '" + Label.getStrValue()
+               + "' is open in part only, and a file of it would lack the objects that were not "
+                 "read. To change and save it, close it and open it again by itself")
+}
+
 bool Document::isChanged() const
 {
     bool changed = d->changed;
@@ -8345,13 +8357,7 @@ bool Document::save ()
         FC_ERR("'" << Label.getValue() << "' is a version of a file and cannot be saved");
         return false;
     }
-    if(testStatus(Document::PartialDoc)) {
-        FC_ERR("Partial loaded document '" << Label.getValue() << "' cannot be saved");
-        // TODO We don't make this a fatal error and return 'true' to make it possible to
-        // save other documents that depends on this partial opened document. We need better
-        // handling to avoid touching partial documents.
-        return true;
-    }
+    checkWhole();
 
     // Good for this save alone, whatever becomes of it
     const DiskStamp allowed = std::exchange(d->mayReplace, DiskStamp());
@@ -13625,6 +13631,7 @@ int64_t Document::saveVersionAsFile()
     if (!testStatus(VersionDoc))
         THROWM(Base::RuntimeError, "'" + Label.getStrValue() + "' is not a version of a file");
     checkNotFrozen("save");
+    checkWhole();
     TransactionLog* log = getTransactionLog();
     if (!log)
         THROWM(Base::RuntimeError, "no transaction log");

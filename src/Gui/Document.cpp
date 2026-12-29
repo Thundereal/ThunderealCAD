@@ -3602,8 +3602,35 @@ bool askToReplace(std::vector<App::Document*>& docs)
 }
 }  // namespace
 
+namespace {
+/// Whether `doc` is open in part only, which is said in the box a failed save
+/// has, before anything is asked about a save that will not be (register 1395)
+bool refusePartial(const App::Document* doc)
+{
+    try {
+        doc->checkWhole();
+        return false;
+    }
+    catch (const Base::Exception& e) {
+        e.ReportException();
+        QMessageBox box(QMessageBox::Critical, QObject::tr("Saving document failed"),
+                        QObject::tr("%1 is open in part only, for the links to it. A document "
+                                    "open in part cannot be saved: the objects that were not "
+                                    "read would be missing.\n\nTo change and save it, close it "
+                                    "and open it again by itself.")
+                            .arg(QString::fromUtf8(doc->Label.getValue())),
+                        QMessageBox::Ok, getMainWindow());
+        box.setTextFormat(Qt::PlainText);
+        box.exec();
+        return true;
+    }
+}
+}  // namespace
+
 bool Document::save()
 {
+    if (refusePartial(getDocument()))
+        return false;
     if (d->_pcDocument->testStatus(App::Document::VersionDoc))
         return saveVersionDocument(this);
     if (d->_pcDocument->isSaved()) {
@@ -3922,6 +3949,8 @@ private:
 /// Save the document under a new file name
 bool Document::saveAs()
 {
+    if (refusePartial(getDocument()))
+        return false;
     struct Running
     {
         const App::Document* doc;
@@ -4150,11 +4179,17 @@ void Document::saveAll()
     // empty file name signals the intention to rebuild recent file
     // list without changing the list content.
     getMainWindow()->appendRecentFile(QString());
+    for (auto doc : docs) {
+        if (doc->testStatus(App::Document::PartialDoc) && doc->isChanged())
+            refusePartial(doc);
+    }
 }
 
 /// Save a copy of the document under a new file name
 bool Document::saveCopy()
 {
+    if (refusePartial(getDocument()))
+        return false;
     getMainWindow()->showMessage(QObject::tr("Save a copy of the document under new filename..."));
 
     // The dialog opens on the document's own format. The copy is written in
@@ -7087,6 +7122,19 @@ bool offerHiddenDocuments(Gui::Document* closing)
 }
 }   // namespace
 
+bool Document::confirmLostInPart(const QStringList& labels)
+{
+    QMessageBox box(QMessageBox::Question, QObject::tr("Document not saved"),
+                    QObject::tr("This was changed and is open in part only, for the links to it. A "
+                                "document open in part cannot be saved, and the changes are lost "
+                                "when it is closed. Do you want to cancel closing?")
+                        + QStringLiteral("\n\n") + labels.join(QLatin1Char('\n')),
+                    QMessageBox::Discard | QMessageBox::Cancel, getMainWindow());
+    box.setTextFormat(Qt::PlainText);
+    box.setDefaultButton(QMessageBox::Cancel);
+    return box.exec() == QMessageBox::Discard;
+}
+
 bool Document::canClose (bool checkModify, bool checkLink)
 {
     if (d->_isClosing)
@@ -7120,7 +7168,11 @@ bool Document::canClose (bool checkModify, bool checkLink)
         return true;
 
     bool ok = true;
-    if (checkModify && isModified() && !getDocument()->testStatus(App::Document::PartialDoc)
+    if (checkModify && getDocument()->testStatus(App::Document::PartialDoc)
+            && getDocument()->isChanged()) {
+        ok = confirmLostInPart({QString::fromUtf8(getDocument()->Label.getValue())});
+    }
+    else if (checkModify && isModified() && !getDocument()->testStatus(App::Document::PartialDoc)
             && !getDocument()->testStatus(App::Document::VersionDoc)) {
         const char *docName = getDocument()->Label.getValue();
         int res = getMainWindow()->confirmSave(docName, getActiveView());

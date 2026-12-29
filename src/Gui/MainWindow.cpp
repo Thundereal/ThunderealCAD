@@ -1426,6 +1426,7 @@ bool MainWindow::closeAllDocuments (bool close)
     bool checkModify = true;
     bool saveAll = false;
     int failedSaves = 0;
+    QStringList inPart;
 
     for (auto doc : docs) {
         auto gdoc = Application::Instance->getDocument(doc);
@@ -1433,6 +1434,9 @@ bool MainWindow::closeAllDocuments (bool close)
             continue;
         if (!gdoc->canClose(false))
             return false;
+        // Changed, and no save can keep it (register 1395)
+        if (doc->testStatus(App::Document::PartialDoc) && doc->isChanged())
+            inPart << QString::fromUtf8(doc->Label.getValue());
         if (!gdoc->isModified()
                 || doc->testStatus(App::Document::PartialDoc)
                 || doc->testStatus(App::Document::VersionDoc)
@@ -1462,6 +1466,9 @@ bool MainWindow::closeAllDocuments (bool close)
                 failedSaves++;
         }
     }
+
+    if (checkModify && !inPart.isEmpty() && !Gui::Document::confirmLostInPart(inPart))
+        return false;
 
     if (failedSaves > 0) {
         int ret = QMessageBox::question(

@@ -12278,8 +12278,10 @@ A property of a newer version that this one does not know leaves no such
 mark: it reads like one that was renamed. So a file that states a newer
 version of this program (`ProgramVersion`; of one version, the higher
 revision) is not taken in at all: the save stops the same way, and another
-name is the way out. Files of the same version, an older one or another
-program are taken in as before.
+name is the way out. So does one that another program wrote, upstream's
+FreeCAD for one, whichever its version: what it has and this one does not know
+cannot be seen. Files of the same version or an older one, and those that do
+not say, are taken in as before.
 
 It met every save by a command: Save, Save All, Save as a window closes, a
 macro. A command may not change a document that is still being filled in

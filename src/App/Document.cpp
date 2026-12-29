@@ -8768,13 +8768,13 @@ struct WrittenBy
 
 WrittenBy writtenBy(const std::string& stated)
 {
-    static const std::regex head(R"(^(\d{1,8})\.(\d{1,8})R(\d{1,9}))");
+    static const std::regex head(R"(^(\d{1,8})\.(\d{1,8})(?:\.\d+)*(?:R(\d{1,9}))?)");
     static const std::regex tail(R"(\((\S+) (\d{1,8})\.(\d{1,8})\.(\d{1,8})\)$)");
     WrittenBy by;
     std::smatch m;
     if (std::regex_search(stated, m, head)) {
         by.version = {std::stol(m[1]), std::stol(m[2])};
-        by.revision = std::stol(m[3]);
+        by.revision = m[3].matched ? std::stol(m[3]) : 0;
     }
     if (std::regex_search(stated, m, tail)) {
         by.product = m[1];
@@ -8783,20 +8783,31 @@ WrittenBy writtenBy(const std::string& stated)
     return by;
 }
 
-/** Whether a file states a newer version of this program than this one: it may
- * hold what this one does not know, and leaves out without knowing that it
- * does (register 1379). Development builds of one version go by the revision.
- * Another program's versions are not to be compared with this one's.
+/** Who wrote a file, in words, where that is a newer version of this program
+ * or another program: it may hold what this one does not know, and leaves out
+ * without knowing that it does (register 1379). Empty for the same version, an
+ * older one, and where the file does not say. Development builds of one version
+ * go by the revision; another program's versions say nothing against this one's.
  */
-bool writtenByNewer(const std::string& stated)
+std::string writtenByStranger(const std::string& stated)
 {
+    const std::string own = programVersionAttribute();
+    if (stated.empty() || stated == own)
+        return {};
     const WrittenBy theirs = writtenBy(stated);
-    const WrittenBy ours = writtenBy(programVersionAttribute());
-    if (theirs.version.empty() || ours.version.empty() || theirs.product != ours.product)
-        return false;
-    if (theirs.version != ours.version)
-        return theirs.version > ours.version;
-    return ours.revision && theirs.revision > ours.revision;
+    const WrittenBy ours = writtenBy(own);
+    if (theirs.version.empty())
+        return "another program";
+    if (theirs.product != ours.product) {
+        std::string name = theirs.product.empty() ? "FreeCAD" : theirs.product;
+        for (std::size_t i = 0; i < theirs.version.size(); ++i)
+            name += (i ? "." : " ") + std::to_string(theirs.version[i]);
+        return name;
+    }
+    const bool newer = theirs.version != ours.version
+        ? theirs.version > ours.version
+        : ours.revision && theirs.revision > ours.revision;
+    return newer ? "a newer version of the program" : std::string();
 }
 }  // namespace
 
@@ -8834,12 +8845,13 @@ void Document::_pullFromDisk(const std::string& file)
     // Sec 29.7 Q4: named after who saved it, and continued by the next.
     FileHistory::Saved saved;
     FileHistory::savedAs(copy, saved);
-    if (writtenByNewer(saved.program)) {
+    const std::string stranger = writtenByStranger(saved.program);
+    if (!stranger.empty()) {
         d->lastPull.pulled = true;
-        d->lastPull.stopped = "saved by a newer version of the program: " + saved.program;
+        d->lastPull.stopped = "saved by " + stranger + ": " + saved.program;
         const std::string label = Label.getValue();
-        const std::string text = "Not saved: '" + fi.fileName() + "' was saved by a newer version "
-            "of the program since you opened it, and may hold what this version does not know. "
+        const std::string text = "Not saved: '" + fi.fileName() + "' was saved by " + stranger
+            + " since you opened it, and may hold what this program does not know. "
             "The file was left as it is. '" + label + "' is still open with your changes: save "
             "it under another name. File";
         THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));

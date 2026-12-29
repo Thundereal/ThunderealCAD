@@ -192,6 +192,15 @@ def InitApplications():
         else:
             Log('Init:      Initializing ' + Dir + '(Init.py not found)... ignore\n')
 
+    def addToSearchPath(Dir):
+        sys.path.insert(0,Dir)
+        # The freecad package looks along sys.path for its parts once, when it is
+        # imported, and a module of ours does that before the addons are reached
+        if 'freecad' in sys.modules and os.path.isdir(os.path.join(Dir, 'freecad')):
+            import pkgutil
+            package = sys.modules['freecad']
+            package.__path__ = pkgutil.extend_path(package.__path__, 'freecad')
+
     def processMetadataFile(Dir, MetadataFile, PathExtension):
         meta = FreeCAD.Metadata(MetadataFile)
         if not meta.supportsCurrentFreeCAD():
@@ -208,7 +217,7 @@ def InitApplications():
                 subdirectory = subdirectory.replace("/",os.path.sep)
                 subdirectory = os.path.join(Dir, subdirectory)
                 #classname = workbench.Classname
-                sys.path.insert(0,subdirectory)
+                addToSearchPath(subdirectory)
                 PathExtension.append(subdirectory)
                 RunInitPy(subdirectory)
 
@@ -229,7 +238,7 @@ def InitApplications():
         if os.path.exists(stopFile):
             Msg(f'NOTICE: Addon "{Dir}" disabled by presence of ADDON_DISABLED stopfile\n')
             return False
-        sys.path.insert(0,Dir)
+        addToSearchPath(Dir)
         PathExtension.append(Dir)
         MetadataFile = os.path.join(Dir, "package.xml")
         if os.path.exists(MetadataFile):

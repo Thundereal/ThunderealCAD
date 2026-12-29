@@ -9,6 +9,7 @@ A helper that dies over a shape costs only itself: the shape is left
 unmeshed, is not sent again, and the next shape is meshed by a new one.
 """
 
+import inspect
 import math
 import os
 import shutil
@@ -18,6 +19,29 @@ import unittest
 
 import FreeCAD as App
 import Part
+
+
+def slowFace():
+    """A face whose mesh takes seconds and little memory, whichever kernel makes
+    it: a point of it is a rational polynomial of the 25th degree both ways. At
+    0.05 mm and 0.1 rad 4 s, and 64 MB, 160 MB before register 1366 (Windows)"""
+    count, degree = 32, 25
+    poles = [
+        [
+            App.Vector(i * 100.0 / (count - 1), j * 100.0 / (count - 1),
+                       6 * math.sin(1.3 * i) * math.cos(1.1 * j))
+            for j in range(count)
+        ]
+        for i in range(count)
+    ]
+    weights = [[1.0 + 0.2 * ((i + j) % 2) for j in range(count)] for i in range(count)]
+    knots = [float(k) for k in range(count - degree + 1)]
+    mults = [degree + 1] + [1] * (len(knots) - 2) + [degree + 1]
+    surface = Part.BSplineSurface()
+    surface.buildFromPolesMultsKnots(
+        poles, mults, mults, knots, knots, False, False, degree, degree, weights
+    )
+    return surface.toShape()
 
 
 def shapes():
@@ -200,7 +224,7 @@ class MeshServiceTest(unittest.TestCase):
     def withRoom(self, body, room, floor=512, timeout=300):
         """`body` run by a console process whose helpers live as in a machine
         with `room` MB free, `floor` of them to be left; what it prints as
-        RESULT. After the prelude: a plate(holes), and peak(f), which gives
+        RESULT. After the prelude: a plate(holes), slowFace(), and peak(f), which gives
         f() and the most the helpers held together over it, in MB"""
         lines = (
             "import math, os, sys, time\n"
@@ -246,7 +270,14 @@ class MeshServiceTest(unittest.TestCase):
         body = "".join("    " + l + "\n" for l in body.splitlines())
         end = "finally:\n    render.RemInt('LevelMemoryFloorMB')\n"
         env = {"FC_TEST_HELPER_ROOM_MB": str(room)}
+        lines = inspect.getsource(slowFace) + lines
         return self.consoleRun(lines + body + end, env, timeout)[0]
+
+    # The deviation at which the mesh of a sphere of 10 mm takes more than the
+    # tests below leave it, whichever kernel makes it: 625 MB where the mesher
+    # keeps little (register 1366), 2766 MB before that. At 0.0005, as it was, it
+    # is 210 MB and 699 MB, and the first of them went through (Windows)
+    LARGE = 0.0002
 
     def testAMeshThatTakesTheFreeMemoryIsEnded(self):
         """A mesh that would go under the floor is ended with its helper: the
@@ -255,7 +286,7 @@ class MeshServiceTest(unittest.TestCase):
         ask is refused at once, until there is half as much room again"""
         res = self.withRoom(
             "s = Part.makeSphere(10)\n"
-            "ask = lambda: Part.meshShape(s, 0.0005, 0.1, 'worker')\n"
+            "ask = lambda: Part.meshShape(s, %g, 0.1, 'worker')\n"
             "fine, most = peak(ask)\n"
             "none = triangles(s)\n"
             "coarse = Part.meshShape(s, 0.5, 0.5, 'worker')\n"
@@ -263,16 +294,17 @@ class MeshServiceTest(unittest.TestCase):
             "sent = Part.meshServiceInfo()['Sent']\n"
             "again = ask()\n"
             "info = Part.meshServiceInfo()\n"
-            "os.environ['FC_TEST_HELPER_ROOM_MB'] = '3000'\n"
+            "os.environ['FC_TEST_HELPER_ROOM_MB'] = '4000'\n"
             "later = ask()\n"
             "print('RESULT ' + json.dumps({'fine': fine, 'most': most, 'none': none,\n"
             "    'coarse': coarse, 'few': few, 'again': again, 'later': later,\n"
             "    'sent': info['Sent'] - sent, 'many': triangles(s), 'here': info['Here'],\n"
-            "    'died': info['Died'], 'ended': info.get('MemoryEnded')}), flush=True)\n",
+            "    'died': info['Died'], 'ended': info.get('MemoryEnded')}), flush=True)\n"
+            % self.LARGE,
             room=800,
         )
         self.assertFalse(res["fine"], res)
-        # 288 MB over the floor; whole, it is some 750
+        # 288 MB over the floor; whole, it is more on each kernel (LARGE)
         self.assertLess(res["most"], 560, res)
         self.assertEqual((res["none"], res["here"], res["died"]), (0, 0, 0), res)
         self.assertTrue(res["coarse"], res)
@@ -395,10 +427,10 @@ class MeshServiceTest(unittest.TestCase):
         """A call from the main thread is not held for room: the window would
         stand for as long as another's mesh takes"""
         res = self.withRoom(
-            "a, b = plate(194), plate(194)\n"
+            "a, b = Part.makeCompound([plate(194), slowFace()]), plate(194)\n"
             "t = threading.Thread(target=lambda: Part.meshShape(a, 0.05, 0.1, 'worker'))\n"
             "t.start()\n"
-            # on its way, and far from done: a quick machine makes it in 1.8 s
+            # on its way, and far from done: the plate alone may take half a second
             "time.sleep(0.5)\n"
             "out = t.is_alive()\n"
             "made = Part.meshShape(b, 5.0, 1.0, 'worker')\n"
@@ -445,7 +477,7 @@ class MeshServiceTest(unittest.TestCase):
         res = self.withRoom(
             "import Mesh, MeshPart, tempfile\n"
             "s, fresh = Part.makeSphere(10), Part.makeSphere(10)\n"
-            "fine, most = peak(lambda: Part.meshShape(s, 0.0005, 0.1, 'worker'))\n"
+            "fine, most = peak(lambda: Part.meshShape(s, %g, 0.1, 'worker'))\n"
             "coarse = Part.meshShape(s, 0.5, 0.5, 'worker')\n"
             "def stl(shape):\n"
             "    path = os.path.join(tempfile.mkdtemp(), 'x.stl')\n"
@@ -458,7 +490,8 @@ class MeshServiceTest(unittest.TestCase):
             "    return [stl(shape.copy(True, True)),\n"
             "            len(shape.copy(True, True).tessellate(0.01)[1]), mesh.CountFacets]\n"
             "print('RESULT ' + json.dumps({'fine': fine, 'coarse': coarse, 'few': triangles(s),\n"
-            "    'its': count(s), 'fresh': count(fresh)}), flush=True)\n",
+            "    'its': count(s), 'fresh': count(fresh)}), flush=True)\n"
+            % self.LARGE,
             room=800,
         )
         self.assertEqual((res["fine"], res["coarse"]), (False, True), res)
@@ -652,9 +685,29 @@ class MeshServiceTest(unittest.TestCase):
     def testOneEndedBesideAnotherIsMadeOnceMoreByItself(self):
         """A tessellation whose helper was ended while a view's mesh took the
         memory too is made again when it has it to itself"""
+        # Plates of as many holes as one of them has room, and two have not: the
+        # one takes some 430 MB. How many that are is the kernel's affair, and
+        # looked for: 194 holes take 385 MB before register 1366, and 69 MB with
+        # it, where 1000 take 470 MB (Windows)
+        holes, tried = 194, []
+        for _ in range(6):
+            # a helper keeps what it took: each in a process of its own
+            most = self.withRoom(
+                "Part.meshShape(plate(%d), 0.02, 0.1, 'worker')\n"
+                "most = Part.meshServiceInfo()['Most'] / 1024.0\n"
+                "print('RESULT ' + json.dumps(most), flush=True)\n" % holes,
+                room=16000,
+            )
+            tried.append((holes, round(most)))
+            if 350 < most < 520:
+                break
+            # it grows a little faster than the holes do
+            holes = max(20, int(holes * (430.0 / max(most, 10.0)) ** 0.75))
+        else:
+            self.fail("no such plate was found, by holes and MB: %s" % tried)
         res = self.withRoom(
             self.ASKED +
-            "asked, view = plate(194), plate(194)\n"
+            "asked, view = plate(%d), plate(%d)\n" % (holes, holes) +
             "out = []\n"
             "t = threading.Thread(target=lambda: out.append(fails(\n"
             "    lambda: out.append(len(asked.tessellate(0.02)[1])))))\n"
@@ -676,13 +729,13 @@ class MeshServiceTest(unittest.TestCase):
 
     def testItIsNotGivenUpForTheTimeItTakes(self):
         """A view's mesh is given up after MeshTimeout; one asked for is not"""
-        self.setting("Float", "MeshTimeout", 1.0)
+        self.setting("Float", "MeshTimeout", 0.5)
         self.params.SetBool("MeshInWorker", True)
-        shape = Part.makeSphere(10)
-        self.assertFalse(Part.meshShape(shape.copy(), 0.004, 0.025, "worker"),
+        shape = slowFace()
+        self.assertFalse(Part.meshShape(shape.copy(), 0.05, 0.1, "worker"),
                          "the case did not arise: made within the time")
         before = Part.meshServiceInfo()
-        self.assertGreater(len(shape.tessellate(0.004)[1]), 10000)
+        self.assertGreater(len(shape.tessellate(0.05)[1]), 1000)
         self.assertEqual(Part.meshServiceInfo()["Worker"], before["Worker"] + 1)
 
     def testACrashInTheMesherIsAnError(self):

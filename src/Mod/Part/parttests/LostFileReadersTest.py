@@ -7,6 +7,10 @@ it, made anew, took the empty shape for a value: a compound without that part, a
 flipped mesh with no facet, both valid. The object is in error now from the open
 on, with the reason; one that makes its shape itself is made again at the next
 recompute; and a reader is in error with that reason and keeps what it had.
+
+What it had is what the file has of it. A .TStd holds each geometry once: the
+file of a compound names those of its parts for theirs, and without one of them
+the compound's own shape cannot be read either (register 1394).
 """
 
 import FreeCAD
@@ -16,6 +20,7 @@ from .LostFileSaveTest import FORMATS, LostFileSaveTest as _Base
 
 SHAPE = "its stored shape is missing in the file"
 MESH = "its stored mesh is missing in the file"
+READ = "its stored shape cannot be read"
 
 
 class _Reads:
@@ -47,7 +52,22 @@ class _Reads:
 
 class LostFileReadersTest(_Base):
     VALUES = (("Plain", "Shape"), ("Box", "Shape"), ("Net", "Mesh"))
+    # By format, the readers whose shape is stored against Plain's
+    AGAINST = {".TStd": ("Together", "ThroughLink"), ".FCStd": ()}
     scripted = ()
+
+    def setUp(self):
+        super().setUp()
+        # With it a shape once read stays at hand under the hash of its file, for
+        # a while after its document is closed: found there, a lost one was none
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Part")
+        had = "ImmutableShapeValues" in group.GetBools()
+        kept = group.GetBool("ImmutableShapeValues", True)
+        group.SetBool("ImmutableShapeValues", False)
+        if had:
+            self.addCleanup(group.SetBool, "ImmutableShapeValues", kept)
+        else:
+            self.addCleanup(group.RemBool, "ImmutableShapeValues")
 
     def fill(self, doc):
         """More of the document made(): what reads the values"""
@@ -87,6 +107,9 @@ class LostFileReadersTest(_Base):
         whole = FreeCAD.openDocument(self.path("whole" + ext))
         had = self.values(whole)
         FreeCAD.closeDocument(whole.Name)
+        for name in self.AGAINST[ext]:
+            self.assertNotEqual(had[name], (0, 0))
+            had[name] = (0, 0)
         return FreeCAD.openDocument(path), had
 
     def assertSays(self, obj, text):
@@ -105,6 +128,8 @@ class LostFileReadersTest(_Base):
                 now = self.values(doc)
                 for name in ("Tool", "PlainCut", "BoxCut", "Together", "Fused", "Flipped"):
                     self.assertEqual(now[name], had[name], name)
+                for name in self.AGAINST[ext]:
+                    self.assertSays(doc.getObject(name), name + ": " + READ)
                 FreeCAD.closeDocument(doc.Name)
 
     def testARecomputeMakesWhatCanBeMade(self):

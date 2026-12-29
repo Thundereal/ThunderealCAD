@@ -1982,6 +1982,7 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
     const auto &FileList = xmlReader.getFileList();
     Base::SequencerLauncher seq("Importing project files...", FileList.size());
     std::string dirname = Base::FileInfo(_dir).fileName();
+    Base::InnerFolder folder(_dir);
     for(size_t i=0; i<FileList.size(); ++i) {
         // A copy: the list grows while it is walked -- a nested document
         // restored from one entry registers entries of its own -- and may
@@ -2001,8 +2002,8 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
         const std::string keptName = StoredEntry::folderName(entry.FileName);
         const std::string kept = _dir + '/' + keptName;
         // nor through a link in it
-        if ((fi.exists() && !Base::liesInFolder(_dir, fi.filePath()))
-            || (Base::FileInfo(kept).exists() && !Base::liesInFolder(_dir, kept))) {
+        if ((fi.exists() && !folder.has(entry.FileName))
+            || (Base::FileInfo(kept).exists() && !folder.has(keptName))) {
             const std::string msg = "Not a file of this document's folder: " + entry.FileName;
             FC_ERR(msg);
             entry.Object->SetRestoreError(msg.c_str());

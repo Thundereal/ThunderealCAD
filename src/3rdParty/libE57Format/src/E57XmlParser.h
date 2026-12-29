@@ -63,6 +63,9 @@ namespace e57
       void endElement( const XMLCh *const uri, const XMLCh *const localName, const XMLCh *const qName ) override;
       void characters( const XMLCh *const chars, const XMLSize_t length ) override;
 
+      /// SAX interface for a document type, which no E57 file declares (FreeCAD)
+      void startDTD( const XMLCh *const name, const XMLCh *const publicId, const XMLCh *const systemId ) override;
+
       /// SAX error interface
       void warning( const SAXParseException &ex ) override;
       void error( const SAXParseException &ex ) override;

@@ -265,8 +265,19 @@ void E57XmlParser::init()
    xmlReader->setFeature( XMLUni::fgXercesSchemaFullChecking, true );
    xmlReader->setFeature( XMLUni::fgSAX2CoreNameSpacePrefixes, true );
 
+   // FreeCAD: reads what the file itself holds
+   xmlReader->setFeature( XMLUni::fgXercesDisableDefaultEntityResolution, true );
+   xmlReader->setFeature( XMLUni::fgXercesLoadExternalDTD, false );
+
    xmlReader->setContentHandler( this );
    xmlReader->setErrorHandler( this );
+   xmlReader->setLexicalHandler( this );
+}
+
+void E57XmlParser::startDTD( const XMLCh *const /*name*/, const XMLCh *const /*publicId*/,
+                             const XMLCh *const /*systemId*/ )
+{
+   throw E57_EXCEPTION2( E57_ERROR_BAD_XML_FORMAT, "the file declares a document type" );
 }
 
 void E57XmlParser::parse( InputSource &inputSource )

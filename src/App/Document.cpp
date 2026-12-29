@@ -23240,6 +23240,51 @@ void Document::clearPendingRemove()
     }
 }
 
+bool Document::removeAfterEdits()
+{
+    bool left = false;
+    for (auto doc : GetApplication().getDocuments()) {
+        auto &waiting = doc->d->removeAfterEdit;
+        std::vector<std::string> due;
+        for (auto it = waiting.begin(); it != waiting.end();) {
+            auto obj = doc->getObjectByID(*it);
+            if (!obj) {
+                it = waiting.erase(it);
+                continue;
+            }
+            if (!obj->testStatus(ObjectStatus::ObjEditing))
+                due.emplace_back(obj->getNameInDocument());
+            ++it;
+        }
+        if (due.empty())
+            continue;
+        // Not into a step somebody has open, the edit's own of its OK among
+        // them: undoing that one would bring the object back with it
+        if ((doc->hasPendingTransaction() && !doc->isPendingTransactionImplicit())
+                || GetApplication().getActiveTransaction(nullptr, doc)
+                || doc->isPerformingTransaction() || doc->d->committing
+                || doc->testStatus(Document::Recomputing)
+                || doc->testStatus(Document::Restoring)) {
+            left = true;
+            continue;
+        }
+        doc->openTransaction("Delete");
+        for (const auto &name : due) {
+            try {
+                doc->removeObject(name.c_str());
+            } catch (Base::Exception &e) {
+                FC_ERR("error when removing object " << doc->getName() << '#' << name
+                        << ": " << e.what());
+                // Asked for once: it is not tried again and again
+                if (auto obj = doc->getObject(name.c_str()))
+                    std::erase(waiting, obj->getID());
+            }
+        }
+        doc->commitTransaction();
+    }
+    return left;
+}
+
 /*!
   Does almost the same as topologicalSort() until no object with an input degree of zero
   can be found. It then searches for objects with an output degree of zero until neither
@@ -24216,10 +24261,16 @@ void Document::removeObject(const char* sName)
     }
 
     if (pos->second->testStatus(ObjectStatus::ObjEditing)) {
-        FC_LOG("pending remove of editing object " << pos->second->getFullName());
-        d->pendingRemove.emplace_back(pos->second);
+        auto &waiting = d->removeAfterEdit;
+        const long id = pos->second->getID();
+        if (std::find(waiting.begin(), waiting.end(), id) == waiting.end()) {
+            waiting.push_back(id);
+            Base::Console().warning("%s is being edited. It is removed when the edit ends.\n",
+                                    pos->second->getFullLabel().c_str());
+        }
         return;
     }
+    std::erase(d->removeAfterEdit, pos->second->getID());
 
     TransactionLocker tlock;
 
@@ -24346,6 +24397,8 @@ void Document::_removeObject(DocumentObject* pcObject)
 #endif
 
     TransactionLocker tlock;
+
+    std::erase(d->removeAfterEdit, pcObject->getID());
 
     // TODO Refactoring: share code with Document::removeObject() (2015-09-01, Fat-Zer)
     _checkTransaction(pcObject,nullptr,__LINE__);

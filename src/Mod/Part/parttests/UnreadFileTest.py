@@ -12,6 +12,7 @@ file is written back as it was found, for a repair, until the object has a value
 """
 
 import os
+import re
 import zipfile
 
 import FreeCAD
@@ -287,6 +288,44 @@ class UnreadFileTest(_Base):
                 with self.assertRaisesRegex(Exception, "do not say their length"):
                     FreeCAD.openDocument(path)
                 self.assertFalse(FreeCAD.listDocuments())
+
+    def testABoxOfAnotherVersion(self):
+        """With a property that this version has not, or has with another type, or
+        with the names it had once: read as any, each one costs itself alone"""
+        others = (
+            '<Property name="Gone" type="App::PropertyLinkSubList">'
+            '<LinkSubList count="0"></LinkSubList></Property>',
+            '<Property name="Placement" type="App::PropertyString"><String value="a"/></Property>',
+            '<Property name="x" type="App::PropertyDistance"><Float value="4"/></Property>',
+        )
+        for ext in FORMATS:
+            # (the names of 0.7 are in no file of the format that is younger)
+            for other in others if ext == ".FCStd" else others[:2]:
+                with self.subTest(ext=ext, other=other[:40]):
+                    path = self.path("other" + ext)
+                    with zipfile.ZipFile(path, "w") as out:
+                        for info, data in ArchiveMembers.members(self.made(ext)):
+                            if info.filename == "Document.xml":
+                                data = self.withProperty(data.decode(), "Box", other).encode()
+                            out.writestr(info.filename, data, compress_type=zipfile.ZIP_DEFLATED)
+                    doc = FreeCAD.openDocument(path)
+                    self.assertEqual(doc.Box.Length.Value, 10)
+                    self.assertNotIn(0, [self.size(doc, *value) for value in self.VALUES])
+                    self.assertEqual(len(doc.Objects), 5)
+                    FreeCAD.closeDocument(doc.Name)
+
+    def withProperty(self, text, name, other):
+        """Document.xml with `other` in front of the properties of an object"""
+        at = text.index("<ObjectData")
+        found = re.compile(
+            r'<Object name="%s"[^>]*>.*?<Properties Count="(\d+)"[^>]*>(\s*<_Property [^>]*/>)*' % name,
+            re.DOTALL,
+        ).search(text, at)
+        self.assertIsNotNone(found)
+        self.assertNotIn("</Object>", found.group())
+        start, end = found.span(1)
+        count = str(int(found.group(1)) + 1)
+        return text[:start] + count + text[end : found.end()] + other + text[found.end() :]
 
     def testPackedFast(self):
         """As `zip -1` marks its entries: taken for one that is not supported"""

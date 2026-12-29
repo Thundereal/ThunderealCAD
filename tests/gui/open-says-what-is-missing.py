@@ -11,8 +11,14 @@ the document; it names the first five by property and label, and says how many m
 there are; a label with markup in it is shown as it is; the report view names all of
 them; the document is not marked as changed; a whole document shows no box; and two
 damaged documents of which one links to the other, opened together, show one.
+
+And (1363) an object whose properties cannot be read, and a property whose value cannot,
+are named in that box too when the window opens the document, and it says that a save
+writes them as they are now. Opened by a script there is no box for them, and the report
+view has them. The document keeps its file.
 """
 import os
+import re
 import time
 import traceback
 import zipfile
@@ -75,14 +81,14 @@ def close_all():
     settle(0.2)
 
 
-def make(path, linked=None):
+def make(path, linked=None, size=1):
     import Mesh
     import Part
 
     doc = FreeCAD.newDocument("Whole")
     for i in range(8):
         obj = doc.addObject("Part::Feature", "Plain%d" % i)
-        obj.Shape = Part.makeBox(1 + i, 2, 3)
+        obj.Shape = Part.makeBox(size + i, 2, 3)
         obj.Label = "Part %d" % i if i != 1 else "<b>Bold</b> 1"
     doc.addObject("Mesh::Feature", "Net").Mesh = Mesh.createBox(7, 8, 9)
     if linked:
@@ -149,9 +155,11 @@ def of_the_format(ext):
     check("%s: and no second box" % ext, len(STATE["boxes"]) == 1, STATE["boxes"])
     close_all()
 
+    # Of other shapes: a file that is missing is taken from an open document
+    # that has the same
     far, near = os.path.join(OUT, "far" + ext), os.path.join(OUT, "near" + ext)
     linked = FreeCAD.getDocument(make(far)).getObject("Plain7")
-    make(near, linked)
+    make(near, linked, 31)
     close_all()
     spoiled(far, ["Plain0"])
     spoiled(near, ["Plain2"])
@@ -163,7 +171,55 @@ def of_the_format(ext):
           len(STATE["boxes"]) == 1 and "Shape of Part 0" in text and "Shape of Part 2" in text,
           STATE["boxes"])
     close_all()
+    values_not_read(ext)
     STATE["boxes"] = []
+
+
+def values_not_read(ext):
+    path = os.path.join(OUT, "boxes" + ext)
+    doc = FreeCAD.newDocument("Boxes")
+    for i in range(3):
+        box = doc.addObject("Part::Box", "Box%d" % i)
+        box.Length = 21 + i
+        box.Label = "Part %d" % i
+    doc.recompute()
+    doc.saveAs(path)
+    close_all()
+    parts = ArchiveMembers.members(path)
+    with zipfile.ZipFile(path, "w") as archive:
+        for info, data in parts:
+            if info.filename == "Document.xml":
+                text = data.decode("utf-8")
+                at = text.index('<Object name="Box1"', text.index("<ObjectData"))
+                text = text[:at] + re.sub(r'(<Properties[^>]*?) Count="[0-9]+"', r"\1",
+                                          text[at:], count=1)
+                at = text.index('<Object name="Box2"', at)
+                at = text.index('<Property name="Length"', at)
+                text = text[:at] + re.sub(r'value="[^"]*"', 'value="wide"', text[at:], count=1)
+                data = text.encode("utf-8")
+            archive.writestr(info, data)
+    STATE["boxes"] = []
+    with Heard() as heard:
+        FreeCADGui.open(path)
+        settle(2)
+    note("INFO %s values not read: %r" % (ext, STATE["boxes"]))
+    text = STATE["boxes"][0][1] if STATE["boxes"] else ""
+    check("%s: one box names the object and the value that could not be read" % ext,
+          len(STATE["boxes"]) == 1 and "\nPart 1\n" in text and "\nLength of Part 2\n" in text,
+          STATE["boxes"])
+    check("%s: and says that a save writes what there is" % ext,
+          "saved as it is now" in text and "Keep a copy" in text, text)
+    doc = FreeCAD.ActiveDocument
+    check("%s: the document keeps its file" % ext, bool(doc.FileName), doc.FileName)
+    check("%s: the rest is read" % ext, doc.Box0.Length.Value == 21, doc.Box0.Length)
+    check("%s: the report view has both" % ext, any("Box1" in line for line in heard.lines)
+          and any("Box2.Length" in line for line in heard.lines), heard.lines)
+    close_all()
+    STATE["boxes"] = []
+    FreeCAD.openDocument(path)
+    settle(2)
+    check("%s: opened by a script there is no box" % ext, STATE["boxes"] == [], STATE["boxes"])
+    close_all()
 
 
 def run():

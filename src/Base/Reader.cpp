@@ -140,6 +140,7 @@ void Base::XMLReader::init(std::size_t bufsize) {
 
     // create the parser
     parser = XMLReaderFactory::createXMLReader();  // NOLINT
+    XMLTools::onlyTheText(*parser);
 
     parser->setInputBufferSize(bufsize);
     parser->setContentHandler(this);

@@ -92,6 +92,7 @@ bool Reader3MF::LoadModel(std::istream& str)
         parser->setDoSchema(false);
         parser->setValidationSchemaFullChecking(false);
         parser->setCreateEntityReferenceNodes(false);
+        XMLTools::onlyTheText(*parser);
 
         Base::StdInputSource inputSource(str, "3dmodel.model");
         parser->parse(inputSource);

@@ -2712,6 +2712,7 @@ int ParameterManager::LoadDocument(const XERCES_CPP_NAMESPACE_QUALIFIER InputSou
     parser->setDoSchema(gDoSchema);
     parser->setValidationSchemaFullChecking(gSchemaFullChecking);
     parser->setCreateEntityReferenceNodes(gDoCreate);
+    XMLTools::onlyTheText(*parser);
 
     DOMTreeErrorReporter* errReporter = new DOMTreeErrorReporter();
     parser->setErrorHandler(errReporter);
@@ -3064,6 +3065,7 @@ void ParameterManager::CheckDocument() const
         parser.setValidationScheme(XercesDOMParser::Val_Auto);
         parser.setDoNamespaces(true);
         parser.setDoSchema(true);
+        XMLTools::onlyTheText(parser);
 
         DOMTreeErrorReporter errHandler;
         parser.setErrorHandler(&errHandler);

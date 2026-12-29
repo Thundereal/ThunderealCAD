@@ -4818,14 +4818,18 @@ public:
                 }
             }
             else if (objName && *objName
-                     && info->pcDoc->testStatus(App::Document::VersionDoc)
                      && info->pcDoc->testStatus(App::Document::PartialDoc)) {
                 // A version read in part for other links (TransactionLog sec
-                // 35 L8), without this one's object: read again, with it.
+                // 35 L8), without this one's object: read again, with it. And
+                // a file, while documents are opened, as init() has it for the
+                // first link into one (register 1389)
+                const bool version = info->pcDoc->testStatus(App::Document::VersionDoc);
                 auto obj = info->pcDoc->getObject(objName);
-                if (!obj || obj->testStatus(App::PartialObject))
+                if ((!obj || obj->testStatus(App::PartialObject))
+                        && (version || App::GetApplication().isRestoring()))
                     App::GetApplication().addPendingDocument(
-                        info->pcDoc->FileName.getValue(), objName, false);
+                        info->pcDoc->FileName.getValue(), objName,
+                        !version && l->testFlag(PropertyLinkBase::LinkAllowPartial));
             }
         } else {
             info = std::make_shared<DocInfo>();
@@ -5039,6 +5043,23 @@ public:
         auto it = _DocInfoMap.find(getFullPath(doc.FileName.getValue()));
         if(it!=_DocInfoMap.end())
             it->second->slotFinishRestoreDocument(doc);
+        // Links that wait for the same file by another path to it, as init()
+        // gives them the document when it is open already (register 1389)
+        if (!doc.testStatus(App::Document::VersionDoc)) {
+            std::vector<DocInfoPtr> waiting;
+            for (auto& v : _DocInfoMap) {
+                if (v.second && !v.second->pcDoc && !v.second->version
+                        && v.second->branch.empty() && !v.second->links.empty()
+                        && std::none_of(v.second->links.begin(), v.second->links.end(),
+                                        [](const PropertyXLink* l) { return l->_selfFile; })
+                        && FileHistory::samePath(v.second->myPath, doc.FileName.getValue()))
+                    waiting.push_back(v.second);
+            }
+            for (auto& info : waiting) {
+                if (!info->pcDoc)
+                    info->attach(const_cast<App::Document*>(&doc));
+            }
+        }
         // A branch's DocInfo is keyed by the branch, not by any document's
         // name: whichever document holds the branch (sec 27.23).
         std::vector<DocInfoPtr> branches;

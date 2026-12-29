@@ -6505,6 +6505,10 @@ fc_add_gui_test(GuiTxnPanelHeadersLevel_tests_run txn-panel-headers-level.py --t
 # font changes while the program runs
 fc_add_gui_test(GuiTxnGraphRowsFollowTheme_tests_run txn-graph-rows-follow-theme.py --timeout 300)
 
+# register 1385: a step in the lists of Undo and Redo has the tooltip its row has in the
+# transaction panel, the panel there or not
+fc_add_gui_test(GuiUndoListTooltips_tests_run undo-list-tooltips.py --timeout 300)
+
 # register 649 item 11: the operations tree is a model over the store -- a row deleting
 # 2000 objects shows its owners only, in under 0.2 s, no op read; an owner's ops read
 # when it is opened, 200 a page, "+N more" reading the next

@@ -39,12 +39,12 @@
 #include <xercesc/util/XMLString.hpp>
 #include <xercesc/sax/ErrorHandler.hpp>
 #include <xercesc/sax/SAXParseException.hpp>
+#include <map>
 #include <sstream>
 
 #include <zipios++/zipios-config.h>
 #include <zipios++/zipfile.h>
 #include <zipios++/zipinputstream.h>
-#include <zipios++/zipoutputstream.h>
 #include <zipios++/meta-iostreams.h>
 
 #include "ProjectFile.h"
@@ -53,7 +53,6 @@
 #include <Base/FileInfo.h>
 #include <Base/InputSource.h>
 #include <Base/Reader.h>
-#include <Base/Writer.h>
 #include <Base/Stream.h>
 #include <Base/XMLTools.h>
 
@@ -620,184 +619,4 @@ void ProjectFile::readInputFileDirect(const std::string& name, std::ostream& str
     if (istr) {
         *istr >> str.rdbuf();
     }
-}
-
-std::string ProjectFile::replaceInputFile(const std::string& name, std::istream& inp)
-{
-    if (isDirectory()) {
-        THROWM(Base::RuntimeError, "ProjectFile: cannot rewrite a project saved as a directory")
-    }
-
-    // create a new zip file with the name '<zipfile>.<uuid>'
-    std::string uuid = Base::Uuid::createUuid();
-    std::string fn = stdFile;
-    fn += ".";
-    fn += uuid;
-    Base::FileInfo tmp(fn);
-    Base::ofstream newZip(tmp, std::ios::out | std::ios::binary);
-
-    // standard compression
-    const int compressionLevel = 6;
-    zipios::ZipOutputStream outZip(newZip);
-    outZip.setComment("FreeCAD Document");
-    outZip.setLevel(compressionLevel);
-
-    // open the original zip file
-    zipios::ZipFile project(stdFile);
-    zipios::ConstEntries files = project.entries();
-    for (const auto& it : files) {
-        std::string file = it->getFileName();
-        outZip.putNextEntry(file);
-        if (file == name) {
-            inp >> outZip.rdbuf();
-        }
-        else {
-            std::unique_ptr<std::istream> str(project.getInputStream(file));
-            if (str) {
-                *str >> outZip.rdbuf();
-            }
-        }
-    }
-
-    project.close();
-    outZip.close();
-    newZip.close();
-
-    return fn;
-}
-
-std::string ProjectFile::replaceInputFiles(const std::map<std::string, std::istream*>& inp)
-{
-    if (isDirectory()) {
-        THROWM(Base::RuntimeError, "ProjectFile: cannot rewrite a project saved as a directory")
-    }
-
-    // create a new zip file with the name '<zipfile>.<uuid>'
-    std::string uuid = Base::Uuid::createUuid();
-    std::string fn = stdFile;
-    fn += ".";
-    fn += uuid;
-    Base::FileInfo tmp(fn);
-    Base::ofstream newZip(tmp, std::ios::out | std::ios::binary);
-
-    // standard compression
-    const int compressionLevel = 6;
-    zipios::ZipOutputStream outZip(newZip);
-    outZip.setComment("FreeCAD Document");
-    outZip.setLevel(compressionLevel);
-
-    // open the original zip file
-    zipios::ZipFile project(stdFile);
-    zipios::ConstEntries files = project.entries();
-    for (const auto& it : files) {
-        std::string file = it->getFileName();
-        outZip.putNextEntry(file);
-
-        auto jt = inp.find(file);
-        if (jt != inp.end()) {
-            *jt->second >> outZip.rdbuf();
-        }
-        else {
-            std::unique_ptr<std::istream> str(project.getInputStream(file));
-            if (str) {
-                *str >> outZip.rdbuf();
-            }
-        }
-    }
-
-    project.close();
-    outZip.close();
-    newZip.close();
-
-    return fn;
-}
-
-std::string
-ProjectFile::replacePropertyFiles(const std::map<std::string, App::Property*>& props)
-{
-    if (isDirectory()) {
-        THROWM(Base::RuntimeError, "ProjectFile: cannot rewrite a project saved as a directory")
-    }
-
-    // create a new zip file with the name '<zipfile>.<uuid>'
-    std::string uuid = Base::Uuid::createUuid();
-    std::string fn = stdFile;
-    fn += ".";
-    fn += uuid;
-    Base::FileInfo tmp(fn);
-    Base::ofstream newZip(tmp, std::ios::out | std::ios::binary);
-
-    // open extra scope
-    {
-        // standard compression
-        const int compressionLevel = 6;
-        Base::ZipWriter writer(newZip);
-        writer.setComment("FreeCAD Document");
-        writer.setLevel(compressionLevel);
-
-        // open the original zip file
-        zipios::ZipFile project(stdFile);
-        zipios::ConstEntries files = project.entries();
-        for (const auto& it : files) {
-            std::string file = it->getFileName();
-            writer.putNextEntry(file.c_str());
-
-            auto jt = props.find(file);
-            if (jt != props.end()) {
-                jt->second->SaveDocFile(writer);
-            }
-            else {
-                std::unique_ptr<std::istream> str(project.getInputStream(file));
-                if (str) {
-                    *str >> writer.Stream().rdbuf();
-                }
-            }
-        }
-        project.close();
-
-        // The caller puts it in the project's place
-        int error = 0;
-        if (!writer.closeWhole(newZip, tmp, error)) {
-            tmp.deleteFile();
-            const std::string what = "Not written: " + Base::whyNotWhole(error)
-                + ". The project is as it was. File";
-            THROWM(Base::FileException, what.c_str(), Base::FileInfo(stdFile));
-        }
-    }
-
-    return fn;
-}
-
-bool ProjectFile::replaceProjectFile(const std::string& name, bool keepfile)
-{
-    if (isDirectory()) {
-        THROWM(Base::RuntimeError, "ProjectFile: cannot rewrite a project saved as a directory")
-    }
-
-    std::string uuid = Base::Uuid::createUuid();
-    std::string fn = stdFile;
-    fn += ".";
-    fn += uuid;
-
-    // Now rename the original file to something unique
-    Base::FileInfo orig(stdFile);
-    if (!orig.renameFile(fn.c_str())) {
-        return false;
-    }
-    orig.setFile(fn);
-
-    // rename the tmp.file to the original file name
-    Base::FileInfo other(name);
-    if (!other.renameFile(stdFile.c_str())) {
-        return false;
-    }
-
-    // and delete the renamed original file.
-    if (!keepfile) {
-        if (!orig.deleteFile()) {
-            return false;
-        }
-    }
-
-    return true;
 }

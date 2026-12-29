@@ -28,7 +28,6 @@
 #include <zipios++/zipfile.h>
 #include <sstream>
 #include <list>
-#include <map>
 #include <string>
 #include <xercesc/util/XercesDefs.hpp>
 
@@ -48,7 +47,6 @@ namespace App
 {
 
 class PropertyContainer;
-class Property;
 
 /**
  * @code
@@ -168,37 +166,8 @@ public:
      */
     void readInputFileDirect(const std::string& name, std::ostream& str);
     /**
-     * Replaces the input file @a name with the content of the given @a stream.
-     * The method returns the file name of the newly created project file.
-     */
-    std::string replaceInputFile(const std::string& name, std::istream& inp);
-    /**
-     * Replaces the input files with the streams of @a inp.
-     * The method returns the file name of the newly created project file.
-     * If you want to replace the original project file you must call the
-     * method @ref replaceProjectFile() with the returned file name as argument.
-     */
-    std::string replaceInputFiles(const std::map<std::string, std::istream*>& inp);
-    /**
-     * Replaces the property files with the content of the properties in @a props.
-     * The method returns the file name of the newly created project file.
-     * If you want to replace the original project file you must call the
-     * method @ref replaceProjectFile() with the returned file name as argument.
-     */
-    std::string replacePropertyFiles(const std::map<std::string, App::Property*>& props);
-    /**
-     * Replaces the project file with the given @a name. If @a keepfile is true
-     * then the renamed original file won't be deleted.
-     * Returns true if the replacement succeeded and false otherwise.
-     * If you want to replace the original project file you must call the
-     * method @ref replaceProjectFile() with the returned file name as argument.
-     */
-    bool replaceProjectFile(const std::string& name, bool keepfile = false);
-
-    /**
      * A project saved as a directory holds the same entries as the zip does, unpacked:
-     * Document.xml at the top and the property files beside it. Everything that only
-     * reads the project handles both; the replace* methods are zip-only and say so.
+     * Document.xml at the top and the property files beside it. Both are read.
      */
     bool isDirectory() const;
 

@@ -652,7 +652,8 @@ public:
         // scrolled together and a row must sit level in both. The rows are
         // one height, so it is measured once for a font: the column's sizing
         // asks up to 1,000 rows, and each measured a text's layout -- 250 ms
-        // of a main window's layout with 20,000 rows (register 343)
+        // of a main window's layout with 20,000 rows (register 343). A theme
+        // changes the height and not the font: forgetHeight()
         if (_rowHeight < 0 || option.font != _heightFont) {
             _rowHeight = QStyledItemDelegate::sizeHint(option, index.sibling(index.row(), TxnSeq))
                              .height();
@@ -668,6 +669,12 @@ public:
         }
         size.setWidth(width);
         return size;
+    }
+
+    /// The style is another one: the height is measured anew when next asked for
+    void forgetHeight()
+    {
+        _rowHeight = -1;
     }
 
     void paint(QPainter* painter, const QStyleOptionViewItem& option,
@@ -772,6 +779,8 @@ public:
 
     /// The list beside it, whose rows these are (register 649 item 9)
     QAbstractItemView* partner = nullptr;
+    /// What says how high a row is; the view owns it
+    GraphDelegate* rows = nullptr;
 
     /** A row's band at \a rect, drawn as the rows here draw theirs: for the
      * splitter's handle between the pane and the list, so a selected row
@@ -821,6 +830,18 @@ public:
     }
 
 protected:
+    /** Another style or style sheet lays the rows out anew, in the view's own
+     * event(): the height kept from the one before is let go of first, or the
+     * rows stay as high as they were beside a list whose rows are not
+     * (register 1373).
+     */
+    bool event(QEvent* ev) override
+    {
+        if (ev->type() == QEvent::StyleChange && rows)
+            rows->forgetHeight();
+        return QTreeView::event(ev);
+    }
+
     /** Drawn in the list's state: on macOS a view without the focus draws
      * its selection in the inactive colour, and the pane never has the
      * focus -- its rows are the list's (register 649 item 9).
@@ -2240,7 +2261,8 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     txnSplitter->graph = graphView;
     _graphView->setModel(_txnModel);
     _graphView->setSelectionModel(_transactions->selectionModel());
-    _graphView->setItemDelegateForColumn(TxnGraph, new GraphDelegate(*_graph, _graphView));
+    graphView->rows = new GraphDelegate(*_graph, _graphView);
+    _graphView->setItemDelegateForColumn(TxnGraph, graphView->rows);
     for (int c = 0; c < TxnColumns; ++c)
         _graphView->setColumnHidden(c, c != TxnGraph);
     _graphView->setRootIsDecorated(false);

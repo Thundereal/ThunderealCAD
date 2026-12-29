@@ -8,6 +8,12 @@
 #include <stdexcept>
 #include <string>
 
+#ifdef _WIN32
+# include <process.h>
+#else
+# include <unistd.h>
+#endif
+
 namespace tests
 {
 
@@ -19,8 +25,16 @@ public:
     explicit TempDirectory(const std::string& prefix = "fctest")
     {
         auto base = std::filesystem::path(Base::FileInfo::getTempPath());
+        // With the process in the name: ctest runs the cases of a class side by
+        // side, and one that removed its folder took away the folder another
+        // had just made under the same name
+#ifdef _WIN32
+        const std::string process = std::to_string(::_getpid());
+#else
+        const std::string process = std::to_string(::getpid());
+#endif
         for (int suffix = 0;; ++suffix) {
-            auto candidate = base / (prefix + "_" + std::to_string(suffix));
+            auto candidate = base / (prefix + "_" + process + "_" + std::to_string(suffix));
             std::error_code ec;
             if (std::filesystem::create_directory(candidate, ec)) {
                 _path = candidate;

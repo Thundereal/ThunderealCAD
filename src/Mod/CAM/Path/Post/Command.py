@@ -152,6 +152,10 @@ class CommandPathPost:
             # This is also backwards compatible with the "previous" way of doing things.
             newline_handling = None
 
+        # No policy was chosen: a file that is there is not written over unasked
+        # (register 1351)
+        policy = policy or "Open file dialog on conflict"
+
         if policy.casefold() == "open file dialog":
             dlg = QtGui.QFileDialog()
             dlg.setFileMode(QtGui.QFileDialog.FileMode.AnyFile)
@@ -177,7 +181,7 @@ class CommandPathPost:
             if os.path.isfile(filename):
                 dlg = QtGui.QFileDialog()
                 dlg.setFileMode(QtGui.QFileDialog.FileMode.AnyFile)
-                dlg.setAcceptMode(QtGui.QFileDialog.AcceptSave)
+                dlg.setAcceptMode(QtGui.QFileDialog.AcceptMode.AcceptSave)
                 dlg.setDirectory(os.path.dirname(filename))
                 dlg.selectFile(os.path.basename(filename))
                 if dlg.exec_():

@@ -1342,20 +1342,47 @@ class PostProcessDialog:
 
         output_dir = self.dialog.lineEditOutputLocation.text().strip() or None
 
+        outputs = [
+            (os.path.join(output_dir, os.path.basename(fname)) if output_dir else fname, gcode)
+            for fname, gcode in self._generated_outputs.items()
+        ]
+
+        # What the File save policy says of files that are there. Asked here, all
+        # at once, where it says to ask or none was chosen (register 1351)
+        policy = PathPref.defaultOutputPolicy().casefold()
+        there = [path for path, gcode in outputs if os.path.isfile(path)]
+        if there and policy == "append unique id on conflict":
+            taken = set()
+            for i, (path, gcode) in enumerate(outputs):
+                while path in taken or os.path.isfile(path):
+                    base, ext = os.path.splitext(path)
+                    path = f"{base}-1{ext}"
+                taken.add(path)
+                outputs[i] = (path, gcode)
+        elif there and policy != "overwrite existing file":
+            answer = QtGui.QMessageBox.question(
+                self.dialog,
+                translate("CAM_Post", "Replace Existing Files?"),
+                translate("CAM_Post", "These files exist already. Replace them?\n\n{}").format(
+                    "\n".join(there)
+                ),
+                QtGui.QMessageBox.StandardButton.Yes | QtGui.QMessageBox.StandardButton.No,
+                QtGui.QMessageBox.StandardButton.No,
+            )
+            if answer != QtGui.QMessageBox.StandardButton.Yes:
+                return
+
         written = []
         errors = []
-        for fname, gcode in self._generated_outputs.items():
+        for save_path, gcode in outputs:
             try:
-                save_path = (
-                    os.path.join(output_dir, os.path.basename(fname)) if output_dir else fname
-                )
                 os.makedirs(os.path.dirname(os.path.abspath(save_path)), exist_ok=True)
                 with open(save_path, "w", encoding="utf-8") as f:
                     f.write(gcode)
                 written.append(save_path)
                 FreeCAD.Console.PrintMessage(f"File written to {save_path}\n")
             except Exception as e:
-                errors.append(f"{os.path.basename(fname)}: {e}")
+                errors.append(f"{os.path.basename(save_path)}: {e}")
 
         dlg = self.dialog
         if errors:

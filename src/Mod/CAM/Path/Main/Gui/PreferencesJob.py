@@ -183,7 +183,11 @@ class JobPreferencesPage:
         )
 
         self.form.leOutputFile.setText(Path.Preferences.defaultOutputFile())
-        self.selectComboEntry(self.form.cboOutputPolicy, Path.Preferences.defaultOutputPolicy())
+        # (what the output does where none was chosen)
+        self.selectComboEntry(
+            self.form.cboOutputPolicy,
+            Path.Preferences.defaultOutputPolicy() or "Open file dialog on conflict",
+        )
 
         self.form.tbDefaultJobTemplate.clicked.connect(self.browseDefaultJobTemplate)
         self.form.postProcessorList.itemEntered.connect(self.setProcessorListTooltip)

@@ -15,6 +15,7 @@ from PMITests.TestModel import (  # noqa: F401
     TestPresentation,
     TestQuery,
     TestRepair,
+    TestTextHeight,
     TestUndone,
     TestView,
     TestViewObjects,

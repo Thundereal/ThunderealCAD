@@ -5427,6 +5427,8 @@ fc_add_gui_test(GuiPMIActiveDatum_tests_run pmi-active-datum.py --timeout 300)
 # another and go with it into PMI views
 fc_add_gui_test(GuiPMITargetsUnderTheirDatum_tests_run pmi-targets-under-their-datum.py
                 --timeout 300)
+# register 1393: the first annotation of a part decides the text height of all, by its size
+fc_add_gui_test(GuiPMITextHeightByThePart_tests_run pmi-text-height-by-the-part.py --timeout 300)
 
 # Frames of an Animation made by worker processes (docs/Animation.md 4.2):
 # taken in through the event loop, marked on the timeline, the pictures of

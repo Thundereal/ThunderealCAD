@@ -38,9 +38,9 @@ checked:
     then on and the panel shows that; what is stacked with it goes along; a
     click without a drag moves nothing; Cancel puts it back, OK is one undo
     step with the rest;
-  - a text height given in a panel and accepted is the size of the
-    annotations made after it, and is in the saved settings (so after a
-    restart too); one given and cancelled is not;
+  - a text height given in a panel and accepted is the size of the part's
+    annotations made after it, kept in its PMI set and not for other parts;
+    given and cancelled it is not (1393);
   - "Apply to all in this part" gives every annotation of the part the
     panel's text height, inside the panel's undo step: Cancel puts them all
     back, OK is one step for all;
@@ -67,7 +67,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 App.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool("AutoSaveEnabled", False)
 VIEW = App.ParamGet("User parameter:BaseApp/Preferences/View")
 PMIP = App.ParamGet("User parameter:BaseApp/Preferences/Mod/PMI")
-PMIP.RemFloat("TextHeight")
+PMIP.SetInt("TextHeightDivisor", 13)   # 3.5 on the part here (1393)
 VIEW.SetBool("UseSpinningAnimations", False)
 VIEW.SetBool("ShowNaviCube", False)
 Qt = QtCore.Qt
@@ -815,8 +815,10 @@ def run():
         doc.recompute()
         placed = width.Plane
 
-        # ---- the size kept for the next ones ----
-        kept = PMIP.GetFloat("TextHeight", 0.0)
+        # ---- the size kept for the next ones, in the part's PMI set (1393) ----
+        pmi = dia.getParentGroup()
+        kept = pmi.TextHeight.Value
+        check("the first annotation gave the set a size", kept > 0, kept)
         double_click_object(dia)
         height = field(QtWidgets.QDoubleSpinBox, "textHeight")
         if check("the diameter's panel opens for a size", height is not None):
@@ -824,8 +826,7 @@ def run():
             pump(10)
             press(QtWidgets.QDialogButtonBox.Cancel)
             check("a text height given and cancelled is not kept for the next ones",
-                  PMIP.GetFloat("TextHeight", 0.0) == kept,
-                  (PMIP.GetFloat("TextHeight", 0.0), kept))
+                  pmi.TextHeight.Value == kept, (pmi.TextHeight.Value, kept))
         double_click_object(dia)
         height = field(QtWidgets.QDoubleSpinBox, "textHeight")
         if check("it opens again for a size", height is not None):
@@ -833,7 +834,7 @@ def run():
             pump(10)
             press(QtWidgets.QDialogButtonBox.Ok)
             check("given and accepted, it is kept",
-                  near(PMIP.GetFloat("TextHeight", 0.0), 6.0), PMIP.GetFloat("TextHeight", 0.0))
+                  near(pmi.TextHeight.Value, 6.0), pmi.TextHeight.Value)
         pick(doc, body, hole, V(40, 10, 5))
         Gui.runCommand("PMI_Datum")
         pump(20)
@@ -853,8 +854,8 @@ def run():
         App.saveParameter()
         with open(App.ConfigGet("UserParameter"), encoding="utf-8") as f:
             saved = f.read()
-        check("and it is in the saved settings, for after a restart",
-              '<FCFloat Name="TextHeight" Value="6' in saved,
+        check("and it is no setting, which another part would get",
+              'Name="TextHeight"' not in saved,
               [line for line in saved.splitlines() if "TextHeight" in line][:3])
 
         # ---- Apply to all in this part ----
@@ -903,7 +904,7 @@ def run():
                   back and all(near(o.TextHeight.Value, 4.5) for o in callouts),
                   (back, [o.TextHeight.Value for o in callouts]))
             check("and it is the size of the next ones",
-                  near(PMIP.GetFloat("TextHeight", 0.0), 4.5), PMIP.GetFloat("TextHeight", 0.0))
+                  near(pmi.TextHeight.Value, 4.5), pmi.TextHeight.Value)
         if Gui.Control.activeDialog():
             press(QtWidgets.QDialogButtonBox.Cancel)
 

@@ -268,7 +268,10 @@ def opened_again(doc):
     App.closeDocument(doc.Name)
     pump()
     doc = App.openDocument(path)
-    pump(1.0)
+    until = time.monotonic() + 30
+    while doc.Loading and time.monotonic() < until:
+        pump(0.1)
+    pump(0.5)
     check("7. opened again the tree is the same", shown("PMI") == before, (before, shown("PMI")))
     check("7. ... and nothing is changed", not Gui.ActiveDocument.Modified
           and not [o.Name for o in doc.Objects if "Touched" in o.State],

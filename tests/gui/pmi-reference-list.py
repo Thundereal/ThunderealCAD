@@ -43,7 +43,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 App.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool("AutoSaveEnabled", False)
 VIEW = App.ParamGet("User parameter:BaseApp/Preferences/View")
 PMIP = App.ParamGet("User parameter:BaseApp/Preferences/Mod/PMI")
-PMIP.RemFloat("TextHeight")
+PMIP.SetInt("TextHeightDivisor", 13)   # 3.5 on the part here (1393)
 VIEW.SetBool("UseSpinningAnimations", False)
 VIEW.SetBool("ShowNaviCube", False)
 Qt = QtCore.Qt

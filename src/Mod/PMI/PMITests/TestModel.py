@@ -2190,6 +2190,65 @@ class TestViewObjects(Base):
         self.assertEqual([o.Name for o in self.doc.getObject("Bodies").Objects], [body])
 
 
+class TestTextHeight(Base):
+    """The text height of a part's annotations, by its size (1393). The user: "try auto decide a
+    sensable text height to be stored in the PMI group and the new pmi feature will later use",
+    and "text height 1mm for a dimension 15mm long"."""
+
+    def part(self, *size):
+        box = self.doc.addObject("Part::Box", "Part")
+        box.Length, box.Width, box.Height = size
+        self.doc.recompute()
+        return box
+
+    def test_by_the_size_of_the_part(self):
+        for size, want in (((30, 20, 15), 1.0), ((5, 4, 3), 0.18), ((100, 60, 20), 2.5),
+                           ((400, 300, 50), 14.0), ((5000, 3000, 800), 140.0),
+                           # no higher than a quarter of what a long one is thick
+                           ((1000, 10, 10), 2.5), ((1000, 30, 2), 7.0),
+                           ((0.5, 0.4, 0.3), 0.018)):
+            self.assertAlmostEqual(PMI.textHeightFor(self.part(*size)), want, 9, size)
+
+    def test_the_divisor_and_the_place(self):
+        box = self.part(100, 60, 20)
+        self.assertAlmostEqual(PMI.textHeightFor(box, 80), 1.4)
+        self.assertAlmostEqual(PMI.textHeightFor(box, 20), 5.0)
+        # turned in the document it is no larger
+        box.Placement = App.Placement(V(5, 6, 7), App.Rotation(V(1, 2, 3), 40))
+        self.doc.recompute()
+        self.assertAlmostEqual(PMI.textHeightFor(box), 2.5)
+
+    def test_a_part_with_no_size(self):
+        empty = self.doc.addObject("Part::Feature", "Empty")
+        self.assertAlmostEqual(PMI.textHeightFor(empty), 3.5)
+        empty.Shape = Part.Vertex(1, 2, 3)
+        self.assertAlmostEqual(PMI.textHeightFor(empty), 3.5)
+        endless = self.doc.addObject("Part::Feature", "Endless")
+        endless.Shape = Part.Plane().toShape()
+        self.assertAlmostEqual(PMI.textHeightFor(endless), 3.5)
+
+    def test_the_set_keeps_it(self):
+        self.assertEqual(self.set.TextHeight.Value, 0)
+        self.assertAlmostEqual(PMI.textHeight(self.set), 1.0)
+        self.assertAlmostEqual(self.set.TextHeight.Value, 1.0)
+        # decided it stays, whatever becomes of the part or the divisor
+        self.box.Length = 400
+        self.doc.recompute()
+        self.assertAlmostEqual(PMI.textHeight(self.set, 20), 1.0)
+        self.set.TextHeight = 2
+        self.assertAlmostEqual(PMI.textHeight(self.set), 2.0)
+
+    def test_annotations_from_before_the_set_had_one(self):
+        for n, h in enumerate((3.5, 5, 5, 3.5, 5)):
+            self.add("Note", "N%d" % n, Text=["n"], TextHeight=h)
+        self.assertEqual(self.set.TextHeight.Value, 0)
+        self.assertAlmostEqual(PMI.textHeight(self.set), 5.0)
+        # as many of each: the later's
+        self.set.TextHeight = 0
+        self.add("Note", "Last", Text=["n"], TextHeight=3.5)
+        self.assertAlmostEqual(PMI.textHeight(self.set), 3.5)
+
+
 class TestDatumTarget(Base):
     """Datum targets (docs/GDandT.md sec 4.3): a datum established from
     points, lines and areas of the part rather than from a whole face"""

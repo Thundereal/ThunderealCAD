@@ -77,6 +77,7 @@
 
 #include <Mod/PMI/Gui/PMIGuiParams.h>
 
+#include "ActiveDatum.h"
 #include "TaskCallout.h"
 #include "TaskQuery.h"
 #include "ViewProviderCallout.h"
@@ -556,10 +557,9 @@ CmdPMIDatumTarget::CmdPMIDatumTarget()
     sGroup = QT_TR_NOOP("PMI");
     sMenuText = QT_TR_NOOP("Datum target");
     sToolTipText = QT_TR_NOOP("Hold the part on chosen spots of a face instead of the whole face. "
-                              "The spot picked becomes target 1 of a new datum, such as A1. Select "
-                              "that datum together with the next spot to make A2, A3... The kind "
-                              "(point, line, rectangle, circle, circular curve or area) is set in "
-                              "the target's properties.");
+                              "A target always belongs to a datum: the first spot starts a new "
+                              "one, and the next spots join it while it is active (bold in the "
+                              "tree). Its kind (point, line, area...) is set in its properties.");
     sWhatsThis = "PMI_DatumTarget";
     sStatusTip = QT_TR_NOOP("Hold the part on chosen spots of a face instead of the whole face");
     sPixmap = "PMI_DatumTarget";
@@ -569,24 +569,30 @@ CmdPMIDatumTarget::CmdPMIDatumTarget()
 
 void CmdPMIDatumTarget::activated(int)
 {
-    // The datum picked with the face, if any: kept before the face pick
-    // is read, as it is not a face. It may be selected itself or through a
+    // The datum picked with the face, if any, or the one of a target picked
+    // with it: kept before the face pick is read, as it is not a face. It may be selected itself or through a
     // path (Body, "Datum001."): the entry it was selected by is taken out
     PMI::Datum* datum = nullptr;
+    auto datumOf = [](App::DocumentObject* obj) -> PMI::Datum* {
+        if (auto target = freecad_cast<PMI::DatumTarget*>(obj)) {
+            return target->getDatum();
+        }
+        return freecad_cast<PMI::Datum*>(obj);
+    };
     std::vector<std::pair<App::DocumentObject*, std::string>> picked;
     for (auto& sel : Gui::Selection().getSelectionEx(nullptr,
                                                      App::DocumentObject::getClassTypeId(),
                                                      Gui::ResolveMode::NoResolve)) {
         auto obj = sel.getObject();
         if (sel.getSubNames().empty()) {
-            if (auto d = freecad_cast<PMI::Datum*>(obj)) {
+            if (auto d = datumOf(obj)) {
                 datum = d;
                 picked.emplace_back(obj, std::string());
             }
             continue;
         }
         for (auto& sub : sel.getSubNames()) {
-            if (auto d = freecad_cast<PMI::Datum*>(obj->getSubObject(sub.c_str()))) {
+            if (auto d = datumOf(obj->getSubObject(sub.c_str()))) {
                 datum = d;
                 picked.emplace_back(obj, sub);
             }
@@ -610,6 +616,13 @@ void CmdPMIDatumTarget::activated(int)
         return;
     }
     makeSet(this, picks);
+    if (!datum) {
+        // The active one, where the spot is on its part
+        auto active = PMIGui::ActiveDatum::of(getActiveGuiDocument()->getDocument());
+        if (active && active->getSet() == PMI::Api::getSet(picks[0].solid, false)) {
+            datum = active;
+        }
+    }
     addToSet(this, "DatumTarget", "DatumTarget");
     refer(this, picks, nullptr, 0, 1);
     Base::Vector3d p = at.getPosition();
@@ -631,6 +644,19 @@ void CmdPMIDatumTarget::activated(int)
     doCommand(Doc, "_obj.Number = max([t.Number for t in _datum.Targets] + [0]) + 1");
     doCommand(Doc, "_datum.Targets = _datum.Targets + [_obj]");
     making.done();
+    for (auto target : Gui::Selection().getObjectsOfType<PMI::DatumTarget>()) {
+        auto of = target->getDatum();
+        if (!of) {
+            continue;
+        }
+        PMIGui::ActiveDatum::set(of);
+        Gui::getMainWindow()->showMessage(
+            QObject::tr("Datum target %1 made. Next: %2")
+                .arg(QString::fromUtf8(target->label().c_str()),
+                     QString::fromUtf8(of->Letter.getValue())
+                         + QString::number(PMIGui::ActiveDatum::next(of))),
+            8000);
+    }
 }
 
 bool CmdPMIDatumTarget::isActive()

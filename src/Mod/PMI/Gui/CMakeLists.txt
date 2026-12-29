@@ -39,6 +39,8 @@ set(PMIGui_SRCS
     PMIGuiParams.cog.h
     ${CMAKE_CURRENT_BINARY_DIR}/PMIGuiParams.h
     ${CMAKE_CURRENT_BINARY_DIR}/PMIGuiParams.inl
+    ActiveDatum.cpp
+    ActiveDatum.h
     PreCompiled.cpp
     PreCompiled.h
     PropertyExactUnitItem.cpp

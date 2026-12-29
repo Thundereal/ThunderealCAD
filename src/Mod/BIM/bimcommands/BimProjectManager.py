@@ -688,10 +688,14 @@ class BIM_ProjectManager:
             filename = filename[0]
             if FreeCAD.ActiveDocument:
                 d = FreeCAD.ActiveDocument
+                before = FreeCAD.listDocuments()
                 td = FreeCAD.openDocument(filename, True)  # hidden
                 tname = td.Name
                 values = td.Meta
-                FreeCAD.closeDocument(tname)
+                # one the user has open stays, with what is not saved in it
+                if tname not in before:
+                    FreeCAD.closeDocument(tname)
+                FreeCAD.setActiveDocument(d.Name)
                 d.mergeProject(filename)
                 FreeCADGui.ActiveDocument = FreeCADGui.getDocument(d.Name)  # fix b/c hidden doc
             else:

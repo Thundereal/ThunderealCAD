@@ -492,6 +492,14 @@ public:
     //! with such a dimension, whatever it was touched for: only the drawing
     //! it had tells which elements that one means (register 1334)
     bool leftToTheJob() const;
+    //! A recompute begins, the first since the open: a view whose first
+    //! drawing is still being made, with a dimension only that drawing tells
+    //! the elements of (DrawViewDimension::needsDrawingOfFile()), is drawn
+    //! now, on this thread, or the dimension measured to its edges if they
+    //! are drawn already and only its faces are not. Made again by the recompute, that making was
+    //! dropped before it had drawn anything, and the dimension was measured
+    //! first against the new drawing (register 1337)
+    void drawBeforeRecompute();
     //! What this process's makings came to, for the tests
     //! (TechDraw._makingCounts(), docs/TechDrawStoredGeometry.md sec 12):
     //! the projections begun; the makings a later one superseded that still

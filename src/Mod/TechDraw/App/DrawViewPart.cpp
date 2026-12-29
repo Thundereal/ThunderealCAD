@@ -1190,12 +1190,41 @@ void keepInputsOfUndrawn()
     }
 }
 
+//! before the first recompute of `doc` since it was opened, or since a shape
+//! was changed: DrawViewPart::drawBeforeRecompute()
+void drawUndrawn(const App::Document& doc)
+{
+    if (theUndrawnDocs.load(std::memory_order_relaxed) == 0
+        || doc.testStatus(App::Document::Restoring)) {
+        return;
+    }
+    std::vector<long> ids;
+    {
+        std::lock_guard<std::mutex> lock(theUndrawnMutex);
+        auto it = theUndrawn.find(&doc);
+        if (it == theUndrawn.end()) {
+            return;
+        }
+        ids = it->second;
+    }
+    for (long id : ids) {
+        if (auto view = dynamic_cast<DrawViewPart*>(doc.getObjectByID(id))) {
+            view->drawBeforeRecompute();
+        }
+    }
+}
+
 void keepInputsBeforeShape(const App::DocumentObject& obj, const App::Property& prop)
 {
     if (theUndrawnDocs.load(std::memory_order_relaxed) == 0) {
         return;
     }
     if (!prop.isDerivedFrom(Part::PropertyPartShape::getClassTypeId())) {
+        return;
+    }
+    // the file's own shape, read when it is first asked for: no change, and
+    // the views are still to be drawn from it (register 1337)
+    if (obj.isRestoring()) {
         return;
     }
     auto doc = obj.getDocument();
@@ -1223,7 +1252,10 @@ void noteUndrawn(const App::Document* doc, long id)
     std::call_once(connected, []() {
         App::GetApplication().signalBeforeChangeObject.connect(&keepInputsBeforeShape);
         App::GetApplication().signalBeforeRecomputeDocument.connect(
-            [](const App::Document&) { keepInputsOfUndrawn(); });
+            [](const App::Document& doc) {
+                drawUndrawn(doc);
+                keepInputsOfUndrawn();
+            });
         App::GetApplication().signalDeleteDocument.connect(&forgetUndrawn);
     });
     std::lock_guard<std::mutex> lock(theUndrawnMutex);
@@ -1297,6 +1329,51 @@ std::vector<TopoDS_Shape> shapesOf(const std::vector<App::DocumentObject*>& inpu
     return shapes;
 }
 }  // namespace
+
+void DrawViewPart::drawBeforeRecompute()
+{
+    if (!waitingForResult()) {
+        return;
+    }
+    std::vector<DrawViewDimension*> due;
+    for (auto dim : getDimensions()) {
+        if (dim->needsDrawingOfFile()) {
+            due.push_back(dim);
+        }
+    }
+    if (due.empty()) {
+        return;
+    }
+    if (hasGeometry()) {
+        // its edges are drawn and its faces are being found: the dimensions
+        // wait for those, and the recompute was to make the view again before
+        // they had come. Measured now, to the edges; one of a face only by
+        // the view made whole
+        auto ofFace = [](const DrawViewDimension* dim) {
+            const std::vector<std::string> subs = dim->References2D.getSubValues();
+            return std::any_of(subs.begin(), subs.end(), [](const std::string& sub) {
+                return DrawUtil::getGeomTypeFromName(sub) == "Face";
+            });
+        };
+        if (std::none_of(due.begin(), due.end(), ofFace)) {
+            for (auto dim : due) {
+                makeAtMakingsEnd(dim);
+            }
+            return;
+        }
+    }
+    InlineScope scope;
+    // a section or a detail of a section that is cutting still has nothing
+    // to be made from: that one first
+    const std::vector<App::DocumentObject*> from = getOutList();
+    for (auto obj : from) {
+        auto view = dynamic_cast<DrawViewPart*>(obj);
+        if (view && view != this && !view->hasGeometry() && view->waitingForResult()) {
+            view->recomputeFeature();
+        }
+    }
+    recomputeFeature();
+}
 
 void DrawViewPart::keepInputsOfOpen()
 {

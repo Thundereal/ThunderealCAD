@@ -229,8 +229,26 @@ void DrawView::makeAtMakingsEnd(App::DocumentObject* obj)
     }
 }
 
+namespace
+{
+int inlineScopes = 0;   // main thread only, as the makings' begin
+}
+
+DrawView::InlineScope::InlineScope()
+{
+    ++inlineScopes;
+}
+
+DrawView::InlineScope::~InlineScope()
+{
+    --inlineScopes;
+}
+
 bool DrawView::makesInline()
 {
+    if (inlineScopes > 0) {
+        return true;
+    }
     // A console program has no QGuiApplication; one with sockets has a
     // QCoreApplication (App::WorkerPool) whose events nothing dispatches
     QCoreApplication* app = QCoreApplication::instance();

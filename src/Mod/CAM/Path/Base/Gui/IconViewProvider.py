@@ -23,7 +23,7 @@
 import FreeCAD
 import FreeCADGui
 import Path
-import importlib
+from freecad import savednames
 
 __title__ = "CAM Icon ViewProvider"
 __author__ = "sliptonic (Brad Collette)"
@@ -37,6 +37,13 @@ if False:
     Path.Log.trackModule(Path.Log.thisModule())
 else:
     Path.Log.setLevel(Path.Log.Level.INFO, Path.Log.thisModule())
+
+
+def editCallback(function):
+    """Says that a function may be given to ViewProvider.onEdit(): its name is
+    saved with the document, and only one that is marked is called again"""
+    function.isEditCallback = True
+    return function
 
 
 class ViewProvider(object):
@@ -76,10 +83,22 @@ class ViewProvider(object):
         self.editCallback = callback.__name__
 
     def _onEditCallback(self, edit):
-        if hasattr(self, "editModule"):
-            mod = importlib.import_module(self.editModule)
-            callback = getattr(mod, self.editCallback)
-            callback(self.obj, self.vobj, edit)
+        if not getattr(self, "editModule", None):
+            return
+        try:
+            # The document names it: only a function its module, one of the
+            # program or of an addon, says is one for this (1353)
+            callback = savednames.function(self.editModule, self.editCallback)
+            if not getattr(callback, "isEditCallback", False):
+                raise savednames.RefusedName(
+                    "'%s.%s' is not made for editing" % (self.editModule, self.editCallback)
+                )
+        except (ImportError, savednames.RefusedName) as refused:
+            Path.Log.error(
+                translate("Path", "{} cannot be edited: {}").format(self.obj.Label, refused)
+            )
+            return
+        callback(self.obj, self.vobj, edit)
 
     def setEdit(self, vobj=None, mode=0):
         if 0 == mode:

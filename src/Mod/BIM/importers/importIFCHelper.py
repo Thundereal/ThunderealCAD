@@ -25,6 +25,7 @@
 """Helper functions that are used by IFC importer and exporter."""
 
 import math
+import re
 
 import FreeCAD
 import Arch
@@ -32,6 +33,9 @@ import ArchIFC
 
 from draftutils import params
 from draftutils.messages import _msg, _wrn
+from freecad import savednames
+
+translate = FreeCAD.Qt.translate
 
 
 # Defects the file repeats, counted rather than warned about one by one.
@@ -1138,6 +1142,29 @@ def isRectangle(verts):
     return True
 
 
+def makeProxy(written, target):
+    """
+    Makes the class the exporter wrote the Proxy of an object, or a view object, by:
+    "<class 'ArchWall._Wall'>", or "ArchWall._Wall" as a file of an older program has it.
+    A class of the program or of an installed addon is made; one that is not there is
+    said and left out (register 1353).
+    """
+
+    named = re.fullmatch(r"(?:<class ')?([\w.]+)\.(\w+)(?:'>)?", str(written))
+    try:
+        if not named:
+            raise savednames.RefusedName("%r names no class" % (written,))
+        savednames.cls(*named.groups())(target)
+    except savednames.RefusedName as refused:
+        obj = getattr(target, "Object", target)
+        FreeCAD.Console.PrintWarning(
+            translate("BIM", "{} is made without the class the file names for it: {}").format(
+                obj.Label, refused
+            )
+            + "\n"
+        )
+
+
 def createFromProperties(propsets, ifcfile, parametrics):
     """
     Creates a FreeCAD parametric object from a set of properties.
@@ -1165,28 +1192,12 @@ def createFromProperties(propsets, ifcfile, parametrics):
             if "FreeCADName" in appset:
                 obj = FreeCAD.ActiveDocument.addObject(appset["FreeCADType"], appset["FreeCADName"])
                 if "FreeCADAppObject" in appset:
-                    mod, cla = appset["FreeCADAppObject"].split(".")
-                    if "'" in mod:
-                        mod = mod.split("'")[-1]
-                    if "'" in cla:
-                        cla = cla.split("'")[0]
-                    import importlib
-
-                    mod = importlib.import_module(mod)
-                    getattr(mod, cla)(obj)
+                    makeProxy(appset["FreeCADAppObject"], obj)
                 sets.append(("App", appset))
                 if FreeCAD.GuiUp:
                     if guiset:
                         if "FreeCADGuiObject" in guiset:
-                            mod, cla = guiset["FreeCADGuiObject"].split(".")
-                            if "'" in mod:
-                                mod = mod.split("'")[-1]
-                            if "'" in cla:
-                                cla = cla.split("'")[0]
-                            import importlib
-
-                            mod = importlib.import_module(mod)
-                            getattr(mod, cla)(obj.ViewObject)
+                            makeProxy(guiset["FreeCADGuiObject"], obj.ViewObject)
                         sets.append(("Gui", guiset))
     if obj and sets:
         for realm, pset in sets:
@@ -1200,9 +1211,13 @@ def createFromProperties(propsets, ifcfile, parametrics):
                     if name in target.PropertiesList:
                         if not target.getEditorMode(name):
                             ptype = target.getTypeIdOfProperty(name)
-                            if ptype in [
+                            if ptype == "App::PropertyEnumeration":
+                                # Its values may be the class's, which is not
+                                # there if it was refused: it keeps the one it has
+                                if val in (target.getEnumerationsOfProperty(name) or []):
+                                    setattr(target, name, val)
+                            elif ptype in [
                                 "App::PropertyString",
-                                "App::PropertyEnumeration",
                                 "App::PropertyInteger",
                                 "App::PropertyFloat",
                             ]:

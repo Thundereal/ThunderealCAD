@@ -26,6 +26,7 @@
 
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 #include <CXX/Objects.hxx>
 
@@ -83,6 +84,15 @@ public:
     using RestoreFailed = std::function<void(const PropertyPythonObject&, const std::string& cls,
                                              const std::string& error)>;
     static void setRestoreFailed(RestoreFailed observer);
+
+    /** The classes this process refused to make of what a file names, each
+     * as `module.class`, and has not made since: a view provider's included.
+     * A worker is told them with a copy, which holds the text of a refused
+     * one: it is refused there too, whatever that process has loaded
+     */
+    static std::set<std::string> refusedClasses();
+    /// In a worker: those the asking process refused
+    static void setRefusedThere(std::set<std::string> classes);
 
     /** What `container`'s Python objects save as, each by its name: the state
      * a proxy keeps outside the property system (dumps(), __getstate__() or

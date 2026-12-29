@@ -1356,6 +1356,9 @@ public:
     //@}
 
     int checkRestore(std::string *msg=nullptr) const override;
+    /// What to do where the linked object is not loaded, as its document is
+    /// open in part with changes in it (register 1389); else empty
+    std::string notLoadedAdvice() const;
 
     void beforeSave(Base::Writer &writer) const override;
     void Save (Base::Writer &writer) const override;

@@ -421,6 +421,9 @@ App::DocumentObjectExecReturn *LinkBaseExtension::extensionExecute() {
                 const char *filename = xlink->getFilePath();
                 if (filename && filename[0])
                     ss << "\nFile: " << filename;
+                const std::string advice = xlink->notLoadedAdvice();
+                if (!advice.empty())
+                    ss << "\n" << advice;
             }
             return new App::DocumentObjectExecReturn(ss.str().c_str());
         }

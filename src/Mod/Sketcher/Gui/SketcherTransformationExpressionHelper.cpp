@@ -24,6 +24,7 @@
 
 #include "SketcherTransformationExpressionHelper.h"
 
+#include <Base/Tools.h>
 #include <Gui/Command.h>
 #include <Mod/Sketcher/App/SketchObject.h>
 
@@ -177,10 +178,10 @@ bool SketcherTransformationExpressionHelper::tryApplyExpressionToConstraint(
             if (match) {
                 Gui::Command::doCommand(
                     Gui::Command::Doc,
-                    "%s.setExpression('Constraints[%d]', '%s')",
+                    "%s.setExpression('Constraints[%d]', %s)",
                     sketchObj.c_str(),
                     static_cast<int>(constraintIndex),
-                    expression->toString().c_str()
+                    Base::Tools::pythonLiteral(expression->toString()).c_str()
                 );
                 return true;
             }

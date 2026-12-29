@@ -28,6 +28,7 @@
 #endif
 
 #include <Base/Console.h>
+#include <Base/Tools.h>
 #include <App/Document.h>
 #include <App/Part.h>
 #include <App/GroupExtension.h>
@@ -232,7 +233,7 @@ void StdCmdPart::activated(int iMsg)
     doCommand(Gui::Command::Gui, "Gui.activateView('Gui::View3DInventor', True)");
     cmdGuiDocument(App::GetApplication().getActiveDocument(), std::ostringstream()
                 << "ActiveView.setActiveObject('" << PARTKEY << "', "
-                << res.getObjectPython() << ", '" << res.getSubName() << "')");
+                << res.getObjectPython() << ", " << Base::Tools::pythonLiteral(res.getSubName()) << ")");
 }
 
 bool StdCmdPart::isActive()
@@ -296,7 +297,7 @@ void StdCmdPartActive::activated(int iMsg)
     doCommand(Gui::Command::Gui, "Gui.activateView('Gui::View3DInventor', True)");
     cmdGuiDocument(App::GetApplication().getActiveDocument(), std::ostringstream()
                 << "ActiveView.setActiveObject('" << PARTKEY << "', "
-                << res.getObjectPython() << ", '" << res.getSubName() << "')");
+                << res.getObjectPython() << ", " << Base::Tools::pythonLiteral(res.getSubName()) << ")");
 }
 
 bool StdCmdPartActive::isActive(void)

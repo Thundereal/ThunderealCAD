@@ -48,7 +48,7 @@ def add_con_force(f, model, mystran_writer):
         dirvec = femobj["Object"].DirectionVector
         print(femobj["NodeLoadTable"])
         for ref_shape in femobj["NodeLoadTable"]:
-            force_code += f"# {ref_shape[0]}\n"
+            force_code += f"# {ref_shape[0]!r}\n"
             for n in sorted(ref_shape[1]):
                 # the loads in ref_shape[1][n] are without unit
                 node_load = ref_shape[1][n]

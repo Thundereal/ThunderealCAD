@@ -36,6 +36,7 @@
 # include <Standard_Failure.hxx>
 #endif
 
+#include <Base/Tools.h>
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/Origin.h>
@@ -417,8 +418,8 @@ void TaskAttacher::letGo()
                     Gui::Selection().selStackPush();
                     Gui::cmdGuiDocument(editObjT.getObject(),
                             std::ostringstream() << "setEdit("
-                            << editObjT.getObjectPython() << ",0,u'"
-                            << editObjT.getSubName() << "')");
+                            << editObjT.getObjectPython() << ",0,u"
+                            << Base::Tools::pythonLiteral(editObjT.getSubName()) << ")");
                 }
             } catch (Base::Exception &e) {
                 e.ReportException();
@@ -1315,7 +1316,7 @@ void TaskAttacher::visibilityAutomation(bool opening_not_closing)
                 "from Show.Containers import isAContainer\n"
                 "_tv_%4 = Show.TempoVis(App.ActiveDocument, tag= 'PartGui::TaskAttacher')\n"
                 "tvObj = %1\n"
-                "dep_features = _tv_%4.get_all_dependent(%2, '%3')\n"
+                "dep_features = _tv_%4.get_all_dependent(%2, %3)\n"
                 "dep_features = [o for o in dep_features if not isAContainer(o)]\n"
                 "if tvObj.isDerivedFrom('PartDesign::CoordinateSystem'):\n"
                 "\tvisible_features = [feat for feat in tvObj.InList if feat.isDerivedFrom('PartDesign::FeaturePrimitive')]\n"
@@ -1331,7 +1332,7 @@ void TaskAttacher::visibilityAutomation(bool opening_not_closing)
                 ).arg(
                     QString::fromUtf8(Gui::Command::getObjectCmd(vp->getObject()).c_str()),
                     QString::fromUtf8(Gui::Command::getObjectCmd(editObj).c_str()),
-                    QString::fromUtf8(editSubName.c_str()),
+                    QString::fromStdString(Base::Tools::pythonLiteral(editSubName)),
                     QString::fromUtf8(postfix.c_str()));
             Gui::Command::runCommand(Gui::Command::Gui,code.toUtf8().constData());
         } else if(!postfix.empty()) {

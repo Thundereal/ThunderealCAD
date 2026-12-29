@@ -458,6 +458,27 @@ class TestCore(AssemblyTestBase):
         )
 
 
+class TestPropertySettings(AssemblyTestBase):
+    def test_texts_are_written_whole(self):
+        """The command that sets a joint's properties, made at OK, sets each text
+        as it is, whatever is in it (1354)"""
+        texts = ["Bob's", 'a 3" plate', "plate\\", "two\nlines"]
+        obj = self.doc.addObject("App::FeaturePython", "Settings")
+        obj.addProperty("App::PropertyString", "Remark")
+        obj.addProperty("App::PropertyEnumeration", "Kind")
+        obj.Kind = texts
+        App.setActiveDocument(self.doc.Name)
+        for text in texts:
+            with self.subTest(text=text):
+                obj.Remark = text
+                obj.Kind = text
+                command = UtilsAssembly.generatePropertySettings(obj)
+                obj.Remark = ""
+                obj.Kind = next(t for t in texts if t != text)
+                exec(command, {"App": App})  # pylint: disable=exec-used
+                self.assertEqual((obj.Remark, obj.Kind), (text, text))
+
+
 class TestSolverBackend(AssemblyTestBase):
     """Which solver backend an assembly is solved with (docs/AssemblySolverInterface.md sec 4.8)."""
 

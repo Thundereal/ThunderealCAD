@@ -244,7 +244,7 @@ std::string Gui::patternReferencePython(const App::DocumentObject* obj,
     ss << "(" << (obj ? Command::getObjectCmd(obj) : std::string("None")) << ", [";
     const char* sep = "";
     for (const auto& sub : subs) {
-        ss << sep << "'" << sub << "'";
+        ss << sep << Base::Tools::pythonLiteral(sub);
         sep = ", ";
     }
     ss << "])";

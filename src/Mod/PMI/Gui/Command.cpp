@@ -44,6 +44,7 @@
 #include <Inventor/nodes/SoOrthographicCamera.h>
 #include <Inventor/nodes/SoPerspectiveCamera.h>
 
+#include <Base/Tools.h>
 #include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <App/GeoFeature.h>
@@ -224,7 +225,7 @@ std::string pyFaces(const std::vector<Pick>& picks, std::size_t from = 0, std::s
 {
     std::string s = "[";
     for (std::size_t i = from; i < picks.size() && i < to; ++i) {
-        s += (i > from ? ", '" : "'") + picks[i].face + "'";
+        s += (i > from ? ", " : "") + Base::Tools::pythonLiteral(picks[i].face);
     }
     return s + "]";
 }

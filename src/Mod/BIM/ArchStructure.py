@@ -136,9 +136,9 @@ class CommandStructuresFromSelection:
                     FreeCADGui.doCommand(
                         "structure.Tool = (FreeCAD.ActiveDocument."
                         + selexi.Object.Name
-                        + ", '"
-                        + sub
-                        + "')"
+                        + ", "
+                        + repr(sub)
+                        + ")"
                     )
                     FreeCADGui.doCommand("structure.BasePerpendicularToTool = True")
                     FreeCADGui.doCommand("Draft.autogroup(structure)")

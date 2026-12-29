@@ -30,6 +30,7 @@
 #include <sstream>
 
 
+#include <Base/Tools.h>
 #include <App/Document.h>
 #include <Gui/Command.h>
 #include <Gui/Selection/Selection.h>
@@ -301,7 +302,7 @@ const std::string TaskFemConstraintBearing::getLocationName() const
         return "";
     }
 
-    int pos = loc.find_last_of(":");
+    const auto pos = loc.find(':');
     return loc.substr(0, pos).c_str();
 }
 
@@ -312,7 +313,7 @@ const std::string TaskFemConstraintBearing::getLocationObject() const
         return "";
     }
 
-    int pos = loc.find_last_of(":");
+    const auto pos = loc.find(':');
     return loc.substr(pos + 1).c_str();
 }
 
@@ -371,9 +372,9 @@ bool TaskDlgFemConstraintBearing::accept()
         std::string locobj = parameterBearing->getLocationObject().data();
 
         if (!locname.empty()) {
-            QString buf = QStringLiteral("(App.ActiveDocument.%1,[\"%2\"])");
+            QString buf = QStringLiteral("(App.ActiveDocument.%1,[%2])");
             buf = buf.arg(QString::fromStdString(locname));
-            buf = buf.arg(QString::fromStdString(locobj));
+            buf = buf.arg(QString::fromStdString(Base::Tools::pythonLiteral(locobj)));
             Gui::Command::doCommand(
                 Gui::Command::Doc,
                 "App.ActiveDocument.%s.Location = %s",

@@ -790,7 +790,7 @@ PropertyLinkT::PropertyLinkT(DocumentObject *obj, const std::vector<std::string>
         DocumentObjectT objT(obj);
         str << "(" << objT.getObjectPython() << ",[";
         for(const auto& it : subNames)
-            str << "'" << it << "',";
+            str << Base::Tools::pythonLiteral(it) << ",";
         str << "])";
 
         toPython = str.str();
@@ -843,7 +843,7 @@ PropertyLinkT::PropertyLinkT(const std::vector<DocumentObject*>& objs, const std
             }
 
             str << ",";
-            str << "'" << subNames[i] << "'";
+            str << Base::Tools::pythonLiteral(subNames[i]);
             str << ")";
         }
 

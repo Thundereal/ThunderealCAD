@@ -22,6 +22,7 @@
 
 #include "PreCompiled.h"
 
+#include <Base/Tools.h>
 #include <Mod/Sketcher/App/SketcherParams.h>
 #ifndef _PreComp_
 #include <QContextMenuEvent>
@@ -1465,9 +1466,9 @@ void TaskSketcherConstraints::onListWidgetConstraintsItemChanged(QListWidgetItem
             Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Rename sketch constraint"));
             try {
                 Gui::cmdAppObjectArgs(sketch,
-                                      "renameConstraint(%d, u'%s')",
+                                      "renameConstraint(%d, u%s)",
                                       it->ConstraintNbr,
-                                      newName.c_str());
+                                      Base::Tools::pythonLiteral(newName).c_str());
                 Gui::Command::commitCommand();
                 renamed = true;
             }

@@ -1815,6 +1815,11 @@ fc_add_gui_test(GuiSpreadsheetLoneQuote_tests_run
                 spreadsheet-lone-quote.py
                 --timeout 180)
 
+# A text the document holds goes into a command whole, whatever is in it: from
+# the features' panels and the tree, then from the other tools (1354)
+fc_add_gui_test(GuiTextsWholeInCommands_tests_run texts-whole-in-commands.py --timeout 300)
+fc_add_gui_test(GuiTextsWholeInTools_tests_run texts-whole-in-tools.py --timeout 200)
+
 # Merging cells asks first when covered cells hold content (register 781):
 # Cancel keeps them, Merge clears them, one Undo brings them back.
 fc_add_gui_test(GuiSpreadsheetMergeWarns_tests_run

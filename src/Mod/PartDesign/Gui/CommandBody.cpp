@@ -37,6 +37,7 @@
 #include <App/Part.h>
 #include <App/PropertyStandard.h>
 #include <Base/Console.h>
+#include <Base/Tools.h>
 #include <Gui/CommandT.h>
 #include <Gui/Control.h>
 #include <Gui/Document.h>
@@ -192,7 +193,7 @@ void CmdPartDesignBody::activated(int iMsg)
                 if (!link)
                     continue;
             }
-            ss << '(' << getObjectCmd(link) << ",'" << subname << "'), ";
+            ss << '(' << getObjectCmd(link) << "," << Base::Tools::pythonLiteral(subname) << "), ";
 
             ++count;
             int cnt = shape.countSubShapes(TopAbs_SOLID);
@@ -285,8 +286,8 @@ void CmdPartDesignBody::activated(int iMsg)
     // Make the "Create sketch" prompt appear in the task panel
     doCommand(Gui,"Gui.Selection.clearSelection()");
     if (topParent) {
-        doCommand(Gui,"Gui.Selection.addSelection(%s, '%s')",
-                getObjectCmd(topParent).c_str(), (topSubName + bodyName + ".").c_str());
+        doCommand(Gui,"Gui.Selection.addSelection(%s, %s)",
+                getObjectCmd(topParent).c_str(), Base::Tools::pythonLiteral(topSubName + bodyName + ".").c_str());
     } else
         doCommand(Gui,"Gui.Selection.addSelection(%s)", getObjectCmd(body).c_str());
 

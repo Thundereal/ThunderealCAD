@@ -321,9 +321,9 @@ void TaskHatch::createHatch()
     m_hatch = static_cast<TechDraw::DrawHatch *>(doc->getObject(FeatName.c_str()));
     m_hatch->Source.setValue(m_dvp, m_subs);
 
-    Command::doCommand(Command::Doc, "App.activeDocument().%s.HatchPattern = '%s'",
+    Command::doCommand(Command::Doc, "App.activeDocument().%s.HatchPattern = %s",
                        FeatName.c_str(),
-                       Base::Tools::toStdString(ui->fcFile->fileName()).c_str());
+                       Base::Tools::pythonLiteral(ui->fcFile->fileName()).c_str());
 
     //view provider properties
     Gui::ViewProvider* vp = Gui::Application::Instance->getDocument(doc)->getViewProvider(m_hatch);
@@ -350,9 +350,9 @@ void TaskHatch::updateHatch()
     // a creation's in its transaction; an edit's its step, or in the
     // transaction it holds (register 396: each change its own command made
     // a step per change whatever the setting, and Cancel kept them)
-    Command::doCommand(Command::Doc, "App.activeDocument().%s.HatchPattern = '%s'",
+    Command::doCommand(Command::Doc, "App.activeDocument().%s.HatchPattern = %s",
                        FeatName.c_str(),
-                       Base::Tools::toStdString(ui->fcFile->fileName()).c_str());
+                       Base::Tools::pythonLiteral(ui->fcFile->fileName()).c_str());
 
     App::Color ac;
     ac.setValue<QColor>(ui->ccColor->color());

@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <set>
 
+#include <Base/Tools.h>
 #include <App/AuxGroup.h>
 #include <App/AutoTransaction.h>
 #include <App/Document.h>
@@ -266,8 +267,9 @@ bool ViewProviderPart::doubleClicked()
     } else {
         //set new active part
         Gui::Command::doCommand(Gui::Command::Gui,
-                "Gui.ActiveDocument.ActiveView.setActiveObject('%s', %s, u'%s')",
-                PARTKEY, sel.getObjectPython().c_str(), sel.getSubName().c_str());
+                "Gui.ActiveDocument.ActiveView.setActiveObject('%s', %s, u%s)",
+                PARTKEY, sel.getObjectPython().c_str(),
+                Base::Tools::pythonLiteral(sel.getSubName()).c_str());
     }
 
     return true;

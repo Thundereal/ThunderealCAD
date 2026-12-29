@@ -464,8 +464,8 @@ void SheetView::confirmAliasChanged(const QString& text)
             ss << " -> " << text.toUtf8().constData();
         App::AutoTransaction guard(ss.str().c_str());
         try {
-            Gui::cmdAppObjectArgs(sheet, "setAlias('%s', '%s')",
-                address, text.toStdString());
+            Gui::cmdAppObjectArgs(sheet, "setAlias('%s', %s)",
+                address, Base::Tools::pythonLiteral(text));
             Gui::cmdAppDocument(sheet->getDocument(), "recompute()");
             ui->cells->setFocus();
         } catch (Base::Exception & e) {

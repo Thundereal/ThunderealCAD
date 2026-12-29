@@ -37,6 +37,7 @@
 #include <Base/Exception.h>
 #include <Base/Interpreter.h>
 #include <Base/Sequencer.h>
+#include <Base/Tools.h>
 
 #include "Action.h"
 #include "Application.h"
@@ -901,7 +902,7 @@ void StdCmdMeasurementSimple::activated(int iMsg)
 
     openCommand(QT_TRANSLATE_NOOP("Command", "Insert measurement"));
     doCommand(Doc,"_f = App.activeDocument().addObject(\"App::MeasureDistance\",\"%s\")","Measurement");
-    doCommand(Doc,"_f.Label ='%s'",name.c_str());
+    doCommand(Doc,"_f.Label =%s",Base::Tools::pythonLiteral(name).c_str());
     doCommand(Doc,"_f.P1 = FreeCAD.Vector(%f,%f,%f)",Sel[0].x,Sel[0].y,Sel[0].z);
     doCommand(Doc,"_f.P2 = FreeCAD.Vector(%f,%f,%f)",Sel[1].x,Sel[1].y,Sel[1].z);
     updateActive();

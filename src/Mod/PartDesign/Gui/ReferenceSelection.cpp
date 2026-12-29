@@ -41,6 +41,7 @@
 #include <App/MappedElement.h>
 #include <App/Part.h>
 #include <Base/Console.h>
+#include <Base/Tools.h>
 #include <Gui/Command.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
@@ -451,7 +452,7 @@ std::string buildLinkSubPythonStr(const App::DocumentObject* obj, const std::vec
     ss << "(" << Gui::Command::getObjectCmd(obj) << ", [";
 
     for (const auto & sub : subs)
-        ss << "'" << sub << "',";
+        ss << Base::Tools::pythonLiteral(sub) << ",";
     ss << "])";
     return ss.str();
 }
@@ -465,7 +466,7 @@ std::string buildLinkSingleSubPythonStr(const App::DocumentObject* obj,
     if (PartDesign::Feature::isDatum(obj))
         return Gui::Command::getObjectCmd(obj,"(",", [''])");
     else
-        return Gui::Command::getObjectCmd(obj,"(",", ['") + subs.front() + "'])";
+        return Gui::Command::getObjectCmd(obj,"(",", [") + Base::Tools::pythonLiteral(subs.front()) + "])";
 }
 
 std::string buildLinkListPythonStr(const std::vector<App::DocumentObject*> & objs)
@@ -498,9 +499,9 @@ std::string buildLinkSubListPythonStr(const std::vector<App::DocumentObject*> & 
         if (objs[i] ) {
             result += '(';
             result += Gui::Command::getObjectCmd(objs[i]);
-            result += ",\"";
-            result += subs[i];
-            result += "\"),";
+            result += ",";
+            result += Base::Tools::pythonLiteral(subs[i]);
+            result += "),";
         }
     }
 

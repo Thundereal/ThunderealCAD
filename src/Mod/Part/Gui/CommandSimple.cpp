@@ -32,6 +32,7 @@
 #include <App/DocumentObject.h>
 #include <Base/Exception.h>
 #include <Base/Interpreter.h>
+#include <Base/Tools.h>
 #include <Gui/Application.h>
 #include <Gui/CommandT.h>
 #include <Gui/Document.h>
@@ -256,10 +257,10 @@ static void _copyShape(const char *cmdName, bool resolve,bool needElement=false,
         auto parentName = Gui::Command::getObjectCmd(obj);
         for(auto &v : subMap) {
             Gui::Command::doCommand(Gui::Command::Doc,
-                    "__shape = Part.getShape(%s,'%s',needSubElement=%s,refine=%s)%s\n"
+                    "__shape = Part.getShape(%s,%s,needSubElement=%s,refine=%s)%s\n"
                     "App.ActiveDocument.addObject('Part::Feature','ShapeCopy').Shape=__shape\n"
                     "App.ActiveDocument.ActiveObject.Label=%s.Label\n",
-                        parentName.c_str(), v.first.c_str(),
+                        parentName.c_str(), Base::Tools::pythonLiteral(v.first).c_str(),
                         needElement ? "True" : "False",
                         refine ? "True" : "False",
                         needElement ? ".copy()" : "",

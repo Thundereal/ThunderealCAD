@@ -84,14 +84,14 @@ static void setLinkPlacement(std::ostringstream &ss,
     ss.str("");
     ss << "_t,_r,_s,_ = (";
     if (parentT)  {
-        ss << parentT->getObjectPython() << ".getSubObject(u'"
-            << parentT->getSubNameNoElement() << "', retType=4).inverse()";
+        ss << parentT->getObjectPython() << ".getSubObject(u"
+            << Base::Tools::pythonLiteral(parentT->getSubNameNoElement()) << ", retType=4).inverse()";
         if (sobj)
             ss << " * ";
     }
     if (sobj) 
-        ss << sobj->getObjectPython() << ".getSubObject(u'"
-            << sobj->getSubNameNoElement() << "', retType=4)";
+        ss << sobj->getObjectPython() << ".getSubObject(u"
+            << Base::Tools::pythonLiteral(sobj->getSubNameNoElement()) << ", retType=4)";
     ss << ").getTransform()\n"
        << "if not _t.isEqual(App.Vector(),1e-7) or not _r.isSame(App.Rotation(),1e-12):\n"
        << "    " << link->getFullName(true) << ".Placement = App.Placement(_t, _r)\n"
@@ -479,7 +479,7 @@ struct PrintElements {
     friend std::ostream &operator << (std::ostream &os, const PrintElements &self) {
         os << "[";
         for (auto &e : self.elements)
-            os << "'" << e << "',";
+            os << Base::Tools::pythonLiteral(e) << ",";
         os << "]";
         return os;
     }
@@ -546,7 +546,7 @@ void StdCmdLinkMakeRelative::activated(int) {
 
             ss.str("");
             cmdAppDocument(doc, ss << "addObject('App::Link','" << name << "').setLink("
-                    << linkTarget->getFullName(true) << ", u'" << linkSub << "', "
+                    << linkTarget->getFullName(true) << ", u" << Base::Tools::pythonLiteral(linkSub) << ", "
                     << PrintElements(elements) << ")");
             auto link = doc->getObject(name.c_str());
             cmdAppObject(link, "LinkTransform = True");

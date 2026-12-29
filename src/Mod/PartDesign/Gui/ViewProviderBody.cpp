@@ -294,8 +294,9 @@ bool ViewProviderBody::doubleClicked()
                 App::SubObjectT part(objs);
                 if (!activeView->isActiveObject(part.getObject(),PARTKEY,part.getSubName().c_str()))
                     Gui::Command::doCommand(Gui::Command::Gui,
-                            "Gui.ActiveDocument.ActiveView.setActiveObject('%s',%s, u'%s')",
-                            PARTKEY, part.getObjectPython().c_str(), part.getSubName().c_str());
+                            "Gui.ActiveDocument.ActiveView.setActiveObject('%s',%s, u%s)",
+                            PARTKEY, part.getObjectPython().c_str(),
+                            Base::Tools::pythonLiteral(part.getSubName()).c_str());
             }
         }
     }

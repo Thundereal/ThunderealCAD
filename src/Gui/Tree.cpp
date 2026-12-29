@@ -4558,11 +4558,11 @@ void TreeWidget::dropEvent(QDropEvent *event)
                         << ".ViewObject.dropObject(" << Command::getObjectCmd(obj);
                     if(owner) {
                         ss << "," << Command::getObjectCmd(owner)
-                            << ",'" << subname << "',[";
+                            << "," << Base::Tools::pythonLiteral(subname) << ",[";
                     }else
                         ss << ",None,'',[";
                     for(auto &sub : info.subs)
-                        ss << "'" << sub << "',";
+                        ss << Base::Tools::pythonLiteral(sub) << ",";
                     ss << "])";
                     dropName = vp->dropObjectEx(obj,owner,subname.c_str(),info.subs);
                     if(dropName.size()) {

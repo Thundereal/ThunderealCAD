@@ -18029,9 +18029,11 @@ class OneFileOneDocumentCases(unittest.TestCase):
             said = second.L.getStatusString()
             self.assertIn("'%s' is open in part and has changes" % part.Label, said)
             self.assertIn("Close '%s'" % part.Label, said)
-            whole = FreeCAD.openDocument(os.path.join(at, name))
-            self.assertEqual((whole, whole.A.Integer), (part, 9))
-            self.assertIsNone(whole.getObject("B"))
+            # and again: having been asked for is no reason to let go of it
+            for _ in range(3):
+                whole = FreeCAD.openDocument(os.path.join(at, name))
+                self.assertEqual((whole, whole.A.Integer), (part, 9))
+                self.assertIsNone(whole.getObject("B"))
             # as it says: both closed, and the second opened again
             FreeCAD.closeDocument(part.Name)
             FreeCAD.closeDocument(second.Name)
@@ -19367,9 +19369,11 @@ class TransactionTwoProcessCases(unittest.TestCase):
         import re
         import zipfile
 
+        import ArchiveMembers
+
         def stated(path, change):
-            with zipfile.ZipFile(path) as z:
-                entries = [(name, z.read(name)) for name in z.namelist()]
+            # by the reader that knows zstd, which Python's own does not
+            entries = [(info.filename, data) for info, data in ArchiveMembers.members(path)]
             with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as out:
                 for name, data in entries:
                     if name == "Document.xml":

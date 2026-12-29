@@ -521,6 +521,7 @@ public:
         (void)writer;
     }
 
+    friend class PropertyLists;  // reads old files in single precision
     friend class PropertyContainer;
     friend struct PropertyData;
     friend class DynamicProperty;
@@ -809,6 +810,13 @@ protected:
     /// Return whether allow to save content to a separate (file) stream
     virtual bool canSaveStream(Base::Writer &) const {
         return false;
+    }
+
+    /** What an item took in a file of its own while numbers were written there in
+     * single precision, in bytes; 0 for a list which never was. See RestoreDocFile()
+     */
+    virtual unsigned singlePrecisionSize() const {
+        return 0;
     }
 
     /// Called to save the content into a separate (file) stream

@@ -7,12 +7,12 @@ window to put one in, and the page said the model had no annotations
 (register 1124). A PartDesign Body -- a box with a hole -- with a width, a
 flatness on its top and a note on its front. What is checked:
 
-  - the PMI view command takes the annotations that face the reader, one undo
-    step, and says how many of the part's; with some selected, those, though they
-    are in another view; one in a view already is left to that, and it is said where
-    all that face the reader are (1256); from a
-    slant all that are seen from their front; from the back, where none faces
-    the reader, it says the view is empty and how an annotation gets into it;
+  - the PMI view command takes the annotations selected and no other, one undo
+    step, and says how many of the part's; also one that does not face the reader
+    or is in another view; with none selected the view is empty, from wherever it
+    is made, and how annotations get into it is said. It took those that faced the
+    reader before; the user: "it is not intuitive at least to my when testing.
+    maybe just do not auto group without selection" (1388);
     no annotation turns by any of it;
   - the annotation's right-click menu lists every PMI view of its part,
     ticked where it is in; a click puts it in, another takes it out, each one
@@ -330,24 +330,41 @@ def run():
         if not check("the part has its three annotations", None not in (width, flat, front)):
             return
 
-        # ---- a new view takes what faces the reader ----
+        # ---- a new view takes what is selected, and nothing else (1388) ----
         steps = doc.UndoCount
-        top = new_view(doc, "Top")
-        check("made from the top, it has what faces the reader",
-              top is not None and members(top) == sorted([width.Name, flat.Name]),
-              top and members(top))
+        bare_view = new_view(doc, "Top")
+        check("with none selected a new view is empty, though two annotations face it",
+              bare_view is not None and members(bare_view) == [], bare_view and members(bare_view))
         check("one undo step", doc.UndoCount == steps + 1, (steps, doc.UndoCount))
-        check("and it is said how many of how many",
-              "2 of the part's 3 annotations" in told(), said)
+        check("and it is said how to fill it: annotate, drag, or the menu",
+              "is empty" in told() and "annotate now" in told() and "Drag" in told()
+              and "right-click" in told(), said)
+        doc.undo()
+        pump(20)
+        slanted = new_view(doc, "Isometric")
+        check("nor does one made from a slant take any",
+              slanted is not None and members(slanted) == [], slanted and members(slanted))
+        doc.undo()
+        pump(20)
         Gui.Selection.addSelection(front)
         pump(5)
         chosen = new_view(doc, "Top")
-        check("with an annotation selected, it has that one",
+        check("with an annotation selected it has that one, also one that does not face it",
               chosen is not None and members(chosen) == [front.Name],
               chosen and members(chosen))
+        check("and says so", "the 1 selected of the part's 3 annotations" in told(), said)
         Gui.Selection.clearSelection()
         doc.undo()
         pump(20)
+        Gui.Selection.addSelection(width)
+        Gui.Selection.addSelection(flat)
+        pump(5)
+        top = new_view(doc, "Top")
+        check("with two selected it has the two",
+              top is not None and members(top) == sorted([width.Name, flat.Name])
+              and "the 2 selected of the part's 3 annotations" in told(),
+              (top and members(top), said))
+        Gui.Selection.clearSelection()
         stood = {o.Name: o.Plane for o in (width, flat, front)}
 
         def turned():
@@ -361,9 +378,6 @@ def run():
               second is not None and members(second) == []
               and members(top) == sorted([width.Name, flat.Name]),
               (second and members(second), members(top)))
-        check("and says that those that face the reader are in other views",
-              "the 2 annotations that face you are in other PMI views" in told()
-              and "right-click" in told(), said)
         doc.undo()
         pump(20)
         Gui.Selection.addSelection(width)
@@ -373,12 +387,6 @@ def run():
               second is not None and members(second) == [width.Name]
               and width.Name in members(top), second and members(second))
         Gui.Selection.clearSelection()
-        doc.undo()
-        pump(20)
-        part_way = new_view(doc, "Isometric")
-        check("from a slant it takes the one in no view, and says why not the others",
-              part_way is not None and members(part_way) == [front.Name]
-              and "in no other PMI view" in told(), (part_way and members(part_way), said))
         doc.undo()
         pump(20)
 
@@ -392,9 +400,9 @@ def run():
               iso is not None and members(iso) == sorted(stood), iso and members(iso))
         check("and none of them turned", turned() == [], turned())
         slant = new_view(doc, "Rear")
-        check("from the back none faces the reader: it is empty, and that is said",
-              slant is not None and members(slant) == [] and "is empty" in told()
-              and "right-click the annotation" in told(), (slant and members(slant), said))
+        check("from the back too it is empty with none selected",
+              slant is not None and members(slant) == [] and "is empty" in told(),
+              (slant and members(slant), said))
 
         check("they are named PMIView, and shown so with a space, numbered alike (1323)",
               all(v.Name.startswith("PMIView")

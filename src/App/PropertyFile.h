@@ -53,10 +53,13 @@ public:
     { return "Gui::PropertyEditor::PropertyFileItem"; }
 
     void setPyObject(PyObject *) override;
+    void setPathValue(const App::ObjectIdentifier &path, const App::any &value) override;
     virtual void setFilter(const std::string filter);
     virtual std::string getFilter() const;
 
 private:
+    /// A path a caller gives: from the sandbox, checked as a read of it
+    void setGiven(const std::string& path);
     std::string m_filter;
 };
 
@@ -177,6 +180,9 @@ protected:
 
 private:
     std::string m_filter;
+
+    /// A file a caller gives: from the sandbox, checked as a read of it
+    void setGiven(const std::string& path, const char* name=nullptr);
 };
 
 /** A string whose stored form is a shared, content-addressed file.

@@ -674,6 +674,7 @@ void DocumentRecovery::accept()
             }
         }
 
+        App::Document::KeepIncomplete keep;
         auto docs = App::GetApplication().openDocuments(filenames,&paths,&labels,&errs);
 
         // The directories recovered from, removed after the loop in one go
@@ -692,6 +693,16 @@ void DocumentRecovery::accept()
                 }
                 // Do not mark failure so that user can retry on next run
                 // d->writeRecoveryInfo(info);
+            }
+            else if (!docs[i]->incompleteOf().empty()) {
+                // A part of it, and no file: what it was read from stays, to be
+                // tried again (register 1363)
+                if (item) {
+                    item->setText(1, tr("Recovered, but not all of it"));
+                    item->setToolTip(1, plainTip(QString::fromUtf8(
+                                            docs[i]->incompleteWhy().c_str())));
+                    item->setForeground(1, QColor(200,110,0));
+                }
             }
             else {
                 auto gdoc = Application::Instance->getDocument(docs[i]);

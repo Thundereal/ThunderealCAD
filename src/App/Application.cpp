@@ -963,7 +963,7 @@ void Application::restoreDocument(Document& doc)
 {
     if (_isRestoring) {
         // Inside an open: its end is said once, by the open
-        doc.restore();
+        doc.revert();
         return;
     }
     // As openDocuments() brackets its files: the program filling the
@@ -971,7 +971,7 @@ void Application::restoreDocument(Document& doc)
     Document::UserEditSuspend loading;
     DocOpenGuard guard(_isRestoring, signalFinishOpenDocument);
     signalStartOpenDocument();
-    doc.restore();
+    doc.revert();
 }
 
 Document *Application::getDocumentByPath(const char *path, PathMatchMode checkCanonical) const {
@@ -1210,7 +1210,8 @@ std::vector<Document*> Application::openDocuments(const std::vector<std::string>
                 continue;
             }
             // Finalize document restoring with the correct order
-            if(doc->afterRestore(true)) {
+            // One without its file has none to be read again from
+            if(doc->afterRestore(true) || !doc->isSaved()) {
                 openedDocs.emplace_back(doc);
                 it = docs.erase(it);
             } else {
@@ -1433,7 +1434,15 @@ Document* Application::openDocumentPrivate(const char * FileName,
     try {
         // read the document
         newDoc->restore(File.filePath().c_str(),true,objNames);
-        if(!DocFileMap.empty())
+        // Before anything looks for the file among the documents: a link does,
+        // once all are read (register 1363)
+        if (newDoc->testStatus(Document::RestoreError)) {
+            newDoc->setIncomplete();
+            // (closed below)
+            if (!Document::KeepIncomplete::active())
+                newDoc->throwIncomplete();
+        }
+        else if(!DocFileMap.empty())
             DocFileMap[FileInfo(newDoc->FileName.getValue()).filePath()] = newDoc;
         return newDoc;
     }
@@ -1448,8 +1457,13 @@ Document* Application::openDocumentPrivate(const char * FileName,
         throw;
     }
     // but for any other exceptions leave it open to give the
-    // user a chance to fix it
+    // user a chance to fix it: not as the file, which has more in it. Nor
+    // where nobody is there to be shown it
     catch (...) {
+        if (Document::KeepIncomplete::active())
+            newDoc->setIncomplete("the reading ended with an error");
+        else
+            closeDocument(newDoc->getName());
         throw;
     }
 }

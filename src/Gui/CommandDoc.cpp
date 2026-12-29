@@ -187,11 +187,6 @@ void StdCmdOpen::activated(int iMsg)
                 QMessageBox::critical(getMainWindow(), QObject::tr("Error"),
                                       QObject::tr("There were errors while loading the file. Some data might have been modified or not recovered at all. Look in the report view for more specific information about the objects involved."));
             }
-
-            if(doc && doc->testStatus(App::Document::RestoreError)) {
-                QMessageBox::critical(getMainWindow(), QObject::tr("Error"),
-                                      QObject::tr("There were serious errors while loading the file. Some data might have been modified or not recovered at all. Saving the project will most likely result in loss of data."));
-            }
         }
     }
 }
@@ -1101,8 +1096,19 @@ void StdCmdRevert::activated(int iMsg)
     msgBox.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
     msgBox.setDefaultButton(QMessageBox::No);
     int ret = msgBox.exec();
-    if (ret == QMessageBox::Yes)
-        doCommand(Command::App,"App.ActiveDocument.restore()");
+    if (ret == QMessageBox::Yes) {
+        try {
+            doCommand(Command::App,"App.ActiveDocument.restore()");
+        }
+        catch (const Base::Exception& e) {
+            // The document is what it was, or says itself that it is not
+            // (register 1363)
+            e.ReportException();
+            QMessageBox::warning(Gui::getMainWindow(),
+                                 qApp->translate("Std_Revert", "Revert document"),
+                                 QString::fromUtf8(e.what()));
+        }
+    }
 }
 
 bool StdCmdRevert::isActive()

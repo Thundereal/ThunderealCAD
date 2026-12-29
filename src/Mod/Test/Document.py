@@ -19284,6 +19284,87 @@ class TransactionTwoProcessCases(unittest.TestCase):
                 self.assertIsNotNone(doc.getObject("FromElsewhere"))
                 FreeCAD.closeDocument(doc.Name)
 
+    def testASaveOfANewerVersionIsNotWrittenOver(self):
+        """What a newer version of the program saved may hold what this one
+        does not know: the save stops. By the same version, an older one or
+        another program it is taken in as ever (register 1379)"""
+        import re
+        import zipfile
+
+        def stated(path, change):
+            with zipfile.ZipFile(path) as z:
+                entries = [(name, z.read(name)) for name in z.namelist()]
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as out:
+                for name, data in entries:
+                    if name == "Document.xml":
+                        was = re.search(rb'ProgramVersion="([^"]*)"', data).group(1)
+                        now = change(was.decode()).encode()
+                        data = data.replace(was, now, 1)
+                    out.writestr(name, data)
+            return was != now
+
+        def revision(by):
+            return lambda v: re.sub(r"R(\d+)", lambda m: "R%d" % (int(m.group(1)) + by), v, count=1)
+
+        def release(by):
+            # the product's version, or without one FreeCAD's at the head
+            find = r"(?<= )(\d+)(?=\.\d+\.\d+\)$)" if v_product else r"^(\d+)"
+            return lambda v: re.sub(find, lambda m: str(int(m.group(1)) + by), v, count=1)
+
+        def both(first, second):
+            return lambda v: second(first(v))
+
+        probe, path = self.made("Probe")
+        FreeCAD.closeDocument(probe.Name)
+        with zipfile.ZipFile(path) as z:
+            v = re.search(rb'ProgramVersion="([^"]*)"', z.read("Document.xml")).group(1).decode()
+        v_product = re.search(r"\(\S+ \d+\.\d+\.\d+\)$", v)
+        cases = [
+            ("NewerRevision", revision(1), True),
+            ("NewerRelease", both(release(1), revision(-1)), True),
+            ("OlderRevision", revision(-1), False),
+            ("Same", lambda v: v, False),
+            ("AnotherProgram", lambda v: "99.1R999999 (Git) (Other 9999.1.1)", False),
+            ("NoVersion", lambda v: "", False),
+        ]
+        if v_product:
+            cases.append(("OlderRelease", both(release(-1), revision(1)), False))
+        for schema in (4, 5):
+            for name, change, stops in cases:
+                with self.subTest(name, schema=schema):
+                    doc, path = self.made("%s%d" % (name, schema), schema)
+                    self.other(path, "doc.Box.Width = 30", schema=schema)
+                    self.assertEqual(stated(path, change), name != "Same")
+                    with open(path, "rb") as f:
+                        theirs = f.read()
+                    self.edit(doc, "ours", lambda d: setattr(d.Box, "Length", 20))
+                    if not stops:
+                        doc.save()
+                        self.assertTrue(doc.getLastSavePull()["merged"])
+                        self.assertEqual((doc.Box.Length.Value, doc.Box.Width.Value), (20, 30))
+                        FreeCAD.closeDocument(doc.Name)
+                        continue
+                    for _ in range(2):
+                        with self.assertRaises(Exception) as caught:
+                            doc.save()
+                        self.assertIn("by a newer version of the program", str(caught.exception))
+                        self.assertIn(os.path.basename(path), str(caught.exception))
+                        self.assertIn("another name", str(caught.exception))
+                        self.assertTrue(doc.getLastSavePull()["stopped"])
+                        with open(path, "rb") as f:
+                            self.assertEqual(f.read(), theirs)
+                    self.assertEqual((doc.Box.Length.Value, doc.Box.Width.Value), (20, 10))
+                    aside = os.path.join(self.dir, "Aside" + os.path.basename(path))
+                    doc.saveAs(aside)
+                    self.edit(doc, "more", lambda d: setattr(d.Box, "Length", 25))
+                    doc.save()
+                    with open(path, "rb") as f:
+                        self.assertEqual(f.read(), theirs)
+                    FreeCAD.closeDocument(doc.Name)
+                    doc = self.track(FreeCAD.openDocument(aside))
+                    self.assertEqual(doc.Box.Length.Value, 25)
+                    FreeCAD.closeDocument(doc.Name)
+
     def testAFileOfOnesOwnThatIsNotReadWholeSaves(self):
         """The stop is for what another process saved: a document whose own
         file has a part this program cannot read saves as ever (register 1379)"""

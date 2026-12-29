@@ -999,6 +999,17 @@ class TestSteady(unittest.TestCase):
         self.assertEqual(fine["Triangles"], base["Triangles"])
         self.assertEqual(fine["Signature"], base["Signature"])
 
+    def test_the_signature_is_not_of_a_rounding(self):
+        # half a nanometre too, where a plain rounding would go either way
+        wall = self.study.Walls[0]
+        for off in (0.0, 0.0000005, 0.0000015, 0.0000025):
+            seen = set()
+            for noise in (0.0, 1e-12, -1e-12):
+                wall.Placement.Base = App.Vector(0, off + noise, 0)
+                self.doc.recompute()
+                seen.add(self.study.buildModel()["Signature"])
+            self.assertEqual(len(seen), 1, off)
+
     def test_what_a_steady_flow_needs(self):
         self.study.Group = [self.inlet]
         with self.assertRaisesRegex(ValueError, "needs an outlet"):
@@ -1115,14 +1126,17 @@ class TestSteady(unittest.TestCase):
     def test_it_is_kept_with_the_document(self):
         folder = tempfile.mkdtemp()
         try:
-            path = os.path.join(folder, "steady.TStd")
             before = self.study.buildModel()["Signature"]
-            self.doc.saveAs(path)
-            App.closeDocument(self.doc.Name)
-            self.doc = App.openDocument(path)
-            study = self.doc.getObject("Study")
-            self.assertEqual(study.Analysis, "Steady flow")
-            self.assertEqual(study.buildModel()["Signature"], before)
+            # a .FCStd writes its shapes as text: a zero that is a rounding off
+            # comes back with fewer digits (1264)
+            for ending in (".TStd", ".FCStd"):
+                path = os.path.join(folder, "steady" + ending)
+                self.doc.saveAs(path)
+                App.closeDocument(self.doc.Name)
+                self.doc = App.openDocument(path)
+                self.study = self.doc.getObject("Study")
+                self.assertEqual(self.study.Analysis, "Steady flow")
+                self.assertEqual(self.study.buildModel()["Signature"], before, ending)
         finally:
             shutil.rmtree(folder, ignore_errors=True)
 

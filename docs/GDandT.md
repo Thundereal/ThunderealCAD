@@ -2591,6 +2591,10 @@ with its count (`NOT_SHARED_YET`), so that the day the kernel keeps it the test 
 
 ### 10.32 A PMI view comes with its annotations, and so does its page (2026-12-25, register 1124)
 
+Since 2026-12-29 (register 1388) only with those selected: with none selected a new view is empty,
+and says how it is filled. What faces the reader is still what the page command offers to put into
+an empty one.
+
 A view made after the annotations had none of them, only a property put one in, and the page made
 of it said the model had no annotations.
 

@@ -804,7 +804,8 @@ Datum* Api::moveTargets(const std::vector<DatumTarget*>& targets, Datum* datum, 
     std::stable_sort(moved.begin(), moved.end(), [](const DatumTarget* a, const DatumTarget* b) {
         return a->Number.getValue() < b->Number.getValue();
     });
-    if (!datum) {
+    const bool fresh = !datum;
+    if (fresh) {
         auto first = moved.front();
         auto solid = AnnotationSet::solidOf(first->calloutReference());
         const std::string letter =
@@ -837,7 +838,7 @@ Datum* Api::moveTargets(const std::vector<DatumTarget*>& targets, Datum* datum, 
             last = std::max(last, other->Number.getValue());
             taken = taken || other->Number.getValue() == target->Number.getValue();
         }
-        if (taken) {
+        if (fresh || taken) {
             target->Number.setValue(last + 1);
         }
         auto now = datum->Targets.getValues();

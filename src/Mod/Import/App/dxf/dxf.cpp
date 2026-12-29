@@ -506,11 +506,13 @@ std::string CDxfWrite::getPlateFile(std::string fileSpec)
         string line;
         Base::ifstream inFile(fi);
 
-        while (!inFile.eof()) {
-            getline(inFile, line);
-            if (!inFile.eof()) {
-                outString << line << '\n';
-            }
+        // until a read fails, not until the end: a file that does not open, or
+        // breaks off, never comes to its end
+        while (getline(inFile, line)) {
+            outString << line << '\n';
+        }
+        if (!inFile.eof()) {
+            Base::Console().message("dxf unable to read %s!\n", fileSpec.c_str());
         }
     }
     return outString.str();
@@ -2478,7 +2480,9 @@ bool CDxfRead::get_next_record()
     }
 
     do {
-        if ((*m_ifs).eof()) {
+        // any read that failed, not the end alone: after it nothing more is read
+        // and the end never comes
+        if (!m_ifs->good()) {
             m_not_eof = false;
             return false;
         }
@@ -2494,7 +2498,7 @@ bool CDxfRead::get_next_record()
             return false;
         }
         m_record_type = (eDXFGroupCode_t)temp;
-        if ((*m_ifs).eof()) {
+        if (!m_ifs->good()) {
             return false;
         }
 

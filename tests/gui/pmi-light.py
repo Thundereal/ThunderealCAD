@@ -138,8 +138,10 @@ def port():
     ][0]
 
 
-def pixel(at):
-    ratio = port().devicePixelRatioF()
+def pixel(at, view=None):
+    """`view`: the view's widget, where many points are asked for: port() looks
+    through every widget of the window for it"""
+    ratio = (view or port()).devicePixelRatioF()
     return QtCore.QPoint(*viewport_point(Gui.ActiveDocument.ActiveView, at, ratio))
 
 
@@ -215,14 +217,15 @@ def same(a, b):
 
 
 def frame():
-    """What the 3D view shows, and how a pixel of the view is found in it"""
-    gl = port().findChildren(QtOpenGLWidgets.QOpenGLWidget)
-    gl = gl[0] if gl else port()
+    """What the 3D view shows, and how a point of the model is found in it"""
+    view = port()
+    gl = view.findChildren(QtOpenGLWidgets.QOpenGLWidget)
+    gl = gl[0] if gl else view
     img = gl.grabFramebuffer()
     ratio = img.width() / float(max(1, gl.width()))
 
     def at(p):
-        q = gl.mapFromGlobal(port().mapToGlobal(p))
+        q = gl.mapFromGlobal(view.mapToGlobal(pixel(p, view)))
         return int(q.x() * ratio), int(q.y() * ratio)
 
     return img, at
@@ -234,7 +237,7 @@ def colour(points, reach=3):
     img, at = frame()
     found = {}
     for point in points:
-        x0, y0 = at(pixel(point))
+        x0, y0 = at(point)
         best = None
         for y in range(y0 - reach, y0 + reach + 1):
             for x in range(x0 - reach, x0 + reach + 1):

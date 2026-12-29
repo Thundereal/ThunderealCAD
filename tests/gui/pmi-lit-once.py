@@ -122,8 +122,10 @@ def port():
     ][0]
 
 
-def pixel(at):
-    ratio = port().devicePixelRatioF()
+def pixel(at, view=None):
+    """`view`: the view's widget, where many points are asked for: port() looks
+    through every widget of the window for it"""
+    ratio = (view or port()).devicePixelRatioF()
     return QtCore.QPoint(*viewport_point(Gui.ActiveDocument.ActiveView, at, ratio))
 
 
@@ -240,8 +242,9 @@ def count(image, colour):
 
 def around(image, obj):
     """The part of the picture an annotation is in"""
-    ratio = port().devicePixelRatioF()
-    at = [pixel(p) for p in strokes(obj)]
+    view = port()
+    ratio = view.devicePixelRatioF()
+    at = [pixel(p, view) for p in strokes(obj)]
     box = QtCore.QRect(QtCore.QPoint(min(p.x() for p in at), min(p.y() for p in at)),
                        QtCore.QPoint(max(p.x() for p in at), max(p.y() for p in at)))
     box.adjust(-4, -4, 4, 4)
@@ -363,6 +366,10 @@ def run():
             double_click_object(width)
             for obj, other in ((deep, width), (width, deep), (text, width)):
                 go(obj)
+                # the one panel goes and the other comes, a moment after the click
+                end = time.monotonic() + 10
+                while not shows(obj) and time.monotonic() < end:
+                    settle(0.1)
                 check("precondition: by %s the panel went on to %s" % (how, obj.Name), shows(obj),
                       panel() is not None and panel().property("annotation"))
                 Gui.Selection.clearSelection()

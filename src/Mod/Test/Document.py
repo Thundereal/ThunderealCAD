@@ -17863,6 +17863,43 @@ class OneFileOneDocumentCases(unittest.TestCase):
             self.tearDown()
             self.setUp()
 
+    def testOneOpenIsLeftAsItIsWhenOpenedAgain(self):
+        # Opened again, a document was finished as if it had just been read:
+        # what was to be recomputed counted as done (register 1420)
+        for folder in (False, True):
+            doc, name = self.saved(folder)
+            self.change(doc, "A", 7)
+            self.assertIn("Touched", doc.A.State)
+            steps = doc.UndoCount
+            for _ in range(2):
+                self.assertEqual(FreeCAD.openDocument(os.path.join(self.real, name)), doc)
+                self.assertEqual((doc.A.Integer, doc.UndoCount), (7, steps))
+                self.assertIn("Touched", doc.A.State)
+            self.assertTrue(doc.recompute())
+            self.closeAll()
+            shutil.rmtree(self.real)
+            os.makedirs(self.real)
+
+    def testALinkThatWaitsFindsOneOpenAlready(self):
+        # Opened again, a document is still given to the links that wait for
+        # its file, and is left as it is for all else (register 1420)
+        doc, name = self.saved(False)
+        path = os.path.join(self.real, name)
+        main = FreeCAD.newDocument("OneFileMain")
+        main.addObject("App::Link", "L").LinkedObject = doc.A
+        mainPath = os.path.join(self.real, "OneFileMain.TStd")
+        main.saveAs(mainPath)
+        self.closeAll()
+        os.remove(path)
+        main = FreeCAD.openDocument(mainPath)
+        self.assertIsNone(main.L.LinkedObject)
+        doc, name = self.saved(False)
+        self.change(doc, "A", 7)
+        self.assertEqual(FreeCAD.openDocument(path), doc)
+        self.assertEqual(main.L.LinkedObject, doc.A)
+        self.assertIn("Touched", doc.A.State)
+        self.assertEqual(doc.A.Integer, 7)
+
     def testACopyElsewhereIsAnotherDocument(self):
         doc, name = self.saved(False)
         elsewhere = os.path.join(self.dir, "elsewhere")

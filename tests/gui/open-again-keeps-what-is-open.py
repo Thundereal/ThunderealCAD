@@ -8,7 +8,7 @@ been changed in it since was gone.
 A host with a box and a link into another file, which is taken away. Claims, in both
 formats: the host opens; edited, and its file opened again by the window, and then by a
 script, it is the same document with the edits; so it is where a document that links to
-the host is opened. Not edited, and the other file back in its place, opening it again
+the host is opened. It still counts as changed, so closing it asks (1420). Not edited, and the other file back in its place, opening it again
 finds the link.
 """
 import os
@@ -103,6 +103,8 @@ def of_the_format(ext):
               len(docs) == 1 and docs[0].Name == name and docs[0].Mine.Length.Value == 77
               and docs[0].UndoCount > 0,
               [(d.Name, d.Mine.Length.Value, d.UndoCount) for d in docs])
+        check("%s: opened again %s, it still counts as changed" % (ext, what),
+              bool(docs) and FreeCADGui.getDocument(docs[0].Name).Modified)
         if not docs or docs[0].Mine.Length.Value != 77:
             break
     close_all()

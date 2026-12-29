@@ -60,6 +60,7 @@
 #include "LogMoveKeep.h"
 #include "Property.h"
 #include "PropertyPythonObject.h"
+#include "PropertyRestoreMark.h"
 #include "RecomputeHook.h"
 #include "TransactionLog.h"
 #include "TransactionStore.h"
@@ -469,6 +470,117 @@ bool writeAtomic(const std::string& name, const std::function<bool(std::ostream&
 // --------------------------------------------------------------------------
 // The worker's side
 
+/** The values of a job's copy that something other than a recompute changed
+ * since they were read, each as it was read: what the asking process has. Its
+ * recompute writing a value the open wrote already -- the drawing a page made
+ * of a view as it was restored -- changes nothing, so the Recorder is told
+ * nothing, and the asking process kept the old one, up to date by its state
+ * (docs/WorkerProcess.md sec 133).
+ */
+class AsRead
+{
+public:
+    static AsRead& instance()
+    {
+        // Never destroyed: a value may hold Python's, which ends before
+        static AsRead* const asRead = new AsRead;
+        return *asRead;
+    }
+
+    /// A copy is about to be opened: the values of the last one are over
+    void open(bool on)
+    {
+        opening = on;
+        if (!on) {
+            return;
+        }
+        copies.clear();
+        change = GetApplication().signalBeforeChangeObject.connect(
+            [this](const DocumentObject& obj, const Property& prop) { before(obj, prop); });
+        gone = GetApplication().signalDeleteDocument.connect(
+            [this](const Document& doc) { copies.erase(&doc); });
+    }
+
+    /// The copy, or a document it links to, has its values
+    void read(const Document& doc)
+    {
+        if (opening) {
+            copies[&doc];
+        }
+    }
+
+    /// The properties of `obj` that no longer have the value read. None is
+    /// kept of it from here: what it has now is what is sent
+    std::vector<Property*> changed(const DocumentObject& obj)
+    {
+        std::vector<Property*> props;
+        auto copy = copies.find(obj.getDocument());
+        if (copy == copies.end()) {
+            return props;
+        }
+        auto it = copy->second.find(obj.getID());
+        if (it == copy->second.end()) {
+            return props;
+        }
+        for (auto& [name, was] : it->second) {
+            auto prop = obj.getPropertyByName(name.c_str());
+            // One whose type keeps no copy of a value may have changed
+            if (prop && (!was || was->getTypeId() != prop->getTypeId() || !prop->isSame(*was))) {
+                props.push_back(prop);
+            }
+        }
+        copy->second.erase(it);
+        return props;
+    }
+
+    bool paused = false;  ///< a recompute writes: the Recorder notes it
+
+    /// Paused while it lives
+    struct Pause
+    {
+        Pause() { instance().paused = true; }
+        ~Pause() { instance().paused = false; }
+        Pause(const Pause&) = delete;
+        Pause& operator=(const Pause&) = delete;
+    };
+
+private:
+    void before(const DocumentObject& obj, const Property& prop)
+    {
+        const char* name = prop.getName();
+        auto copy = copies.find(obj.getDocument());
+        // Not an Input, which no execute() writes, nor a link: what an open
+        // mends of one is the design's, mended by the other process too. Nor
+        // a Python object: a Proxy says itself anew as it is restored, and
+        // the other process has its own
+        if (paused || !name || copy == copies.end() || !goesBack(prop)
+            || prop.testStatus(Property::Input)
+            || prop.isDerivedFrom(PropertyLinkBase::getClassTypeId())
+            || prop.isDerivedFrom(PropertyPythonObject::getClassTypeId())) {
+            return;
+        }
+        auto& values = copy->second;
+        // Read from a row of the log, as the copy moves along it: the value
+        // the asking process has now
+        if (obj.getDocument()->isPerformingTransaction() || PropertyRestoreMark::isMarked(prop)) {
+            if (auto it = values.find(obj.getID()); it != values.end()) {
+                it->second.erase(name);
+            }
+            return;
+        }
+        auto& kept = values[obj.getID()];
+        if (!kept.count(name)) {
+            kept.emplace(name, std::unique_ptr<Property>(prop.copyBeforeChange()));
+        }
+    }
+
+    using Values = std::map<std::string, std::unique_ptr<Property>>;
+    bool opening = false;
+    std::map<const Document*, std::map<long, Values>> copies;
+    fastsignals::scoped_connection change;
+    fastsignals::scoped_connection gone;
+};
+
 /// Notes, for each object the recompute executes, what its execute() wrote
 class Recorder: public RecomputeHook
 {
@@ -589,6 +701,24 @@ public:
             && std::any_of(added.begin(), added.end(), [&](const auto& a) {
                    return a.first == &obj && a.second == prop.getName();
                });
+    }
+
+    /// What was made and is not what the other process has, though no
+    /// execute() changed it: the copy's open had made the same. With the
+    /// last execute() of its object; of one in error, no more than it wrote
+    void addUntold()
+    {
+        for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
+            if (!it->obj->isAttachedToDocument()) {
+                continue;
+            }
+            for (auto prop : AsRead::instance().changed(*it->obj)) {
+                if (!it->here && !it->res && !addedUnsaved(*it->obj, *prop)
+                    && seen.insert(prop).second) {
+                    it->writes.emplace_back(it->obj, prop);
+                }
+            }
+        }
     }
 
     /// Why the other process cannot take it in by values, empty if it can
@@ -1025,7 +1155,11 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
             dueBefore.insert(obj);
         }
     }
-    doc->recompute(objs);
+    {
+        AsRead::Pause pause;
+        doc->recompute(objs);
+    }
+    recorder.addUntold();
     // Asked for by an execute() of the job, and not of the job: due there
     // too (docs/WorkerProcess.md sec 125)
     json due = json::array();
@@ -1347,6 +1481,16 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
 const bool registered = WorkerPool::registerKind(RecomputeKind, makeRecompute);
 
 }  // namespace
+
+void WorkerRecompute::openingCopy(bool on)
+{
+    AsRead::instance().open(on);
+}
+
+void WorkerRecompute::valuesRead(Document& doc)
+{
+    AsRead::instance().read(doc);
+}
 
 bool WorkerRecompute::notSaved(const Property& prop)
 {

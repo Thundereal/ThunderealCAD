@@ -305,6 +305,7 @@ class _MadeAtOpen(_Counted):
             obj.Drawn = drawn
 
     def onDocumentRestored(self, obj):
+        obj.Proxy = self
         self.make(obj)
         obj.Aside = 1
 
@@ -4443,7 +4444,7 @@ class TestWorkerRecompute(unittest.TestCase):
     def testAViewsOwnSettingChangesItsDrawing(self):
         """A page kept up to date draws its views as the worker's copy opens:
         what the recompute draws then is no change there, and comes back all
-        the same (docs/WorkerProcess.md sec 127)"""
+        the same (docs/WorkerProcess.md sec 133)"""
         import Draft
         import TechDraw  # noqa: F401
 
@@ -4482,7 +4483,7 @@ class TestWorkerRecompute(unittest.TestCase):
     def testWhatAnOpenMadeAlreadyComesBack(self):
         """An object whose result is made as its document is restored, written
         only where it differs: the worker's recompute writes nothing, and the
-        value comes back (docs/WorkerProcess.md sec 127). What the open wrote
+        value comes back (docs/WorkerProcess.md sec 133). What the open wrote
         and the recompute put back is not sent; one in error sends no more
         than its execute() wrote; and a change made here meanwhile stands"""
         obj = self.doc.addObject("App::FeaturePython", "Drawn")
@@ -4509,6 +4510,7 @@ class TestWorkerRecompute(unittest.TestCase):
             self.assertEqual((obj.Drawn, obj.Aside), ("<%d>" % value, 0))
             self.assertIn("Drawn", written)
             self.assertNotIn("Input", written)
+            self.assertNotIn("Proxy", written)
         # one in error
         obj.Input = -1
         self.byWorker()
@@ -6170,7 +6172,7 @@ class TestWorkerRecompute(unittest.TestCase):
         Of the file as it was linked to that is no edit either, and in no undo
         step. Closed once more, and opened between two recomputes, a worker's
         answer is the program's, or there is none (register 1400,
-        docs/WorkerProcess.md sec 132)"""
+        docs/WorkerProcess.md sec 133)"""
         document = App.ParamGet("User parameter:BaseApp/Preferences/Document")
         log = document.GetInt("TransactionLog", 2)
         self.addCleanup(document.SetInt, "TransactionLog", log)

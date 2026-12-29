@@ -1857,21 +1857,22 @@ class UndoRedoCases(unittest.TestCase):
                 self.Doc.undo()
                 self.assertEqual(obj.Links, stored)
 
-    def testAnObjectRemovedAfterWhatItLinksTo(self):
-        """In one step, as Delete does with both selected"""
+    def testAnObjectWithLinksRemoved(self):
+        """Alone, and in one step with what it links to, as Delete does with both
+        selected: the removal itself empties the object's links first"""
         self.Doc.UndoMode = 1
         for kind in ("App::PropertyLinkSubList", "App::PropertyLinkSubListGlobal"):
-            for target_first in (True, False):
-                with self.subTest(kind, target_first=target_first):
+            for order in (("links",), ("target", "links"), ("links", "target")):
+                with self.subTest(kind, order=order):
                     target = self.Doc.addObject("App::FeatureTest", "Target").Name
                     obj = self.Doc.addObject("App::FeaturePython", "Links")
                     name = obj.Name
                     obj.addProperty(kind, "Links")
                     obj.Links = [(self.Doc.getObject(target), "Face1")]
                     self.Doc.recompute()
-                    self.Doc.openTransaction("Remove both")
-                    for each in (target, name) if target_first else (name, target):
-                        self.Doc.removeObject(each)
+                    self.Doc.openTransaction("Remove")
+                    for each in order:
+                        self.Doc.removeObject(target if each == "target" else name)
                     self.Doc.commitTransaction()
                     self.Doc.undo()
                     self.assertEqual(

@@ -1,15 +1,16 @@
-"""An object deleted together with the part it refers to (register 1399).
+"""An object with links to a part's elements deleted, alone and with the part
+(register 1399).
 
-The part's removal takes it out of the other's list of links to elements, then
-that object goes, in the same undo step. The step keeps a copy of the list as it
-was and asks that copy for its status: that read past the end of an empty list,
-and the program was gone.
+A removal empties the object's own links first, in the same undo step. The step
+keeps a copy of the list as it was and asks that copy for its status: that read
+past the end of an empty list, and the program was gone.
 
 Claims, for a FEM material and a beam section, a Draft dimension and facebinder
-and a BIM space, whichever of the two was selected first:
-  - Delete removes both;
-  - undo brings both back, the object with the links it had, and redo removes
-    them again.
+and a BIM space, deleted alone and with the part, whichever of the two was
+selected first:
+  - Delete removes what was selected;
+  - undo brings it back, the object with the links it had, and redo removes it
+    again.
 
 GT_ONLY names the kinds to run.
 """
@@ -98,8 +99,8 @@ def links(doc, name, prop):
     return obj and [(o.Name, tuple(subs)) for o, subs in getattr(obj, prop)]
 
 
-def deleted(kind, make, part_first):
-    what = "%s, the %s selected first" % (kind, "part" if part_first else "object")
+def deleted(kind, make, selected):
+    what = "%s, %s selected" % (kind, " and ".join(selected))
     note("INFO now " + what)
     doc = FreeCAD.newDocument("Deleted")
     doc.UndoMode = 1
@@ -112,22 +113,23 @@ def deleted(kind, make, part_first):
     stored = links(doc, name, prop)
     check(what + ": it links to the part", stored and stored[0][0] == "Box", stored)
     FreeCADGui.Selection.clearSelection()
-    for each in ("Box", name) if part_first else (name, "Box"):
+    names = ["Box" if each == "part" else name for each in selected]
+    for each in names:
         FreeCADGui.Selection.addSelection(doc.Name, each)
     FreeCADGui.runCommand("Std_Delete")
     settle(0.5)
 
     def gone():
-        return doc.getObject("Box") is None and doc.getObject(name) is None
+        return not any(doc.getObject(each) for each in names)
 
-    check(what + ": Delete removes both", gone(), [o.Name for o in doc.Objects])
+    check(what + ": Delete removes", gone(), [o.Name for o in doc.Objects])
     doc.undo()
     settle(0.3)
     there = links(doc, name, prop)
-    check(what + ": undo brings both back", doc.getObject("Box") and there == stored, there)
+    check(what + ": undo brings back", doc.getObject("Box") and there == stored, there)
     doc.redo()
     settle(0.3)
-    check(what + ": redo removes both", gone(), [o.Name for o in doc.Objects])
+    check(what + ": redo removes", gone(), [o.Name for o in doc.Objects])
     FreeCAD.closeDocument(doc.Name)
     settle(0.2)
 
@@ -145,9 +147,9 @@ def run():
             kind = make.__name__
             if ONLY and kind not in ONLY:
                 continue
-            for part_first in (True, False):
+            for selected in (("object",), ("part", "object"), ("object", "part")):
                 try:
-                    deleted(kind, make, part_first)
+                    deleted(kind, make, selected)
                 except Exception:
                     check(kind + ": ran to its end", False, traceback.format_exc())
                     for each in list(FreeCAD.listDocuments()):

@@ -11,8 +11,11 @@ Such a value is lost as one is whose file is not there, with its own reason, and
 file is written back as it was found, for a repair, until the object has a value again.
 """
 
+import json
 import os
 import re
+import subprocess
+import sys
 import zipfile
 
 import FreeCAD
@@ -28,6 +31,101 @@ WHY = {
     "Mesh": "its stored mesh cannot be read",
     "Points": "its stored points cannot be read",
 }
+
+# What testWithoutTheMemoryItIsStillToBeRead has a process of its own do
+WITHOUT_MEMORY = '''
+import ctypes, json, os, sys, traceback
+import FreeCAD, Part
+import parttests
+
+parttests.__path__[:0] = [os.environ["MEMORY_MODULES"].split(os.pathsep)[0]]
+sys.path[:0] = os.environ["MEMORY_MODULES"].split(os.pathsep)[1:]
+from MemoryBound import MemoryBound, NoBound
+from parttests.LostFileSaveTest import _Heard
+
+path, again = os.environ["MEMORY_FILE"], os.environ["MEMORY_AGAIN"]
+small = os.path.join(os.path.dirname(path), "small-" + os.path.basename(path))
+told = {}
+
+
+def outcome(what):
+    try:
+        return what()
+    except Exception as error:
+        return type(error).__name__
+
+
+def points(doc):
+    return doc.Many.Shape.Edges[0].Curve.NbPoles
+
+
+def takeLargePieces():
+    """What the process has free already is no part of the bound: each piece of it that
+    would do for the two million points, 48 MB, is taken"""
+    malloc = ctypes.CDLL("ucrtbase" if sys.platform == "win32" else None).malloc
+    malloc.restype, malloc.argtypes = ctypes.c_void_p, [ctypes.c_size_t]
+    for taken in range(1000):
+        try:
+            if not malloc(40 << 20):
+                return taken
+        except OSError:  # the program has it throw on Windows
+            return taken
+    return "no end of it"
+
+
+try:
+    # Else a shape once read is at hand for the next document with it
+    FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Part").SetBool(
+        "ImmutableShapeValues", False
+    )
+    # What an open takes once is not to be had from the bound: a program without the
+    # memory for its own small pieces may end there
+    doc = FreeCAD.newDocument("Small")
+    doc.addObject("Part::Feature", "Many").Shape = Part.makeLine((0, 0, 0), (1, 0, 0))
+    doc.saveAs(small)
+    FreeCAD.closeDocument(doc.Name)
+    doc = FreeCAD.openDocument(small)
+    outcome(lambda: points(doc))
+    FreeCAD.closeDocument(doc.Name)
+    # Without a window the shape of an .FCStd is asked for by the open itself
+    late = path.endswith(".TStd")
+    if late:
+        doc = FreeCAD.openDocument(path)
+    bound = MemoryBound(32 << 20)
+    try:
+        told["taken"] = takeLargePieces()
+        with _Heard() as heard:
+            if not late:
+                doc = FreeCAD.openDocument(path)
+            told["read"] = [outcome(lambda: points(doc)) for _ in range(3)]
+        told["saved"] = outcome(doc.save)
+    finally:
+        bound.release()
+    told["heard"] = heard.lines
+    told["state"] = doc.Many.isValid() or doc.Many.getStatusString()
+    told["with room"] = points(doc)
+    doc.saveAs(again)
+    FreeCAD.closeDocument(doc.Name)
+    told["saved again"] = points(FreeCAD.openDocument(again))
+except NoBound as why:
+    told["no bound"] = str(why)
+except Exception:
+    told["error"] = traceback.format_exc()
+with open(os.environ["MEMORY_OUT"], "w", encoding="utf-8") as out:
+    json.dump(told, out)
+os._exit(0)
+'''
+
+
+def consoleExe():
+    """The console program beside this build, named after the running one"""
+    ext = ".exe" if sys.platform == "win32" else ""
+    base = os.path.splitext(os.path.basename(sys.executable))[0]
+    for name in (base if base.endswith("Cmd") else base + "Cmd", "FreeCADCmd"):
+        exe = os.path.join(FreeCAD.getHomePath(), "bin", name + ext)
+        if os.path.isfile(exe):
+            return exe
+    return None
 
 
 def stored(path, name):
@@ -433,24 +531,14 @@ class UnreadFileTest(_Base):
                     self.assertTrue(all(obj.isValid() for obj in doc.Objects))
                     FreeCAD.closeDocument(doc.Name)
 
-    def outcome(self, what):
-        """What a call gives, or the name of the error it ends with"""
-        try:
-            return what()
-        except Exception as error:
-            return type(error).__name__
-
     def testWithoutTheMemoryItIsStillToBeRead(self):
         """No damage of the file: told once, read again once there is room, and no save
         writes an empty shape for it"""
-        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Part")
-        kept = group.GetBool("ImmutableShapeValues", True)
-        # Else a .TStd's shape is at hand from the document that wrote it
-        group.SetBool("ImmutableShapeValues", False)
-        self.addCleanup(group.SetBool, "ImmutableShapeValues", kept)
+        exe = consoleExe()
+        self.assertTrue(exe, "no console program beside this build")
         # One curve of many points: it is one piece of memory that is not to be had, and
         # not each of ten thousand small ones, which no program lives through
-        many = 1000000
+        many = 2000000
         curve = Part.BSplineCurve()
         curve.buildFromPolesMultsKnots(
             [FreeCAD.Vector(i / 7, i % 13 / 3, i % 5 / 9) for i in range(many)],
@@ -459,10 +547,9 @@ class UnreadFileTest(_Base):
             False,
             1,
         )
-
-        def points(doc):
-            return doc.Many.Shape.Edges[0].Curve.NbPoles
-
+        script = self.path("memory.py")
+        with open(script, "w", encoding="ascii") as out:
+            out.write(WITHOUT_MEMORY)
         for ext in FORMATS:
             with self.subTest(ext=ext):
                 doc = FreeCAD.newDocument("Large")
@@ -473,34 +560,40 @@ class UnreadFileTest(_Base):
                 FreeCAD.closeDocument(doc.Name)
                 with open(path, "rb") as file:
                     was = file.read()
-                if ext == ".TStd":
-                    doc = FreeCAD.openDocument(path)
-                bound = MemoryBound(16 << 20)
-                try:
-                    with _Heard() as heard:
-                        if ext != ".TStd":
-                            # Without a window its shape is asked for by the open itself
-                            doc = FreeCAD.openDocument(path)
-                        got = [self.outcome(lambda: points(doc)) for _ in range(3)]
-                    saved = self.outcome(doc.save)
-                finally:
-                    bound.release()
-                self.assertEqual(got, ["MemoryError"] * 3)
-                told = [line for line in heard.lines if "not enough memory" in line]
-                self.assertEqual(len(told), 1, told)
-                self.assertIn("Many: ", told[0])
+                # Read by a process that never had the curve: one that had it has its memory
+                # still, and gives it to the reading, which takes no more then
+                home, told = self.path("home" + ext[1:]), self.path("told" + ext + ".json")
+                os.makedirs(home)
+                env = dict(
+                    os.environ,
+                    FREECAD_USER_HOME=home,
+                    MEMORY_OUT=told,
+                    MEMORY_FILE=path,
+                    MEMORY_AGAIN=self.path("again" + ext),
+                    MEMORY_MODULES=os.pathsep.join(
+                        os.path.dirname(os.path.abspath(file))
+                        for file in (__file__, sys.modules["MemoryBound"].__file__)
+                    ),
+                )
+                env.pop("FREECAD_USER_DATA", None)
+                done = subprocess.run([exe, script], capture_output=True, timeout=300, env=env)
+                said = (done.stdout + done.stderr).decode("utf-8", "replace")[-2000:]
+                self.assertTrue(os.path.exists(told), (done.returncode, said))
+                with open(told, encoding="utf-8") as file:
+                    got = json.load(file)
+                if "no bound" in got:
+                    self.skipTest(got["no bound"])
+                self.assertNotIn("error", got)
+                self.assertEqual(got["read"], ["MemoryError"] * 3, got)
+                heard = [line for line in got["heard"] if "not enough memory" in line]
+                self.assertEqual(len(heard), 1, heard)
+                self.assertIn("Many: ", heard[0])
                 # Nothing takes the place of the file
-                self.assertEqual(saved, "MemoryError")
+                self.assertEqual(got["saved"], "MemoryError")
                 with open(path, "rb") as file:
                     self.assertEqual(file.read(), was)
-                self.assertTrue(doc.Many.isValid(), doc.Many.getStatusString())
-                self.assertEqual(points(doc), many)
-                again = self.path("again" + ext)
-                doc.saveAs(again)
-                FreeCAD.closeDocument(doc.Name)
-                doc = FreeCAD.openDocument(again)
-                self.assertEqual(points(doc), many)
-                FreeCAD.closeDocument(doc.Name)
+                self.assertIs(got["state"], True)
+                self.assertEqual((got["with room"], got["saved again"]), (many, many))
 
 
 # The cases of the class it is made from run there

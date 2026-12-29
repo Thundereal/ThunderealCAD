@@ -7735,10 +7735,12 @@ std::string Document::getSaveFileName() const
 std::string Document::getFileInTheWay() const
 {
     const std::string target = getSaveFileName();
-    if (target == FileName.getStrValue() || !Base::FileInfo(target).exists())
+    const DiskStamp there = DiskStamp::of(target);
+    if (target == FileName.getStrValue()
+        || (!there.valid() && !Base::FileInfo(target).exists()))
         return {};
     const auto own = d->ownStamps.find(FileHistory::pathKey(target));
-    if (own != d->ownStamps.end() && DiskStamp::of(target).sameAs(own->second))
+    if (own != d->ownStamps.end() && there.sameAs(own->second))
         return {};
     return target;
 }

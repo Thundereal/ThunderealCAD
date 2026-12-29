@@ -63,6 +63,12 @@ private:
     std::string m_filter;
 };
 
+/** A file \a prop is given by a caller: from the sandbox, checked as a read of
+ * the caller's. Throws if it may not be read. The document's own files and the
+ * ones the program ships may; nothing is asked of the user's or the program's
+ * own calls. */
+AppExport void checkFileGiven(const Property& prop, const std::string& path);
+
 /** File include properties
   * This property doesn't only save the file name like PropertyFile
   * it also includes the file itself into the document. The file

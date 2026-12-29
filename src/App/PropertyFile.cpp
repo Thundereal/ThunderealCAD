@@ -65,12 +65,13 @@ bool isInside(const std::string& path, const std::string& folder)
     return !dir.empty() && path.size() > dir.size() + 1 && path.compare(0, dir.size(), dir) == 0
         && path[dir.size()] == '/';
 }
+}  // namespace
 
 /// A path given to \a prop by a caller in the sandbox: the program reads the
 /// file for it, now or at a recompute, so it is the caller's to read
 /// (register 1350). The document's own files and the ones the program ships
 /// are; what the program itself sets does not come here.
-void checkFileRead(const Property& prop, const std::string& path)
+void App::checkFileGiven(const Property& prop, const std::string& path)
 {
     if (path.empty() || !ExpressionSecurity::Runtime::scopeActive()) {
         return;
@@ -95,7 +96,6 @@ void checkFileRead(const Property& prop, const std::string& path)
         throw;
     }
 }
-}  // namespace
 
 
 PropertyFileIncluded::PropertyFileIncluded() = default;
@@ -289,7 +289,7 @@ bool isIOFile(PyObject* file)
 
 void PropertyFileIncluded::setGiven(const std::string& path, const char* name)
 {
-    checkFileRead(*this, path);
+    checkFileGiven(*this, path);
     setValue(path.c_str(), name);
 }
 
@@ -686,7 +686,7 @@ void PropertyFile::setGiven(const std::string& path)
 {
     // The one it has is named already
     if (path != getStrValue()) {
-        checkFileRead(*this, path);
+        checkFileGiven(*this, path);
     }
     setValue(path.c_str());
 }

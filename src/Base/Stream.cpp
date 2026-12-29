@@ -23,6 +23,9 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
+#include <string>
+
 #ifndef _PreComp_
 # include <QBuffer>
 # include <QByteArray>
@@ -34,6 +37,7 @@
 # endif
 #endif
 #include <iomanip>
+#include "Exception.h"
 #include "Stream.h"
 #include <CXX/Objects.hxx>
 
@@ -114,13 +118,27 @@ InputStream::InputStream(std::istream &rin, bool binary)
 
 InputStream::~InputStream() = default;
 
+void InputStream::endsEarly(std::size_t count)
+{
+    THROWM(Base::BadFormatError,
+           "The data ends before the " + std::to_string(count) + " items it says it has")
+}
+
 InputStream& InputStream::operator>>(std::string &s)
 {
     if(_binary) {
-        uint32_t len;
+        uint32_t len = 0;
         (*this) >> len;
-        s.resize(len);
-        _in.read(&s[0],len);
+        // The length is the file's word, as in readItems()
+        constexpr std::size_t step = std::size_t(1) << 16U;
+        s.clear();
+        for (std::size_t have = 0; have < len && _in;) {
+            const std::size_t more = std::min<std::size_t>(len - have, std::max(step, have));
+            s.resize(have + more);
+            _in.read(&s[have], static_cast<std::streamsize>(more));
+            have += static_cast<std::size_t>(_in.gcount());
+            s.resize(have);
+        }
         return *this;
     }
 

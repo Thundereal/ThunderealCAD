@@ -342,18 +342,18 @@ void PropertyVectorList::saveStream(Base::OutputStream &str) const
 
 void PropertyVectorList::restoreStream(Base::InputStream &str, unsigned uCt)
 {
-    std::vector<Base::Vector3d> values(uCt);
+    std::vector<Base::Vector3d> values;
     if (!isSinglePrecision()) {
-        for (auto & it : values) {
+        str.readItems(values, uCt, [&str](Base::Vector3d &it) {
             str >> it.x >> it.y >> it.z;
-        }
+        });
     }
     else {
-        float x,y,z;
-        for (auto & it : values) {
+        str.readItems(values, uCt, [&str](Base::Vector3d &it) {
+            float x {}, y {}, z {};
             str >> x >> y >> z;
             it.Set(x, y, z);
-        }
+        });
     }
     setValues(std::move(values));
 }
@@ -431,9 +431,10 @@ void _PropertyVectorList::restoreStream(Base::InputStream &str, unsigned uCt)
     // list wrote past aboutToSetValue() and then replaced it with the
     // zeros `values` was made of (found when the list went private,
     // docs/TransactionLogJournal.md 23.6).
-    std::vector<Base::Vector3f> values(uCt);
-    for(auto &v : values)
+    std::vector<Base::Vector3f> values;
+    str.readItems(values, uCt, [&str](Base::Vector3f &v) {
         str >> v.x >> v.y >> v.z;
+    });
     setValues(std::move(values));
 }
 
@@ -668,21 +669,20 @@ void PropertyMatrixList::saveStream(Base::OutputStream &str) const
 void PropertyMatrixList::restoreStream(Base::InputStream &str, unsigned uCt)
 {
     std::vector<Base::Matrix4D> values;
-    values.reserve(uCt);
-    for (unsigned i=0; i<uCt; ++i) {
-        double a11, a12, a13, a14,
-               a21, a22, a23, a24,
-               a31, a32, a33, a34,
-               a41, a42, a43, a44;
+    str.readItems(values, uCt, [&str](Base::Matrix4D &it) {
+        double a11 {}, a12 {}, a13 {}, a14 {},
+               a21 {}, a22 {}, a23 {}, a24 {},
+               a31 {}, a32 {}, a33 {}, a34 {},
+               a41 {}, a42 {}, a43 {}, a44 {};
         str >> a11 >> a12 >> a13 >> a14
             >> a21 >> a22 >> a23 >> a24
             >> a31 >> a32 >> a33 >> a34
             >> a41 >> a42 >> a43 >> a44;
-        values.emplace_back(a11, a12, a13, a14,
+        it = Base::Matrix4D(a11, a12, a13, a14,
                             a21, a22, a23, a24,
                             a31, a32, a33, a34,
                             a41, a42, a43, a44);
-    }
+    });
     setValues(std::move(values));
 }
 
@@ -1175,26 +1175,23 @@ void PropertyPlacementList::saveStream(Base::OutputStream &str) const
 
 void PropertyPlacementList::restoreStream(Base::InputStream &str, unsigned uCt)
 {
-    std::vector<Base::Placement> values(uCt);
+    std::vector<Base::Placement> values;
     if (!isSinglePrecision()) {
-        for (auto & it : values) {
+        str.readItems(values, uCt, [&str](Base::Placement &it) {
             Base::Vector3d pos;
-            double q0, q1, q2, q3;
+            double q0 {}, q1 {}, q2 {}, q3 {};
             str >> pos.x >> pos.y >> pos.z >> q0 >> q1 >> q2 >> q3;
-            Base::Rotation rot(q0,q1,q2,q3);
             it.setPosition(pos);
-            it.setRotation(rot);
-        }
+            it.setRotation(Base::Rotation(q0,q1,q2,q3));
+        });
     }
     else {
-        float x,y,z,q0,q1,q2,q3;
-        for (auto & it : values) {
+        str.readItems(values, uCt, [&str](Base::Placement &it) {
+            float x {}, y {}, z {}, q0 {}, q1 {}, q2 {}, q3 {};
             str >> x >> y >> z >> q0 >> q1 >> q2 >> q3;
-            Base::Vector3d pos(x, y, z);
-            Base::Rotation rot(q0,q1,q2,q3);
-            it.setPosition(pos);
-            it.setRotation(rot);
-        }
+            it.setPosition(Base::Vector3d(x, y, z));
+            it.setRotation(Base::Rotation(q0,q1,q2,q3));
+        });
     }
     setValues(std::move(values));
 }

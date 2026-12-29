@@ -1522,18 +1522,16 @@ void PropertyFloatList::saveStream(Base::OutputStream &str) const
 
 void PropertyFloatList::restoreStream(Base::InputStream &str, unsigned uCt)
 {
-    std::vector<double> values(uCt);
+    std::vector<double> values;
     if (!isSinglePrecision()) {
-        for (double & it : values) {
-            str >> it;
-        }
+        str.readItems(values, uCt, [&str](double &it) { str >> it; });
     }
     else {
-        for (double & it : values) {
-            float val;
+        str.readItems(values, uCt, [&str](double &it) {
+            float val {};
             str >> val;
             it = val;
-        }
+        });
     }
     setValues(std::move(values));
 }
@@ -1601,9 +1599,8 @@ void _PropertyFloatList::saveStream(Base::OutputStream &str) const {
 
 void _PropertyFloatList::restoreStream(Base::InputStream &str, unsigned uCt)
 {
-    std::vector<float> values(uCt);
-    for(auto &v : values)
-        str >> v;
+    std::vector<float> values;
+    str.readItems(values, uCt, [&str](float &v) { str >> v; });
     setValues(std::move(values));
 }
 
@@ -2908,12 +2905,12 @@ void PropertyColorList::saveStream(Base::OutputStream &str) const
 
 void PropertyColorList::restoreStream(Base::InputStream &str, unsigned uCt)
 {
-    std::vector<Color> values(uCt);
-    uint32_t value; // must be 32 bit long
-    for (auto & it : values) {
+    std::vector<Color> values;
+    str.readItems(values, uCt, [&str](Color &it) {
+        uint32_t value = 0; // must be 32 bit long
         str >> value;
         it.setPackedValue(value);
-    }
+    });
     setValues(std::move(values));
 }
 
@@ -3983,10 +3980,10 @@ namespace {
 /// knows what the file's era means by them.
 std::vector<MaterialAppearance> parseMaterialStream(Base::InputStream &str, unsigned uCt)
 {
-    std::vector<MaterialAppearance> values(uCt);
-    uint32_t value; // must be 32 bit long
-    float valueF;
-    for (auto & it : values) {
+    std::vector<MaterialAppearance> values;
+    str.readItems(values, uCt, [&str](MaterialAppearance &it) {
+        uint32_t value = 0; // must be 32 bit long
+        float valueF = 0;
         str >> value;
         it.ambientColor.setPackedValue(value);
         str >> value;
@@ -3999,7 +3996,7 @@ std::vector<MaterialAppearance> parseMaterialStream(Base::InputStream &str, unsi
         it.shininess = valueF;
         str >> valueF;
         it.transparency = valueF;
-    }
+    });
     return values;
 }
 
@@ -4285,13 +4282,20 @@ void PropertyAppearanceList::saveStringStream(Base::OutputStream &str) const
 void PropertyAppearanceList::restoreStringStream(Base::InputStream &str, unsigned uCt)
 {
     atomic_change guard(*this);
-    std::vector<std::string> image(uCt);
-    std::vector<std::string> imagePath(uCt);
-    std::vector<std::string> uuid(uCt);
-    for (unsigned i = 0; i < uCt; ++i) {
-        str >> image[i];
-        str >> imagePath[i];
-        str >> uuid[i];
+    // The three of an entry together, as they are written
+    std::vector<std::array<std::string, 3>> entries;
+    str.readItems(entries, uCt, [&str](std::array<std::string, 3> &it) {
+        str >> it[0];
+        str >> it[1];
+        str >> it[2];
+    });
+    std::vector<std::string> image(entries.size());
+    std::vector<std::string> imagePath(entries.size());
+    std::vector<std::string> uuid(entries.size());
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        image[i] = std::move(entries[i][0]);
+        imagePath[i] = std::move(entries[i][1]);
+        uuid[i] = std::move(entries[i][2]);
     }
     // Through the field writes rather than into the storage: these arrive
     // one per entry, over a list the colour pass has already given a base
@@ -4970,8 +4974,20 @@ void PropertyAppearanceList::saveFieldStream(Base::OutputStream &str) const
     writeExtension();
 }
 
+/** The most faces a list by fields may say it has.
+ *
+ * One value stands for all of them there, and one range for any number, so no
+ * items that are missing tell of a count that is wrong, and what is made of the
+ * list has room for each face. So it is held to more than a shape can be expected
+ * to have (register 1369).
+ */
+constexpr unsigned MostFaces = 1U << 24U;
+
 void PropertyAppearanceList::restoreFieldStream(Base::InputStream &str, unsigned uCt, bool legacy)
 {
+    if (uCt > MostFaces)
+        THROWM(Base::BadFormatError,
+               "a list of " + std::to_string(uCt) + " faces is more than a shape has");
     atomic_change guard(*this);
     _list.touchFields();
     _touchList.clear();
@@ -5051,28 +5067,21 @@ void PropertyAppearanceList::restoreFieldStream(Base::InputStream &str, unsigned
         std::vector<uint32_t> indices;
         switch (type) {
         case RunColors: {
-            colors.resize(count);
-            uint32_t packed = 0;
-            for (auto &col : colors) {
+            str.readItems(colors, count, [&str](Color &col) {
+                uint32_t packed = 0;
                 str >> packed;
                 col.setPackedValue(packed);
-            }
+            });
             break;
         }
         case RunFloats:
-            floats.resize(count);
-            for (auto &value : floats)
-                str >> value;
+            str.readItems(floats, count, [&str](float &value) { str >> value; });
             break;
         case RunInt8:
-            int8s.resize(count);
-            for (auto &value : int8s)
-                str >> value;
+            str.readItems(int8s, count, [&str](int8_t &value) { str >> value; });
             break;
         case RunStrings:
-            strings.resize(count);
-            for (auto &value : strings)
-                str >> value;
+            str.readItems(strings, count, [&str](std::string &value) { str >> value; });
             break;
         case RunFinish:
             readFinishRecords(str, finishes, count);
@@ -5111,9 +5120,7 @@ void PropertyAppearanceList::restoreFieldStream(Base::InputStream &str, unsigned
                     THROWM(Base::FileException, "ranges of overriding faces fall short of their count");
             }
             else {
-                indices.resize(count);
-                for (auto &value : indices)
-                    str >> value;
+                str.readItems(indices, count, [&str](uint32_t &value) { str >> value; });
             }
             uint32_t packed = 0;
             str >> packed;

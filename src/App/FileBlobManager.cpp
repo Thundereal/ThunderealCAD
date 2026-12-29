@@ -29,6 +29,7 @@
 #include <cerrno>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <numeric>
 #include <system_error>
 #include <sstream>
@@ -471,6 +472,18 @@ namespace App
 {
 /// Decode a member's bytes, whatever its method. False, \a bytes empty, when
 /// the method is not one this build reads or the bytes are corrupt.
+/** Makes the next room for what a member is unpacked into: as much again as it
+ * has, at most what the archive says it comes to. That is a number out of a file
+ * too, and a few bytes said to be four gigabytes asked for them at once (register
+ * 1369). A size of the usual kind is made room for in one.
+ */
+std::size_t nextRoom(std::size_t have, std::uint64_t size)
+{
+    constexpr std::uint64_t first = std::uint64_t(64) << 20U;
+    return static_cast<std::size_t>(
+        std::min<std::uint64_t>(size, std::max<std::uint64_t>(first, 2 * std::uint64_t(have))));
+}
+
 bool decodeMember(const BlobRawMember& member, std::string& bytes)
 {
     bytes.clear();
@@ -489,7 +502,7 @@ bool decodeMember(const BlobRawMember& member, std::string& bytes)
             || member.data.size() > std::numeric_limits<uInt>::max()) {
             return false;
         }
-        bytes.resize(static_cast<std::size_t>(member.size));
+        bytes.resize(nextRoom(0, member.size));
         z_stream stream {};
         if (inflateInit2(&stream, -MAX_WBITS) != Z_OK) {
             bytes.clear();
@@ -499,8 +512,16 @@ bool decodeMember(const BlobRawMember& member, std::string& bytes)
         stream.avail_in = static_cast<uInt>(member.data.size());
         stream.next_out = reinterpret_cast<Bytef*>(bytes.data());
         stream.avail_out = static_cast<uInt>(bytes.size());
-        const int result = inflate(&stream, Z_FINISH);
-        const bool done = result == Z_STREAM_END && stream.total_out == member.size;
+        int result = inflate(&stream, Z_FINISH);
+        std::size_t have = bytes.size() - stream.avail_out;
+        while (result == Z_BUF_ERROR && stream.avail_out == 0 && have < member.size) {
+            bytes.resize(nextRoom(have, member.size));
+            stream.next_out = reinterpret_cast<Bytef*>(bytes.data() + have);
+            stream.avail_out = static_cast<uInt>(bytes.size() - have);
+            result = inflate(&stream, Z_FINISH);
+            have = bytes.size() - stream.avail_out;
+        }
+        const bool done = result == Z_STREAM_END && have == member.size;
         inflateEnd(&stream);
         if (!done) {
             bytes.clear();
@@ -509,10 +530,37 @@ bool decodeMember(const BlobRawMember& member, std::string& bytes)
     }
 #ifdef FC_HAVE_ZSTD
     if (member.method == zipZstd) {
-        bytes.resize(static_cast<std::size_t>(member.size));
-        const size_t got =
-            ZSTD_decompress(bytes.data(), bytes.size(), member.data.data(), member.data.size());
-        if (ZSTD_isError(got) || got != member.size) {
+        bytes.resize(nextRoom(0, member.size));
+        if (bytes.size() == member.size) {
+            const size_t got = ZSTD_decompress(bytes.data(), bytes.size(), member.data.data(),
+                                               member.data.size());
+            if (ZSTD_isError(got) || got != member.size) {
+                bytes.clear();
+                return false;
+            }
+            return true;
+        }
+        std::unique_ptr<ZSTD_DStream, size_t (*)(ZSTD_DStream*)> stream(ZSTD_createDStream(),
+                                                                        ZSTD_freeDStream);
+        ZSTD_inBuffer in {member.data.data(), member.data.size(), 0};
+        std::size_t have = 0;
+        size_t left = 1;
+        while (stream && left != 0) {
+            if (have == bytes.size()) {
+                if (have == member.size) {
+                    break;
+                }
+                bytes.resize(nextRoom(have, member.size));
+            }
+            ZSTD_outBuffer out {bytes.data() + have, bytes.size() - have, 0};
+            const std::size_t was = in.pos;
+            left = ZSTD_decompressStream(stream.get(), &out, &in);
+            have += out.pos;
+            if (ZSTD_isError(left) || (left != 0 && out.pos == 0 && in.pos == was)) {
+                break;
+            }
+        }
+        if (left != 0 || have != member.size) {
             bytes.clear();
             return false;
         }

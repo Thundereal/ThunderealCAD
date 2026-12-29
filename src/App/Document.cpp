@@ -22134,6 +22134,7 @@ bool Document::afterRestore(const std::vector<DocumentObject *> &objArray, bool 
 
     std::set<DocumentObject*> objSet(objArray.begin(),objArray.end());
     auto objs = getDependencyList(objArray.empty()?d->objectArray:objArray,DepSort);
+    WorkerRecompute::valuesRead(*this);
     for (auto obj : objs) {
         if(objSet.find(obj)==objSet.end())
             continue;

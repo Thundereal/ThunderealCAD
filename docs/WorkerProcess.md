@@ -8657,3 +8657,36 @@ the same file, and a document that links to an open one has no copy.
 Tests: `TestWorkerRecompute.testAFileFoundDropsTheJobMadeWithoutIt`,
 `testAWorkerOpensNoFileTheDocumentLinksTo`; `WriteEffects.aLinkApartOrFoundIsNoEditButIsHeard`;
 `tests/gui/late-views-are-no-change.py`.
+
+## 133. What the copy's open made already (register 1357, 2026-12-29)
+
+The line width of a Draft view was changed and a worker recomputed it: the view was up to
+date and showed the old drawing. So did a spreadsheet's view after its text size, and a
+BIM view after its line width. The copy holds the new setting and the old drawing, and a
+page kept up to date draws such views as it is restored. The recompute then drew the same
+again, which is no change: `PropertyString::setValue()` tells of none, the Recorder noted
+none, and the old value stayed in the asking process. It is not TechDraw's alone: any
+object that makes its result in `onDocumentRestored()` as well does it.
+
+What goes back is therefore told by the value the asking process has, not only by what the
+recompute changed. That value is the one read into the copy. From the moment the values of
+the copy are read (`WorkerRecompute::valuesRead()`, from `Document::afterRestore()`), the
+first change of each that is not a recompute's keeps it as it was (`AsRead`). When the
+recompute is over, those of an executed object that differ from what was read are sent
+with what its execute() wrote (`Recorder::addUntold()`).
+
+- What the open wrote and the recompute put back is as it was read, and is not sent.
+- A type that keeps no copy of its value before a change (`Property::copyBeforeChange()`:
+  a shape, a file) is sent without a comparison.
+- An object in error sends what its execute() wrote, no more.
+- An `Input`, which no execute() writes, and a link are left out: what an open mends of
+  those is the design's. So is a Python object: a Proxy often sets itself anew as it is
+  restored, and the asking process has its own.
+- A row of the log, as the copy moves along it, brings the asking process's own new value:
+  nothing older is kept of that one.
+
+The open draws what it drew before (sec 39 and the register's 1334 and 1337 rest on it).
+
+Tests: `TestWorkerRecompute.testAViewsOwnSettingChangesItsDrawing`,
+`testASheetsViewIsDrawnAnew`, `testWhatAnOpenMadeAlreadyComesBack`,
+`testTheDrawingThatComesBackIsInTheRecomputesStep`.

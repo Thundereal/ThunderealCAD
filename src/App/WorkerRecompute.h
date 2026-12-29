@@ -286,6 +286,18 @@ public:
     /// `prop` of `obj` (docs/WorkerProcess.md sec 29)
     static bool sent(const std::string& obj, const std::string& prop);
 
+    /** In a worker: `doc` has its values as they were saved, and its
+     * objects are told so next (DocumentObject::onDocumentRestored()). What
+     * they change of them then -- a page draws its views -- is kept as it was
+     * read, which is what the asking process has: a recompute writing the
+     * same again tells of no change, and its value is sent all the same
+     * (docs/WorkerProcess.md sec 133). Nothing in any other process
+     */
+    static void valuesRead(Document& doc);
+
+    /// In a worker: it opens a job's copy next, and with false has opened it
+    static void openingCopy(bool on);
+
     /// Not of the design: a value no save writes -- a shape's cache, made on
     /// demand by whoever asks -- and the document's bookkeeping in a name of
     /// upstream's (`_ObjectUUID`, Property::Legacy) are each process's own

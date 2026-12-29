@@ -6019,6 +6019,12 @@ int WorkerPool::serve()
                 }
                 if (!moved) {
                     closeDoc();
+                    // What the open changes of the values read is kept as read
+                    struct Opening
+                    {
+                        Opening() { WorkerRecompute::openingCopy(true); }
+                        ~Opening() { WorkerRecompute::openingCopy(false); }
+                    } opening;
                     if (!store.empty()) {
                         // The version read from the pool's process's store
                         // (sec 3), written out here as the unpacked project a

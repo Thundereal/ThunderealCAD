@@ -4968,7 +4968,8 @@ public:
         FC_LOG("attaching " << doc->getName() << ", " << doc->getFileName());
         std::map<App::PropertyLinkBase*,std::vector<App::PropertyXLink*> > parentLinks;
         // Found again, a link is what its own file has, unless what it finds is
-        // of another time (register 1400)
+        // of another time: no edit then, but what was made without it is out of
+        // date (WriteCause::LinkedFile)
         const auto isAsSaved = [doc](const PropertyXLink* link) {
             return link->stamp == doc->LastModifiedDate.getValue();
         };
@@ -4985,7 +4986,7 @@ public:
             if(obj) {
                 std::optional<WriteScope> found;
                 if (isAsSaved(link))
-                    found.emplace(WriteCause::DeferredLoad);
+                    found.emplace(WriteCause::LinkedFile);
                 link->restoreLink(obj);
             }
             else if (doc->testStatus(App::Document::PartialDoc)) {
@@ -5002,7 +5003,7 @@ public:
         for(auto &v : parentLinks) {
             std::optional<WriteScope> found;
             if (std::all_of(v.second.begin(), v.second.end(), isAsSaved))
-                found.emplace(WriteCause::DeferredLoad);
+                found.emplace(WriteCause::LinkedFile);
             v.first->setFlag(PropertyLinkBase::LinkRestoring);
             v.first->aboutToSetValue();
             for(auto link : v.second) {
@@ -5142,8 +5143,8 @@ public:
         if(pcDoc!=&doc)
             return;
         // A link whose file is closed names what it named, and is saved so: no
-        // change of the document it is in (register 1400)
-        const WriteScope apart(WriteCause::DeferredLoad);
+        // edit of the document it is in (register 1400)
+        const WriteScope apart(WriteCause::LinkedFile);
         std::map<App::PropertyLinkBase*,std::vector<App::PropertyXLink*> > parentLinks;
         for(auto link : links) {
             link->setFlag(PropertyLinkBase::LinkDetached);

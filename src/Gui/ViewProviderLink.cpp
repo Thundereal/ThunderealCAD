@@ -1673,7 +1673,8 @@ void LinkView::onLinkedUpdateData(LinkInfoPtr info, const App::Property *prop) {
         return;
     // What is linked to is still being read, its view made after the open has ended: the
     // file's own value arriving late, of this link's document as little as of that one
-    // (register 1400)
+    // (register 1400). Nothing is out of date by it: a worker's copy of the document was
+    // made of the same file, and one that links to another document has none
     std::optional<App::WriteScope> late;
     if (const auto linked = info->pcLinked ? info->pcLinked->getObject() : nullptr;
         linked && (linked->testStatus(App::ObjectStatus::Restore)

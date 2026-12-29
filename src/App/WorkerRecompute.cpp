@@ -3372,9 +3372,11 @@ State& stateFor(Document& doc)
             // Not the document's own bookkeeping, which is in the file and
             // in no step (no WriteEffect::Undo): a copy writes the id its
             // original is known by onto the original, and that lifted the
-            // refusal of an object nobody had changed (register 1089)
+            // refusal of an object nobody had changed (register 1089). A link
+            // whose file is closed or found is in none either, and is read
             const unsigned fx = s.doc.writeEffects(prop);
-            if (!(fx & WriteEffect::Dirty) || !(fx & WriteEffect::Undo)) {
+            if (!(fx & WriteEffect::Dirty)
+                || !((fx & WriteEffect::Undo) || (WriteScope::causes() & WriteCause::LinkedFile))) {
                 return;
             }
             const std::set<DocumentObject*> reached = writeReaches(obj, prop);

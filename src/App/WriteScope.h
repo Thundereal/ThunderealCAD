@@ -22,11 +22,9 @@ class Property;
  * WriteEffect bits of the answer and never asks about the cause itself.
  * The table is writeEffectsOf(), and tests/src/App/WriteScope.cpp pins it.
  *
- * ViewFit and Animation are set by a WriteScope, and DeferredLoad where the
- * value read late is told on to another document, and where a link into
- * another file comes apart as that is closed or is found again as it is
- * opened; the rest is the document's own state, which Document::writeEffects()
- * adds.
+ * ViewFit, Animation and LinkedFile are set by a WriteScope, and DeferredLoad
+ * where the value read late is told on to another document; the rest is the
+ * document's own state, which Document::writeEffects() adds.
  */
 namespace WriteCause
 {
@@ -57,6 +55,12 @@ enum : unsigned
     /// reads -- no change of the design to a worker's job (register 302).
     /// Its effects are an edit's: the table does not read it.
     Adoption = 1U << 7,
+    /// A link into another file comes apart as that is closed, or is found
+    /// again as it is opened, as it was linked to (register 1400). No edit:
+    /// the document says of the link what it said, and undoing it would break
+    /// a link that is whole. But what is made of the link is not what it was,
+    /// and whoever keeps a copy or a result has to hear of it: Dirty alone
+    LinkedFile = 1U << 8,
 };
 }  // namespace WriteCause
 
@@ -69,7 +73,9 @@ enum : unsigned
     Step = 1U << 0,
     /// Is recorded in the undo step that is open, and so in the log's row
     Undo = 1U << 1,
-    /// Changes what the owner's file holds: a folder save writes it again
+    /// Changes what the owner's file holds: a folder save writes it again.
+    /// What was made of it before -- a worker's copy, a result it holds --
+    /// is out of date
     Dirty = 1U << 2,
     /// An edit: Document::signalEdited, on which the Gui marks its document
     /// modified

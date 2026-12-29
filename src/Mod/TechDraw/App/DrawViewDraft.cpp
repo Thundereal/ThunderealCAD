@@ -29,6 +29,7 @@
 
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
+#include <Base/Tools.h>
 #include <App/Document.h>
 
 #include "DrawViewDraft.h"
@@ -99,7 +100,7 @@ App::DocumentObjectExecReturn *DrawViewDraft::execute()
                  << ",fontsize=" << FontSize.getValue()
                  // TODO treat fillstyle here
                  << ",direction=FreeCAD.Vector(" << Direction.getValue().x << "," << Direction.getValue().y << "," << Direction.getValue().z << ")"
-                 << ",linestyle=\"" << LineStyle.getValue() << "\""
+                 << ",linestyle=" << Base::Tools::pythonLiteral(LineStyle.getStrValue())
                  << ",color=\"" << Color.getValue().asHexString() << "\""
                  << ",linespacing=" << LineSpacing.getValue()
                  // We must set techdraw to "true" becausea couple of things behave differently than in Drawing

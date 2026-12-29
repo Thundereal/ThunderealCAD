@@ -26,6 +26,7 @@ from PySide.QtWidgets import QFileDialog, QMessageBox
 from ...camassets import cam_assets
 from ..manager import AssetManager
 from ..serializer import AssetSerializer, Asset
+from ..uri import names_a_file_inside
 from .util import (
     make_import_filters,
     make_export_filters,
@@ -162,6 +163,8 @@ class AssetOpenDialog(QFileDialog):
 
             if not isinstance(asset, self.asset_class):
                 raise TypeError(f"Deserialized asset is not of type {self.asset_class.__name__}")
+            if not names_a_file_inside(asset.get_id()):
+                raise ValueError(f"Not a name for a file: {asset.get_id()!r}")
             return asset
         except Exception as e:
             QMessageBox.critical(self, "Error", f"Failed to import asset: {e}")

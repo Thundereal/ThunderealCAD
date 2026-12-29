@@ -379,6 +379,40 @@ class TestPathToolFileStore(BaseTestPathToolAssetStore):
         asyncio.run(async_test())
 
 
+class TestPathToolFileStoreNames(unittest.TestCase):
+    """What a tool, a library or a shape is called makes a file of its folder in
+    the store (register 1361)"""
+
+    NAMES = ("5mm_Endmill", "a..b", "...", "sub/endmill", "3,5 mm (HSS)", "Fr\u00e4ser")
+
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp_dir.cleanup)
+        self.bits = pathlib.Path(self.tmp_dir.name) / "store" / "Bit"
+        self.bits.mkdir(parents=True)
+        self.store = FileStore("local", self.bits.parent, {"toolbit": "Bit/{asset_id}.fctb"})
+
+    def test_ordinary_names(self):
+        for name in self.NAMES:
+            with self.subTest(name=name):
+                uri = asyncio.run(self.store.create("toolbit", name, b"data"))
+                self.assertEqual(asyncio.run(self.store.get(uri)), b"data")
+                self.assertTrue((self.bits / (name + ".fctb")).is_file())
+                asyncio.run(self.store.delete(uri))
+                self.assertFalse((self.bits / (name + ".fctb")).exists())
+
+    def test_a_folder_the_user_linked(self):
+        shared = pathlib.Path(self.tmp_dir.name) / "shared"
+        shared.mkdir()
+        self.bits.rmdir()
+        try:
+            self.bits.symlink_to(shared, target_is_directory=True)
+        except OSError:
+            self.skipTest("no links here")
+        asyncio.run(self.store.create("toolbit", "endmill", b"data"))
+        self.assertEqual((shared / "endmill.fctb").read_bytes(), b"data")
+
+
 class TestPathToolMemoryStore(BaseTestPathToolAssetStore):
     """Test suite for MemoryStore."""
 

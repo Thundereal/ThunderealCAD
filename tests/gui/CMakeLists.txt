@@ -6041,6 +6041,11 @@ fc_add_gui_test(GuiNamesInAFile_tests_run
                 names-in-a-file.py
                 --timeout 300)
 
+# A tool brought in from a file is kept in the user's tools (register 1361).
+fc_add_gui_test(GuiCamToolFromAFile_tests_run
+                cam-tool-from-a-file.py
+                --timeout 180)
+
 # A label goes whole into the commands that make an object of it (register
 # 1354).
 fc_add_gui_test(GuiLabelsWholeInCommands_tests_run

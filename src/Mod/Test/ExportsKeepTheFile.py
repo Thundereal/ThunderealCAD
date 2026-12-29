@@ -300,13 +300,17 @@ class Exporters(KeepsTheFile):
         except ImportError as e:
             self.skipTest(str(e))
 
-        class Half:
+        class Model:
+            def by_type(self, _name):
+                return []  # no property set made of an object's looks
+
+        class Half(Model):
             def write(self, path):
                 with open(path, "wb") as f:
                     f.write(b"ISO-10303-21;")
                 raise Boom("half way in the library")
 
-        class Whole:
+        class Whole(Model):
             def write(self, path):
                 with open(path, "wb") as f:
                     f.write(b"whole")

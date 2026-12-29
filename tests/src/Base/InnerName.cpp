@@ -38,7 +38,8 @@ TEST(InnerNameTest, namesOnlySomeSystemsHave)
     constexpr bool lawful = true;
 #endif
     for (const char* name : {"C:a", "photo 12:30.png", "a.png:b", "a\nb", "CON", "a/nul.brp",
-                             "Com1.txt", "LPT9", "CON .brp", "a./b", "a /b", "b.", "a/b ", "a/."}) {
+                             "Com1.txt", "LPT9", "CON .brp", "conin$.txt", "a./b", "a /b", "b.",
+                             "a/b ", "a/."}) {
         EXPECT_EQ(Base::isInnerName(name), lawful) << name;
         EXPECT_FALSE(Base::isInnerNameEverywhere(name)) << name;
         const std::string other = Base::innerNameEverywhere(name);

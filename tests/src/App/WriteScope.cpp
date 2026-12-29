@@ -140,6 +140,23 @@ TEST(WriteEffects, aDeferredLoadsValueIsNoChange)
     EXPECT_EQ(fx(C::DeferredLoad, "u"), 0U);
 }
 
+TEST(WriteEffects, aLinkApartOrFoundIsNoEditButIsHeard)
+{
+    // Whoever keeps a copy of the model, or a result made of it, goes by
+    // Dirty: a worker's copy with the link broken is no copy any more once the
+    // file is open (docs/WorkerProcess.md sec 132). In no undo step, which
+    // would break the link again
+    for (const char* which : {"", "v", "m", "n", "l"}) {
+        EXPECT_EQ(fx(C::LinkedFile, which), E::Dirty) << which;
+        EXPECT_EQ(fx(C::LinkedFile, which, false), E::Dirty) << which;
+        EXPECT_EQ(fx(C::LinkedFile | C::DeferredLoad, which), 0U) << which;
+        EXPECT_EQ(fx(C::LinkedFile | C::Animation, which), 0U) << which;
+    }
+    for (const char* which : {"u", "vu", "p", "t"}) {
+        EXPECT_EQ(fx(C::LinkedFile, which), 0U) << which;
+    }
+}
+
 TEST(WriteEffects, anAdoptionsWriteHasAnEditsEffects)
 {
     // The cause is read by the worker pool's judges only (register 302):

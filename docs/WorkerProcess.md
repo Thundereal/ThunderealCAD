@@ -8618,3 +8618,42 @@ How long the calls take is the same within what they vary by. Waking one alone w
 Tests: `GuiDrainClockStep`; `MeshServiceTest.testACallWakesOneHelpersThread`,
 `testASettingReachesTheHelpersThatAreIdle` (both red before), `testACallIsAnsweredAsItsHelperEndsIdle`;
 `ServiceWorkersTest.aCallIsAnsweredWhenTheHelpersAreStopped`.
+
+## 132. A linked file found drops the job made without it (register 1400, 2026-12-30)
+
+Register 1400 made a link's coming apart, as the file it names is closed, and its being found
+again, as that is opened, no edit of the document the link is in. It did so by the cause of a
+value the file serves late, `WriteCause::DeferredLoad`, which has no effect at all. So the pool
+did not hear of it either. Its copy from the time the file was closed, with the link broken, was
+taken for the document as it is: a recompute after the file was opened went to a worker (sec 119
+has it refused), and what was made without the linked object was put in.
+
+"No edit of the document" and "nothing happened" are two things. `WriteCause::LinkedFile` is the
+first: of the effects of an edit it has `Dirty` only, by which the pool and a result that is held
+go. Who asks `Document::writeEffects()`, and what each has of it:
+
+| who | effect | a linked file closed or found |
+|---|---|---|
+| the pool's copy and its jobs | `Dirty` | out of date; a job that reads the link is dropped, by no edit |
+| a result held, not put in yet | `Dirty` | dropped, by no edit |
+| an object refused because it crashed a worker | `Dirty`, and `Undo` or this cause | tried again if it reads the link |
+| the undo stack and the log's rows | `Step`, `Undo` | nothing: undone, it would break a link that is whole |
+| the log's stored values | none of `Undo` | serialised afresh by the next version |
+| a folder save | `Dirty` | the object's file is written again, as it was |
+| the modified mark | `Modified` | nothing |
+| an Animation that records | `Key` | nothing |
+
+Marks of touch, the readers in other files, expressions, a cache of played frames, and what is
+served to a browser hear of the change itself and do not ask for its effects.
+
+Dropped by no edit, a job is handed over again. That is refused while the linked file is open, as
+ever, and the recompute is made in this process. A file that is not the one linked to is an edit,
+as before register 1400.
+
+A link's view made late (`LinkView::onLinkedUpdateData()`) stays a `DeferredLoad`. It says that an
+object is being read, not that it is another: a copy in the same document has the same value from
+the same file, and a document that links to an open one has no copy.
+
+Tests: `TestWorkerRecompute.testAFileFoundDropsTheJobMadeWithoutIt`,
+`testAWorkerOpensNoFileTheDocumentLinksTo`; `WriteEffects.aLinkApartOrFoundIsNoEditButIsHeard`;
+`tests/gui/late-views-are-no-change.py`.

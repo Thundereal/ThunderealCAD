@@ -6031,6 +6031,12 @@ fc_add_gui_test(GuiVrmlResourcesNeutral_tests_run
                 vrml-resources-neutral.py
                 --timeout 180)
 
+# A label goes whole into the commands that make an object of it (register
+# 1354).
+fc_add_gui_test(GuiLabelsWholeInCommands_tests_run
+                labels-whole-in-commands.py
+                --timeout 180)
+
 # What a VRML object's scene names is taken into the document it is added
 # to, and not into one it is read from (register 1359).
 fc_add_gui_test(GuiVrmlNamesInAFile_tests_run

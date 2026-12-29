@@ -5423,6 +5423,10 @@ fc_add_gui_test(GuiPMIStep_tests_run pmi-step.py --timeout 300)
 fc_add_gui_test(GuiPMITargets_tests_run pmi-targets.py --timeout 300)
 # register 1386: the datum of a target just made is active, and the next spots are its own
 fc_add_gui_test(GuiPMIActiveDatum_tests_run pmi-active-datum.py --timeout 300)
+# register 1387: targets stand under their datum in the tree, are dragged from one datum to
+# another and go with it into PMI views
+fc_add_gui_test(GuiPMITargetsUnderTheirDatum_tests_run pmi-targets-under-their-datum.py
+                --timeout 300)
 
 # Frames of an Animation made by worker processes (docs/Animation.md 4.2):
 # taken in through the event loop, marked on the timeline, the pictures of

@@ -2260,6 +2260,83 @@ class TestDatumTarget(Base):
         self.assertTrue(datum.Presentation.isNull())
         self.assertEqual(datum.Condition, "Ok", datum.ConditionMessage)
 
+    def two_datums(self):
+        """A on three spots, B on two, each in a PMI view of its own"""
+        at = [V(5, 5, 0), V(35, 5, 0), V(20, 17, 0), V(5, 15, 0), V(35, 15, 0)]
+        t = [self.target("Point", p, n, Feature=self.feature(p))
+             for p, n in zip(at, (1, 2, 3, 1, 2))]
+        a = self.add("Datum", "A", Letter="A", Targets=t[:3])
+        b = self.add("Datum", "B", Letter="B", Targets=t[3:])
+        one = self.add("View", "One", Standard="Top")
+        two = self.add("View", "Two", Standard="Front")
+        PMI.show(one, [a])
+        PMI.show(two, [b])
+        self.recompute()
+        return a, b, t, one, two
+
+    def texts(self, datum):
+        return [t.EquivalentText for t in datum.Targets]
+
+    def test_targets_go_with_their_datum_into_a_view(self):
+        # 1387, the user: "targets go with their datum"
+        a, b, t, one, two = self.two_datums()
+        self.assertEqual([x.Views for x in [a] + t[:3]], [[one]] * 4)
+        self.assertEqual([x.Views for x in [b] + t[3:]], [[two]] * 3)
+        # a target brings its datum and the others
+        self.assertEqual(PMI.show(two, [t[0]]), 4)
+        self.assertEqual([x.Views for x in [a] + t[:3]], [[one, two]] * 4)
+        # a datum takes them along, a target alone goes alone
+        PMI.hide(one, [a])
+        self.assertEqual([x.Views for x in [a] + t[:3]], [[two]] * 4)
+        PMI.hide(two, [t[1]])
+        self.assertEqual([x.Views for x in [a] + t[:3]], [[two], [two], [], [two]])
+        PMI.show(two, [t[1]])
+        self.assertEqual(t[1].Views, [two])
+
+    def test_a_target_moved_to_another_datum(self):
+        a, b, t, one, two = self.two_datums()
+        # 3 is free in B, 1 is not: it gets the next one
+        self.assertEqual(PMI.moveTargets([t[2], t[0]], b), b)
+        self.recompute()
+        self.assertEqual(self.texts(a), ["A2"])
+        self.assertEqual(self.texts(b), ["B1", "B2", "B3", "B4"])
+        self.assertEqual(b.Targets, [t[3], t[4], t[0], t[2]])
+        # in the views B is in, no more in A's
+        self.assertEqual([x.Views for x in (t[0], t[2])], [[two], [two]])
+        self.assertEqual(t[1].Views, [one])
+        self.assertEqual(self.issues(b, "Error"), [])
+        # to where it is already: nothing
+        self.assertEqual(PMI.moveTargets([t[0]], b), b)
+        self.assertEqual(self.texts(b), ["B1", "B2", "B3", "B4"])
+
+    def test_targets_out_of_their_datum_make_a_new_one(self):
+        a, b, t, one, two = self.two_datums()
+        c = PMI.moveTargets([t[2], t[1]])
+        self.recompute()
+        self.assertEqual((c.TypeId, c.Letter, c.getParentGroup()), ("PMI::Datum", "C", self.set))
+        # in the order of their numbers, which they keep
+        self.assertEqual(self.texts(c), ["C2", "C3"])
+        self.assertEqual(self.texts(a), ["A1"])
+        self.assertEqual([x.Views for x in [c] + c.Targets], [[one]] * 3)
+        # the last one gone the datum stays, and the check says so
+        PMI.moveTargets([t[0]], c)
+        self.doc.recompute()
+        self.assertEqual(a.Targets, [])
+        self.assertTrue(self.issues(a))
+
+    def test_a_target_stays_with_its_part(self):
+        a, b, t, one, two = self.two_datums()
+        other = self.doc.addObject("PMI::AnnotationSet", "OtherPMI")
+        x = self.doc.addObject("PMI::Datum", "X")
+        other.addObject(x)
+        with self.assertRaises(ValueError):
+            PMI.moveTargets([t[0]], x)
+        with self.assertRaises(ValueError):
+            PMI.moveTargets([])
+        with self.assertRaises(TypeError):
+            PMI.moveTargets([a], b)
+        self.assertEqual(self.texts(a), ["A1", "A2", "A3"])
+
     def assert_plane(self, datum, z, normal, points):
         shape = datum.Shape
         self.assertEqual(shape.ShapeType, "Face")

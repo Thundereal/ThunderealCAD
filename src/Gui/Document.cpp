@@ -4465,6 +4465,27 @@ void Document::applyDefaults(ViewProvider *vp)
  */
 void Document::RestoreDocFile(Base::Reader &reader)
 {
+    // What the user is without, where this cannot be read: its reader names the
+    // file alone (register 1342)
+    struct SayLost
+    {
+        const bool whole;
+        const std::string name;
+        const int before = std::uncaught_exceptions();
+        ~SayLost()
+        {
+            if (std::uncaught_exceptions() <= before)
+                return;
+            if (whole)
+                FC_ERR("The colours and the view settings of document '" << name
+                        << "' could not be read. Its objects are shown as new ones are");
+            else
+                FC_ERR("The colours and the view settings of an object of document '" << name
+                        << "' could not be read. It is shown as a new one is");
+        }
+    } sayLost{!boost::ends_with(reader.getFileName(), FC_XML_GUI_POSTFIX),
+              d->_pcDocument->Label.getStrValue()};
+
     Base::XMLReader xmlReader(reader);
     xmlReader.readElement("Document");
     xmlReader.DocumentSchema = xmlReader.getAttributeAsInteger("SchemaVersion","");

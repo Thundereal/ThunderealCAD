@@ -10,6 +10,8 @@ the files of a shape and of a mesh left out. Claims, for both:
   - that undone, the one after names what was lost and has no file of that name,
     the one of the real value least of all;
   - what is read from it has both empty, and says that a file is missing.
+The box that an open shows of what could not be read (register 1343) is answered; it
+names both.
 """
 import os
 import re
@@ -20,7 +22,7 @@ import zipfile
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore
+from PySide import QtCore, QtWidgets
 
 import ArchiveMembers
 
@@ -28,6 +30,7 @@ OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOCGROUP = "User parameter:BaseApp/Preferences/Document"
 VALUES = (("Plain", "Shape"), ("Net", "Mesh"))
+BOXES = []
 
 
 def note(msg):
@@ -44,6 +47,13 @@ def pump(seconds):
     loop = QtCore.QEventLoop()
     QtCore.QTimer.singleShot(int(seconds * 1000), loop.quit)
     loop.exec()
+
+
+def answer_boxes():
+    for w in QtWidgets.QApplication.topLevelWidgets():
+        if isinstance(w, QtWidgets.QMessageBox) and w.isVisible():
+            BOXES.append(w.text())
+            w.done(0)
 
 
 def files_of(names, read):
@@ -138,12 +148,18 @@ def run():
     group.SetBool("AutoSaveEnabled", True)
     group.SetBool("AutoSaveCompressed", False)
     group.SetInt("AutoSaveTimeout", 1)
+    timer = QtCore.QTimer()
+    timer.timeout.connect(answer_boxes)
+    timer.start(200)
     try:
         with tempfile.TemporaryDirectory(prefix="fc-lost-", ignore_cleanup_errors=True) as at:
             docs = {ext: make(at, ext) for ext in (".TStd", ".FCStd")}
             for doc, _names in docs.values():
                 doc.Plain.Label = "Named anew"
-            for ext, folder in saved_automatically(docs).items():
+            folders = saved_automatically(docs)
+            check("a box names both", any("Shape of" in box and "Mesh of" in box
+                                          for box in BOXES), BOXES)
+            for ext, folder in folders.items():
                 told = of_folder(folder)
                 check("%s: the names, and no file" % ext, told
                       == {obj: (name, "") for obj, name in docs[ext][1].items()}, told)
@@ -180,6 +196,7 @@ def run():
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
+        timer.stop()
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
         for name in ("TransactionLog", "AutoSaveTimeout"):

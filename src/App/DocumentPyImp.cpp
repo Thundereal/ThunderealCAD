@@ -2778,6 +2778,7 @@ PyObject* DocumentPy::getLastSavePull(PyObject *args)
         for (const auto& key : pull.conflicts)
             conflicts.append(Py::String(key));
         d.setItem("conflicts", conflicts);
+        d.setItem("stopped", Py::String(pull.stopped));
         d.setItem("seconds", Py::Float(pull.seconds));
         d.setItem("pending", Py::String(getDocumentPtr()->pendingSaveMerge()));
         return Py::new_reference_to(d);

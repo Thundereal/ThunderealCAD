@@ -1354,6 +1354,8 @@ public:
         bool unchanged {false};   ///< the merge changed nothing here
         /// The conflicts that stopped the save, by key.
         std::vector<std::string> conflicts;
+        /// Why not all of it came, which stopped the save; empty when it did.
+        std::string stopped;
         double seconds {0};       ///< the import and the merge
     };
     /** The file on disk was written since this document last read or wrote

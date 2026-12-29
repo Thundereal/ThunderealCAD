@@ -1831,7 +1831,7 @@ void finishDressupFeature(const Gui::Command* cmd, const std::string& which,
     std::ostringstream str;
     str << '(' << Gui::Command::getObjectCmd(base) << ",[";
     for (const auto & SubName : SubNames){
-        str << "'" << SubName << "',";
+        str << Base::Tools::pythonLiteral(SubName) << ",";
     }
     str << "])";
 

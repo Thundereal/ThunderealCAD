@@ -26,6 +26,7 @@
 #include <QMessageBox>
 #include <TopoDS.hxx>
 
+#include <Base/Tools.h>
 #include <App/Document.h>
 #include <Gui/Command.h>
 #include <Gui/Selection/Selection.h>
@@ -243,7 +244,7 @@ const std::string TaskFemConstraintGear::getDirectionName() const
         return "";
     }
 
-    int pos = dir.find_last_of(":");
+    const auto pos = dir.find(':');
     return dir.substr(0, pos).c_str();
 }
 
@@ -254,7 +255,7 @@ const std::string TaskFemConstraintGear::getDirectionObject() const
         return "";
     }
 
-    int pos = dir.find_last_of(":");
+    const auto pos = dir.find(':');
     return dir.substr(pos + 1).c_str();
 }
 
@@ -311,9 +312,9 @@ bool TaskDlgFemConstraintGear::accept()
         std::string dirobj = parameterGear->getDirectionObject().data();
 
         if (!dirname.empty()) {
-            QString buf = QStringLiteral("(App.ActiveDocument.%1,[\"%2\"])");
+            QString buf = QStringLiteral("(App.ActiveDocument.%1,[%2])");
             buf = buf.arg(QString::fromStdString(dirname));
-            buf = buf.arg(QString::fromStdString(dirobj));
+            buf = buf.arg(QString::fromStdString(Base::Tools::pythonLiteral(dirobj)));
             Gui::Command::doCommand(
                 Gui::Command::Doc,
                 "App.ActiveDocument.%s.Direction = %s",

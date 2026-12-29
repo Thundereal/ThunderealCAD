@@ -1432,10 +1432,10 @@ void SelectionSingleton::_SelObj::log(bool remove, bool clearPreselect) const {
         // sketch, where the editing geometry and shape geometry may have the
         // same sub element name but refers to different geometry element.
         if(elementName.second.size() && elementName.first.size())
-            ss << ",'" << SubName.substr(0,SubName.size()-elementName.first.size())
-                << elementName.second << "'";
+            ss << "," << Base::Tools::pythonLiteral(
+                SubName.substr(0,SubName.size()-elementName.first.size()) + elementName.second);
         else
-            ss << ",'" << SubName << "'";
+            ss << "," << Base::Tools::pythonLiteral(SubName);
     }
     if(!remove && (x || y || z || !clearPreselect)) {
         if(SubName.empty())

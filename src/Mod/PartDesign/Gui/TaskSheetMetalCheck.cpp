@@ -45,6 +45,7 @@
 
 #include <App/Document.h>
 #include <Base/Exception.h>
+#include <Base/Tools.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
@@ -287,7 +288,7 @@ void TaskSheetMetalCheck::setBendValue(int row, int column, const QString& text)
     }
     std::ostringstream cmd;
     cmd.precision(17);
-    cmd << "setBendKFactor('" << bend.name << "'";
+    cmd << "setBendKFactor(" << Base::Tools::pythonLiteral(bend.name);
     const QString value = text.trimmed();
     if (!value.isEmpty()) {
         bool ok = false;

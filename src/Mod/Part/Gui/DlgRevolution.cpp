@@ -38,6 +38,7 @@
 #include <App/DocumentObject.h>
 #include <App/Link.h>
 #include <App/Part.h>
+#include <Base/Tools.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
@@ -386,7 +387,7 @@ void DlgRevolution::accept()
             strAxisLink = QString::fromUtf8("(App.ActiveDocument.%1, %2)")
                     .arg(QString::fromUtf8(axisLink.getValue()->getNameInDocument()),
                          axisLink.getSubValues().size() ==  1 ?
-                             QString::fromUtf8("\"%1\"").arg(QString::fromUtf8(axisLink.getSubValues()[0].c_str()))
+                             QString::fromStdString(Base::Tools::pythonLiteral(axisLink.getSubValues()[0]))
                              : QString() );
         } else {
             strAxisLink = QStringLiteral("None");

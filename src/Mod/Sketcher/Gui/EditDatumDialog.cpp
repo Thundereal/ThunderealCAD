@@ -295,9 +295,9 @@ void EditDatumDialog::accepted()
             if (constraintName != sketch->Constraints[ConstrNbr]->Name
                 && SketcherGui::checkConstraintName(sketch, constraintName)) {
                 Gui::cmdAppObjectArgs(sketch,
-                                      "renameConstraint(%d, u'%s')",
+                                      "renameConstraint(%d, u%s)",
                                       ConstrNbr,
-                                      constraintName.c_str());
+                                      Base::Tools::pythonLiteral(constraintName).c_str());
             }
 
             Gui::Command::commitCommand();

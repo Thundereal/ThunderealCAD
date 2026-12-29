@@ -802,7 +802,7 @@ void CmdPartImportCurveNet::activated(int iMsg)
     if (!fn.isEmpty()) {
         QFileInfo fi; fi.setFile(fn);
         openCommand(QT_TRANSLATE_NOOP("Command", "Part Import Curve Net"));
-        doCommand(Doc,"f = App.activeDocument().addObject(\"Part::CurveNet\",\"%s\")", (const char*)fi.baseName().toUtf8());
+        doCommand(Doc,"f = App.activeDocument().addObject(\"Part::CurveNet\",%s)", Base::Tools::pythonLiteral(fi.baseName()).c_str());
         doCommand(Doc,"f.FileName = %s",Base::Tools::pythonLiteral(fn).c_str());
         commitCommand();
         updateActive();

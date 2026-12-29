@@ -166,7 +166,7 @@ class TaskAssemblyInsertLink(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
             commands = commands + (
                 f'item = assembly.newObject("App::Link", "{object.Name}")\n'
                 f'item.LinkedObject = App.ActiveDocument.getObject("{object.LinkedObject.Name}")\n'
-                f'item.Label = "{object.Label}"\n'
+                f"item.Label = {object.Label!r}\n"
             )
 
             if translation != App.Vector():

@@ -129,7 +129,7 @@ class Label(gui_base_original.Creator):
                 sel = "FreeCAD.ActiveDocument." + self.sel.Object.Name
 
                 if self.sel.SubElementNames:
-                    sub = "'" + self.sel.SubElementNames[0] + "'"
+                    sub = repr(self.sel.SubElementNames[0])
                 else:
                     sub = "None"
 

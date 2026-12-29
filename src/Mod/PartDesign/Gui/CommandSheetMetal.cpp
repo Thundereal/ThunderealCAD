@@ -315,7 +315,7 @@ void CmdPartDesignSheetMetalFlange::activated(int iMsg)
                 continue;
             }
             base = sel.getObject();
-            edges << "'" << sub << "', ";
+            edges << Base::Tools::pythonLiteral(sub) << ", ";
         }
     }
     if (!base || base != body->Tip.getValue()) {
@@ -385,7 +385,7 @@ void CmdPartDesignSheetMetalContourFlange::activated(int iMsg)
                 continue;
             }
             base = sel.getObject();
-            edges << "'" << sub << "', ";
+            edges << Base::Tools::pythonLiteral(sub) << ", ";
         }
     }
     if (!base || base != body->Tip.getValue() || !sketch) {
@@ -450,7 +450,7 @@ void CmdPartDesignSheetMetalJoin::activated(int iMsg)
                 continue;
             }
             base = sel.getObject();
-            edges << "'" << sub << "', ";
+            edges << Base::Tools::pythonLiteral(sub) << ", ";
             ++count;
         }
     }
@@ -512,7 +512,7 @@ void CmdPartDesignSheetMetalBendCuts::activated(int iMsg)
                 continue;
             }
             base = sel.getObject();
-            faces << "'" << sub << "', ";
+            faces << Base::Tools::pythonLiteral(sub) << ", ";
         }
     }
     if (!base || base != body->Tip.getValue()) {
@@ -572,7 +572,7 @@ void CmdPartDesignSheetMetalExtendWall::activated(int iMsg)
                 continue;
             }
             base = sel.getObject();
-            faces << "'" << sub << "', ";
+            faces << Base::Tools::pythonLiteral(sub) << ", ";
         }
     }
     if (!base || base != body->Tip.getValue()) {
@@ -632,7 +632,7 @@ void CmdPartDesignSheetMetalHem::activated(int iMsg)
                 continue;
             }
             base = sel.getObject();
-            edges << "'" << sub << "', ";
+            edges << Base::Tools::pythonLiteral(sub) << ", ";
         }
     }
     if (!base || base != body->Tip.getValue()) {
@@ -855,8 +855,8 @@ void CmdPartDesignSheetMetalConvert::activated(int iMsg)
     }
     const std::string link = getObjectCmd(part);
     Gui::cmdAppObject(feat,
-                      std::ostringstream() << "FixedFace = (" << link << ", ['" << faces.front()
-                                           << "'])");
+                      std::ostringstream() << "FixedFace = (" << link << ", ["
+                                           << Base::Tools::pythonLiteral(faces.front()) << "])");
     if (faces.size() > 1) {
         Gui::cmdAppObject(feat,
                           std::ostringstream() << "OpenFaces = (" << link << ", ["
@@ -1059,7 +1059,7 @@ void CmdPartDesignSheetMetalCornerClosure::activated(int iMsg)
                 continue;
             }
             base = sel.getObject();
-            faces << "'" << sub << "', ";
+            faces << Base::Tools::pythonLiteral(sub) << ", ";
         }
     }
     if (!base || base != body->Tip.getValue()) {
@@ -1121,7 +1121,7 @@ void CmdPartDesignSheetMetalRip::activated(int iMsg)
                 continue;
             }
             base = sel.getObject();
-            faces << "'" << sub << "', ";
+            faces << Base::Tools::pythonLiteral(sub) << ", ";
         }
     }
     if (!base || base != body->Tip.getValue()) {
@@ -1183,7 +1183,7 @@ void CmdPartDesignSheetMetalCrossBreak::activated(int iMsg)
                 continue;
             }
             base = sel.getObject();
-            faces << "'" << sub << "', ";
+            faces << Base::Tools::pythonLiteral(sub) << ", ";
         }
     }
     if (!base || base != body->Tip.getValue()) {
@@ -1278,7 +1278,7 @@ void CmdPartDesignSheetMetalForm::activated(int iMsg)
     }
     Gui::cmdAppObject(feat,
                       std::ostringstream()
-                          << "Face = (" << getObjectCmd(tip) << ", ['" << face << "'])");
+                          << "Face = (" << getObjectCmd(tip) << ", [" << Base::Tools::pythonLiteral(face) << "])");
     Gui::cmdAppObject(feat, std::ostringstream() << "Positions = " << getObjectCmd(positions));
     if (tool) {
         Gui::cmdAppObject(feat,
@@ -1357,7 +1357,7 @@ void CmdPartDesignSheetMetalLocatingTabs::activated(int iMsg)
     }
     Gui::cmdAppObject(feat,
                       std::ostringstream()
-                          << "Face = (" << getObjectCmd(tip) << ", ['" << face << "'])");
+                          << "Face = (" << getObjectCmd(tip) << ", [" << Base::Tools::pythonLiteral(face) << "])");
     finishFeature(this, feat, tip);
     commitUnlessEditing(this);
 }

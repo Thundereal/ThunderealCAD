@@ -75,12 +75,8 @@ class CommandJobCreate:
     @classmethod
     def Execute(cls, base, template):
         FreeCADGui.addModule("Path.Main.Gui.Job")
-        if template:
-            template = "'%s'" % template
-        else:
-            template = "None"
         FreeCADGui.doCommand(
-            "Path.Main.Gui.Job.Create(%s, %s)" % ([o.Name for o in base], template)
+            "Path.Main.Gui.Job.Create(%s, %s)" % ([o.Name for o in base], repr(template or None))
         )
 
 

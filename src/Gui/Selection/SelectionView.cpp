@@ -44,6 +44,7 @@
 #include <App/Document.h>
 #include <App/GeoFeature.h>
 #include <Base/Console.h>
+#include <Base/Tools.h>
 #include "Application.h"
 #include <Gui/MiscParams.h>
 #include "BitmapFactory.h"
@@ -418,9 +419,11 @@ void SelectionView::toPython()
     try {
         std::string obj = Command::getObjectCmd(objT.getObject());
         std::string subname = objT.getSubNameNoElement();
-        doCommandT(Command::Gui, "_obj, _matrix, _shp = %s.getSubObject('%s', retType=2)", obj, subname);
+        doCommandT(Command::Gui, "_obj, _matrix, _shp = %s.getSubObject(%s, retType=2)", obj,
+                   Base::Tools::pythonLiteral(subname));
         if (subname != objT.getSubName()) {
-            doCommandT(Command::Gui, "_element = %s.getSubObject('%s')", obj, objT.getSubName());
+            doCommandT(Command::Gui, "_element = %s.getSubObject(%s)", obj,
+                       Base::Tools::pythonLiteral(objT.getSubName()));
         }
     }
     catch (const Base::Exception& e) {

@@ -828,7 +828,7 @@ const std::string TaskFemConstraintFluidBoundary::getDirectionName() const
         return "";
     }
 
-    int pos = dir.find_last_of(":");
+    const auto pos = dir.find(':');
     return dir.substr(0, pos).c_str();
 }
 
@@ -839,7 +839,7 @@ const std::string TaskFemConstraintFluidBoundary::getDirectionObject() const
         return "";
     }
 
-    int pos = dir.find_last_of(":");
+    const auto pos = dir.find(':');
     return dir.substr(pos + 1).c_str();
 }
 
@@ -1072,9 +1072,9 @@ bool TaskDlgFemConstraintFluidBoundary::accept()
         std::string dirobj = boundary->getDirectionObject().data();
 
         if (!dirname.empty()) {
-            QString buf = QStringLiteral("(App.ActiveDocument.%1,[\"%2\"])");
+            QString buf = QStringLiteral("(App.ActiveDocument.%1,[%2])");
             buf = buf.arg(QString::fromStdString(dirname));
-            buf = buf.arg(QString::fromStdString(dirobj));
+            buf = buf.arg(QString::fromStdString(Base::Tools::pythonLiteral(dirobj)));
             Gui::Command::doCommand(
                 Gui::Command::Doc,
                 "App.ActiveDocument.%s.Direction = %s",

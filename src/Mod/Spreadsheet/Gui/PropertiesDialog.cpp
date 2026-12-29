@@ -329,9 +329,9 @@ void PropertiesDialog::apply()
             }
             if (orgStyle != style) {
                 Gui::cmdAppObjectArgs(sheet,
-                                      "setStyle('%s', '%s')",
+                                      "setStyle('%s', %s)",
                                       i->rangeString().c_str(),
-                                      Cell::encodeStyle(style).c_str());
+                                      Base::Tools::pythonLiteral(Cell::encodeStyle(style)).c_str());
                 changes = true;
             }
             if (orgForegroundColor != foregroundColor) {
@@ -364,9 +364,9 @@ void PropertiesDialog::apply()
             }
             if (ranges.size() == 1 && ranges[0].size() == 1 && orgAlias != alias) {
                 Gui::cmdAppObjectArgs(sheet,
-                                      "setAlias('%s', '%s')",
+                                      "setAlias('%s', %s)",
                                       i->address().c_str(),
-                                      alias.c_str());
+                                      Base::Tools::pythonLiteral(alias).c_str());
                 changes = true;
             }
         }

@@ -26,6 +26,7 @@
 
 #include <boost/algorithm/string/predicate.hpp>
 
+#include <Base/Tools.h>
 #include <Gui/Action.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
@@ -278,7 +279,8 @@ void CmdSketcherToggleConstruction::activated(int iMsg)
                     }
                 }
                 // issue the actual commands to toggle
-                Gui::cmdAppObjectArgs(selection[0].getObject(),"toggleConstruction('%s')", sub);
+                Gui::cmdAppObjectArgs(selection[0].getObject(),"toggleConstruction(%s)",
+                                      Base::Tools::pythonLiteral(sub));
             }
             if (verticesonly && boost::starts_with(sub, "Vertex")) {
                 int vertexId = std::atoi(sub.c_str()+6) - 1;

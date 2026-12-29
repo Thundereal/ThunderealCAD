@@ -29,6 +29,7 @@
 #include <sstream>
 
 
+#include <Base/Tools.h>
 #include <App/Document.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
@@ -92,9 +93,10 @@ const std::string TaskFemConstraint::getReferences(const std::vector<std::string
 {
     std::string result;
     for (std::vector<std::string>::const_iterator i = items.begin(); i != items.end(); i++) {
-        int pos = i->find_last_of(":");
+        // an object's name has no colon in it, a sub-element's may
+        const auto pos = i->find(':');
         std::string objStr = "App.ActiveDocument." + i->substr(0, pos);
-        std::string refStr = "\"" + i->substr(pos + 1) + "\"";
+        std::string refStr = Base::Tools::pythonLiteral(i->substr(pos + 1));
         result = result + (i != items.begin() ? ", " : "") + "(" + objStr + "," + refStr + ")";
     }
 

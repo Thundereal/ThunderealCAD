@@ -41,6 +41,7 @@
 #include <App/Link.h>
 #include <App/Part.h>
 #include <Base/Console.h>
+#include <Base/Tools.h>
 #include <Base/UnitsApi.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
@@ -733,7 +734,7 @@ void DlgExtrusion::writeParametersToFeature(App::DocumentObject &feature, App::D
         linkstr << "(App.getDocument(\"" << lnk.getValue()->getDocument()->getName() <<"\")." << lnk.getValue()->getNameInDocument();
         linkstr << ", [";
         for (const std::string &str: lnk.getSubValues()){
-            linkstr << "\"" << str << "\"";
+            linkstr << Base::Tools::pythonLiteral(str);
         }
         linkstr << "])";
     }

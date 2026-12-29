@@ -28,6 +28,7 @@
 #include <App/Datums.h>
 #include <App/Document.h>
 #include <App/DocumentObject.h>
+#include <Base/Tools.h>
 #include <Gui/Selection/SelectionObjectPy.h>
 
 #include "SelectionObject.h"
@@ -112,7 +113,7 @@ std::string SelectionObject::getAsPropertyLinkSubString()const
     std::ostringstream str;
     str << "(" << Gui::Command::getObjectCmd(getObject()) << ",[";
     for(const auto & it : SubNames)
-        str << "'" << it << "',";
+        str << Base::Tools::pythonLiteral(it) << ",";
     str << "])";
     return str.str();
 }

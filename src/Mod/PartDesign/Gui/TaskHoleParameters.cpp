@@ -1400,8 +1400,9 @@ void TaskHoleParameters::apply()
     FCMD_OBJ_CMD(obj, "StartType = " << ui->StartType->currentIndex());
     if (auto ref = pcHole->StartReference.getValue()) {
         const auto& subs = pcHole->StartReference.getSubValues();
-        FCMD_OBJ_CMD(obj, "StartReference = (" << Gui::Command::getObjectCmd(ref) << ", ['"
-                     << (subs.empty() ? std::string() : subs.front()) << "'])");
+        FCMD_OBJ_CMD(obj, "StartReference = (" << Gui::Command::getObjectCmd(ref) << ", ["
+                     << Base::Tools::pythonLiteral(subs.empty() ? std::string() : subs.front())
+                     << "])");
     }
     else {
         FCMD_OBJ_CMD(obj, "StartReference = None");

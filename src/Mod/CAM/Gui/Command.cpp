@@ -26,6 +26,7 @@
 
 
 #include <Base/Console.h>
+#include <Base/Tools.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
 #include <Gui/Selection/Selection.h>
@@ -86,7 +87,7 @@ void CmdPathArea::activated(int iMsg)
             std::ostringstream cmd;
             cmd << "FreeCAD.activeDocument().addObject('Part::Feature','" << sub_fname
                 << "').Shape = PathCommands.findShape(FreeCAD.activeDocument()."
-                << pcObj->getNameInDocument() << ".Shape,'" << name << "'";
+                << pcObj->getNameInDocument() << ".Shape," << Base::Tools::pythonLiteral(name);
             if (!name.compare(0, 4, "Edge")) {
                 cmd << ",'Wires'";
             }
@@ -196,7 +197,7 @@ void CmdPathAreaWorkplane::activated(int iMsg)
                 return;
             }
             std::ostringstream subname;
-            subname << planeSubname << ",'" << name << "','Wires'";
+            subname << planeSubname << "," << Base::Tools::pythonLiteral(name) << ",'Wires'";
             planeSubname = subname.str();
         }
     }
@@ -337,7 +338,7 @@ void CmdPathShape::activated(int iMsg)
             std::ostringstream cmd;
             cmd << "FreeCAD.activeDocument().addObject('Part::Feature','" << sub_fname
                 << "').Shape = PathCommands.findShape(FreeCAD.activeDocument()."
-                << pcObj->getNameInDocument() << ".Shape,'" << name << "'";
+                << pcObj->getNameInDocument() << ".Shape," << Base::Tools::pythonLiteral(name);
             if (!name.compare(0, 4, "Edge")) {
                 cmd << ",'Wires'";
             }

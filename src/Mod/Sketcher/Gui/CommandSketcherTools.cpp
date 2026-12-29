@@ -40,6 +40,7 @@
 #include <set>
 
 #include <Base/Console.h>
+#include <Base/Tools.h>
 #include <App/Application.h>
 #include <App/GeoFeatureGroupExtension.h>
 #include <Gui/Action.h>
@@ -2297,7 +2298,7 @@ static void exportSketch(Gui::Command &cmd, bool compound)
             }
             std::ostringstream ss;
             for(const auto &sub : elements)
-                ss << "u'" << sub << "',";
+                ss << "u" << Base::Tools::pythonLiteral(sub) << ",";
             cmdAppObjectArgs(exportObj, "BaseRefs = (%s, [%s])", cmd.getObjectCmd(sketchObj), ss.str());
             sketchT.setSubName(sketchT.getSubNameNoElement() + exportObj->getNameInDocument() + ".");
             Selection().addSelection(sketchT);
@@ -2307,7 +2308,8 @@ static void exportSketch(Gui::Command &cmd, bool compound)
                 if(shape.IsNull()) continue;
                 std::string FeatName = cmd.getUniqueObjectName("Export", sketchObj);
                 exportObj = createExport(FeatName);
-                cmdAppObjectArgs(exportObj, "BaseRefs = (%s, u'%s')", cmd.getObjectCmd(sketchObj), sub);
+                cmdAppObjectArgs(exportObj, "BaseRefs = (%s, u%s)", cmd.getObjectCmd(sketchObj),
+                                 Base::Tools::pythonLiteral(sub));
                 auto sel = sketchT;
                 sel.setSubName(sketchT.getSubNameNoElement() + exportObj->getNameInDocument() + ".");
                 Selection().addSelection(sketchT);

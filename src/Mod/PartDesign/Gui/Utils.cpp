@@ -148,7 +148,7 @@ bool setEdit(App::DocumentObject *obj, App::DocumentObject *container, const cha
 
     Gui::cmdGuiDocument(parent, std::ostringstream() << "setEdit("
                                                      << Gui::Command::getObjectCmd(parent)
-                                                     << ", " << mode << ", '" << subname << "')");
+                                                     << ", " << mode << ", " << Base::Tools::pythonLiteral(subname) << ")");
     return true;
 }
 
@@ -197,7 +197,7 @@ PartDesign::Body *getBody(bool messageIfNot, bool autoActivate, bool assertModer
                 if (ref.getObjectName().size()) {
                     Gui::cmdGuiDocument(doc, std::ostringstream()
                             << "ActiveView.setActiveObject('" << PDBODYKEY << "',"
-                            << ref.getObjectPython() << ",'" << ref.getSubName() << "')");
+                            << ref.getObjectPython() << "," << Base::Tools::pythonLiteral(ref.getSubName()) << ")");
                     return activeView->getActiveObject<PartDesign::Body*>(PDBODYKEY,topParent,subname);
                 }
             }
@@ -255,7 +255,7 @@ PartDesign::Body * makeBodyActive(App::DocumentObject *body, App::Document *doc,
         Gui::cmdGuiDocument(_doc, std::stringstream()
                       << "ActiveView.setActiveObject('" << PDBODYKEY
                       << "'," << Gui::Command::getObjectCmd(parent?parent:body)
-                      << ",'" << sub << "')");
+                      << "," << Base::Tools::pythonLiteral(sub) << ")");
         return Gui::Application::Instance->activeView()->
             getActiveObject<PartDesign::Body*>(PDBODYKEY,topParent,subname);
     }

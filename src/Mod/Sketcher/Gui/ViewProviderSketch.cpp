@@ -9691,7 +9691,7 @@ bool ViewProviderSketch::setEdit(int ModNum)
                         "if ActiveSketch.ViewObject.EditingWorkbench:\n"
                         "  tv.activateWorkbench(ActiveSketch.ViewObject.EditingWorkbench)\n"
                         "if ActiveSketch.ViewObject.HideDependent:\n"
-                        "  tv.hide(tv.get_all_dependent(%3, '%4'))\n"
+                        "  tv.hide(tv.get_all_dependent(%3, %4))\n"
                         "if ActiveSketch.ViewObject.ShowSupport:\n"
                         "  tv.show([ref[0] for ref in ActiveSketch.AttachmentSupport if not ("
                         "ref[0].isDerivedFrom(\"App::Plane\") or "
@@ -9704,7 +9704,7 @@ bool ViewProviderSketch::setEdit(int ModNum)
                         ).arg(QString::fromUtf8(getDocument()->getDocument()->getName()),
                               QString::fromUtf8(getSketchObject()->getNameInDocument()),
                               QString::fromUtf8(Gui::Command::getObjectCmd(editObj).c_str()),
-                              QString::fromUtf8(editSubName.c_str()),
+                              QString::fromStdString(Base::Tools::pythonLiteral(editSubName)),
                               // Not in mode 3: there each view of the edit
                               // hides the occurrence being edited on its own
                               // (setEditViewer), and the sketch stays shown

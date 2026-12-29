@@ -202,8 +202,8 @@ TechDraw::DrawViewImage* TaskActiveView::createActiveView()
     std::regex rxBackslash("\\\\");    //this rx really means match to a single '\'
     std::string noBackslash = std::regex_replace(tempName, rxBackslash, "/");
 
-    Command::doCommand(Command::Doc, "App.getDocument('%s').%s.ImageFile = '%s'",
-                       documentName.c_str(), imageName.c_str(), noBackslash.c_str());
+    Command::doCommand(Command::Doc, "App.getDocument('%s').%s.ImageFile = %s",
+                       documentName.c_str(), imageName.c_str(), Base::Tools::pythonLiteral(noBackslash).c_str());
     Command::doCommand(Command::Doc, "App.getDocument('%s').%s.Width = %.5f", documentName.c_str(),
                        imageName.c_str(), ui->qsbWidth->rawValue());
     Command::doCommand(Command::Doc, "App.getDocument('%s').%s.Height = %.5f", documentName.c_str(),

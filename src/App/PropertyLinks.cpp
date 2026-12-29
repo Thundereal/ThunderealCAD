@@ -3353,7 +3353,7 @@ const string PropertyLinkSubList::getPyReprString() const
             strm << "None";
         }
         strm << ",";
-        strm << "'" << this->_lSubList[i] << "'";
+        strm << Base::Tools::pythonLiteral(this->_lSubList[i]);
         strm << ")";
     }
     strm << "]";
@@ -7561,7 +7561,7 @@ const string PropertyXLinkSubList::getPyReprString() const
             ss << "''";
         else{
             for(auto &sub : subs)
-                ss << "'" << sub << "',";
+                ss << Base::Tools::pythonLiteral(sub) << ",";
         }
         ss << ")), ";
     }

@@ -138,6 +138,7 @@ Cell::Cell(PropertySheet* _owner, const Cell& other)
     , exceptionStr(other.exceptionStr)
     , editMode(other.editMode)
     , editPersistent(other.editPersistent)
+    , contentRead(other.contentRead)
 {
     setUsed(MARK_SET, false);
     _setAlias(other.alias);
@@ -162,6 +163,7 @@ Cell& Cell::operator=(const Cell& rhs)
     setSpans(rhs.rowSpan, rhs.colSpan);
     editMode = rhs.editMode;
     editPersistent = rhs.editPersistent;
+    contentRead = rhs.contentRead;
 
     setUsed(MARK_SET, false);
     setDirty();
@@ -319,9 +321,14 @@ bool Cell::getStringContent(std::string& s, bool persistent) const
 
 void Cell::afterRestore()
 {
-    auto expr = SimpleStatement::cast<StringExpression>(expression.get());
-    if (expr) {
-        setContent(expr->getText().c_str());
+    // Not a text parsed already, whose quote is gone: '123 is no number
+    // (register 1427). A formula that could not be read is as it was typed, and
+    // may name what is there by now
+    if (contentRead || isUsed(PARSE_EXCEPTION_SET)) {
+        auto expr = SimpleStatement::cast<StringExpression>(expression.get());
+        if (expr) {
+            setContent(expr->getText().c_str());
+        }
     }
     giveShadows();
 }
@@ -403,6 +410,7 @@ void Cell::readContent(const char * value, bool eval, bool silent)
     std::string reason;
 
     clearException();
+    contentRead = false;
     if (value) {
         if (owner->sheet()->isRestoring()) {
             if (value[0] == '\0' || (value[0] == '\'' && value[1] == '\0')) {
@@ -410,6 +418,7 @@ void Cell::readContent(const char * value, bool eval, bool silent)
             }
             expression = StringExpression::create(owner->sheet(),value);
             setUsed(EXPRESSION_SET, true);
+            contentRead = true;
             return;
         }
         if (*value == '=') {

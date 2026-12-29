@@ -154,6 +154,8 @@ public:
 
     void restoreFormat(Base::XMLReader &reader, bool checkAlias);
 
+    /// The content read while the sheet was restored is parsed, once: what the
+    /// cell has from then on is no content of a file, but the text itself
     void afterRestore();
 
     /// The mapped names a file gave for the element paths of the cell's
@@ -338,6 +340,9 @@ private:
 
     EditMode editMode;
     bool editPersistent;
+    /// The expression is the content as the file has it, still to be parsed
+    /// (afterRestore())
+    bool contentRead = false;
 
     friend class PropertySheet;
     friend class Sheet;

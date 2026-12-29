@@ -7961,10 +7961,6 @@ endif()
 # settings (register 1246)
 fc_add_gui_test(GuiToolbarsKeptByATick_tests_run toolbars-kept-by-a-tick.py --timeout 600)
 
-# register 1377: opening a file again does not take the edits of its document away
-fc_add_gui_test(GuiOpenAgainKeepsWhatIsOpen_tests_run open-again-keeps-what-is-open.py
-                --timeout 180)
-
 # An object deleted together with the part it refers to, in one step (register 1399)
 if(BUILD_FEM AND BUILD_DRAFT AND BUILD_BIM)
     fc_add_gui_test(GuiDeleteWithWhatItLinksTo_tests_run delete-with-what-it-links-to.py

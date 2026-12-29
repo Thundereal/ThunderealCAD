@@ -8266,6 +8266,7 @@ bool Document::saveCopy(const char* _file, bool withHistory) const
     return false;
 }
 
+// Save the document under the name it has been opened
 bool Document::isChanged() const
 {
     bool changed = d->changed;
@@ -8273,7 +8274,6 @@ bool Document::isChanged() const
     return changed;
 }
 
-// Save the document under the name it has been opened
 const std::string& Document::incompleteOf() const
 {
     return d->incompleteOf;
@@ -12920,6 +12920,7 @@ void Document::revert()
     }
     const DiskStamp stamp = d->diskStamp;
     const std::string place = d->historyPlace;
+    const bool undos = getAvailableUndos() > 0 || getAvailableRedos() > 0;
     std::string why;
     std::exception_ptr thrown;
     d->readBegan = false;
@@ -12937,6 +12938,8 @@ void Document::revert()
     }
     if (have) {
         restore(kept.c_str());
+        // What was put off until it is asked for is in the copy, which goes
+        flushDeferredFiles();
         d->diskStamp = stamp;
         d->historyPlace = place;
     }
@@ -12946,11 +12949,22 @@ void Document::revert()
             std::rethrow_exception(thrown);
         return;
     }
-    if (thrown)
-        std::rethrow_exception(thrown);
+    d->changed = true;
+    signalRevertFailed(*this);
+    const std::string asItWas = "The document is as it was before, and so is the file"
+        + std::string(undos ? ". Its undo steps are gone" : "");
+    if (thrown) {
+        // By its own kind, with what became of the document
+        try {
+            std::rethrow_exception(thrown);
+        }
+        catch (Base::Exception& e) {
+            e.setMessage(std::string(e.what()) + ". " + asItWas);
+            throw;
+        }
+    }
     THROWM(Base::RuntimeError,
-           "only a part of the file could be read (" + why
-               + "). The document is as it was before, and so is the file")
+           "only a part of the file could be read (" + why + "). " + asItWas)
 }
 
 Document* Document::_openReadVersion(int64_t num, const std::string& stem, bool active)

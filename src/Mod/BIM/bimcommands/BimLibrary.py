@@ -120,7 +120,8 @@ class BIM_Library_TaskPanel:
         from PySide import QtGui
 
         self.mainDocName = FreeCAD.Gui.ActiveDocument.Document.Name
-        self.previewDocName = "Viewer"
+        # the document this panel has made for a preview, and closes
+        self.previewDocName = ""
 
         self.linked = False
 
@@ -904,13 +905,12 @@ class BIM_Library_TaskPanel:
         # save state
         PARAMS.SetBool("3DPreview", state)
         self.previewOn = PARAMS.GetBool("3DPreview", False)
-        try:
+        if self.previewDocName in FreeCAD.listDocuments():
             FreeCAD.closeDocument(self.previewDocName)
-        except:
-            pass
+        self.previewDocName = ""
         if self.previewOn == True:
-            self.previewDocName = "Viewer"
-            self.doc = FreeCAD.newDocument(self.previewDocName)
+            self.doc = FreeCAD.newDocument("Viewer")
+            self.previewDocName = self.doc.Name
             FreeCADGui.ActiveDocument.ActiveView.viewIsometric()
             return self.previewDocName
 

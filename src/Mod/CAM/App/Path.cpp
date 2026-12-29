@@ -632,16 +632,25 @@ void Toolpath::_Restore(XMLReader& reader, Base::Persistence* owner)
     if (count) {
         reader.readElement("Commands");
         auto& s = reader.beginCharStream();
-        vpcCommands.resize(count);
+        vpcCommands.reserve(Base::roomFor(count));
         std::string line;
-        for (auto& cmd : vpcCommands) {
+        while (vpcCommands.size() < count) {
+            line.clear();
             while (std::getline(s, line)) {
                 boost::trim(line);
                 if (!line.empty()) {
                     break;
                 }
             }
-            cmd.setFromGCode(line);
+            if (line.empty()) {
+                // A command with nothing in it is a line of none, so there may
+                // be fewer than were counted
+                Base::Console().Warning("The path has %d commands, of %u it says it has\n",
+                                        static_cast<int>(vpcCommands.size()), count);
+                break;
+            }
+            vpcCommands.emplace_back();
+            vpcCommands.back().setFromGCode(line);
         }
         reader.readEndElement("Commands");
     }

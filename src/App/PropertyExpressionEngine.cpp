@@ -34,6 +34,7 @@
 #include <App/DocumentObserver.h>
 #include <Base/Interpreter.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Tools.h>
 #include <Base/Writer.h>
 #include <CXX/Objects.hxx>
@@ -579,17 +580,20 @@ void PropertyExpressionEngine::Restore(Base::XMLReader &reader)
         PropertyExpressionContainer::Restore(reader);
 
     restoredExpressions.reset(new std::vector<RestoredExpression>);
-    restoredExpressions->resize(count);
+    restoredExpressions->reserve(Base::roomFor(count));
 
     if(cdata) {
         reader.readElement("Expressions");
         Base::InputStream s(reader.beginCharStream(),false);
-        for(auto &info : *restoredExpressions)
+        s.readItems(*restoredExpressions, count, [&s](RestoredExpression &info) {
             s >> info.path >> info.expr >> info.comment;
+        });
         reader.readEndElement("Expressions");
     } else {
-        for(auto &info : *restoredExpressions) {
+        for(int i=0;i<count;++i) {
             reader.readElement("Expression");
+            restoredExpressions->emplace_back();
+            auto &info = restoredExpressions->back();
             info.path = reader.getAttribute("path");
             info.expr = reader.getAttribute("expression");
             info.comment = reader.getAttribute("comment","");

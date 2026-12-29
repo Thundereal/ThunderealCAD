@@ -36,6 +36,7 @@
 
 #include <Base/Exception.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Writer.h>
 
 #include "RobotAlgos.h"
@@ -346,12 +347,12 @@ void Trajectory::Restore(XMLReader& reader)
     reader.readElement("Trajectory");
     // get the value of my Attribute
     int count = reader.getAttributeAsInteger("count");
-    vpcWaypoints.resize(count);
+    vpcWaypoints.reserve(Base::roomFor(count));
 
     for (int i = 0; i < count; i++) {
-        Waypoint* tmp = new Waypoint();
+        auto tmp = std::make_unique<Waypoint>();
         tmp->Restore(reader);
-        vpcWaypoints[i] = tmp;
+        vpcWaypoints.push_back(tmp.release());
     }
     generateTrajectory();
 }

@@ -2213,15 +2213,16 @@ void PropertyDiffuseColor::restoreXML(Base::XMLReader &reader)
     // element, so it is asked here as well -- the same question the inherited
     // archive-member path asks (App::PropertyColorList::RestoreDocFile).
     bool convert = !Base::alphaIsOpacity(reader);
-    std::vector<Base::Color> values(count);
+    std::vector<Base::Color> values;
+    values.reserve(Base::roomFor(count));
     auto &stream = reader.beginCharStream() >> std::hex;
-    for (int i = 0; i < count; ++i) {
-        uint32_t packed;
+    Base::readItems(stream, values, count, [&stream, convert](Base::Color &color) {
+        uint32_t packed = 0;
         stream >> packed;
-        values[i].setPackedValue(packed);
+        color.setPackedValue(packed);
         if (convert)
-            values[i].a = 1.0F - values[i].a;
-    }
+            color.a = 1.0F - color.a;
+    });
     stream >> std::dec;
     reader.endCharStream();
     setValues(std::move(values));

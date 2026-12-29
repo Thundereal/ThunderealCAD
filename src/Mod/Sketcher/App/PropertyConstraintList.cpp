@@ -38,6 +38,7 @@
 #include <App/ObjectIdentifier.h>
 #include <Base/QuantityPy.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Tools.h>
 #include <Base/Writer.h>
 
@@ -473,7 +474,7 @@ void PropertyConstraintList::Restore(Base::XMLReader& reader)
     int count = reader.getAttributeAsInteger("count");
 
     std::vector<Constraint*> values;
-    values.reserve(count);
+    values.reserve(Base::roomFor(count));
     for (int i = 0; i < count; i++) {
         Constraint* newC = new Constraint();
         newC->Restore(reader);

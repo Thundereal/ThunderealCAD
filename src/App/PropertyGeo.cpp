@@ -316,9 +316,12 @@ void PropertyVectorList::restoreXML(Base::XMLReader &reader)
 {
     unsigned count = reader.getAttributeAsUnsigned("count");
     auto &s = reader.beginCharStream();
-    std::vector<Base::Vector3d> values(count);
-    for(auto &v : values) 
-        s >> v.x >> v.y >> v.z;
+    std::vector<Base::Vector3d> values;
+    Base::readItems(s, values, count, [&s](Base::Vector3d &v) {
+        Base::readNumber(s, v.x);
+        Base::readNumber(s, v.y);
+        Base::readNumber(s, v.z);
+    });
     reader.endCharStream();
     setValues(std::move(values));
 }
@@ -412,9 +415,12 @@ void _PropertyVectorList::restoreXML(Base::XMLReader &reader)
 {
     unsigned count = reader.getAttributeAsUnsigned("count");
     auto &s = reader.beginCharStream();
-    std::vector<Base::Vector3f> values(count);
-    for(auto &v : values) 
-        s >> v.x >> v.y >> v.z;
+    std::vector<Base::Vector3f> values;
+    Base::readItems(s, values, count, [&s](Base::Vector3f &v) {
+        Base::readNumber(s, v.x);
+        Base::readNumber(s, v.y);
+        Base::readNumber(s, v.z);
+    });
     reader.endCharStream();
     setValues(std::move(values));
 }
@@ -637,21 +643,12 @@ void PropertyMatrixList::restoreXML(Base::XMLReader &reader)
     unsigned count = reader.getAttributeAsUnsigned("count");
     auto &s = reader.beginCharStream();
     std::vector<Base::Matrix4D> values;
-    values.reserve(count);
-    for (unsigned i=0; i<count; ++i) {
-        double a11, a12, a13, a14,
-               a21, a22, a23, a24,
-               a31, a32, a33, a34,
-               a41, a42, a43, a44;
-        s >> a11 >> a12 >> a13 >> a14
-          >> a21 >> a22 >> a23 >> a24
-          >> a31 >> a32 >> a33 >> a34
-          >> a41 >> a42 >> a43 >> a44;
-        values.emplace_back(a11, a12, a13, a14,
-                            a21, a22, a23, a24,
-                            a31, a32, a33, a34,
-                            a41, a42, a43, a44);
-    }
+    Base::readItems(s, values, count, [&s](Base::Matrix4D &m) {
+        for (int row = 0; row < 4; ++row) {
+            for (int col = 0; col < 4; ++col)
+                Base::readNumber(s, m[row][col]);
+        }
+    });
     reader.endCharStream();
     setValues(std::move(values));
 }
@@ -1139,14 +1136,15 @@ void PropertyPlacementList::restoreXML(Base::XMLReader &reader)
 {
     unsigned count = reader.getAttributeAsUnsigned("count");
     auto &s = reader.beginCharStream();
-    std::vector<Base::Placement> values(count);
-    for(auto &v : values) {
+    std::vector<Base::Placement> values;
+    Base::readItems(s, values, count, [&s](Base::Placement &v) {
         Base::Vector3d pos,axis;
-        double rfAngle;
-        s >> pos.x >> pos.y >> pos.z >> rfAngle >> axis.x >> axis.y >> axis.z;
+        double rfAngle = 0;
+        for (double *value : {&pos.x, &pos.y, &pos.z, &rfAngle, &axis.x, &axis.y, &axis.z})
+            Base::readNumber(s, *value);
         v.setRotation(Base::Rotation(axis,rfAngle));
         v.setPosition(pos);
-    }
+    });
     reader.endCharStream();
     setValues(std::move(values));
 }

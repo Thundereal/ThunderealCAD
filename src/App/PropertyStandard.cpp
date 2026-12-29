@@ -443,11 +443,12 @@ void PropertyEnumeration::Restore(Base::XMLReader &reader)
     if (reader.hasAttribute("CustomEnum")) {
         reader.readElement("CustomEnumList");
         int count = reader.getAttributeAsInteger("count");
-        std::vector<std::string> values(count);
+        std::vector<std::string> values;
+        values.reserve(Base::roomFor(count));
 
         for(int i = 0; i < count; i++) {
             reader.readElement("Enum");
-            values[i] = reader.getAttribute("value");
+            values.emplace_back(reader.getAttribute("value"));
         }
 
         reader.readEndElement("CustomEnumList");
@@ -869,16 +870,16 @@ void PropertyIntegerList::restoreXML(Base::XMLReader &reader)
 {
     int count = reader.getAttributeAsInteger("count");
 
-    std::vector<long> values(count);
+    std::vector<long> values;
+    values.reserve(Base::roomFor(count));
     if(reader.FileVersion>1) {
         auto &s = reader.beginCharStream();
-        for(int i = 0; i < count; i++)
-            s >> values[i];
+        Base::readItems(s, values, count, [&s](long &v) { s >> v; });
         reader.endCharStream();
     } else {
         for(int i = 0; i < count; i++) {
             reader.readElement("I");
-            values[i] = reader.getAttributeAsInteger("v");
+            values.push_back(reader.getAttributeAsInteger("v"));
         }
     }
     //assignment
@@ -963,7 +964,7 @@ void PropertyIntPairList::restoreXML(Base::XMLReader& reader)
         THROWM(Base::ValueError, "Integer pair list size must not be negative");
     }
     std::vector<IntPair> values;
-    values.reserve(count);
+    values.reserve(Base::roomFor(count));
     for (long i = 0; i < count; ++i) {
         reader.readElement("Pair");
         values.emplace_back(reader.getAttributeAsInteger("first"),
@@ -1087,7 +1088,8 @@ void PropertyIntegerSet::Restore(Base::XMLReader &reader)
         auto &s = reader.beginCharStream();
         for(int i = 0; i < count; i++) {
             long v;
-            s >> v;
+            if(!(s >> v))
+                Base::throwEndsEarly(count);
             values.insert(v);
         }
         reader.endCharStream();
@@ -1498,10 +1500,10 @@ bool PropertyFloatList::saveXML(Base::Writer &writer) const
 void PropertyFloatList::restoreXML(Base::XMLReader &reader)
 {
     int count = reader.getAttributeAsInteger("count");
-    std::vector<double> values(count);
+    std::vector<double> values;
+    values.reserve(Base::roomFor(count));
     auto &s = reader.beginCharStream();
-    for(int i=0;i<count;++i)
-        s >> values[i];
+    Base::readItems(s, values, count, [&s](double &v) { Base::readNumber(s, v); });
     setValues(std::move(values));
 }
 
@@ -1585,10 +1587,10 @@ bool _PropertyFloatList::saveXML(Base::Writer &writer) const
 void _PropertyFloatList::restoreXML(Base::XMLReader &reader)
 {
     int count = reader.getAttributeAsInteger("count");
-    std::vector<float> values(count);
+    std::vector<float> values;
+    values.reserve(Base::roomFor(count));
     auto &s = reader.beginCharStream();
-    for(int i=0;i<count;++i)
-        s >> values[i];
+    Base::readItems(s, values, count, [&s](float &v) { Base::readNumber(s, v); });
     setValues(std::move(values));
 }
 
@@ -2136,10 +2138,11 @@ void PropertyStringList::restoreXML(Base::XMLReader &reader)
 {
     int count = reader.getAttributeAsInteger("count");
 
-    std::vector<std::string> values(count);
+    std::vector<std::string> values;
+    values.reserve(Base::roomFor(count));
     for(int i = 0; i < count; i++) {
         reader.readElement("String");
-        values[i] = reader.getAttribute("value");
+        values.emplace_back(reader.getAttribute("value"));
     }
     // assignment
     setValues(std::move(values));
@@ -2860,15 +2863,16 @@ void PropertyColorList::restoreXML(Base::XMLReader &reader)
 {
     int count = reader.getAttributeAsInteger("count");
     bool convert = restoreConverts(reader);
-    std::vector<Color> values(count);
+    std::vector<Color> values;
+    values.reserve(Base::roomFor(count));
     auto &s = reader.beginCharStream() >> std::hex;
-    for(int i=0;i<count;++i) {
-        uint32_t v;
+    Base::readItems(s, values, count, [&s, convert](Color &color) {
+        uint32_t v = 0;
         s >> v;
-        values[i].setPackedValue(v);
+        color.setPackedValue(v);
         if (convert)
-            convertAlpha(values[i]);
-    }
+            convertAlpha(color);
+    });
     s >> std::dec;
     setValues(std::move(values));
     reader.endCharStream();
@@ -3949,15 +3953,20 @@ void PropertyAppearanceList::restoreXML(Base::XMLReader &reader)
     }
 
     auto &s = reader.beginCharStream() >> std::hex;
-    std::vector<MaterialAppearance> values(uCt);
-    for(auto &m : values) {
-        uint32_t ambient,diffuse,specular,emissive;
-        s >> ambient >> diffuse >> specular >> emissive >> m.shininess >> m.transparency;
+    std::vector<MaterialAppearance> values;
+    Base::readItems(s, values, uCt, [&s](MaterialAppearance &m) {
+        uint32_t ambient = 0;
+        uint32_t diffuse = 0;
+        uint32_t specular = 0;
+        uint32_t emissive = 0;
+        s >> ambient >> diffuse >> specular >> emissive;
+        Base::readNumber(s, m.shininess);
+        Base::readNumber(s, m.transparency);
         m.ambientColor.setPackedValue(ambient);
         m.diffuseColor.setPackedValue(diffuse);
         m.specularColor.setPackedValue(specular);
         m.emissiveColor.setPackedValue(emissive);
-    }
+    });
     s >> std::dec;
     reader.endCharStream();
     _list.restoreValues(std::move(values), convert);
@@ -5433,6 +5442,9 @@ bool PropertyAppearanceList::saveFieldXML(Base::Writer &writer) const
 
 void PropertyAppearanceList::restoreFieldXML(Base::XMLReader &reader, unsigned uCt)
 {
+    if (uCt > MostFaces)
+        THROWM(Base::BadFormatError,
+               "a list of " + std::to_string(uCt) + " faces is more than a shape has");
     const bool legacy = restoreConverts(reader);
     atomic_change guard(*this);
     _list.touchFields();
@@ -5717,15 +5729,18 @@ void PropertySurfaceFinishList::Restore(Base::XMLReader &reader)
 void PropertySurfaceFinishList::RestoreHere(Base::XMLReader &reader)
 {
     const unsigned count = reader.getAttributeAsUnsigned("count");
-    std::vector<SurfaceFinish> values(count);
+    std::vector<SurfaceFinish> values;
     if (count) {
         auto &s = reader.beginCharStream();
-        for (auto &value : values) {
+        Base::readItems(s, values, count, [&s](SurfaceFinish &value) {
             unsigned pattern = 0;
-            s >> pattern >> value.pitch >> value.depth >> value.angle;
+            s >> pattern;
+            Base::readNumber(s, value.pitch);
+            Base::readNumber(s, value.depth);
+            Base::readNumber(s, value.angle);
             value.pattern = static_cast<uint8_t>(pattern);
             value.normalize();
-        }
+        });
         reader.endCharStream();
     }
     reader.readEndElement("SurfaceFinishList");

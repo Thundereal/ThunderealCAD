@@ -24,6 +24,7 @@
 
 #include <Base/Console.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Writer.h>
 
 #include "PropertyCosmeticVertexList.h"
@@ -159,7 +160,7 @@ void PropertyCosmeticVertexList::Restore(Base::XMLReader &reader)
     // get the value of my attribute
     int count = reader.getAttributeAsInteger("count");
     std::vector<CosmeticVertex*> values;
-    values.reserve(count);
+    values.reserve(Base::roomFor(count));
     for (int i = 0; i < count; i++) {
         reader.readElement("CosmeticVertex");
         const char* TypeName = reader.getAttribute("type");

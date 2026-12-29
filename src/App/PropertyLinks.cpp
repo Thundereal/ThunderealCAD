@@ -36,6 +36,7 @@
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Writer.h>
 #include <Base/Tools.h>
 
@@ -1792,7 +1793,7 @@ void PropertyLinkList::Restore(Base::XMLReader &reader)
     }
 
     std::vector<DocumentObject*> values;
-    values.reserve(count);
+    values.reserve(Base::roomFor(count));
     for (int i = 0; i < count; i++) {
         reader.readElement("Link");
         std::string name = reader.getName(reader.getAttribute("value"));
@@ -2741,14 +2742,17 @@ void PropertyLinkSub::Restore(Base::XMLReader &reader)
     }
 
     std::vector<int> mapped;
-    std::vector<std::string> values(count);
-    std::vector<ShadowSub> shadows(count);
+    std::vector<std::string> values;
+    std::vector<ShadowSub> shadows;
+    values.reserve(Base::roomFor(count));
     bool restoreLabel=false;
     // The paths are elements of this object's, where they name no other.
     RestoreStrings::Target target(name);
     // Sub may store '.' separated object names, so be aware of the possible mapping when import
     for (int i = 0; i < count; i++) {
         reader.readElement("Sub");
+        values.emplace_back();
+        shadows.emplace_back();
         shadows[i].second = importSubName(reader,reader.getAttribute("value"),restoreLabel);
         if(reader.hasAttribute(ATTR_SHADOWED)) {
             values[i] = shadows[i].first =
@@ -3715,11 +3719,11 @@ void PropertyLinkSubList::Restore(Base::XMLReader &reader)
     int count = reader.getAttributeAsInteger("count");
 
     std::vector<DocumentObject*> values;
-    values.reserve(count);
+    values.reserve(Base::roomFor(count));
     std::vector<std::string> SubNames;
-    SubNames.reserve(count);
+    SubNames.reserve(Base::roomFor(count));
     std::vector<ShadowSub> shadows;
-    shadows.reserve(count);
+    shadows.reserve(Base::roomFor(count));
     DocumentObject* father = dynamic_cast<DocumentObject*>(getContainer());
     App::Document* document = father ? father->getDocument() : nullptr;
     std::vector<int> mapped;
@@ -6690,10 +6694,11 @@ void PropertyXLink::Restore(Base::XMLReader &reader)
         restoreShadowIDs(reader, shadow);
     }else if(reader.hasAttribute("count")) {
         int count = reader.getAttributeAsInteger("count");
-        subs.resize(count);
-        shadows.resize(count);
+        subs.reserve(Base::roomFor(count));
         for (int i = 0; i < count; i++) {
             reader.readElement("Sub");
+            subs.emplace_back();
+            shadows.emplace_back();
             shadows[i].second = importSubName(reader,reader.getAttribute("value"),restoreLabel);
             if(reader.hasAttribute(ATTR_SHADOWED))
                 subs[i] = shadows[i].first = 
@@ -8436,7 +8441,10 @@ void PropertyXLinkContainer::Save (Base::Writer &writer) const {
 void PropertyXLinkContainer::Restore(Base::XMLReader &reader) {
     reader.readElement("XLinks");
     auto count = reader.getAttributeAsUnsigned("count");
-    _XLinkRestores = std::make_unique<std::vector<RestoreInfo>>(count);
+    _XLinkRestores = std::make_unique<std::vector<RestoreInfo>>();
+    // By their place among the links, which are read after them
+    std::set<unsigned long> hidden;
+    std::map<unsigned long, std::pair<std::string, std::string>> docs;
 
     if(reader.hasAttribute("hidden")) {
         const char *attr = reader.getAttribute("hidden");
@@ -8444,7 +8452,7 @@ void PropertyXLinkContainer::Restore(Base::XMLReader &reader) {
         int index;
         while(iss >> index) {
             if(index>=0 && index<static_cast<int>(count))
-                _XLinkRestores->at(index).hidden = true;
+                hidden.insert(index);
         }
     }
 
@@ -8458,13 +8466,21 @@ void PropertyXLinkContainer::Restore(Base::XMLReader &reader) {
                 FC_ERR(propertyName(this) << " invalid document map entry");
                 continue;
             }
-            auto &info = _XLinkRestores->at(index);
-            info.docName = reader.getAttribute("name");
-            info.docLabel = reader.getAttribute("label");
+            auto &doc = docs[index];
+            doc.first = reader.getAttribute("name");
+            doc.second = reader.getAttribute("label");
         }
     }
 
-    for(auto &info : *_XLinkRestores) {
+    for(unsigned long i=0;i<count;++i) {
+        _XLinkRestores->emplace_back();
+        auto &info = _XLinkRestores->back();
+        info.hidden = hidden.count(i) != 0;
+        auto doc = docs.find(i);
+        if(doc != docs.end()) {
+            info.docName = doc->second.first;
+            info.docLabel = doc->second.second;
+        }
         info.xlink.reset(createXLink());
         if(info.hidden)
             info.xlink->setScope(LinkScope::Hidden);

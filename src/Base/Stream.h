@@ -32,6 +32,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 #include "Swap.h"
 #include "FileInfo.h"
@@ -268,6 +269,47 @@ private:
     bool _binary {false};
 };
 
+/// Room to make in advance for a list that a file says has \a count items: some,
+/// and more as they come (register 1369). Throws Base::BadFormatError below none.
+BaseExport std::size_t roomFor(long long count);
+
+[[noreturn]] BaseExport void throwEndsEarly(std::size_t count);
+
+/** Reads \a count items into \a items, each by `one(item)`, out of text or bytes.
+ *
+ * The count is out of the file as the items are, and may be anything where
+ * that is damaged: a few bytes asked for more memory than there is. Room is
+ * made as the items come, at most for as many again as have come, and a
+ * stream that ends before them throws Base::BadFormatError (register 1369).
+ * Any list that has size(), clear(), resize() and [].
+ */
+template<class List, class One>
+void readItems(std::istream& in, List& items, std::size_t count, One&& one)
+{
+    constexpr std::size_t step = std::size_t(1) << 16U;
+    items.clear();
+    for (std::size_t have = 0; have < count;) {
+        const std::size_t more = have < step ? step : have;
+        const std::size_t next = count - have < more ? count : have + more;
+        items.resize(next);
+        for (; have < next; ++have) {
+            one(items[have]);
+        }
+        if (!in) {
+            items.clear();
+            throwEndsEarly(count);
+        }
+    }
+}
+
+/** A number out of text, as Writer writes it. `>>` reads not all of them: not
+ * one that is none or without an end, which is a word (nan, inf, -nan(ind)),
+ * and on some systems none of the smallest (5e-324). It failed the stream, and
+ * what came after it in the list was zero.
+ */
+BaseExport void readNumber(std::istream& in, double& value);
+BaseExport void readNumber(std::istream& in, float& value);
+
 /**
  * The InputStream class provides reading of binary data from an istream.
  * @author Werner Mayer
@@ -452,36 +494,14 @@ public:
     void operator=(const InputStream&) = delete;
     void operator=(InputStream&&) = delete;
 
-    /** Reads \a count items into \a items, each by `one(item)`.
-     *
-     * The count is out of the file as the items are, and may be anything where
-     * that is damaged: a few bytes asked for more memory than there is. Room is
-     * made as the items come, at most for as many again as have come, and a
-     * stream that ends before them throws Base::BadFormatError (register 1369).
-     * Any list that has size(), clear(), resize() and [].
-     */
+    /// Base::readItems() of this stream
     template<class List, class One>
     void readItems(List& items, std::size_t count, One&& one)
     {
-        constexpr std::size_t step = std::size_t(1) << 16U;
-        items.clear();
-        for (std::size_t have = 0; have < count;) {
-            const std::size_t more = have < step ? step : have;
-            const std::size_t next = count - have < more ? count : have + more;
-            items.resize(next);
-            for (; have < next; ++have) {
-                one(items[have]);
-            }
-            if (!_in) {
-                items.clear();
-                endsEarly(count);
-            }
-        }
+        Base::readItems(_in, items, count, std::forward<One>(one));
     }
 
 private:
-    [[noreturn]] static void endsEarly(std::size_t count);
-
     std::istream& _in;
     std::ostringstream _ss;
     bool _binary {false};

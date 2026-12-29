@@ -24,6 +24,7 @@
 
 #include <Base/Console.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Writer.h>
 
 #include "PropertyCosmeticEdgeList.h"
@@ -161,7 +162,7 @@ void PropertyCosmeticEdgeList::Restore(Base::XMLReader &reader)
     // get the value of my attribute
     int count = reader.getAttributeAsInteger("count");
     std::vector<CosmeticEdge*> values;
-    values.reserve(count);
+    values.reserve(Base::roomFor(count));
     for (int i = 0; i < count; i++) {
         reader.readElement("CosmeticEdge");
         const char* TypeName = reader.getAttribute("type");

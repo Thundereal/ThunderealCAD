@@ -13,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -26,6 +27,7 @@
 #include <App/FileBlobManager.h>
 #include <App/FileHistory.h>
 #include <App/PropertyLinks.h>
+#include <App/PropertyStandard.h>
 #include <App/StringHasher.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
@@ -39,10 +41,11 @@ namespace
 
 namespace fs = std::filesystem;
 
-/// The errors said of a string table
+/// The errors said of a string table, and what a version is said to be without
 struct Told: Base::ILogger
 {
     std::vector<std::string> errors;
+    std::vector<std::string> without;
     void SendLog(const std::string& /*notifiername*/,
                  const std::string& msg,
                  Base::LogStyle level,
@@ -51,6 +54,9 @@ struct Told: Base::ILogger
     {
         if (level == Base::LogStyle::Error && msg.find("the string table") != std::string::npos) {
             errors.push_back(msg);
+        }
+        if (level == Base::LogStyle::Warning && msg.find(" is without ") != std::string::npos) {
+            without.push_back(msg);
         }
     }
     const char* Name() override
@@ -96,6 +102,14 @@ protected:
         static_cast<App::PropertyPlacement*>(
             doc->getObject("Tool")->getPropertyByName("Placement"))
             ->setValue(Base::Placement(Base::Vector3d(3, 3, 3), Base::Rotation()));
+        // Enough numbers for an entry of their own in the file
+        std::vector<double> numbers;
+        for (int i = 0; i < 400; ++i) {
+            numbers.push_back(std::sqrt(static_cast<double>(i)));
+        }
+        static_cast<App::PropertyFloatList*>(
+            cut->addDynamicProperty("App::PropertyFloatList", "Numbers"))
+            ->setValues(numbers);
         doc->recompute();
         doc->saveAs((_dir / "whole.TStd").string().c_str());
         doc->saveAs((_dir / "folder").string().c_str());
@@ -295,6 +309,25 @@ TEST_F(DamagedStringTable, aSoundOneWhoseLastStringEndsTheFile)
     ASSERT_EQ(hasher->size(), 1U);
     ASSERT_TRUE(hasher->getID(7));
     EXPECT_EQ(hasher->getID(7).dataToText(), "one");
+}
+
+/// The history of a file that no document has open: its version of the file as
+/// found is without the entry that cannot be unpacked, not with a part of it
+TEST_F(DamagedStringTable, aHistoryOfADamagedFile)
+{
+    // The list of numbers: a shape is a blob, which is read elsewhere
+    const std::string numbers = "Cut.Numbers.bin";
+    std::string why;
+    fs::copy_file(_dir / "whole.TStd", _dir / "sound.TStd");
+    auto sound = App::FileHistory::openFile((_dir / "sound.TStd").string(), &why);
+    EXPECT_NE(sound, nullptr) << why;
+    EXPECT_TRUE(_told.without.empty());
+
+    damage(numbers, _dir / "damaged.TStd");
+    auto history = App::FileHistory::openFile((_dir / "damaged.TStd").string(), &why);
+    EXPECT_NE(history, nullptr) << why;
+    ASSERT_EQ(_told.without.size(), 1U);
+    EXPECT_NE(_told.without.front().find(numbers), std::string::npos) << _told.without.front();
 }
 
 }  // namespace

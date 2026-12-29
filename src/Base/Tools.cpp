@@ -232,14 +232,17 @@ std::size_t utf8SequenceLength(const std::string& text, std::size_t at)
 }
 
 /// Whether Windows answers this name with a device rather than a file. What
-/// follows a dot does not save it: `CON.Shape.brp` is the console.
+/// follows a dot does not save it: `CON.Shape.brp` is the console, and so is
+/// `CON .brp`, the blanks before the dot dropped.
 bool isReservedDeviceName(const std::string& name)
 {
     std::string head = name.substr(0, name.find('.'));
+    head.erase(head.find_last_not_of(' ') + 1);
     for (char& c : head) {
         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     }
-    if (head == "CON" || head == "PRN" || head == "AUX" || head == "NUL") {
+    if (head == "CON" || head == "PRN" || head == "AUX" || head == "NUL" || head == "CONIN$"
+        || head == "CONOUT$") {
         return true;
     }
     return head.size() == 4 && (head.compare(0, 3, "COM") == 0 || head.compare(0, 3, "LPT") == 0)

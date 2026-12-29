@@ -15,10 +15,14 @@ Claims, with the program's own command and dialog:
   - a choice clicked afterwards renames, once, and stays: the two do not chase
     each other;
   - saved so, the file is the one that was typed, in that format, and no other
-    is written.
+    is written;
+  - a Save As in the other format that the disk has no room for leaves the
+    document the format and the file it had: Save writes that one.
 """
 import os
 import shutil
+import signal
+import sys
 import time
 import traceback
 
@@ -187,6 +191,51 @@ def save_as(name):
     settle(0.5)
 
 
+def without_room(files):
+    """Save As in the other format that is not written: the document goes on in
+    the one it had, and in its file"""
+    if sys.platform == "win32":
+        note("SKIP without room | no limit on the size of a file on Windows")
+        return
+    import resource
+
+    doc = FreeCAD.newDocument("Big")
+    doc.SaveSchemaVersion = 4
+    holder = doc.addObject("App::FeaturePython", "Holder")
+    holder.addProperty("App::PropertyString", "Text")
+    holder.Text = os.urandom(200000).hex()
+    doc.saveAs(os.path.join(FOLDER, "big.FCStd"))
+    settle(0.5)
+    holder.Text = os.urandom(200000).hex()
+    before = files()
+    limits = resource.getrlimit(resource.RLIMIT_FSIZE)
+    handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (65536, limits[1]))
+    try:
+        save_as("grown.TStd")
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, limits)
+        signal.signal(signal.SIGXFSZ, handler)
+    check("without room, grown.TStd typed: it is said, and nothing is written",
+          any("grown.TStd" in d for d in dialogs) and files() == before, (files(), dialogs))
+    check("... the document has the format and the file it had, and is modified",
+          doc.SaveSchemaVersion == 4 and os.path.basename(doc.FileName) == "big.FCStd"
+          and FreeCADGui.getDocument(doc.Name).Modified,
+          (doc.SaveSchemaVersion, os.path.basename(doc.FileName)))
+    dialogs.clear()
+    with open(doc.FileName, "rb") as f:
+        old = f.read()
+    FreeCADGui.runCommand("Std_Save")
+    settle(0.5)
+    with open(os.path.join(FOLDER, "big.FCStd"), "rb") as f:
+        written = f.read() != old
+    # (the old one is kept beside it as a backup)
+    now = [n for n in files() if not n.endswith(".FCBak")]
+    check("... and Save writes that file, without a word", not dialogs and written
+          and now == before and not FreeCADGui.getDocument(doc.Name).Modified,
+          (written, files(), dialogs))
+
+
 def run():
     timer = QtCore.QTimer()
     timer.timeout.connect(answer)
@@ -225,6 +274,7 @@ def run():
         check("the document is that file's, in the standard format",
               os.path.basename(doc.FileName) == "back.FCStd" and doc.SaveSchemaVersion < 5,
               (os.path.basename(doc.FileName), doc.SaveSchemaVersion))
+        without_room(files)
         note("INFO %d passed, %d failed" % (counts["pass"], counts["fail"]))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

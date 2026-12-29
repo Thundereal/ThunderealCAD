@@ -1,6 +1,7 @@
 target_sources(
     Import_tests_run
     PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/TestDxfPlate.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/TestExportMarks.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/TestImportErrors.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/TestReaderLook.cpp

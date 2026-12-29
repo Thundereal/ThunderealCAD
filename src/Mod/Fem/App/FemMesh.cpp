@@ -21,6 +21,8 @@
  ***************************************************************************/
 
 #include <Python.h>
+#include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <memory>
 
@@ -2325,6 +2327,61 @@ void FemMesh::writeZ88(const std::string& FileName) const
 }
 
 
+namespace
+{
+
+/// The mesh written as UNV, or an exception. The export ends with one of its
+/// own where the disk is full, but not where that comes as the last section
+/// begins: it returns then, and the groups, or the elements, are not in the
+/// file (register 1222).
+void exportUNV(SMESH_Mesh& mesh, const Base::FileInfo& fi)
+{
+    bool whole = true;
+    try {
+        mesh.ExportUNV(fi.filePath().c_str());
+    }
+    catch (const std::exception& e) {
+        // In words of the library's sources
+        Base::Console().log("%s\n", e.what());
+        whole = false;
+    }
+
+    // The last section ends with this, and so does every other one: a file
+    // that was full just there is told by its taking not a byte more
+    const std::string last = "-1";
+    const bool some = mesh.NbNodes() > 0;
+    std::string end;
+    std::uintmax_t size = 0;
+    {
+        Base::ifstream file(fi, std::ios::in | std::ios::binary);
+        if (file.seekg(0, std::ios::end)) {
+            size = static_cast<std::uintmax_t>(std::streamoff(file.tellg()));
+            end.resize(static_cast<std::size_t>(std::min<std::uintmax_t>(size, 16)));
+            file.seekg(static_cast<std::streamoff>(size - end.size()));
+            file.read(end.data(), static_cast<std::streamsize>(end.size()));
+        }
+        if (!file) {
+            end.clear();
+        }
+    }
+    end.erase(end.find_last_not_of(" \r\n") + 1);
+    whole = whole && (end.empty() ? !some : end.ends_with(last));
+    if (whole && some) {
+        Base::ofstream more(fi, std::ios::out | std::ios::binary | std::ios::app);
+        more.put('\n');
+        more.close();
+        whole = bool(more);
+        boost::system::error_code error;
+        boost::filesystem::resize_file(Base::FileInfo::stringToPath(fi.filePath()), size, error);
+        whole = whole && !error;
+    }
+    if (!whole) {
+        THROWM(Base::FileException, "The mesh is not written whole, the disk may be full", fi);
+    }
+}
+
+}  // namespace
+
 void FemMesh::write(const char* FileName) const
 {
     Base::FileInfo File(FileName);
@@ -2332,7 +2389,7 @@ void FemMesh::write(const char* FileName) const
     if (File.hasExtension("unv")) {
         Base::Console().log("FEM mesh object will be exported to unv format.\n");
         // write UNV file
-        myMesh->ExportUNV(File.filePath().c_str());
+        exportUNV(*myMesh, File);
     }
     else if (File.hasExtension("med")) {
         Base::Console().log("FEM mesh object will be exported to med format.\n");
@@ -2471,15 +2528,10 @@ void FemMesh::save(std::ostream& s) const
     // create a temporary file and copy the content to the stream
     Base::FileInfo fi(App::Application::getTempFileName(), true);
 
-    myMesh->ExportUNV(fi.filePath().c_str());
+    exportUNV(*myMesh, fi);
 
     Base::ifstream file(fi, std::ios::in | std::ios::binary);
-    if (file) {
-        std::streambuf* buf = file.rdbuf();
-        s << buf;
-    }
-
-    file.close();
+    Base::copyWhole(file, s, fi);
 }
 
 void FemMesh::RestoreDocFile(Base::Reader& reader)

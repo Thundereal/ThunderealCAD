@@ -460,6 +460,63 @@ void Property::aboutToSetValue()
     // stale now: taken by the transaction recording this write, if one
     // was, and dropped otherwise (docs/TransactionLogJournal.md sec 25.4).
     TransactionCopyCache::drop(_id);
+    // Last, for whoever keeps the value there is: a refused change leaves it
+    _lostDocFile.reset();
+}
+
+/// A mark was given once: on any thread, and never taken back
+static std::atomic<bool> lostSeen {false};
+
+void Property::setLostDocFile(const Base::LostDocFile &file)
+{
+    if (file.empty()) {
+        _lostDocFile.reset();
+        return;
+    }
+    _lostDocFile = std::make_unique<Base::LostDocFile>(file);
+    lostSeen = true;
+}
+
+bool Property::anyLost()
+{
+    return lostSeen;
+}
+
+void Property::takeLostDocFile(const Property &from)
+{
+    const Base::LostDocFile *lost = from.lostDocFile();
+    setLostDocFile(lost ? *lost : Base::LostDocFile());
+}
+
+std::string Property::lostValueName() const
+{
+    return hasName() ? getName() : "value";
+}
+
+std::string Property::whyLost() const
+{
+    if (!_lostDocFile)
+        return {};
+    auto owner = Base::freecad_dynamic_cast<DocumentObject>(getContainer());
+    return (owner ? owner->Label.getStrValue() + ": " : std::string())
+        + "its stored " + lostValueName()
+        + (_lostDocFile->unreadable ? " cannot be read" : " is missing in the file");
+}
+
+void Property::refuseRead(bool raise) const
+{
+    auto reader = DocumentObject::executingObject();
+    // A copy, for undo or to compare with, is nobody's: who made it knows. Nor
+    // is anything made of what a view has
+    if (!reader || !getContainer()
+            || !(getContainer()->isDerivedFrom(DocumentObject::getClassTypeId())
+                 || getContainer()->isDerivedFrom(Document::getClassTypeId()))
+            || (reader == getContainer() && !isLostToItsOwner()))
+        return;
+    const std::string why = whyLost();
+    DocumentObject::reportLostRead(why);
+    if (raise)
+        THROWM(Base::RuntimeError, why)
 }
 
 void Property::verifyPath(const ObjectIdentifier &p) const
@@ -690,6 +747,13 @@ void PropertyLists::Save (Base::Writer &writer) const
 {
     const char *element = xmlName();
 
+    // Not the empty list it reads as: what there is of its file
+    if (lostDocFile()) {
+        writer.Stream() << writer.ind() << '<' << element << " file=\""
+            << writer.addFile(getFileName(".bin"), this) << "\"/>\n";
+        return;
+    }
+
     if (!getSize() && canSaveStream(writer)) {
         // for backward compatibility, we still need to add attribute 'file' if empty
         writer.Stream() << writer.ind() << '<' << element << " file=\"\"/>\n";
@@ -776,6 +840,20 @@ void PropertyLists::Restore(Base::XMLReader &reader)
     }else if(getSize()) {
         setSize(0);
     }
+}
+
+void PropertyLists::docFileNotThere(const Base::LostDocFile &file)
+{
+    // What was made of a damaged file is not the value
+    if (getSize())
+        setSize(0);
+    setLostDocFile(file);
+}
+
+bool PropertyLists::isLostToItsOwner() const
+{
+    return !(getType() & (Prop_Output | Prop_ReadOnly))
+        && !testStatus(Output) && !testStatus(ReadOnly);
 }
 
 void PropertyLists::SaveDocFile (Base::Writer &writer) const

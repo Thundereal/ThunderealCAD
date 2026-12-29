@@ -1533,63 +1533,17 @@ bool PropertyComplexGeoData::isSame(const Property &_other) const
     return data->isSame(*other);
 }
 
-/// A mark was given once: on any thread, and never taken back
-static std::atomic<bool> lostSeen {false};
-
 void PropertyComplexGeoData::docFileNotThere(const Base::LostDocFile &file)
 {
-    _lostDocFile = file;
-    if (!file.empty())
-        lostSeen = true;
+    setLostDocFile(file);
 }
 
-bool PropertyComplexGeoData::anyLost()
+std::string PropertyComplexGeoData::lostValueName() const
 {
-    return lostSeen;
-}
-
-std::string PropertyComplexGeoData::whyLost() const
-{
-    if (_lostDocFile.empty())
-        return {};
-    auto owner = Base::freecad_dynamic_cast<DocumentObject>(getContainer());
     const std::string name = getName() ? getName() : "";
-    const char *what = name == "Shape" ? "shape"
+    return name == "Shape" ? "shape"
         : name == "Mesh" || name == "FemMesh" ? "mesh"
         : name == "Points" ? "points" : "value";
-    return (owner ? owner->Label.getStrValue() + ": " : std::string())
-        + "its stored " + what
-        + (_lostDocFile.unreadable ? " cannot be read" : " is missing in the file");
-}
-
-void PropertyComplexGeoData::refuseRead(bool raise) const
-{
-    auto reader = DocumentObject::executingObject();
-    // A copy, for undo or to compare with, is nobody's: who made it knows
-    if (!reader || !getContainer() || reader == getContainer())
-        return;
-    const std::string why = whyLost();
-    DocumentObject::reportLostRead(why);
-    if (raise)
-        THROWM(Base::RuntimeError, why)
-}
-
-const Base::LostDocFile *PropertyComplexGeoData::lostDocFile() const
-{
-    return _lostDocFile.empty() ? nullptr : &_lostDocFile;
-}
-
-void PropertyComplexGeoData::takeLostDocFile(const Property &from)
-{
-    const Base::LostDocFile *lost = from.lostDocFile();
-    PropertyComplexGeoData::docFileNotThere(lost ? *lost : Base::LostDocFile());
-}
-
-void PropertyComplexGeoData::aboutToSetValue()
-{
-    // First, for whoever keeps the value there is: a refused change leaves it
-    PropertyGeometry::aboutToSetValue();
-    _lostDocFile = {};
 }
 
 void PropertyComplexGeoData::afterRestore()

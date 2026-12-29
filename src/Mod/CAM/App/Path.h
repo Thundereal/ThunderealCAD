@@ -96,6 +96,9 @@ public:
     }
     void setCenter(const Base::Vector3d& c);
 
+    // The element of a path whose commands are in the document file `file`.
+    void saveReference(Base::Writer& writer, const std::string& file) const;
+
     // Name the document file this toolpath saves into. Without it every
     // toolpath in a document would be written as <ObjectName>.nc, and a
     // compound path holding several of them would overwrite its own files.

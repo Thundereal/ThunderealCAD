@@ -245,14 +245,13 @@ std::string DocumentObject::takeLostRead()
 
 std::string DocumentObject::whyLost() const
 {
-    if (!PropertyComplexGeoData::anyLost())
+    if (!Property::anyLost())
         return {};
     std::vector<Property*> props;
     getPropertyList(props);
     for (auto prop : props) {
-        auto geo = Base::freecad_dynamic_cast<PropertyComplexGeoData>(prop);
-        if (geo && geo->lostDocFile())
-            return geo->whyLost();
+        if (prop->lostDocFile())
+            return prop->whyLost();
     }
     auto linked = const_cast<DocumentObject*>(this)->getLinkedObject(true);
     return linked && linked != this ? linked->whyLost() : std::string();

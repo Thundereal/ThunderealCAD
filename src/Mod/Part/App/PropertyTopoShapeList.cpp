@@ -107,6 +107,14 @@ void PropertyTopoShapeList::clear()
 // populate the lists with the TopoShapes that have now finished restoring
 void PropertyTopoShapeList::afterRestore()
 {
+    if (!_restoring) {
+        // Nothing was read for it, as where a document is finished a second
+        // time: there is none of it below, and the list is what it was
+        App::PropertyLists::afterRestore();
+        return;
+    }
+    _restoring = false;
+    auto lost = _lostShapes;
     aboutToSetValue();
     _lValueList.clear();
     for (auto& entry : m_restorePointers) {
@@ -114,9 +122,42 @@ void PropertyTopoShapeList::afterRestore()
     }
     hasSetValue();
 
+    setLostShapes(std::move(lost));
+
     m_restorePointers.clear();
     m_restoreFiles.clear();
     App::PropertyLists::afterRestore();
+}
+
+void PropertyTopoShapeList::aboutToSetValue()
+{
+    App::PropertyLists::aboutToSetValue();
+    _lostShapes.clear();
+}
+
+void PropertyTopoShapeList::setLostShapes(std::map<int, Base::LostDocFile> &&files)
+{
+    _lostShapes = std::move(files);
+    setLostDocFile(_lostShapes.empty() ? Base::LostDocFile() : _lostShapes.begin()->second);
+}
+
+void PropertyTopoShapeList::docFileNotThere(const Base::LostDocFile &file)
+{
+    const int index = restoredIndex(file.name);
+    if (index < 0)
+        return;
+    // What was made of a damaged file is not the shape
+    m_restorePointers[index] = std::make_shared<TopoShape>();
+    auto lost = _lostShapes;
+    lost[index] = file;
+    setLostShapes(std::move(lost));
+}
+
+void PropertyTopoShapeList::takeLostDocFile(const App::Property &from)
+{
+    auto other = Base::freecad_dynamic_cast<const PropertyTopoShapeList>(&from);
+    setLostShapes(other ? std::map<int, Base::LostDocFile>(other->_lostShapes)
+                        : std::map<int, Base::LostDocFile>());
 }
 
 PyObject *PropertyTopoShapeList::getPyObject()
@@ -164,7 +205,14 @@ void PropertyTopoShapeList::Save(Writer &writer) const
     for (int i = 0; i < getSize(); i++) {
         bool binary = writer.getMode("BinaryBrep");
         writer.Stream() << writer.ind() << "<TopoShape";
-        if(!writer.isForceXML()) {
+        auto lost = _lostShapes.find(i);
+        if (lost != _lostShapes.end()) {
+            // Not the null shape it reads as: what there is of its file
+            writer.Stream() << " file=\""
+                            << writer.addLostFile(getFileName(binary ? ".bin" : ".brp"),
+                                                  lost->second)
+                            << "\"/>\n";
+        } else if(!writer.isForceXML()) {
             //See SaveDocFile(), RestoreDocFile()
             // add a filename to the writer's list.  Each file on the list is eventually
             // processed by SaveDocFile().
@@ -176,7 +224,7 @@ void PropertyTopoShapeList::Save(Writer &writer) const
                 ext += ".brp";
             }
             writer.Stream() << writer.ind() << " file=\""
-                            << writer.addFile(getFileName(ext.c_str()), this)
+                            << writer.addWholeFile(getFileName(ext.c_str()).c_str(), this)
                             << "\"/>\n";
         } else if(binary) {
             writer.Stream() << " binary=\"1\">\n";
@@ -212,9 +260,11 @@ void PropertyTopoShapeList::Restore(Base::XMLReader &reader)
 {
     reader.readElement("ShapeList");
     int count = reader.getAttributeAsInteger("count");
+    _restoring = true;
     m_restorePointers.clear();      // just in case
     m_restorePointers.reserve(count);
     m_restoreFiles.clear();
+    _lostShapes.clear();
     for (int i = 0; i < count; i++) {
         auto newShape = std::make_shared<TopoShape>();
         reader.readElement("TopoShape");
@@ -246,10 +296,9 @@ void PropertyTopoShapeList::Restore(Base::XMLReader &reader)
     reader.readEndElement("ShapeList");
 }
 
-void PropertyTopoShapeList::RestoreDocFile(Base::Reader& reader)
+int PropertyTopoShapeList::restoredIndex(const std::string& name) const
 {
-    Base::FileInfo finfo(reader.getFileName());
-    bool binary = finfo.hasExtension("bin");
+    Base::FileInfo finfo(name);
     // The entry the file was named for in Restore. Not read from the name
     // alone: `<object>.<property>.<index>.<ext>` as Save writes it, but a
     // version of the document read by a worker names each file by its content
@@ -264,7 +313,14 @@ void PropertyTopoShapeList::RestoreDocFile(Base::Reader& reader)
     else {
         index = atoi(Base::FileInfo(finfo.fileNamePure()).extension().c_str());
     }
-    if (index < 0 || index >= static_cast<int>(m_restorePointers.size()))
+    return index < static_cast<int>(m_restorePointers.size()) ? index : -1;
+}
+
+void PropertyTopoShapeList::RestoreDocFile(Base::Reader& reader)
+{
+    const bool binary = Base::FileInfo(reader.getFileName()).hasExtension("bin");
+    const int index = restoredIndex(reader.getFileName());
+    if (index < 0)
         return;
     if (binary) {
         m_restorePointers[index]->importBinary(reader);

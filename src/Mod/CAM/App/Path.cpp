@@ -567,13 +567,19 @@ void Toolpath::Save(Writer& writer) const
         writer.decInd();
     }
     else {
-        writer.Stream() << writer.ind() << "<Path file=\""
-                        << writer.addFile((filename + ".nc").c_str(), this)
-                        << "\" version=\"" << SchemaVersion << "\">" << std::endl;
-        writer.incInd();
-        saveCenter(writer, center);
-        writer.decInd();
+        saveReference(writer, writer.addFile((filename + ".nc").c_str(), this));
+        return;
     }
+    writer.Stream() << writer.ind() << "</Path>" << std::endl;
+}
+
+void Toolpath::saveReference(Writer& writer, const std::string& file) const
+{
+    writer.Stream() << writer.ind() << "<Path file=\"" << file << "\" version=\"" << SchemaVersion
+                    << "\">" << std::endl;
+    writer.incInd();
+    saveCenter(writer, center);
+    writer.decInd();
     writer.Stream() << writer.ind() << "</Path>" << std::endl;
 }
 

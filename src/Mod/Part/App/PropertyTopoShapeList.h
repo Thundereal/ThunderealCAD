@@ -73,10 +73,12 @@ public:
 
     /// index operator
     const TopoShape& operator[] (const int idx) const {
+        checkRead();
         return _lValueList[idx];
     }
 
     const std::vector<TopoShape>& getValues() const {
+        checkRead();
         return _lValueList;
     }
 
@@ -88,6 +90,9 @@ public:
 
     void SaveDocFile (Base::Writer &writer) const override;
     void RestoreDocFile(Base::Reader &reader) override;
+    /// The shape of that file is null in the list, the others are what they were
+    void docFileNotThere(const Base::LostDocFile &file) override;
+    void takeLostDocFile(const App::Property &from) override;
 
     App::Property *Copy() const override;
     void Paste(const App::Property &from) override;
@@ -102,8 +107,21 @@ public:
         return Copy();
     }
 
+protected:
+    void aboutToSetValue() override;
+
 private:
+    void setLostShapes(std::map<int, Base::LostDocFile> &&files);
+    /// Which entry the file is of, while the list is restored; -1 for none
+    int restoredIndex(const std::string &name) const;
+
     std::vector<TopoShape> _lValueList;
+    // the entries that are without their file, or with one that cannot be read
+    // (register 1341); with any the property is marked (Property::whyLost())
+    std::map<int, Base::LostDocFile> _lostShapes;
+
+    // read, and not taken into the list yet
+    bool _restoring = false;
 
     // holds the new TopoShapes between their creation in Restore, and the completion of all
     // individual RestoreDocFile calls.  Once the restore is complete, the new TopoShapes are

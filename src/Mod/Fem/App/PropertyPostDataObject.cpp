@@ -149,6 +149,7 @@ bool isEmpty(vtkDataObject* data)
 
 void PropertyPostDataObject::setValue(const vtkSmartPointer<vtkDataObject>& ds)
 {
+    const auto lost = lostDocFile() ? *lostDocFile() : Base::LostDocFile();
     aboutToSetValue();
 
     // Results of its own take the place of those that could not be read. None,
@@ -166,10 +167,14 @@ void PropertyPostDataObject::setValue(const vtkSmartPointer<vtkDataObject>& ds)
     }
 
     hasSetValue();
+    if (isEmpty(ds)) {
+        setLostDocFile(lost);
+    }
 }
 
 const vtkSmartPointer<vtkDataObject>& PropertyPostDataObject::getValue() const
 {
+    checkRead();
     return m_dataObject;
 }
 
@@ -330,6 +335,12 @@ void PropertyPostDataObject::getPaths(std::vector<App::ObjectIdentifier>& /*path
 void PropertyPostDataObject::Save(Base::Writer& writer) const
 {
     std::string extension;
+    if (lostDocFile()) {
+        // Not the empty data it reads as: what there is of its file
+        writer.Stream() << writer.ind() << "<Data file=\""
+                        << writer.addFile(getFileName(".vtu"), this) << "\"/>\n";
+        return;
+    }
     if (!m_dataObject && !m_unread) {
         writer.Stream() << writer.ind() << "<Data/>\n";
         return;
@@ -631,6 +642,16 @@ void PropertyPostDataObject::save(std::ostream& s, Base::Writer& writer) const
     }
     Base::ifstream from(fi, std::ios::in | std::ios::binary);
     Base::copyWhole(from, s, fi);
+}
+
+void PropertyPostDataObject::docFileNotThere(const Base::LostDocFile& file)
+{
+    // What was made of a damaged file is not the result
+    aboutToSetValue();
+    m_dataObject = nullptr;
+    m_unread.reset();
+    hasSetValue();
+    setLostDocFile(file);
 }
 
 void PropertyPostDataObject::RestoreDocFile(Base::Reader& reader)

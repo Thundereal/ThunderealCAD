@@ -96,6 +96,8 @@ public:
     void Restore(Base::XMLReader& reader) override;
     void SaveDocFile(Base::Writer& writer) const override;
     void RestoreDocFile(Base::Reader& reader) override;
+    /// None: they are made again
+    void docFileNotThere(const Base::LostDocFile& file) override;
 
     PyObject* getPyObject() override;
     void setPyObject(PyObject* value) override;

@@ -410,32 +410,42 @@ std::string Writer::portableEntryName(const char* name)
     return result;
 }
 
-const std::string& Writer::addFile(const char* Name,const Base::Persistence *Object)
+const std::string& Writer::addLostFile(const char* Name, const LostDocFile& lost)
 {
-    assert(Name);
-
     // The file of this value was not in the document it was read from: the
     // empty value it reads as is not written in its place. Its name is, for
     // the next reader to find it lost as well, and no other file gets that
     // name (register 1304)
     // What there is of a file that cannot be read is written as it was, for the
     // next reader to find it as this one did (register 1343)
-    if (const LostDocFile* lost = Object ? Object->lostDocFile() : nullptr) {
-        std::string kept = portableEntryName(lost->name.c_str());
-        if (FileInfo(kept).extension().empty()) {
-            kept += '.' + FileInfo(Name).extension();
-        }
-        if (!FileNameSet.insert(kept).second) {
-            kept = getUniqueFileName(kept.c_str());
-            FileNameSet.insert(kept);
-        }
-        FileNames.push_back(kept);
-        if (lost->stored) {
-            UnreadList.push_back({kept, lost->stored, FileList.size()});
-        }
-        return FileNames.back();
+    std::string kept = portableEntryName(lost.name.c_str());
+    const std::string kind = FileInfo(Name).extension();
+    if (FileInfo(kept).extension().empty() && !kind.empty()) {
+        kept += '.' + kind;
     }
+    if (!FileNameSet.insert(kept).second) {
+        kept = getUniqueFileName(kept.c_str());
+        FileNameSet.insert(kept);
+    }
+    FileNames.push_back(kept);
+    if (lost.stored) {
+        UnreadList.push_back({kept, lost.stored, FileList.size()});
+    }
+    return FileNames.back();
+}
 
+const std::string& Writer::addFile(const char* Name,const Base::Persistence *Object)
+{
+    assert(Name);
+
+    if (const LostDocFile* lost = Object ? Object->lostDocFile() : nullptr) {
+        return addLostFile(Name, *lost);
+    }
+    return addWholeFile(Name, Object);
+}
+
+const std::string& Writer::addWholeFile(const char* Name, const Base::Persistence* Object)
+{
     FileList.emplace_back();
     FileEntry &entry = FileList.back();
 

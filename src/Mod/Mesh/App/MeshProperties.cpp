@@ -439,7 +439,8 @@ void PropertyMaterial::setPyObject(PyObject* obj)
 
 void PropertyMaterial::Save(Base::Writer& writer) const
 {
-    if (!writer.isForceXML()) {
+    // Of one that is lost: what there is of its file
+    if (!writer.isForceXML() || lostDocFile()) {
         writer.Stream() << writer.ind() << "<Material file=\"" << writer.addFile(getName(), this)
                         << "\"/>" << std::endl;
     }
@@ -486,6 +487,13 @@ void PropertyMaterial::SaveDocFile(Base::Writer& writer) const
     saveColor(_material.emissiveColor);
     saveFloat(_material.shininess);
     saveFloat(_material.transparency);
+}
+
+void PropertyMaterial::docFileNotThere(const Base::LostDocFile& file)
+{
+    // What was made of a damaged file is not the material
+    setValue(MeshCore::Material());
+    setLostDocFile(file);
 }
 
 void PropertyMaterial::RestoreDocFile(Base::Reader& reader)

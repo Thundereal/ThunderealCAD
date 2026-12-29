@@ -501,10 +501,43 @@ public:
 
     void SetRestoreError(const char *) override;
 
-    /** Whether `from` is without its file (lostDocFile()) goes with a value taken
-     * from it with Copy() or Paste(), as an undo does: called after them.
+    /** @name A value without its file
+     *
+     * The value is in a file of its own in the document, and may be without it,
+     * or with one that cannot be read (register 1304, 1343, 1341). A property
+     * of that kind overrides docFileNotThere(): it is empty then, and marked
+     * (setLostDocFile()). The mark is of the value, not of the moment: gone
+     * with the next one set, an empty one too, kept by a read, a touch or a
+     * move. Its Save() asks for the file all the same, which is written as it
+     * was found (Base::Writer::addFile()).
      */
-    virtual void takeLostDocFile(const Property & /*from*/) {}
+    //@{
+    const Base::LostDocFile *lostDocFile() const override { return _lostDocFile.get(); }
+    /** Whether `from` is without its file goes with a value taken from it with
+     * Copy() or Paste(), as an undo does: called after them.
+     */
+    virtual void takeLostDocFile(const Property &from);
+    /// Whose value is lost, and that it is, for who sees the document
+    std::string whyLost() const;
+    /// Whether any value ever was, in this process: what asks each object first
+    static bool anyLost();
+    /** Asked where the value is read: throws where it is lost and the reader is
+     * an object being made anew (DocumentObject::executingObject()).
+     */
+    void checkRead() const
+    {
+        if (_lostDocFile)
+            refuseRead(true);
+    }
+    /** As checkRead(), where the names of its elements are asked for: noted, and
+     * nothing thrown. A link does that while it is being set.
+     */
+    void noteRead() const
+    {
+        if (_lostDocFile)
+            refuseRead(false);
+    }
+    //@}
 
     /** Return a unique ID for the property
      *
@@ -555,6 +588,16 @@ protected:
     /// Gets called by all setValue() methods before the value has changed
     virtual void aboutToSetValue();
 
+    /// Marks the value there is, the empty one, as lost; or takes the mark off
+    void setLostDocFile(const Base::LostDocFile &file);
+    /// What the user knows the value as: "its stored ... cannot be read"
+    virtual std::string lostValueName() const;
+    /** Whether the object it is in may not read it either while it is made
+     * anew. So for what is given to it: made of nothing, its result would be a
+     * guess. Not for what it makes itself, which it may look at first.
+     */
+    virtual bool isLostToItsOwner() const { return false; }
+
     /// Verify a path for the current property
     virtual void verifyPath(const App::ObjectIdentifier & p) const;
 
@@ -581,6 +624,10 @@ private:
     void checkInputViolation();
 
 private:
+    void refuseRead(bool raise) const;
+
+private:
+    std::unique_ptr<Base::LostDocFile> _lostDocFile;
     PropertyContainer *father{nullptr};
     const char *myName{nullptr};
     std::unique_ptr<Property> _old;
@@ -776,6 +823,7 @@ public:
     virtual void Restore(Base::XMLReader &reader) override;
     virtual void SaveDocFile (Base::Writer &writer) const override;
     virtual void RestoreDocFile(Base::Reader &reader) override;
+    void docFileNotThere(const Base::LostDocFile &file) override;
 
     /** What writing this property is about to cost, in bytes
      *
@@ -792,6 +840,8 @@ public:
     }
 
 protected:
+    bool isLostToItsOwner() const override;
+
     /** Returns the XML element name when saving into document XML
      *
      * The default implementation here is the type name stripped with prefix 'Property'
@@ -898,12 +948,12 @@ public:
         setValues(newValues);
     }
 
-    const ListT &getValues() const{return _lValueList;}
+    const ListT &getValues() const{ParentT::checkRead(); return _lValueList;}
 
     // alias to getValues
     const ListT &getValue() const{return getValues();}
 
-    const_reference operator[] (int idx) const {return _lValueList[idx];} 
+    const_reference operator[] (int idx) const {ParentT::checkRead(); return _lValueList[idx];}
 
     bool isSame(const Property &_other) const override {
         if (&_other == this)

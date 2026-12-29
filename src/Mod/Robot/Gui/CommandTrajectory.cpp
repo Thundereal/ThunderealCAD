@@ -26,6 +26,7 @@
 #include <QMessageBox>
 #endif
 
+#include <Base/Tools.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
 #include <Gui/Document.h>
@@ -298,7 +299,7 @@ void CmdRobotSetDefaultValues::activated(int)
                                          &ok,
                                          Qt::MSWindowsFixedSizeDialogHint);
     if (ok && !text.isEmpty()) {
-        doCommand(Doc, "_DefSpeed = '%s'", text.toUtf8().constData());
+        doCommand(Doc, "_DefSpeed = %s", Base::Tools::pythonLiteral(text).c_str());
     }
 
     QStringList items;
@@ -326,7 +327,7 @@ void CmdRobotSetDefaultValues::activated(int)
                                  &ok,
                                  Qt::MSWindowsFixedSizeDialogHint);
     if (ok && !text.isEmpty()) {
-        doCommand(Doc, "_DefAcceleration = '%s'", text.toUtf8().constData());
+        doCommand(Doc, "_DefAcceleration = %s", Base::Tools::pythonLiteral(text).c_str());
     }
 
 

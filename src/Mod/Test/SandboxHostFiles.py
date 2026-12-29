@@ -70,6 +70,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 
 import FreeCAD
 
@@ -238,6 +239,15 @@ def t_take_files(cmd):
     return said
 
 
+def t_list_files(cmd):
+    """params["name"] listed as a file of the VRML object's scene."""
+    try:
+        FreeCAD.ActiveDocument.getObject("Scene").Urls = [params["name"]]
+    except Exception as e:
+        return _err(e)
+    return "listed"
+
+
 def t_library(cmd):
     """A folder named by the document's own LibraryPaths, and a link to a
     file in it."""
@@ -301,6 +311,7 @@ TASKS = {
     "load": t_load,
     "take_files": t_take_files,
     "library": t_library,
+    "list_files": t_list_files,
     "new_and_save": t_new_and_save,
     "macro_direct": t_macro_direct,
     "recent_file": t_recent_file,
@@ -918,6 +929,28 @@ class SandboxHostFilesTest(unittest.TestCase):
                 mark("%s: %s" % (prop, e))
             self.assertEqual(getattr(self.owner, prop), "")
         self.assertTrue(self.new_audit("fs.read", "private.txt"))
+
+    def test_w_a_scene_s_files_are_taken_in_as_the_session_s(self):
+        """What a VRML object lists goes into the document at a save"""
+        path = self.file_properties()
+        self.grant("session", "fs.read", os.path.realpath(path), False)
+        self.doc.addObject("App::VRMLObject", "Scene")
+        self.guest("fcx_hostfiles.params['name'] = %r" % path, session=True)
+        said = self.activate("list_files")
+        self.assertEqual(list(self.doc.Scene.Urls), [""], said)
+        self.assertTrue(self.new_audit("fs.read", "private.txt"), said)
+        self.doc.save()
+        with zipfile.ZipFile(self.target) as z:
+            self.assertFalse([n for n in z.namelist() if z.read(n) == b"private"])
+        # the user lets it, and the user's own list is not asked about
+        self.Sec.revoke("session", "fs.read", os.path.realpath(path))
+        self.grant("session", "fs.read", os.path.realpath(path))
+        said = self.activate("list_files")
+        self.assertEqual(list(self.doc.Scene.Urls), [path], said)
+        self.Sec.revoke("session", "fs.read", os.path.realpath(path))
+        self.doc.Scene.Urls = []
+        self.doc.Scene.Urls = [path]
+        self.assertEqual(list(self.doc.Scene.Urls), [path])
 
     def test_v_a_formula_naming_a_file_keeps_the_value(self):
         """A saved formula that gives a property a file it may not read: the

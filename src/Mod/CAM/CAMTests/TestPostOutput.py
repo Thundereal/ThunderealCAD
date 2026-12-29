@@ -23,7 +23,11 @@
 # ***************************************************************************
 
 import os
+import shutil
+import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 import FreeCAD
 from Path.Post.Processor import PostProcessorFactory
@@ -2023,3 +2027,100 @@ class TestExport2Integration(unittest.TestCase):
                 "nc",
                 "Existing property should not be overwritten",
             )
+
+
+class TestOutputOverAFile(unittest.TestCase):
+    """The post-processor's output where a file of its name is there already:
+    asked about when no File save policy was chosen, and the policy followed
+    when one was (register 1351)"""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="cam-over-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.path = os.path.join(self.dir, "part.nc")
+        with open(self.path, "w") as f:
+            f.write("the user's\n")
+
+    def read(self, name="part.nc"):
+        with open(os.path.join(self.dir, name)) as f:
+            return f.read()
+
+    def write(self, policy, answer=None):
+        """The command's output with a file dialog that is answered with the
+        path given, or cancelled. How often it was asked"""
+        dialog = mock.MagicMock()
+        dialog.return_value.exec_.return_value = 1 if answer else 0
+        dialog.return_value.selectedFiles.return_value = [answer]
+        with mock.patch.object(PathCommand.QtGui, "QFileDialog", dialog):
+            PathCommand.CommandPathPost()._write_file(self.path, "G0 X1\n", policy)
+        return dialog.return_value.exec_.call_count
+
+    def test_no_policy_asks_and_leaves_the_file(self):
+        self.assertEqual(self.write(""), 1)
+        self.assertEqual(self.read(), "the user's\n")
+
+    def test_no_policy_writes_where_the_answer_says(self):
+        self.assertEqual(self.write("", os.path.join(self.dir, "other.nc")), 1)
+        self.assertEqual(self.read(), "the user's\n")
+        self.assertEqual(self.read("other.nc"), "G0 X1\n")
+
+    def test_no_policy_asks_nothing_for_a_new_file(self):
+        os.remove(self.path)
+        self.assertEqual(self.write(""), 0)
+        self.assertEqual(self.read(), "G0 X1\n")
+
+    def test_a_policy_to_overwrite_is_followed(self):
+        self.assertEqual(self.write("Overwrite existing file"), 0)
+        self.assertEqual(self.read(), "G0 X1\n")
+
+    def test_a_policy_to_append_is_followed(self):
+        self.assertEqual(self.write("Append Unique ID on conflict"), 0)
+        self.assertEqual(self.read(), "the user's\n")
+        self.assertEqual(self.read("part-1.nc"), "G0 X1\n")
+
+    # the dialog of a job with a machine writes its files itself
+
+    def save(self, policy, yes=False, other="new.nc"):
+        """Its Save button with the policy, for two files. The texts it asked with"""
+        from Path.Post.Gui import DlgPostProcess
+
+        panel = DlgPostProcess.PostProcessDialog.__new__(DlgPostProcess.PostProcessDialog)
+        panel.dialog = mock.MagicMock()
+        panel.dialog.lineEditOutputLocation.text.return_value = ""
+        panel.dialog.listWidgetOutputFiles.currentItem.return_value = None
+        new = os.path.join(self.dir, other)
+        panel._generated_outputs = {self.path: "G0 X1\n", new: "G0 X2\n"}
+        box = mock.MagicMock()
+        box.StandardButton = SimpleNamespace(Yes=1, No=2)
+        box.question.return_value = 1 if yes else 2
+        with mock.patch.object(DlgPostProcess.QtGui, "QMessageBox", box), mock.patch.object(
+            Path.Preferences, "defaultOutputPolicy", return_value=policy
+        ):
+            panel._save_output_files()
+        self.accepted = panel.dialog.accept.called
+        return [c.args[2] for c in box.question.call_args_list]
+
+    def test_dialog_without_a_policy_asks_once_and_writes_nothing(self):
+        asked = self.save("")
+        self.assertEqual(len(asked), 1)
+        self.assertIn(self.path, asked[0])
+        self.assertNotIn("new.nc", asked[0])
+        self.assertEqual(self.read(), "the user's\n")
+        self.assertEqual(os.listdir(self.dir), ["part.nc"])
+        self.assertFalse(self.accepted)
+
+    def test_dialog_without_a_policy_writes_after_a_yes(self):
+        self.assertEqual(len(self.save("", yes=True)), 1)
+        self.assertEqual((self.read(), self.read("new.nc")), ("G0 X1\n", "G0 X2\n"))
+        self.assertTrue(self.accepted)
+
+    def test_dialog_gives_two_files_two_names(self):
+        self.assertEqual(self.save("Append Unique ID on conflict", other="part-1.nc"), [])
+        texts = sorted(self.read(name) for name in os.listdir(self.dir))
+        self.assertEqual(texts, ["G0 X1\n", "G0 X2\n", "the user's\n"])
+
+    def test_dialog_follows_a_policy(self):
+        self.assertEqual(self.save("Append Unique ID on conflict"), [])
+        self.assertEqual((self.read(), self.read("part-1.nc")), ("the user's\n", "G0 X1\n"))
+        self.assertEqual(self.save("Overwrite existing file"), [])
+        self.assertEqual(self.read(), "G0 X1\n")

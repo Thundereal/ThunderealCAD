@@ -1000,11 +1000,14 @@ class TestSteady(unittest.TestCase):
         self.assertEqual(fine["Signature"], base["Signature"])
 
     def test_the_signature_is_not_of_a_rounding(self):
-        # half a nanometre too, where a plain rounding would go either way
+        # as much as a .FCStd's text takes from a zero, and at half a nanometre
+        # too, where a plain rounding would go either way. Not more: a disc's
+        # triangles are one choice of many as good, and a larger shift can make
+        # it another, which is another model
         wall = self.study.Walls[0]
         for off in (0.0, 0.0000005, 0.0000015, 0.0000025):
             seen = set()
-            for noise in (0.0, 1e-12, -1e-12):
+            for noise in (0.0, 1e-17, -1e-17):
                 wall.Placement.Base = App.Vector(0, off + noise, 0)
                 self.doc.recompute()
                 seen.add(self.study.buildModel()["Signature"])

@@ -32,6 +32,7 @@ __url__ = "https://www.freecad.org"
 
 from .. import sifio
 from . import flux
+from femtools import solvertexts
 
 
 class Fluxwriter:
@@ -63,8 +64,8 @@ class Fluxwriter:
             s["Discontinuous Galerkin"] = equation.DiscontinuousGalerkin
         if equation.EnforcePositiveMagnitude is True:
             s["Enforce Positive Magnitude"] = equation.EnforcePositiveMagnitude
-        s["Flux Coefficient"] = equation.FluxCoefficient
-        s["Flux Variable"] = equation.FluxVariable
+        s["Flux Coefficient"] = solvertexts.choice(equation, "FluxCoefficient", flux.COEFFICIENTS)
+        s["Flux Variable"] = solvertexts.choice(equation, "FluxVariable", flux.VARIABLES)
         s["Stabilize"] = equation.Stabilize
         return s
 
@@ -140,7 +141,7 @@ class Fluxwriter:
             )
         tempFluxCoefficient = ""
         if hasattr(equation, "FluxCoefficient"):
-            if equation.FluxCoefficient not in flux.COEFFICIENTS:
+            if equation.getTypeIdOfProperty("FluxCoefficient") == "App::PropertyString":
                 # was an App::PropertyString and changed to
                 # App::PropertyEnumeration
                 tempFluxCoefficient = equation.FluxCoefficient
@@ -160,7 +161,7 @@ class Fluxwriter:
                 equation.FluxCoefficient = "None"
         tempFluxVariable = ""
         if hasattr(equation, "FluxVariable"):
-            if equation.FluxVariable not in flux.VARIABLES:
+            if equation.getTypeIdOfProperty("FluxVariable") == "App::PropertyString":
                 # was an App::PropertyString and changed to
                 # App::PropertyEnumeration
                 tempFluxVariable = equation.FluxVariable

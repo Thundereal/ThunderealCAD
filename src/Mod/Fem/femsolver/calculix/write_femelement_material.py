@@ -29,6 +29,8 @@ __url__ = "https://www.freecad.org"
 import FreeCAD
 from femtools import constants
 
+from femtools import solvertexts
+
 
 def write_femelement_material(f, ccxwriter):
 
@@ -60,9 +62,9 @@ def write_femelement_material(f, ccxwriter):
     for femobj in ccxwriter.member.mats_linear:
         # femobj --> dict, FreeCAD document object is femobj["Object"]
         mat_obj = femobj["Object"]
-        mat_info_name = mat_obj.Material["Name"]
+        mat_info_name = solvertexts.one_line(mat_obj.Material["Name"])
         mat_name = mat_obj.Name
-        mat_label = mat_obj.Label
+        mat_label = solvertexts.one_line(mat_obj.Label)
 
         # get material properties of solid material, Currently in SI units: M/kg/s/Kelvin
         if mat_obj.Category == "Solid":
@@ -157,6 +159,6 @@ def write_femelement_material(f, ccxwriter):
                         f.write("*PLASTIC\n")
                     case "kinematic hardening":
                         f.write("*PLASTIC, HARDENING=KINEMATIC\n")
-                for yield_point in nl_mat_obj.YieldPoints:
+                for yield_point in solvertexts.number_lines(nl_mat_obj, "YieldPoints"):
                     f.write(f"{yield_point}\n")
                 f.write("\n")

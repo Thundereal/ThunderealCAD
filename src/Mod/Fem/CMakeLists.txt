@@ -409,6 +409,7 @@ SET(FemTestsApp_SRCS
     femtest/app/test_postsave.py
     femtest/app/test_postsave_whole.py
     femtest/app/test_lostresult.py
+    femtest/app/test_solver_texts.py
     femtest/app/test_result.py
     femtest/app/test_solver_elmer.py
     femtest/app/test_solver_mystran.py
@@ -616,6 +617,7 @@ SET(FemTools_SRCS
     femtools/membertools.py
     femtools/migrate_app.py
     femtools/objecttools.py
+    femtools/solvertexts.py
     femtools/tokrules.py
 )
 

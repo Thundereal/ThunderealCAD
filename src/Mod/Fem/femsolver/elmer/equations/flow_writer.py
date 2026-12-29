@@ -32,6 +32,7 @@ __url__ = "https://www.freecad.org"
 
 from .. import sifio
 from .. import writer as general_writer
+from femtools import solvertexts
 from . import flow
 
 
@@ -52,13 +53,13 @@ class Flowwriter:
             s["Div Discretization"] = equation.DivDiscretization
         s["Exec Solver"] = "Always"
         if equation.FlowModel != "Full":
-            s["Flow Model"] = equation.FlowModel
+            s["Flow Model"] = solvertexts.choice(equation, "FlowModel", flow.FLOW_MODEL)
         if equation.GradpDiscretization is True:
             s["Gradp Discretization"] = equation.GradpDiscretization
         s["Stabilize"] = equation.Stabilize
         s["Optimize Bandwidth"] = True
         if equation.Variable != "Flow Solution[Velocity:3 Pressure:1]":
-            s["Variable"] = equation.Variable
+            s["Variable"] = solvertexts.elmer_text(equation, "Variable")
         return s
 
     def handleFlowConstants(self):
@@ -138,9 +139,9 @@ class Flowwriter:
                 self.write.material(name, "Reference Temperature", refTemp)
         for obj in self.write.getMember("App::MaterialObject"):
             m = obj.Material
-            refs = obj.References[0][1] if obj.References else self.write.getAllBodies()
+            refs = solvertexts.elements(obj) if obj.References else self.write.getAllBodies()
             for name in (n for n in refs if n in bodies):
-                self.write.material(name, "Name", m["Name"])
+                self.write.material(name, "Name", solvertexts.elmer_name(m["Name"]))
                 if "Density" in m:
                     density = self.write.convert(m["Density"], "M/L^3")
                     self.write.material(name, "Density", density)
@@ -176,7 +177,7 @@ class Flowwriter:
         initialPressures = self.write.getMember("Fem::ConstraintInitialPressure")
         for obj in initialPressures:
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     self._outputInitialPressure(obj, name)
                 self.write.handled(obj)
             else:
@@ -199,26 +200,26 @@ class Flowwriter:
                 if not obj.VelocityXHasFormula:
                     velocity = float(obj.VelocityX.getValueAs("m/s"))
                 else:
-                    velocity = obj.VelocityXFormula
+                    velocity = solvertexts.elmer_formula(obj, "VelocityXFormula")
                 self.write.initial(name, "Velocity 1", velocity)
             if not obj.VelocityYUnspecified:
                 if not obj.VelocityYHasFormula:
                     velocity = float(obj.VelocityY.getValueAs("m/s"))
                 else:
-                    velocity = obj.VelocityYFormula
+                    velocity = solvertexts.elmer_formula(obj, "VelocityYFormula")
                 self.write.initial(name, "Velocity 2", velocity)
             if not obj.VelocityZUnspecified:
                 if not obj.VelocityZHasFormula:
                     velocity = float(obj.VelocityZ.getValueAs("m/s"))
                 else:
-                    velocity = obj.VelocityZFormula
+                    velocity = solvertexts.elmer_formula(obj, "VelocityZFormula")
                 self.write.initial(name, "Velocity 3", velocity)
 
     def handleFlowInitialVelocity(self, bodies):
         initialVelocities = self.write.getMember("Fem::ConstraintInitialFlowVelocity")
         for obj in initialVelocities:
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     self._outputInitialVelocity(obj, name)
                 self.write.handled(obj)
             else:
@@ -237,31 +238,31 @@ class Flowwriter:
     def handleFlowBndConditions(self):
         for obj in self.write.getMember("Fem::ConstraintFlowVelocity"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     if not obj.VelocityXUnspecified:
                         if not obj.VelocityXHasFormula:
                             velocity = float(obj.VelocityX.getValueAs("m/s"))
                         else:
-                            velocity = obj.VelocityXFormula
+                            velocity = solvertexts.elmer_formula(obj, "VelocityXFormula")
                         self.write.boundary(name, "Velocity 1", velocity)
                     if not obj.VelocityYUnspecified:
                         if not obj.VelocityYHasFormula:
                             velocity = float(obj.VelocityY.getValueAs("m/s"))
                         else:
-                            velocity = obj.VelocityYFormula
+                            velocity = solvertexts.elmer_formula(obj, "VelocityYFormula")
                         self.write.boundary(name, "Velocity 2", velocity)
                     if not obj.VelocityZUnspecified:
                         if not obj.VelocityZHasFormula:
                             velocity = float(obj.VelocityZ.getValueAs("m/s"))
                         else:
-                            velocity = obj.VelocityZFormula
+                            velocity = solvertexts.elmer_formula(obj, "VelocityZFormula")
                         self.write.boundary(name, "Velocity 3", velocity)
                     if obj.NormalToBoundary:
                         self.write.boundary(name, "Normal-Tangential Velocity", True)
                 self.write.handled(obj)
         for obj in self.write.getMember("Fem::ConstraintPressure"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     pressure = float(obj.Pressure.getValueAs("Pa"))
                     if obj.Reversed:
                         pressure *= -1
@@ -273,7 +274,11 @@ class Flowwriter:
             # not for bodies with solid material
             if self.write.isBodyMaterialFluid(b):
                 if equation.Convection != "None":
-                    self.write.equation(b, "Convection", equation.Convection)
+                    self.write.equation(
+                        b,
+                        "Convection",
+                        solvertexts.choice(equation, "Convection", flow.CONVECTION_TYPE),
+                    )
                 if equation.MagneticInduction is True:
                     self.write.equation(b, "Magnetic Induction", equation.MagneticInduction)
 

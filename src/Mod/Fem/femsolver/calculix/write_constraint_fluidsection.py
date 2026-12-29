@@ -33,6 +33,8 @@ import FreeCAD
 
 from femmesh import meshtools
 
+from femtools import solvertexts
+
 
 # ********************************************************************************************
 # handle elements for constraints fluidsection with Liquid Inlet or Outlet
@@ -179,7 +181,7 @@ def write_constraints_fluidsection(f, ccxwriter):
     for femobj in ccxwriter.member.geos_fluidsection:
         # femobj --> dict, FreeCAD document object is femobj["Object"]
         fluidsection_obj = femobj["Object"]
-        f.write("** " + fluidsection_obj.Label + "\n")
+        f.write("** " + solvertexts.one_line(fluidsection_obj.Label) + "\n")
         if fluidsection_obj.SectionType == "Liquid":
             if fluidsection_obj.LiquidSectionType == "PIPE INLET":
                 f.write("**Fluid Section Inlet \n")

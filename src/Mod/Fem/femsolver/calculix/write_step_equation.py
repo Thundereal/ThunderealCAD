@@ -28,6 +28,8 @@ __url__ = "https://www.freecad.org"
 
 import FreeCAD
 
+from femtools import solvertexts
+
 
 def write_step_equation(f, ccxwriter):
 
@@ -57,10 +59,10 @@ def write_step_equation(f, ccxwriter):
     # all analysis types, ... really in frequency too?!?
     if ccxwriter.solver_obj.IterationsControlParameterTimeUse:
         f.write("*CONTROLS, PARAMETERS=TIME INCREMENTATION\n")
-        f.write(ccxwriter.solver_obj.IterationsControlParameterIter + "\n")
-        f.write(ccxwriter.solver_obj.IterationsControlParameterCutb + "\n")
+        f.write(solvertexts.numbers(ccxwriter.solver_obj, "IterationsControlParameterIter") + "\n")
+        f.write(solvertexts.numbers(ccxwriter.solver_obj, "IterationsControlParameterCutb") + "\n")
         f.write("*CONTROLS, PARAMETERS=FIELD\n")
-        f.write(ccxwriter.solver_obj.IterationsControlParameterField + "\n")
+        f.write(solvertexts.numbers(ccxwriter.solver_obj, "IterationsControlParameterField") + "\n")
 
     # ANALYSIS type line
     # analysis line --> analysis type

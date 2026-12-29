@@ -29,6 +29,8 @@ __url__ = "https://www.freecad.org"
 import os
 import time
 
+from femtools import solvertexts
+
 
 def write_footer(f, ccxwriter):
 
@@ -40,7 +42,9 @@ def write_footer(f, ccxwriter):
         )
     )
     f.write(f"**   written on    --> {time.ctime()}\n")
-    f.write(f"**   file name     --> {os.path.basename(ccxwriter.document.FileName)}\n")
+    f.write(
+        f"**   file name     --> {solvertexts.one_line(os.path.basename(ccxwriter.document.FileName))}\n"
+    )
     f.write(f"**   analysis name --> {ccxwriter.analysis.Name}\n")
     f.write("**\n")
     f.write("**\n")

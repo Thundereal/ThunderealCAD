@@ -34,6 +34,7 @@ from FreeCAD import Console
 from FreeCAD import Units
 
 from femtools import femutils
+from femtools import solvertexts
 from .. import sifio
 from .. import writer as general_writer
 
@@ -114,7 +115,7 @@ class MgDyn2Dwriter:
                 )
         for obj in self.write.getMember("App::MaterialObject"):
             m = obj.Material
-            refs = obj.References[0][1] if obj.References else self.write.getAllBodies()
+            refs = solvertexts.elements(obj) if obj.References else self.write.getAllBodies()
             for name in (n for n in refs if n in bodies):
                 if "ElectricalConductivity" not in m:
                     Console.PrintMessage(f"m: {m}\n")
@@ -126,7 +127,7 @@ class MgDyn2Dwriter:
                     raise general_writer.WriteError(
                         "The relative permeability must be specified for all materials.\n\n"
                     )
-                self.write.material(name, "Name", m["Name"])
+                self.write.material(name, "Name", solvertexts.elmer_name(m["Name"]))
                 conductivity = Units.Quantity(m["ElectricalConductivity"]).getValueAs("S/m")
                 self.write.material(name, "Electric Conductivity", conductivity)
 
@@ -167,7 +168,7 @@ class MgDyn2Dwriter:
         currentDensities = self.write.getMember("Fem::ConstraintCurrentDensity")
         for obj in currentDensities:
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     self._outputMagnetodynamic2DBodyForce(obj, name, equation)
                 self.write.handled(obj)
             else:
@@ -186,7 +187,7 @@ class MgDyn2Dwriter:
         magnetizations = self.write.getMember("Fem::ConstraintMagnetization")
         for obj in magnetizations:
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     self._outputMagnetodynamic2DBodyForce(obj, name, equation)
                 self.write.handled(obj)
             else:
@@ -209,10 +210,10 @@ class MgDyn2Dwriter:
     def handleMagnetodynamic2DBndConditions(self, equation):
         for obj in self.write.getMember("Fem::ConstraintElectromagnetic"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     # output the FreeCAD label as comment
                     if obj.Label:
-                        self.write.boundary(name, "! FreeCAD Name", obj.Label)
+                        self.write.boundary(name, "! FreeCAD Name", solvertexts.one_line(obj.Label))
 
                     if obj.BoundaryCondition == "Dirichlet":
                         if obj.EnableAV_3:

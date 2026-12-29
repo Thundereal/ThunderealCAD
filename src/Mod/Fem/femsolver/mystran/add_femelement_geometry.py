@@ -45,6 +45,7 @@ def add_femelement_geometry(f, model, mystran_writer):
                 '"BAR"'
             )
             pynas_code += "# pbarl.validate()\n\n\n"
+            model.add_pbarl(pid=1, mid=1, Type="BAR", dim=[width, height], nsm=0.0)
         else:
             return
     elif mystran_writer.member.geos_shellthickness:
@@ -55,17 +56,14 @@ def add_femelement_geometry(f, model, mystran_writer):
         pynas_code += "model.add_pshell(pid=1, mid1=1, t={}, mid2=1, mid3=1)\n\n\n".format(
             thickness
         )
+        model.add_pshell(pid=1, mid1=1, t=thickness, mid2=1, mid3=1)
     else:
         pynas_code = "# psolid card, defines solid element\n"
         pynas_code += "model.add_psolid(pid=1, mid=1)\n\n\n"
+        model.add_psolid(pid=1, mid=1)
 
     # write the pyNastran code
     f.write(pynas_code)
-
-    # execute pyNastran code to add data to the model
-    # print(model.get_bdf_stats())
-    exec(pynas_code)
-    # print(model.get_bdf_stats())
 
     return model
 

@@ -97,7 +97,7 @@ class FemInputWriterMystran(writerbase.FemInputWriter):
         model = add_solver_control.add_solver_control(pynasf, model, self)
 
         pynasf.write(
-            "\n\nmodel.write_bdf('{}', enddata=True)\n".format(
+            "\n\nmodel.write_bdf({!r}, enddata=True)\n".format(
                 join(self.dir_name, self.basename + "_pyNas.bdf")
             )
         )

@@ -55,6 +55,7 @@ def add_con_force(f, model, mystran_writer):
                 force_code += "model.add_force(sid={}, node={}, mag={}, xyz=({}, {}, {}))\n".format(
                     sid, n, node_load, dirvec.x, dirvec.y, dirvec.z
                 )
+                model.add_force(sid=sid, node=n, mag=node_load, xyz=(dirvec.x, dirvec.y, dirvec.z))
         force_code += "\n"
 
     # generate calce factors lists
@@ -62,17 +63,13 @@ def add_con_force(f, model, mystran_writer):
     load_code = "model.add_load(sid=1, scale=1.0, scale_factors={}, load_ids={})\n\n\n".format(
         scale_factors, load_ids
     )
+    model.add_load(sid=1, scale=1.0, scale_factors=scale_factors, load_ids=load_ids)
 
     pynas_code = f"{force_code}\n{load_code}"
     # print(pynas_code)
 
     # write the pyNastran code
     f.write(pynas_code)
-
-    # execute pyNastran code to add data to the model
-    # print(model.get_bdf_stats())
-    exec(pynas_code)
-    # print(model.get_bdf_stats())
 
     return model
 

@@ -30,6 +30,7 @@ __url__ = "https://www.freecad.org"
 
 import collections
 from FreeCAD import Units
+from femtools import solvertexts
 
 SIMULATION = "Simulation"
 CONSTANTS = "Constants"
@@ -359,11 +360,13 @@ class _Writer:
         self._stream.write(_WHITESPACE)
         # check if we have a variable string
         if attrType is _TYPE_STRING:
-            if data.startswith("Variable"):
+            if isinstance(data, solvertexts.ElmerVariable):
                 attrType = _TYPE_VARIABLE
         if attrType is not _TYPE_VARIABLE:
             self._stream.write(attrType)
             self._stream.write(_WHITESPACE)
+        if isinstance(data, str) and not key.startswith("!"):
+            solvertexts.elmer_string(key, data)
         output = self._preprocess(data, type(data))
         # in case of a variable the output must be without the quatoation marks
         if attrType is _TYPE_VARIABLE:
@@ -382,12 +385,14 @@ class _Writer:
         self._stream.write(_WHITESPACE)
         # check if we have a variable string
         if attrType is _TYPE_STRING:
-            if data.startswith("Variable"):
+            if isinstance(data, solvertexts.ElmerVariable):
                 attrType = _TYPE_VARIABLE
         if attrType is not _TYPE_VARIABLE:
             self._stream.write(attrType)
         for val in data:
             self._stream.write(_WHITESPACE)
+            if isinstance(val, str):
+                solvertexts.elmer_string(key, val)
             output = self._preprocess(val, type(val))
             # in case of a variable the output must be without the quatoation marks
             if attrType is _TYPE_VARIABLE:

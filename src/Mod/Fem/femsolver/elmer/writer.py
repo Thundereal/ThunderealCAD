@@ -46,6 +46,7 @@ from .. import settings
 from femtools import constants
 from femtools import femutils
 from femtools import membertools
+from femtools import solvertexts
 from .equations import deformation_writer as DEF_writer
 from .equations import elasticity_writer as EL_writer
 from .equations import electricforce_writer as EF_writer
@@ -53,6 +54,7 @@ from .equations import electrostatic_writer as ES_writer
 from .equations import flow_writer
 from .equations import flux_writer
 from .equations import heat_writer
+from .equations import linear
 from .equations import magnetodynamic_writer as MgDyn_writer
 from .equations import magnetodynamic2D_writer as MgDyn2D_writer
 from .equations import staticcurrent_writer as SC_writer
@@ -101,6 +103,10 @@ class Writer:
         # frames info: [mode, unit, description]. Set in solver writers
         self.frames_info = FRAMES_INFO
         self.frames_values_file = ""
+
+    def _solverChoice(self, name):
+        known = {prop.name: prop.value for prop in self.solver.Proxy._get_properties()}
+        return solvertexts.choice(self.solver, name, known[name])
 
     def getHandledConstraints(self):
         return self._handledObjects
@@ -240,12 +246,12 @@ class Writer:
             )
 
     def _handleSimulation(self):
-        self._simulation("Coordinate System", self.solver.CoordinateSystem)
+        self._simulation("Coordinate System", self._solverChoice("CoordinateSystem"))
         self._simulation("Coordinate Mapping", (1, 2, 3))
         # Elmer uses SI base units, but our mesh is in mm, therefore we must tell
         # the solver that we have another scale
         self._simulation("Coordinate Scaling", 0.001)
-        self._simulation("Simulation Type", self.solver.SimulationType)
+        self._simulation("Simulation Type", self._solverChoice("SimulationType"))
         param = ParamGet("User parameter:BaseApp/Preferences/Mod/Fem/Elmer")
         out_level = 10 if self.testmode else param.GetInt("MaxOutputLevel", 10)
         self._simulation("Max Output Level", out_level)
@@ -278,7 +284,7 @@ class Writer:
                         "The Deformation equation requires at least one body with a solid material!"
                     )
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = solvertexts.elements(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = DEFW.getDeformationSolver(equation)
@@ -306,7 +312,7 @@ class Writer:
                         "The Elasticity equation requires at least one body with a solid material!"
                     )
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = solvertexts.elements(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = ELW.getElasticitySolver(equation)
@@ -333,7 +339,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerElectrostatic"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = solvertexts.elements(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = ESW.getElectrostaticSolver(equation)
@@ -354,7 +360,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerElectricforce"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = solvertexts.elements(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = EFW.getElectricforceSolver(equation)
@@ -374,7 +380,7 @@ class Writer:
                         "The Flow equation requires at least one body with a fluid material!"
                     )
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = solvertexts.elements(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = FlowW.getFlowSolver(equation)
@@ -398,7 +404,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerFlux"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = solvertexts.elements(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = FluxW.getFluxSolver(equation)
@@ -414,7 +420,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerHeat"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = solvertexts.elements(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = HeatW.getHeatSolver(equation)
@@ -437,7 +443,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerMagnetodynamic"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = solvertexts.elements(equation)
                 else:
                     activeIn = self.getAllBodies()
 
@@ -461,7 +467,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerMagnetodynamic2D"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = solvertexts.elements(equation)
                 else:
                     activeIn = self.getAllBodies()
                 # Magnetodynamic2D cannot handle all coordinate sysytems
@@ -495,7 +501,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerStaticCurrent"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = solvertexts.elements(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = SCW.getStaticCurrentSolver(equation)
@@ -550,20 +556,28 @@ class Writer:
         # write the solver
         s = sifio.createSection(sifio.SOLVER)
         s.priority = equation.Priority
-        s["Linear System Solver"] = equation.LinearSolverType
+        s["Linear System Solver"] = solvertexts.choice(
+            equation, "LinearSolverType", linear.LINEAR_SOLVER
+        )
         if equation.LinearSystemSolverDisabled is True:
             s["Linear System Solver Disabled"] = equation.LinearSystemSolverDisabled
         if equation.LinearSolverType == "Direct":
-            s["Linear System Direct Method"] = equation.LinearDirectMethod
+            s["Linear System Direct Method"] = solvertexts.choice(
+                equation, "LinearDirectMethod", linear.LINEAR_DIRECT, {"umfpack": "Umfpack"}
+            )
         elif equation.LinearSolverType == "Iterative":
-            s["Linear System Iterative Method"] = equation.LinearIterativeMethod
+            s["Linear System Iterative Method"] = solvertexts.choice(
+                equation, "LinearIterativeMethod", linear.LINEAR_ITERATIVE
+            )
             if equation.LinearIterativeMethod == "BiCGStabl":
                 s["BiCGstabl polynomial degree"] = equation.BiCGstablDegree
             if equation.LinearIterativeMethod == "Idrs":
                 s["Idrs Parameter"] = equation.IdrsParameter
             s["Linear System Max Iterations"] = equation.LinearIterations
             s["Linear System Convergence Tolerance"] = equation.LinearTolerance
-            s["Linear System Preconditioning"] = equation.LinearPreconditioning
+            s["Linear System Preconditioning"] = solvertexts.choice(
+                equation, "LinearPreconditioning", linear.LINEAR_PRECONDITIONING
+            )
         s["Steady State Convergence Tolerance"] = equation.SteadyStateTolerance
         s["Linear System Abort Not Converged"] = False
         s["Linear System Residual Output"] = 1
@@ -623,7 +637,7 @@ class Writer:
             # we can have e.g. the case there are 2 bodies and 2 materials
             # body 2 has material 2 as reference while material 1 has no reference
             # therefore we must not return a material when it is not referenced
-            if obj.References and (name in obj.References[0][1]):
+            if obj.References and (name in solvertexts.elements(obj)):
                 return obj
         # 'name' was not in the reference of any material
         return None

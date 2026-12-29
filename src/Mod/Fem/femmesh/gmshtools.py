@@ -45,6 +45,7 @@ from . import transfinitetools as tft
 from . import adaptivetools as adt
 from femtools import femutils
 from femtools import geomtools
+from femtools import solvertexts
 from femtools.objecttools import ObjectTools
 
 
@@ -86,16 +87,21 @@ class GmshTools(ObjectTools):
 
         # order
         # known_element_orders = ["1st", "2nd"]
-        self.order = self.obj.ElementOrder
+        self.order = solvertexts.choice(
+            self.obj, "ElementOrder", ("1st", "2nd"), {"Auto": "2nd", "Automatic": "2nd"}
+        )
         if self.order == "1st":
             self.order = "1"
         elif self.order == "2nd":
             self.order = "2"
-        else:
-            Console.PrintError("Error in order\n")
 
         # dimension
-        self.dimension = self.obj.ElementDimension
+        self.dimension = solvertexts.choice(
+            self.obj,
+            "ElementDimension",
+            ("From Shape", "1D", "2D", "3D"),
+            {"Auto": "From Shape", "Automatic": "From Shape"},
+        )
 
         # Algorithm2D
         algo2D = self.obj.Algorithm2D
@@ -343,8 +349,6 @@ class GmshTools(ObjectTools):
             self.dimension = "2"
         elif self.dimension == "1D":
             self.dimension = "1"
-        else:
-            Console.PrintError("Error in dimension\n")
         Console.PrintMessage("  ElementDimension: " + self.dimension + "\n")
 
     def get_tmp_file_paths(self):
@@ -1013,7 +1017,8 @@ class GmshTools(ObjectTools):
         settings["FieldID"] = self._next_field_number()
         settings["Option"]["InField"] = gradient_field
         settings["Option"]["Delta"] = Units.Quantity(obj.Delta).Value
-        settings["Option"]["Kind"] = f"'{obj.Kind}'"
+        kind = solvertexts.choice(obj, "Kind", ("X", "Y", "Z", "Mean"))
+        settings["Option"]["Kind"] = f"'{kind}'"
 
         self.size_field_list.append(settings)
         return settings["FieldID"]
@@ -1078,6 +1083,11 @@ class GmshTools(ObjectTools):
         self.size_field_list.append(settings)
         return settings["FieldID"]
 
+    def _equation(self, obj, name, fields):
+        # a formula stands between single quotes
+        text = solvertexts.in_quotes(obj, name, getattr(obj, name), "'")
+        return self._update_replace_equation(text, fields)
+
     def _update_replace_equation(self, equation, fields):
 
         # process the equation to use the correct field values!
@@ -1119,7 +1129,7 @@ class GmshTools(ObjectTools):
             )
             return -1
 
-        new_equation = self._update_replace_equation(obj.Equation, equation_fields)
+        new_equation = self._equation(obj, "Equation", equation_fields)
 
         # get the settings!
         settings = {"Source": obj.Name, "Field": "MathEval", "Option": {}, "Anisotropic": False}
@@ -1139,12 +1149,12 @@ class GmshTools(ObjectTools):
             )
             return -1
 
-        m11 = self._update_replace_equation(obj.M11, equation_fields)
-        m12 = self._update_replace_equation(obj.M12, equation_fields)
-        m13 = self._update_replace_equation(obj.M13, equation_fields)
-        m22 = self._update_replace_equation(obj.M22, equation_fields)
-        m23 = self._update_replace_equation(obj.M23, equation_fields)
-        m33 = self._update_replace_equation(obj.M33, equation_fields)
+        m11 = self._equation(obj, "M11", equation_fields)
+        m12 = self._equation(obj, "M12", equation_fields)
+        m13 = self._equation(obj, "M13", equation_fields)
+        m22 = self._equation(obj, "M22", equation_fields)
+        m23 = self._equation(obj, "M23", equation_fields)
+        m33 = self._equation(obj, "M33", equation_fields)
 
         # get the settings!
         settings = {"Source": obj.Name, "Field": "MathEvalAniso", "Option": {}, "Anisotropic": True}
@@ -1317,6 +1327,8 @@ class GmshTools(ObjectTools):
                 surface_map = tft.setup_transfinite_surface_map(
                     self.part_obj.Shape, transfinite_surface_list
                 )
+            except solvertexts.TextError:
+                raise
             except Exception as e:
                 # error: some user settings are incompatible, abort all transfinite
                 Console.PrintError(str(e))
@@ -1338,6 +1350,8 @@ class GmshTools(ObjectTools):
                         tft.add_automatic_transfinite_edges_from_faces(
                             surface_map, edge_map, self.part_obj.Shape, elements, definition
                         )
+                    except solvertexts.TextError:
+                        raise
                     except Exception as e:
                         # error: some user settings are incompatible, abort all transfinite
                         Console.PrintError(str(e))
@@ -1410,6 +1424,8 @@ class GmshTools(ObjectTools):
                                 curve_definition,
                             )
 
+                        except solvertexts.TextError:
+                            raise
                         except Exception as e:
                             # error: some user settings are incompatible, abort all transfinite
                             Console.PrintError(str(e))

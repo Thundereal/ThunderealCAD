@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <condition_variable>
@@ -45,6 +46,7 @@
 #include <QLocalSocket>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QSemaphore>
 #include <QStringList>
 #include <QThread>
 #include <QTimer>
@@ -544,7 +546,7 @@ private:
         if (static_cast<int>(queue.size()) > idle && static_cast<int>(owners.size()) < limit) {
             startOwner();
         }
-        cv.notify_all();
+        callOwners();
         done.wait(lock, [&] { return c->done; });
         out.erase(std::find(out.begin(), out.end(), c));
         c->reply.seconds = now() - began;
@@ -555,6 +557,16 @@ private:
     }
 
 public:
+    /// How many are kept, or how long an idle one stands, may be another: the
+    /// waiting threads look again. A call wakes one of them only
+    void settingsChanged()
+    {
+        std::lock_guard<std::mutex> lock(m);
+        for (auto& o : owners) {
+            o->wake.release();
+        }
+    }
+
     void stop()
     {
         std::vector<std::unique_ptr<Owner>> ending;
@@ -563,7 +575,9 @@ public:
             stopping = true;
             ++stops;
             ending.swap(owners);
-            cv.notify_all();
+            for (auto& o : ending) {
+                o->wake.release();
+            }
         }
         // Each ends its call first: one in a call, or starting its helper,
         // sees `stopping` within a moment and ends the helper (run(),
@@ -712,6 +726,8 @@ private:
     {
         QThread* thread = nullptr;
         bool busy = false;
+        QSemaphore wake;      ///< released for a call queued, or stop
+        bool called = false;  ///< released for a call, not yet awake
         long pid = 0;
         int number = 0;
         std::size_t held = 0;  ///< its helper's receive buffer's room, after a call
@@ -858,6 +874,58 @@ private:
                 Service::instance().stop();
             });
         }
+    }
+
+    /// Under the lock: as many waiting threads are woken as there are calls
+    /// queued and none awake for, those with a running helper first. Woken
+    /// all, for every call, they went back to sleep but for one: a load of
+    /// 2400 shapes woke them thousands of times for nothing (register 1402).
+    /// One that is not waiting looks at the queue by itself before it does.
+    void callOwners()
+    {
+        std::size_t awake = 0;
+        for (auto& o : owners) {
+            awake += o->called ? 1 : 0;
+        }
+        for (const bool running : {true, false}) {
+            for (auto& o : owners) {
+                if (awake >= queue.size()) {
+                    return;
+                }
+                if (!o->busy && !o->called && (o->pid != 0) == running) {
+                    o->called = true;
+                    ++awake;
+                    o->wake.release();
+                }
+            }
+        }
+    }
+
+    /// Under the lock, let go while it waits: until `wanted`, or false after
+    /// the seconds `most()` says, for ever below 0; asked again each time it
+    /// is woken, as a setting may have changed (settingsChanged()). By the
+    /// steady clock: where libstdc++ is built without pthread_cond_clockwait,
+    /// as conda-forge's is, std::condition_variable waits until a time of
+    /// day, and a helper idle while the clock is set back is kept as much
+    /// longer.
+    template<class Most, class Pred>
+    static bool waitCalled(Owner& me, std::unique_lock<std::mutex>& lock, Most most, Pred wanted)
+    {
+        const double began = now();
+        while (!wanted()) {
+            int left = -1;
+            if (const double seconds = most(); seconds >= 0) {
+                left = static_cast<int>(
+                    std::ceil(std::clamp(began + seconds - now(), 0., 1.e6) * 1000));
+                if (left == 0) {
+                    return false;
+                }
+            }
+            lock.unlock();
+            me.wake.tryAcquire(1, left);
+            lock.lock();
+        }
+        return true;
     }
 
     void startOwner()
@@ -1086,29 +1154,30 @@ private:
                     return false;
                 };
                 auto wanted = [&] {
+                    me.called = false;
                     return stopping || (!queue.empty() && (h.socket || !warmFree()));
                 };
-                if (h.socket && me.number >= helpersKept()) {
-                    // One past those kept: its process ends once idle
-                    // long enough, and is started again by the next call
-                    // that finds the others busy
-                    const double idle = idleSeconds();
-                    if (!cv.wait_for(lock, std::chrono::duration<double>(idle), wanted)) {
-                        // Not running from here on, for the others' count,
-                        // and counted as ended idle at the same moment,
-                        // before its process is ended outside the lock
-                        me.pid = 0;
-                        me.held = 0;
-                        ++idleEnded;
-                        lock.unlock();
-                        end(h);
-                        h = Helper();
-                        lock.lock();
-                        continue;
-                    }
-                }
-                else {
-                    cv.wait(lock, wanted);
+                // One past those kept: its process ends once idle long
+                // enough, and is started again by the next call that finds
+                // the others busy
+                auto most = [&] {
+                    return h.socket && me.number >= helpersKept() ? idleSeconds() : -1.;
+                };
+                if (!waitCalled(me, lock, most, wanted)) {
+                    // Not running from here on, for the others' count, and
+                    // counted as ended idle at the same moment, before its
+                    // process is ended outside the lock; and not one to be
+                    // called while it waits for that
+                    me.pid = 0;
+                    me.held = 0;
+                    ++idleEnded;
+                    me.busy = true;
+                    lock.unlock();
+                    end(h);
+                    h = Helper();
+                    lock.lock();
+                    me.busy = false;
+                    continue;
                 }
                 if (stopping) {
                     break;
@@ -1120,7 +1189,7 @@ private:
                 // left they look again, a thread with no helper starting
                 // one now that none is free
                 if (!queue.empty()) {
-                    cv.notify_all();
+                    callOwners();
                 }
             }
             const double began = now();
@@ -1289,7 +1358,6 @@ private:
     }
 
     std::mutex m;
-    std::condition_variable cv;    ///< a call queued, or stop
     std::condition_variable done;  ///< a call answered
     std::deque<std::shared_ptr<Call>> queue;
     /// Those queued or with a helper, for what they may still take
@@ -1432,6 +1500,7 @@ void ServiceWorkers::init()
     workersChanged = WorkerParams::signalParamChanged().connect([](const char*) {
         if (onAppThread()) {
             readSettings();
+            Service::instance().settingsChanged();
         }
     });
 }

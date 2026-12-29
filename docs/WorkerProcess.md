@@ -8578,3 +8578,43 @@ document with a file gone is no reason to lose what a worker is there for.
 
 Tests: `TestWorkerRecompute.testACopyLackingAFileOfTheDocumentIsNotWorkedOn`,
 `testAFileTheDocumentLacksTooLeavesTheWorkersResult`.
+
+## 131. One helper is woken for one call, and waits by the steady clock (register 1402, 2026-12-29)
+
+`GuiDrainClockStep` was red: a load of 2400 solids read the time of day some 6000 times where
+it may 1000 times. Nearly all of them came from the threads of the mesh helpers
+(`App/ServiceWorkers.cpp`), for two reasons:
+
+- **Every queued call woke every waiting thread**, one took it and the others went back to
+  sleep.
+- **Each wait of a helper past those kept has a limit**, `ServiceIdleSeconds`, and where
+  libstdc++ is built without `pthread_cond_clockwait`, as conda-forge's is,
+  `std::condition_variable::wait_for` makes that a time of day. It reads the clock for it, and
+  with the clock set back an idle helper would be kept as much longer.
+
+Now each thread waits on a semaphore of its own. A queued call wakes one (`callOwners()`): a
+free one whose helper runs before one whose helper has ended, as sec 100 has it. Qt's
+semaphore waits by the steady clock.
+
+Measured in a console, with the shim of `drain-clock-step` counting:
+
+| calls | before | now |
+|---|---|---|
+| 2400 by 8 threads | 4200 to 4700 reads of the clock | 2 to 3 |
+| 1500 one at a time, 20 helpers idle | 54000 reads, 41 switches a call, 2.6 to 2.9 s of processor time here | 1 read, 3 switches a call, 0.9 to 1.0 s |
+
+How long the calls take is the same within what they vary by. Waking one alone was not enough:
+2800 to 3100 reads were left of the first row, as each call a helper takes ends a wait.
+
+**What must still hold**, now that nobody else is awake to make it good:
+
+- A thread told to stop, or ending its idle helper, does not take a call with it: it looks at
+  the queue before each wait, one that ends its helper is not called while it does, and what
+  is queued as all are stopped is answered "the helpers were stopped".
+- A changed `ServiceIdleSeconds` or `ServiceWorkersKept` reaches the helpers idle already. The
+  next call used to do that by waking them all; now the change itself does
+  (`settingsChanged()`), with no call.
+
+Tests: `GuiDrainClockStep`; `MeshServiceTest.testACallWakesOneHelpersThread`,
+`testASettingReachesTheHelpersThatAreIdle` (both red before), `testACallIsAnsweredAsItsHelperEndsIdle`;
+`ServiceWorkersTest.aCallIsAnsweredWhenTheHelpersAreStopped`.

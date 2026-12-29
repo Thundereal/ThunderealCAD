@@ -1758,7 +1758,7 @@ struct WorkerPool::Private
     /// back Unfit, for this process to do
     void cannotWork(const std::string& why);
     /// Of the files a worker says its copy lacks, `{hash: [Object.Property]}`,
-    /// the first property whose file this document has; empty for none
+    /// the first property whose file this document has and can read; empty for none
     std::string lackedOfOurs(const json& lacks) const;
     void finished(Proc& proc);
     /// How `proc`'s process ended, once it has
@@ -3470,10 +3470,20 @@ std::string WorkerPool::Private::lackedOfOurs(const json& lacks) const
         if (!ours) {
             continue;
         }
-        if (properties.is_array() && !properties.empty() && properties.front().is_string()) {
-            return properties.front().get<std::string>();
+        if (!properties.is_array() || properties.empty()) {
+            return "a property";
         }
-        return "a property";
+        for (const auto& property : properties) {
+            const std::string name = property.is_string() ? property.get<std::string>() : "";
+            const auto dot = name.find('.');
+            auto obj = dot != std::string::npos ? doc.getObject(name.substr(0, dot).c_str())
+                                                : nullptr;
+            auto prop = obj ? obj->getPropertyByName(name.substr(dot + 1).c_str()) : nullptr;
+            // One this document could not read either is lost in both
+            if (!prop || !prop->lostDocFile()) {
+                return name.empty() ? "a property" : name;
+            }
+        }
     }
     return {};
 }

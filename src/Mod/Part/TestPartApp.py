@@ -76,6 +76,7 @@ from parttests.LostFileSaveTest import LostFileSaveTest
 from parttests.LostFileReadersTest import LostFileReadersTest
 from parttests.UnreadFileTest import UnreadFileTest
 from parttests.CountOfItemsTest import CountOfItemsTest
+from parttests.LostListsTest import LostListsTest
 
 #---------------------------------------------------------------------------
 # define the test cases to test the FreeCAD Part module

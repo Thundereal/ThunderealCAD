@@ -7130,6 +7130,10 @@ fc_add_gui_test(GuiSaveThatFailsSaysSo_tests_run
 # list, switches the format chosen there; a format clicked renames
 fc_add_gui_test(GuiSaveAsTypedEnding_tests_run save-as-typed-ending.py --timeout 180)
 
+# register 1345: a copy is written in the format its name says, asks what Save
+# As asks where that format cannot hold the document, and changes nothing of it
+fc_add_gui_test(GuiSaveCopyTypedEnding_tests_run save-copy-typed-ending.py --timeout 240)
+
 # register 959: a document opened with no room for temporary files says what it
 # could not read whole, by its object's label, and keeps it
 if(BUILD_FEM)

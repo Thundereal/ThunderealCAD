@@ -78,6 +78,10 @@ public:
       reads the classic ones alone does not find the entries. */
   bool zip64() const { return _zip64 ; }
 
+  /** What the archive holds, as its central directory says; whole once it is
+      finished. */
+  const vector< ZipCDirEntry > &entries() const { return _entries ; }
+
   /** Destructor. */
   virtual ~ZipOutputStreambuf() ;
 

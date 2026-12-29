@@ -74,6 +74,9 @@ public:
   /** See ZipOutputStreambuf::zip64(). */
   bool zip64() const { return ozf->zip64() ; }
 
+  /** See ZipOutputStreambuf::entries(). */
+  const std::vector< ZipCDirEntry > &entries() const { return ozf->entries() ; }
+
   /** Destructor. */
   virtual ~ZipOutputStream() ;
 

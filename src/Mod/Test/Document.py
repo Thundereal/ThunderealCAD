@@ -19927,6 +19927,62 @@ class TransactionTwoProcessCases(unittest.TestCase):
         rows = [t for t in doc.getTransactionLog() if t["kind"] == "merge"]
         self.assertEqual(rows, [])
 
+    def testAFileOnlyTouchedIsNotAnothersSaveWithoutAHistory(self):
+        # Nothing in the file says whose save it is: a sync tool that touched it, or
+        # put the same file back, made it another's (register 1422)
+        import shutil
+
+        for schema in (4, 5):
+            with self.subTest(schema=schema):
+                doc, path = self.made("Touched%d" % schema, schema=schema)
+                kept = path + ".kept"
+                for _ in range(2):  # as read, then as saved
+                    st = os.stat(path)
+                    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 5000000000))
+                    self.assertFalse(doc.isFileChangedElsewhere(), "touched")
+                    shutil.copy(path, kept)
+                    os.remove(path)
+                    os.rename(kept, path)
+                    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 9000000000))
+                    self.assertFalse(doc.isFileChangedElsewhere(), "copied back")
+                    self.edit(doc, "ours", lambda d: setattr(d.Box, "Length", 20))
+                    doc.save()
+                    self.assertFalse(doc.getLastSavePull()["pulled"])
+
+    def testAFileOfTheSameSizeWithOtherContentsIsAnothersSave(self):
+        import zipfile
+
+        def rewritten(source, target, change):
+            with zipfile.ZipFile(source) as old:
+                entries = [(i.filename, old.read(i.filename)) for i in old.infolist()]
+            with zipfile.ZipFile(target, "w", zipfile.ZIP_STORED) as new:
+                for name, data in entries:
+                    if name == "Document.xml":
+                        data = change(data)
+                    new.writestr(name, data)
+
+        doc, path = self.made("SameSize", schema=4)
+        FreeCAD.closeDocument(doc.Name)
+        plain = path + ".plain"
+        rewritten(path, plain, lambda data: data)
+        os.replace(plain, path)
+        doc = self.track(FreeCAD.openDocument(path))
+        st = os.stat(path)
+
+        def lengthened(data):
+            self.assertIn(b'<Float value="10"/>', data)
+            return data.replace(b'<Float value="10"/>', b'<Float value="20"/>', 1)
+
+        rewritten(path, plain, lengthened)
+        self.assertEqual(os.path.getsize(plain), st.st_size)
+        os.replace(plain, path)
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 5000000000))
+        self.assertTrue(doc.isFileChangedElsewhere())
+        # And it stays so, asked again and touched again
+        self.assertTrue(doc.isFileChangedElsewhere())
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 9000000000))
+        self.assertTrue(doc.isFileChangedElsewhere())
+
     def testAPlainFileMergesAgainstWhatThisProcessLeft(self):
         # Sec 29.7 Q3: no history in the file, an .TStd at schema 4. What
         # each side changed is told by the state this process left the file

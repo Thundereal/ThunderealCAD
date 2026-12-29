@@ -45,6 +45,7 @@
 #include "FileInfo.h"
 #include "Persistence.h"
 #include "ProgramVersion.h"
+#include "Reader.h"
 #include "Sequencer.h"
 #include "Stream.h"
 #include "Tools.h"
@@ -929,6 +930,15 @@ bool ZipWriter::close()
     ZipStream.close();
     Watched.flush();
     return !Watch.failed() && !ZipStream.entryTooLarge();
+}
+
+std::string ZipWriter::contents() const
+{
+    ArchiveContents contents;
+    for (const auto& entry : ZipStream.entries()) {
+        contents.add(entry.getName(), entry.getSize(), entry.getCrc());
+    }
+    return contents.result();
 }
 
 std::size_t Writer::progressBase() const

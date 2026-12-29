@@ -44,6 +44,7 @@
 #include <mutex>
 #include <utility>
 
+#include <QCryptographicHash>
 #include <zlib.h>
 #include <boost/ref.hpp>
 #include <boost/algorithm/string/predicate.hpp>
@@ -1686,6 +1687,51 @@ std::vector<ZipDirectoryRecord> readZipDirectory(const std::string &fileName)
     }
     return entries;
 }
+}
+
+Base::ArchiveContents::ArchiveContents()
+    : _hash(std::make_unique<QCryptographicHash>(QCryptographicHash::Sha256))
+{}
+
+Base::ArchiveContents::~ArchiveContents() = default;
+
+void Base::ArchiveContents::add(const std::string& name, std::uint64_t size, std::uint32_t crc)
+{
+    if (std::exchange(_first, false) && name == archiveNoteName())
+        return;
+    // No name holds a zero, so no two lists give one text
+    std::string text = name;
+    text += '\0';
+    text += std::to_string(size) + ' ' + std::to_string(crc) + '\n';
+    _hash->addData(QByteArray::fromRawData(text.data(), static_cast<qsizetype>(text.size())));
+}
+
+std::string Base::ArchiveContents::result() const
+{
+    return _hash->result().toHex().toStdString();
+}
+
+std::string Base::archiveContents(const std::string& fileName)
+{
+    try {
+        ArchiveContents contents;
+        for (const auto& entry : readZipDirectory(fileName))
+            contents.add(entry.name, entry.size, entry.crc);
+        return contents.result();
+    }
+    catch (const std::exception&) {
+        return {};
+    }
+}
+
+std::string Base::ZipFileReader::contents() const
+{
+    ArchiveContents contents;
+    for (const auto& name : _entryOrder) {
+        const Listed& listed = _entries.at(name);
+        contents.add(name, listed.size, listed.crc);
+    }
+    return contents.result();
 }
 
 const char* Base::archiveNoteName()

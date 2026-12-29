@@ -364,6 +364,42 @@ TEST_F(ZipFileReaderTest, everyEntryOneAfterAnother)
     EXPECT_FALSE(reader.openEntry("no such entry"));
 }
 
+TEST_F(ZipFileReaderTest, theWriterTheReaderAndTheFileSayTheSameContents)
+{
+    const auto written = [this](const std::string& file, const std::string& last, bool note) {
+        const std::string path = (fs::path(_tempDir.string()) / file).string();
+        Base::ZipWriter writer(path.c_str());
+        if (note) {
+            writer.putNextEntry(Base::archiveNoteName());
+            writer.Stream() << "a text in front";
+        }
+        writer.putNextEntry("Document.xml");
+        writer.Stream() << "<Document/>";
+        writer.putNextEntry("last");
+        writer.Stream() << last;
+        EXPECT_TRUE(writer.close());
+        return std::pair {path, writer.contents()};
+    };
+    const auto [one, contents] = written("one.zip", "abc", false);
+
+    EXPECT_FALSE(contents.empty());
+    EXPECT_EQ(Base::ZipFileReader(one).contents(), contents);
+    EXPECT_EQ(Base::archiveContents(one), contents);
+    EXPECT_EQ(written("same.zip", "abc", false).second, contents);
+    EXPECT_NE(written("other.zip", "abd", false).second, contents);
+
+    // The text in front is no part of it
+    const auto [noted, notedContents] = written("noted.zip", "abc", true);
+    EXPECT_EQ(notedContents, contents);
+    EXPECT_EQ(Base::ZipFileReader(noted).contents(), contents);
+    EXPECT_EQ(Base::archiveContents(noted), contents);
+
+    // No whole archive, no contents
+    fs::resize_file(one, fs::file_size(one) - 1);
+    EXPECT_EQ(Base::archiveContents(one), "");
+    EXPECT_EQ(Base::archiveContents(one + ".none"), "");
+}
+
 TEST_F(ZipFileReaderTest, streamsAliveTogetherReadTheirOwnEntry)
 {
     Base::ZipFileReader reader(_archive);

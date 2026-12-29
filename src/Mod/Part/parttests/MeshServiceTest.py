@@ -694,24 +694,29 @@ class MeshServiceTest(unittest.TestCase):
     def testOneEndedBesideAnotherIsMadeOnceMoreByItself(self):
         """A tessellation whose helper was ended while a view's mesh took the
         memory too is made again when it has it to itself"""
-        # Plates of as many holes as one of them has room, and two have not: the
-        # one takes some 430 MB. How many that are is the kernel's affair, and
-        # looked for: 194 holes take 385 MB before register 1366, and 69 MB with
-        # it, where 1000 take 470 MB (Windows)
+        # Plates of as many holes as one of them has room, and two at a time have
+        # not, of the 588 MB there are below. How many that are is the kernel's
+        # affair, and looked for: 194 holes take 385 MB before register 1366, and
+        # 69 MB with it, where 1000 take 470 MB (Windows).
+        # The second try is made by the helper that made the view's mesh, which
+        # keeps some of what that took, so it takes up to 100 MB more than a new
+        # one would: what is looked for is the most of the second of two
         holes, tried = 194, []
         for _ in range(6):
             # a helper keeps what it took: each in a process of its own
             most = self.withRoom(
-                "Part.meshShape(plate(%d), 0.02, 0.1, 'worker')\n"
-                "most = Part.meshServiceInfo()['Most'] / 1024.0\n"
-                "print('RESULT ' + json.dumps(most), flush=True)\n" % holes,
-                room=16000,
+                "def two():\n"
+                "    for i in range(2):\n"
+                "        Part.meshShape(plate(%d), 0.02, 0.1, 'worker')\n"
+                "print('RESULT ' + json.dumps(peak(two)[1]), flush=True)\n" % holes,
+                # looked at every half a second, where 'Most' is all there is
+                room=3000,
             )
             tried.append((holes, round(most)))
-            if 350 < most < 520:
+            if 420 < most < 520:
                 break
             # it grows a little faster than the holes do
-            holes = max(20, int(holes * (430.0 / max(most, 10.0)) ** 0.75))
+            holes = max(20, int(holes * (470.0 / max(most, 10.0)) ** 0.75))
         else:
             self.fail("no such plate was found, by holes and MB: %s" % tried)
         res = self.withRoom(

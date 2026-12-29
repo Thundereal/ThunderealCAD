@@ -571,7 +571,19 @@ class PrimitiveNamesBodyTest(unittest.TestCase):
         second = self.hole("Second", 8, 2)
         hashed = self.wallName(second, 20)
         self.assertTrue(hashed.startswith("#"), hashed)
-        other = App.newDocument("PrimitiveNamesOther")
+        # A document counts its objects from a number drawn by lot, and a name
+        # holds that of its object: one that has a number of this document's
+        # has its name too, and is no case of this
+        ours = {obj.ID for obj in self.doc.Objects}
+        for _ in range(20):
+            other = App.newDocument("PrimitiveNamesOther")
+            start = other.addObject("App::FeaturePython", "Start").ID
+            # the body, its origin and what is made below: far fewer than 100
+            if ours.isdisjoint(range(start, start + 100)):
+                break
+            App.closeDocument(other.Name)
+        else:
+            self.fail("no document with numbers of its own")
         try:
             body = other.addObject("PartDesign::Body", "Body")
             box = body.newObject("PartDesign::AdditiveBox", "Box")
@@ -581,6 +593,7 @@ class PrimitiveNamesBodyTest(unittest.TestCase):
                 hole.Radius, hole.Height = radius, 10
                 hole.Placement.Base = App.Vector(x, 10, 0)
             other.recompute()
+            self.assertTrue(ours.isdisjoint(obj.ID for obj in other.Objects))
             self.assertEqual(len(self.wallsAt(hole, 20)), 1)
             self.assertEqual(self.related(hole, was), [])
             self.assertEqual(self.related(hole, hashed), [])

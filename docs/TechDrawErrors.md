@@ -122,12 +122,14 @@ address, a row or a column out of range, a reversed range; the Arch view
 with no source, a source that is not a section plane, or a getSVG() that
 failed names the plane; a symbol whose SVG does not parse says the line and
 column; the parametric template whose script cannot be read (was success)
-or fails names the script. DrawViewMulti left as it is: it is no longer
+or fails names the script (since 2026-12-29 template
+scripts are no longer supported: the object is in error and says so, register 1356). DrawViewMulti left as it is: it is no longer
 registered (AppTechDraw.cpp), so no document can hold one. Tests: TDTest
 DrawViewPartTest testABrokenViewWithNoSourceSaysWhy; DrawViewSymbolTest
 testASymbolWithBrokenSvgSaysWhere, testASpreadsheetViewWithABadRangeSaysWhich,
 testAnArchViewOfNoSectionPlaneSaysWhy,
-testAParametricTemplateWithNoScriptSaysWhich. The GUI gate: 32 run, 31
+testAParametricTemplateWithNoScriptSaysWhich
+(testAParametricTemplateSaysWhatToUse since 2026-12-29). The GUI gate: 32 run, 31
 pass, the miss the silhouette test as above; TestTechDrawApp 13 OK.
 
 **3.5, a late failure ends as a failed recompute does** (the reporter,

@@ -81,6 +81,9 @@
             <layout class="QHBoxLayout" name="horizontalLayout_2">
              <item>
               <widget class="QLabel" name="label_5">
+               <property name="toolTip">
+                <string>Area divided by wetted perimeter, a quarter of the diameter of a full round pipe</string>
+               </property>
                <property name="text">
                 <string>Hydraulic radius</string>
                </property>
@@ -734,8 +737,11 @@
             <layout class="QHBoxLayout" name="horizontalLayout_24">
              <item>
               <widget class="QLabel" name="label_27">
+               <property name="toolTip">
+                <string>Radius of the pipe, half its diameter</string>
+               </property>
                <property name="text">
-                <string>Hydraulic radius</string>
+                <string>Pipe radius</string>
                </property>
               </widget>
              </item>

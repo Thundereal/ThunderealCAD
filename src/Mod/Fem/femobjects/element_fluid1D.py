@@ -88,7 +88,8 @@ class ElementFluid1D(base_femelement.BaseFemElement):
             "App::PropertyLength",
             "ManningRadius",
             "LiquidManning",
-            "set hydraulic radius of manning fluid section",
+            "set hydraulic radius of manning fluid section: area divided by wetted perimeter, "
+            "a quarter of the diameter of a full round pipe",
         )
         obj.setPropertyStatus("ManningRadius", "LockDynamic")
 
@@ -279,7 +280,7 @@ class ElementFluid1D(base_femelement.BaseFemElement):
             "App::PropertyFloatList",
             "PumpFlowRate",
             "LiquidPump",
-            "set the pump characteristic flow rate of the pump fluid section",
+            "set the pump characteristic flow rate of the pump fluid section, in mm^3/s",
         )
         obj.setPropertyStatus("PumpFlowRate", "LockDynamic")
 
@@ -287,7 +288,7 @@ class ElementFluid1D(base_femelement.BaseFemElement):
             "App::PropertyFloatList",
             "PumpHeadLoss",
             "LiquidPump",
-            "set the pump characteristic head loss of the pump fluid section",
+            "set the pump characteristic head loss of the pump fluid section, in mm",
         )
         obj.setPropertyStatus("PumpHeadLoss", "LockDynamic")
 
@@ -303,7 +304,7 @@ class ElementFluid1D(base_femelement.BaseFemElement):
             "App::PropertyLength",
             "ColebrookeRadius",
             "LiquidColebrooke",
-            "set hydraulic radius of the colebrooke fluid section",
+            "set radius of the pipe of the colebrooke fluid section, half its diameter",
         )
         obj.setPropertyStatus("ColebrookeRadius", "LockDynamic")
 
@@ -362,8 +363,8 @@ class ElementFluid1D(base_femelement.BaseFemElement):
         obj.BendLossCoefficient = 0.0
         obj.GateValvePipeArea = 20.0
         obj.GateValveClosingCoeff = 0.125
-        obj.PumpFlowRate = [0, 1.04e-04, 2.08e-4, 3.13e-4, 4.17e-4]
-        obj.PumpHeadLoss = [30, 29.17, 26.67, 23.33, 18.33]
+        obj.PumpFlowRate = [0, 1.04e5, 2.08e5, 3.13e5, 4.17e5]  # mm^3/s
+        obj.PumpHeadLoss = [30000, 29170, 26670, 23330, 18330]  # mm
         obj.ColebrookeArea = 20.0
         obj.ColebrookeRadius = 1.0
         obj.ColebrookeGrainDiameter = 0.0025

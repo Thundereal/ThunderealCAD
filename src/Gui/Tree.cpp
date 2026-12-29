@@ -4771,7 +4771,8 @@ void TreeWidget::dropEvent(QDropEvent *event)
                     auto link = thisDoc->getObject(name.c_str());
                     if(!link)
                         continue;
-                    FCMD_OBJ_CMD(link,"Label='" << obj->getLinkedObject(true)->Label.getValue() << "'");
+                    FCMD_OBJ_CMD(link,"Label=" << Base::Tools::pythonLiteral(
+                                obj->getLinkedObject(true)->Label.getStrValue()));
                     propPlacement = dynamic_cast<App::PropertyPlacement*>(link->getPropertyByName("Placement"));
                     if(propPlacement)
                         propPlacement->setValueIfChanged(Base::Placement(mat));

@@ -678,6 +678,10 @@ void ViewProviderCallout::finishRestoring()
     if (Color.getValue().getPackedValue() == formerDefaultColor.getPackedValue()) {
         Color.setValue(defaultColor);
     }
+    // Its letter and number are read now
+    if (!treeItemText().isEmpty()) {
+        Gui::TreeItemText::changed(*this);
+    }
 }
 
 void ViewProviderCallout::attach(App::DocumentObject* obj)
@@ -995,6 +999,115 @@ void ViewProviderCallout::updateData(const App::Property* prop)
         ViewProviderView::regroup(callout->getSet());
     }
     ViewProviderDocumentObject::updateData(prop);
+    auto datum = freecad_cast<PMI::Datum*>(callout);
+    auto target = freecad_cast<PMI::DatumTarget*>(callout);
+    if ((!datum && !target) || callout->getDocument()->testStatus(App::Document::Restoring)) {
+        return;
+    }
+    if (target && prop == &target->Number) {
+        Gui::TreeItemText::changed(*this);
+    }
+    else if (datum && (prop == &datum->Letter || prop == &datum->Targets)) {
+        if (prop == &datum->Targets) {
+            ViewProviderView::regroup(datum->getSet());
+        }
+        Gui::TreeItemText::changed(*this);
+        for (auto one : datum->getTargets()) {
+            if (auto vp = freecad_cast<ViewProviderCallout*>(
+                    Gui::Application::Instance->getViewProvider(one))) {
+                Gui::TreeItemText::changed(*vp);
+            }
+        }
+    }
+}
+
+QString ViewProviderCallout::treeItemText() const
+{
+    auto obj = getObject();
+    if (!obj || !obj->isAttachedToDocument()
+        || obj->Label.getStrValue() != obj->getNameInDocument()) {
+        return {};
+    }
+    if (auto datum = freecad_cast<PMI::Datum*>(obj)) {
+        return QCoreApplication::translate("PMIGui::ViewProviderCallout", "Datum %1")
+            .arg(QString::fromUtf8(datum->Letter.getValue()));
+    }
+    auto target = freecad_cast<PMI::DatumTarget*>(obj);
+    return target && target->getDatum() ? QString::fromUtf8(target->label().c_str()) : QString();
+}
+
+std::vector<App::DocumentObject*> ViewProviderCallout::claimChildren() const
+{
+    std::vector<App::DocumentObject*> res;
+    if (auto datum = freecad_cast<PMI::Datum*>(getObject())) {
+        for (auto target : datum->getTargets()) {
+            // A target of another part's datum is no child here: a script's
+            if (target->getDatum() == datum && target->getSet() == datum->getSet()) {
+                res.push_back(target);
+            }
+        }
+    }
+    return res;
+}
+
+bool ViewProviderCallout::canDropObjects() const
+{
+    return freecad_cast<PMI::Datum*>(getObject()) != nullptr;
+}
+
+bool ViewProviderCallout::canDropObject(App::DocumentObject* obj) const
+{
+    auto datum = freecad_cast<PMI::Datum*>(getObject());
+    auto target = freecad_cast<PMI::DatumTarget*>(obj);
+    return datum && target && datum->getSet() && target->getSet() == datum->getSet()
+        && target->getDatum() != datum && !datum->isFreezed() && !target->isFreezed();
+}
+
+bool ViewProviderCallout::canDragAndDropObject(App::DocumentObject* obj) const
+{
+    (void)obj;
+    return false;
+}
+
+void ViewProviderCallout::dropObject(App::DocumentObject* obj)
+{
+    moveDropped(obj, freecad_cast<PMI::Datum*>(getObject()));
+}
+
+void ViewProviderCallout::moveDropped(App::DocumentObject* obj, const PMI::Datum* datum)
+{
+    // Asked for each line dropped: the first does it for all, so that they
+    // come in the order of their numbers, and are of one new datum
+    std::vector<App::DocumentObject*> all;
+    for (auto& line : Gui::TreeWidget::getDroppedLines()) {
+        auto target = freecad_cast<PMI::DatumTarget*>(line.vp->getObject());
+        if (target && std::find(all.begin(), all.end(), target) == all.end()) {
+            all.push_back(target);
+        }
+    }
+    if (all.empty()) {
+        all.push_back(obj);
+    }
+    if (all.front() != obj) {
+        return;
+    }
+    std::string names;
+    for (auto one : all) {
+        names += (names.empty() ? "" : ", ") + one->getFullName(true);
+    }
+    const App::DocumentObjectT first(obj);
+    Gui::Command::doCommand(Gui::Command::Doc, "import PMI");
+    Gui::Command::doCommand(Gui::Command::Doc, "PMI.moveTargets([%s], %s)", names.c_str(),
+                            datum ? datum->getFullName(true).c_str() : "None");
+    Gui::Command::doCommand(Gui::Command::Doc, "%s.recompute()",
+                            first.getDocumentPython().c_str());
+    QStringList now;
+    for (auto one : all) {
+        now << QString::fromUtf8(static_cast<PMI::DatumTarget*>(one)->label().c_str());
+    }
+    TaskDlgCallout::nextTargetChanged(obj->getDocument());
+    Gui::getMainWindow()->showMessage(
+        QObject::tr("Datum targets moved: now %1").arg(now.join(QStringLiteral(", "))), 8000);
 }
 
 void ViewProviderCallout::onChanged(const App::Property* prop)
@@ -1862,6 +1975,14 @@ bool inSomeView(const App::DocumentObject* obj, const App::DocumentObject* set)
     }
     return false;
 }
+
+/// Whether \a obj is a target of a datum of \a set, whose line it stands under
+bool underDatum(const App::DocumentObject* obj, const App::DocumentObject* set)
+{
+    auto target = freecad_cast<const PMI::DatumTarget*>(obj);
+    auto datum = target && target->getSet() == set ? target->getDatum() : nullptr;
+    return datum && datum->getSet() == set;
+}
 }  // namespace
 
 std::vector<App::DocumentObject*> ViewProviderAnnotationSet::claimChildren() const
@@ -1870,7 +1991,7 @@ std::vector<App::DocumentObject*> ViewProviderAnnotationSet::claimChildren() con
     auto set = getObject();
     children.erase(std::remove_if(children.begin(), children.end(),
                                   [set](const App::DocumentObject* obj) {
-                                      return inSomeView(obj, set);
+                                      return inSomeView(obj, set) || underDatum(obj, set);
                                   }),
                    children.end());
     return children;
@@ -1878,12 +1999,13 @@ std::vector<App::DocumentObject*> ViewProviderAnnotationSet::claimChildren() con
 
 bool ViewProviderAnnotationSet::canDropObject(App::DocumentObject* obj) const
 {
-    return inSomeView(obj, getObject()) || ViewProviderDocumentObjectGroup::canDropObject(obj);
+    return inSomeView(obj, getObject()) || underDatum(obj, getObject())
+        || ViewProviderDocumentObjectGroup::canDropObject(obj);
 }
 
 bool ViewProviderAnnotationSet::canDragAndDropObject(App::DocumentObject* obj) const
 {
-    return !inSomeView(obj, getObject())
+    return !inSomeView(obj, getObject()) && !underDatum(obj, getObject())
         && ViewProviderDocumentObjectGroup::canDragAndDropObject(obj);
 }
 
@@ -1895,6 +2017,11 @@ std::string ViewProviderAnnotationSet::dropObjectEx(App::DocumentObject* obj,
     auto callout = freecad_cast<PMI::Callout*>(obj);
     if (!callout || callout->getSet() != getObject()) {
         return ViewProviderDocumentObjectGroup::dropObjectEx(obj, owner, subname, elements);
+    }
+    // A target out of its datum: of a new one, as none is without (1387)
+    if (underDatum(obj, getObject())) {
+        ViewProviderCallout::moveDropped(obj, nullptr);
+        return {};
     }
     // Two lines of one dragged: with the first it left both views
     if (inSomeView(obj, getObject())) {

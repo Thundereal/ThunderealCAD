@@ -55,6 +55,7 @@
 #include <Gui/ElideLabel.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Gui/Tree.h>
+#include <Gui/TreeItemText.h>
 #include <Gui/WidgetBlinker.h>
 #include <Mod/Part/App/BodyBase.h>
 #include <Mod/Part/App/PartFeature.h>
@@ -392,7 +393,10 @@ void TaskCallout::fill()
     }
     _filling = true;
     const QString name = QString::fromUtf8(obj->Label.getValue());
-    _name->setText(name);
+    // As its line in the tree reads: a target A1
+    auto vp = freecad_cast<Gui::ViewProviderDocumentObject*>(
+        Gui::Application::Instance->getViewProvider(obj));
+    _name->setText(vp ? Gui::TreeItemText::of(*vp) : name);
     _name->setToolTip(name);
     sayHidden();
     sayNextTarget();

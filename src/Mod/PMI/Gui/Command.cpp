@@ -328,8 +328,9 @@ void addToSet(Gui::Command* cmd, const char* type, const char* name)
 }
 
 /// What a new annotation, _obj, gets before its step ends: stacked, shown in
-/// the active PMI view, the document recomputed, itself selected
-void settle(Gui::Command* cmd)
+/// the active PMI view, the document recomputed, itself selected. A \a target
+/// goes with its datum, _datum: both in the active view, and it wherever that is
+void settle(Gui::Command* cmd, bool target)
 {
     // On a feature that has one already: stacked under it (sec 6.4)
     cmd->doCommand(Gui::Command::Doc, "_obj.AttachedTo = PMI.stackUnder(_obj)");
@@ -338,6 +339,12 @@ void settle(Gui::Command* cmd)
     if (auto view = gdoc ? PMIGui::ViewProviderView::active(gdoc->getDocument()) : nullptr) {
         cmd->doCommand(Gui::Command::Doc, "_obj.Views = [_set.Document.getObject('%s')]",
                        view->getNameInDocument());
+        if (target) {
+            cmd->doCommand(Gui::Command::Doc, "PMI.show(_obj.Views[0], [_datum])");
+        }
+    }
+    if (target) {
+        cmd->doCommand(Gui::Command::Doc, "_obj.Views = _datum.Views");
     }
     // Read from where the user looks (register 1273). Python has it: the
     // object is the last one made
@@ -399,9 +406,9 @@ public:
         }
     }
 
-    void done()
+    void done(bool target = false)
     {
-        settle(cmd);
+        settle(cmd, target);
         over = true;
         int step = 0;
         App::GetApplication().getActiveTransaction(&step, gdoc->getDocument());
@@ -559,7 +566,9 @@ CmdPMIDatumTarget::CmdPMIDatumTarget()
     sToolTipText = QT_TR_NOOP("Hold the part on chosen spots of a face instead of the whole face. "
                               "A target always belongs to a datum: the first spot starts a new "
                               "one, and the next spots join it while it is active (bold in the "
-                              "tree). Its kind (point, line, area...) is set in its properties.");
+                              "tree). Drag a target onto another datum to move it there, or onto "
+                              "the PMI set to start a new datum. Its kind (point, line, area...) "
+                              "is set in its properties.");
     sWhatsThis = "PMI_DatumTarget";
     sStatusTip = QT_TR_NOOP("Hold the part on chosen spots of a face instead of the whole face");
     sPixmap = "PMI_DatumTarget";
@@ -643,7 +652,7 @@ void CmdPMIDatumTarget::activated(int)
     }
     doCommand(Doc, "_obj.Number = max([t.Number for t in _datum.Targets] + [0]) + 1");
     doCommand(Doc, "_datum.Targets = _datum.Targets + [_obj]");
-    making.done();
+    making.done(true);
     for (auto target : Gui::Selection().getObjectsOfType<PMI::DatumTarget>()) {
         auto of = target->getDatum();
         if (!of) {
@@ -845,7 +854,7 @@ void CmdPMINote::activated(int)
     }
     // Its text is typed in its panel, which opens at once and inside this
     // step: OK ends the step with the text, Cancel takes the note away again
-    settle(this);
+    settle(this, false);
     PMIGui::ViewProviderCallout::editAsMade(true);
     const auto made = Gui::Selection().getObjectsOfType<PMI::Callout>();
     if (!made.empty()) {

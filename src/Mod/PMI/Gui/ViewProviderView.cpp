@@ -71,6 +71,7 @@
 #include <Mod/PMI/App/AnnotationSet.h>
 #include <Mod/PMI/App/Api.h>
 #include <Mod/PMI/App/Callout.h>
+#include <Mod/PMI/App/Datum.h>
 #include <Mod/PMI/App/View.h>
 
 #include "TaskCallout.h"
@@ -994,7 +995,13 @@ std::vector<App::DocumentObject*> ViewProviderView::claimChildren() const
     // In the set's order
     for (auto obj : set->Group.getValues()) {
         auto callout = freecad_cast<PMI::Callout*>(obj);
-        if (callout && callout->inView(view)) {
+        if (!callout || !callout->inView(view)) {
+            continue;
+        }
+        // A target under its datum, where that is in the view (1387)
+        auto target = freecad_cast<PMI::DatumTarget*>(callout);
+        auto datum = target ? target->getDatum() : nullptr;
+        if (!datum || !datum->inView(view)) {
             res.push_back(callout);
         }
     }
@@ -1044,9 +1051,13 @@ void ViewProviderView::regroup(const PMI::AnnotationSet* set)
         || set->getDocument()->testStatus(App::Document::Restoring)) {
         return;  // a load tells the tree of every object at its end
     }
-    // The views first: the set lists what none of them has
+    // The views first, and the datums, whose targets stand under them: the
+    // set lists what none of them has
     for (auto obj : set->Group.getValues()) {
-        auto vp = freecad_cast<ViewProviderView*>(
+        if (!obj->isDerivedFrom<PMI::View>() && !obj->isDerivedFrom<PMI::Datum>()) {
+            continue;
+        }
+        auto vp = freecad_cast<Gui::ViewProviderDocumentObject*>(
             Gui::Application::Instance->getViewProvider(obj));
         if (vp) {
             vp->signalChangedChildren(*vp);

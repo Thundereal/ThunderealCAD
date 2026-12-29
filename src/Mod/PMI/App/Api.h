@@ -42,6 +42,8 @@ namespace PMI
 
 class AnnotationSet;
 class Callout;
+class Datum;
+class DatumTarget;
 class ElementReference;
 struct ReferenceSide;
 class TolerancedFeature;
@@ -160,13 +162,27 @@ PMIExport std::vector<Callout*> facing(const View* view);
  * into it, that is switched off. Where it is on for annotations already in
  * the view, which would turn back without it, the one that comes in stays as
  * it stands instead, its automatic position off.
+ *
+ * Datum targets go with their datum (register 1387): a datum brings its
+ * targets, and a target its datum, with the others, where that is not in the
+ * view yet.
  */
 PMIExport int show(View* view, const std::vector<Callout*>& callouts);
 /** \a callouts taken out of \a view alone, the other views they are in kept;
  * how many were in it. They stay in the set, and none turns by it: one that
  * stands by this view's plane stays as it stands, its automatic position off.
+ * A datum takes its targets along; a target alone goes alone.
  */
 PMIExport int hide(View* view, const std::vector<Callout*>& callouts);
+/** \a targets made targets of \a datum, or, with none, of a new datum of the
+ * next free letter (register 1387); that datum, or null with \a why. Each
+ * keeps its number where it is free there, else it has the next one; the
+ * others keep theirs, which a drawing may name. In the PMI views they are
+ * where the datum is, a new one where the first of them was. The datum they
+ * leave stays, with no target left too: tolerances name it by its letter.
+ */
+PMIExport Datum* moveTargets(const std::vector<DatumTarget*>& targets, Datum* datum,
+                             std::string& why);
 
 /** The camera of \a view set to \a camera, in the document's coordinates; how
  * many annotations followed it. Those placed automatically in the view's

@@ -331,6 +331,9 @@ public:
     /// sec 32.11, 32.27): a value kept or let go, an object kept or no longer.
     /// No row says so, so nothing else does
     fastsignals::signal<void (const App::Document&)> signalLogKeptChanged;
+    /// A revert could not read the file, and the document is what it was: not
+    /// what the file has (revert(), register 1363)
+    fastsignals::signal<void (const App::Document&)> signalRevertFailed;
     /// Asks the window whether the document is modified, which knows of the
     /// views as well (isChanged())
     fastsignals::signal<void (const App::Document&, bool&)> signalAskChanged;
@@ -443,6 +446,10 @@ public:
         KeepIncomplete &operator=(const KeepIncomplete &) = delete;
         static bool active();
     };
+    /// Whether something was changed in it since it was read or saved: what is
+    /// lost if it is closed, to be read again (register 1377). Not a change is
+    /// what the read itself touches, as an object that lacks its link
+    bool isChanged() const;
     /// The file; empty for any other document, and once saved under a name
     const std::string& incompleteOf() const;
     /// What was thrown, and how many objects have only their defaults
@@ -515,10 +522,6 @@ public:
     //@{
     /// Serve \a obj its parked entry; false when nothing was parked.
     bool restoreDeferredFile(Base::Persistence *obj);
-    /// Whether something was changed in it since it was read or saved: what is
-    /// lost if it is closed, to be read again (register 1377). Not a change is
-    /// what the read itself touches, as an object that lacks its link
-    bool isChanged() const;
     /// Whether \a obj still has a parked entry.
     bool hasDeferredFile(const Base::Persistence *obj) const;
     /// Whether anything at all is still parked, i.e. whether this document

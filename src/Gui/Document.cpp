@@ -632,6 +632,7 @@ struct DocumentP
     Connection connectTransactionRemove;
     Connection connectPinsReleased;
     Connection connectLogKept;
+    Connection connectRevertFailed;
     Connection connectAskChanged;
     Connection connectBranches;
     Connection connectSaveMerge;
@@ -814,6 +815,12 @@ Document::Document(App::Document* pcDocument,Application * app)
     // so keeping or letting go is a change of the file like any other.
     d->connectLogKept = pcDocument->signalLogKeptChanged.connect(
         [this](const App::Document&) { setModified(true); });
+    // It is not what its file has. Once what the read put off is made: the end
+    // of that says the document is as it was read
+    d->connectRevertFailed = pcDocument->signalRevertFailed.connect([this](const App::Document&) {
+        flushDeferredRestore();
+        setModified(true);
+    });
     d->connectAskChanged = pcDocument->signalAskChanged.connect(
         [this](const App::Document&, bool& changed) { changed = isModified(); });
     // So is a branch made, moved, merged or let go (sec 35.18): a set's
@@ -924,6 +931,7 @@ Document::~Document()
     d->connectOpenTransaction.disconnect();
     d->connectTransactionRemove.disconnect();
     d->connectLogKept.disconnect();
+    d->connectRevertFailed.disconnect();
     d->connectAskChanged.disconnect();
     d->connectBranches.disconnect();
     d->connectSaveMerge.disconnect();

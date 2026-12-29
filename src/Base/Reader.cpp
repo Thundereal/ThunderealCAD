@@ -468,6 +468,13 @@ bool Base::XMLReader::isEndOfDocument() const
 
 void Base::XMLReader::readEndElement(const char* ElementName, int *guard)
 {
+    if(guard) {
+        // The marks of what was begun in this element and not ended, by a reader
+        // that threw: those are gone, and are not to be looked at again
+        const auto mine = std::find(Guards.rbegin(), Guards.rend(), guard);
+        if(mine != Guards.rend())
+            Guards.erase(mine.base(), Guards.end());
+    }
     endCharStream();
 
     int level = -1;

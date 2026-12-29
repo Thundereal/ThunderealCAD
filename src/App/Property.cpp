@@ -475,6 +475,10 @@ void Property::setLostDocFile(const Base::LostDocFile &file)
     }
     _lostDocFile = std::make_unique<Base::LostDocFile>(file);
     lostSeen = true;
+    if (father && hasName() && !father->isDerivedFrom(DocumentObject::getClassTypeId())
+            && !father->isDerivedFrom(Document::getClassTypeId())
+            && !father->isReadElsewhere(*this))
+        Document::noteNotRead(*father, getName(), whyLost(), false, true);
 }
 
 bool Property::anyLost()
@@ -848,11 +852,6 @@ void PropertyLists::docFileNotThere(const Base::LostDocFile &file)
     if (getSize())
         setSize(0);
     setLostDocFile(file);
-    // What an object or a document has says so itself (Document::lostValues())
-    auto owner = getContainer();
-    if (owner && hasName() && !owner->isDerivedFrom(DocumentObject::getClassTypeId())
-            && !owner->isDerivedFrom(Document::getClassTypeId()))
-        Document::noteNotRead(*owner, getName(), whyLost(), false, true);
 }
 
 bool PropertyLists::isLostToItsOwner() const

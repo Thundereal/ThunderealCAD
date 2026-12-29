@@ -245,12 +245,26 @@ void PropertyFileIncluded::setValue(const char* sFile, const char* sName)
     }
 }
 
+namespace {
+/// What there is of a file that cannot be read goes back into the store it was
+/// in (register 1341)
+void noteLostFile(const Property& prop, FileBlobManager& manager, const DocumentObject* object)
+{
+    const Base::LostDocFile* lost = prop.lostDocFile();
+    const std::string hash = lost ? FileBlobManager::hashOfLostFile(lost->name) : std::string();
+    if (!hash.empty() && lost->stored) {
+        manager.noteUnread(hash, lost->stored, FileBlobManager::referrerOf(&prop, object));
+    }
+}
+}  // namespace
+
 void PropertyFileIncluded::collectBlobs(FileBlobManager& manager,
                                        const DocumentObject* object) const
 {
     // The referrer is what names the file the content is saved to, and this
     // pass is where the property is known. Null blobs are ignored by the
     // manager, so a property holding nothing costs a call and no more.
+    noteLostFile(*this, manager, object);
     manager.noteReferenced(_blob, FileBlobManager::referrerOf(this, object));
 }
 
@@ -271,6 +285,7 @@ void PropertyFileIncluded::assignRestoredBlob(const FileBlobHandle& blob)
 const char* PropertyFileIncluded::getValue() const
 {
     static const std::string empty;
+    checkRead();
     return _blob ? _blob->path().c_str() : empty.c_str();
 }
 
@@ -426,6 +441,25 @@ void PropertyFileIncluded::Save (Base::Writer &writer) const
             manager.repath(_blob, fi.filePath());
     }
 
+    // Not the empty value it reads as: what there is of its file, by the hash
+    // of it where that says which, or in an entry as it had one
+    if (const Base::LostDocFile* lost = lostDocFile()) {
+        const std::string hash = FileBlobManager::hashOfLostFile(lost->name);
+        writer.Stream() << writer.ind() << "<FileIncluded ";
+        if (writer.getSchemaVersion() >= 5 && !hash.empty()) {
+            noteLostFile(*this, blobManager(), nullptr);
+            writer.Stream() << "hash=\"" << hash << "\" name=\""
+                            << encodeAttribute(_BaseFileName) << "\"";
+        }
+        else {
+            writer.Stream() << "file=\""
+                            << encodeAttribute(writer.addFile(_BaseFileName.c_str(), this))
+                            << "\"";
+        }
+        writer.Stream() << originalAttribute() << "/>\n";
+        return;
+    }
+
     // Schema 5 and later: the manager writes one archive entry per blob and
     // this property stores only the hash, so referrers sharing content share
     // the entry. Writers that produce a self-contained stream of their own
@@ -551,6 +585,19 @@ void PropertyFileIncluded::SaveDocFile (Base::Writer &writer) const
     }
 
     Base::copyWhole(from, writer.Stream(), Base::FileInfo(path));
+}
+
+void PropertyFileIncluded::docFileNotThere(const Base::LostDocFile &file)
+{
+    // What was made of a damaged file is not the one included
+    if (_blob) {
+        aboutToSetValue();
+        _blob.reset();
+        hasSetValue();
+    }
+    _pendingPath.clear();
+    _pendingManager = nullptr;
+    setLostDocFile(file);
 }
 
 void PropertyFileIncluded::RestoreDocFile(Base::Reader &reader)
@@ -842,6 +889,7 @@ void PropertyStringIncluded::collectBlobs(FileBlobManager& manager,
     // The collect pass runs before anything is written, so this is where the
     // file has to exist. Null blobs -- short text -- are ignored by the
     // manager, so a property staying inline costs a call and no more.
+    noteLostFile(*this, manager, object);
     manager.noteReferenced(ensureBlob(), FileBlobManager::referrerOf(this, object));
 }
 
@@ -872,6 +920,14 @@ void PropertyStringIncluded::Save (Base::Writer &writer) const
     // The store exists at schema 5 and above; below it the text goes inline,
     // which forfeits sharing rather than content (blobContentNeedsStore()
     // stays false for exactly that reason).
+    if (const Base::LostDocFile* lost = lostDocFile()) {
+        // Not the empty text it reads as: which file it was in
+        noteLostFile(*this, blobManager(), nullptr);
+        writer.Stream() << writer.ind() << "<String hash=\""
+                        << encodeAttribute(FileBlobManager::hashOfLostFile(lost->name))
+                        << "\"/>\n";
+        return;
+    }
     if (writer.getSchemaVersion() >= 5) {
         if (const FileBlobHandle &blob = ensureBlob()) {
             // Noted again here for the same reason PropertyFileIncluded does:
@@ -884,6 +940,14 @@ void PropertyStringIncluded::Save (Base::Writer &writer) const
         }
     }
     PropertyString::Save(writer);
+}
+
+void PropertyStringIncluded::docFileNotThere(const Base::LostDocFile &file)
+{
+    _blob.reset();
+    _cValue.clear();
+    _pendingManager = nullptr;
+    setLostDocFile(file);
 }
 
 void PropertyStringIncluded::Restore(Base::XMLReader &reader)

@@ -1051,21 +1051,12 @@ void PropertyPartShape::takeLostDocFile(const App::Property &from)
     }
 }
 
-/// The hash a lost file had, whether it is named by that alone or by that and
-/// an extension (Writer::addFile()); empty for a file with another name
-static std::string hashOfLostFile(const std::string &name)
-{
-    const std::string stem = name.substr(0, name.find('.'));
-    return stem.size() == 40 && stem.find_first_not_of("0123456789abcdef") == std::string::npos
-        ? stem : std::string();
-}
-
 void PropertyPartShape::moveLostDocFile(const TopLoc_Location &loc)
 {
     // A file known by its hash was written at the origin; one with another
     // name has its place in it
     const Base::LostDocFile *lost = lostDocFile();
-    if (lost && !hashOfLostFile(lost->name).empty())
+    if (lost && !App::FileBlobManager::hashOfLostFile(lost->name).empty())
         _RestoreLoc = loc;
 }
 
@@ -1845,7 +1836,7 @@ void PropertyPartShape::beforeSave(Base::Writer &writer) const
         noteBlob(writer);
     }
     else if (usesBlob(writer) && lost->stored) {
-        const std::string hash = hashOfLostFile(lost->name);
+        const std::string hash = App::FileBlobManager::hashOfLostFile(lost->name);
         if (!hash.empty())
             blobManager().noteUnread(hash, lost->stored, App::FileBlobManager::referrerOf(this));
     }
@@ -1952,7 +1943,8 @@ void PropertyPartShape::Save (Base::Writer &writer) const
 
     bool binary = writer.getMode("BinaryBrep");
     bool toXML = writer.getFileVersion()>1 && writer.isForceXML()>=(binary?3:2);
-    const std::string lostHash = lost ? hashOfLostFile(lost->name) : std::string();
+    const std::string lostHash =
+        lost ? App::FileBlobManager::hashOfLostFile(lost->name) : std::string();
     if (!lostHash.empty() && (writer.getMode("BlobRef") || usesBlob(writer))) {
         // The value's file is lost: the hash says which one, and no file is
         // written, least of all an empty shape under the name of it

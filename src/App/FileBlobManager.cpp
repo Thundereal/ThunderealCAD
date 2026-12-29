@@ -2435,13 +2435,27 @@ bool FileBlobManager::restoreFromArchive(const std::string& source)
         if (!decoded || (should != listed.end() && should->second.hash != hash)) {
             FC_ERR("Failed to read included file " << entry.name << " from " << source);
             if (should != listed.end()) {
-                std::shared_ptr<Base::StoredEntry> stored;
+                std::shared_ptr<const Base::StoredEntry> stored;
                 if (there) {
-                    stored = std::make_shared<Base::StoredEntry>();
-                    stored->method = member->method;
-                    stored->crc = member->crc;
-                    stored->size = member->size;
-                    stored->data = std::move(member->data);
+                    auto raw = std::make_shared<Base::StoredEntry>();
+                    raw->method = member->method;
+                    raw->crc = member->crc;
+                    raw->size = member->size;
+                    raw->data = std::move(member->data);
+                    stored = std::move(raw);
+                }
+                else {
+                    // Its own header is damaged, and the data behind it may be
+                    // whole: a save writes them with a sound one (register 1341)
+                    try {
+                        stored = Base::ZipFileReader(source).storedEntry(entry.name);
+                    }
+                    catch (const Base::MemoryException&) {
+                        throw;
+                    }
+                    catch (const Base::Exception& e) {
+                        e.ReportException();
+                    }
                 }
                 unreadRestored(should->first, should->second.hash, std::move(stored));
             }
@@ -2854,6 +2868,13 @@ FileBlobManager::storedEntry(const FileBlobHandle& blob) const
     entry->crc = static_cast<uint32_t>(
         crc32_z(0, reinterpret_cast<const Bytef*>(entry->data.data()), entry->data.size()));
     return entry;
+}
+
+std::string FileBlobManager::hashOfLostFile(const std::string& name)
+{
+    const std::string stem = name.substr(0, name.find('.'));
+    return stem.size() == 40 && stem.find_first_not_of("0123456789abcdef") == std::string::npos
+        ? stem : std::string();
 }
 
 void FileBlobManager::noteUnread(const std::string& hash,

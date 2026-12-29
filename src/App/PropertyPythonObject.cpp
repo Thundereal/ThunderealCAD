@@ -363,6 +363,10 @@ void PropertyPythonObject::Save (Base::Writer &writer) const
             writer.Stream() << " object=\"yes\"";
         if (kept.vobject)
             writer.Stream() << " vobject=\"yes\"";
+        if (lostDocFile()) {
+            writer.Stream() << " file=\"" << writer.addFile(getFileName(".json"), this) << "\"/>\n";
+            return;
+        }
         writer.Stream() << " value=\"" << base64_encode(kept.value.c_str(), kept.value.size())
                         << "\" encoded=\"yes\"/>\n";
         return;
@@ -388,7 +392,10 @@ void PropertyPythonObject::Save (Base::Writer &writer) const
     }
     saveObject(writer);
 
-    if (writer.getFileVersion() <= 1) {
+    if (lostDocFile()) {
+        // Not what the object has without it: what there is of its file
+        writer.Stream() << " file=\"" << writer.addFile(getFileName(".json"), this) << "\"/>\n";
+    } else if (writer.getFileVersion() <= 1) {
         std::string json = this->toString();
         writer.Stream() << " value=\"" << base64_encode(json.c_str(),json.size())
                         << "\" encoded=\"yes\"/>\n";
@@ -761,6 +768,43 @@ void PropertyPythonObject::SaveDocFile (Base::Writer &writer) const
     writer.Stream() << this->toString();
 }
 
+void PropertyPythonObject::docFileNotThere(const Base::LostDocFile &file)
+{
+    setLostDocFile(file);
+}
+
+std::string PropertyPythonObject::lostValueName() const
+{
+    return "script data";
+}
+
+namespace {
+/// Whether this is JSON at all. What a script says of what it is given is not
+/// asked, nor is any other trouble of reading it: that is no damage of the file
+bool isJson(const std::string& text)
+{
+    Base::PyGILStateLocker lock;
+    try {
+        Py::Module json(PyImport_ImportModule("json"), true);
+        if (json.isNull())
+            throw Py::Exception();
+        Py::Tuple args(1);
+        args.setItem(0, Py::String(text));
+        Py::Callable(json.getAttr(std::string("loads"))).apply(args);
+        return true;
+    }
+    catch (Py::Exception& e) {
+        // Memory that is gone is no damage of the file
+        const bool memory = PyErr_ExceptionMatches(PyExc_MemoryError) != 0;
+        const bool damaged = PyErr_ExceptionMatches(PyExc_ValueError) != 0;
+        e.clear();
+        if (memory)
+            throw Base::MemoryException();
+        return !damaged;
+    }
+}
+}
+
 void PropertyPythonObject::RestoreDocFile(Base::Reader &reader)
 {
     std::stringstream ss;
@@ -772,6 +816,9 @@ void PropertyPythonObject::RestoreDocFile(Base::Reader &reader)
         unrestored = kept;
         return;
     }
+    // One that is empty is of a script whose state could not be written
+    if (!ss.str().empty() && !isJson(ss.str()))
+        THROWM(Base::BadFormatError, reader.getFileName() + " in the document is damaged")
     aboutToSetValue();
     this->fromString(ss.str());
     hasSetValue();

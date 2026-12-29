@@ -129,6 +129,7 @@ public:
 
     void SaveDocFile (Base::Writer &writer) const override;
     void RestoreDocFile(Base::Reader &reader) override;
+    void docFileNotThere(const Base::LostDocFile &file) override;
 
     Property *Copy() const override;
     void Paste(const Property &from) override;
@@ -179,6 +180,7 @@ public:
     std::string getFilter() const;
 
 protected:
+    bool isLostToItsOwner() const override { return true; }
     // get the transient path if the property is in a DocumentObject
     std::string getDocTransientPath() const;
     std::string getUniqueFileName(const std::string&, const std::string&) const;
@@ -278,6 +280,7 @@ public:
 
     void Save (Base::Writer &writer) const override;
     void Restore(Base::XMLReader &reader) override;
+    void docFileNotThere(const Base::LostDocFile &file) override;
 
     Property *Copy() const override;
     void Paste(const Property &from) override;

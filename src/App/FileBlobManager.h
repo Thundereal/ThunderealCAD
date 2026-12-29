@@ -358,6 +358,12 @@ public:
      */
     static BlobReferrer referrerOf(const Property* prop,
                                    const DocumentObject* object = nullptr);
+    /** The hash of a file that is lost (Base::LostDocFile::name), whether it is
+     * named by that alone or by that and an extension; empty for a file with
+     * another name, which was no file of a store.
+     */
+    static std::string hashOfLostFile(const std::string& name);
+
     /** A file of this document that could not be read, and that a value still
      * names (Base::LostDocFile): the save in progress writes it as it was,
      * under the name it had, unless it has the content after all.

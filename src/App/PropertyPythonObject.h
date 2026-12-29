@@ -69,6 +69,8 @@ public:
     void Restore(Base::XMLReader &reader) override;
     void SaveDocFile (Base::Writer &writer) const override;
     void RestoreDocFile(Base::Reader &reader) override;
+    /// The object of the script is there without what it had stored
+    void docFileNotThere(const Base::LostDocFile &file) override;
 
     unsigned int getMemSize () const override;
     Property *Copy() const override;
@@ -131,6 +133,9 @@ public:
      * docs/ProxyChain.md sec 2.4.
      */
     void hasSetValue() override;
+
+protected:
+    std::string lostValueName() const override;
 
 private:
     void saveObject(Base::Writer &writer) const;

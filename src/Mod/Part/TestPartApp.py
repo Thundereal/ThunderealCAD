@@ -75,6 +75,7 @@ from parttests.DamagedEntryTest import DamagedEntryTest
 from parttests.LostFileSaveTest import LostFileSaveTest
 from parttests.LostFileReadersTest import LostFileReadersTest
 from parttests.UnreadFileTest import UnreadFileTest
+from parttests.CountInTextTest import CountInTextTest
 from parttests.CountOfItemsTest import CountOfItemsTest
 from parttests.ClosedFacesTest import ClosedFacesTest
 from parttests.LostListsTest import LostListsTest

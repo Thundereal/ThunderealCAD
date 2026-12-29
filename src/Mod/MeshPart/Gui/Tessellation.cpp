@@ -310,7 +310,8 @@ void Tessellation::process(int method,
 
         doc->openTransaction("Meshing");
         for (auto& info : shapeObjects) {
-            QString subname = QString::fromUtf8(info.getSubName().c_str());
+            QString subname =
+                QString::fromStdString(Base::Tools::pythonLiteral(info.getSubName()));
             QString objname = QString::fromUtf8(info.getObjectName().c_str());
 
             auto obj = info.getObject();
@@ -326,7 +327,8 @@ void Tessellation::process(int method,
                 continue;
             }
 
-            QString label = QString::fromUtf8(sobj->Label.getValue());
+            QString label = QString::fromStdString(
+                Base::Tools::pythonLiteral(sobj->Label.getStrValue() + " (Meshed)"));
 
             QString param = getMeshingParameters(method, sobj);
 
@@ -334,9 +336,9 @@ void Tessellation::process(int method,
                 QStringLiteral("__doc__=FreeCAD.getDocument(\"%1\")\n"
                                "__mesh__=__doc__.addObject(\"Mesh::Feature\",\"Mesh\")\n"
                                "__part__=__doc__.getObject(\"%2\")\n"
-                               "__shape__=Part.getShape(__part__,\"%3\")\n"
+                               "__shape__=Part.getShape(__part__,%3)\n"
                                "__mesh__.Mesh=MeshPart.meshFromShape(%4)\n"
-                               "__mesh__.Label=\"%5 (Meshed)\"\n"
+                               "__mesh__.Label=%5\n"
                                "del __doc__, __mesh__, __part__, __shape__\n")
                     .arg(this->document, objname, subname, param, label);
 

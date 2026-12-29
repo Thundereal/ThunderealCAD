@@ -854,24 +854,24 @@ void CmdPartMakeSolid::activated(int iMsg)
                     "__s__=App.ActiveDocument.%1.Shape.Faces\n"
                     "__s__=Part.Solid(Part.Shell(__s__))\n"
                     "__o__=App.ActiveDocument.addObject(\"Part::Feature\",\"%1_solid\")\n"
-                    "__o__.Label=\"%2 (Solid)\"\n"
+                    "__o__.Label=%2\n"
                     "__o__.Shape=__s__\n"
                     "del __s__, __o__"
                     )
                     .arg(QString::fromUtf8(it->getNameInDocument()),
-                         QString::fromUtf8(it->Label.getValue()));
+                         QString::fromStdString(Base::Tools::pythonLiteral(it->Label.getStrValue() + " (Solid)")));
             }
             else if (type == TopAbs_SHELL) {
                 str = QStringLiteral(
                     "__s__=App.ActiveDocument.%1.Shape\n"
                     "__s__=Part.Solid(__s__)\n"
                     "__o__=App.ActiveDocument.addObject(\"Part::Feature\",\"%1_solid\")\n"
-                    "__o__.Label=\"%2 (Solid)\"\n"
+                    "__o__.Label=%2\n"
                     "__o__.Shape=__s__\n"
                     "del __s__, __o__"
                     )
                     .arg(QString::fromUtf8(it->getNameInDocument()),
-                         QString::fromUtf8(it->Label.getValue()));
+                         QString::fromStdString(Base::Tools::pythonLiteral(it->Label.getStrValue() + " (Solid)")));
             }
             else {
                 Base::Console().Message("%s is ignored because it is neither a shell nor a compound.\n",
@@ -929,12 +929,12 @@ void CmdPartReverseShape::activated(int iMsg)
             QString str = QStringLiteral(
                 "__o__=App.ActiveDocument.addObject(\"Part::Reverse\",\"%1\")\n"
                 "__o__.Source=App.ActiveDocument.%2\n"
-                "__o__.Label=\"%3 (Rev)\"\n"
+                "__o__.Label=%3\n"
                 "del __o__"
                 )
                 .arg(QString::fromUtf8(name.c_str()),
                      QString::fromUtf8(it->getNameInDocument()),
-                     QString::fromUtf8(it->Label.getValue()));
+                     QString::fromStdString(Base::Tools::pythonLiteral(it->Label.getStrValue() + " (Rev)")));
 
             try {
                 runCommand(Doc, str.toUtf8());

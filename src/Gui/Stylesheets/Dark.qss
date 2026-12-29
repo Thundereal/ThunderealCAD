@@ -1158,6 +1158,12 @@ QPushButton {
   padding: 3px 14px;
 }
 
+/* The button that chooses a file is as wide as it is high: no room beside its dots */
+Gui--FileChooser QPushButton {
+  min-width: 0px;
+  padding: 3px 0px;
+}
+
 QPushButton:disabled {
   background-color: #7F7F7F;
   color: #c2c7cb;

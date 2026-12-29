@@ -1201,8 +1201,10 @@ QAbstractButton[flat="true"] {
   border-radius: @InputFieldBorderRadius;
 }
 
+/* The button that chooses a file is as wide as it is high: no room beside its dots */
 Gui--FileChooser QPushButton {
   min-width: 0;
+  padding: 3px 0px;
 }
 
 QPushButton:disabled {

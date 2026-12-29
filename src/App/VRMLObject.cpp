@@ -23,11 +23,18 @@
 
 #include "PreCompiled.h"
 
+#ifndef _PreComp_
+#include <algorithm>
+#include <boost/filesystem.hpp>
+#endif
+
 #include "VRMLObject.h"
 #include "Document.h"
 #include "DocumentObjectPy.h"
 #include "FileBlobManager.h"
+#include <Base/Console.h>
 #include <Base/FileInfo.h>
+#include <Base/InnerName.h>
 #include <Base/Reader.h>
 #include <Base/Stream.h>
 #include <Base/Writer.h>
@@ -36,6 +43,18 @@
 using namespace App;
 
 PROPERTY_SOURCE(App::VRMLObject, App::GeoFeature)
+
+namespace
+{
+
+/// "Scene/../sub.wrl" as "sub.wrl"
+std::string withoutDots(std::string name)
+{
+    std::replace(name.begin(), name.end(), '\\', '/');
+    return boost::filesystem::path(name).lexically_normal().generic_string();
+}
+
+}  // namespace
 
 
 VRMLObject::VRMLObject()
@@ -75,7 +94,7 @@ void VRMLObject::onChanged(const App::Property* prop)
         const std::vector<std::string>& urls = Urls.getValues();
         int index=0;
         for (std::vector<std::string>::const_iterator it = urls.begin(); it != urls.end(); ++it, ++index) {
-            std::string output = getRelativePath(this->vrmlPath, *it);
+            std::string output = ownName(getRelativePath(this->vrmlPath, *it));
             Resources.set1Value(index, output);
         }
     }
@@ -120,8 +139,9 @@ std::string VRMLObject::fixRelativePath(const std::string& name, const std::stri
         if (prefix != name) {
             return name + suffix;
         }
+        return resource;
     }
-    return resource;
+    return name + "/" + resource;
 }
 
 void VRMLObject::makeDirectories(const std::string& path, const std::string& subdir)
@@ -131,7 +151,7 @@ void VRMLObject::makeDirectories(const std::string& path, const std::string& sub
         std::string sub = subdir.substr(0, pos);
         std::string dir = path + "/" + sub;
         Base::FileInfo fi(dir);
-        if (!fi.createDirectory())
+        if (!fi.isDir() && !fi.createDirectory())
             break;
         pos = subdir.find('/', pos+1);
     }
@@ -148,6 +168,35 @@ bool VRMLObject::keepsItsName(const std::string& resource)
         }
     }
     return false;
+}
+
+std::string VRMLObject::ownName(const std::string& resource)
+{
+    if (!Base::leavesItsFolder(resource)
+        || (keepsItsName(resource) && !Base::leavesItsFolder(withoutDots(resource)))) {
+        return resource;
+    }
+    return Base::innerNameEverywhere(resource);
+}
+
+std::string VRMLObject::storedName(const std::string& resource)
+{
+    const std::string own = ownName(resource);
+    // Coin opens a scene by the name the VRML file has for it; the view
+    // provider points a texture at its file, whatever that is called
+    if (keepsItsName(own)) {
+        const std::string name = withoutDots(own);
+        return Base::isInnerName(name) ? name : Base::innerNameEverywhere(name);
+    }
+    return FileBlobManager::neutralName(Base::innerNameEverywhere(own));
+}
+
+std::string VRMLObject::storedPath(const std::string& resource) const
+{
+    const std::string path = getDocument()->TransientDir.getValue();
+    const std::string name = storedName(resource);
+    const std::string file = path + "/" + name;
+    return Base::isInnerName(name) && Base::liesInFolder(path, file) ? file : std::string();
 }
 
 std::string VRMLObject::archiveName(const std::string& resource) const
@@ -178,8 +227,10 @@ void VRMLObject::Save (Base::Writer &writer) const
 void VRMLObject::Restore(Base::XMLReader &reader)
 {
     App::GeoFeature::Restore(reader);
-    // Empty slots for RestoreDocFile() to fill, the saved Resources kept
+    // Empty slots for RestoreDocFile() to fill, the saved Resources kept.
+    // Urls are this session's own: none is taken from a file
     restoringUrls = true;
+    Urls.setSize(0);
     Urls.setSize(Resources.getSize());
     restoringUrls = false;
 
@@ -187,9 +238,25 @@ void VRMLObject::Restore(Base::XMLReader &reader)
     // them: they were registered by the bare resource before
     // (docs/HandsOnQueue.md entry 212), which matched no entry, so no
     // resource was ever restored.
+    // An entry has its name in letters every system takes since 2026-08,
+    // which is another one for some ("../maps/wood.png").
+    std::string folder;
+    if (auto* source = reader.getReader()) {
+        folder = source->getDirectory();
+    }
     const std::vector<std::string>& urls = Resources.getValues();
     for(const auto & url : urls) {
-        reader.addFile(archiveName(url).c_str(), this);
+        const std::string name = archiveName(url);
+        const std::string portable = Base::Writer::portableEntryName(name.c_str());
+        const bool old = portable != name
+            && (folder.empty()
+                || (Base::isInnerName(name) && Base::FileInfo(folder + "/" + name).exists()));
+        if (old) {
+            reader.addFile(name.c_str(), this);
+        }
+        if (!old || folder.empty()) {
+            reader.addFile(portable.c_str(), this);
+        }
     }
 
     this->index = 0;
@@ -207,12 +274,7 @@ void VRMLObject::SaveDocFile (Base::Writer &writer) const
         // try again with the new transient directory -- under the neutral
         // name RestoreDocFile() gives a texture, or the resource's own.
         if (!fi.exists()) {
-            std::string path = getDocument()->TransientDir.getValue();
-            url = path + "/" + Resources[this->index];
-            fi.setFile(FileBlobManager::neutralName(url));
-            if (!fi.exists()) {
-                fi.setFile(url);
-            }
+            fi.setFile(storedPath(Resources[this->index]));
         }
 
         this->index++;
@@ -229,10 +291,13 @@ void VRMLObject::RestoreDocFile(Base::Reader &reader)
     // in being the fallback
     const std::string entry = reader.getFileName();
     int which = -1;
+    auto isEntry = [&entry](const std::string& name) {
+        return entry.size() >= name.size()
+            && entry.compare(entry.size() - name.size(), name.size(), name) == 0;
+    };
     for (int i = 0; i < Resources.getSize(); ++i) {
         const std::string name = archiveName(Resources[i]);
-        if (entry.size() >= name.size()
-                && entry.compare(entry.size() - name.size(), name.size(), name) == 0) {
+        if (isEntry(name) || isEntry(Base::Writer::portableEntryName(name.c_str()))) {
             which = i;
             break;
         }
@@ -247,16 +312,23 @@ void VRMLObject::RestoreDocFile(Base::Reader &reader)
     std::string path = getDocument()->TransientDir.getValue();
     std::string url = Resources[which];
     std::string intname = this->getNameInDocument();
-    url = fixRelativePath(intname, url);
-    makeDirectories(path, url);
+    url = fixRelativePath(intname, ownName(url));
 
     // A texture goes under a neutral name (docs/HandsOnQueue.md entries
     // 206, 212): the close deletes it with the directory. The view provider
     // points the scene at it.
-    std::string file = path + "/" + url;
-    if (!keepsItsName(url)) {
-        file = FileBlobManager::neutralName(file);
+    const std::string file = storedPath(url);
+    if (file.empty()) {
+        Base::Console().Error("%s: not a file of this document: %s\n",
+                              getFullLabel().c_str(), url.c_str());
+        if (++this->index == Urls.getSize()) {
+            VrmlFile.touch();
+        }
+        return;
     }
+    // The object's own too, for a scene named through it ("../sub.wrl")
+    makeDirectories(path, intname + "/");
+    makeDirectories(path, storedName(url));
     Base::FileInfo fi(file);
     restoringUrls = true;
     Resources.set1Value(which, url);

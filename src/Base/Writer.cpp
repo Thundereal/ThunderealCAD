@@ -392,7 +392,7 @@ std::vector<std::string> Writer::getErrors() const
  * Split on '/' because a few entries are paths -- `thumbnails/Thumbnail.png`
  * -- and the separator is the one character that must survive.
  */
-static std::string portableEntryName(const char* name)
+std::string Writer::portableEntryName(const char* name)
 {
     std::string result;
     const std::string text(name);

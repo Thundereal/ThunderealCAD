@@ -48,6 +48,7 @@
 #include <App/VRMLObject.h>
 #include <Base/Console.h>
 #include <Base/FileInfo.h>
+#include <Base/InnerName.h>
 
 #include "ViewProviderVRMLObject.h"
 #include "SoFCSelection.h"
@@ -239,6 +240,7 @@ int ViewProviderVRMLObject::pointAtStoredResources(SoNode* root)
     // The image loader reads the content, not the name.
     std::vector<SoNode*> nodes;
     collectResourceNodes(root, nodes);
+    const std::string prefix = std::string(getObject()->getNameInDocument()) + "/";
     int pointed = 0;
     for (SoNode* node : nodes) {
         for (SoMFString* field : resourceFields(node)) {
@@ -252,6 +254,11 @@ int ViewProviderVRMLObject::pointAtStoredResources(SoNode* root)
                 }
                 SbString stored = findResource(
                     url + App::FileBlobManager::neutralSuffix());
+                if (stored.getLength() == 0) {
+                    // Stored in other letters
+                    stored = findResource(App::VRMLObject::storedName(
+                        prefix + url.getString()).c_str());
+                }
                 if (stored.getLength() > 0) {
                     field->set1Value(j, stored);
                     ++pointed;
@@ -379,6 +386,14 @@ void ViewProviderVRMLObject::updateData(const App::Property* prop)
 
                 std::list<std::string> urls;
                 getLocalResources(node, urls);
+                if (ivObj->getVrmlPath().empty()) {
+                    // Read from a document and not added here: what the
+                    // scene names is taken into the document only if it is
+                    // the document's already
+                    urls.remove_if([&transient](const std::string& url) {
+                        return !Base::liesInFolder(transient, url);
+                    });
+                }
                 if (!urls.empty() && ivObj->Urls.getSize() == 0) {
                     std::vector<std::string> res;
                     res.insert(res.end(), urls.begin(), urls.end());

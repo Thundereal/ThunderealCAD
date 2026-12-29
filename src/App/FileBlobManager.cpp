@@ -2476,7 +2476,16 @@ void FileBlobManager::restoreFromDirectory(const std::string& dir, bool inPlace)
     const auto index = readIndex(dir + indexName());
     // Canonical, so that copyIn() and settleInPlace() compare paths as text.
     const std::string canonical = inPlace ? FileHistory::canonicalPath(dir) : std::string();
+    const std::string folder =
+        QFileInfo(source.absolutePath()).absolutePath().toUtf8().constData();
     for (const QFileInfo& info : source.entryInfoList(QDir::Files)) {
+        // The document's folder has its files: none is read through a link
+        // that leads out of it
+        if (!Base::liesInFolder(folder, info.absoluteFilePath().toUtf8().constData())) {
+            FC_ERR("Not a file of this document's folder: "
+                   << info.absoluteFilePath().toUtf8().constData());
+            continue;
+        }
         if (info.fileName() == QString::fromUtf8(indexName())) {
             // Describes the content rather than being any; see readBlobEntry().
             continue;
@@ -3109,7 +3118,7 @@ std::string FileBlobManager::uniquePath(const std::string& name) const
     // The name may be a file's, one opened: no path is taken from it
     // (register 968)
     std::string plain = name.substr(name.find_last_of("/\\") + 1);
-    if (!Base::isInnerName(plain))
+    if (!Base::isInnerNameEverywhere(plain))
         plain = "file";
     Base::FileInfo fi(dir + "/" + plain);
     while (fi.exists()) {

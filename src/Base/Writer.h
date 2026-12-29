@@ -237,6 +237,8 @@ public:
 
     /** @name additional file writing */
     //@{
+    /// The name addFile() gives an entry asked for as `name`
+    static std::string portableEntryName(const char* name);
     /// add a write request of a persistent object
     const std::string &addFile(const char* Name, const Base::Persistence *Object);
     /// add a write request of a persistent object

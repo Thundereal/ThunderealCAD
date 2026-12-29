@@ -731,6 +731,7 @@ protected:
     void restoreXML(Base::XMLReader &) override;
     bool saveXML(Base::Writer &) const override;
     bool canSaveStream(Base::Writer &) const override { return true; }
+    unsigned singlePrecisionSize() const override { return 4; }
     void restoreStream(Base::InputStream &s, unsigned count) override;
     void saveStream(Base::OutputStream &) const override;
 };

@@ -30,6 +30,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
+#include <iterator>
+#include <sstream>
+#include <string>
 #include <vector>
 
 #include <boost/algorithm/string/predicate.hpp>
@@ -784,8 +788,23 @@ void PropertyLists::SaveDocFile (Base::Writer &writer) const
 
 void PropertyLists::RestoreDocFile(Base::Reader &reader)
 {
-    Base::InputStream str(reader, !boost::ends_with(reader.getFileName(),".txt"));
+    const bool binary = !boost::ends_with(reader.getFileName(),".txt");
     uint32_t uCt=0;
+    const unsigned single = binary && !isSinglePrecision() ? singlePrecisionSize() : 0;
+    if (single && reader.getFileVersion() == 0) {
+        // A document that says no version of its file may be of the time when these
+        // were floats, and nothing in it says so but the length
+        const std::string bytes(std::istreambuf_iterator<char>(reader), {});
+        std::istringstream in(bytes, std::ios::in | std::ios::binary);
+        Base::InputStream str(in, true);
+        str >> uCt;
+        const bool floats =
+            uCt && bytes.size() == sizeof(uCt) + std::uint64_t(uCt) * single;
+        const Base::BitsetLocker<decltype(_StatusBits)> guard(_StatusBits, Single, floats);
+        restoreStream(str, uCt);
+        return;
+    }
+    Base::InputStream str(reader, binary);
     str >> uCt;
     restoreStream(str,uCt);
 }

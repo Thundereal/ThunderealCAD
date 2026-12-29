@@ -5119,17 +5119,32 @@ App::Document *Application::reopen(App::Document *doc) {
     WaitCursor wc;
     wc.setIgnoreEvents(WaitCursor::NoEvents);
 
-    if(doc->testStatus(App::Document::PartialDoc)
-            || doc->testStatus(App::Document::PartialRestore))
-    {
+    // One that is open in part is read again whole, and one that could not find
+    // all its links for them to be looked for: where nothing was changed in it
+    // since. Else it is what it is, and comes to the front (register 1377)
+    const auto again = [](App::Document *each) {
+        return (each->testStatus(App::Document::PartialDoc)
+                || each->testStatus(App::Document::PartialRestore)) && !each->isChanged();
+    };
+    const auto close = [](App::Document *each) {
+        // (openDocument() closes one that is loaded in part itself)
+        if(!each->testStatus(App::Document::PartialDoc))
+            App::GetApplication().closeDocument(each->getName());
+    };
+    if(again(doc)) {
+        close(doc);
         App::GetApplication().openDocument(name.c_str());
     } else {
         std::vector<std::string> docs;
+        std::vector<App::Document*> gone;
         for(auto d : doc->getDependentDocuments(true)) {
-            if(d->testStatus(App::Document::PartialDoc)
-                    || d->testStatus(App::Document::PartialRestore) )
+            if(d != doc && again(d)) {
                 docs.emplace_back(d->FileName.getValue());
+                gone.push_back(d);
+            }
         }
+        for(auto d : gone)
+            close(d);
 
         if(docs.empty()) {
             Document *gdoc = getDocument(doc);

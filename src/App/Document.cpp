@@ -5479,8 +5479,10 @@ unsigned Document::touchEffects() const
 
 void Document::noteChanged(const Property& what)
 {
-    if (writeEffects(what) & WriteEffect::Modified)
+    if (writeEffects(what) & WriteEffect::Modified) {
+        d->changed = true;
         signalEdited(*this);
+    }
 }
 
 void Document::noteTouched(const DocumentObject& obj, bool purged)
@@ -5490,8 +5492,10 @@ void Document::noteTouched(const DocumentObject& obj, bool purged)
         signalPurgeTouchedObject(obj);
     else
         signalTouchedObject(obj);
-    if (fx & WriteEffect::Modified)
+    if (fx & WriteEffect::Modified) {
+        d->changed = true;
         signalEdited(*this);
+    }
 }
 
 void Document::noteSavedChange(const TransactionalObject* who)
@@ -8161,6 +8165,13 @@ bool Document::saveCopy(const char* _file, bool withHistory) const
     return false;
 }
 
+bool Document::isChanged() const
+{
+    bool changed = d->changed;
+    signalAskChanged(*this, changed);
+    return changed;
+}
+
 // Save the document under the name it has been opened
 bool Document::save ()
 {
@@ -8362,6 +8373,7 @@ bool Document::save ()
                 }
             }
         }
+        d->changed = false;
         return true;
     }
 
@@ -21446,6 +21458,7 @@ bool Document::afterRestore(bool checkPartial) {
         return false;
     }
     setStatus(Document::Restoring, false);
+    d->changed = false;
     // The state the file is opened in, for its readers of other files
     // (register 1088): the first undo goes back to it
     seenRemember(*this, d->stateToken, {&mUndoTransactions, &mRedoTransactions});
@@ -23361,6 +23374,7 @@ DocumentObject * Document::addObject(const char* sType, const char* pObjectName,
     if (viewType && viewType[0] != '\0')
         pcObject->_pcViewProviderName = viewType;
 
+    d->changed = d->changed || !pcObject->isPreview();
     signalNewObject(*pcObject);
 
     // do no transactions if we do a rollback!
@@ -23471,6 +23485,7 @@ std::vector<DocumentObject *> Document::addObjects(const char* sType, const std:
         const char *viewType = pcObject->getViewProviderNameOverride();
         pcObject->_pcViewProviderName = viewType ? viewType : "";
 
+        d->changed = d->changed || !pcObject->isPreview();
         signalNewObject(*pcObject);
 
         // do no transactions if we do a rollback!
@@ -23536,6 +23551,7 @@ void Document::addObject(DocumentObject* pcObject, const char* pObjectName, bool
     const char *viewType = pcObject->getViewProviderNameOverride();
     pcObject->_pcViewProviderName = viewType ? viewType : "";
 
+    d->changed = d->changed || !pcObject->isPreview();
     signalNewObject(*pcObject);
 
     // do no transactions if we do a rollback!
@@ -23730,6 +23746,7 @@ void Document::_addObject(DocumentObject* pcObject, const char* pObjectName)
     pcObject->_pcViewProviderName = viewType ? viewType : "";
 
     // send the signal
+    d->changed = d->changed || !pcObject->isPreview();
     signalNewObject(*pcObject);
 
     // do no transactions if we do a rollback!
@@ -23791,6 +23808,7 @@ void Document::removeObject(const char* sName)
     }
 
     endLateWork(pos->second);
+    d->changed = d->changed || !pos->second->isPreview();
     signalDeletedObject(*(pos->second));
 
     // do no transactions if we do a rollback!
@@ -23913,6 +23931,7 @@ void Document::_removeObject(DocumentObject* pcObject)
         pcObject->unsetupObject();
     }
     endLateWork(pcObject);
+    d->changed = d->changed || !pcObject->isPreview();
     signalDeletedObject(*pcObject);
     // TODO Check me if it's needed (2015-09-01, Fat-Zer)
 

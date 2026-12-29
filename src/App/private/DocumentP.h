@@ -331,6 +331,8 @@ struct DocumentP
     /// for no room or the like (register 1008): the file has it still, the log
     /// here has not, and a save keeps the one the file has.
     bool historyNotRead {false};
+    /// Edited since it was read or saved: Document::isChanged()
+    bool changed {false};
     /// The file the document was last read from or saved to, which has the
     /// history `History` names, under whatever name the next save goes.
     std::string historyPlace;

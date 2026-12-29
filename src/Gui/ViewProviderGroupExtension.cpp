@@ -220,6 +220,10 @@ static void filterLinksByScope(const App::DocumentObject *obj, std::vector<App::
 {
     if(!obj || !obj->getNameInDocument())
         return;
+    // Nothing to filter: most members claim no child, and their properties were
+    // read for nothing, at every rebuild of the group (register 1231)
+    if(children.empty())
+        return;
 
     std::vector<App::Property*> list;
     obj->getPropertyList(list);

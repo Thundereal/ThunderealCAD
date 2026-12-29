@@ -6172,7 +6172,7 @@ class TestWorkerRecompute(unittest.TestCase):
         Of the file as it was linked to that is no edit either, and in no undo
         step. Closed once more, and opened between two recomputes, a worker's
         answer is the program's, or there is none (register 1400,
-        docs/WorkerProcess.md sec 133)"""
+        docs/WorkerProcess.md sec 132)"""
         document = App.ParamGet("User parameter:BaseApp/Preferences/Document")
         log = document.GetInt("TransactionLog", 2)
         self.addCleanup(document.SetInt, "TransactionLog", log)

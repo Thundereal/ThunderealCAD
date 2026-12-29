@@ -17967,6 +17967,37 @@ class OneFileOneDocumentCases(unittest.TestCase):
         self.assertEqual(len(FreeCAD.listDocuments()), count)
         self.assertEqual(main.L.LinkedObject, whole.A)
 
+    def testOneOpenInPartIsReadAgainForAnotherLink(self):
+        self.each(self.readAgain)
+
+    def readAgain(self, folder, other):
+        # Two documents that link to an object each of one file, the second by
+        # its own path to it: the file is read again with both
+        for at in (self.real, other):
+            part, name = self.saved(folder)
+            main = FreeCAD.newDocument("OneFileMain")
+            main.addObject("App::Link", "L").LinkedObject = part.A
+            mainPath = os.path.join(self.real, "OneFileMain.FCStd")
+            main.saveAs(mainPath)
+            self.closeAll()
+            part = FreeCAD.openDocument(os.path.join(at, name))
+            second = FreeCAD.newDocument("Second")
+            second.addObject("App::Link", "L").LinkedObject = part.B
+            secondPath = os.path.join(at, "Second.FCStd")
+            second.saveAs(secondPath)
+            self.closeAll()
+            before = len(FreeCAD.listDocuments())
+            main = FreeCAD.openDocument(mainPath)
+            self.assertIsNone(main.L.LinkedObject.Document.getObject("B"), "precondition: in part")
+            second = FreeCAD.openDocument(secondPath)
+            self.assertIsNotNone(second.L.LinkedObject, at)
+            self.assertIsNotNone(main.L.LinkedObject, at)
+            self.assertEqual((main.L.LinkedObject.Name, second.L.LinkedObject.Name), ("A", "B"))
+            self.assertEqual(main.L.LinkedObject.Document, second.L.LinkedObject.Document)
+            self.assertEqual(len(FreeCAD.listDocuments()), before + 3)
+            self.closeAll()
+            shutil.rmtree(self.real)
+            os.makedirs(self.real)
 
     def testACopyElsewhereIsAnotherDocument(self):
         doc, name = self.saved(False)

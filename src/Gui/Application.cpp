@@ -147,6 +147,7 @@
 #include "LiveViewInteraction.h"
 #include "DlgDocumentPermissions.h"
 #include "MainWindow.h"
+#include "NotRestoredBox.h"
 #include "QtSettingsImport.h"
 #include "MainWindowParams.h"
 #include "MiscParams.h"
@@ -880,6 +881,8 @@ Application::Application(bool GUIenabled)
                 App::GetApplication().commitImplicitTransactions();
             });
         });
+
+        watchLostValues();
 
         App::GetApplication().signalFinishOpenDocument.connect([]() {
             // Once whoever opens is through with it: said of every way to open,

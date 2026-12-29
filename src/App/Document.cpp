@@ -10379,7 +10379,33 @@ void Document::tellLost(DocumentObject *obj)
         objs[i]->StatusBits.set(ObjectStatus::Enforce);
         objs[i]->StatusBits.set(ObjectStatus::Touch);
         objs[i]->_enforceRecompute = true;
+        GetApplication().signalLostValue(*objs[i]);
     }
+}
+
+std::vector<NotRestored> Document::lostValues() const
+{
+    std::vector<NotRestored> lost;
+    if (!PropertyComplexGeoData::anyLost())
+        return lost;
+    std::vector<Property*> props;
+    for (auto obj : d->objectArray) {
+        props.clear();
+        obj->getPropertyList(props);
+        for (auto prop : props) {
+            auto geo = Base::freecad_dynamic_cast<PropertyComplexGeoData>(prop);
+            if (!geo || !geo->lostDocFile())
+                continue;
+            NotRestored one;
+            one.id = obj->getID();
+            one.object = obj->getNameInDocument();
+            one.label = obj->Label.getStrValue();
+            one.property = geo->getName();
+            one.why = geo->whyLost();
+            lost.push_back(std::move(one));
+        }
+    }
+    return lost;
 }
 
 void Document::cancelDeferredFile(Base::Persistence *obj)

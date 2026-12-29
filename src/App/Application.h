@@ -431,6 +431,9 @@ public:
     fastsignals::signal<void ()> signalStartOpenDocument;
     /// signal on finished opening document(s)
     fastsignals::signal<void ()> signalFinishOpenDocument;
+    /// signal on an object whose value is found unreadable after the open, where
+    /// it is read for the first time (Document::tellLost())
+    fastsignals::signal<void (const App::DocumentObject&)> signalLostValue;
     //@}
 
 

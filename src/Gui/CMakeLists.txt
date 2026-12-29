@@ -782,6 +782,7 @@ SET(Dock_Windows_CPP_SRCS
     PropertyView.cpp
     ReportView.cpp
     DragInProgress.cpp
+    NotRestoredBox.cpp
     TransactionLogView.cpp
     TransactionListModel.cpp
     TransactionOpsModel.cpp
@@ -808,6 +809,7 @@ SET(Dock_Windows_HPP_SRCS
     PropertyView.h
     ReportView.h
     DragInProgress.h
+    NotRestoredBox.h
     TransactionLogView.h
     TransactionListModel.h
     TransactionOpsModel.h

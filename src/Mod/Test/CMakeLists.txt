@@ -39,6 +39,7 @@ SET(Test_SRCS
     TestPythonSyntax.py
     UserPaths.py
     CrashHandlerBound.py
+    AddonsAtStart.py
     CrashExit.py
     TruncatedDocument.py
     PyCxxExceptions.py

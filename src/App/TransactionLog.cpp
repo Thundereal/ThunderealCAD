@@ -1956,7 +1956,7 @@ struct PartOfCopy
 } // namespace
 
 TransactionLog::Embedded TransactionLogCore::beginEmbed(int64_t branch, const std::string& saveId,
-                                                       const std::string& trigger)
+                                                       const std::string& trigger, int64_t head)
 {
     flush();
     // A copy that cannot be written, for the tests, where nothing else can
@@ -1989,7 +1989,7 @@ TransactionLog::Embedded TransactionLogCore::beginEmbed(int64_t branch, const st
             // ... and who asked for it, after the two numbers (entry 167): a
             // reader of the numbers alone stops there.
             _store->setMeta("save:" + out.saveId,
-                            std::to_string(out.version) + " " + std::to_string(saving.head)
+                            std::to_string(out.version) + " " + std::to_string(head ? head : saving.head)
                                 + (trigger.empty() ? std::string() : " " + trigger));
     }
     _store->setMeta("last_object_id", std::to_string(_history.lastObjectId()));
@@ -2010,7 +2010,7 @@ TransactionLog::Embedded TransactionLogCore::beginEmbed(int64_t branch, const st
 
 TransactionLog::Embedded TransactionLogCore::embed(const std::string& saveDate, int64_t branch,
                                                   const std::string& saveId,
-                                                  const std::string& trigger)
+                                                  const std::string& trigger, int64_t head)
 {
     auto clock = std::chrono::steady_clock::now();
     auto split = [&clock]() {
@@ -2019,7 +2019,7 @@ TransactionLog::Embedded TransactionLogCore::embed(const std::string& saveDate, 
         clock = now;
         return secs;
     };
-    TransactionLog::Embedded out = beginEmbed(branch, saveId, trigger);
+    TransactionLog::Embedded out = beginEmbed(branch, saveId, trigger, head);
     const std::string dir = _history.directory() + "/history";
     Base::FileInfo(dir).createDirectories();
     out.path = dir + "/embed-" + out.saveId + ".db";
@@ -2050,7 +2050,7 @@ TransactionLog::Embedded TransactionLogCore::embedFolder(const std::string& save
                                                         const std::string& target,
                                                         const std::string& previous,
                                                         const std::string& saveId,
-                                                        const std::string& trigger)
+                                                        const std::string& trigger, int64_t head)
 {
     auto clock = std::chrono::steady_clock::now();
     auto split = [&clock]() {
@@ -2059,7 +2059,7 @@ TransactionLog::Embedded TransactionLogCore::embedFolder(const std::string& save
         clock = now;
         return secs;
     };
-    TransactionLog::Embedded out = beginEmbed(branch, saveId, trigger);
+    TransactionLog::Embedded out = beginEmbed(branch, saveId, trigger, head);
     out.path = target;
     Base::FileInfo(target).deleteFile();
     // Nor is a part of one to be moved in with the stage
@@ -3293,7 +3293,7 @@ bool TransactionLog::readRevert(int64_t seq, Revert& out)
 TransactionLog::Embedded TransactionLog::embed(const std::string& saveDate,
                                                const std::string& trigger)
 {
-    _lastEmbed = _c.embed(saveDate, _branch, std::string(), trigger);
+    _lastEmbed = _c.embed(saveDate, _branch, std::string(), trigger, _head);
     return _lastEmbed;
 }
 
@@ -3304,7 +3304,7 @@ TransactionLog::Embedded TransactionLog::embedFolder(const std::string& saveDate
                                                     const std::string& trigger)
 {
     _lastEmbed = _c.embedFolder(saveDate, _branch, folder, target, previous, std::string(),
-                                trigger);
+                                trigger, _head);
     return _lastEmbed;
 }
 

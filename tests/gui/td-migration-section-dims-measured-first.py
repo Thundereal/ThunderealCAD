@@ -69,7 +69,9 @@ until the section's first making has ended, and nowhere else (bounded at
     views again, the first makings were dropped, and the dimensions, the plain
     view's too, had nothing of the file to be matched against (register 1337);
   - and where it begins with a view's edges drawn and its faces not found yet,
-    which its dimensions wait for: they are measured to the edges first;
+    which its dimensions wait for: they are measured to the edges first, one
+    of a face to its face still; and that once: the file saved after it, or a
+    new drawing, has nothing drawn on the main thread before a recompute;
   - the exception is self-limiting: after the migration every entry has its
     centre, and the section touched and recomputed, each dimension is made
     exactly once -- by the making's end, the recompute passing over it;
@@ -89,6 +91,7 @@ import zipfile
 
 import FreeCAD
 import FreeCADGui
+import TechDraw
 import Part
 from PySide import QtCore, QtWidgets
 
@@ -149,7 +152,7 @@ def dimensions(doc):
 def ended_of(doc):
     ended = {}
     for d in dimensions(doc):
-        if not d.Name.startswith(("SDim", "PDim")):
+        if not d.Name.startswith(("SDim", "PDim", "ADim")):
             continue
         ended[d.Name] = (
             tuple(d.References2D[0][1]),
@@ -159,13 +162,13 @@ def ended_of(doc):
     return ended
 
 
-def make(path, older=True, schema=None, plain=False):
+def make(path, older=True, schema=None, plain=False, area=False):
     # with no projection stored, as the scanner's sections: the open draws
     # nothing until its own making ends. Kept when each projection is made,
     # so off from the start
     TD.SetBool("StoreProjectedGeometry", False)
     try:
-        make_stored_off(path, older, schema, plain)
+        make_stored_off(path, older, schema, plain, area)
     finally:
         TD.RemBool("StoreProjectedGeometry")
 
@@ -181,7 +184,7 @@ def edges(view):
         n += 1
 
 
-def make_stored_off(path, older, schema, plain):
+def make_stored_off(path, older, schema, plain, area):
     DOCPARAM.SetBool("ContentStringIds", False)
     try:
         doc = FreeCAD.newDocument("Migrated297")
@@ -248,6 +251,11 @@ def make_stored_off(path, older, schema, plain):
         dim = doc.addObject("TechDraw::DrawViewDimension", name)
         dim.Type = "Distance"
         dim.References2D = [(of, "Edge%d" % i)]
+        page.addView(dim)
+    if area:
+        dim = doc.addObject("TechDraw::DrawViewDimension", "ADim")
+        dim.Type = "Area"
+        dim.References2D = [(view, "Face0")]
         page.addView(dim)
     doc.recompute()
     settle(doc)
@@ -481,6 +489,66 @@ def migrated(path, worker, inline, after=None, sourceTouched=False, sourceWritte
         TD.RemBool("MakeInline")
 
 
+class Begun:
+    """The projections begun when a recompute's first object is still to be
+    made: connected after the views' own slot, which is there by now"""
+
+    def __init__(self):
+        self.count = None
+
+    def slotBeforeRecomputeDocument(self, doc):
+        if self.count is None:
+            self.count = TechDraw._makingCounts()["projections"]
+
+
+def drawn_before_recompute(open_or_make):
+    """The projections made between asking for a recompute and its first
+    object, the threads held: what is drawn on this thread; and whether a
+    view waited for its drawing then"""
+    held = Held()
+    begun = Begun()
+    FreeCAD.addDocumentObserver(begun)
+    doc = None
+    try:
+        doc = open_or_make()
+        pump(0.5)
+        views = [o for o in doc.Objects if hasattr(o, "getEdgeByIndex")]
+        waiting = any(v.waitingForResult() for v in views)
+        for obj in doc.Objects:
+            if obj.isDerivedFrom("Part::Feature"):
+                obj.touch()
+        begun.count = None
+        before = TechDraw._makingCounts()["projections"]
+        doc.recompute()
+        return (begun.count or 0) - before, waiting, begun.count is not None
+    finally:
+        FreeCAD.removeDocumentObserver(begun)
+        held.letGo()
+        if doc is not None:
+            settle(doc)
+            FreeCAD.closeDocument(doc.Name)
+            pump(0.5)
+
+
+def new_drawing():
+    doc = FreeCAD.newDocument("New1337")
+    box = doc.addObject("Part::Box", "Box")
+    page = doc.addObject("TechDraw::DrawPage", "Page")
+    template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+    template.Template = os.path.join(
+        FreeCAD.getHomePath(), "Mod", "TechDraw", "TDTest", "TestTemplate.svg"
+    )
+    page.Template = template
+    view = doc.addObject("TechDraw::DrawViewPart", "View")
+    page.addView(view)
+    view.Source = [box]
+    dim = doc.addObject("TechDraw::DrawViewDimension", "Dim")
+    dim.Type = "Distance"
+    dim.References2D = [(view, "Edge0")]
+    page.addView(dim)
+    return doc
+
+
 def centred(doc):
     """section dimensions with an entry that has no centre"""
     out = []
@@ -552,7 +620,12 @@ def run():
 
         current = os.path.join(OUT, "current297.TStd")
         make(current, older=False)
-        asked, _, _, rp = migrated(current, False, False)
+        for _ in range(3):
+            # on a busy computer the question may be answered after the
+            # section is made: that open says nothing of the route
+            asked, _, _, rp = migrated(current, False, False)
+            if rp.atStart is not False:
+                break
         check("a current file: the migration asked and accepted, the route taken",
               asked and rp.atStart is True and rp.reached and rp.endedInside,
               (asked, rp.atStart, rp.reached, rp.endedInside))
@@ -627,6 +700,39 @@ def run():
               "anything", rp.uncentredFirst == [], rp.uncentredFirst)
         check("... the dimensions end as with MakeInline", ended and not differ,
               (len(differ), differ[:3]))
+        # a dimension of a face, which the edges alone do not give
+        faces = os.path.join(OUT, "area297.FCStd")
+        make(faces, schema=4, plain=True, area=True)
+        asked, areaInline, _, _ = migrated(faces, False, True)
+        check("with a dimension of a face, MakeInline: the migration asked and accepted, it "
+              "is valid", asked and "ADim" in areaInline and not areaInline["ADim"][2],
+              areaInline.get("ADim"))
+        again = os.path.join(OUT, "again1337.FCStd")
+
+        def saved(doc, _):
+            doc.saveAs(again)
+
+        TD.SetBool("StoreProjectedGeometry", False)
+        try:
+            asked, ended, _, rp = migrated(faces, False, False, after=saved, held=True,
+                                           facesHeld=True)
+            differ = sorted((n, areaInline.get(n), ended.get(n)) for n in areaInline
+                            if areaInline.get(n) != ended.get(n))
+            check("threaded, the faces held in the pool: a dimension of a face is measured "
+                  "to its face, not to the edges alone: all end as with MakeInline",
+                  asked and rp.waitedAtBox is True and (rp.drawnAtStart or 0) > 0
+                  and "ADim" in ended and not differ,
+                  (asked, rp.waitedAtBox, rp.drawnAtStart, ended.get("ADim"), differ[:3]))
+            # once: a file saved after it, its views waiting for their
+            # drawing again, and a drawing made here
+            got = drawn_before_recompute(lambda: FreeCAD.openDocument(again))
+            check("saved, opened and recomputed again: nothing is drawn on this thread before "
+                  "the recompute, its views waiting for the threads", got == (0, True, True), got)
+            got = drawn_before_recompute(new_drawing)
+            check("a new drawing: nothing is drawn on this thread before its recompute",
+                  (got[0], got[2]) == (0, True), got)
+        finally:
+            TD.RemBool("StoreProjectedGeometry")
         as_inline("the source written as the answer came", both, bothInline, again=True,
                   sourceWritten=True)
         for which, revision in (("below zero", -1234567), ("zero", 0),

@@ -200,10 +200,14 @@ void Thumbnail::RestoreDocFile(Base::Reader &reader)
 {
     QByteArray data;
     char buf[4096];
-    while(!reader.eof()) {
-        int count = reader.read(buf, sizeof(buf)).gcount();
-        data.append(buf, count);
+    // Not until the end of it: a damaged one has none, and fails for good
+    // where the damage is (register 1342)
+    while (reader) {
+        reader.read(buf, sizeof(buf));
+        data.append(buf, static_cast<int>(reader.gcount()));
     }
+    if (reader.bad())
+        THROWM(Base::BadFormatError, "The document's thumbnail cannot be read")
     image.loadFromData(data);
 }
 

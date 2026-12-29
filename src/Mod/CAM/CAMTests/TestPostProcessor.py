@@ -23,6 +23,9 @@
 # ***************************************************************************
 
 import json
+import os
+import shutil
+import tempfile
 
 import unittest
 from unittest.mock import patch, Mock
@@ -33,12 +36,54 @@ import Path.Preferences
 import Path.Main.Job as PathJob
 from Path.Post.Processor import PostProcessor, PostProcessorFactory, _HeaderBuilder
 import Path.Post.Command as PathCommand
-from Path.Post.CAMErrors import CAMValueError
+from Path.Post.CAMErrors import CAMError, CAMValueError
 from Path.Post.PostList import Postable
 from Machine.models.machine import Machine
 
 PathCommand.LOG_MODULE = Path.Log.thisModule()
 Path.Log.setLevel(Path.Log.Level.INFO, PathCommand.LOG_MODULE)
+
+
+class TestPostProcessorByName(unittest.TestCase):
+    """A post-processor is one of those in the search folders, by its name
+    (register 1352)"""
+
+    SCRIPT = """TOOLTIP = "tip"
+UNITS = "G21"
+def export(objects, filename, args):
+    return "G0"
+"""
+
+    def setUp(self):
+        self.macros = tempfile.mkdtemp(prefix="fc-post-")
+        self.addCleanup(shutil.rmtree, self.macros, True)
+        with open(os.path.join(self.macros, "fcmine_post.py"), "w") as f:
+            f.write(self.SCRIPT)
+
+    def get(self, name):
+        with patch("Path.Preferences.macroFilePath", return_value=self.macros):
+            return PostProcessorFactory.get_post_processor(None, name)
+
+    def test_one_in_a_search_folder(self):
+        self.assertEqual(self.get("fcmine").tooltip, "tip")
+
+    def test_one_that_is_not_installed(self):
+        post = self.get("fcnotthere")
+        self.assertIsInstance(post, CAMError)
+        self.assertIn("'fcnotthere'", str(post))
+
+    def test_the_job_asks_for_the_tooltips(self):
+        """When one is chosen; and of a job read from a file by its panel"""
+        doc = FreeCAD.newDocument("PostByName")
+        self.addCleanup(lambda: FreeCAD.closeDocument(doc.Name))
+        box = doc.addObject("Part::Box", "Box")
+        job = PathJob.Create("Job", [box], None)
+        with patch("Path.Preferences.macroFilePath", return_value=self.macros):
+            job.PostProcessor = ["fcmine"]
+            self.assertEqual(job.Proxy.tooltip, "tip")
+            job.Proxy.tooltip = None
+            job.Proxy.readPostTooltips(job)
+            self.assertEqual(job.Proxy.tooltip, "tip")
 
 
 class TestResolvingPostProcessorName(unittest.TestCase):

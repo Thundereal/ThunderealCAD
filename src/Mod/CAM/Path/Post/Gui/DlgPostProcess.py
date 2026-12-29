@@ -1095,11 +1095,13 @@ class PostProcessDialog:
 
             postprocessor = PostProcessorFactory.get_post_processor(job_arg, postprocessor_name)
 
-            if postprocessor is None:
+            if postprocessor is None or isinstance(postprocessor, Exception):
+                # an error says in words for the user what is wrong
                 QtGui.QMessageBox.warning(
                     self.dialog,
                     translate("CAM_Post", "Generate Output"),
-                    translate(
+                    str(postprocessor or "")
+                    or translate(
                         "CAM_Post",
                         "Could not load post-processor '{}'.".format(postprocessor_name),
                     ),

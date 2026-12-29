@@ -520,7 +520,17 @@ class ObjectJob:
         postProcessors = Path.Preferences.allEnabledLegacyPostProcessors()
         if "" not in postProcessors:
             postProcessors = [""] + postProcessors
+        had = obj.PostProcessor
         obj.PostProcessor = postProcessors
+        if had and obj.PostProcessor != had:
+            FreeCAD.Console.PrintWarning(
+                translate(
+                    "CAM_Job",
+                    "Job '{}': its post-processor '{}' is not installed here. "
+                    "Choose another one in the job.",
+                ).format(obj.Label, had)
+                + "\n"
+            )
 
         # Ensure Machine property exists as a String.
         # Old documents may have it as an Enumeration or not at all.
@@ -603,10 +613,16 @@ class ObjectJob:
             setattr(obj, n[0], n[1])
 
     def onChanged(self, obj, prop):
-        if prop == "PostProcessor" and obj.PostProcessor:
-            processor = PostProcessorFactory.get_post_processor(obj, obj.PostProcessor)
-            self.tooltip = processor.tooltip
-            self.tooltipArgs = processor.tooltipArgs
+        # Not while the file is read: the job's panel asks the post-processor
+        # when it is opened (readPostTooltips(), register 1352)
+        if prop == "PostProcessor" and obj.PostProcessor and not FreeCAD.isRestoring():
+            self.readPostTooltips(obj)
+
+    def readPostTooltips(self, obj):
+        """What the job's post-processor says of itself, for the tooltips"""
+        processor = PostProcessorFactory.get_post_processor(obj, obj.PostProcessor)
+        self.tooltip = getattr(processor, "tooltip", None)
+        self.tooltipArgs = getattr(processor, "tooltipArgs", None)
 
     def baseObject(self, obj, base):
         """Return the base object, not its clone."""

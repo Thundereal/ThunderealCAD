@@ -30,6 +30,7 @@ import Path
 from PathScripts import PathUtils
 from Path.Post.Utils import FilenameGenerator, GCodeEditorDialog
 import os
+from Path.Post.CAMErrors import CAMError
 from Path.Post.Processor import PostProcessor, PostProcessorFactory
 from Machine.models.machine import MachineFactory
 from PySide import QtCore, QtGui
@@ -273,6 +274,12 @@ class CommandPathPost:
                 self.candidate,
                 postprocessor_name,
             )
+
+        if isinstance(postprocessor, CAMError):
+            # said by the factory, in words for the user
+            FreeCAD.Console.PrintError(f"{postprocessor}\n")
+            FreeCAD.ActiveDocument.abortTransaction()
+            return
 
         # Call appropriate export method
         if use_new_flow:

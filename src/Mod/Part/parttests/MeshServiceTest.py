@@ -12,6 +12,7 @@ unmeshed, is not sent again, and the next shape is meshed by a new one.
 import math
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 
@@ -961,6 +962,77 @@ class MeshServiceTest(unittest.TestCase):
         self.assertTrue(self.burst(4))
         info = Part.meshServiceInfo()
         self.assertGreater(info["Spawned"], before["Spawned"], (before, info))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "counted by Linux's own figures")
+    def testACallWakesOneHelpersThread(self):
+        """With 12 helpers idle, a call one at a time wakes the thread of one,
+        not of all: 41 switches a call with 20 idle, 3 now (sec 131)"""
+        res = self.consoleRun(
+            "import resource\n"
+            "App.ensureCoreApplication()\n"
+            "p = App.ParamGet('User parameter:BaseApp/Preferences/Workers')\n"
+            "p.SetInt('ServiceWorkers', 12)\n"
+            "p.SetInt('ServiceWorkersKept', 12)\n"
+            "mesh = lambda r: Part.meshShape(Part.makeSphere(r), 0.01, 0.1, 'worker')\n"
+            "for k in range(20):\n"
+            "    ts = [threading.Thread(target=mesh, args=(20 + i,)) for i in range(16)]\n"
+            "    [t.start() for t in ts]\n"
+            "    [t.join() for t in ts]\n"
+            "    if Part.meshServiceInfo()['Helpers'] == 12:\n"
+            "        break\n"
+            "before = resource.getrusage(resource.RUSAGE_SELF).ru_nvcsw\n"
+            "done = [Part.meshShape(Part.makeBox(1, 1, 1 + i), 0.1, 0.5, 'worker')\n"
+            "        for i in range(200)]\n"
+            "after = resource.getrusage(resource.RUSAGE_SELF).ru_nvcsw\n"
+            "p.RemInt('ServiceWorkers')\n"
+            "p.RemInt('ServiceWorkersKept')\n"
+            "print('RESULT ' + json.dumps({'helpers': Part.meshServiceInfo()['Helpers'],\n"
+            "    'done': sum(done), 'switches': (after - before) / 200.0}), flush=True)\n"
+        )[0]
+        self.assertEqual((res["helpers"], res["done"]), (12, 200), res)
+        self.assertLess(res["switches"], 10, res)
+
+    def testASettingReachesTheHelpersThatAreIdle(self):
+        """How long an idle helper stands is taken up by those idle already,
+        without a call: before, the next call woke them all and they took it
+        up then (sec 131)"""
+        self.setting("Int", "ServiceWorkers", 4)
+        self.setting("Int", "ServiceWorkersKept", 1)
+        self.setting("Float", "ServiceIdleSeconds", 600.0)
+        # the first on this thread, which makes the Qt application
+        self.assertTrue(Part.meshShape(Part.makeBox(1, 1, 1), 0.1, 0.5, "worker"))
+        self.assertTrue(self.burst(4))
+        self.assertGreater(Part.meshServiceInfo()["Helpers"], 1)
+        self.setting("Float", "ServiceIdleSeconds", 0.3)
+        self.assertEqual(self.idleDownTo(1, 20), 1, Part.meshServiceInfo())
+
+    def testACallIsAnsweredAsItsHelperEndsIdle(self):
+        """A call that comes as the idle helpers end is taken by a thread
+        whose helper is started again; none is left without one (sec 131)"""
+        res = self.consoleRun(
+            "import random, time\n"
+            "App.ensureCoreApplication()\n"
+            "p = App.ParamGet('User parameter:BaseApp/Preferences/Workers')\n"
+            "p.SetInt('ServiceWorkersKept', 0)\n"
+            "p.SetFloat('ServiceIdleSeconds', 0.02)\n"
+            "done = []\n"
+            "def go(n):\n"
+            "    pick = random.Random(n)\n"
+            "    for i in range(12):\n"
+            "        time.sleep(pick.random() * 0.08)\n"
+            "        box = Part.makeBox(1, n + 1, i + 1)\n"
+            "        done.append(Part.meshShape(box, 0.1, 0.5, 'worker'))\n"
+            "ts = [threading.Thread(target=go, args=(n,), daemon=True) for n in range(5)]\n"
+            "[t.start() for t in ts]\n"
+            "[t.join(40) for t in ts]\n"
+            "hung = sum(t.is_alive() for t in ts)\n"
+            "print('RESULT ' + json.dumps({'done': sum(done), 'hung': hung,\n"
+            "    'ended': Part.meshServiceInfo()['IdleEnded']}), flush=True)\n"
+            "p.RemInt('ServiceWorkersKept')\n"
+            "p.RemFloat('ServiceIdleSeconds')\n"
+        )[0]
+        self.assertEqual((res["done"], res["hung"]), (60, 0), res)
+        self.assertGreater(res["ended"], 0, res)
 
     def consoleRun(self, body, env=None, timeout=300):
         """`body` run by a console process of its own, after a prelude that

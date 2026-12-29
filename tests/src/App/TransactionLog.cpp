@@ -2203,6 +2203,50 @@ TEST_F(TransactionLogTest, deltaChainReadsAndHolds)
     EXPECT_FALSE(store.hasEntity(hTop));
 }
 
+// Register 1369: the size a row says is out of a file, and makes no room for
+// itself. Here it is more than any computer has.
+TEST_F(TransactionLogTest, aSizeThatIsNotTrueMakesNoRoom)
+{
+    const std::uint64_t much = std::uint64_t(1) << 60U;
+    std::string base(4000, 'a');
+    for (size_t i = 0; i < base.size(); i += 97)
+        base[i] = static_cast<char>('b' + (i % 20));
+    std::string next = base;
+    next.replace(1000, 10, "MIDDLE----");
+    std::string patch;
+    std::string alone;
+    ASSERT_TRUE(App::TransactionLog::deltaEncode(next, base, patch));
+    ASSERT_TRUE(App::TransactionLog::deltaEncode(next, std::string(), alone));
+
+    auto& l = log();
+    auto& store = l.store();
+    auto put = [&](const std::string& bytes, const char* enc, const std::string& onto,
+                   const std::string& data, std::uint64_t size) {
+        App::LogEntity e;
+        e.kind = "xml";
+        e.hash = App::hashBytes(bytes + enc);
+        e.enc = enc;
+        e.base = onto;
+        e.size = size;
+        e.data = data;
+        store.putEntity(e);
+        return e.hash;
+    };
+    const std::string full = put(base, "raw", "", base, base.size());
+    std::string bytes;
+    // The value is all there: it is read
+    EXPECT_TRUE(l.readBytes(put(next, "zstd", "", alone, much), bytes));
+    EXPECT_EQ(bytes, next);
+    EXPECT_TRUE(l.readBytes(put(next, "delta", full, patch, much), bytes));
+    EXPECT_EQ(bytes, next);
+    // Cut short, it is not, and nothing is thrown
+    EXPECT_FALSE(l.readBytes(put(next + "1", "zstd", "", alone.substr(0, alone.size() / 2), much),
+                             bytes));
+    EXPECT_FALSE(l.readBytes(put(next + "2", "delta", full, patch.substr(0, patch.size() / 2),
+                                 much),
+                             bytes));
+}
+
 // Sec 23.2, the policy: a property edited in a run leaves the newest value
 // full and every older one a patch toward the value that replaced it; a
 // version's entries are re-encoded toward the next version's; the chain

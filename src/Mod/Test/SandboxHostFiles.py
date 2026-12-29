@@ -43,6 +43,13 @@ What this gate pins, command by command:
     That is what keeps consent a capability rather than a list.
   - a DOCUMENT principal resolves all three to deny, and the catalog
     does not offer to lift it (the C++ suite pins not-promptable).
+  - the document's own file is the one it was read from or last saved to:
+    a save to any other is `fs.write`, as saveAs() to it is, and the file
+    is left as it was.
+  - what says where a document lives -- FileName, TransientDir, Uid -- and
+    the picture its file takes in, ThumbnailFile, are read only in the
+    sandbox, by whatever call they are written.  A save, an open and a new
+    document allowed there still set them.
   - the same calls made by this test itself -- host code under no
     principal -- are unchanged: no refusal, no prompt, no audit line.
 
@@ -164,7 +171,111 @@ def t_open_picked(cmd):
     return _run_command("Std_Open")
 
 
+def t_names(cmd):
+    """params["name"] of the active document written to params["value"] by
+    every call that writes a property; what each answered."""
+    doc = FreeCAD.ActiveDocument
+    name, value = params["name"], params["value"]
+    said = {}
+
+    def attempt(how, call):
+        try:
+            call()
+            said[how] = "done"
+        except Exception as e:
+            said[how] = _err(e)
+
+    def status():
+        doc.setPropertyStatus(name, ["-ReadOnly", "-Immutable"])
+        setattr(doc, name, value)
+
+    def expression():
+        doc.setExpression(name, "<<%s>>" % value)
+        doc.recompute()
+
+    def content():
+        doc.restorePropertyContent(name, params["content"])
+
+    def step():
+        doc.openTransaction("names")
+        try:
+            setattr(doc, name, value)
+        finally:
+            doc.commitTransaction()
+
+    attempt("attribute", lambda: setattr(doc, name, value))
+    attempt("status", status)
+    attempt("expression", expression)
+    attempt("content", content)
+    attempt("step", step)
+    attempt("undo", lambda: FreeCADGui.runCommand("Std_Undo"))
+    attempt("redo", lambda: FreeCADGui.runCommand("Std_Redo"))
+    return said
+
+
+def t_library(cmd):
+    """A folder named by the document's own LibraryPaths, and a link to a
+    file in it."""
+    doc = FreeCAD.ActiveDocument
+    said = []
+    try:
+        doc.LibraryPaths = {"FcxLib": params["folder"]}
+        said.append("named")
+        doc.getObject("Owner").Linked = (params["name"], "Hidden")
+        said.append("linked")
+    except Exception as e:
+        said.append(_err(e))
+    return said
+
+
+def t_load(cmd):
+    try:
+        FreeCAD.ActiveDocument.load(params["name"])
+    except Exception as e:
+        return _err(e)
+    return "loaded"
+
+
+def t_new_and_save(cmd):
+    """A new document, and the active one saved: both allowed."""
+    name = FreeCAD.ActiveDocument.Name
+    try:
+        made = FreeCAD.newDocument("SandboxHostFilesNew")
+        said = [made.TransientDir, made.Uid]
+        FreeCAD.closeDocument(made.Name)
+        FreeCAD.setActiveDocument(name)
+        FreeCAD.ActiveDocument.save()
+    except Exception as e:
+        return _err(e)
+    return said
+
+
+def t_save(cmd):
+    """The active document written to its own file."""
+    try:
+        FreeCAD.ActiveDocument.save()
+    except Exception as e:
+        return _err(e)
+    return "saved"
+
+
+def t_undo(cmd):
+    return _run_command("Std_Undo")
+
+
+def t_save_as_picked(cmd):
+    """Std_SaveAs: the path is the user's, chosen in the host's picker."""
+    return _run_command("Std_SaveAs")
+
+
 TASKS = {
+    "undo": t_undo,
+    "save_as_picked": t_save_as_picked,
+    "save": t_save,
+    "names": t_names,
+    "load": t_load,
+    "library": t_library,
+    "new_and_save": t_new_and_save,
     "macro_direct": t_macro_direct,
     "recent_file": t_recent_file,
     "open_picked": t_open_picked,
@@ -566,6 +677,189 @@ class SandboxHostFilesTest(unittest.TestCase):
         ]
         self.assertFalse(new, "host code was gated: %r" % new)
 
+    # ---- 5. where a document lives is the program's to say -------------
+
+    def write_names(self, name, value):
+        """`name` of the document written in the sandbox by every call;
+        what each said, the value being the one it had."""
+        doc = self.doc
+        was = str(getattr(doc, name))
+        other = FreeCAD.newDocument("SandboxHostFilesValue")
+        other_was = other.TransientDir
+        other.setPropertyStatus(name, "-ReadOnly")
+        setattr(other, name, value)
+        content = bytes(other.dumpPropertyContent(name))
+        if name != "TransientDir":
+            FreeCAD.closeDocument(other.Name)
+        else:
+            # not closed with a folder that is not its own
+            other.TransientDir = other_was
+        self.guest(
+            "fcx_hostfiles.params.update(name=%r, value=%r, content=%r)" % (name, value, content),
+            session=True,
+        )
+        FreeCAD.setActiveDocument(doc.Name)
+        said = self.activate("names")
+        self.assertEqual(str(getattr(doc, name)), was, "%s was written: %r" % (name, said))
+        self.assertNotEqual(said["attribute"], "done", said)
+        self.assertTrue(self.new_audit("doc.write.self", name), said)
+        return said
+
+    def other_file(self):
+        """A file of the user's the document has nothing to do with."""
+        path = os.path.join(self.tmp, "other.FCStd")
+        doc = FreeCAD.newDocument("SandboxHostFilesOther")
+        doc.addObject("App::FeaturePython", "Hidden")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        FreeCAD.setActiveDocument(self.doc.Name)
+        with open(path, "rb") as f:
+            return path, f.read()
+
+    def assertLeft(self, path, was, said=None):
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), was, "%s was written (%r)" % (os.path.basename(path), said))
+
+    def test_g_file_name_is_read_only_there(self):
+        other, was = self.other_file()
+        said = self.write_names("FileName", other)
+        self.assertEqual(self.activate("save"), "saved", said)
+        self.assertLeft(other, was, said)
+        # and what the user saves next is the document's own file
+        self.doc.save()
+        self.assertLeft(other, was, said)
+
+    def test_h_transient_folder_is_read_only_there(self):
+        folder = os.path.join(self.tmp, "kept")
+        os.mkdir(folder)
+        with open(os.path.join(folder, "note.txt"), "w") as f:
+            f.write("kept")
+        said = self.write_names("TransientDir", folder)
+        FreeCAD.closeDocument(self.doc.Name)
+        self.settle()
+        self.assertTrue(os.path.isfile(os.path.join(folder, "note.txt")), said)
+
+    def test_i_uid_is_read_only_there(self):
+        self.write_names("Uid", "0b2f3c1e-5a64-4d0c-9a55-7d1f6a1e1349")
+
+    def test_j_thumbnail_file_is_read_only_there(self):
+        picture = os.path.join(self.tmp, "picture.png")
+        with open(picture, "wb") as f:
+            f.write(b"none")
+        self.write_names("ThumbnailFile", picture)
+
+    def test_k_undo_there_leaves_the_name(self):
+        """A step the user made holds the name; the sandbox's undo of it
+        does not put another there."""
+        own = self.doc.FileName
+        other, was = self.other_file()
+        self.doc.UndoMode = 1
+        self.doc.openTransaction("named")
+        self.doc.FileName = other
+        self.doc.Comment = "x"
+        self.doc.commitTransaction()
+        self.doc.openTransaction("back")
+        self.doc.FileName = own
+        self.doc.Comment = "y"
+        self.doc.commitTransaction()
+        for _ in range(2):
+            self.activate("undo")
+        self.assertNotEqual(self.doc.Comment, "y", "nothing was undone")
+        self.assertEqual(self.doc.FileName, own)
+        self.assertEqual(self.activate("save"), "saved")
+        self.assertLeft(other, was)
+
+    def test_l_save_to_a_file_not_its_own_asks(self):
+        """Named so by the user's own script, saved by the sandbox."""
+        other, was = self.other_file()
+        own = self.doc.FileName
+        self.doc.FileName = other
+        said = self.activate("save")
+        self.assertLeft(other, was, said)
+        self.assertTrue(self.new_audit("fs.write", "other.FCStd"), said)
+        # its own file, spelled another way, is its own
+        os.mkdir(os.path.join(self.tmp, "sub"))
+        self.doc.FileName = os.path.join(self.tmp, "sub", "..", os.path.basename(own))
+        self.assertEqual(self.activate("save"), "saved")
+        if hasattr(os, "symlink") and os.name != "nt":
+            linked = os.path.join(self.tmp, "linked")
+            os.symlink(self.tmp, linked)
+            self.doc.FileName = os.path.join(linked, os.path.basename(own))
+            self.assertEqual(self.activate("save"), "saved")
+        self.doc.FileName = own
+
+    def test_m_never_saved_has_no_file_of_its_own(self):
+        other, was = self.other_file()
+        doc = FreeCAD.newDocument("SandboxHostFilesNever")
+        doc.FileName = other
+        FreeCAD.setActiveDocument(doc.Name)
+        said = self.activate("save")
+        self.assertLeft(other, was, said)
+        self.assertTrue(self.new_audit("fs.write", "other.FCStd"), said)
+
+    def test_n_load_of_another_file_is_refused(self):
+        other, was = self.other_file()
+        self.guest("fcx_hostfiles.params['name'] = %r" % other, session=True)
+        said = self.activate("load")
+        self.assertIsNone(self.doc.getObject("Hidden"), said)
+        self.assertNotEqual(said, "loaded")
+
+    def test_o_what_is_allowed_there_still_names(self):
+        from PySide import QtWidgets
+
+        said = self.activate("new_and_save")
+        self.assertIsInstance(said, (list, tuple), said)
+        self.assertTrue(said[0] and said[1], said)
+        named = os.path.join(self.tmp, "named.FCStd")
+        folder = self.doc.TransientDir
+
+        def pick_it(w):
+            self.assertIsInstance(w, QtWidgets.QFileDialog)
+            edit = w.findChild(QtWidgets.QLineEdit, "fileNameEdit")
+            self.assertIsNotNone(edit, "no file name field in the host picker")
+            edit.setText(named)
+            w.accept()
+
+        outcome, got = self.drive("save_as_picked", pick_it, read=False)
+        if outcome == ["no modal"]:
+            self.skipTest("Std_SaveAs showed no modal on this box")
+        self.settle()
+        self.assertTrue(os.path.isfile(named), (outcome, got))
+        self.assertEqual(os.path.realpath(self.doc.FileName), os.path.realpath(named))
+        self.assertNotEqual(self.doc.TransientDir, folder)
+
+    def test_p_host_scripts_write_them_as_before(self):
+        mark = len(self.audit_lines())
+        other, was = self.other_file()
+        self.doc.FileName = other
+        self.assertEqual(self.doc.FileName, other)
+        self.doc.save()
+        with open(other, "rb") as f:
+            self.assertNotEqual(f.read(), was)
+        self.doc.ThumbnailFile = ""
+        self.doc.setPropertyStatus("Uid", "-ReadOnly")
+        self.doc.Uid = "0b2f3c1e-5a64-4d0c-9a55-7d1f6a1e1350"
+        self.assertEqual(str(self.doc.Uid), "0b2f3c1e-5a64-4d0c-9a55-7d1f6a1e1350")
+        self.assertEqual(len(self.audit_lines()), mark)
+
+    def open_files(self):
+        return [os.path.realpath(d.FileName) for d in FreeCAD.listDocuments().values() if d.FileName]
+
+    def test_u_a_library_folder_named_there_opens_nothing(self):
+        """A link through the document's LibraryPaths is read as any other
+        file is"""
+        other, was = self.other_file()
+        self.owner.addProperty("App::PropertyXLink", "Linked")
+        self.guest(
+            "fcx_hostfiles.params.update(folder=%r, name=%r)"
+            % (os.path.dirname(other), "%FcxLib%/" + os.path.basename(other)),
+            session=True,
+        )
+        said = self.activate("library")
+        self.assertNotIn(os.path.realpath(other), self.open_files(), said)
+        self.assertIsNone(self.owner.Linked, said)
+        self.assertTrue(self.new_audit("fs.read", "other.FCStd"), said)
+        self.assertLeft(other, was, said)
 
 if __name__ == "__main__":
     unittest.main()

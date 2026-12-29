@@ -220,6 +220,24 @@ def t_names(cmd):
     return said
 
 
+def t_take_files(cmd):
+    """params["name"] given to a property that takes the file in, and to one
+    that names it; what each answered."""
+    owner = FreeCAD.ActiveDocument.getObject("Owner")
+    said = {}
+    for prop, value in (
+        ("Included", params["name"]),
+        ("Included", (params["name"], "renamed.txt")),
+        ("Named", params["name"]),
+    ):
+        try:
+            setattr(owner, prop, value)
+            said.setdefault(prop, []).append("done")
+        except Exception as e:
+            said.setdefault(prop, []).append(_err(e))
+    return said
+
+
 def t_library(cmd):
     """A folder named by the document's own LibraryPaths, and a link to a
     file in it."""
@@ -281,6 +299,7 @@ TASKS = {
     "save": t_save,
     "names": t_names,
     "load": t_load,
+    "take_files": t_take_files,
     "library": t_library,
     "new_and_save": t_new_and_save,
     "macro_direct": t_macro_direct,
@@ -864,6 +883,68 @@ class SandboxHostFilesTest(unittest.TestCase):
         self.assertIsNone(self.owner.Linked, said)
         self.assertTrue(self.new_audit("fs.read", "other.FCStd"), said)
         self.assertLeft(other, was, said)
+
+    def file_properties(self):
+        """A text of the user's, and properties a file is given to."""
+        path = os.path.join(self.tmp, "private.txt")
+        with open(path, "w") as f:
+            f.write("private")
+        self.owner.addProperty("App::PropertyFileIncluded", "Included")
+        self.owner.addProperty("App::PropertyFile", "Named")
+        return path
+
+    def test_s_a_file_is_taken_in_as_the_session_s(self):
+        path = self.file_properties()
+        # answered beforehand: nobody is there for the question
+        self.grant("session", "fs.read", os.path.realpath(path), False)
+        self.guest("fcx_hostfiles.params['name'] = %r" % path, session=True)
+        said = self.activate("take_files")
+        self.assertEqual((self.owner.Included, self.owner.Named), ("", ""), said)
+        self.assertTrue(self.new_audit("fs.read", "private.txt"), said)
+        # the user lets it: the same call goes through
+        self.Sec.revoke("session", "fs.read", os.path.realpath(path))
+        self.grant("session", "fs.read", os.path.realpath(path))
+        said = self.activate("take_files")
+        self.assertEqual(self.owner.Named, path, said)
+        with open(self.owner.Included) as f:
+            self.assertEqual(f.read(), "private", said)
+
+    def test_t_a_file_is_taken_in_as_the_document_s(self):
+        path = self.file_properties()
+        for prop in ("Included", "Named"):
+            try:
+                self.S.evaluate(self.owner, "setattr(this, %r, %r)" % (prop, path), self.opts)
+            except Exception as e:
+                mark("%s: %s" % (prop, e))
+            self.assertEqual(getattr(self.owner, prop), "")
+        self.assertTrue(self.new_audit("fs.read", "private.txt"))
+
+    def test_v_a_formula_naming_a_file_keeps_the_value(self):
+        """A saved formula that gives a property a file it may not read: the
+        document opens, and has the value it was saved with"""
+        path = self.file_properties()
+        self.owner.addProperty("App::PropertyString", "Which")
+        self.owner.Named = "/kept/before.svg"
+        self.owner.setExpression("Named", "Which")
+        # a value it has been given by the user: as before
+        self.owner.Which = "/kept/before.svg"
+        self.doc.recompute()
+        self.assertEqual(self.owner.Named, "/kept/before.svg")
+        self.owner.Which = path
+        self.doc.save()
+        name = self.doc.Name
+        FreeCAD.closeDocument(name)
+        self.settle()
+        self.doc = FreeCAD.openDocument(self.target)
+        self.owner = self.doc.getObject("Owner")
+        self.assertEqual(self.owner.Named, "/kept/before.svg")
+        self.owner.touch()
+        self.doc.recompute()
+        self.assertEqual(self.owner.Named, "/kept/before.svg")
+        self.assertIn("Invalid", self.owner.State)
+        # and the object says what can be done about it
+        self.assertIn("Set the file in the property 'Named' itself", self.owner.getStatusString())
+        self.assertTrue(self.new_audit("fs.read", "private.txt"))
 
     # ---- 6. a save that brings in what another process saved -----------
 

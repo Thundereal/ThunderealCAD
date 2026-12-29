@@ -15,6 +15,7 @@
 #include "App/Expression.h"
 #include "App/ExpressionSecurityRuntime.h"
 #include "App/ObjectIdentifier.h"
+#include "App/PropertyFile.h"
 #include "App/PropertyStandard.h"
 #include "Base/Interpreter.h"
 #include "Base/Uuid.h"
@@ -190,6 +191,61 @@ TEST_F(ExpressionSecurityRuntimeTest, whereADocumentLivesIsReadOnlyInAScope)
     // the host writes them as before
     EXPECT_NO_THROW(_doc->FileName.setValue("/tmp/fcx-f1-doc/other.FCStd"));
     EXPECT_EQ(_doc->FileName.getStrValue(), "/tmp/fcx-f1-doc/other.FCStd");
+}
+
+namespace {
+void setByPython(App::Property &prop, const std::string &value)
+{
+    Base::PyGILStateLocker lock;
+    prop.setPyObject(Py::String(value).ptr());
+}
+}  // namespace
+
+// Register 1350: a file a property takes in, or has read later, is read for
+// the one who names it.
+TEST_F(ExpressionSecurityRuntimeTest, aFileGivenToAPropertyIsReadAsItsWriters)
+{
+    clearBlessedPaths();
+    const std::string path = std::string(std::tmpnam(nullptr)) + "-f1350.txt";
+    std::ofstream(path) << "kept";
+    auto included = _obj->addDynamicProperty("App::PropertyFileIncluded", "Included");
+    auto named = _obj->addDynamicProperty("App::PropertyFile", "Named");
+    auto file = dynamic_cast<App::PropertyFileIncluded *>(included);
+    auto name = dynamic_cast<App::PropertyFile *>(named);
+    ASSERT_TRUE(file && name);
+    const std::string own = _doc->TransientDir.getStrValue() + "/own1350.txt";
+    std::ofstream(own) << "own";
+    const std::string shipped = App::Application::getResourceDir() + "f1350.txt";
+    {
+        Runtime::Scope scope(_obj);
+        EXPECT_THROW(setByPython(*included, path), PermissionNeededException);
+        EXPECT_THROW(setByPython(*named, path), PermissionNeededException);
+        EXPECT_THROW(
+            name->setPathValue(App::ObjectIdentifier(*named), App::any(path)),
+            PermissionNeededException);
+        EXPECT_STREQ(file->getValue(), "");
+        EXPECT_TRUE(name->getStrValue().empty());
+        // out of the document's own folder by way of it
+        EXPECT_THROW(setByPython(*named, _doc->TransientDir.getStrValue() + "/../x.txt"),
+                     PermissionNeededException);
+        // the document's own, and what the program ships
+        EXPECT_NO_THROW(setByPython(*included, own));
+        EXPECT_STRNE(file->getValue(), "");
+        EXPECT_NO_THROW(setByPython(*named, shipped));
+        EXPECT_EQ(name->getStrValue(), shipped);
+        EXPECT_NO_THROW(setByPython(*named, ""));
+        // what the program itself does while such a call lasts
+        EXPECT_NO_THROW(file->setValue(path.c_str()));
+    }
+    // the host names any file
+    EXPECT_NO_THROW(setByPython(*included, path));
+    EXPECT_NO_THROW(setByPython(*named, path));
+    {
+        // and one it named may be written again
+        Runtime::Scope scope(_obj);
+        EXPECT_NO_THROW(setByPython(*named, path));
+    }
+    std::remove(path.c_str());
 }
 
 TEST_F(ExpressionSecurityRuntimeTest, anUndoInAScopeLeavesWhereADocumentLives)

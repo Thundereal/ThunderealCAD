@@ -3,6 +3,8 @@
 #ifndef BASE_INNERNAME_H
 #define BASE_INNERNAME_H
 
+#include <functional>
+#include <map>
 #include <string>
 
 #include <FCGlobal.h>
@@ -35,9 +37,41 @@ BaseExport bool isInnerNameEverywhere(const std::string& name);
 BaseExport std::string innerNameEverywhere(const std::string& name);
 
 /** Whether `path` lies in `folder` once the links on the disk are followed. It
- * need not be there yet.
+ * need not be there yet. Where the system cannot follow a path -- some network,
+ * virtual and memory drives of Windows -- the two are compared as they are
+ * written: refused is what is known to lead out.
  */
 BaseExport bool liesInFolder(const std::string& folder, const std::string& path);
+
+/** A folder many files are looked at in, for whether each lies in it as
+ * liesInFolder() has it. Only an entry that is itself a link is followed, and a
+ * subfolder is looked at once: a document's folder has thousands of files.
+ */
+class BaseExport InnerFolder
+{
+public:
+    /// Where a path leads once its links are followed; false where the system
+    /// cannot say
+    using Follow = std::function<bool(const std::string& path, std::string& real)>;
+
+    /// `follow` is the system's unless a test stands in for it
+    explicit InnerFolder(std::string folder, Follow follow = {});
+
+    /// Whether the file of this name in the folder lies in it. `name` is one
+    /// that isInnerName() lets through.
+    bool has(const std::string& name);
+
+private:
+    bool leadsOut(const std::string& link);
+
+    std::string _folder;
+    Follow _follow;
+    /// The folder as the system has it, asked for at the first link
+    std::string _real;
+    bool _asked {false};
+    /// The subfolders looked at, and whether each lies in the folder
+    std::map<std::string, bool> _looked;
+};
 
 }  // namespace Base
 

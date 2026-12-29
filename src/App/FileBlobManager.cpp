@@ -2483,12 +2483,13 @@ void FileBlobManager::restoreFromDirectory(const std::string& dir, bool inPlace)
     const auto index = readIndex(dir + indexName());
     // Canonical, so that copyIn() and settleInPlace() compare paths as text.
     const std::string canonical = inPlace ? FileHistory::canonicalPath(dir) : std::string();
-    const std::string folder =
-        QFileInfo(source.absolutePath()).absolutePath().toUtf8().constData();
+    const QFileInfo store(source.absolutePath());
+    Base::InnerFolder folder(store.absolutePath().toUtf8().constData());
+    const std::string within = std::string(store.fileName().toUtf8().constData()) + "/";
     for (const QFileInfo& info : source.entryInfoList(QDir::Files)) {
         // The document's folder has its files: none is read through a link
         // that leads out of it
-        if (!Base::liesInFolder(folder, info.absoluteFilePath().toUtf8().constData())) {
+        if (!folder.has(within + info.fileName().toUtf8().constData())) {
             FC_ERR("Not a file of this document's folder: "
                    << info.absoluteFilePath().toUtf8().constData());
             continue;

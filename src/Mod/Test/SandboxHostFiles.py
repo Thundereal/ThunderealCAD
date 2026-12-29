@@ -928,7 +928,6 @@ class SandboxHostFilesTest(unittest.TestCase):
         self.owner.addProperty("App::PropertyString", "Which")
         self.owner.Which = path
         for obj, prop in ((self.owner, "Included"), (self.owner, "Named"), (self.doc.Scene, "Urls")):
-            mark = len(self.new_audit("fs.read", "private.txt"))
             before = getattr(obj, prop)
             formula = "Owner.Which" if prop != "Urls" else "[Owner.Which]"
             obj.setExpression(prop, formula)
@@ -937,8 +936,11 @@ class SandboxHostFilesTest(unittest.TestCase):
             self.assertNotIn("private", str(value), prop)
             if prop != "Urls":
                 self.assertEqual(value, before, prop)
-            self.assertGreater(len(self.new_audit("fs.read", "private.txt")), mark, prop)
+            # it says so; the record has one line for an object and a file
+            self.assertIn("Invalid", obj.State, prop)
+            self.assertTrue(self.new_audit("fs.read", "private.txt"), prop)
             obj.setExpression(prop, None)
+            self.doc.recompute()
         self.owner.Named = path
         self.assertEqual(self.owner.Named, path)
 

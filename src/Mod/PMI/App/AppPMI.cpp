@@ -146,8 +146,8 @@ public:
         add_varargs_method("moveTargets", &Module::moveTargets,
                            "moveTargets(targets, datum=None) -> the datum they are of now: \n"
                            "datum, or without one a new datum of the next free letter. A target "
-                           "keeps its number where it is free there, and is in the PMI views its "
-                           "datum is in.");
+                           "keeps its number where it is free there, of a new datum they are "
+                           "numbered from 1; it is in the PMI views its datum is in.");
         add_varargs_method("hide", &Module::hide,
                            "hide(view, annotations) -> how many were taken out of the PMI view; "
                            "they stay in the part's annotations and in their other views, and "

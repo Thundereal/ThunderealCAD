@@ -1059,8 +1059,18 @@ bool ViewProviderCallout::canDropObject(App::DocumentObject* obj) const
 {
     auto datum = freecad_cast<PMI::Datum*>(getObject());
     auto target = freecad_cast<PMI::DatumTarget*>(obj);
-    return datum && target && datum->getSet() && target->getSet() == datum->getSet()
-        && target->getDatum() != datum && !datum->isFreezed() && !target->isFreezed();
+    if (!datum || !target || !datum->getSet()) {
+        return false;
+    }
+    if (target->getSet() != datum->getSet()) {
+        // The tree shows the pointer that forbids and has no word for why
+        Gui::getMainWindow()->showMessage(
+            QObject::tr("%1 is of another part than %2: a target and its datum are of one part")
+                .arg(QString::fromUtf8(target->label().c_str()), Gui::TreeItemText::of(*this)),
+            5000);
+        return false;
+    }
+    return target->getDatum() != datum && !datum->isFreezed() && !target->isFreezed();
 }
 
 bool ViewProviderCallout::canDragAndDropObject(App::DocumentObject* obj) const

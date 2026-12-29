@@ -572,8 +572,9 @@ CmdPMIDatumTarget::CmdPMIDatumTarget()
 void CmdPMIDatumTarget::activated(int)
 {
     // The datum picked with the face, if any, or the one of a target picked
-    // with it: kept before the face pick is read, as it is not a face. It may be selected itself or through a
-    // path (Body, "Datum001."): the entry it was selected by is taken out
+    // with it: kept before the face pick is read, as it is not a face. It may
+    // be selected itself or through a path (Body, "Datum001."): the entry it
+    // was selected by is taken out
     PMI::Datum* datum = nullptr;
     auto datumOf = [](App::DocumentObject* obj) -> PMI::Datum* {
         if (auto target = freecad_cast<PMI::DatumTarget*>(obj)) {
@@ -1131,8 +1132,8 @@ CmdPMIView::CmdPMIView()
     sMenuText = QT_TR_NOOP("PMI view");
     sToolTipText = QT_TR_NOOP("A saved look at the part that shows only its own annotations, "
                               "and becomes a view of a drawing. Made from the 3D view as it "
-                              "is turned now, with the annotations selected, or else those "
-                              "that face you and are in no PMI view yet; what is annotated while it is active joins it. "
+                              "is turned now, with the annotations selected; with none selected "
+                              "it is empty. What is annotated while it is active joins it. "
                               "Double-click it to activate it or let it go.");
     sWhatsThis = "PMI_View";
     sStatusTip = sToolTipText;
@@ -1286,13 +1287,10 @@ void CmdPMIView::activated(int)
     if (std::max({std::fabs(toward.x), std::fabs(toward.y), std::fabs(toward.z)}) < 1 - 1e-6) {
         doCommand(Doc, "_obj.AnnotationPlane = False");
     }
-    // With what is selected; else with what faces the reader and is in no
-    // view yet: one in two views is hidden by neither's eye alone, and the
-    // first view's did nothing any more (register 1256)
-    if (chosen.empty()) {
-        doCommand(Doc, "PMI.show(_obj, [a for a in PMI.facing(_obj) if not a.Views])");
-    }
-    else {
+    // With what is selected and nothing else (register 1388). It took what
+    // faced the reader where nothing was, or from a slant all that is seen
+    // from its front, and between the two is less than a tenth of a degree
+    if (!chosen.empty()) {
         std::string names;
         for (auto callout : chosen) {
             names += (names.empty() ? "" : ", ") + Gui::Command::getObjectCmd(callout);
@@ -1315,46 +1313,17 @@ void CmdPMIView::activated(int)
         all += obj && obj->isDerivedFrom<PMI::Callout>() ? 1 : 0;
     }
     const int in = int(made->members().size());
-    // Those that face it and were left to the views they are in
-    const int others = chosen.empty() ? int(PMI::Api::facing(made).size()) - in : 0;
     const QString name = QString::fromUtf8(made->Label.getValue());
     QString text;
     if (!all) {
         text = QObject::tr("%1 has no annotation yet: those you make now are shown in it.")
                    .arg(name);
     }
-    else if (!in && others > 0) {
-        text = others == 1
-            ? QObject::tr("%1 is empty: the annotation that faces you is in another PMI view. To "
-                          "have it in this one too, right-click it and choose %1 under PMI views.")
-                  .arg(name)
-            : QObject::tr("%1 is empty: the %2 annotations that face you are in other PMI views. "
-                          "To have one in this one too, right-click it and choose %1 under PMI "
-                          "views.")
-                  .arg(name)
-                  .arg(others);
-    }
     else if (!in) {
-        text = QObject::tr("%1 is empty: none of the part's %2 annotations faces you. To put one "
-                           "in it, right-click the annotation and choose it under PMI views.")
-                   .arg(name)
-                   .arg(all);
-    }
-    else if (others > 0) {
-        text = QObject::tr("%1 shows %2 of the part's %3 annotations: those that face you and are "
-                           "in no other PMI view. To put another in it, right-click the "
-                           "annotation and choose it under PMI views.")
-                   .arg(name)
-                   .arg(in)
-                   .arg(all);
-    }
-    else if (chosen.empty()) {
-        text = QObject::tr("%1 shows %2 of the part's %3 annotations: those that face you. To put "
-                           "another in it, right-click the annotation and choose it under PMI "
-                           "views.")
-                   .arg(name)
-                   .arg(in)
-                   .arg(all);
+        text = QObject::tr("%1 is empty, as no annotation was selected: what you annotate now is "
+                           "shown in it. Drag annotations onto it in the tree, or right-click them "
+                           "and choose it under PMI views, to have them in it too.")
+                   .arg(name);
     }
     else {
         text = QObject::tr("%1 shows the %2 selected of the part's %3 annotations.")

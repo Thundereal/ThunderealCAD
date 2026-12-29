@@ -191,7 +191,8 @@ PMIExport int hide(View* view, const std::vector<Callout*>& callouts);
 /** \a targets made targets of \a datum, or, with none, of a new datum of the
  * next free letter (register 1387); that datum, or null with \a why. Each
  * keeps its number where it is free there, else it has the next one; the
- * others keep theirs, which a drawing may name. In the PMI views they are
+ * others keep theirs, which a drawing may name. Of a new datum they are
+ * numbered from 1, in their order. In the PMI views they are
  * where the datum is, a new one where the first of them was. The datum they
  * leave stays, with no target left too: tolerances name it by its letter.
  */

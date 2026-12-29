@@ -14,6 +14,7 @@ SET(Test_SRCS
     ArchiveMembers.py
     ArchiveNote.py
     OwnFileNames.py
+    SceneNodeNames.py
     CrashRecovery.py
     PreviewObjects.py
     FileBlobs.py

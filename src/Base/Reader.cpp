@@ -1338,7 +1338,9 @@ void Base::ZipReader::readFiles(XMLReader &xmlReader)
             }
         }
 
-        if (it >= FileList.size()) {
+        // Those in front of the last one served were passed by
+        const bool passed = served.size() < it;
+        if (it >= FileList.size() && !passed) {
             break;
         }
 
@@ -1347,6 +1349,15 @@ void Base::ZipReader::readFiles(XMLReader &xmlReader)
         // both file names match
         while (jt < FileList.size() && entry->getName() != FileList[jt].FileName)
             ++jt;
+        // Or one passed by: another program may have put the entries in an order of its own
+        if (jt == FileList.size() && passed) {
+            for (std::size_t i = 0; i < it; ++i) {
+                if (!served.count(i) && entry->getName() == FileList[i].FileName) {
+                    jt = i;
+                    break;
+                }
+            }
+        }
         // If this condition is true both file names match and we can read-in the data, otherwise
         // no file name for the current entry in the zip was registered.
         if (jt < FileList.size()) {
@@ -1389,7 +1400,7 @@ void Base::ZipReader::readFiles(XMLReader &xmlReader)
             ++kind.first;
             kind.second += Base::GetDuration(tAdvance);
             // Go to the next registered file name
-            it = jt + 1;
+            it = std::max(it, jt + 1);
         }
 
         seq.next();

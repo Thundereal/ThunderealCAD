@@ -261,19 +261,24 @@ def edited(path, write):
     doc = FreeCAD.openDocument(path)
     pool = FreeCAD.workerPool(doc)
     handed = pool.recomputing()
+    # the reason of a drop is there until the job is started again (1268)
+    reasons = set()
     if handed:
         write(doc)
+        reasons.add(pool.recomputeInfo()["Reason"])
     end = time.time() + 120
     quiet = 0
     while time.time() < end and quiet < 30:
         pump(10)
+        reasons.add(pool.recomputeInfo()["Reason"])
         quiet = 0 if (pool.recomputing() or doc.Recomputing or reading(doc)) else quiet + 1
     pump(50)
     boxes.stop()
     info = pool.recomputeInfo()
+    left = [o.Name for o in doc.Objects if o.MustExecute]
     FreeCAD.closeDocument(doc.Name)
     pump(20)
-    return handed, info
+    return handed, info, sorted(reasons - {""}), left
 
 
 def run():
@@ -330,12 +335,14 @@ def run():
             d.commitTransaction()
 
         for what, write in (("Box.MapFaceColor", colour_map), ("Box.Length", length)):
-            handed, info = edited(path, write)
+            handed, info, reasons, left = edited(path, write)
             brief = {k: info[k] for k in keys}
-            note("INFO a user's write to %s under the job: %s" % (what, brief))
+            note("INFO a user's write to %s under the job: %s, reasons %s" % (what, brief, reasons))
             check("guard, %s: the job was out when it was written" % what, handed)
             check("guard, %s: a user's write drops the job, naming it" % what,
-                  info["Cancelled"] >= 1 and what in info["Reason"], brief)
+                  info["Cancelled"] >= 1 and any(what in r for r in reasons), (brief, reasons))
+            check("guard, %s: what was asked for is made again with the write in it" % what,
+                  info["Applied"] == 1 and left == [], (brief, left))
     except Exception:
         note("ABORT " + traceback.format_exc().replace(chr(10), " | "))
     finally:

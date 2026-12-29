@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
-"""Results are saved whole, or the save says that they are not (register 940)."""
+"""Results and meshes are saved whole, or the save says that they are not
+(registers 940 and 1222)."""
 
 __title__ = "Saving results FEM unit tests"
 
@@ -84,6 +85,19 @@ def multi():
     return data
 
 
+def mesh(edges=0):
+    data = Fem.FemMesh()
+    for i in range(1, POINTS + 1):
+        data.addNode(i % 20 + 0.123, i // 20 % 20, i // 400, i)
+    for i in range(1, edges + 1):
+        data.addEdge([i, i + 1], i)
+    return data
+
+
+def nodes(data):
+    return data.NodeCount
+
+
 def size(data):
     if data.IsA("vtkTable"):
         return data.GetNumberOfRows()
@@ -126,10 +140,12 @@ class TestPostSaveWhole(unittest.TestCase):
             resource.setrlimit(resource.RLIMIT_FSIZE, had)
             signal.signal(signal.SIGXFSZ, handler)
 
-    def check(self, data):
+    def check(self, data, kind="Fem::PropertyPostDataObject", count=size, room=None):
+        """Saved with room for the archive and 4 KB more, or for `room` bytes a
+        file: whole, or refused with the file as it was. What was said, or None"""
         try:
             holder = self.doc.addObject("App::FeaturePython", "Holder")
-            holder.addProperty("Fem::PropertyPostDataObject", "Data")
+            holder.addProperty(kind, "Data")
             holder.Data = data
         except NotImplementedError:
             self.skipTest("built without VTK's Python classes")
@@ -140,7 +156,7 @@ class TestPostSaveWhole(unittest.TestCase):
 
         said = None
         try:
-            with self.room(whole + 4096):
+            with self.room(room or whole + 4096):
                 self.doc.saveCopy(self.path, False)
         except Exception as e:
             said = str(e)
@@ -154,8 +170,8 @@ class TestPostSaveWhole(unittest.TestCase):
         doc = FreeCAD.openDocument(copy)
         try:
             read = doc.Holder.Data
-            self.assertIsNotNone(read, "nothing of the results is in the file")
-            self.assertEqual(size(read), size(data), "a part of the results is in the file")
+            self.assertIsNotNone(read, "nothing of it is in the file")
+            self.assertEqual(count(read), count(data), "a part of it is in the file")
         finally:
             FreeCAD.closeDocument(doc.Name)
         return said
@@ -173,6 +189,36 @@ class TestPostSaveWhole(unittest.TestCase):
         # written by VTK as files of their own first
         self.assertIsNotNone(self.check(multi()), "said to be saved")
 
+    def test_a_mesh_is_not_cut_off(self):
+        # written by SMESH to a file of its own first (register 1222)
+        said = self.check(mesh(), "Fem::PropertyFemMesh", nodes)
+        self.assertIn("not written whole", said or "said to be saved")
+
+    def test_a_mesh_is_not_cut_off_between_two_sections(self):
+        """Full just where the last section begins, here the elements, the
+        export returned as if all was written"""
+        data = mesh(edges=2000)
+        path = os.path.join(self.dir, "whole.unv")
+        data.write(path)
+        with open(path, "rb") as f:
+            text = f.read()
+        elements = text.index(b"  2412\n")
+        room = text.rindex(b"-1\n", 0, text.rindex(b"-1\n", 0, elements)) + 3
+        said = self.check(
+            data, "Fem::PropertyFemMesh", lambda m: (m.NodeCount, m.EdgeCount), room
+        )
+        self.assertIn("not written whole", said or "said to be saved")
+
+    def test_a_mesh_exported_is_whole(self):
+        path = os.path.join(self.dir, "mesh.unv")
+        with self.room(100000):
+            with self.assertRaisesRegex(Exception, "not written whole"):
+                mesh().write(path)
+        mesh().write(path)
+        read = Fem.FemMesh()
+        read.read(path)
+        self.assertEqual(read.NodeCount, POINTS)
+
 
 @unittest.skipIf(vtk is None, "no VTK for Python")
 @unittest.skipIf(resource is None, "no limit on the size of a file here")
@@ -185,6 +231,9 @@ class TestPostOpenWhole(TestPostSaveWhole):
     test_poly_data_does_not_end_the_program = None
     test_a_table_is_not_saved_empty = None
     test_several_blocks_do_not_end_the_program = None
+    test_a_mesh_is_not_cut_off = None
+    test_a_mesh_is_not_cut_off_between_two_sections = None
+    test_a_mesh_exported_is_whole = None
 
     def checkOpened(self, kind, data, count, unread):
         """Opened without room, saved with it, and opened again it is whole.
@@ -231,27 +280,21 @@ class TestPostOpenWhole(TestPostSaveWhole):
 
     def test_a_mesh_opened(self):
         # read by SMESH from a file
-        mesh = Fem.FemMesh()
-        for i in range(1, 20001):
-            mesh.addNode(i % 20 + 0.123, i // 20 % 20, i // 400, i)
-        self.checkOpened("Fem::PropertyFemMesh", mesh, lambda m: m.NodeCount, True)
+        self.checkOpened("Fem::PropertyFemMesh", mesh(), nodes, True)
 
     def test_one_set_since_is_what_is_saved(self):
         """Results and a mesh given to the property after the opening are not
         replaced by what could not be read"""
         holder = self.doc.addObject("App::FeaturePython", "Holder")
         holder.addProperty("Fem::PropertyFemMesh", "Data")
-        mesh = Fem.FemMesh()
-        for i in range(1, 20001):
-            mesh.addNode(i % 20 + 0.123, i // 20 % 20, i // 400, i)
-        holder.Data = mesh
+        holder.Data = mesh()
         self.doc.saveCopy(self.path, False)
         with self.room(100000):
             doc = FreeCAD.openDocument(self.path)
         try:
-            mesh = doc.Holder.Data.copy()
-            mesh.addNode(1, 2, 3, 7)
-            doc.Holder.Data = mesh
+            other = doc.Holder.Data.copy()
+            other.addNode(1, 2, 3, 7)
+            doc.Holder.Data = other
             doc.save()
         finally:
             FreeCAD.closeDocument(doc.Name)

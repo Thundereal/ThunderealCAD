@@ -45,6 +45,7 @@
 #include <gp_Vec.hxx>
 
 #include <App/Application.h>
+#include <App/ElementNamingUtils.h>
 #include <Mod/Part/App/PartFeature.h>
 #include <Mod/Part/App/Tools.h>
 
@@ -321,6 +322,20 @@ TopoDS_Shape Fem::Tools::getFeatureSubShape(const Part::Feature* feat, const cha
     return sh;
 }
 
+std::string Fem::Tools::missingElement(const App::DocumentObject* obj, const std::string& subName)
+{
+    const auto feat = freecad_cast<const Part::Feature*>(obj);
+    if (!feat || subName.empty() || !getFeatureSubShape(feat, subName.c_str(), true).IsNull()) {
+        return {};
+    }
+
+    // a link marks the name of an element it has lost
+    const std::string& mark = Data::missingPrefix();
+    std::string name = subName.starts_with(mark) ? subName.substr(mark.size()) : subName;
+    return "'" + std::string(obj->Label.getValue()) + "' has no element '" + name
+        + "', which the constraint refers to";
+}
+
 bool Fem::Tools::getCylinderParams(
     const TopoDS_Shape& sh,
     Base::Vector3d& base,
@@ -329,6 +344,10 @@ bool Fem::Tools::getCylinderParams(
     double& radius
 )
 {
+    if (sh.IsNull()) {
+        return false;
+    }
+
     if (sh.ShapeType() == TopAbs_FACE) {
         TopoDS_Face face = TopoDS::Face(sh);
         BRepAdaptor_Surface surface(face);
@@ -370,6 +389,9 @@ bool Fem::Tools::getCylinderParams(
         radius = circ.Radius();
         base = Base::Vector3d(center.X(), center.Y(), center.Z());
         axis = Base::Vector3d(dir.X(), dir.Y(), dir.Z());
+    }
+    else {
+        return false;
     }
     return true;
 }

@@ -145,7 +145,10 @@ void TaskFemConstraintGear::onSelectionChanged(const Gui::SelectionChanges& msg)
             msg.pObjectName
         );
         Part::Feature* feat = static_cast<Part::Feature*>(obj);
-        TopoDS_Shape ref = feat->Shape.getShape().getSubShape(subName.c_str());
+        TopoDS_Shape ref = feat->Shape.getShape().getSubShape(subName.c_str(), true);
+        if (ref.IsNull()) {
+            return;  // TaskFemConstraintBearing has told the user
+        }
 
         if (selectionMode == seldir) {
             if (subName.substr(0, 4) == "Face") {

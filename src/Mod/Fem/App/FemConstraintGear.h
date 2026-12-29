@@ -56,6 +56,7 @@ public:
 
 protected:
     void onChanged(const App::Property* prop) override;
+    std::string missingElement() const override;
 
 private:
     Base::Vector3d naturalDirectionVector;

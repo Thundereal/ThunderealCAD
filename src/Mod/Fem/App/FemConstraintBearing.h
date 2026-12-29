@@ -63,6 +63,7 @@ public:
 
 protected:
     void onChanged(const App::Property* prop) override;
+    std::string missingElement() const override;
 };
 
 }  // namespace Fem

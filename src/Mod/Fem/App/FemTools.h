@@ -85,7 +85,14 @@ public:
     */
     static TopoDS_Shape getFeatureSubShape(const Part::Feature* feat, const char* subName, bool silent);
     /*!
-     Get cylinder parameters. Base is located at the center of the cylinder
+     Says in words for the user that the object does not have the element (any more).
+     Empty if it does, or if no element is named
+    */
+    static std::string missingElement(const App::DocumentObject* obj, const std::string& subName);
+    /*!
+     Get cylinder parameters. Base is located at the center of the cylinder.
+     Returns false, and leaves the parameters alone, if the shape is null, or neither
+     a cylindrical face nor a circular edge
     */
     static bool getCylinderParams(
         const TopoDS_Shape& sh,

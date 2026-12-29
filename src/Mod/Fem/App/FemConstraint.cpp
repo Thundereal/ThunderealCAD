@@ -135,6 +135,10 @@ Constraint::~Constraint()
 
 App::DocumentObjectExecReturn* Constraint::execute()
 {
+    if (const std::string missing = missingElement(); !missing.empty()) {
+        return new App::DocumentObjectExecReturn(missing, this);
+    }
+
     try {
         References.touch();
         Scale.touch();
@@ -143,6 +147,25 @@ App::DocumentObjectExecReturn* Constraint::execute()
     catch (const Standard_Failure& e) {
         return new App::DocumentObjectExecReturn(e.GetMessageString(), this);
     }
+}
+
+std::string Constraint::missingElement() const
+{
+    const std::vector<App::DocumentObject*>& objects = References.getValues();
+    const std::vector<std::string>& subs = References.getSubValues();
+    for (std::size_t i = 0; i < objects.size() && i < subs.size(); i++) {
+        std::string missing = Tools::missingElement(objects[i], subs[i]);
+        if (!missing.empty()) {
+            return missing;
+        }
+    }
+    return {};
+}
+
+std::string Constraint::missingElement(const App::PropertyLinkSub& link)
+{
+    const std::vector<std::string>& subs = link.getSubValues();
+    return subs.empty() ? std::string() : Tools::missingElement(link.getValue(), subs.front());
 }
 
 // Provide the ability to determine how big to draw constraint arrows etc.
@@ -174,11 +197,10 @@ void Constraint::onChanged(const App::Property* prop)
         // Extract geometry from References
         TopoDS_Shape sh;
 
-        bool execute = this->isRecomputing();
         for (std::size_t i = 0; i < Objects.size(); i++) {
             App::DocumentObject* obj = Objects[i];
             Part::Feature* feat = static_cast<Part::Feature*>(obj);
-            sh = Tools::getFeatureSubShape(feat, SubElements[i].c_str(), !execute);
+            sh = Tools::getFeatureSubShape(feat, SubElements[i].c_str(), true);
             if (!sh.IsNull() && sh.ShapeType() == TopAbs_FACE) {
                 // Get face normal in center point
                 TopoDS_Face face = TopoDS::Face(sh);
@@ -481,7 +503,10 @@ Base::Vector3d Constraint::getBasePoint(
     }
     std::string subName = names.front();
     Part::Feature* featLoc = static_cast<Part::Feature*>(objLoc);
-    TopoDS_Shape shloc = featLoc->Shape.getShape().getSubShape(subName.c_str());
+    TopoDS_Shape shloc = featLoc->Shape.getShape().getSubShape(subName.c_str(), true);
+    if (shloc.IsNull()) {
+        return base;
+    }
 
     // Get a plane from the Location reference
     gp_Pln plane;
@@ -546,7 +571,7 @@ const Base::Vector3d Constraint::getDirection(const App::PropertyLinkSub& direct
     }
     std::string subName = names.front();
     Part::Feature* feat = static_cast<Part::Feature*>(obj);
-    TopoDS_Shape sh = Tools::getFeatureSubShape(feat, subName.c_str(), !this->isRecomputing());
+    TopoDS_Shape sh = Tools::getFeatureSubShape(feat, subName.c_str(), true);
     if (sh.IsNull()) {
         return Base::Vector3d(0, 0, 0);
     }

@@ -158,7 +158,15 @@ void TaskFemConstraintBearing::onSelectionChanged(const Gui::SelectionChanges& m
             msg.pObjectName
         );
         Part::Feature* feat = static_cast<Part::Feature*>(obj);
-        TopoDS_Shape ref = feat->Shape.getShape().getSubShape(subName.c_str());
+        TopoDS_Shape ref = feat->Shape.getShape().getSubShape(subName.c_str(), true);
+        if (ref.IsNull()) {
+            QMessageBox::warning(
+                this,
+                tr("Selection Error"),
+                tr("The selected element is not in the model anymore")
+            );
+            return;
+        }
 
         if (selectionMode == selref) {
             std::vector<App::DocumentObject*> Objects = pcConstraint->References.getValues();

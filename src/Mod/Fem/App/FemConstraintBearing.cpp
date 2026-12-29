@@ -70,6 +70,12 @@ App::DocumentObjectExecReturn* ConstraintBearing::execute()
     return Constraint::execute();
 }
 
+std::string ConstraintBearing::missingElement() const
+{
+    std::string missing = Constraint::missingElement();
+    return missing.empty() ? Constraint::missingElement(Location) : missing;
+}
+
 void ConstraintBearing::onChanged(const App::Property* prop)
 {
     // Note: If we call this at the end, then the symbol is not oriented correctly initially
@@ -88,7 +94,7 @@ void ConstraintBearing::onChanged(const App::Property* prop)
         TopoDS_Shape sh = Tools::getFeatureSubShape(feat, subRef.front().c_str(), true);
         double radius, height;
         Base::Vector3d base, axis;
-        if (sh.IsNull() || !Tools::getCylinderParams(sh, base, axis, height, radius)) {
+        if (!Tools::getCylinderParams(sh, base, axis, height, radius)) {
             return;
         }
         Radius.setValue(radius);
@@ -110,7 +116,10 @@ void ConstraintBearing::onChanged(const App::Property* prop)
         }
         std::string subName = names.front();
         Part::Feature* feat = static_cast<Part::Feature*>(obj);
-        TopoDS_Shape sh = feat->Shape.getShape().getSubShape(subName.c_str());
+        TopoDS_Shape sh = feat->Shape.getShape().getSubShape(subName.c_str(), true);
+        if (sh.IsNull()) {
+            return;
+        }
 
         if (sh.ShapeType() == TopAbs_FACE) {
             BRepAdaptor_Surface surface(TopoDS::Face(sh));

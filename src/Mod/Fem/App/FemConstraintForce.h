@@ -60,6 +60,7 @@ protected:
         App::Property* prop
     ) override;
     void onChanged(const App::Property* prop) override;
+    std::string missingElement() const override;
     void slotChangedObject(const App::DocumentObject& Obj, const App::Property& Prop) override;
 
 private:

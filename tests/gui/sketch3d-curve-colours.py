@@ -67,11 +67,11 @@ def run():
         vp = sk.ViewObject
         vp.setManipulator(V(-30, 30, 0), App.Rotation())
         settle(0.5)
-        vpw = view.graphicsView().viewport()
+        # in the view's own pixels, as toView() is: at 2x two to a point
+        w, h = view.getSize()
         path = os.path.join(OUT, "curve-colours.png")
-        view.saveImage(path, vpw.width(), vpw.height(), "Current")
+        view.saveImage(path, w, h, "Current")
         img = Image.open(path).convert("RGB")
-        h = vpw.height()
 
         def at(p):
             x, y = vp.toView(p)

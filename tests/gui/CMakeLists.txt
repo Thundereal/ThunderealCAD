@@ -6757,6 +6757,10 @@ fc_add_gui_test(GuiDamagedEntryCostsItsValue_tests_run damaged-entry-costs-its-v
 fc_add_gui_test(GuiStartPageWithDamagedFiles_tests_run start-page-with-damaged-files.py
                 --timeout 180)
 
+# register 1341: colors that cannot be read are told, and kept
+fc_add_gui_test(GuiDamagedColorsAreKept_tests_run damaged-colors-are-kept.py
+                --timeout 240)
+
 # register 1363: a document of which only a part could be read is not its file
 fc_add_gui_test(GuiHalfReadIsNotItsFile_tests_run half-read-document-is-not-its-file.py
                 --timeout 180)

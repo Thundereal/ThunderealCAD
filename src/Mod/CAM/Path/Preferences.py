@@ -251,6 +251,31 @@ _extra_post_paths: list = []
 _addon_post_dirs_scanned = False
 
 
+def postProcessorFiles(name, folders=None):
+    """The files of the post-processor `name`, in the order of the search
+    folders. A post-processor goes by its name, "linuxcnc" for a
+    linuxcnc_post.py in one of them. `folders`, of what is installed, are
+    looked in after the post-processors' own."""
+    if not isinstance(name, str) or not name.strip():
+        return []
+    if any(c in name for c in '/\\:\0') or name in (".", ".."):
+        return []
+    try:
+        here = os.path.normcase(os.path.realpath(os.getcwd()))
+    except OSError:
+        here = None  # the folder is gone
+    places = [p for p in searchPathsPost() if p and os.path.isabs(p)]
+    for p in folders or []:
+        if (
+            isinstance(p, str)
+            and os.path.isabs(p)
+            and os.path.normcase(os.path.realpath(p)) != here
+        ):
+            places.append(p)
+    files = [os.path.join(p, f"{name}_post.py") for p in places]
+    return [f for f in files if os.path.isfile(f)]
+
+
 def classifyPostProcessor(name):
     """Classify a postprocessor as 'machine', 'legacy', or 'unknown'.
 
@@ -270,10 +295,7 @@ def classifyPostProcessor(name):
         return _post_type_cache[name]
 
     module_name = f"{name}_post"
-    for search_path in searchPathsPost():
-        module_path = os.path.join(search_path, f"{module_name}.py")
-        if not os.path.isfile(module_path):
-            continue
+    for module_path in postProcessorFiles(name):
         try:
             spec = importlib.util.spec_from_file_location(module_name, module_path)
             if spec and spec.loader:

@@ -1004,6 +1004,11 @@ class TaskPanel:
         FreeCAD.ActiveDocument.recompute()
 
     def updateTooltips(self):
+        proxy = getattr(self.obj, "Proxy", None)
+        if self.obj.PostProcessor and not getattr(proxy, "tooltip", None):
+            # a job read from a file: nothing was asked at the open
+            if hasattr(proxy, "readPostTooltips"):
+                proxy.readPostTooltips(self.obj)
         if (
             hasattr(self.obj, "Proxy")
             and hasattr(self.obj.Proxy, "tooltip")

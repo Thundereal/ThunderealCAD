@@ -222,9 +222,18 @@ class PostProcessorFactory:
         # Log initial debug message
         Path.Log.debug("PostProcessorFactory.get_post_processor()")
 
-        # Posts have to be in a place we can find them
-        paths = Path.Preferences.searchPathsPost()
-        paths.extend(sys.path)
+        # Posts have to be in a place we can find them, and go by their name
+        # alone (register 1352)
+        files = Path.Preferences.postProcessorFiles(postname, sys.path)
+        if not files:
+            message = translate(
+                "CAM_Post",
+                "The post-processor '{}' is not installed here. It is looked for by its name "
+                "in the macro folder and in the folders of the CAM workbench and its addons. "
+                "Choose another one in the job, or put its file into the macro folder.",
+            ).format(postname)
+            Path.Log.warning(message)
+            return CAMError(message)
 
         module_name = f"{postname}_post"
         class_name = postname.title()
@@ -233,8 +242,7 @@ class PostProcessorFactory:
         Path.Log.debug(f"PostProcessorFactory.get_post_processor() - class_name: {class_name}")
 
         # Iterate all the paths to find the module
-        for path in paths:
-            module_path = os.path.join(path, f"{module_name}.py")
+        for module_path in files:
             spec = importlib.util.spec_from_file_location(module_name, module_path)
 
             if spec and spec.loader:
@@ -274,13 +282,11 @@ class PostProcessorFactory:
                             pass  # try other paths
                     raise
 
-        Path.Log.warning(
-            f"Post processor '{postname}' not found in any search path. "
-            f"Searched for '{module_name}.py' in {len(paths)} paths."
-        )
-        return CAMError(
-            f"Post processor '{postname}', '{module_name}.py' not found in any search path: {paths}"
-        )
+        message = translate(
+            "CAM_Post", "The post-processor '{}' could not be loaded from: {}"
+        ).format(postname, ", ".join(files))
+        Path.Log.warning(message)
+        return CAMError(message)
 
 
 def needsTcOp(oldTc, newTc):

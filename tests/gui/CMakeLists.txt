@@ -6481,6 +6481,10 @@ fc_add_gui_test(GuiTxnPanelGoesToRows_tests_run txn-panel-goes-to-rows.py --time
 # the detail beside it, in the Classic, Light and Dark themes
 fc_add_gui_test(GuiTxnPanelHeadersLevel_tests_run txn-panel-headers-level.py --timeout 400)
 
+# register 1373: the graph's rows stay level with the list's when the theme, its sheet or the
+# font changes while the program runs
+fc_add_gui_test(GuiTxnGraphRowsFollowTheme_tests_run txn-graph-rows-follow-theme.py --timeout 300)
+
 # register 649 item 11: the operations tree is a model over the store -- a row deleting
 # 2000 objects shows its owners only, in under 0.2 s, no op read; an owner's ops read
 # when it is opened, 200 a page, "+N more" reading the next

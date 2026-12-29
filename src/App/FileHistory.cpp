@@ -653,6 +653,28 @@ QString physicalPath(const QString& path)
 }   // namespace
 #endif
 
+namespace
+{
+
+/// Whether the name is a link that an open of the file goes through, or a
+/// Windows shortcut. Off Windows the file system is asked and not Qt: on macOS
+/// QFileInfo::isSymLink(), and isSymbolicLink() with it, looks for a Finder alias
+/// too. No open follows one, so another file than the one read would be meant;
+/// and the system's services, which are asked for it, end a process that is
+/// forked and has not run a program of its own (register 1404)
+bool isLink(const QString& path)
+{
+#ifdef FC_OS_WIN32
+    const QFileInfo info(path);
+    return info.isSymbolicLink() || info.isShortcut();
+#else
+    std::error_code ec;
+    return std::filesystem::is_symlink(std::filesystem::path(path.toStdU16String()), ec);
+#endif
+}
+
+}  // namespace
+
 std::string FileHistory::linkEnd(const std::string& path)
 {
     namespace fs = std::filesystem;
@@ -674,15 +696,14 @@ std::string FileHistory::linkEnd(const std::string& path)
     constexpr int most = 40;
     QString at = QString::fromUtf8(path.c_str());
     for (int step = 0; step <= most; ++step) {
-        const QFileInfo info(at);
-        if (!info.isSymLink())
+        if (!isLink(at))
             return step ? at.toUtf8().constData() : path;
         std::error_code ec;
         const fs::path link = fs::absolute(fs::path(at.toStdU16String()), ec);
         fs::path next = ec ? fs::path() : fs::read_symlink(link, ec);
         if (ec || next.empty()) {
             // A Windows shortcut, which is a link to Qt alone
-            at = info.symLinkTarget();
+            at = QFileInfo(at).symLinkTarget();
             if (at.isEmpty())
                 return path;
             continue;
@@ -703,7 +724,7 @@ std::string FileHistory::canonicalPath(const std::string& name)
     std::string path = name;
     // A link to a file that is not there yet is known by that file's name, as it
     // is when the file is there (register 1382)
-    if (QFileInfo(QString::fromUtf8(path.c_str())).isSymLink()) {
+    if (isLink(QString::fromUtf8(path.c_str()))) {
         // (asked of the end: Qt says on Windows that a link is there, whatever
         // it leads to)
         const std::string end = linkEnd(path);

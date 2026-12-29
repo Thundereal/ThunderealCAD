@@ -11,6 +11,8 @@
 #include <thread>
 
 #ifndef _WIN32
+# include <csignal>
+# include <poll.h>
 # include <sys/wait.h>
 # include <unistd.h>
 #endif
@@ -127,9 +129,18 @@ TEST_F(FileElsewhereTest, aSaveLockIsHeldAgainstAnotherProcess)
         (void)!::read(done[0], &c, 1);
         _exit(0);
     }
+    // A child that ends without a word leaves the pipe open here: waited for
+    // with a limit, not for ever (register 1404)
     char ok = 0;
-    ASSERT_EQ(::read(taken[0], &ok, 1), 1);
-    ASSERT_EQ(ok, 'y');
+    pollfd told {taken[0], POLLIN, 0};
+    if (poll(&told, 1, 20000) != 1 || ::read(taken[0], &ok, 1) != 1 || ok != 'y') {
+        kill(child, SIGKILL);
+        waitpid(child, nullptr, 0);
+        for (int fd : {taken[0], taken[1], done[0], done[1]})
+            ::close(fd);
+        FAIL() << "the other process did not take the lock: "
+               << (ok ? "it was refused" : "it said nothing");
+    }
 
     SaveLock mine(_file);
     std::string holder;

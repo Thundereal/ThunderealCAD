@@ -143,8 +143,17 @@ try:
     doc = FreeCAD.recoverDocument(os.environ["CR_DIR"])
     out["dir"] = doc.TransientDir
     blobs = os.path.join(doc.TransientDir, "blobs")
-    out["writable"] = {n: bool(os.stat(os.path.join(blobs, n)).st_mode & 0o200)
-                       for n in sorted(os.listdir(blobs))}
+    out["writable"] = {}
+    for n in sorted(os.listdir(blobs)):
+        try:
+            out["writable"][n] = bool(os.stat(os.path.join(blobs, n)).st_mode & 0o200)
+        except FileNotFoundError:
+            # Only a pack goes while the document is open, and only once another
+            # one of its number has its files
+            number = n.rsplit(".", 1)[0] + "."
+            if not n.startswith("seg-") or not any(
+                    o != n and o.startswith(number) for o in os.listdir(blobs)):
+                raise
     out["found"] = {}
     for obj in doc.Objects:
         if not hasattr(obj, "File"):

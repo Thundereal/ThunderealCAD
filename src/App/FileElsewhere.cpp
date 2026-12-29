@@ -236,7 +236,11 @@ DiskStamp DiskStamp::of(const std::string& path)
 {
     DiskStamp s;
     s.path = path;
-    QString target = QString::fromStdString(path);
+    // The file a save writes under that name: it takes ".." out of a path as
+    // text, where the system goes through the folder before it, which need not
+    // be there (register 1261)
+    const bool back = path.find("..") != std::string::npos;
+    QString target = QString::fromStdString(back ? FileHistory::canonicalPath(path) : path);
     if (QFileInfo(target).isDir())
         target += QStringLiteral("/Document.xml");
 #ifdef _WIN32

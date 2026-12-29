@@ -33,7 +33,14 @@ ZipInputStream::ZipInputStream( const std::string &filename, std::streampos pos 
 #else
   ifs = new std::ifstream( filename.c_str(), std::ios::in |std:: ios::binary ) ;
 #endif
-  izf = new ZipInputStreambuf( ifs->rdbuf(), pos ) ;
+  try {
+    izf = new ZipInputStreambuf( ifs->rdbuf(), pos ) ;
+  }
+  catch ( ... ) {
+    // There is no destructor of what was not made: the file stayed open
+    delete ifs ;
+    throw ;
+  }
 //  this->rdbuf( izf ) ; is replaced by:
   this->init( izf ) ;
 }

@@ -7262,6 +7262,12 @@ fc_add_gui_test(GuiTdFrameLineOverEdgeBand_tests_run td-frame-line-over-edge-ban
 fc_add_gui_test(GuiTdDetailLetterUnderBand_tests_run td-detail-letter-under-band.py
                 --timeout 180)
 
+# register 1410: a view's label under the pointer lights the view and takes the
+# press for it at any zoom, not its own bottom edge or a dimension's line that
+# only passes within its band; an edge's own ink under the label stays the edge's
+fc_add_gui_test(GuiTdViewLabelUnderBand_tests_run td-view-label-under-band.py
+                --timeout 300)
+
 # register 677: a vertex wins where its pick band overlaps the edge the pointer
 # is on, at any zoom -- at a forced small scale, 3 px from a corner along its
 # edge, the vertex is preselected and picked; the edge's middle is the edge

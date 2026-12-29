@@ -1419,7 +1419,6 @@ void QGVPage::drawVgPreview(QPainter* painter)
             pv.zoom *= (float)dpr;
             pv.panX *= (float)dpr;
             pv.panY *= (float)dpr;
-            pv.devicePixelRatio = (float)dpr;
             m_vgPage->setView(pv);
             const int pw = (int)std::lround(viewport()->width() * dpr);
             const int ph = (int)std::lround(viewport()->height() * dpr);
@@ -1469,7 +1468,6 @@ void QGVPage::drawVgPreview(QPainter* painter)
     view.zoom *= (float)dpr;
     view.panX *= (float)dpr;
     view.panY *= (float)dpr;
-    view.devicePixelRatio = (float)dpr;
     m_vgPage->setView(view);
     const int width = (int)std::lround(viewport()->width() * dpr);
     const int height = (int)std::lround(viewport()->height() * dpr);

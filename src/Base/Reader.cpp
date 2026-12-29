@@ -36,6 +36,7 @@
 #include <atomic>
 #include <algorithm>
 #include <vector>
+#include <iterator>
 #include <stdexcept>
 #include <cstdint>
 #include <functional>
@@ -43,6 +44,7 @@
 #include <mutex>
 #include <utility>
 
+#include <zlib.h>
 #include <boost/ref.hpp>
 #include <boost/algorithm/string/predicate.hpp>
 
@@ -304,8 +306,17 @@ const std::string *Base::XMLReader::findAttribute(const char* AttrName) const
 void Base::XMLReader::serveEntry(Base::Reader& entry, Base::Persistence* object,
                                  const std::string& name)
 {
+    // What comes out of a damaged entry may look like a value
+    const auto check = [&entry](const std::string& what) {
+        if (!entry.readWhole()) {
+            THROWM(Base::BadFormatError,
+                   what + " in the document is damaged: it is not what was written")
+        }
+    };
     if (!_entrySink) {
+        const std::string held(name);
         object->RestoreDocFile(entry);
+        check(held);
         return;
     }
     // The name is held before the owner reads: `name` is usually the
@@ -323,6 +334,7 @@ void Base::XMLReader::serveEntry(Base::Reader& entry, Base::Persistence* object,
         throw;
     }
     entry.endTap();
+    check(held);
     _entrySink(held, std::move(bytes));
 }
 
@@ -698,6 +710,13 @@ void Base::XMLReader::fileNotThere(const FileEntry &entry)
     // window in a document saved without one
     if (entry.Object->lostDocFile())
         FC_WARN("File " << entry.FileName << " is missing from the document");
+}
+
+void Base::XMLReader::fileUnreadable(const FileEntry &entry,
+                                     std::shared_ptr<const StoredEntry> stored)
+{
+    if (entry.Object)
+        entry.Object->docFileNotThere(LostDocFile(entry.FileName, std::move(stored)));
 }
 
 const std::vector<Base::XMLReader::FileEntry> &Base::XMLReader::getFileList() const {
@@ -1175,6 +1194,28 @@ Base::ZipReader::ZipReader(zipios::ZipInputStream &str, const std::string &name,
 {
 }
 
+bool Base::ZipReader::readWhole()
+{
+    return _stream.readWhole();
+}
+
+std::shared_ptr<const Base::StoredEntry> Base::ZipReader::storedEntry()
+{
+    try {
+        const auto &header = _stream.getCurrentEntry();
+        auto entry = std::make_shared<StoredEntry>();
+        entry->method = static_cast<int>(header.getMethod());
+        entry->crc = header.getCrc();
+        entry->size = _stream.getStatedSize();
+        if (_stream.readStored(entry->data))
+            return entry;
+    }
+    catch (const std::exception&) {
+        // said by who reads the entry
+    }
+    return {};
+}
+
 namespace {
 /** Offers an entry nobody registered for to the archive handler: whether it is
  * dealt with. One that cannot be read is: a damaged entry costs what is in it,
@@ -1297,6 +1338,11 @@ void Base::ZipReader::readFiles(XMLReader &xmlReader)
         if (jt < FileList.size()) {
             FC_DURATION_PLUS(dAdvance, tAdvance);
             served.insert(jt);
+            const auto unreadable = [&]() {
+                const XMLReader::FileEntry damaged = FileList[jt];
+                XMLReader::fileUnreadable(damaged, Base::ZipReader(_stream, damaged.FileName)
+                                                       .storedEntry());
+            };
             try {
                 Base::ZipReader zipreader(_stream, FileList[jt].FileName, &xmlReader);
                 xmlReader.serveEntry(zipreader, FileList[jt].Object, FileList[jt].FileName);
@@ -1307,6 +1353,7 @@ void Base::ZipReader::readFiles(XMLReader &xmlReader)
             } catch(Base::Exception &e) {
                 e.ReportException();
                 FC_ERR("Reading failed from embedded file: " << FileList[jt].FileName);
+                unreadable();
             } catch(...) {
                 // For any exception we just continue with the next file.
                 // It doesn't matter if the last reader has read more or
@@ -1314,6 +1361,7 @@ void Base::ZipReader::readFiles(XMLReader &xmlReader)
                 // All what we need to do is to notify the user about the
                 // failure.
                 FC_ERR("Reading failed from embedded file: " << FileList[jt].FileName);
+                unreadable();
             }
             const auto &fname = FileList[jt].FileName;
             auto pos = fname.rfind('.');
@@ -1467,7 +1515,17 @@ std::uint64_t zipLe64(const unsigned char *p)
  *
  * Throws std::runtime_error for anything that is not such an archive.
  */
-std::vector<std::pair<std::string, std::streamoff>> readZipDirectory(const std::string &fileName)
+struct ZipDirectoryRecord
+{
+    std::string name;
+    std::uint64_t offset {0};
+    std::uint64_t packed {0};
+    std::uint64_t size {0};
+    std::uint32_t crc {0};
+    int method {0};
+};
+
+std::vector<ZipDirectoryRecord> readZipDirectory(const std::string &fileName)
 {
     constexpr std::uint32_t endSig = 0x06054b50;
     constexpr std::uint32_t end64Sig = 0x06064b50;
@@ -1538,7 +1596,7 @@ std::vector<std::pair<std::string, std::streamoff>> readZipDirectory(const std::
     if (dirSize && !in.read(reinterpret_cast<char*>(dir.data()), std::streamsize(dirSize)))
         throw std::runtime_error("cannot read the central directory");
 
-    std::vector<std::pair<std::string, std::streamoff>> entries;
+    std::vector<ZipDirectoryRecord> entries;
     entries.reserve(count);
     std::size_t pos = 0;
     for (std::uint64_t n = 0; n < count; ++n) {
@@ -1551,13 +1609,15 @@ std::vector<std::pair<std::string, std::streamoff>> readZipDirectory(const std::
         if (pos + entrySize + nameLen + extraLen + commentLen > dir.size())
             throw std::runtime_error("central directory record past the directory");
         std::uint64_t offset = zipLe32(e + 42);
-        if (offset == 0xFFFFFFFFU) {
+        std::uint64_t size = zipLe32(e + 24);
+        std::uint64_t packed = zipLe32(e + 20);
+        if (offset == 0xFFFFFFFFU || size == 0xFFFFFFFFU || packed == 0xFFFFFFFFU) {
             // The zip64 extra field holds, in this order, those of the
             // uncompressed size, the compressed size and the offset that
             // the record gives as all ones.
             const unsigned char *x = e + entrySize + nameLen;
             const unsigned char *xEnd = x + extraLen;
-            bool found = false;
+            bool found = offset != 0xFFFFFFFFU;
             while (x + 4 <= xEnd) {
                 const std::uint16_t id = zipLe16(x);
                 const std::size_t len = zipLe16(x + 2);
@@ -1565,13 +1625,15 @@ std::vector<std::pair<std::string, std::streamoff>> readZipDirectory(const std::
                     break;
                 if (id == 0x0001) {
                     std::size_t at = 4;
-                    if (zipLe32(e + 24) == 0xFFFFFFFFU)
+                    for (std::uint64_t *value : {&size, &packed, &offset}) {
+                        if (*value != 0xFFFFFFFFU)
+                            continue;
+                        if (at + 8 > 4 + len)
+                            break;
+                        *value = zipLe64(x + at);
                         at += 8;
-                    if (zipLe32(e + 20) == 0xFFFFFFFFU)
-                        at += 8;
-                    if (at + 8 <= 4 + len) {
-                        offset = zipLe64(x + at);
-                        found = true;
+                        if (value == &offset)
+                            found = true;
                     }
                     break;
                 }
@@ -1582,8 +1644,8 @@ std::vector<std::pair<std::string, std::streamoff>> readZipDirectory(const std::
         }
         if (offset > dirOffset || dirOffset - offset < 30 + nameLen)
             throw std::runtime_error("an entry's local header lies past the central directory");
-        entries.emplace_back(std::string(reinterpret_cast<const char*>(e + entrySize), nameLen),
-                             std::streamoff(offset));
+        entries.push_back({std::string(reinterpret_cast<const char*>(e + entrySize), nameLen),
+                           offset, packed, size, zipLe32(e + 16), zipLe16(e + 10)});
         pos += entrySize + nameLen + extraLen + commentLen;
     }
     return entries;
@@ -1615,8 +1677,21 @@ bool Base::beginsWithArchiveNote(std::istream& archive)
 
 namespace
 {
+/// Read in turn, the entries of some programs cannot be told from each other:
+/// all but the first counted as missing, and the next save left them out
+void refuseUnknownLengths(const zipios::ZipInputStream& entries, const std::string& fileName)
+{
+    if (entries.isLengthUnknown()) {
+        THROWM(Base::FileException,
+               "The file is incomplete or damaged: the list of its entries cannot be read, and "
+               "they do not say their length",
+               fileName.c_str())
+    }
+}
+
 void passOverArchiveNote(zipios::ZipInputStream& entries, const std::string& fileName)
 {
+    refuseUnknownLengths(entries, fileName);
     try {
         entries.getNextEntry();
     }
@@ -1626,6 +1701,7 @@ void passOverArchiveNote(zipios::ZipInputStream& entries, const std::string& fil
                fileName.c_str())
     }
 }
+
 }  // namespace
 
 std::unique_ptr<zipios::ZipInputStream> Base::openArchive(std::istream& archive)
@@ -1637,6 +1713,7 @@ std::unique_ptr<zipios::ZipInputStream> Base::openArchive(std::istream& archive)
     if (note) {
         passOverArchiveNote(*entries, std::string());
     }
+    refuseUnknownLengths(*entries, std::string());
     return entries;
 }
 
@@ -1653,6 +1730,7 @@ std::unique_ptr<zipios::ZipInputStream> Base::openArchive(const std::string& fil
     if (note) {
         passOverArchiveNote(*entries, fileName);
     }
+    refuseUnknownLengths(*entries, fileName);
     return entries;
 }
 
@@ -1673,10 +1751,12 @@ Base::ZipFileReader::ZipFileReader(const std::string &fileName, Base::XMLReader 
         bool first = true;
         for (auto &entry : readZipDirectory(fileName)) {
             // A text in front is no part of the document
-            if (std::exchange(first, false) && entry.first == archiveNoteName())
+            if (std::exchange(first, false) && entry.name == archiveNoteName())
                 continue;
-            if (_offsets.emplace(entry.first, entry.second).second)
-                _entryOrder.push_back(std::move(entry.first));
+            const Listed listed {std::streamoff(entry.offset), entry.packed, entry.size,
+                                 entry.crc, entry.method};
+            if (_entries.emplace(entry.name, listed).second)
+                _entryOrder.push_back(std::move(entry.name));
         }
     } catch (const std::exception &e) {
         THROWM(Base::FileException, e.what(), fileName.c_str());
@@ -1693,16 +1773,53 @@ Base::ZipFileReader::~ZipFileReader() = default;
 
 bool Base::ZipFileReader::hasEntry(const std::string &name) const
 {
-    return _offsets.count(name) != 0;
+    return _entries.count(name) != 0;
 }
 
 std::unique_ptr<zipios::ZipInputStream>
 Base::ZipFileReader::openEntry(const std::string &name) const
 {
-    auto it = _offsets.find(name);
-    if (it == _offsets.end())
+    auto it = _entries.find(name);
+    if (it == _entries.end())
         return nullptr;
-    return std::make_unique<HandlePool::EntryStream>(_handles, it->second);
+    auto stream = std::make_unique<HandlePool::EntryStream>(_handles, it->second.offset);
+    // By the directory, which is what a zip program goes by
+    stream->expect(it->second.crc, it->second.size, it->second.packed);
+    return stream;
+}
+
+std::shared_ptr<const Base::StoredEntry>
+Base::ZipFileReader::storedEntry(const std::string &name) const
+{
+    auto it = _entries.find(name);
+    if (it == _entries.end())
+        return {};
+    const Listed &listed = it->second;
+    HandlePool::Lease lease(_handles);
+    std::istream &in = *lease.handle;
+    in.clear();
+    in.seekg(0, std::ios::end);
+    const std::uint64_t end = std::uint64_t(std::streamoff(in.tellg()));
+    unsigned char header[30];
+    in.seekg(listed.offset);
+    if (!in.read(reinterpret_cast<char*>(header), sizeof(header)))
+        return {};
+    // The entry's own header has the length of what comes before its data. Where
+    // that is damaged as well, this program writes nothing but the name there
+    const bool sound = zipLe32(header) == 0x04034b50 && zipLe16(header + 26) == name.size();
+    const std::uint64_t start = std::uint64_t(listed.offset) + sizeof(header) + name.size()
+        + (sound ? zipLe16(header + 28) : 0);
+    if (start > end || end - start < listed.packed)
+        return {};
+    auto entry = std::make_shared<StoredEntry>();
+    entry->method = listed.method;
+    entry->crc = listed.crc;
+    entry->size = listed.size;
+    entry->data.resize(static_cast<std::size_t>(listed.packed));
+    in.seekg(std::streamoff(start));
+    if (!in.read(entry->data.data(), std::streamsize(listed.packed)))
+        return {};
+    return entry;
 }
 
 void Base::ZipFileReader::readFiles(XMLReader &xmlReader)
@@ -1755,6 +1872,9 @@ void Base::ZipFileReader::readFiles(XMLReader &xmlReader)
             continue;
         }
         FC_DURATION_PLUS(dParse, tParse);
+        const auto unreadable = [&]() {
+            XMLReader::fileUnreadable(entry, storedEntry(entry.FileName));
+        };
         try {
             // Inside the guard: an entry the central directory promises but
             // the archive cannot deliver throws from the open, and one bad
@@ -1770,8 +1890,10 @@ void Base::ZipFileReader::readFiles(XMLReader &xmlReader)
         } catch(Base::Exception &e) {
             e.ReportException();
             FC_ERR("Reading failed from embedded file: " << entry.FileName);
+            unreadable();
         } catch(...) {
             FC_ERR("Reading failed from embedded file: " << entry.FileName);
+            unreadable();
         }
         auto pos = entry.FileName.rfind('.');
         auto &kind = kinds[pos == std::string::npos ? std::string("(none)")
@@ -1806,6 +1928,20 @@ Base::FileReader::FileReader(const Base::FileInfo &fi,
     this->rdbuf(_stream.rdbuf());
 }
 
+std::shared_ptr<const Base::StoredEntry> Base::FileReader::storedEntry()
+{
+    auto entry = std::make_shared<StoredEntry>();
+    _stream.clear();
+    _stream.seekg(0);
+    entry->data.assign(std::istreambuf_iterator<char>(_stream), std::istreambuf_iterator<char>());
+    if (_stream.bad())
+        return {};
+    entry->size = entry->data.size();
+    entry->crc = static_cast<std::uint32_t>(
+        crc32_z(0, reinterpret_cast<const Bytef*>(entry->data.data()), entry->data.size()));
+    return entry;
+}
+
 void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
     const auto &FileList = xmlReader.getFileList();
     Base::SequencerLauncher seq("Importing project files...", FileList.size());
@@ -1826,6 +1962,23 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
             continue;
         }
         Base::FileInfo fi(_dir+'/'+entry.FileName);
+        const auto unreadable = [&]() {
+            XMLReader::fileUnreadable(entry, Base::FileReader(fi).storedEntry());
+        };
+        // Not read when it was saved, and kept as it was (Writer::writeUnread())
+        const std::string kept = _dir + '/' + StoredEntry::folderName(entry.FileName);
+        if (!fi.exists() && Base::FileInfo(kept).exists()) {
+            FC_ERR("Reading failed: " << kept);
+            std::shared_ptr<const StoredEntry> stored;
+            try {
+                stored = Base::ZipFileReader(kept).storedEntry(entry.FileName);
+            } catch(const Base::Exception &e) {
+                e.ReportException();
+            }
+            XMLReader::fileUnreadable(entry, std::move(stored));
+            seq.next();
+            continue;
+        }
         try {
             Base::FileReader freader(fi, dirname+'/'+entry.FileName, &xmlReader);
             if(!freader._stream.is_open()) {
@@ -1843,6 +1996,7 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
         } catch(Base::Exception &e) {
             e.ReportException();
             FC_ERR("Reading failed: " << fi.filePath());
+            unreadable();
         }
         catch(...) {
             // For any exception we just continue with the next file.
@@ -1851,6 +2005,7 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
             // All what we need to do is to notify the user about the
             // failure.
             FC_ERR("Reading failed: " << fi.filePath());
+            unreadable();
         }
         seq.next();
     }

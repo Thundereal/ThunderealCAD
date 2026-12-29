@@ -475,6 +475,9 @@ void RecoveryWriter::writeFiles()
     for (const auto& entry : FileList) {
         written.insert(entry.FileName);
     }
+    // What there is of one that cannot be read stands beside its name
+    writeUnread();
+    close();
     for (const auto& name : getFilenames()) {
         if (!written.count(name) && !isKept(name)) {
             dropFile(name);

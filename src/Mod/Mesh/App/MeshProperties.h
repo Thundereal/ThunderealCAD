@@ -251,6 +251,7 @@ public:
 
     void SaveDocFile(Base::Writer& writer) const override;
     void RestoreDocFile(Base::Reader& reader) override;
+    void docFileNotThere(const Base::LostDocFile& file) override;
 
     App::Property* Copy() const override;
     void Paste(const App::Property& from) override;

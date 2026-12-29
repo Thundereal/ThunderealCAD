@@ -126,7 +126,7 @@ void PropertyPointKernel::RestoreDocFile(Base::Reader& reader)
 
 void PropertyPointKernel::afterRestore()
 {
-    if (const std::string* lost = _cPoints->lostDocFile()) {
+    if (const Base::LostDocFile* lost = _cPoints->lostDocFile()) {
         docFileNotThere(*lost);
         _cPoints->setLostDocFile(nullptr);
     }

@@ -2534,6 +2534,17 @@ void FemMesh::save(std::ostream& s) const
     Base::copyWhole(file, s, fi);
 }
 
+void FemMesh::docFileNotThere(const Base::LostDocFile& file)
+{
+    if (myMesh->NbNodes() > 0) {
+        const Base::Matrix4D placed = _Mtrx;
+        *this = FemMesh();
+        _Mtrx = placed;
+    }
+    _unread.reset();
+    _lostDocFile = file;
+}
+
 void FemMesh::RestoreDocFile(Base::Reader& reader)
 {
     restore(reader);

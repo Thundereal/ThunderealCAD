@@ -49,6 +49,15 @@ public:
   */
   ConstEntryPointer getNextEntry() ;
 
+  /** See ZipInputStreambuf, of the open entry each. */
+  void expect( uint32 crc, unsigned long long size, unsigned long long packed )
+    { izf->expect( crc, size, packed ) ; }
+  bool readWhole() { return izf->readWhole() ; }
+  bool readStored( std::string &data ) { return izf->readStored( data ) ; }
+  const ZipLocalEntry &getCurrentEntry() const { return izf->getCurrentEntry() ; }
+  unsigned long long getStatedSize() const { return izf->getStatedSize() ; }
+  bool isLengthUnknown() const { return izf->isLengthUnknown() ; }
+
   /** Destructor. */
   virtual ~ZipInputStream() ;
 

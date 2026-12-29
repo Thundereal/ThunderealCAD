@@ -388,6 +388,9 @@ public:
     const std::vector<FileEntry> &getFileList() const;
     /// Tell the one who asked for this file that the document has none of the name
     static void fileNotThere(const FileEntry &entry);
+    /// Tell the one who asked for this file that it cannot be read: with what is
+    /// there of it, if that could be had
+    static void fileUnreadable(const FileEntry &entry, std::shared_ptr<const StoredEntry> stored);
 
     /** Consumer for archive entries that belong to no registered reader.
      *
@@ -443,7 +446,10 @@ public:
     using EntrySink = std::function<void(const std::string&, std::string)>;
     void setEntrySink(EntrySink sink) { _entrySink = std::move(sink); }
     bool hasEntrySink() const { return static_cast<bool>(_entrySink); }
-    /// RestoreDocFile() on `object` from `entry`, tapped for the sink if one is set.
+    /** RestoreDocFile() on `object` from `entry`, tapped for the sink if one is
+     * set. Throws where the entry is not what the archive says it is, whatever
+     * the object made of it. Whoever calls tells the object (fileUnreadable()).
+     */
     void serveEntry(Base::Reader& entry, Base::Persistence* object, const std::string& name);
     /// Offer a registered entry for deferral; true when it was taken.
     bool deferFileEntry(const std::string &name, Base::Persistence *obj) const {
@@ -629,6 +635,13 @@ public:
     int getDocumentSchema() const;
     /// Directory the document is read from, for readers backed by one.
     virtual std::string getDirectory() const { return {}; }
+    /** Reads what is left of the file: whether it is as long and has the
+     * checksum it should. True where nothing says what it should be.
+     */
+    virtual bool readWhole() { return true; }
+    /// The file as it is stored, to be kept where it cannot be read; null where
+    /// it cannot be had. Nothing can be read from here after that.
+    virtual std::shared_ptr<const StoredEntry> storedEntry() { return {}; }
 
     /** @name Byte tap
      *
@@ -692,6 +705,9 @@ class BaseExport ZipReader : public Base::Reader
 public:
     ZipReader(zipios::ZipInputStream &, const std::string&, XMLReader *parent=nullptr);
 
+    bool readWhole() override;
+    std::shared_ptr<const StoredEntry> storedEntry() override;
+
 protected:
     void readFiles(XMLReader &reader) override;
 
@@ -725,6 +741,10 @@ public:
     const std::vector<std::string> &entryNames() const { return _entryOrder; }
     /// Open an archive entry as an independent stream; null when absent.
     std::unique_ptr<zipios::ZipInputStream> openEntry(const std::string &name) const;
+    /// An entry as the archive has it, by what its directory says: also where
+    /// the entry cannot be opened. Null when absent, or cut off by the file's end.
+    std::shared_ptr<const StoredEntry> storedEntry(const std::string &name) const;
+    using Base::Reader::storedEntry;
 
     /// How many times a central directory has been read, by any reader, since
     /// the process started: one per reader made. An open that reads its
@@ -737,13 +757,22 @@ protected:
 
 private:
     struct HandlePool;
+    /// What the central directory says of an entry
+    struct Listed
+    {
+        std::streamoff offset {0};
+        std::uint64_t packed {0};
+        std::uint64_t size {0};
+        std::uint32_t crc {0};
+        int method {0};
+    };
 
     std::string _fileName;
     /// the archive's open handles no entry stream is reading from; the
     /// streams share it, as one of them may outlive this reader
     std::shared_ptr<HandlePool> _handles;
-    /// entry name -> local header offset, from the central directory
-    std::unordered_map<std::string, std::streamoff> _offsets;
+    /// by entry name, from the central directory
+    std::unordered_map<std::string, Listed> _entries;
     /// archive order, for walking unregistered entries
     std::vector<std::string> _entryOrder;
     /// the first entry, streamed through this reader's own streambuf
@@ -756,6 +785,7 @@ public:
     FileReader(const Base::FileInfo &fi, const std::string &name = std::string(), XMLReader *parent=nullptr);
 
     std::string getDirectory() const override { return _dir; }
+    std::shared_ptr<const StoredEntry> storedEntry() override;
 
 protected:
     void readFiles(XMLReader &reader) override;

@@ -418,8 +418,10 @@ const std::string& Writer::addFile(const char* Name,const Base::Persistence *Obj
     // empty value it reads as is not written in its place. Its name is, for
     // the next reader to find it lost as well, and no other file gets that
     // name (register 1304)
-    if (const std::string* lost = Object ? Object->lostDocFile() : nullptr) {
-        std::string kept = portableEntryName(lost->c_str());
+    // What there is of a file that cannot be read is written as it was, for the
+    // next reader to find it as this one did (register 1343)
+    if (const LostDocFile* lost = Object ? Object->lostDocFile() : nullptr) {
+        std::string kept = portableEntryName(lost->name.c_str());
         if (FileInfo(kept).extension().empty()) {
             kept += '.' + FileInfo(Name).extension();
         }
@@ -428,6 +430,9 @@ const std::string& Writer::addFile(const char* Name,const Base::Persistence *Obj
             FileNameSet.insert(kept);
         }
         FileNames.push_back(kept);
+        if (lost->stored) {
+            UnreadList.push_back({kept, lost->stored, FileList.size()});
+        }
         return FileNames.back();
     }
 
@@ -536,6 +541,32 @@ private:
     std::streambuf* inner;
     TapSink sink;
 };
+
+void Writer::putStoredEntry(const std::string& filename, const StoredEntry& entry)
+{
+    RawEntry raw;
+    raw.method = entry.method;
+    raw.crc = entry.crc;
+    raw.size = entry.size;
+    raw.data = entry.data.data();
+    raw.compressedSize = entry.data.size();
+    if (putRawEntry(filename.c_str(), raw)) {
+        return;
+    }
+    putNextEntry(StoredEntry::folderName(filename).c_str());
+    ZipWriter alone(Stream());
+    alone.putRawEntry(filename.c_str(), raw);
+    alone.close();
+}
+
+void Writer::writeUnread(std::size_t index)
+{
+    while (!UnreadList.empty() && UnreadList.front().Before <= index) {
+        const UnreadEntry entry = std::move(UnreadList.front());
+        UnreadList.pop_front();
+        putStoredEntry(entry.FileName, *entry.Stored);
+    }
+}
 
 void Writer::writeEntry(const FileEntry& entry)
 {
@@ -934,10 +965,12 @@ void ZipWriter::writeFiles()
     const size_t base = progressBase();
     while (index < FileList.size()) {
         stepProgress(base, FileList.size());
+        writeUnread(index);
         FileEntry entry = FileList[index];
         writeEntry(entry);
         index++;
     }
+    writeUnread();
 }
 
 bool ZipWriter::closeWhole(Base::ofstream& file, const FileInfo& where, int& error)
@@ -1130,4 +1163,6 @@ void FileWriter::writeFiles()
 
         index++;
     }
+    writeUnread();
+    close();
 }

@@ -957,18 +957,33 @@ void MeshKernel::Read(std::istream& rclIn)
 
         try {
             // read the data
+            // As many as are there, not as many as are said to be: in steps, so
+            // that a damaged count asks for no memory
+            constexpr std::size_t step = std::size_t(1) << 20U;
             MeshPointArray pointArray;
-            pointArray.resize(uCtPts);
-            for (auto& it : pointArray) {
+            for (std::size_t i = 0; i < uCtPts; ++i) {
+                if (i % step == 0) {
+                    pointArray.resize(std::min<std::size_t>(uCtPts, i + step));
+                }
+                auto& it = pointArray[i];
                 str >> it.x >> it.y >> it.z;
+                if (!rclIn) {
+                    THROWM(Base::BadFormatError, "The stored mesh ends too early")
+                }
             }
 
             MeshFacetArray facetArray;
-            facetArray.resize(uCtFts);
 
             uint32_t v1 {}, v2 {}, v3 {};
-            for (auto& it : facetArray) {
+            for (std::size_t i = 0; i < uCtFts; ++i) {
+                if (i % step == 0) {
+                    facetArray.resize(std::min<std::size_t>(uCtFts, i + step));
+                }
+                auto& it = facetArray[i];
                 str >> v1 >> v2 >> v3;
+                if (!rclIn) {
+                    THROWM(Base::BadFormatError, "The stored mesh ends too early")
+                }
 
                 // make sure to have valid indices
                 if (v1 >= uCtPts || v2 >= uCtPts || v3 >= uCtPts) {

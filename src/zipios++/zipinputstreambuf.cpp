@@ -20,6 +20,14 @@ using std::endl ;
 
 ZipInputStreambuf::ZipInputStreambuf( streambuf *inbuf, std::streamoff s_pos, bool del_inbuf ) 
   : InflateInputStreambuf( inbuf, s_pos, del_inbuf ),
+    _stated( false ),
+    _stated_crc( 0 ),
+    _stated_size( 0 ),
+    _packed( 0 ),
+    _got_crc( 0 ),
+    _got_size( 0 ),
+    _at_end( false ),
+    _damaged( false ),
     _open_entry( false                   ),
     _data_start( 0 ),
     _remain( 0 ),
@@ -41,14 +49,52 @@ void ZipInputStreambuf::closeEntry() {
   // check if we're positioned correctly, otherwise position us correctly
   const std::streamoff position = _inbuf->pubseekoff(0, ios::cur, 
 				    ios::in);
-  if ( position != _data_start + static_cast< std::streamoff >( _curr_entry.getCompressedSize() ) )
-    _inbuf->pubseekoff(_data_start + static_cast< std::streamoff >( _curr_entry.getCompressedSize() ), 
+  if ( position != _data_start + static_cast< std::streamoff >( _packed ) )
+    _inbuf->pubseekoff(_data_start + static_cast< std::streamoff >( _packed ), 
 		       ios::beg, ios::in) ;
 
 }
 
 void ZipInputStreambuf::close() {
 }
+
+namespace {
+
+const uint32 all_ones = 0xFFFFFFFFu ;
+
+/** The sizes an entry's header says. Of one written with 64 bits they are in
+    its extra field, id 1, and all ones in their own places. */
+void statedSizes( const ZipLocalEntry &entry, unsigned long long &size,
+		  unsigned long long &packed ) {
+  size = entry.getSize() ;
+  packed = entry.getCompressedSize() ;
+  if ( size != all_ones && packed != all_ones )
+    return ;
+  const vector< unsigned char > extra = entry.getExtra() ;
+  for ( size_t at = 0 ; at + 4 <= extra.size() ; ) {
+    const size_t length = extra[ at + 2 ] | ( extra[ at + 3 ] << 8 ) ;
+    const size_t end = at + 4 + length ;
+    if ( end > extra.size() )
+      return ;
+    if ( extra[ at ] == 1 && extra[ at + 1 ] == 0 ) {
+      size_t from = at + 4 ;
+      unsigned long long *const values[] = { &size, &packed } ;
+      for ( unsigned long long *value : values ) {
+	if ( *value != all_ones || from + 8 > end )
+	  continue ;
+	*value = 0 ;
+	for ( int i = 7 ; i >= 0 ; --i )
+	  *value = ( *value << 8 ) | extra[ from + i ] ;
+	from += 8 ;
+      }
+      return ;
+    }
+    at = end ;
+  }
+}
+
+} // namespace
+
 
 ConstEntryPointer ZipInputStreambuf::getNextEntry() {
   if ( _open_entry )
@@ -58,6 +104,17 @@ ConstEntryPointer ZipInputStreambuf::getNextEntry() {
   istream is( _inbuf ) ; // istream does not destroy the streambuf.
   is.exceptions(istream::eofbit | istream::failbit | istream::badbit);
   is >> _curr_entry ;
+  _got_crc = crc32( 0, Z_NULL, 0 ) ;
+  _got_size = 0 ;
+  _at_end = _damaged = false ;
+  // Neither: written by what could not go back to say it
+  _stated = false ;
+  _packed = 0 ;
+  if ( _curr_entry.isValid() ) {
+    statedSizes( _curr_entry, _stated_size, _packed ) ;
+    _stated_crc = _curr_entry.getCrc() ;
+    _stated = _stated_crc != 0 || _stated_size != 0 ;
+  }
   if ( _curr_entry.isValid() ) {
     _data_start = _inbuf->pubseekoff(0, ios::cur,
 				     ios::in);
@@ -67,7 +124,7 @@ ConstEntryPointer ZipInputStreambuf::getNextEntry() {
 //        cerr << "deflated" << endl ;
     } else if ( _curr_entry.getMethod() == STORED ) {
       _open_entry = true ;
-      _remain = _curr_entry.getSize() ;
+      _remain = static_cast< long long >( _stated_size ) ;
       // Force underflow on first read:
       setg( &( _outvec[ 0 ] ),
 	    &( _outvec[ 0 ] ) + _outvecsize,
@@ -81,7 +138,7 @@ ConstEntryPointer ZipInputStreambuf::getNextEntry() {
       ZSTD_DCtx_reset( static_cast< ZSTD_DStream * >( _zstd ), ZSTD_reset_session_only ) ;
       _zin.resize( _outvecsize ) ;
       _zin_pos = _zin_len = 0 ;
-      _remain = _curr_entry.getCompressedSize() ;
+      _remain = static_cast< long long >( _packed ) ;
       _open_entry = true ;
       setg( &( _outvec[ 0 ] ),
 	    &( _outvec[ 0 ] ) + _outvecsize,
@@ -98,8 +155,8 @@ ConstEntryPointer ZipInputStreambuf::getNextEntry() {
     _open_entry = false ;
   }
 
-  if ( _curr_entry.isValid() && _curr_entry.trailingDataDescriptor() )
-    throw FCollException( "Trailing data descriptor in zip file not supported" ) ; 
+  // (one with its length after it is read where the archive's list says that,
+  // see expect(), and is for the caller to refuse where not: isLengthUnknown())
   return new ZipLocalEntry( _curr_entry ) ;
 }
 
@@ -112,7 +169,86 @@ ZipInputStreambuf::~ZipInputStreambuf() {
 }
 
 
+void ZipInputStreambuf::expect( uint32 crc, unsigned long long size,
+				unsigned long long packed ) {
+  _stated = true ;
+  _stated_crc = crc ;
+  _stated_size = size ;
+  _packed = packed ;
+  if ( _got_size == 0 && _curr_entry.getMethod() != DEFLATED )
+    _remain = static_cast< long long >( packed ) ;
+}
+
+
+bool ZipInputStreambuf::readWhole() {
+  if ( ! _open_entry )
+    return false ;
+  try {
+    while ( ! _at_end && ! _damaged ) {
+      setg( eback(), egptr(), egptr() ) ;
+      underflow() ;
+    }
+  }
+  catch ( const std::exception & ) {
+    _damaged = true ;
+  }
+  if ( _damaged )
+    return false ;
+  return ! _stated
+      || ( _got_crc == _stated_crc && _got_size == _stated_size ) ;
+}
+
+
+bool ZipInputStreambuf::readStored( std::string &data ) {
+  data.clear() ;
+  // Without its length nobody knows where it ends
+  if ( ! _open_entry || ! _stated )
+    return false ;
+  const std::streamoff length = static_cast< std::streamoff >( _packed ) ;
+  const std::streamoff end = _inbuf->pubseekoff( 0, ios::end, ios::in ) ;
+  if ( end < _data_start + length
+       || _inbuf->pubseekoff( _data_start, ios::beg, ios::in ) != _data_start )
+    return false ;
+  data.resize( static_cast< size_t >( length ) ) ;
+  const bool whole = _inbuf->sgetn( &data[ 0 ], length ) == length ;
+  // It cannot be gone on with
+  setg( eback(), egptr(), egptr() ) ;
+  _damaged = true ;
+  return whole ;
+}
+
+
 int ZipInputStreambuf::underflow() {
+  if ( gptr() < egptr() )
+    return static_cast< unsigned char >( *gptr() ) ;
+  if ( _at_end || _damaged )
+    return EOF ;
+  int res ;
+  try {
+    res = fillBuffer() ;
+  }
+  catch ( const std::exception & ) {
+    _damaged = true ;
+    throw ;
+  }
+  if ( res == EOF ) {
+    _at_end = true ;
+    return EOF ;
+  }
+  const size_t got = static_cast< size_t >( egptr() - gptr() ) ;
+  _got_crc = crc32( _got_crc, reinterpret_cast< const Bytef * >( gptr() ), static_cast< uInt >( got ) ) ;
+  _got_size += got ;
+  // Not past what the archive says there is, however much would come
+  if ( _stated && _got_size > _stated_size ) {
+    _damaged = true ;
+    setg( eback(), egptr(), egptr() ) ;
+    return EOF ;
+  }
+  return res ;
+}
+
+
+int ZipInputStreambuf::fillBuffer() {
   if ( ! _open_entry )
     return EOF ; // traits_type::eof() 
   if ( _curr_entry.getMethod() == DEFLATED )

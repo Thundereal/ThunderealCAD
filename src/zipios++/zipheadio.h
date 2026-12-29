@@ -158,7 +158,8 @@ inline void readByteSeq ( istream &is, vector < unsigned char > &vec, int count 
     rsf += is.gcount() ;
   }
   
-  vec.insert ( vec.end (), buf, buf + count ) ;
+  // In place of what it had: a header is read into the one before it
+  vec.assign ( buf, buf + count ) ;
   delete [] buf ;
 }
 

@@ -666,13 +666,13 @@ public:
 
     void afterRestore() override;
 
-    /** The value is one file of the document, and may be without it (register
-     * 1304). Of the value, not of the moment: gone with the next one set, an
+    /** The value is one file of the document, and may be without it, or with
+     * one that cannot be read (register 1304, 1343). Of the value, not of the moment: gone with the next one set, an
      * empty one too, kept by a read, a touch or a move.
      */
     //@{
-    void docFileNotThere(const std::string &name) override;
-    const std::string *lostDocFile() const override;
+    void docFileNotThere(const Base::LostDocFile &file) override;
+    const Base::LostDocFile *lostDocFile() const override;
     void takeLostDocFile(const Property &from) override;
     /// Whose value is lost, and that it is, for who sees the document
     std::string whyLost() const;
@@ -700,7 +700,7 @@ protected:
 
 private:
     void refuseRead(bool raise) const;
-    std::string _lostDocFile;
+    Base::LostDocFile _lostDocFile;
     //@}
 };
 

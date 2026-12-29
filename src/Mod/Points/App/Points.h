@@ -115,21 +115,19 @@ public:
     void Restore(Base::XMLReader& reader) override;
     void RestoreDocFile(Base::Reader& reader) override;
 
-    /** Without the file it was in (Base::Persistence::lostDocFile()). It asks for
+    /** Without the file it was in, or with one that cannot be read, of which it
+     * keeps nothing (Base::Persistence::lostDocFile()). It asks for
      * that file itself; the property it is the value of keeps the name.
      */
     //@{
-    void docFileNotThere(const std::string& name) override
-    {
-        _lostDocFile = name;
-    }
-    const std::string* lostDocFile() const override
+    void docFileNotThere(const Base::LostDocFile& file) override;
+    const Base::LostDocFile* lostDocFile() const override
     {
         return _lostDocFile.empty() ? nullptr : &_lostDocFile;
     }
-    void setLostDocFile(const std::string* name)
+    void setLostDocFile(const Base::LostDocFile* file)
     {
-        _lostDocFile = name ? *name : std::string();
+        _lostDocFile = file ? *file : Base::LostDocFile();
     }
     //@}
     void save(const char* file) const;
@@ -143,7 +141,7 @@ public:
 private:
     Base::Matrix4D _Mtrx;
     std::vector<value_type> _Points;
-    std::string _lostDocFile;
+    Base::LostDocFile _lostDocFile;
 
 public:
     /// number of points stored

@@ -340,8 +340,8 @@ private:
     // rewrote or restored (an insert, a remove, a paste of the whole sheet
     // for undo): a range that no longer resolves -- its alias gone -- leaves
     // the cell with the error, shown at the next recompute, instead of
-    // stopping the change half way. Typing such a formula still fails, in
-    // Cell::setContent(). Register 779.
+    // stopping the change half way. Such a formula typed is kept as well: it
+    // depends on the range's two ends as written. Registers 779 and 788.
     void recomputeDependenciesKeepGoing(App::CellAddress key);
 
     Cell* nonNullCellAt(App::CellAddress address);

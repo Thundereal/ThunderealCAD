@@ -21,6 +21,7 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/Document.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/BackupOrder.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/SaveFails.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/ServiceWorkers.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Expression.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/ExpressionSecurity.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/ExpressionSecurityRuntime.cpp
@@ -45,6 +46,11 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/XLinkOwnerClosed.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/XLinkSnapshot.cpp
 )
+# Its calls go to real helpers, which the console program runs
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ServiceWorkers.cpp
+    TARGET_DIRECTORY Tests_run
+    PROPERTIES COMPILE_DEFINITIONS "FC_TEST_CONSOLE_PROGRAM=\"$<TARGET_FILE:FreeCADMainCmd>\"")
+add_dependencies(Tests_run FreeCADMainCmd)
 
 # The curves of an animation track and the animation codec of the property
 # types (docs/Animation.md sec 3.12, 4): App alone, with Qt Core for checking

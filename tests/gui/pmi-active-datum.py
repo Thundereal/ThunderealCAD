@@ -108,18 +108,29 @@ def button(which):
     return False
 
 
+def lines(tree, obj):
+    """The datum's lines in the tree, "Datum A" (1387), under the PMI set of its own part; as the
+    model's indexes, a tree item in Python goes with its line"""
+    text = "Datum %s" % obj.Letter if obj.Label == obj.Name else obj.Label
+    of = [o.Label for o in obj.InList if o.TypeId == "PMI::AnnotationSet"]
+    m = tree.model()
+    return [QtCore.QPersistentModelIndex(i) for i in m.match(
+        m.index(0, 0), QtCore.Qt.DisplayRole, text, -1,
+        QtCore.Qt.MatchExactly | QtCore.Qt.MatchRecursive) if i.parent().data() in of]
+
+
 def entry(obj, name):
     """The entry `name` of the menu of `obj`, for its view provider alone"""
     Gui.Selection.clearSelection()
     trees = [t for t in Gui.getMainWindow().findChildren(QtWidgets.QTreeWidget)
              if t.metaObject().className() == "Gui::TreeWidget" and t.isVisible()]
     for tree in trees:
-        found = tree.findItems(obj.Label, QtCore.Qt.MatchExactly | QtCore.Qt.MatchRecursive)
+        found = lines(tree, obj)
         if not found:
             continue
-        item = found[0]
-        tree.setCurrentItem(item)
-        tree.scrollToItem(item)
+        item = QtCore.QModelIndex(found[0])
+        tree.setCurrentIndex(item)
+        tree.scrollTo(item)
         pump()
         got = {}
 
@@ -135,7 +146,7 @@ def entry(obj, name):
                 QtCore.QTimer.singleShot(50, answer)
 
         QtCore.QTimer.singleShot(200, answer)
-        at = tree.visualItemRect(item).center()
+        at = tree.visualRect(QtCore.QModelIndex(found[0])).center()
         event = QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Mouse, at,
                                         tree.viewport().mapToGlobal(at))
         QtWidgets.QApplication.sendEvent(tree.viewport(), event)
@@ -149,8 +160,9 @@ def bold(obj):
     for tree in Gui.getMainWindow().findChildren(QtWidgets.QTreeWidget):
         if tree.metaObject().className() != "Gui::TreeWidget" or not tree.isVisible():
             continue
-        for item in tree.findItems(obj.Label, QtCore.Qt.MatchExactly | QtCore.Qt.MatchRecursive):
-            if item.font(0).bold():
+        for item in lines(tree, obj):
+            font = QtCore.QModelIndex(item).data(QtCore.Qt.FontRole)
+            if font is not None and font.bold():
                 return True
     return False
 

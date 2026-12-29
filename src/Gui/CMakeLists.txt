@@ -819,6 +819,7 @@ SET(Dock_Windows_HPP_SRCS
     PieMenu.h
     ToolBox.h
     Tree.h
+    TreeItemText.h
     TreeView.h
     ProjectView.h
     DAGView/DAGView.h

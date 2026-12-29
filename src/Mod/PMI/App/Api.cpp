@@ -696,11 +696,43 @@ std::vector<Callout*> Api::facing(const View* view)
     return res;
 }
 
+namespace
+{
+/// \a callouts, each datum with its targets after it. With \a view, about to
+/// come into it: a target brings its datum too, unless that is in there
+std::vector<Callout*> withTargets(const std::vector<Callout*>& callouts, const View* view)
+{
+    std::vector<Callout*> res;
+    auto add = [&res](Callout* callout) {
+        if (std::find(res.begin(), res.end(), callout) == res.end()) {
+            res.push_back(callout);
+        }
+    };
+    for (auto callout : callouts) {
+        auto datum = freecad_cast<Datum*>(callout);
+        if (auto target = freecad_cast<DatumTarget*>(callout); target && view) {
+            datum = target->getDatum();
+            if (datum && datum->inView(view)) {
+                datum = nullptr;
+            }
+        }
+        if (datum) {
+            add(datum);
+            for (auto target : datum->getTargets()) {
+                add(target);
+            }
+        }
+        add(callout);
+    }
+    return res;
+}
+}  // namespace
+
 int Api::show(View* view, const std::vector<Callout*>& callouts)
 {
     int count = 0;
     auto set = view ? view->getSet() : nullptr;
-    for (auto callout : callouts) {
+    for (auto callout : withTargets(callouts, view)) {
         if (!callout || !set || callout->getSet() != set || callout->inView(view)) {
             continue;
         }
@@ -730,7 +762,7 @@ int Api::show(View* view, const std::vector<Callout*>& callouts)
 int Api::hide(View* view, const std::vector<Callout*>& callouts)
 {
     int count = 0;
-    for (auto callout : callouts) {
+    for (auto callout : withTargets(callouts, nullptr)) {
         if (!callout || !view || !callout->inView(view)) {
             continue;
         }
@@ -742,6 +774,89 @@ int Api::hide(View* view, const std::vector<Callout*>& callouts)
         ++count;
     }
     return count;
+}
+
+Datum* Api::moveTargets(const std::vector<DatumTarget*>& targets, Datum* datum, std::string& why)
+{
+    std::vector<DatumTarget*> moved;
+    for (auto target : targets) {
+        if (target && std::find(moved.begin(), moved.end(), target) == moved.end()) {
+            moved.push_back(target);
+        }
+    }
+    auto set = moved.empty() ? nullptr : moved.front()->getSet();
+    if (!set) {
+        why = "there is no datum target of a part to move";
+        return nullptr;
+    }
+    for (auto target : moved) {
+        if (target->getSet() != set || (datum && datum->getSet() != set)) {
+            why = "a target and its datum are of one part";
+            return nullptr;
+        }
+        auto from = target->getDatum();
+        if (target->isFreezed() || (from && from->isFreezed()) || (datum && datum->isFreezed())) {
+            why = "frozen, it is not changed";
+            return nullptr;
+        }
+    }
+    // In the order of their numbers, whichever was picked first
+    std::stable_sort(moved.begin(), moved.end(), [](const DatumTarget* a, const DatumTarget* b) {
+        return a->Number.getValue() < b->Number.getValue();
+    });
+    if (!datum) {
+        auto first = moved.front();
+        auto solid = AnnotationSet::solidOf(first->calloutReference());
+        const std::string letter =
+            nextDatumLetter(set, const_cast<App::DocumentObject*>(solid));
+        datum = freecad_cast<Datum*>(set->getDocument()->addObject("PMI::Datum", "Datum"));
+        if (!datum) {
+            why = "no datum could be made";
+            return nullptr;
+        }
+        set->addObject(datum);
+        datum->Letter.setValue(letter);
+        datum->TextHeight.setValue(first->TextHeight.getValue());
+        datum->Views.setValues(first->Views.getValues());
+    }
+    std::set<Datum*> left;
+    for (auto target : moved) {
+        auto from = target->getDatum();
+        if (from == datum) {
+            continue;
+        }
+        if (from) {
+            auto rest = from->Targets.getValues();
+            rest.erase(std::remove(rest.begin(), rest.end(), target), rest.end());
+            from->Targets.setValues(rest);
+            left.insert(from);
+        }
+        long last = 0;
+        bool taken = false;
+        for (auto other : datum->getTargets()) {
+            last = std::max(last, other->Number.getValue());
+            taken = taken || other->Number.getValue() == target->Number.getValue();
+        }
+        if (taken) {
+            target->Number.setValue(last + 1);
+        }
+        auto now = datum->Targets.getValues();
+        now.push_back(target);
+        datum->Targets.setValues(now);
+        // Where the datum is seen, there and nowhere else
+        for (auto obj : set->Group.getValues()) {
+            auto view = freecad_cast<View*>(obj);
+            if (view && datum->inView(view) != target->inView(view)) {
+                datum->inView(view) ? show(view, {target}) : hide(view, {target});
+            }
+        }
+        target->touch();
+    }
+    for (auto from : left) {
+        from->touch();
+    }
+    datum->touch();
+    return datum;
 }
 
 int Api::lookFrom(View* view, const Base::Placement& camera)

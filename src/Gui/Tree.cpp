@@ -73,6 +73,7 @@
 #include <App/PropertyPythonObject.h>
 
 #include "Tree.h"
+#include "TreeItemText.h"
 #include "DragAbort.h"
 #include "CommandT.h"
 #include "Document.h"
@@ -6917,7 +6918,7 @@ bool DocumentItem::createNewItem(const Gui::ViewProviderDocumentObject& obj,
                 pdata->label = firstData->label;
                 pdata->label2 = firstData->label2;
             } else {
-                pdata->label = QString::fromUtf8(obj.getObject()->Label.getValue());
+                pdata->label = TreeItemText::of(obj);
                 pdata->label2 = QString::fromUtf8(obj.getObject()->Label2.getValue());
             }
             entry.insert(pdata);
@@ -7331,6 +7332,25 @@ int DocumentItem::findRootIndex(App::DocumentObject *childObj) {
     return first;
 }
 
+TreeItemText::~TreeItemText() = default;
+
+QString TreeItemText::of(const ViewProviderDocumentObject& vp)
+{
+    if (auto own = dynamic_cast<const TreeItemText*>(&vp)) {
+        const QString text = own->treeItemText();
+        if (!text.isEmpty())
+            return text;
+    }
+    return QString::fromUtf8(vp.getObject()->Label.getValue());
+}
+
+void TreeItemText::changed(const ViewProviderDocumentObject& vp)
+{
+    auto obj = vp.getObject();
+    if (obj && obj->getNameInDocument() && vp.getDocument())
+        vp.getDocument()->signalChangedObject(vp, obj->Label);
+}
+
 void TreeWidget::slotChangeObject(
         const Gui::ViewProviderDocumentObject& view, const App::Property &prop) {
 
@@ -7360,7 +7380,7 @@ void TreeWidget::slotChangeObject(
         return;
 
     if(&prop == &obj->Label) {
-        QString label = QString::fromUtf8(obj->Label.getValue());
+        QString label = TreeItemText::of(view);
         auto firstData = *itEntry->second.begin();
         if(firstData->label != label) {
             for(auto data : itEntry->second) {
@@ -8994,6 +9014,10 @@ void DocumentObjectItem::setData (int column, int role, const QVariant & value)
     if (role == Qt::EditRole && column<=1) {
         auto obj = object()->getObject();
         auto &label = column?obj->Label2:obj->Label;
+        // The line's own text confirmed as it is names nothing
+        if (column == 0 && value.toString() == text(0)
+                && value.toString() == TreeItemText::of(*object()))
+            return;
         std::ostringstream ss;
         ss << "Change " << getName() << '.' << label.getName();
         App::AutoTransaction committer(ss.str().c_str());
@@ -9009,7 +9033,7 @@ void DocumentObjectItem::setData (int column, int role, const QVariant & value)
         catch (const Base::AbortException &) {
             // refused, and said why: the item shows the label kept
         }
-        myValue = QString::fromUtf8(label.getValue());
+        myValue = column ? QString::fromUtf8(label.getValue()) : TreeItemText::of(*object());
     }
     QTreeWidgetItem::setData(column, role, myValue);
 }

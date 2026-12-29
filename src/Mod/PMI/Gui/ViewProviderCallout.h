@@ -32,6 +32,7 @@
 #include <Inventor/SbVec2s.h>
 #include <App/DocumentObserver.h>
 #include <Base/Placement.h>
+#include <Gui/TreeItemText.h>
 #include <Gui/ViewProviderDocumentObject.h>
 #include <Gui/ViewProviderDocumentObjectGroup.h>
 
@@ -50,6 +51,7 @@ class QMenu;
 namespace PMI
 {
 class Callout;
+class Datum;
 }
 class TopoDS_Shape;
 
@@ -95,7 +97,8 @@ private:
  * the model, coloured by its condition -- remapped amber, broken and
  * invalid red
  */
-class PMIGuiExport ViewProviderCallout: public Gui::ViewProviderDocumentObject
+class PMIGuiExport ViewProviderCallout: public Gui::ViewProviderDocumentObject,
+                                        public Gui::TreeItemText
 {
     PROPERTY_HEADER_WITH_OVERRIDE(PMIGui::ViewProviderCallout);
 
@@ -124,6 +127,21 @@ public:
     std::vector<std::string> getDisplayModes() const override;
     void setDisplayMode(const char* mode) override;
     QIcon getIcon() const override;
+    /// A datum, "Datum A", and a target, "A1", until the user names them
+    QString treeItemText() const override;
+    /** A datum's targets stand under it (register 1387). One dropped on
+     * another datum is that one's; any other thing a datum refuses.
+     */
+    std::vector<App::DocumentObject*> claimChildren() const override;
+    bool canDropObjects() const override;
+    bool canDropObject(App::DocumentObject* obj) const override;
+    /// Not dragged from where it was: a datum lets go of what is dropped
+    /// elsewhere by itself, and the group keeps it
+    bool canDragAndDropObject(App::DocumentObject* obj) const override;
+    void dropObject(App::DocumentObject* obj) override;
+    /// The targets the tree is dropping, \a obj the first of them, made
+    /// targets of \a datum, or of a new one: all at once
+    static void moveDropped(App::DocumentObject* obj, const PMI::Datum* datum);
     bool useNewSelectionModel() const override
     {
         return true;

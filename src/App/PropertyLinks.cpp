@@ -3621,7 +3621,9 @@ bool PropertyLinkSubList::isTouched() const {
     std::string subbuf;
     for(const auto &sub : _lSubList) {
         if (_lValueList[i]) {
-            if(*it++ != linkRevision(_lValueList[i])
+            // A copy, as a transaction keeps one, was never read: it has no revisions
+            if(it == itEnd
+                    || *it++ != linkRevision(_lValueList[i])
                     || _checkRevisions(_lValueList[i], subbuf, sub, it, itEnd))
                 return true;
         }

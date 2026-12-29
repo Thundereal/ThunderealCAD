@@ -109,6 +109,7 @@
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
 
+#include "ActiveDatum.h"
 #include "TaskCallout.h"
 #include "TaskClip.h"
 #include "ViewProviderCallout.h"
@@ -858,6 +859,29 @@ void ViewProviderCallout::setupContextMenu(QMenu* menu, QObject* receiver, const
                 Gui::Application::Instance->getViewProvider(which.getObject()));
             if (vp) {
                 vp->reattach();
+            }
+        });
+    }
+    // The next datum targets go to it (register 1386). The desktop's: which is
+    // active its 3D views say
+    if (auto datum = freecad_cast<PMI::Datum*>(getObject());
+        datum && datum->getDocument() && !Gui::ViewerContext::current()) {
+        const bool on = ActiveDatum::of(datum->getDocument()) == datum;
+        auto act = menu->addAction(
+            on ? QCoreApplication::translate("PMIGui::ViewProviderCallout", "Let go")
+               : QCoreApplication::translate("PMIGui::ViewProviderCallout", "Make active"));
+        act->setObjectName(QStringLiteral("PMIDatumActive"));
+        act->setToolTip(QCoreApplication::translate(
+            "PMIGui::ViewProviderCallout",
+            "The next datum targets are made for the active datum, with no need to select it"));
+        App::DocumentObjectT which(datum);
+        QObject::connect(act, &QAction::triggered, act, [which, on]() {
+            auto obj = freecad_cast<PMI::Datum*>(which.getObject());
+            if (obj && on) {
+                ActiveDatum::letGo(obj->getDocument());
+            }
+            else if (obj) {
+                ActiveDatum::set(obj);
             }
         });
     }

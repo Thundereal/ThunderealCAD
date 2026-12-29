@@ -73,6 +73,7 @@
 
 #include "PanelWidth.h"
 #include "PropertyExactUnitItem.h"
+#include "ActiveDatum.h"
 #include "TaskCallout.h"
 #include "TaskGeometricTolerance.h"
 #include "ViewProviderCallout.h"
@@ -220,6 +221,17 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
     _hidden->setWordWrap(true);
     _hidden->hide();
     form->addRow(_hidden);
+    _nextTarget = new QLabel(this);
+    _nextTarget->setObjectName(QStringLiteral("nextTarget"));
+    _nextTarget->setWordWrap(true);
+    _nextTarget->setTextFormat(Qt::RichText);
+    _nextTarget->hide();
+    connect(_nextTarget, &QLabel::linkActivated, this, [this](const QString&) {
+        if (auto obj = object()) {
+            ActiveDatum::letGo(obj->getDocument());
+        }
+    });
+    form->addRow(_nextTarget);
     if (obj->isDerivedFrom<PMI::Datum>()) {
         addLetter(form);
     }
@@ -355,6 +367,23 @@ void TaskCallout::sayHidden()
     _hidden->setVisible(view != nullptr);
 }
 
+void TaskCallout::sayNextTarget()
+{
+    auto obj = object();
+    auto datum = obj ? ActiveDatum::of(obj->getDocument()) : nullptr;
+    if (datum) {
+        const QString letter = QString::fromUtf8(datum->Letter.getValue());
+        _nextTarget->setText(
+            tr("Next datum target: <b>%1</b>. <a href=\"new\">Start a new datum instead</a>")
+                .arg((letter + QString::number(ActiveDatum::next(datum))).toHtmlEscaped()));
+        _nextTarget->setToolTip(tr("Datum %1 is active: pick a spot and choose Datum target, and "
+                                   "the target is one of this datum. It ends when this panel "
+                                   "closes.")
+                                    .arg(letter));
+    }
+    _nextTarget->setVisible(datum != nullptr);
+}
+
 void TaskCallout::fill()
 {
     auto obj = object();
@@ -366,6 +395,7 @@ void TaskCallout::fill()
     _name->setText(name);
     _name->setToolTip(name);
     sayHidden();
+    sayNextTarget();
     if (auto datum = freecad_cast<PMI::Datum*>(obj)) {
         const QString letter = QString::fromUtf8(datum->Letter.getValue());
         if (_letter->text() != letter && !_letter->hasFocus()) {
@@ -1926,6 +1956,14 @@ void TaskDlgCallout::eyesChanged(const App::Document* doc)
     }
 }
 
+void TaskDlgCallout::nextTargetChanged(const App::Document* doc)
+{
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    if (mine && !mine->_ended && mine->object() && mine->object()->getDocument() == doc) {
+        mine->_widget->sayNextTarget();
+    }
+}
+
 void TaskDlgCallout::startPick()
 {
     _widget->startPick();
@@ -1941,6 +1979,9 @@ void TaskDlgCallout::keep()
     endStep();
     if (_height > 0.0) {
         PMIGuiParams::setTextHeight(_height);
+    }
+    if (auto host = this->host()) {
+        ActiveDatum::letGo(host->getDocument());
     }
 }
 
@@ -1969,6 +2010,9 @@ bool TaskDlgCallout::reject()
     // not aborted: what was cancelled is offered for Redo (1190)
     auto host = this->host();
     auto gdoc = host ? Gui::Application::Instance->getDocument(host->getDocument()) : nullptr;
+    if (host) {
+        ActiveDatum::letGo(host->getDocument());
+    }
     endStep();
     Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
     if (gdoc && !_steps.empty()) {

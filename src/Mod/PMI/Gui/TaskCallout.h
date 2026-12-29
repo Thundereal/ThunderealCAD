@@ -107,6 +107,9 @@ public:
     /// does not show it: gone on to from the group, it would be looked for in
     /// vain (register 1241)
     void sayHidden();
+    /// Said below it while a datum is active: which target the next spot is
+    /// (ActiveDatum, register 1386), with a link to let go of the datum
+    void sayNextTarget();
     /// A note just made: its text selected and the keys going to it
     void typeText();
     /// The text height the user gave in this panel, typed or applied to all;
@@ -220,6 +223,7 @@ private:
     /// Whose panel it is, at its head
     QLabel* _name = nullptr;
     QLabel* _hidden = nullptr;
+    QLabel* _nextTarget = nullptr;
     bool _filling = false;
     bool _heightGiven = false;
     std::vector<Side> _sides;
@@ -334,6 +338,8 @@ public:
     /// What shows of \a doc's annotations changed: another PMI view is active,
     /// or an eye was clicked
     static void eyesChanged(const App::Document* doc);
+    /// Another datum of \a doc is active, or none, or it has a target more
+    static void nextTargetChanged(const App::Document* doc);
     /// Reattach from the menu: the panel waits for a pick at once
     void startPick();
     /** \a going are about to be deleted (register 1241). The panel goes on

@@ -436,3 +436,10 @@ class document_object:
 
     def __init__(self):
         pass
+
+    def dumps(self):
+        # the open IFC file is no value to write down, it is opened again when it is needed
+        return None
+
+    def loads(self, state):
+        return None

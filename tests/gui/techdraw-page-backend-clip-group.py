@@ -117,8 +117,15 @@ def look():
                                       v.viewport().metaObject().className()))
 
 
+def in_pixels(v, rect):
+    """A rectangle in the widget's points, in the pixels of its picture"""
+    ratio = v.viewport().devicePixelRatioF()
+    return QtCore.QRect(QtCore.QPoint(round(rect.left() * ratio), round(rect.top() * ratio)),
+                        QtCore.QSize(round(rect.width() * ratio), round(rect.height() * ratio)))
+
+
 def clip_rect(v):
-    """The clip's frame in the widget's pixels, a pixel inside it"""
+    """The clip's frame in the widget's points, a point inside it"""
     tl = v.mapFromScene(QtCore.QPointF((CLIP_X - CLIP_W / 2) * 10.0,
                                        -(CLIP_Y + CLIP_H / 2) * 10.0))
     br = v.mapFromScene(QtCore.QPointF((CLIP_X + CLIP_W / 2) * 10.0,
@@ -141,8 +148,9 @@ def grab(tag):
     pump(1.0)
     img = v.viewport().grab().toImage()
     img = img.convertToFormat(QtGui.QImage.Format_RGB32)
+    img.setDevicePixelRatio(1.0)
     img.save(os.path.join(OUT, tag + ".png"))
-    SEEN[tag] = (img, clip_rect(v), view_rect(v),
+    SEEN[tag] = (img, in_pixels(v, clip_rect(v)), in_pixels(v, view_rect(v)),
                  int(v.property("vgItemsCovered") or 0))
     note("NOTE %s: clip %s, view %s, layer covered %d items" % (
         tag, SEEN[tag][1].getRect(), SEEN[tag][2].getRect(), SEEN[tag][3]))

@@ -12263,6 +12263,26 @@ file open (host, pid, time).
    meantime has already been merged, so that save writes.
 5. **After the write, the branch is closed** (`closed` set); its rows stay.
 
+**What does not come whole is not written over** (register 1379, 2026-12-29).
+An import that stops at a row, or at the file as found, says so and keeps
+what came before (F8, 30.14). A pull warned about it, merged what there was
+and the save wrote the file: the rest was gone. Such a save stops now. The
+file is left byte for byte, nothing is merged, `getLastSavePull()['stopped']`
+has the reason, and a box says it and offers another name
+(`Base::FileException`). The next save tries again, and goes on with the
+branch the rows are on. A file without history whose document this program
+cannot read whole -- an object of a kind it does not have -- is one of these.
+
+It met every save by a command: Save, Save All, Save as a window closes, a
+macro. A command may not change a document that is still being filled in
+(`UserEditGuard`), and the document the rows are replayed in has just been
+opened, so the import stopped at its first change. That document is the
+program's: `_pullFromDisk()`, `importFork()` and `importLinksOnly()` stand the
+guard down (`UserEditSuspend`), as `openDocument()` does, after asking it about
+the document itself; so does `openFileBranch()` while it moves what it opened
+to the branch's tip.
+`GuiSaveTakesInAnothersSave`, `testASaveThatCannotTakeItAllWritesNothing`.
+
 **What the next pull comes as.** The other process's next rows start from
 the merge this save wrote, so the import never continues the branch. Under
 F7 (30.14) a later import continues a branch only when nothing moved on

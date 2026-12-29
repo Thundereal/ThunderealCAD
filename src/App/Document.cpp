@@ -8546,6 +8546,11 @@ std::vector<std::string> Document::fileOpeners() const
 
 void Document::_pullFromDisk(const std::string& file)
 {
+    // Whoever saves: a command that does is not the one that changes what the
+    // merge reads into (register 1379), see UserEditSuspend. This document
+    // itself still being filled in is another matter.
+    checkUserEdit(this, nullptr, nullptr);
+    UserEditSuspend program;
     const auto start = std::chrono::steady_clock::now();
     // A copy of the file as it is: the import reads the document's own file
     // as that document's, and refuses it. A copy of its own each time, as
@@ -13405,8 +13410,13 @@ Document* Document::openFileBranch(const std::shared_ptr<FileHistory>& history,
     if (!doc || (open && !open->detached()))
         doc = _openVersionDocument(history, anchor, createView, nullptr, false);
     TransactionLog* dlog = doc->getTransactionLog();
-    if (dlog && dlog->branch() != b.id)
+    if (dlog && dlog->branch() != b.id) {
+        // Moved to the tip by the program, whoever asked for it (register
+        // 1379). Not over the opening: a load a command starts is known as
+        // that command's (Gui::Application::refreshLiveLoad)
+        UserEditSuspend program;
         doc->switchBranch(branch);
+    }
     return doc;
 }
 
@@ -19325,6 +19335,8 @@ std::string Document::importLinksOnly(int64_t base, const std::string& file)
     // docs/TransactionLogJournal.md sec 35.15 G1: their file is ours at `base`; the
     // branch is for its links, which the set's import relinks.
     OperationScope scope;   // sec 27.38
+    checkUserEdit(this, nullptr, nullptr);
+    UserEditSuspend program;   // as in importFork()
     checkNotFrozen("import a file's history");
     TransactionLog* log = getTransactionLog();
     if (!log)
@@ -19891,6 +19903,11 @@ Document::ImportResult Document::importFork(const std::string& path, const std::
                                             const std::string& sender)
 {
     OperationScope scope;   // sec 27.38
+    // The rows go into a document of the program's own, which it has just
+    // opened for them: "still being filled in" is this, not a load a command
+    // would come in the way of (register 1379).
+    checkUserEdit(this, nullptr, nullptr);
+    UserEditSuspend program;
     // Sec 35 L1: what the import opens of their files is closed after it,
     // and their links come mapped to this file's folder.
     SideDocuments side;

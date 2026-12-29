@@ -6,6 +6,9 @@ that does not start the padlock stayed shut over them. Claims:
   - a runtime that is there but broken: the padlock is shut before a formula
     asks for it, and open after the first one ran, with the reason in its
     tooltip; the formula has its result;
+  - the tooltip is brought up to date as it is asked for, also once the pointer was over the
+    model (1414: Gui::ToolTip's filter, there from the first preselection on, showed the text
+    there was);
   - the Report view says once that formulas run without the sandbox;
   - no runtime there at all: a click on the padlock offers the install
     though the sandbox is switched on; No leaves everything as it was.
@@ -110,6 +113,18 @@ def run():
         ),
     )
     check("its tooltip says so", "cannot be used" in button.toolTip(), button.toolTip()[:200])
+    FreeCADGui.Selection.setPreselection(obj)
+    pump(0.2)
+    FreeCADGui.Selection.clearPreselection()
+    button.setToolTip("of before")
+    QtWidgets.QApplication.sendEvent(
+        button,
+        QtGui.QHelpEvent(
+            QtCore.QEvent.ToolTip, QtCore.QPoint(2, 2), button.mapToGlobal(QtCore.QPoint(2, 2))
+        ),
+    )
+    check("once the pointer was over the model it is brought up to date still",
+          "cannot be used" in button.toolTip(), button.toolTip()[:200])
     said = reported().count("Formulas run without the sandbox")
     check("the Report view says it once", said == 1, said)
 

@@ -17,6 +17,8 @@ does" (1385). The lists had the steps' names alone. Claims:
   9. it is the panel's text, word by word;
  10. a step of 2000 objects is told of within a second, and a hover while the log writes them
      does not wait for it;
+ 14. all of this also once the pointer was over the model: the first preselection puts
+     Gui::ToolTip's filter on every tooltip asked for, and it answered with the step's name (1414);
  11. at the right edge of the screen, at the left one, and where the list leaves no room at either
      side, the tooltip is whole on the screen and over neither the list nor an edit's own (1397);
  12. in a document opened at a version a step made there has its own tooltip;
@@ -160,6 +162,14 @@ def a_step(doc):
     menu.close()
     pump(200)
     return text
+
+
+def over_the_model(doc):
+    """What the pointer over a face does: from here on Gui::ToolTip is asked first"""
+    FreeCADGui.Selection.setPreselection(doc.Box, "Face1")
+    pump(200)
+    FreeCADGui.Selection.clearPreselection()
+    pump(200)
 
 
 def back_and_forth(doc, text):
@@ -435,6 +445,10 @@ def run():
         step(doc, "Plate", make)
         step(doc, "Length", lambda: setattr(doc.Box, "Length", 25))
         text = a_step(doc)
+        over_the_model(doc)
+        found = tips(count=2)
+        check("14. a step's tooltip is the same once the pointer was over the model",
+              found and found[0][1] == text and has("Made Plate", found[1][1]), found)
         back_and_forth(doc, text)
         an_edit(doc)
         two_documents(doc)

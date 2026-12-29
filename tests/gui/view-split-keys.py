@@ -17,7 +17,9 @@ Claims:
   - in a spreadsheet the typed V starts a cell's text, as ever; the commands work
     there (Std_ViewSplitRight and the others are active, and split);
   - the tool tips of the corner handles, the border and the menu button, and the
-    cell's menu, tell the keys in force: the user's own once they are changed;
+    cell's menu, tell the keys in force: the user's own once they are changed, and also
+    once the pointer was over the model (1414: Gui::ToolTip's filter, there from the first
+    preselection on, answered for them without the keys);
   - each command's tool tip tells the handle that does the same.
 """
 import os
@@ -310,6 +312,14 @@ def told():
     check("told: ... the button's",
           holds(seen["button"], ("Split view right", "V, Right"),
                 ("Maximize view", "V, M")), seen["button"])
+    FreeCADGui.Selection.setPreselection(doc.Box, "Face1")
+    settle()
+    FreeCADGui.Selection.clearPreselection()
+    settle()
+    after = tips()
+    for where, tip in seen.items():
+        check("told: ... the same once the pointer was over the model: " + where,
+              after[where] == tip, after[where])
     entries = menu_of(cells()[0][0])
     check("told: the cell's menu has them beside the entries",
           {f"{name}\t{written(key)}" for name, key in (

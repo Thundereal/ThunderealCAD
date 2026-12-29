@@ -19,7 +19,9 @@ Claims:
     and it is hidden again once the sequence is over;
   - the bar has a userEnabled property; with it off a running sequence
     does not show the bar and neither does a registration, and with it
-    back on a sequence shows it again.
+    back on a sequence shows it again;
+  - with the pointer resting on it, the list of what runs has no plain tooltip
+    beside it, also once the pointer was over the model (1414).
 
 Scored against the tree before the change: see the commit message.
 """
@@ -29,7 +31,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -113,8 +115,30 @@ def run():
             check("and neither does a registration", not bar.isVisible())
             mw.removeStatusBarItem("GuiTestProbe3")
             bar.setProperty("userEnabled", True)
-            shown, _ = run_sequence()
+            # The first preselection puts Gui::ToolTip's filter on every tooltip asked for
+            box = FreeCAD.newDocument("Progress").addObject("App::FeaturePython", "Box")
+            FreeCADGui.Selection.setPreselection(box)
+            FreeCADGui.Selection.clearPreselection()
+
+            def rested_on():
+                """What is shown over the window with the pointer resting on the bar"""
+                bar.setToolTip("Remaining: 00:00:09")   # as a long sequence's own
+                at = QtCore.QPointF(3, 3)
+                QtWidgets.QApplication.sendEvent(bar, QtGui.QHoverEvent(
+                    QtCore.QEvent.HoverEnter, at, at, QtCore.QPointF(-1, -1)))
+                QtWidgets.QApplication.sendEvent(bar, QtGui.QHelpEvent(
+                    QtCore.QEvent.ToolTip, at.toPoint(), bar.mapToGlobal(at.toPoint())))
+                settle(0.5)
+                seen = [w.metaObject().className() for w in QtWidgets.QApplication.topLevelWidgets()
+                        if w.isVisible() and w.windowType() == QtCore.Qt.ToolTip]
+                QtWidgets.QApplication.sendEvent(bar, QtGui.QHoverEvent(
+                    QtCore.QEvent.HoverLeave, QtCore.QPointF(-1, -1), QtCore.QPointF(-1, -1), at))
+                return seen
+
+            shown, seen = run_sequence(rested_on)
             check("with it back on a sequence shows it again", shown)
+            check("the list of what runs is shown by itself", len(seen) == 1, seen)
+            FreeCAD.closeDocument("Progress")
             check("and it is hidden once that is over", not bar.isVisible())
     except Exception:
         note("ABORT:\n" + traceback.format_exc())

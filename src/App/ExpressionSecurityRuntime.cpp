@@ -930,6 +930,8 @@ void checkHostPath(Permission perm, const std::string &path)
     // Std_Open from a guest.  A command with no picker blessed nothing.
     if (!target.empty() && pathBlessed(target))
         return;
+    if (perm == Permission::FsRead && OwnCopy::take(target))
+        return;
     checkPermission(perm, target.empty() ? std::string("*") : target);
 }
 

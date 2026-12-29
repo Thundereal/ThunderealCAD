@@ -8893,6 +8893,7 @@ void Document::_pullFromDisk(const std::string& file)
         ~Cleanup()
         {
             d->pullLabel.clear();
+            d->pullCopy.clear();
             d->pullBase = 0;
             Base::FileInfo(dir).deleteDirectoryRecursive();
         }
@@ -8911,6 +8912,7 @@ void Document::_pullFromDisk(const std::string& file)
             "it under another name. File";
         THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
     }
+    d->pullCopy = copy;
     d->pullLabel = fi.fileNamePure()
         + (saved.modifiedBy.empty() ? std::string(" saved elsewhere")
                                     : " saved by " + saved.modifiedBy);
@@ -20400,8 +20402,17 @@ Document::ImportResult Document::_importState(const std::string& path, const std
     const bool opened = !theirs;
     if (theirs)
         theirs->commitImplicitTransaction();
-    else
+    else {
+        // A save a guest asked for: the copy a pull has made is the
+        // program's to read, and that alone. The file it was made of needs no
+        // check of its own: a pull is only of the file this document was
+        // read from or written to (isFileChangedElsewhere()), whatever a
+        // guest writes to FileName
+        std::optional<ExpressionSecurity::OwnCopy> own;
+        if (!d->pullCopy.empty() && path == d->pullCopy)
+            own.emplace(path);
         theirs = app.openDocument(path.c_str(), false);
+    }
     if (!theirs || theirs == this)
         THROWM(Base::RuntimeError, "cannot open '" + path + "'");
     auto closeTheirs = [&]() {

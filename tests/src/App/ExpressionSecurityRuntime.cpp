@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <random>
+#include <stdexcept>
 
 #include "App/Application.h"
 #include "App/Document.h"
@@ -236,6 +237,31 @@ TEST_F(ExpressionSecurityRuntimeTest, aSaveToAFileNotTheDocumentsOwnIsChecked)
     _doc->FileName.setValue(own);
     std::remove(own.c_str());
     std::remove(other.c_str());
+}
+
+// Register 1344: the program's own copy of a file passes one check, while the
+// open it was made for lasts.
+TEST_F(ExpressionSecurityRuntimeTest, theProgramsOwnCopyPassesOneCheck)
+{
+    clearBlessedPaths();
+    const std::string copy = "/tmp/fcx-f1-doc/pull/1/a.FCStd";
+    Runtime::Scope scope(_obj);
+    {
+        OwnCopy own(copy);
+        EXPECT_THROW(checkHostPath(Permission::FsWrite, copy), PermissionNeededException);
+        EXPECT_THROW(checkHostPath(Permission::FsRead, "/tmp/fcx-f1-doc/pull/1/b.FCStd"),
+                     PermissionNeededException);
+        EXPECT_NO_THROW(checkHostPath(Permission::FsRead, copy));
+        EXPECT_THROW(checkHostPath(Permission::FsRead, copy), PermissionNeededException);
+    }
+    // the open failed before it asked: nothing is left for the next one
+    try {
+        OwnCopy own(copy);
+        throw std::runtime_error("the import");
+    }
+    catch (const std::runtime_error &) {
+    }
+    EXPECT_THROW(checkHostPath(Permission::FsRead, copy), PermissionNeededException);
 }
 
 namespace {

@@ -447,6 +447,8 @@ struct DocumentP
     /// importFork() of the file as another process left it: the name it
     /// comes under, and the row of a file without history to start from.
     std::string pullLabel;
+    /// the copy that pull made of the file, and reads
+    std::string pullCopy;
     int64_t pullBase {0};
 #ifdef USE_OLD_DAG
     DependencyList DepList;

@@ -398,6 +398,29 @@ void clearBlessedPaths()
     blessedPaths().clear();
 }
 
+// Of the thread that opens: no other thread's check takes it
+static thread_local OwnCopy *ownCopy = nullptr;
+
+OwnCopy::OwnCopy(const std::string &p)
+    : path(normalizeHostPath(p))
+    , before(ownCopy)
+{
+    ownCopy = this;
+}
+
+OwnCopy::~OwnCopy()
+{
+    ownCopy = before;
+}
+
+bool OwnCopy::take(const std::string &target)
+{
+    if (!ownCopy || target.empty() || ownCopy->path != target)
+        return false;
+    ownCopy->path.clear();
+    return true;
+}
+
 std::optional<Permission> pseudoPropertyPermission(
         const std::string &pseudoName, std::string *hostModule)
 {

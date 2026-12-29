@@ -17900,6 +17900,74 @@ class OneFileOneDocumentCases(unittest.TestCase):
         self.assertIn("Touched", doc.A.State)
         self.assertEqual(doc.A.Integer, 7)
 
+    def testNorWhenThatDocumentIsClosedSince(self):
+        # What it saved is in the file as before, whether it is open or not. A
+        # save that takes it in is as good as one refused
+        for folder in (False, True):
+            with self.subTest(form="folder" if folder else "file"):
+                doc, name = self.saved(folder)
+                second, _ = self.saved(folder, self.dir, "Second")
+                path = os.path.join(self.real, name)
+                second.FileName = path
+                self.change(doc, "A", 5)
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                self.change(second, "B", 7)
+                try:
+                    second.save()
+                    after = (5, 7)
+                except Exception as e:
+                    self.assertIn("Not saved", str(e))
+                    after = (5, 1)
+                self.assertEqual(self.inTheFile(path), after)
+            self.tearDown()
+            self.setUp()
+
+    def testOneLoadedAfreshSavesOverNoneClosedSince(self):
+        # The same with a second document that has read the file, by load()
+        for folder in (False, True):
+            with self.subTest(form="folder" if folder else "file"):
+                doc, name = self.saved(folder)
+                path = os.path.join(self.real, name)
+                second = FreeCAD.newDocument("Second")
+                second.load(path)
+                second.UndoMode = 1
+                self.change(doc, "A", 5)
+                self.change(second, "B", 7)
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                try:
+                    second.save()
+                    after = (5, 7)
+                except Exception as e:
+                    self.assertIn("Not saved", str(e))
+                    after = (5, 1)
+                self.assertEqual(self.inTheFile(path), after)
+            self.tearDown()
+            self.setUp()
+
+    def testOneOpenInPartIsReadWholeByAnotherWay(self):
+        self.each(self.readWhole)
+
+    def readWhole(self, folder, other):
+        # A file open in part, for the link of another document alone
+        part, name = self.saved(folder)
+        path = os.path.join(self.real, name)
+        main = FreeCAD.newDocument("OneFileMain")
+        main.addObject("App::Link", "L").LinkedObject = part.A
+        mainPath = os.path.join(self.real, "OneFileMain.FCStd")
+        main.saveAs(mainPath)
+        self.closeAll()
+        main = FreeCAD.openDocument(mainPath)
+        part = main.L.LinkedObject.Document
+        self.assertIsNone(part.getObject("B"), "precondition: it is open in part")
+        count = len(FreeCAD.listDocuments())
+        whole = FreeCAD.openDocument(os.path.join(other, name))
+        self.assertEqual(whole.B.Integer, 1)
+        self.assertEqual(len(FreeCAD.listDocuments()), count)
+        self.assertEqual(main.L.LinkedObject, whole.A)
+
+
     def testACopyElsewhereIsAnotherDocument(self):
         doc, name = self.saved(False)
         elsewhere = os.path.join(self.dir, "elsewhere")

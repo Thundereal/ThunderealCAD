@@ -53,6 +53,7 @@ void PropertyPath::setValue(const Toolpath& pa)
 
 const Toolpath& PropertyPath::getValue() const
 {
+    checkRead();
     return _Path;
 }
 
@@ -100,7 +101,21 @@ void PropertyPath::Save(Base::Writer& writer) const
     // this property owns. Left to itself it would use the object name, and a
     // compound path holding several toolpaths would collide with itself.
     _Path.setFileName(getFileName().c_str());
+    if (lostDocFile()) {
+        // Not the path without a command it reads as: what there is of its file
+        _Path.saveReference(writer, writer.addFile(getFileName(".nc"), this));
+        return;
+    }
     _Path.Save(writer);
+}
+
+void PropertyPath::docFileNotThere(const Base::LostDocFile& file)
+{
+    // The commands made of a damaged file are not its path
+    aboutToSetValue();
+    _Path.clear();
+    hasSetValue();
+    setLostDocFile(file);
 }
 
 void PropertyPath::Restore(Base::XMLReader& reader)

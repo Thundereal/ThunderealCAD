@@ -313,6 +313,11 @@ void PropertyHatchLines::SaveDocFile(Base::Writer& writer) const
     }
 }
 
+void PropertyHatchLines::docFileNotThere(const Base::LostDocFile& /*file*/)
+{
+    clear();
+}
+
 void PropertyHatchLines::RestoreDocFile(Base::Reader& reader)
 {
     Base::InputStream str(reader, true);

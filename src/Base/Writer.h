@@ -245,6 +245,21 @@ public:
     const std::string &addFile(const std::string &Name, const Base::Persistence *Object) {
         return addFile(Name.c_str(),Object);
     }
+    /** For a file that was not in the document read, or could not be read: its
+     * name is kept, and what there is of it is written as it was. addFile() does
+     * so for an object whose value is one file (Persistence::lostDocFile()); one
+     * that has several files asks for each. `Name` is what it would be called
+     * now. Gives the name to write into the XML.
+     */
+    const std::string &addLostFile(const char* Name, const LostDocFile &lost);
+    const std::string &addLostFile(const std::string &Name, const LostDocFile &lost) {
+        return addLostFile(Name.c_str(), lost);
+    }
+    /** For one file of an object that has several, of which others may be lost
+     * (addLostFile()): this one is written by the object, whatever its
+     * lostDocFile() says.
+     */
+    const std::string &addWholeFile(const char* Name, const Base::Persistence *Object);
     /// process the requested file storing
     virtual void writeFiles() = 0;
 

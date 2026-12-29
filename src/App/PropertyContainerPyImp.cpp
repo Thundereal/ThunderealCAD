@@ -65,6 +65,7 @@ PyObject*  PropertyContainerPy::getPropertyByName(PyObject *args)
 
     App::Property* prop = getPropertyContainerPtr()->getPropertyByName(pstr);
     if (prop) {
+        prop->checkRead();
         if(!checkOwner || (checkOwner==1 && prop->getContainer()==getPropertyContainerPtr()))
             return prop->getPyObject();
         if(checkOwner == 2) {
@@ -669,6 +670,7 @@ PyObject *PropertyContainerPy::getCustomAttributes(const char* attr) const
     }
     Property *prop = getPropertyContainerPtr()->getPropertyByName(attr);
     if (prop) {
+        prop->checkRead();
         PyObject* pyobj = prop->getPyObject();
         if (!pyobj && PyErr_Occurred()) {
             // the Python exception is already set

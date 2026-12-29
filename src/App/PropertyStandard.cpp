@@ -3210,6 +3210,9 @@ void PropertyAppearanceList::aboutToSetValue()
     if (!_holder) {
         PropertyLists::aboutToSetValue();
     }
+    else {
+        setLostDocFile({});
+    }
 }
 
 void PropertyAppearanceList::hasSetValue()

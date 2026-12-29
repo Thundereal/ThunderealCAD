@@ -668,42 +668,10 @@ public:
 
     void afterRestore() override;
 
-    /** The value is one file of the document, and may be without it, or with
-     * one that cannot be read (register 1304, 1343). Of the value, not of the moment: gone with the next one set, an
-     * empty one too, kept by a read, a touch or a move.
-     */
-    //@{
     void docFileNotThere(const Base::LostDocFile &file) override;
-    const Base::LostDocFile *lostDocFile() const override;
-    void takeLostDocFile(const Property &from) override;
-    /// Whose value is lost, and that it is, for who sees the document
-    std::string whyLost() const;
-    /// Whether any value ever was, in this process: what asks each object first
-    static bool anyLost();
 
 protected:
-    void aboutToSetValue() override;
-    /** Asked where the value is read: throws where it is lost and the reader is
-     * another object being made anew (DocumentObject::executingObject()).
-     */
-    void checkRead() const
-    {
-        if (!_lostDocFile.empty())
-            refuseRead(true);
-    }
-    /** As checkRead(), where the names of its elements are asked for: noted, and
-     * nothing thrown. A link does that while it is being set.
-     */
-    void noteRead() const
-    {
-        if (!_lostDocFile.empty())
-            refuseRead(false);
-    }
-
-private:
-    void refuseRead(bool raise) const;
-    Base::LostDocFile _lostDocFile;
-    //@}
+    std::string lostValueName() const override;
 };
 
 } // namespace App

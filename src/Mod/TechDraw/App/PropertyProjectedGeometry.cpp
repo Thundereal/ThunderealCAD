@@ -556,6 +556,11 @@ void PropertyProjectedGeometry::SaveDocFile(Base::Writer& writer) const
     Part::TopoShape(both).exportBrep(writer.Stream(), true);
 }
 
+void PropertyProjectedGeometry::docFileNotThere(const Base::LostDocFile& /*file*/)
+{
+    clear();
+}
+
 void PropertyProjectedGeometry::RestoreDocFile(Base::Reader& reader)
 {
     Part::TopoShape shape;

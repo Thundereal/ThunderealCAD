@@ -6584,9 +6584,12 @@ void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
         else if (d->snapshotForWorkers && WorkerPool::runsByALink(**it))
             writer.Stream() << (WorkerPool::runsByAWrite(**it) ? "Touched=\"1\" "
                                                                : "Touched=\"1\" Waits=\"1\" ");
-        if ((*it)->testStatus(ObjectStatus::Error)) {
+        // A value that is lost puts it in error by itself at the next open. Not
+        // written, that error is gone with its reason where the value can be
+        // read from what is saved here (register 1341)
+        auto desc = getErrorDescription(*it);
+        if ((*it)->testStatus(ObjectStatus::Error) && !(desc && (*it)->whyLost() == desc)) {
             writer.Stream() << "Invalid=\"1\" ";
-            auto desc = getErrorDescription(*it);
             if(desc)
                 writer.Stream() << "Error=\"" << Property::encodeAttribute(withoutFolders(desc))
                                 << "\" ";
@@ -10666,22 +10669,21 @@ void Document::noteNotRead(const PropertyContainer& container, const std::string
 std::vector<NotRestored> Document::lostValues() const
 {
     std::vector<NotRestored> lost;
-    if (!PropertyComplexGeoData::anyLost())
+    if (!Property::anyLost())
         return lost;
     std::vector<Property*> props;
     for (auto obj : d->objectArray) {
         props.clear();
         obj->getPropertyList(props);
         for (auto prop : props) {
-            auto geo = Base::freecad_dynamic_cast<PropertyComplexGeoData>(prop);
-            if (!geo || !geo->lostDocFile())
+            if (!prop->lostDocFile())
                 continue;
             NotRestored one;
             one.id = obj->getID();
             one.object = obj->getNameInDocument();
             one.label = obj->Label.getStrValue();
-            one.property = geo->getName();
-            one.why = geo->whyLost();
+            one.property = prop->getName();
+            one.why = prop->whyLost();
             lost.push_back(std::move(one));
         }
     }
@@ -22191,8 +22193,10 @@ bool Document::afterRestore(const std::vector<DocumentObject *> &objArray, bool 
         }
 
         // One whose value is lost is in error with that, and due: one that
-        // makes its value is made again at the next recompute (register 1304)
-        const std::string lost = obj->isError() ? std::string() : obj->whyLost();
+        // makes its value is made again at the next recompute (register 1304).
+        // A copy of one that was in error is, but does not know why
+        const std::string lost = obj->isError() && getErrorDescription(obj) ? std::string()
+                                                                            : obj->whyLost();
         if (!lost.empty()) {
             FC_ERR(obj->getFullName() << ": " << lost);
             d->addRecomputeLog(lost, obj);

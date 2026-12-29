@@ -125,6 +125,8 @@ public:
     void Restore(Base::XMLReader& reader) override;
     void SaveDocFile(Base::Writer& writer) const override;
     void RestoreDocFile(Base::Reader& reader) override;
+    /// None: it is projected again
+    void docFileNotThere(const Base::LostDocFile& file) override;
     //! A worker's result put in for the view's execute(): the view installs
     //! the projection here, once every value of the entry is in (the put-in's
     //! RestoreBatch) and before the view's dimensions are asked

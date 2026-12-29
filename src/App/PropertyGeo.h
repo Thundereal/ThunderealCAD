@@ -687,11 +687,19 @@ protected:
     void checkRead() const
     {
         if (!_lostDocFile.empty())
-            refuseRead();
+            refuseRead(true);
+    }
+    /** As checkRead(), where the names of its elements are asked for: noted, and
+     * nothing thrown. A link does that while it is being set.
+     */
+    void noteRead() const
+    {
+        if (!_lostDocFile.empty())
+            refuseRead(false);
     }
 
 private:
-    void refuseRead() const;
+    void refuseRead(bool raise) const;
     std::string _lostDocFile;
     //@}
 };

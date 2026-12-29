@@ -1542,6 +1542,7 @@ TopoShape PropertyPartShape::getShape() const
 const Data::ComplexGeoData* PropertyPartShape::getComplexData() const
 {
     ensureRestored();
+    noteRead();
     _Shape.initCache(-1);
     if (Feature::isElementMappingDisabled(getContainer()))
         return &_ShapeNoName;
@@ -1551,6 +1552,7 @@ const Data::ComplexGeoData* PropertyPartShape::getComplexData() const
 Base::BoundBox3d PropertyPartShape::getBoundingBox() const
 {
     ensureRestored();
+    checkRead();
     Base::BoundBox3d box;
     if (_Shape.getShape().IsNull())
         return box;

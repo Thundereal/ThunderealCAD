@@ -219,6 +219,17 @@ DocumentObject::MadeAnew::~MadeAnew()
     _executingObject = _was;
 }
 
+DocumentObject::RunNotes::RunNotes()
+    : _lostRead(takeLostRead())
+    , _inputViolation(takeInputViolation())
+{}
+
+DocumentObject::RunNotes::~RunNotes()
+{
+    ::_lostRead.swap(_lostRead);
+    ::_inputViolation.swap(_inputViolation);
+}
+
 void DocumentObject::reportLostRead(const std::string &why)
 {
     if (_lostRead.empty())

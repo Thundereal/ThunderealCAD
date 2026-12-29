@@ -22967,15 +22967,25 @@ int Document::_recomputeFeature(DocumentObject* Feat)
     // alone and its document says no Recomputing: an expression's value is
     // set before the object's own recompute begins (register 1027)
     TransactionRecomputing recomputing;
+    DocumentObject::RunNotes notes;
     // Runs a part of it. Where that read a value whose file is lost, it is not
     // made whatever else came of it, and keeps what it had (register 1304)
     auto readsLost = [&](const std::function<DocumentObjectExecReturn*()>& make) {
         DocumentObject::MadeAnew anew(Feat);
-        DocumentObject::takeLostRead();
         std::string lost;
         try {
             returnCode = make();
             lost = DocumentObject::takeLostRead();
+        }
+        // More than a reason of this object, whatever it read before
+        catch (const Base::AbortException&) {
+            throw;
+        }
+        catch (const Base::MemoryException&) {
+            throw;
+        }
+        catch (const std::bad_alloc&) {
+            throw;
         }
         catch (...) {
             lost = DocumentObject::takeLostRead();
@@ -23066,8 +23076,21 @@ int Document::_recomputeFeature(DocumentObject* Feat)
                 }
             }
 
-            if(returnCode == DocumentObject::StdReturn)
-                returnCode = Feat->ExpressionEngine.execute(PropertyExpressionEngine::ExecuteOutput);
+            if(returnCode == DocumentObject::StdReturn) {
+                // Made anew, and its own value is still the one that is lost:
+                // it is not one the object makes (register 1304). Its outputs
+                // may be made of it
+                const std::string lost = Feat->whyLost();
+                if (!lost.empty()) {
+                    d->addRecomputeLog(lost, Feat);
+                    return 1;
+                }
+                if (readsLost([&]() {
+                        return Feat->ExpressionEngine.execute(
+                            PropertyExpressionEngine::ExecuteOutput);
+                    }))
+                    return 1;
+            }
         }
     }
     catch(Base::AbortException &e){
@@ -23114,16 +23137,6 @@ int Document::_recomputeFeature(DocumentObject* Feat)
         return 1;
     }
 #endif
-
-    // Made anew, and its own value is still the one that is lost: it is not one
-    // the object makes (register 1304)
-    if (returnCode == DocumentObject::StdReturn) {
-        const std::string lost = Feat->whyLost();
-        if (!lost.empty()) {
-            d->addRecomputeLog(lost, Feat);
-            return 1;
-        }
-    }
 
     if (returnCode == DocumentObject::StdReturn) {
         Feat->resetError();

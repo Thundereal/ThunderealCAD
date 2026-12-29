@@ -1101,6 +1101,23 @@ public:
     private:
         const DocumentObject *_was;
     };
+    /** The notes of one run of an object, reportLostRead() and
+     * reportInputViolation(): empty as it begins, and those of the run it is
+     * part of are there again after it -- an execute() may recompute another
+     * object. Whatever a run leaves is not the next one's.
+     */
+    class AppExport RunNotes
+    {
+    public:
+        RunNotes();
+        ~RunNotes();
+        RunNotes(const RunNotes &) = delete;
+        RunNotes &operator=(const RunNotes &) = delete;
+
+    private:
+        std::string _lostRead;
+        std::string _inputViolation;
+    };
     /** Keep why the recompute under way cannot be made, for an execute() that
      * catches what the read throws. Document::_recomputeFeature() takes it.
      */

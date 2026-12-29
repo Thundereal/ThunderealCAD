@@ -16,6 +16,7 @@
 #include "App/ObjectIdentifier.h"
 #include "App/PropertyStandard.h"
 #include "Base/Interpreter.h"
+#include "Base/Uuid.h"
 #include "InitApplication.h"
 
 // Enforcement runtime tests (expression sandbox phase 1 step 3b). The
@@ -155,6 +156,86 @@ TEST_F(ExpressionSecurityRuntimeTest, saveAsIsGatedAtThePrimitive)
     // refused before anything was written
     std::ifstream written(path.c_str());
     EXPECT_FALSE(written.good());
+}
+
+// Register 1349: where a document lives is the program's to say. A document's
+// own code (doc.write.self is its by the catalog) reads it.
+TEST_F(ExpressionSecurityRuntimeTest, whereADocumentLivesIsReadOnlyInAScope)
+{
+    const std::string file = _doc->FileName.getStrValue();
+    const std::string dir = _doc->TransientDir.getStrValue();
+    const std::string uid = _doc->Uid.getValueStr();
+    App::PropertyString other;
+    other.setValue("/tmp/fcx-f1-doc/other");
+    {
+        Runtime::Scope scope(_obj);
+        EXPECT_THROW(_doc->FileName.setValue("/tmp/fcx-f1-doc/other.FCStd"),
+                     PermissionNeededException);
+        EXPECT_THROW(_doc->FileName.Paste(other), PermissionNeededException);
+        _doc->TransientDir.setStatus(App::Property::ReadOnly, false);
+        EXPECT_THROW(_doc->TransientDir.setValue("/tmp/fcx-f1-doc"), PermissionNeededException);
+        EXPECT_THROW(_doc->TransientDir.Paste(other), PermissionNeededException);
+        EXPECT_THROW(_doc->Uid.setValue(Base::Uuid()), PermissionNeededException);
+        EXPECT_THROW(_doc->ThumbnailFile.setValue("/tmp/fcx-f1-doc/a.png"),
+                     PermissionNeededException);
+        // the rest of the document is its own code's to write, as ever
+        EXPECT_NO_THROW(_doc->Comment.setValue("written"));
+    }
+    EXPECT_EQ(_doc->FileName.getStrValue(), file);
+    EXPECT_EQ(_doc->TransientDir.getStrValue(), dir);
+    EXPECT_EQ(_doc->Uid.getValueStr(), uid);
+    EXPECT_TRUE(_doc->ThumbnailFile.getStrValue().empty());
+    EXPECT_EQ(_doc->Comment.getStrValue(), "written");
+    // the host writes them as before
+    EXPECT_NO_THROW(_doc->FileName.setValue("/tmp/fcx-f1-doc/other.FCStd"));
+    EXPECT_EQ(_doc->FileName.getStrValue(), "/tmp/fcx-f1-doc/other.FCStd");
+}
+
+TEST_F(ExpressionSecurityRuntimeTest, anUndoInAScopeLeavesWhereADocumentLives)
+{
+    _doc->setUndoMode(1);
+    const std::string file = _doc->FileName.getStrValue();
+    _doc->openTransaction("name");
+    _doc->FileName.setValue("/tmp/fcx-f1-doc/undone.FCStd");
+    _doc->Comment.setValue("one");
+    _doc->commitTransaction();
+    const std::string now = _doc->FileName.getStrValue();
+    ASSERT_NE(now, file);
+    {
+        Runtime::Scope scope(_obj);
+        EXPECT_NO_THROW(_doc->undo());
+        EXPECT_EQ(_doc->FileName.getStrValue(), now);
+        // and the rest of the step is undone
+        EXPECT_EQ(_doc->Comment.getStrValue(), "");
+        EXPECT_NO_THROW(_doc->redo());
+        EXPECT_EQ(_doc->FileName.getStrValue(), now);
+        EXPECT_EQ(_doc->Comment.getStrValue(), "one");
+    }
+}
+
+TEST_F(ExpressionSecurityRuntimeTest, aSaveToAFileNotTheDocumentsOwnIsChecked)
+{
+    clearBlessedPaths();
+    const std::string own = std::string(std::tmpnam(nullptr)) + "-own.FCStd";
+    const std::string other = std::string(std::tmpnam(nullptr)) + "-other.FCStd";
+    std::ofstream(other) << "kept";
+    _doc->saveAs(own.c_str());
+    {
+        Runtime::Scope scope(_obj);
+        // its own file is its own code's to save to, as ever
+        EXPECT_NO_THROW(_doc->save());
+    }
+    _doc->FileName.setValue(other);
+    {
+        Runtime::Scope scope(_obj);
+        EXPECT_THROW(_doc->save(), PermissionNeededException);
+    }
+    std::string kept;
+    std::ifstream(other) >> kept;
+    EXPECT_EQ(kept, "kept");
+    _doc->FileName.setValue(own);
+    std::remove(own.c_str());
+    std::remove(other.c_str());
 }
 
 namespace {

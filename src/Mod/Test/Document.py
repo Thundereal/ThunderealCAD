@@ -21343,3 +21343,335 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         doc.save()
         self.assertIn("comment", self.columns(path))
         self.assertIn("cause", self.columns(path))
+
+
+class ReceivedFileNamesCases(unittest.TestCase):
+    """Where a document lives is said by the program, not by what a file
+    holds: its Document.xml, or the steps its history brings (register 1349)"""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="fc-received-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.kept = os.path.join(self.dir, "kept")
+        os.makedirs(self.kept)
+        self.other = os.path.join(self.dir, "other.TStd")
+        with open(self.other, "w") as f:
+            f.write("kept")
+
+    def tearDown(self):
+        for name, doc in list(FreeCAD.listDocuments().items()):
+            if name.startswith("Received") or isUnder(doc.FileName or "/", self.dir):
+                if isUnder(doc.TransientDir, self.dir):
+                    # not closed with a folder that is not its own
+                    doc.setPropertyStatus("TransientDir", "-ReadOnly")
+                    doc.TransientDir = os.path.join(self.dir, "none")
+                FreeCAD.closeDocument(name)
+
+    def written(self, ending):
+        path = os.path.join(self.dir, "received" + ending)
+        doc = FreeCAD.newDocument("Received")
+        doc.addObject("App::FeatureTest", "Obj")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        return path
+
+    def altered(self, path, change):
+        """The file with its Document.xml changed"""
+        import zipfile
+
+        import ArchiveMembers
+
+        with zipfile.ZipFile(path) as z:
+            members = [(n, ArchiveMembers.read(z, n)) for n in z.namelist()]
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, data in members:
+                if name == "Document.xml":
+                    data = change(data.decode("utf-8")).encode("utf-8")
+                z.writestr(name, data)
+
+    def checkOpened(self, path, uid=None):
+        doc = FreeCAD.openDocument(path)
+        self.assertTrue(os.path.samefile(doc.FileName, path), doc.FileName)
+        self.assertFalse(isUnder(doc.TransientDir, self.dir), doc.TransientDir)
+        self.assertIn(str(doc.Uid), doc.TransientDir)
+        doc.Obj.Integer = 5
+        doc.save()
+        with open(self.other) as f:
+            self.assertEqual(f.read(), "kept")
+        FreeCAD.closeDocument(doc.Name)
+        self.assertTrue(os.path.isdir(self.kept))
+        return doc
+
+    def values(self, status, kind="App::PropertyString"):
+        return "".join(
+            '<Property name="%s" type="%s"%s><String value="%s"/></Property>'
+            % (n, kind, status, v)
+            for n, v in (("TransientDir", self.kept), ("FileName", self.other))
+        )
+
+    def valuesAdded(self, xml, status="", kind="App::PropertyString"):
+        import re
+
+        m = re.search(r'<Properties Count="(\d+)"([^>]*)>', xml)
+        body = xml[m.end() :]
+        i = body.index("</Properties>")
+        head = '<Properties Count="%d"%s>' % (int(m[1]) + 2, m[2])
+        return xml[: m.start()] + head + body[:i] + self.values(status, kind) + body[i:]
+
+    def testValuesInTheFile(self):
+        for ending in (".FCStd", ".TStd"):
+            for status in ("", ' status="0"'):
+                for kind in ("App::PropertyString", "App::PropertyFile", "App::PropertyPath"):
+                    with self.subTest(ending=ending, status=status, kind=kind):
+                        path = self.written(ending)
+                        self.altered(path, lambda xml: self.valuesAdded(xml, status, kind))
+                        self.checkOpened(path)
+
+    def testUidInTheFile(self):
+        import re
+
+        bad = os.path.join("..", "..", "kept")
+        for value in (bad, "0b2f3c1e-5a64-4d0c-9a55-7d1f6a1e1349/../../kept"):
+            with self.subTest(value=value):
+                path = self.written(".FCStd")
+                self.altered(
+                    path,
+                    lambda xml: re.sub(r'(<Uuid value=")[^"]*', lambda m: m[1] + value, xml, count=1),
+                )
+                self.checkOpened(path)
+
+    def stepNaming(self, name, value):
+        """A file whose history has a step that wrote `name`, and one that
+        wrote it back"""
+        path = os.path.join(self.dir, "steps.TStd")
+        doc = FreeCAD.newDocument("Received")
+        doc.addObject("App::FeatureTest", "Obj")
+        doc.saveAs(path)
+        doc.UndoMode = 1
+        was = getattr(doc, name)
+        doc.setPropertyStatus(name, "-ReadOnly")
+        for v, n in ((value, 1), (was, 2)):
+            doc.openTransaction("step %d" % n)
+            setattr(doc, name, v)
+            doc.Obj.Integer = n
+            doc.commitTransaction()
+        self.assertEqual(getattr(doc, name), was)
+        doc.save()
+        FreeCAD.closeDocument(doc.Name)
+        return path
+
+    def undone(self, path, name):
+        doc = FreeCAD.openDocument(path)
+        doc.UndoMode = 1
+        was = str(getattr(doc, name))
+        # the steps the file's history has, undone from it one by one
+        steps = [t for t in doc.getTransactionLog() if t["name"].startswith("step ")]
+        for t in reversed(steps):
+            doc.undoTransactionFromLog(t["seq"])
+            self.assertEqual(str(getattr(doc, name)), was, t)
+        for _ in range(doc.UndoCount):
+            doc.undo()
+            self.assertEqual(str(getattr(doc, name)), was)
+        for _ in range(doc.RedoCount):
+            doc.redo()
+            self.assertEqual(str(getattr(doc, name)), was)
+        for v in doc.getTransactionVersions():
+            doc.restoreTransactionVersion(v["num"])
+            self.assertEqual(str(getattr(doc, name)), was, v)
+        self.assertEqual(len(steps), 2, "the steps did not come with the file")
+
+    NAMED = ("FileName", "TransientDir", "ThumbnailFile")
+
+    def alteredHistory(self, name, values, base=None):
+        """A file whose history says that its steps wrote `values` to `name`"""
+        import sqlite3
+
+        value = self.kept if name == "TransientDir" else self.other
+        path = os.path.join(self.dir, "altered" + name)
+        if base:
+            shutil.copytree(base, path)
+            doc = FreeCAD.openDocument(path)
+        else:
+            os.makedirs(path)
+            doc = FreeCAD.newDocument("Received")
+            doc.addObject("App::FeatureTest", "Obj")
+            doc.saveAs(path)
+        doc.UndoMode = 1
+        for n, v in enumerate(values, 1):
+            doc.openTransaction("step %d" % n)
+            doc.Comment = value if v else ""
+            doc.Obj.Integer = 20 + n
+            doc.commitTransaction()
+        doc.save()
+        FreeCAD.closeDocument(doc.Name)
+        con = sqlite3.connect(os.path.join(path, "History.db"))
+        try:
+            tables = [
+                r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            ]
+            changed = 0
+            for table in ("op", "op_packed", "name", "version_value", "manifest"):
+                if table not in tables:
+                    continue
+                for column in [r[1] for r in con.execute("PRAGMA table_info('%s')" % table)]:
+                    try:
+                        changed += con.execute(
+                            "UPDATE OR IGNORE '%s' SET \"%s\"=? WHERE \"%s\"='Comment'"
+                            % (table, column, column),
+                            (name,),
+                        ).rowcount
+                    except sqlite3.OperationalError:
+                        pass
+            con.commit()
+        finally:
+            con.close()
+        self.assertGreater(changed, 0, tables)
+        return path
+
+    def testAHistoryAlteredToNameThem(self):
+        """The rows of a file's history say what a step wrote: altered to
+        say that it wrote these"""
+        for name in self.NAMED:
+            with self.subTest(name=name):
+                self.undone(self.alteredHistory(name, (True, False)), name)
+
+    def testAnotherCopyTakenIn(self):
+        """The same, in another copy of the file that is taken in and merged"""
+        for name in self.NAMED:
+            with self.subTest(name=name):
+                base = os.path.join(self.dir, "base" + name)
+                os.makedirs(base)
+                doc = FreeCAD.newDocument("Received")
+                doc.addObject("App::FeatureTest", "Obj")
+                doc.saveAs(base)
+                FreeCAD.closeDocument(doc.Name)
+                path = self.alteredHistory(name, (True,), base)
+                doc = FreeCAD.openDocument(base)
+                doc.UndoMode = 1
+                doc.openTransaction("mine")
+                doc.Company = "mine"
+                doc.commitTransaction()
+                was = str(getattr(doc, name))
+                got = doc.importTransactionFork(path)
+                self.assertEqual(str(getattr(doc, name)), was, got)
+                merged = doc.mergeTransactionBranch(got["branch"], {}, "theirs")
+                self.assertEqual(doc.Obj.Integer, 21, (got, merged))
+                self.assertEqual(str(getattr(doc, name)), was, merged)
+                doc.save()
+                with open(self.other) as f:
+                    self.assertEqual(f.read(), "kept")
+                FreeCAD.closeDocument(doc.Name)
+                self.assertTrue(os.path.isdir(self.kept))
+
+    def testTheUsersOwnPictureIsUndone(self):
+        """The thumbnail's picture as the user sets it, undone and redone"""
+        doc = FreeCAD.newDocument("Received")
+        doc.saveAs(os.path.join(self.dir, "own.FCStd"))
+        doc.UndoMode = 1
+        doc.openTransaction("picture")
+        doc.ThumbnailFile = self.other
+        doc.commitTransaction()
+        doc.undo()
+        self.assertEqual(doc.ThumbnailFile, "")
+        doc.redo()
+        self.assertEqual(doc.ThumbnailFile, self.other)
+
+    def testMergedIntoAnother(self):
+        """The objects of a file that says other values, put into a document"""
+        path = self.written(".FCStd")
+        self.altered(path, self.valuesAdded)
+        doc = FreeCAD.newDocument("ReceivedInto")
+        own = os.path.join(self.dir, "own.FCStd")
+        doc.saveAs(own)
+        was = [str(getattr(doc, n)) for n in self.NAMED + ("Uid",)]
+        doc.mergeProject(path)
+        self.assertEqual(len(doc.Objects), 1)
+        self.assertEqual([str(getattr(doc, n)) for n in self.NAMED + ("Uid",)], was)
+
+    def testRecoveredAfterACrash(self):
+        """A session with such a file that crashed, and what the next start
+        makes of it"""
+        import json
+        import subprocess
+
+        from CrashRecovery import consoleExe
+
+        exe = consoleExe()
+        if not exe:
+            self.skipTest("no FreeCADCmd beside this build")
+        crash = """import FreeCAD, os, pathlib, sqlite3, time
+FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("TransactionLog", 2)
+doc = FreeCAD.openDocument(os.environ["RN_FILE"])
+doc.UndoMode = 1
+doc.openTransaction("last")
+doc.Obj.Integer = 77
+doc.commitTransaction()
+with open(os.environ["RN_OUT"], "w") as f:
+    f.write(doc.TransientDir)
+log = pathlib.Path(doc.TransientDir, "history", "log.db").as_uri() + "?mode=ro"
+for _ in range(600):
+    db = sqlite3.connect(log, uri=True)
+    try:
+        if db.execute("SELECT 1 FROM txn WHERE name='last'").fetchone():
+            break
+    except sqlite3.OperationalError:
+        pass
+    finally:
+        db.close()
+    time.sleep(0.1)
+time.sleep(1)
+os._exit(0)
+"""
+        recover = """import FreeCAD, json, os
+FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("TransactionLog", 2)
+doc = FreeCAD.recoverDocument(os.environ["RN_FILE"])
+out = {n: str(getattr(doc, n)) for n in ("FileName", "TransientDir", "ThumbnailFile", "Uid")}
+out["Integer"] = doc.Obj.Integer
+doc.save()
+FreeCAD.closeDocument(doc.Name)
+with open(os.environ["RN_OUT"], "w") as f:
+    json.dump(out, f)
+os._exit(0)
+"""
+
+        def run(code, name, path):
+            out = os.path.join(self.dir, name + ".out")
+            script = os.path.join(self.dir, name + ".py")
+            with open(script, "w") as f:
+                f.write(code)
+            home = os.path.join(self.dir, "home" + name)
+            temp = os.path.join(self.dir, "temp")
+            os.makedirs(home)
+            os.makedirs(temp, exist_ok=True)
+            env = dict(
+                os.environ, FREECAD_USER_HOME=home, FREECAD_USER_TEMP=temp, RN_FILE=path, RN_OUT=out
+            )
+            env.pop("FREECAD_USER_DATA", None)
+            done = subprocess.run([exe, script], capture_output=True, timeout=180, env=env)
+            said = (done.stdout + done.stderr).decode("utf-8", "replace")
+            self.assertTrue(os.path.exists(out), said)
+            with open(out) as f:
+                return f.read()
+
+        for name in self.NAMED:
+            with self.subTest(name=name):
+                path = self.alteredHistory(name, (True,))
+                folder = run(crash, "crash" + name, path)
+                got = json.loads(run(recover, "recover" + name, folder))
+                self.assertEqual(got["Integer"], 77)
+                self.assertTrue(os.path.samefile(got["FileName"], path), got)
+                self.assertEqual(got["ThumbnailFile"], "")
+                self.assertIn(got["Uid"], got["TransientDir"])
+                self.assertTrue(isUnder(got["TransientDir"], os.path.join(self.dir, "temp")), got)
+                with open(self.other) as f:
+                    self.assertEqual(f.read(), "kept")
+                self.assertTrue(os.path.isdir(self.kept))
+
+    def testAStepNamingAnotherFile(self):
+        self.undone(self.stepNaming("FileName", self.other), "FileName")
+
+    def testAStepNamingAnotherFolder(self):
+        self.undone(self.stepNaming("TransientDir", self.kept), "TransientDir")
+
+    def testAStepNamingAnotherUid(self):
+        self.undone(self.stepNaming("Uid", "0b2f3c1e-5a64-4d0c-9a55-7d1f6a1e1349"), "Uid")

@@ -104,7 +104,8 @@ def on_add_property():
     from . import ifc_psets
 
     obj = sel[0]
-    psets = list(set([obj.getGroupOfProperty(p) for p in obj.PropertiesList]))
+    added = [p for p in obj.PropertiesList if "PropDynamic" in obj.getPropertyStatus(p)]
+    psets = list(set([obj.getGroupOfProperty(p) for p in added]))
     psets = [p for p in psets if p]
     psets = [p for p in psets if p not in ["Base", "IFC", "Geometry"]]
     mw = FreeCADGui.getMainWindow()

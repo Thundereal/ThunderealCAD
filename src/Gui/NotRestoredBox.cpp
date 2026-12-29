@@ -93,7 +93,7 @@ void Gui::showNotRestored(QWidget* parent, const QString& title, const QString& 
 namespace
 {
 
-/** Collects the documents that are opened with a value lost, and says so once
+/** Collects the documents that are not as they were saved, and says so once
  * nothing more comes: a shape is read when it is first drawn, after the open,
  * and is found damaged only then.
  */
@@ -130,6 +130,11 @@ private:
     void note(const App::Document& doc)
     {
         _docs.insert(doc.getName());
+        // Whoever opens it by the window asked for it, and is told; a script
+        // has the report view
+        if (App::Document::KeepIncomplete::active()) {
+            _byWindow.insert(doc.getName());
+        }
         _timer.start(500);
     }
 
@@ -150,6 +155,26 @@ private:
         return std::find(reach.begin(), reach.end(), doc) != reach.end();
     }
 
+    /// What becomes of it. `kept`: there are stored shapes that are missing or
+    /// damaged; `gone`: there are values that are other than they were
+    static QString whatOfIt(bool kept, bool gone)
+    {
+        QStringList parts;
+        if (kept) {
+            parts << QObject::tr("A stored shape, mesh or points that are missing or damaged are "
+                                 "made again at the next recompute if they can be. Otherwise they "
+                                 "stay empty, and saving keeps what the file has of them.");
+        }
+        if (gone) {
+            parts << (kept ? QObject::tr("Everything else that is listed is saved as it is now. "
+                                         "Keep a copy of the file before you save.")
+                           : QObject::tr("It is saved as it is now. Keep a copy of the file before "
+                                         "you save."));
+        }
+        parts << QObject::tr("The report view says more.");
+        return parts.join(QStringLiteral("\n\n"));
+    }
+
     void say()
     {
         if (App::GetApplication().isRestoring()) {
@@ -157,12 +182,22 @@ private:
             return;
         }
         QStringList names;
+        bool kept = false;
+        bool gone = false;
+        const auto byWindow = std::exchange(_byWindow, {});
         for (const auto& name : std::exchange(_docs, {})) {
             auto doc = App::GetApplication().getDocument(name.c_str());
             if (!doc || !isShown(doc)) {
                 continue;
             }
             auto lost = doc->lostValues();
+            kept = kept || !lost.empty();
+            // One that is a part of its file says so in a box of its own
+            if (byWindow.count(name) && doc->incompleteOf().empty()) {
+                const auto& more = doc->notRead();
+                gone = gone || !more.empty();
+                lost.insert(lost.end(), more.begin(), more.end());
+            }
             auto& told = _told[name];
             lost.erase(std::remove_if(lost.begin(), lost.end(),
                                       [&told](const App::NotRestored& each) {
@@ -175,15 +210,13 @@ private:
             return;
         }
         showNotRestored(getMainWindow(), QObject::tr("Not everything could be read"),
-                        QObject::tr("The document was opened, but not all of it is there. "
-                                    "This is missing in the file or damaged:"),
-                        names,
-                        QObject::tr("What can be made again is made at the next recompute. The "
-                                    "rest stays empty, and is not lost by saving: what there is "
-                                    "of it in the file is kept. The report view says more."));
+                        QObject::tr("The document was opened, but not all of it could be read. "
+                                    "This is not as it was saved:"),
+                        names, whatOfIt(kept, gone));
     }
 
     std::set<std::string> _docs;
+    std::set<std::string> _byWindow;
     std::map<std::string, std::set<std::pair<long, std::string>>> _told;
     QTimer _timer;
 };

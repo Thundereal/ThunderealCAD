@@ -338,6 +338,8 @@ struct DocumentP
     /// it is saved under a name of its own (register 1363)
     std::string incompleteOf;
     std::string incompleteWhy;
+    /// What of the file is not as it was saved: Document::noteNotRead()
+    std::vector<NotRestored> notRead;
     /// What ended the reading, where the file is not read to its end: an
     /// open tells who asked for it, but for the window
     std::exception_ptr incompleteThrown;

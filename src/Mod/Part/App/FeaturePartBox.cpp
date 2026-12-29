@@ -26,6 +26,9 @@
 # include <Precision.hxx>
 #endif
 
+#include <App/Document.h>
+#include <Base/Console.h>
+#include <Base/Exception.h>
 #include <Base/Reader.h>
 
 #include "FeaturePartBox.h"
@@ -109,7 +112,8 @@ void Box::Restore(Base::XMLReader &reader)
     App::PropertyVector Axis, Location;
     Axis.setValue(0.0f,0.0f,1.0f);
     for (int i=0 ;i<Cnt;i++) {
-        reader.readElement("Property");
+        int guard;
+        reader.readElement("Property", &guard);
         const char* PropName = reader.getAttribute("name");
         const char* TypeName = reader.getAttribute("type");
         auto prop = dynamicProps.restore(*this,PropName,TypeName,reader);
@@ -141,9 +145,23 @@ void Box::Restore(Base::XMLReader &reader)
                     && !status.test(App::Property::PropTransient)
                     && !(getPropertyType(prop) & App::Prop_Transient))
             {
-                prop->Restore(reader);
+                // The next element that is read takes the name's place
+                const std::string name(PropName);
+                try {
+                    prop->Restore(reader);
+                }
+                catch (const Base::XMLParseException&) {
+                    throw;
+                }
+                catch (const Base::Exception& e) {
+                    // It costs this value, not all that come after it
+                    e.ReportException();
+                    Base::Console().Error("%s.%s: restore error.\n", getFullName().c_str(),
+                                          name.c_str());
+                    App::Document::noteNotRead(*this, name, e.what());
+                }
             }
-            reader.readEndElement("Property");
+            reader.readEndElement("Property", &guard);
             continue;
         }
         if (!prop) {
@@ -204,7 +222,7 @@ void Box::Restore(Base::XMLReader &reader)
         if (prop && strcmp(prop->getTypeId().getName(), tn.c_str()) == 0)
             prop->Restore(reader);
 
-        reader.readEndElement("Property");
+        reader.readEndElement("Property", &guard);
     }
 
     if (distance_lhw) {

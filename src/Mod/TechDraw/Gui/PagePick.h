@@ -60,7 +60,8 @@ void setPickable(QGraphicsItem* item, bool pickable);
 /// The item of \a under (topmost first, as QGraphicsView::items() of the
 /// pointer gives them) the order picks for a pointer at \a scenePos: the
 /// best kind, the nearest of a kind, the topmost of equals. Null when
-/// nothing under the pointer is ranked, or when the order is off.
+/// nothing under the pointer is ranked, or when the order is off. For a
+/// view's label it is the view.
 QGraphicsItem* pick(const QList<QGraphicsItem*>& under, const QPointF& scenePos);
 
 /// For one dispatch, the items of \a under that would take the event before
@@ -70,7 +71,8 @@ QGraphicsItem* pick(const QList<QGraphicsItem*>& under, const QPointF& scenePos)
 /// whose edit deletes items). A nested dispatch makes its own and switches
 /// off only what is still on, so the two never undo each other's. An item
 /// above \a picked that takes the event and is outside the order (not a
-/// view) stops the steering: it takes the event as drawn on top.
+/// view, nor a view's label or frame) stops the steering: it takes the event
+/// as drawn on top.
 class Steer
 {
 public:

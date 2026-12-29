@@ -19,6 +19,7 @@
 
 #include "PagePick.h"
 #include "QGIPrimPath.h"
+#include "QGIView.h"
 
 using namespace TechDrawGui;
 
@@ -37,6 +38,7 @@ enum : int
     tDimension = base + 106,
     tDatumLabel = base + 107,
     tArrow = base + 109,
+    tViewLabel = base + 135,  // a view's name, below it (QGCustomLabel)
     tBorder = base + 136,  // a view's frame (QGCustomBorder)
     tCollection = base + 110,
     tProjGroup = base + 113,
@@ -222,6 +224,15 @@ bool isDetailLetter(const QGraphicsItem* item)
         && item->parentItem()->type() == tHighlight;
 }
 
+// A view's label, its name below it (1410): what is by itself outside the
+// order, and stands for its view, which it drags. Of what is in the order, an
+// annotation, a balloon, it is a part like any other.
+bool isViewLabel(const QGraphicsItem* item)
+{
+    return item->type() == tViewLabel && dynamic_cast<const QGIView*>(item->parentItem())
+        && ownKind(item->parentItem()->type()) == Kind::None;
+}
+
 // The pointer is on the item itself, not only within its pick band: a line's
 // or a point's ink (QGIPrimPath::onInk), anything without a band where Qt
 // found it -- a label's box. An item that only gathers its parts' shapes (a
@@ -297,9 +308,16 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
     // pointer is on something itself -- not a face, which only lies under
     // everything -- only such items are picked from, in the order; the bands
     // decide among near misses only when it is on nothing.
-    // The order here has one more: a detail's reference letter, a label (1279).
-    auto kindIn = [](const QGraphicsItem* item) {
-        return isDetailLetter(item) ? Kind::Label : kindOf(item);
+    // The order here has two more, both labels: a detail's reference letter
+    // (1279), and a view's label (1410), a handle for its view: counted as
+    // nothing, the view's own bottom edge took half of it on a large page shown
+    // whole. The box of the label reaches a little out of the view, where the
+    // view cannot be had: there it stays outside the order.
+    auto kindIn = [&under](const QGraphicsItem* item) {
+        return isDetailLetter(item)
+                || (isViewLabel(item) && under.contains(item->parentItem()))
+            ? Kind::Label
+            : kindOf(item);
     };
     std::vector<bool> direct;
     direct.reserve(under.size());
@@ -384,7 +402,8 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
             bestDistance = distance;
         }
     }
-    return best;
+    // the view is what its label lights up and what a press on it takes
+    return best && isViewLabel(best) ? best->parentItem() : best;
 }
 
 QGraphicsItem* PagePick::hoverLeaf(const QList<QGraphicsItem*>& items)
@@ -427,8 +446,11 @@ PagePick::Steer::Steer(QGraphicsScene* scene, const QList<QGraphicsItem*>& under
         }
         // something outside the order that takes the event on its own -- a
         // detail's reference letter, an image -- keeps it where it is drawn
-        // on top: nothing is steered past it
-        if (kindOf(item) == Kind::None && !isView(item->type())) {
+        // on top: nothing is steered past it. A view's label and its frame,
+        // whose area is all of the view, take a press only to pass it on, and
+        // no hover: stopped at, the two went to two things (1410)
+        if (kindOf(item) == Kind::None && !isView(item->type()) && !isViewLabel(item)
+            && item->type() != tBorder) {
             return;
         }
         above.push_back(item);

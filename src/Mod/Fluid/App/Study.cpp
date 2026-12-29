@@ -2731,7 +2731,12 @@ const ArchiveReader* Study::results() const
 bool Study::isStale() const
 {
     const auto* kept = results();
-    return kept && kept->index().signature != Solver::signature(buildModel());
+    if (!kept) {
+        return false;
+    }
+    const Solver::Model model = buildModel();
+    const std::uint64_t signature = kept->index().signature;
+    return signature != Solver::signature(model) && signature != Solver::signature(model, true);
 }
 
 // ============================ InitialFluid =============================

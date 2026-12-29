@@ -353,8 +353,11 @@ struct Model
 };
 
 // A number that changes when anything in the model does: what a kept result
-// is compared by, to tell whether it is still of this model.
-FluidExport std::uint64_t signature(const Model& model);
+// is compared by, to tell whether it is still of this model. Points and
+// directions count to a nanometre: a shape read back from its file can have
+// its zeros a rounding apart. exact: to the last bit, as results kept before
+// that were numbered.
+FluidExport std::uint64_t signature(const Model& model, bool exact = false);
 
 // Whether the point is inside the closed surface.
 FluidExport bool inside(const Surface& surface, const Vec3& point);

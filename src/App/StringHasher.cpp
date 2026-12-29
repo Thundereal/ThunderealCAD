@@ -2443,7 +2443,7 @@ void StringHasher::restoreStreamNew(std::istream &stream, std::size_t count)
 
     std::string tmp;
 
-    for (uint32_t i = 0; i < count; ++i) {
+    for (std::size_t i = 0; i < count; ++i) {
         if (!(stream >> tmp)) {
             FC_THROWM(Base::RuntimeError, "Invalid string table");
         }
@@ -2687,10 +2687,15 @@ void StringHasher::restoreStream(std::istream &stream, std::size_t count) {
     Base::InputStream str(stream,false);
     _hashes->clear();
     std::string content;
-    for (uint32_t i = 0; i < count; ++i) {
+    for (std::size_t i = 0; i < count; ++i) {
         int32_t id = 0;
         uint8_t type = 0;
-        str >> id >> type >> content;
+        str >> id >> type;
+        // The count is what the file says: not more rows than there are
+        if (!stream) {
+            THROWM(Base::RuntimeError, "The string table ends early");
+        }
+        str >> content;
         StringIDRef sid = new StringID(id, QByteArray(), static_cast<StringID::Flag>(type));
         if (sid.isHashed() || sid.isBinary()) {
             sid._sid->_data = QByteArray::fromBase64(content.c_str());
@@ -2814,7 +2819,7 @@ void StringHasher::Restore(Base::XMLReader& reader)
         restoreStream(reader.beginCharStream(),count);
     }
     else {
-        for (uint32_t i = 0; i < count; ++i) {
+        for (std::size_t i = 0; i < count; ++i) {
             reader.readElement("Item");
             StringIDRef sid;
             long id = reader.getAttributeAsInteger("id");

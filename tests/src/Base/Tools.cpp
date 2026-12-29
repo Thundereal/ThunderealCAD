@@ -157,4 +157,13 @@ TEST(BaseToolsSuite, TestJoinList)
 {
     EXPECT_EQ(Base::Tools::joinList({"AB", "CD"}), "AB, CD, ");
 }
+
+TEST(BaseToolsSuite, TestEscapeEncodeString)
+{
+    for (const auto& [text, escaped] : {std::pair {"plain", "plain"}, {"a\"b'c\\d", "a\\\"b\\'c\\\\d"},
+                                        {"a\nb\rc", "a\\nb\\rc"}}) {
+        EXPECT_EQ(Base::Tools::escapeEncodeString(std::string(text)), escaped);
+        EXPECT_EQ(Base::Tools::escapeEncodeString(QString::fromLatin1(text)).toStdString(), escaped);
+    }
+}
 // NOLINTEND(cppcoreguidelines-*,readability-*)

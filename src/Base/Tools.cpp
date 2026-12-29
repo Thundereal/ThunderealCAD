@@ -476,6 +476,12 @@ QString Base::Tools::escapeEncodeString(const QString& s)
         else if (s.at(i) == QLatin1Char('\'')) {
             result += QStringLiteral("\\\'");
         }
+        else if (s.at(i) == QLatin1Char('\n')) {
+            result += QStringLiteral("\\n");
+        }
+        else if (s.at(i) == QLatin1Char('\r')) {
+            result += QStringLiteral("\\r");
+        }
         else {
             result += s.at(i);
         }
@@ -497,6 +503,12 @@ std::string Base::Tools::escapeEncodeString(const std::string& s)
         }
         else if (s.at(i) == '\'') {
             result += "\\\'";
+        }
+        else if (s.at(i) == '\n') {
+            result += "\\n";
+        }
+        else if (s.at(i) == '\r') {
+            result += "\\r";
         }
         else {
             result += s.at(i);

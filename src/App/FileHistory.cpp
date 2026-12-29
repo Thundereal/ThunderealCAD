@@ -230,9 +230,9 @@ bool readDocumentXml(const std::string& path, std::string& docXml, std::string* 
             std::unique_ptr<std::istream> in(zip.getInputStream("Document.xml"));
             if (!in)
                 return fail("no Document.xml");
-            std::ostringstream buffer;
-            buffer << in->rdbuf();
-            docXml = buffer.str();
+            // From the buffer, where what cannot be unpacked throws: a stream
+            // takes it for the end (register 1398)
+            docXml.assign(std::istreambuf_iterator<char>(*in), std::istreambuf_iterator<char>());
         }
         catch (const std::exception& e) {
             return fail(std::string("cannot read the archive: ") + e.what());
@@ -354,9 +354,10 @@ std::shared_ptr<FileHistory> FileHistory::openFile(const std::string& path, std:
             std::unique_ptr<std::istream> in(zip->getInputStream(name));
             if (!in)
                 return false;
-            std::ostringstream buffer;
-            buffer << in->rdbuf();
-            out = buffer.str();
+            // From the buffer, where what cannot be unpacked throws: a stream
+            // takes it for the end, and the version had a part of it for the
+            // whole (register 1398)
+            out.assign(std::istreambuf_iterator<char>(*in), std::istreambuf_iterator<char>());
             return true;
         };
         std::string docXml;
@@ -377,9 +378,19 @@ std::shared_ptr<FileHistory> FileHistory::openFile(const std::string& path, std:
                     || name.compare(0, prefix.size(), prefix) == 0
                     || name.compare(0, 11, "thumbnails/") == 0)
                 continue;
+            // One that cannot be unpacked is not in the version either, as
+            // for a document opened (register 1342)
             std::string bytes;
-            if (read(name, bytes))
-                entries.emplace_back(name, std::move(bytes));
+            try {
+                if (!read(name, bytes))
+                    continue;
+            }
+            catch (const std::exception& e) {
+                FC_WARN("the version of " << path << " as found is without " << name
+                        << ", which cannot be read: " << e.what());
+                continue;
+            }
+            entries.emplace_back(name, std::move(bytes));
         }
     }
     catch (const std::exception& e) {

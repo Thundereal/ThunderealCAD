@@ -6732,6 +6732,9 @@ fc_add_gui_test(GuiOpenAgainKeepsWhatIsOpen_tests_run open-again-keeps-what-is-o
 # register 1395: a document open in part cannot be saved, and whoever tries is told
 fc_add_gui_test(GuiOpenInPartIsNotSaved_tests_run open-in-part-is-not-saved.py --timeout 180)
 
+# register 1400: the views made after an open are no change of what links to them
+fc_add_gui_test(GuiLateViewsAreNoChange_tests_run late-views-are-no-change.py --timeout 180)
+
 # register 1304, 1343: an open says in one box what is missing in the file or damaged
 fc_add_gui_test(GuiOpenSaysWhatIsMissing_tests_run open-says-what-is-missing.py --timeout 180)
 

@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The transaction panel's graph keeps its rows level with the list's when the theme changes (1373).
 
-A row of the list is 18 px high in Classic and 16 in Light and Dark. The graph beside it measured
-its rows once for a font and the themes' font is one, so a theme changed while the program ran left
-its rows as they were: each stood 2 px further from its row of the list, a whole row off by the
-eighth.
+A row of the list is 18 px high in Classic and 16 in Light and Dark on Windows; elsewhere the three
+may have one height. The graph beside it measured its rows once for a font and the themes' font is
+one, so a theme changed while the program ran left its rows as they were: each stood 2 px further
+from its row of the list, a whole row off by the eighth.
 
 A document of a dozen steps, the panel floated, the themes one after the other. Claims:
   1. in each theme every row of the graph shown has the top and the height of the list's;
   2. the same where the theme changed with the panel hidden, shown again after;
-  3. the same with the style sheet alone taken off and put on again, and with a larger font.
-The rows' heights in each theme are noted: a run in which no theme changes them proves nothing, so
-that is a claim too, made of the list alone.
+  3. the same with the style sheet alone taken off and put on again, and with a larger font;
+  4. the same with a sheet of this test's own on top, which makes every row 9 px higher, and off
+     again: whatever the themes do, the height changes here, and that is claimed of the list alone.
 """
 import os
 import time
@@ -172,8 +172,18 @@ def run():
                 v.setFont(QtGui.QFont())
             pump(1000)
             level("3. %s, the font as it was" % theme, graph, rows)
-        check("the themes differ in the height of the list's rows", len(set(heights.values())) > 1,
-              heights)
+        note("INFO the list's rows in each theme: %s" % heights)
+        app = QtWidgets.QApplication.instance()
+        own = app.styleSheet()
+        plain = heights["Classic"]
+        app.setStyleSheet(own + "\nQTreeView::item { height: %dpx; }" % (plain + 9))
+        pump(1000)
+        high = level("4. Classic, a sheet with higher rows", graph, rows)
+        check("... which makes the list's rows higher", high > plain, (plain, high))
+        app.setStyleSheet(own)
+        pump(1000)
+        low = level("4. Classic, that sheet off again", graph, rows)
+        check("... and as high as before", low == plain, (plain, low))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

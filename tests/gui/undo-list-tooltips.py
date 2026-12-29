@@ -16,7 +16,11 @@ does" (1385). The lists had the steps' names alone. Claims:
   8. with no log a step has no tooltip and the list works;
   9. it is the panel's text, word by word;
  10. a step of 2000 objects is told of within a second, and a hover while the log writes them
-     does not wait for it.
+     does not wait for it;
+ 11. at the right edge of the screen, at the left one, and where the list leaves no room at either
+     side, the tooltip is whole on the screen and over neither the list nor an edit's own (1397);
+ 12. in a document opened at a version a step made there has its own tooltip;
+ 13. with the rows of a step trimmed away no list tells of it by another row.
 Pictures step.png and edit.png, the list and its tooltip, go to notes.
 """
 import os
@@ -51,12 +55,13 @@ def mw():
     return FreeCADGui.getMainWindow()
 
 
-def the_list(redo=False):
-    """The drop-down of Undo or of Redo, filled and shown"""
+def the_list(redo=False, at=None):
+    """The drop-down of Undo or of Redo, filled and shown, at a place of the screen if one is
+    given"""
     want = "Gui::Dialog::RedoDialog" if redo else "Gui::Dialog::UndoDialog"
     menu = next(m for m in QtWidgets.QApplication.allWidgets()
                 if m.metaObject().className() == want)
-    menu.popup(mw().mapToGlobal(QtCore.QPoint(60, 90)))
+    menu.popup(at or mw().mapToGlobal(QtCore.QPoint(60, 90)))
     pump(300)
     return menu
 
@@ -193,6 +198,13 @@ def an_edit(doc):
     pump(200)
 
 
+def front(doc):
+    FreeCADGui.setActiveDocument(doc.Name)
+    mw().setActiveWindow(FreeCADGui.getDocument(doc.Name).mdiViewsOfType(
+        "Gui::View3DInventor")[0])
+    pump(300)
+
+
 def two_documents(doc):
     other = FreeCAD.newDocument("Other")
     other.UndoMode = 1
@@ -200,10 +212,7 @@ def two_documents(doc):
     step(other, "Size", lambda: setattr(other.Cube, "Length", 77))
     step(doc, "Size", lambda: setattr(doc.Box, "Length", 33))
     for d, words in ((other, "10 mm -> 77 mm"), (doc, "25 mm -> 33 mm"), (other, "10 mm -> 77 mm")):
-        FreeCADGui.setActiveDocument(d.Name)
-        mw().setActiveWindow(FreeCADGui.getDocument(d.Name).mdiViewsOfType(
-            "Gui::View3DInventor")[0])
-        pump(300)
+        front(d)
         found = tips()
         check("4. of two documents each has its own: %s" % d.Name,
               found and found[0][0] == "Size" and words in found[0][1], found)
@@ -320,6 +329,81 @@ def many(doc):
           and "and 1980 more" in text, "%.3f s, %s" % (took, text[:200]))
 
 
+def at_the_edges(doc):
+    room = mw().screen().availableGeometry()
+
+    def placed(what, at, row, sub=False):
+        menu = the_list(at=at)
+        action = menu.actions()[row]
+        lists = [menu]
+        if sub:
+            menu.setActiveAction(action)
+            pump(600)
+            lists.append(action.menu())
+        text = tip(menu, row)
+        label = tip_widget()
+        where = label.geometry() if label else None
+        check("11. %s: whole, and over no list" % what, text and label is not None
+              and room.contains(where)
+              and not [w for w in lists if where.intersects(w.geometry())],
+              (where, [w.geometry() for w in lists], room))
+        menu.close()
+        pump(200)
+
+    middle = room.center().y()
+    placed("at the right edge", QtCore.QPoint(room.right(), middle), 0)
+    placed("at the left edge", QtCore.QPoint(room.left(), middle), 0)
+    placed("in the lower right corner", room.bottomRight(), 0)
+    ids = [s[0] for s in doc.getUndoSteps()][:2]
+    doc.groupSteps(ids)
+    placed("an edit's steps at the right edge", QtCore.QPoint(room.right(), middle), 0, sub=True)
+    # as wide as the screen but for a little at each side
+    each = QtGui.QFontMetrics(QtWidgets.QApplication.font("QMenu")).horizontalAdvance("W")
+    step(doc, "W" * int((room.width() - 200) / each), lambda: setattr(doc.Box, "Height", 15))
+    placed("no room at either side", QtCore.QPoint(room.left() + 40, middle), 0)
+    placed("nor below", QtCore.QPoint(room.left() + 40, room.bottom()), 0)
+
+
+def at_a_version(doc):
+    num = doc.snapshotTransactionLog()
+    step(doc, "Later", lambda: setattr(doc.Box, "Height", 16))
+    then = doc.openTransactionVersion(num)
+    if not check("12. the version is a document of its own", then.Name != doc.Name, then.Name):
+        return
+    pump(800)
+    then.UndoMode = 1
+    front(then)
+    found = tips(count=3)
+    check("12. opened at a version there is no step", not [t for t in found if t[0]], found)
+    step(then, "There", lambda: setattr(then.getObject("Box"), "Length", 66))
+    found = tips()
+    check("12. ... and one made there has its own tooltip",
+          found and found[0][0] == "There" and "-> 66 mm" in found[0][1], found)
+    FreeCAD.closeDocument(then.Name)
+    pump(300)
+    front(doc)
+
+
+def trimmed():
+    doc = FreeCAD.newDocument("Trimmed")
+    doc.UndoMode = 1
+    step(doc, "Box", lambda: doc.addObject("Part::Box", "Cube"))
+    step(doc, "Size", lambda: setattr(doc.Cube, "Length", 12))
+    doc.undo()
+    pump(100)
+    num = doc.snapshotTransactionLog()
+    gone = doc.trimTransactionBranch("main", num)
+    pump(300)
+    front(doc)
+    names = [t.get("name") for t in doc.getTransactionLog()]
+    found = tips(redo=True, count=3) + tips(count=3)
+    check("13. trimmed away, no list tells of a step by another row",
+          gone > 0 and "Size" not in names and not [t for t in found if t[1]],
+          (gone, names, found))
+    FreeCAD.closeDocument(doc.Name)
+    pump(300)
+
+
 def no_log():
     was = PARAMS.GetInt("TransactionLog", 2)
     PARAMS.SetInt("TransactionLog", 0)
@@ -355,6 +439,9 @@ def run():
         doc = opened_again(doc)
         as_in_the_panel(doc)
         many(doc)
+        at_the_edges(doc)
+        at_a_version(doc)
+        trimmed()
         no_log()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

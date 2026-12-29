@@ -1029,7 +1029,6 @@ class SandboxHostFilesTest(unittest.TestCase):
         # the copy's path is the program's for that one read: a file there
         # is refused to the guest that names it, as any other
         grp = FreeCAD.ParamGet(RECENT_FILES)
-        grp.SetInt("RecentFiles", 20)
         before = set(FreeCAD.listDocuments())
         for number in range(1, 6):
             folder = os.path.join(self.doc.TransientDir, "pull", str(number))
@@ -1037,6 +1036,8 @@ class SandboxHostFilesTest(unittest.TestCase):
             path = os.path.join(folder, os.path.basename(self.target))
             shutil.copyfile(self.target, path)
             grp.SetString("MRU0", path)
+            # the list is read again when its length is set, not before
+            grp.SetInt("RecentFiles", 20 + number)
             self.settle()
             mark = len(self.new_audit("fs.read"))
             self.activate("recent_file", read=False)

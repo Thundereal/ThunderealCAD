@@ -1474,16 +1474,13 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
 "exists keeps its own."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridAuto", "GridAuto", App::ParamInfo::Bool, true)
         .setTitle("Automatic grid spacing")
-        .setDoc("Let the grid spacing of new sketches adapt to the zoom level."),
+        .setDoc("Let the grid spacing of new sketches adapt to the zoom level, in steps of 1, 2 and 5 times the grid spacing: 10, 20, 50, 100 and so on for a spacing of 10."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridSizePixelThreshold", "GridSizePixelThreshold", App::ParamInfo::Int, 15)
         .setTitle("Grid pixel threshold")
-        .setDoc("With auto spacing, the smallest distance in pixels between two\n"
-"grid lines before the grid switches to a coarser spacing. 3 to\n"
-"10000. Applies at once."),
+        .setDoc("With automatic spacing, the smallest distance in pixels between two grid lines before the grid switches to the next coarser spacing. 3 to 10000. Applies at once."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridNumberSubdivision", "GridNumberSubdivision", App::ParamInfo::Int, 10)
         .setTitle("Grid subdivisions")
-        .setDoc("Number of grid cells between two major (division) lines. 1 to\n"
-"10000. Applies at once."),
+        .setDoc("Number of grid cells between two major (division) lines, or 1 for no major lines. With automatic spacing any other value has no effect: the major lines are then at every 10, 100, 1000 and so on times the grid spacing. 1 to 10000. Applies at once."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridLinePattern", "GridLinePattern", App::ParamInfo::Int, 65535)
         .setTitle("Minor grid line pattern")
         .setDoc("Line pattern of the minor grid lines, as a 16 bit stipple mask.\n"
@@ -3240,7 +3237,7 @@ void SketcherParams::removeGridSize() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridAuto() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Let the grid spacing of new sketches adapt to the zoom level.");
+"Let the grid spacing of new sketches adapt to the zoom level, in steps of 1, 2 and 5 times the grid spacing: 10, 20, 50, 100 and so on for a spacing of 10.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3268,9 +3265,7 @@ void SketcherParams::removeGridAuto() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridSizePixelThreshold() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"With auto spacing, the smallest distance in pixels between two\n"
-"grid lines before the grid switches to a coarser spacing. 3 to\n"
-"10000. Applies at once.");
+"With automatic spacing, the smallest distance in pixels between two grid lines before the grid switches to the next coarser spacing. 3 to 10000. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3298,8 +3293,7 @@ void SketcherParams::removeGridSizePixelThreshold() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridNumberSubdivision() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Number of grid cells between two major (division) lines. 1 to\n"
-"10000. Applies at once.");
+"Number of grid cells between two major (division) lines, or 1 for no major lines. With automatic spacing any other value has no effect: the major lines are then at every 10, 100, 1000 and so on times the grid spacing. 1 to 10000. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

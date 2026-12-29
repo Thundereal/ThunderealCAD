@@ -534,9 +534,7 @@ Preferences/Mod/Sketcher/General/FitSketchOnEdit c2a4851529
 Preferences/Mod/Sketcher/General/ForceOrtho 33da97ee68
 Preferences/Mod/Sketcher/General/GridDivLinePattern 9ddaf53b7a
 Preferences/Mod/Sketcher/General/GridLinePattern 884bd2c9ae
-Preferences/Mod/Sketcher/General/GridNumberSubdivision 12f09664ed
 Preferences/Mod/Sketcher/General/GridSize/GridSize cf4fb69c9d
-Preferences/Mod/Sketcher/General/GridSizePixelThreshold 391ecbe491
 Preferences/Mod/Sketcher/General/GridTransparency 29ece4f352
 Preferences/Mod/Sketcher/General/HideDependent 30ea7e09d7
 Preferences/Mod/Sketcher/General/LowRenderGeometryId 87df50357b

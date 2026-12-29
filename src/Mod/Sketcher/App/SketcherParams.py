@@ -230,16 +230,17 @@ Params = [
               "exists keeps its own."),
     ParamBool('GridAuto', True, subpath='General',
         title = "Automatic grid spacing",
-        doc = "Let the grid spacing of new sketches adapt to the zoom level."),
+        doc = "Let the grid spacing of new sketches adapt to the zoom level, in steps of 1, 2 and 5 "
+              "times the grid spacing: 10, 20, 50, 100 and so on for a spacing of 10."),
     ParamInt('GridSizePixelThreshold', 15, subpath='General',
         title = "Grid pixel threshold",
-        doc = "With auto spacing, the smallest distance in pixels between two\n"
-              "grid lines before the grid switches to a coarser spacing. 3 to\n"
-              "10000. Applies at once."),
+        doc = "With automatic spacing, the smallest distance in pixels between two grid lines "
+              "before the grid switches to the next coarser spacing. 3 to 10000. Applies at once."),
     ParamInt('GridNumberSubdivision', 10, subpath='General',
         title = "Grid subdivisions",
-        doc = "Number of grid cells between two major (division) lines. 1 to\n"
-              "10000. Applies at once."),
+        doc = "Number of grid cells between two major (division) lines, or 1 for no major lines. "
+              "With automatic spacing any other value has no effect: the major lines are then at "
+              "every 10, 100, 1000 and so on times the grid spacing. 1 to 10000. Applies at once."),
     ParamInt('GridLinePattern', 0xFFFF, subpath='General',
         title = "Minor grid line pattern",
         doc = "Line pattern of the minor grid lines, as a 16 bit stipple mask.\n"

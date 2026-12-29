@@ -614,7 +614,7 @@ public:
     //@{
     /// Accessor for parameter GridAuto
     ///
-    /// Let the grid spacing of new sketches adapt to the zoom level.
+    /// Let the grid spacing of new sketches adapt to the zoom level, in steps of 1, 2 and 5 times the grid spacing: 10, 20, 50, 100 and so on for a spacing of 10.
     static bool getGridAuto();
     static const bool & defaultGridAuto();
     static void removeGridAuto();
@@ -626,9 +626,7 @@ public:
     //@{
     /// Accessor for parameter GridSizePixelThreshold
     ///
-    /// With auto spacing, the smallest distance in pixels between two
-    /// grid lines before the grid switches to a coarser spacing. 3 to
-    /// 10000. Applies at once.
+    /// With automatic spacing, the smallest distance in pixels between two grid lines before the grid switches to the next coarser spacing. 3 to 10000. Applies at once.
     static long getGridSizePixelThreshold();
     static const long & defaultGridSizePixelThreshold();
     static void removeGridSizePixelThreshold();
@@ -640,8 +638,7 @@ public:
     //@{
     /// Accessor for parameter GridNumberSubdivision
     ///
-    /// Number of grid cells between two major (division) lines. 1 to
-    /// 10000. Applies at once.
+    /// Number of grid cells between two major (division) lines, or 1 for no major lines. With automatic spacing any other value has no effect: the major lines are then at every 10, 100, 1000 and so on times the grid spacing. 1 to 10000. Applies at once.
     static long getGridNumberSubdivision();
     static const long & defaultGridNumberSubdivision();
     static void removeGridNumberSubdivision();

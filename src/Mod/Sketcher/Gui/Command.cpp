@@ -1408,7 +1408,8 @@ public:
     void languageChange()
     {
         gridAutoSpacing->setText(tr("Grid auto spacing"));
-        gridAutoSpacing->setToolTip(tr("Resize grid automatically depending on zoom."));
+        gridAutoSpacing->setToolTip(tr("Resize grid automatically depending on zoom, "
+                                       "in steps of 1, 2 and 5 times the spacing."));
         gridAutoSpacing->setStatusTip(gridAutoSpacing->toolTip());
 
         sizeLabel->setText(tr("Spacing"));

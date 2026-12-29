@@ -11,7 +11,8 @@ same day and are recorded in section 10. It was scheduled after the Sketcher
 port (user, 2026-09-24); the user lifted that hold on 2026-12-17 ("lift the
 hold and fix the grid"). Two changes to the plan below, ruled the same day
 (section 10, 6 and 7): the first build keeps **today's depth**, and the grid
-stays **out of every bounding box**. Draft (phase 5) comes later. Supersedes
+stays **out of every bounding box**. Since 2026-12-29 (register 1374) the
+automatic spacing goes in steps of 1, 2 and 5 (section 4.2). Draft (phase 5) comes later. Supersedes
 nothing.
 
 One grid primitive, drawn by whichever camera is looking at it, shared by
@@ -174,9 +175,9 @@ from whatever transform is above it, as both grids already do. Fields:
 | Field | Meaning | Sketcher (today's source) | Draft (today's source) |
 | --- | --- | --- | --- |
 | `spacing` | base (finest) step, model units | `GridSize` | `gridSpacing` |
-| `majorEvery` | a major line every N minor ones | `GridNumberSubdivision` | `gridEvery` |
+| `majorEvery` | a major line every N minor ones; 1 = none (section 4.2 for automatic levels) | `GridNumberSubdivision` | `gridEvery` |
 | `autoLevels` | pick the step from the camera | `GridAuto` | false (decided, see 10) |
-| `levelFactor` | step ratio between levels; 0 = `majorEvery` | as today (`<= 1` -> 10) | -- |
+| `levelFactor` | step ratio between levels; 0 = steps of 1, 2 and 5 (section 4.2) | 0 | -- |
 | `minPixelSpacing` | finest step allowed on screen, px | `GridSizePixelThreshold` (15) | -- |
 | `halfExtent` | bounds in u, v; 0 = unbounded | 0 | `numlines/2 * spacing` |
 | `minorColor`, `majorColor` | RGBA, alpha = the transparency | `GridLineColor`/`GridDivLineColor` + `GridTransparency` | `gridColor`, alpha `0.8*(1-t)` / `0.2*(1-t)` |
@@ -222,9 +223,39 @@ Three callers, one answer:
   viewer that dispatched the event; the grid a user snaps to is always the
   grid on their screen.
 
-The level rule reproduces today's sketch grid spacing
-(`spacing * factor^(1 + floor(log_factor(viewSize / lineCount / spacing)))`)
-at integer levels, and adds the fractional part that drives the fade.
+With a ratio given in `levelFactor` the level rule is the one the sketch grid
+had when this was built
+(`spacing * factor^(1 + floor(log_factor(viewSize / lineCount / spacing)))`,
+the factor its subdivisions) at integer levels, and adds the fractional part
+that drives a fade.
+
+### 4.2 Steps of 1, 2 and 5 (2026-12-29, register 1374)
+
+By the subdivisions, ten as they come, the grid went from 10 to 100 mm at one
+move of the wheel: "too jumpy", the user found. With `levelFactor` at 0, which
+is what the Sketcher leaves it at, automatic spacing goes by 1, 2 and 5:
+
+- **The step** is `spacing` times 1, 2 or 5 and a power of ten, the smallest of
+  those that is not finer on the screen than `minPixelSpacing`: 10, 20, 50, 100
+  for a spacing of 10 mm, 1, 2, 5, 10 inches for one of 25.4. No change of step
+  is more than 2.5 times.
+- **The major lines** stand on the next power of ten above the step: ten, five
+  or two of its lines apart (`gridMajorEvery()`). For steps of 10, 20 and 50
+  they are at every 100 and stay there while one zooms from one to the other.
+- **`majorEvery`** has one say left, 1 for no major lines. With automatic levels
+  off it is what it was, and so is everything else about a fixed grid.
+- **A step is no multiple of the one before it** (5 of 2). Both draws take their
+  lines from the finest level alone (`gridLines()`), and where that is too dense
+  and dropped, the next one brings its own major lines. A later draw of several
+  levels at once (section 6) can not take a coarser one for part of a finer.
+- **At a change of step**: a view of a round size is exactly at one, and Coin's
+  draw, the render engine and the snapping each work that size out in floats of
+  their own. The change is moved by one part in ten thousand off the round
+  sizes, so that the three agree there and none flickers.
+
+There is no fade from one step to the next and no setting for the steps
+(decided with it). The scene stream carries the same fields as before; the
+browser viewer draws by the same header, so it takes a viewer built from it.
 
 ## 5. Two ways it is drawn
 

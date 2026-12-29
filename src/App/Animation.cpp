@@ -44,6 +44,7 @@
 #include <Base/PlacementPy.h>
 #include <Base/QuantityPy.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Rotation.h>
 #include <Base/RotationPy.h>
 #include <Base/Tools.h>
@@ -925,7 +926,7 @@ void PropertyAnimationTracks::Restore(Base::XMLReader& reader)
         PropertyXLinkContainer::Restore(reader);
     }
     std::vector<AnimationTrack> tracks;
-    tracks.reserve(count);
+    tracks.reserve(Base::roomFor(count));
     for (unsigned long i = 0; i < count; ++i) {
         reader.readElement("Track");
         AnimationTrack t;

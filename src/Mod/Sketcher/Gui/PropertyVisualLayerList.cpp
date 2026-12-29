@@ -25,6 +25,7 @@
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Writer.h>
 
 #include "PropertyVisualLayerList.h"
@@ -78,7 +79,7 @@ void PropertyVisualLayerList::Restore(Base::XMLReader& reader)
     int count = reader.getAttributeAsInteger("count");
 
     std::vector<VisualLayer> layers;
-    layers.reserve(count);
+    layers.reserve(Base::roomFor(count));
 
     for (int i = 0; i < count; i++) {
         VisualLayer visualLayer;

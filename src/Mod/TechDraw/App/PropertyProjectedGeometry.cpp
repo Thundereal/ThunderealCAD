@@ -35,6 +35,7 @@
 #include <Base/Exception.h>
 #include <Base/Interpreter.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Writer.h>
 #include <App/Document.h>
 #include <App/RecomputeHook.h>
@@ -476,7 +477,7 @@ void PropertyProjectedGeometry::Restore(Base::XMLReader& reader)
         return;
     }
 
-    m_edges.reserve(edgeCount);
+    m_edges.reserve(Base::roomFor(edgeCount));
     for (int i = 0; i < edgeCount; i++) {
         reader.readElement("Edge");
         EdgeRecord record;
@@ -494,7 +495,7 @@ void PropertyProjectedGeometry::Restore(Base::XMLReader& reader)
         m_edges.push_back(record);
     }
 
-    m_vertices.reserve(vertexCount);
+    m_vertices.reserve(Base::roomFor(vertexCount));
     for (int i = 0; i < vertexCount; i++) {
         reader.readElement("Vertex");
         VertexRecord record;
@@ -516,7 +517,7 @@ void PropertyProjectedGeometry::Restore(Base::XMLReader& reader)
         m_vertices.push_back(record);
     }
 
-    m_faces.reserve(faceCount);
+    m_faces.reserve(Base::roomFor(faceCount));
     for (int i = 0; i < faceCount; i++) {
         reader.readElement("Face");
         FaceRecord record;

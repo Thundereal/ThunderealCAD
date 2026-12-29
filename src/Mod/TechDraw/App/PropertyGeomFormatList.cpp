@@ -24,6 +24,7 @@
 
 #include <Base/Console.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Writer.h>
 
 #include "PropertyGeomFormatList.h"
@@ -166,7 +167,7 @@ void PropertyGeomFormatList::Restore(Base::XMLReader &reader)
     // get the value of my attribute
     int count = reader.getAttributeAsInteger("count");
     std::vector<GeomFormat*> values;
-    values.reserve(count);
+    values.reserve(Base::roomFor(count));
     for (int i = 0; i < count; i++) {
         reader.readElement("GeomFormat");
         const char* TypeName = reader.getAttribute("type");

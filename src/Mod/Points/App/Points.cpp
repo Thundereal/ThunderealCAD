@@ -214,9 +214,12 @@ void PointKernel::Restore(Base::XMLReader& reader)
         }
     } else if(reader.hasAttribute("count")) {
         unsigned count = reader.getAttributeAsUnsigned("count");
-        _Points.resize(count);
-        for(auto &v : _Points) {
+        _Points.clear();
+        _Points.reserve(Base::roomFor(count));
+        for(unsigned i = 0; i < count; ++i) {
             reader.readElement("P");
+            _Points.emplace_back();
+            auto &v = _Points.back();
             v.x = reader.getAttributeAsFloat("x");
             v.y = reader.getAttributeAsFloat("y");
             v.z = reader.getAttributeAsFloat("z");

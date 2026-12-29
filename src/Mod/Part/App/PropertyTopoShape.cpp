@@ -3010,9 +3010,12 @@ void PropertyFilletEdges::restoreXML(Base::XMLReader &reader)
 {
     unsigned count = reader.getAttributeAsUnsigned("count");
     auto &s = reader.beginCharStream();
-    std::vector<FilletElement> values(count);
-    for(auto &v : values) 
-        s >> v.edgeid >> v.radius1 >> v.radius2;
+    std::vector<FilletElement> values;
+    Base::readItems(s, values, count, [&s](FilletElement &v) {
+        s >> v.edgeid;
+        Base::readNumber(s, v.radius1);
+        Base::readNumber(s, v.radius2);
+    });
     reader.endCharStream();
     setValue(std::move(values));
 }

@@ -307,17 +307,13 @@ void PropertyCurvatureList::restoreXML(Base::XMLReader &reader)
 {
     unsigned count = reader.getAttributeAsUnsigned("count");
     auto &s = reader.beginCharStream();
-    std::vector<CurvatureInfo> values(count);
-    for(auto &v : values) {
-        s >> v.fMaxCurvature
-          >> v.fMinCurvature
-          >> v.cMinCurvDir.x
-          >> v.cMinCurvDir.y
-          >> v.cMinCurvDir.z
-          >> v.cMaxCurvDir.x
-          >> v.cMaxCurvDir.y
-          >> v.cMaxCurvDir.z;
-    }
+    std::vector<CurvatureInfo> values;
+    Base::readItems(s, values, count, [&s](CurvatureInfo &v) {
+        for (float *value : {&v.fMaxCurvature, &v.fMinCurvature,
+                             &v.cMinCurvDir.x, &v.cMinCurvDir.y, &v.cMinCurvDir.z,
+                             &v.cMaxCurvDir.x, &v.cMaxCurvDir.y, &v.cMaxCurvDir.z})
+            Base::readNumber(s, *value);
+    });
     reader.endCharStream();
     setValues(std::move(values));
 }

@@ -30,6 +30,7 @@
 #include <Base/FileInfo.h>
 #include <Base/Persistence.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Writer.h>
 
 #include "FileSet.h"
@@ -238,7 +239,7 @@ void FileSet::restore(Base::XMLReader &reader, const char *element)
     reader.readElement(element);
     const int count = reader.getAttributeAsInteger("count");
     std::vector<Entry> files;
-    files.reserve(count);
+    files.reserve(Base::roomFor(count));
     for (int i = 0; i < count; ++i) {
         reader.readElement("File");
         Entry file;

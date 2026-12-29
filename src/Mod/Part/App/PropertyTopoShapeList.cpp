@@ -26,6 +26,7 @@
 
 #include <Base/Console.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Writer.h>
 
 #include "TopoShapePy.h"
@@ -262,7 +263,7 @@ void PropertyTopoShapeList::Restore(Base::XMLReader &reader)
     int count = reader.getAttributeAsInteger("count");
     _restoring = true;
     m_restorePointers.clear();      // just in case
-    m_restorePointers.reserve(count);
+    m_restorePointers.reserve(Base::roomFor(count));
     m_restoreFiles.clear();
     _lostShapes.clear();
     for (int i = 0; i < count; i++) {

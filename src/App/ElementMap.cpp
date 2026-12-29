@@ -57,6 +57,7 @@
 #include "App/Application.h"
 #include "Base/Console.h"
 #include "Base/Reader.h"
+#include "Base/Stream.h"
 #include "Base/Writer.h"
 #include "App/ComplexGeoData.h"
 #include "App/Document.h"
@@ -765,15 +766,16 @@ public:
             return map;
 
         std::vector<std::string> postfixes;
-        postfixes.reserve(count);
+        postfixes.reserve(Base::roomFor(count));
         for (int i=0; i < count; ++i) {
             postfixes.emplace_back();
-            s >> postfixes.back();
+            if (! (s >> postfixes.back()))
+                FC_THROWM(Base::RuntimeError, msg);
         }
         // One buffer per saved postfix, which every name ending in it
         // shares (docs/TransactionLogJournal.md sec 27.77).
         std::vector<QByteArray> postfixBytes;
-        postfixBytes.reserve(count);
+        postfixBytes.reserve(postfixes.size());
         for (auto &p : postfixes)
             postfixBytes.emplace_back(p.c_str(), static_cast<int>(p.size()));
 
@@ -781,7 +783,7 @@ public:
         count = 0;
         if (! (s >> tmp >> count) || tmp != "MapCount" || count==0)
             FC_THROWM(Base::RuntimeError, msg);
-        childMaps.reserve(count-1);
+        childMaps.reserve(Base::roomFor(count-1));
         for (int i=0; i<count-1; ++i) {
             childMaps.push_back(std::make_shared<ElementMap>()->restore(
                         hasher, s, childMaps, postfixes, postfixBytes));
@@ -895,8 +897,11 @@ public:
             boost::io::ios_flags_saver ifs(s);
             s >> std::hex;
 
-            indices.names.resize(count);
+            indices.names.clear();
             for (int j=0; j<count; ++j) {
+                // Room as the names come (register 1369)
+                if (j == static_cast<int>(indices.names.size()))
+                    indices.names.resize(std::min<std::size_t>(count, std::max<std::size_t>(2*j, 0x4000)));
                 idx.setIndex(j);
                 auto * ref = & indices.names[j];
                 int k = 0;
@@ -2560,6 +2565,16 @@ static App::StringHasherRef restoreTable(const App::StringHasherRef &own)
     return scope && own && own == scope->to() ? scope->from() : own;
 }
 
+/** Whether the names have room for this element. They stand by its number, so a
+ * name read out of a file asks for as much room as its number says (register 1369):
+ * for no more faces, edges or points than a shape may have looks for.
+ */
+static bool isPlace(const IndexedName &element)
+{
+    constexpr int most = 1 << 24;
+    return element.getIndex() <= most;
+}
+
 void ComplexGeoData::Restore(Base::XMLReader &reader) {
     resetElementMap();
 
@@ -2629,9 +2644,13 @@ void ComplexGeoData::Restore(Base::XMLReader &reader) {
                 }
             }
         }
-        setElementName(IndexedName(reader.getAttribute("value"), types),
-                    MappedName(reader.getAttribute("key")),
-                    &sids);
+        const IndexedName element(reader.getAttribute("value"), types);
+        if (!isPlace(element)) {
+            FC_ERR("Invalid element " << reader.getAttribute("value"));
+            _restoreFailed = true;
+            continue;
+        }
+        setElementName(element, MappedName(reader.getAttribute("key")), &sids);
     }
     if(invalid_count)
         FC_ERR("Found " << invalid_count << " invalid string id");
@@ -2653,7 +2672,7 @@ void ComplexGeoData::restoreStream(std::istream &s, std::size_t count) {
             if(!(s >> value >> key >> scount))
                 FC_THROWM(Base::RuntimeError,
                         "Failed to restore element map " << _persistenceName);
-            sids.reserve(scount);
+            sids.reserve(static_cast<int>(Base::roomFor(static_cast<long long>(scount))));
             for(std::size_t j=0;j<scount;++j) {
                 long id;
                 if(!(s >> id))
@@ -2674,7 +2693,11 @@ void ComplexGeoData::restoreStream(std::istream &s, std::size_t count) {
                     FC_ERR("missing hasher");
                 }
             }
-            setElementName(IndexedName(value.c_str(), types), MappedName(key), &sids);
+            const IndexedName element(value.c_str(), types);
+            if (!isPlace(element))
+                FC_THROWM(Base::RuntimeError,
+                        "Failed to restore element map " << _persistenceName);
+            setElementName(element, MappedName(key), &sids);
         }
     } catch (Base::Exception &e) {
         e.ReportException();

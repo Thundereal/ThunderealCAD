@@ -24,6 +24,7 @@
 
 #include <Base/Console.h>
 #include <Base/Reader.h>
+#include <Base/Stream.h>
 #include <Base/Writer.h>
 
 #include "PropertyCenterLineList.h"
@@ -157,7 +158,7 @@ void PropertyCenterLineList::Restore(Base::XMLReader &reader)
     // get the value of my attribute
     int count = reader.getAttributeAsInteger("count");
     std::vector<CenterLine*> values;
-    values.reserve(count);
+    values.reserve(Base::roomFor(count));
     for (int i = 0; i < count; i++) {
         reader.readElement("CenterLine");
         const char* TypeName = reader.getAttribute("type");

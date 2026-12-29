@@ -24,6 +24,7 @@
 #include "PreCompiled.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 
 #ifndef _PreComp_
@@ -118,7 +119,74 @@ InputStream::InputStream(std::istream &rin, bool binary)
 
 InputStream::~InputStream() = default;
 
-void InputStream::endsEarly(std::size_t count)
+std::size_t Base::roomFor(long long count)
+{
+    if (count < 0) {
+        THROWM(Base::BadFormatError, "A list says it has " + std::to_string(count) + " items")
+    }
+    return static_cast<std::size_t>(std::min(count, 4096LL));
+}
+
+namespace
+{
+// The next word of the text, or "" with the stream failed
+template<std::size_t Size>
+const char* nextWord(std::istream& in, char (&word)[Size])
+{
+    std::size_t length = 0;
+    const std::istream::sentry ready(in);
+    if (ready) {
+        std::streambuf* from = in.rdbuf();
+        for (int c = from->sgetc();; c = from->snextc()) {
+            if (c == std::char_traits<char>::eof()) {
+                in.setstate(std::ios::eofbit);
+                break;
+            }
+            if (c == ' ' || (c >= '\t' && c <= '\r')) {
+                break;
+            }
+            if (length + 1 == Size) {
+                length = 0;
+                break;
+            }
+            word[length++] = static_cast<char>(c);
+        }
+    }
+    word[length] = 0;
+    if (length == 0) {
+        in.setstate(std::ios::failbit);
+    }
+    return word;
+}
+
+template<class Number, class Convert>
+void readWord(std::istream& in, Number& value, Convert convert)
+{
+    char buffer[128];
+    const char* word = nextWord(in, buffer);
+    char* end = nullptr;
+    const Number number = convert(word, &end);
+    if (*word && *end == 0) {
+        value = number;
+    }
+    else {
+        value = 0;
+        in.setstate(std::ios::failbit);
+    }
+}
+}  // namespace
+
+void Base::readNumber(std::istream& in, double& value)
+{
+    readWord(in, value, [](const char* word, char** end) { return std::strtod(word, end); });
+}
+
+void Base::readNumber(std::istream& in, float& value)
+{
+    readWord(in, value, [](const char* word, char** end) { return std::strtof(word, end); });
+}
+
+void Base::throwEndsEarly(std::size_t count)
 {
     THROWM(Base::BadFormatError,
            "The data ends before the " + std::to_string(count) + " items it says it has")

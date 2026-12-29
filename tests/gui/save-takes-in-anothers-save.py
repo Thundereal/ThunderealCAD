@@ -9,6 +9,8 @@ file too, changes a value, adds an object, deletes one and saves:
   - Save, Save All, a Python command, a macro, Save as the window closes and Save
     as the program quits each merge it: the document (still open) and the file
     have both sides, for a compact file, a standard file and a folder;
+  - Save does so too in a document opened through a link to its file, or through a
+    link to a link, where the other process saves the file by its own name (1382);
   - the same value changed on both sides: Save writes nothing, byte for byte;
   - a file this program cannot read whole: Save, Save All and Save on close write
     nothing, a box says why and offers another name, the document stays changed;
@@ -33,6 +35,8 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 ROOT = os.path.join(OUT, "anothers")
 PARAM = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
 FORMS = ("compact", "standard", "folder")
+# opened through this many links, and saved by Save
+LINKED = {"link": 1, "chain": 2}
 WAYS = ("save", "python", "macro", "close", "all")
 SUFFIX = {"compact": ".TStd", "standard": ".FCStd", "folder": ""}
 
@@ -101,6 +105,13 @@ def content(path):
     return found
 
 
+def linksOf(key, form):
+    """The links to that file, the last one what is opened: of the file's own
+    name, which is the document's too, each in a folder of its own"""
+    count = LINKED.get(key.split("_")[0], 0)
+    return [os.path.join(ROOT, "links%d" % i, key + SUFFIX[form]) for i in range(count)]
+
+
 def made(key, form):
     path = os.path.join(ROOT, key + SUFFIX[form])
     if form == "folder":
@@ -116,13 +127,29 @@ def made(key, form):
     doc.commitTransaction()
     doc.saveAs(path)
     FreeCAD.closeDocument(doc.Name)
-    doc = FreeCAD.openDocument(path)
+    way = path
+    for to in linksOf(key, form):
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        os.symlink(way, to, target_is_directory=form == "folder")
+        way = to
+    doc = FreeCAD.openDocument(way)
     doc.UndoMode = 1
     doc.SaveSchemaVersion = 4 if form == "standard" else 5
     settle()
     # not modified by that setting: Save All saves what is
     FreeCADGui.getDocument(doc.Name).save()
     files[key] = path
+
+
+def linksCanBeMade():
+    """Windows lets only some users make them"""
+    try:
+        os.symlink(os.path.join(ROOT, "nothing"), os.path.join(ROOT, "probe"))
+    except OSError as e:
+        note("the links are left out, none can be made here: %s" % e)
+        return False
+    os.remove(os.path.join(ROOT, "probe"))
+    return True
 
 
 def theOther(keys):
@@ -238,7 +265,7 @@ def action(name):
 
 
 def save(way):
-    if way == "save":
+    if way == "save" or way in LINKED:
         action("Std_Save")
     elif way == "all":
         action("Std_SaveAll")
@@ -257,6 +284,15 @@ def save(way):
 def took(way, form):
     key = way + "_" + form
     doc = FreeCAD.listDocuments().get(key)
+    if way in LINKED:
+        links = linksOf(key, form)
+        check(
+            "%s, %s: it is open by a link, and each link is one still" % (way, form),
+            all(map(os.path.islink, links))
+            and doc is not None
+            and os.path.normpath(doc.FileName) == os.path.normpath(links[-1]),
+            (doc and doc.FileName, links),
+        )
     if doc is not None:
         pull = doc.getLastSavePull()
         check(
@@ -318,12 +354,13 @@ def run():
         FreeCADGui.addCommand("Probe_Saves", Saves())
         FreeCADGui.addCommand("Probe_Opens", Opens())
         # Save All saves every document open: one round after another
-        for way in WAYS:
+        linked = tuple(LINKED) if linksCanBeMade() else ()
+        for way in WAYS + linked:
             for form in FORMS:
                 made("%s_%s" % (way, form), form)
         settle(300)
         theOther(list(files))
-        for way in ("save", "python", "macro", "close"):
+        for way in ("save", "python", "macro", "close") + linked:
             for form in FORMS:
                 ours(way + "_" + form)
                 save(way)

@@ -5030,7 +5030,7 @@ fc_add_gui_test(GuiSaveMergesAnotherProcess_tests_run
 # merged, or the save stops and writes nothing (register 1379)
 fc_add_gui_test(GuiSaveTakesInAnothersSave_tests_run
                 save-takes-in-anothers-save.py
-                --timeout 300)
+                --timeout 480)
 
 # A wholly different document in the place of an open one's file: Save and Revert are
 # refused with that reason, nothing is merged, and the panel says so (register 1059)

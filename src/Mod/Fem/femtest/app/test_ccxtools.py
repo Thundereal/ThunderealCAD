@@ -283,6 +283,133 @@ class TestCcxTools(unittest.TestCase):
         self.assertEqual(solver.Results, [])
         self.assertEqual([o.Name for o in self.document.Objects], self.objects)
 
+    # what CalculiX and the reading of its result leave for a deck named Mesh
+    VTM = """<?xml version="1.0"?>
+<VTKFile type="vtkMultiBlockDataSet" version="1.0"><vtkMultiBlockDataSet/></VTKFile>
+"""
+
+    def _write(self, *path, text="a file of the user's"):
+        """A file made, with its folder"""
+        import os
+
+        name = join(*path)
+        os.makedirs(os.path.dirname(name), exist_ok=True)
+        with open(name, "w") as f:
+            f.write(text)
+        return name
+
+    def _static_result(self):
+        """{ending: path} of a result of the box"""
+        data = join(testtools.get_fem_test_home_dir(), "calculix")
+        return {ext: join(data, "box_static" + ext) for ext in (".frd", ".dat")}
+
+    def test_solver_leaves_the_other_files_of_its_folder(self):
+        """A run removes what the last run left and no other file, and what it
+        loads is its own (register 1351). Every .dat and .vtm of the folder
+        went, with the folder beside each .vtm, and the first ones found were
+        taken for the result"""
+        import os
+
+        work = testtools.get_fem_test_tmp_dir_for(self, self.pre_dir_name + "other_files")
+        others = [
+            self._write(work, "0measured.dat"),
+            self._write(work, "zmeasured.dat"),
+            self._write(work, "Mesh2.dat"),
+            self._write(work, "0stage.vtm", text=self.VTM),
+            self._write(work, "0stage", "notes.txt"),
+            self._write(work, "stage.vtm", text=self.VTM),
+            self._write(work, "MeshStaticOld.vtm", text=self.VTM),
+            self._write(work, "Another.frd"),
+            # in the folder of the result, and none of it
+            self._write(work, "MeshStatic", "notes.txt"),
+        ]
+        # of a run before this one, of the same mesh
+        old = [
+            self._write(work, "Mesh.dat", text="the output of the run before"),
+            self._write(work, "MeshTimeStep.vtm", text=self.VTM),
+            self._write(work, "MeshTimeStep", "MeshTimeStep_0.vtu"),
+        ]
+        solver, deck, tool = self._run_a_stand_in(work, self._static_result())
+        self.assertEqual(deck, "Mesh")
+        self.assertEqual(tool.result_problem, "")
+        self.assertEqual([p for p in others if not os.path.isfile(p)], [])
+        self.assertEqual([p for p in old[1:] if os.path.exists(p)], [])
+        self.assertFalse(os.path.exists(join(work, "MeshTimeStep")))
+        self.assertTrue(os.path.isfile(join(work, "MeshStatic.vtm")))
+        text = [r for r in solver.Results if r.isDerivedFrom("App::TextDocument")]
+        self.assertEqual(len(text), 1)
+        self.assertIn("displacements", text[0].Text)
+        pipeline = [r for r in solver.Results if r.isDerivedFrom("Fem::FemPostPipeline")]
+        self.assertEqual(len(pipeline), 1)
+        self.assertGreater(pipeline[0].Data.GetNumberOfPoints(), 0)
+
+    def test_solver_loads_a_folder_an_earlier_version_left(self):
+        """The input written again beside the files of a run made before, and
+        its result loaded without a new run: all of it is still there (register
+        1351). Writing the input removed the output"""
+        import os
+        import shutil
+        from femsolver.calculix.calculixtools import CalculiXTools
+
+        work = testtools.get_fem_test_tmp_dir_for(self, self.pre_dir_name + "earlier")
+        solver, mesh = self._calculix_solver_on_box()
+        self._write(work, "MeshStatic.vtm", text=self.VTM)
+        self._write(work, "MeshStatic", "MeshStatic_0.vtu")
+        for ext, path in self._static_result().items():
+            shutil.copyfile(path, join(work, "Mesh" + ext))
+        solver.WorkingDirectory = work
+        tool = CalculiXTools(solver)
+        tool.prepare()
+        self.assertEqual(tool.input_deck, "Mesh")
+        # the deck stays in the folder, whatever the mesh object is called
+        self.assertEqual(os.path.dirname(tool.model_file), work)
+        tool.update_properties()
+        self.assertEqual(tool.result_problem, "")
+        text = [r for r in solver.Results if r.isDerivedFrom("App::TextDocument")]
+        self.assertEqual(len(text), 1)
+        self.assertIn("displacements", text[0].Text)
+        pipeline = [r for r in solver.Results if r.isDerivedFrom("Fem::FemPostPipeline")]
+        self.assertGreater(pipeline[0].Data.GetNumberOfPoints(), 0)
+
+    def test_solver_follows_no_link_out_of_its_folder(self):
+        """A folder of the result's name that is a link to another one: the
+        link goes, what it leads to stays (register 1351)"""
+        import os
+
+        base = testtools.get_fem_test_tmp_dir_for(self, self.pre_dir_name + "a_link")
+        work = join(base, "work")
+        elsewhere = self._write(base, "elsewhere", "MeshStatic_0.vtu")
+        os.makedirs(work, exist_ok=True)
+        self._write(work, "MeshStatic.vtm", text=self.VTM)
+        try:
+            os.symlink(os.path.dirname(elsewhere), join(work, "MeshStatic"), True)
+        except OSError as e:
+            self.skipTest("no links here: {}".format(e))
+        solver, deck, tool = self._run_a_stand_in(work, self._static_result())
+        self.assertEqual(tool.result_problem, "")
+        with open(elsewhere) as f:
+            self.assertEqual(f.read(), "a file of the user's")
+        self.assertFalse(os.path.islink(join(work, "MeshStatic")))
+        self.assertEqual(len(solver.Results), 2)
+
+    def test_solver_does_not_start_beside_a_result_that_stays(self):
+        """What the last run left cannot be removed: the run says which file
+        and does not start, or it would be taken for its own (register 1351)"""
+        import os
+        from femsolver.calculix.calculixtools import CalculiXTools
+
+        work = testtools.get_fem_test_tmp_dir_for(self, self.pre_dir_name + "not_removed")
+        solver, mesh = self._calculix_solver_on_box()
+        # no program removes a folder as a file
+        self._write(work, mesh.Name + ".dat", "inside.txt")
+        solver.WorkingDirectory = work
+        tool = CalculiXTools(solver)
+        with self.assertRaisesRegex(RuntimeError, "Mesh.dat.*cannot be removed"):
+            tool.run(blocking=True)
+        self.assertEqual(tool.process.state(), tool.process.ProcessState.NotRunning)
+        self.assertTrue(os.path.isfile(join(work, mesh.Name + ".dat", "inside.txt")))
+        self.assertEqual(solver.Results, [])
+
     def test_solver_deck_name_past_127_characters(self):
         """A mesh whose name alone is past the 127 characters CalculiX takes
         for the input deck's name: the solver says so, in words, and does not

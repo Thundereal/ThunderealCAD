@@ -25,6 +25,7 @@ __title__ = "Solver elmer FEM unit tests"
 __author__ = "Bernd Hahnebach"
 __url__ = "https://www.freecad.org"
 
+import os
 import unittest
 from os.path import join
 
@@ -191,3 +192,126 @@ class TestSolverElmer(unittest.TestCase):
         # fcc_print("Comparing {}  to  {}".format(inpfile_given, inpfile_totest))
         ret = testtools.compare_inp_files(inpfile_given, inpfile_totest)
         self.assertFalse(ret, f"Elmer write_inp_file for {base_name} test failed.\n{ret}")
+
+    # ********************************************************************************************
+    def _tool_with_case(self, name, case):
+        """The box's Elmer solver, its tool, and its working folder with the
+        case.sif given"""
+        from femexamples.boxanalysis_static import setup
+        from femsolver.elmer.elmertools import ElmerTools
+
+        setup(self.document, "elmer", test_mode=True)
+        base = testtools.get_fem_test_tmp_dir_for(self, self.pre_dir_name + name)
+        work = join(base, "work")
+        os.makedirs(work, exist_ok=True)
+        self.document.SolverElmer.WorkingDirectory = work
+        self._files(work, {"case.sif": case})
+        return ElmerTools(self.document.SolverElmer), work
+
+    def _files(self, work, files):
+        """Files made in the folder, {name with "/": text}"""
+        for name, text in files.items():
+            path = join(work, *name.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as f:
+                f.write(text)
+
+    def _there(self, work):
+        """The files under the folder, with "/" """
+        return sorted(
+            os.path.relpath(join(where, f), work).replace(os.sep, "/")
+            for where, _, files in os.walk(work)
+            for f in files
+        )
+
+    # as the writer writes it, and as a user adds to it
+    CASE = """Solver 1
+  Filename = File "frequency.dat"
+End
+Solver 2
+  Capacitance Matrix Filename = "cmatrix.dat"
+End
+Solver 3
+  filename = lines.dat
+End
+Solver 4
+  Filename = File "../outside.dat"
+End
+Solver 5
+  Filename = "case.sif"
+End
+"""
+
+    def test_run_leaves_the_other_files_of_its_folder(self):
+        """A run removes what a run of the solver leaves, by its names, and no
+        other file. The folders Result and Scalars went whole, and every .dat
+        beside them (register 1351)"""
+        tool, work = self._tool_with_case("other_files", self.CASE)
+        own = [
+            "Result/FreeCAD.pvd",
+            "Result/FreeCAD_t0001.vtu",
+            "Result/FreeCAD_2np1_t0001.vtu",
+            "Scalars/frequency.dat",
+            "Scalars/frequency.dat.names",
+            "Scalars/scanning.dat",
+            "cmatrix.dat",
+            "lines.dat",
+        ]
+        others = [
+            "Result/chart.vtu",
+            "Result/notes.txt",
+            "Scalars/measured.dat",
+            "case.sif",
+            "measured.dat",
+            "mesh.unv",
+        ]
+        self._files(work, {name: "x" for name in own + others if name != "case.sif"})
+        self._files(os.path.dirname(work), {"outside.dat": "x"})
+        tool._clear_results()
+        self.assertEqual(self._there(work), sorted(others))
+        self.assertTrue(os.path.isfile(join(os.path.dirname(work), "outside.dat")))
+
+    def test_run_removes_its_own_folders_when_empty(self):
+        """Nothing of another's in them: the folders go as before"""
+        tool, work = self._tool_with_case("own_folders", self.CASE)
+        self._files(work, {"Result/FreeCAD0001.vtu": "x", "Scalars/frequency.dat": "x"})
+        tool._clear_results()
+        self.assertEqual(os.listdir(work), ["case.sif"])
+
+    def test_run_loads_its_own_output(self):
+        """The text of the output is of the files the case names, those an older
+        version's run left among them, and of no other (register 1351)"""
+        tool, work = self._tool_with_case("own_output", self.CASE)
+        self._files(
+            work,
+            {
+                "Scalars/frequency.dat": "of the run: 12.5",
+                "Scalars/frequency.dat.names": "of the run: names",
+                "Scalars/measured.dat": "of the user",
+                "cmatrix.dat": "of the run: matrix",
+                "measured.dat": "of the user",
+            },
+        )
+        dat = self.document.addObject("App::TextDocument", "Output")
+        tool._collect_dat(dat)
+        for text in ("12.5", "names", "matrix"):
+            self.assertIn("of the run: " + text, dat.Text)
+        self.assertNotIn("of the user", dat.Text)
+
+    def test_run_loads_its_own_result(self):
+        """The result is the run's, whatever other .vtu stands beside it"""
+        tool, work = self._tool_with_case("own_result", self.CASE)
+        self._files(work, {"Result/FreeCAD_t0001.vtu": "x", "Result/0chart.vtu": "x"})
+        tool._result_format = ".vtu"
+
+        class Pipeline:
+            read_files = []
+
+            def read(self, *args):
+                self.read_files.append(args[0])
+
+        tool.frames_info = [None, None, None]
+        tool._collect_multiframe(Pipeline())
+        self.assertEqual(
+            Pipeline.read_files, [join(work, "Result", "FreeCAD_t0001.vtu")]
+        )

@@ -97,6 +97,26 @@ class TestSolverZ88(unittest.TestCase):
         self.inputfile_writing_test(get_namefromdef("test_"))
 
     # ********************************************************************************************
+    def test_run_leaves_the_other_files_of_its_folder(self):
+        """A run removes what Z88 and the tool leave, and no other .dat file
+        of the working folder (register 1351)"""
+        from femexamples.boxanalysis_static import setup
+
+        setup(self.document, "z88", test_mode=True)
+        work = testtools.get_fem_test_tmp_dir_for(self, "solver_z88_other_files")
+        own = ["z88o0.txt", "z88o2.txt", "z88o12.txt", "z88print.dat", "z88r.log"]
+        others = ["measured.dat", "z88print2.dat", "z88o2.txt.dat", "z88o.txt"]
+        for name in own + others:
+            with open(join(work, name), "w") as f:
+                f.write(name)
+        self.document.SolverZ88.WorkingDirectory = work
+        tool = z88tools.Z88Tools(self.document.SolverZ88)
+        tool.prepare()
+        there = listdir(work)
+        self.assertEqual([n for n in others if n not in there], [])
+        self.assertEqual([n for n in own if n in there], [])
+
+    # ********************************************************************************************
     def inputfile_writing_test(self, base_name):
         self.document.recompute()
 

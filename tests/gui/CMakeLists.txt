@@ -4298,6 +4298,12 @@ fc_add_gui_test(GuiTechDrawPageBackendDashes_2x_tests_run
                 --timeout 180)
 set_property(TEST GuiTechDrawPageBackendDashes_2x_tests_run APPEND PROPERTY
              ENVIRONMENT "QT_SCALE_FACTOR=2")
+# The same of a page served to a browser: one canvas in device pixels, at one
+# and at two of them to the CSS pixel. Needs the built viewer, node,
+# PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServePageLinesBrowser_tests_run
+                serve-page-lines-browser.py
+                --timeout 240)
 
 # A TechDraw page drawn by the backend has its lines at the widths asked for,
 # as the Qt page has them since 701 (before it Qt cut 0.35 mm to 0.3); the

@@ -4781,6 +4781,20 @@ fc_add_gui_test(GuiThemeLeavesNoDeadStrips_tests_run theme-leaves-no-dead-strips
 fc_add_gui_test(GuiClassicAfterDarkIsClassic_tests_run classic-after-dark-is-classic.py --timeout 180)
 # A cell name that cannot be used is in a red to be read in every theme (1066)
 fc_add_gui_test(GuiSheetAliasRedByTheme_tests_run sheet-alias-red-by-theme.py --timeout 180)
+# The button that chooses a file shows its three dots in every theme (1338)
+fc_add_gui_test(GuiFileChooserDotsInEachTheme_tests_run file-chooser-dots-in-each-theme.py
+                --timeout 300)
+# ... on a scaled screen and with a large font too, by one sheet of each kind
+foreach(scale 1.25 1.5)
+    string(REPLACE "." "_" row "GuiFileChooserDots_${scale}x_tests_run")
+    fc_add_gui_test(${row} file-chooser-dots-in-each-theme.py --timeout 240)
+    set_property(TEST ${row} APPEND PROPERTY ENVIRONMENT
+                 "QT_SCALE_FACTOR=${scale}" "GT_RATIO=${scale}" "GT_SHEETS=ProDark Dark-modern")
+endforeach()
+fc_add_gui_test(GuiFileChooserDotsLargeFont_tests_run file-chooser-dots-in-each-theme.py
+                --timeout 240)
+set_property(TEST GuiFileChooserDotsLargeFont_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_POINTS=20" "GT_SHEETS=ProDark Dark-modern")
 # ... and Alt underlines the shortcuts in it as before, which only Windows' styles do (1067)
 if(WIN32)
     fc_add_gui_test(GuiThemeKeepsAltUnderlines_tests_run theme-keeps-alt-underlines.py --timeout 180)

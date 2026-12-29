@@ -61,6 +61,7 @@
 #include "PropertyLinks.h"
 #include "PropertyPythonObject.h"
 #include "Transactions.h"
+#include "private/Unpack.h"
 #include <Base/Parameter.h>
 
 #ifdef FC_OS_WIN32
@@ -4104,20 +4105,7 @@ bool TransactionLog::deltaDecode(const std::string& patch, const std::string& ba
                                  size_t size, std::string& bytes)
 {
 #ifdef FC_HAVE_ZSTD
-    std::unique_ptr<ZSTD_DCtx, size_t (*)(ZSTD_DCtx*)> dctx(ZSTD_createDCtx(), ZSTD_freeDCtx);
-    if (!dctx)
-        return false;
-    ZSTD_DCtx_setParameter(dctx.get(), ZSTD_d_windowLogMax,
-                           ZSTD_dParam_getBounds(ZSTD_d_windowLogMax).upperBound);
-    if (ZSTD_isError(ZSTD_DCtx_refPrefix(dctx.get(), base.data(), base.size())))
-        return false;
-    bytes.assign(size, '\0');
-    size_t n = ZSTD_decompressDCtx(dctx.get(), bytes.data(), bytes.size(),
-                                   patch.data(), patch.size());
-    if (ZSTD_isError(n))
-        return false;
-    bytes.resize(n);
-    return true;
+    return unpackZstd(patch, size, bytes, &base);
 #else
     (void)patch; (void)base; (void)size; (void)bytes;
     return false;
@@ -4845,11 +4833,7 @@ bool TransactionLogCore::readBytes(const std::string& hash, std::string& out, Lo
     }
 #ifdef FC_HAVE_ZSTD
     else if (e.enc == "zstd") {
-        out.assign(e.size, '\0');
-        size_t n = ZSTD_decompress(out.data(), out.size(), e.data.data(), e.data.size());
-        ok = !ZSTD_isError(n);
-        if (ok)
-            out.resize(n);
+        ok = unpackZstd(e.data, e.size, out);
     }
 #endif
     else if (e.enc == "file") {

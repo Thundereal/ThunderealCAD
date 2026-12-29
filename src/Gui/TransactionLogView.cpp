@@ -2208,8 +2208,14 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     // Two views over the store on the first pane -- the transactions and
     // the versions -- each with its own detail on the second: the ops of
     // a transaction, the manifest of a version. The value pane serves both.
+    // Their tabs stand at the left: above the list they put its header, and
+    // every row, a tab's height below those of the detail beside it.
     _tabs = new QTabWidget(splitter);
     _tabs->setDocumentMode(true);
+    _tabs->setTabPosition(QTabWidget::West);
+    // by this name defaults.qss leaves out the border a theme draws round the
+    // page, a pixel the operations beside it do not have
+    _tabs->setObjectName(QStringLiteral("TransactionTabs"));
     // The graph and the list side by side: the graph a pane of its own, so
     // lanes and labels scroll sideways without moving the list, and the
     // splitter sizes it or folds it away.
@@ -2401,6 +2407,8 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     // (sec 32.13) -- and the entries of its manifest.
     auto versionDetail = new QTabWidget(_detail);
     versionDetail->setDocumentMode(true);
+    versionDetail->setTabPosition(QTabWidget::West);  // as the lists' own
+    versionDetail->setObjectName(QStringLiteral("TransactionVersionTabs"));
     _detail->addWidget(versionDetail);
     _changes = new QTreeWidget(versionDetail);
     _changes->setObjectName(QStringLiteral("TransactionVersionChanges"));

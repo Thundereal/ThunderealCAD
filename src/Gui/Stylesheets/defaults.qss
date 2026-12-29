@@ -18,3 +18,14 @@ Gui--SplitButton QToolButton::menu-indicator {
     image: none;
     border-image: none;
 }
+
+/* The transaction panel's tabs, left of its lists: no border round the page, so that a list's
+ * header is level with the one of the list beside it, which has none -------------------------- */
+
+QTabWidget#TransactionTabs::pane,
+QTabWidget#TransactionVersionTabs::pane {
+    border: none;
+    margin: 0px;
+    padding: 0px;
+    right: 0px;
+}

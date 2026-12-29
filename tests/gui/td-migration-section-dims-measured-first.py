@@ -63,6 +63,13 @@ until the section's first making has ended, and nowhere else (bounded at
   - and where a source was written as the answer came, to the value it has:
     whatever the reason, a view with such dimensions is drawn as the copy
     opens (register 1334);
+  - and by the main process, threaded, where the recompute begins before any
+    first drawing has come from the threads: they are held until it is over,
+    as many views of a large file wait in the pool. The recompute made the
+    views again, the first makings were dropped, and the dimensions, the plain
+    view's too, had nothing of the file to be matched against (register 1337);
+  - and where it begins with a view's edges drawn and its faces not found yet,
+    which its dimensions wait for: they are measured to the edges first;
   - the exception is self-limiting: after the migration every entry has its
     centre, and the section touched and recomputed, each dimension is made
     exactly once -- by the making's end, the recompute passing over it;
@@ -75,6 +82,7 @@ until the section's first making has ended, and nowhere else (bounded at
 """
 import os
 import re
+import threading
 import time
 import traceback
 import zipfile
@@ -283,6 +291,26 @@ def with_revisions(path, out, revision):
     return count
 
 
+class Held(QtCore.QRunnable):
+    """The threads' pool, one thread, kept busy until let go"""
+
+    def __init__(self):
+        super().__init__()
+        self.go = threading.Event()
+        self.pool = QtCore.QThreadPool.globalInstance()
+        self.threads = self.pool.maxThreadCount()
+        self.setAutoDelete(False)
+        self.pool.setMaxThreadCount(1)
+        self.pool.start(self)
+
+    def run(self):
+        self.go.wait(120)
+
+    def letGo(self):
+        self.go.set()
+        self.pool.setMaxThreadCount(self.threads)
+
+
 class Replay:
     """Inside the migration recompute, told the Fuse is recomputed: events
     processed until the section's first making has ended -- once"""
@@ -296,6 +324,18 @@ class Replay:
         # each section dimension's makings, from the first recompute on
         self.counting = False
         self.counts = {}
+        self.held = None
+        # held: the views with any edge drawn, as the recompute began
+        self.drawnAtStart = None
+        # held: the edges of the section and of its base view, before the
+        # recompute makes its first object
+        self.drawnFirst = None
+        # held: whether both views waited, as the question was answered, and
+        # the dimensions with no centre before the recompute's first object
+        self.waitedAtBox = None
+        self.uncentredFirst = None
+        # held once more, behind the first drawings
+        self.again = None
 
     def section(self, doc):
         return doc.getObject("Section") if doc is not None else None
@@ -306,10 +346,18 @@ class Replay:
         if self.atStart is None and sec is not None:
             self.atStart = sec.waitingForResult()
 
+    def slotRecomputedDocument(self, doc):
+        if self.held is not None and self.section(doc) is not None:
+            # the later one first: it found one thread and puts back one
+            if self.again is not None:
+                self.again.letGo()
+            self.held.letGo()
+
     def slotRecomputedObject(self, obj):
         if self.counting and obj.Name.startswith("SDim"):
             self.counts[obj.Name] = self.counts.get(obj.Name, 0) + 1
-        if self.done or obj.Name != "Fuse" or not obj.Document.Recomputing:
+        if self.held is not None or self.done or obj.Name != "Fuse" \
+                or not obj.Document.Recomputing:
             return
         self.done = True
         sec = self.section(obj.Document)
@@ -323,7 +371,25 @@ class Replay:
         self.endedInside = not sec.waitingForResult() and obj.Document.Recomputing
 
 
-def migrated(path, worker, inline, after=None, sourceTouched=False, sourceWritten=False):
+class AfterOthers:
+    """Told that the recompute begins after the views' own slot, by being
+    connected later: the edges the held views have by then"""
+
+    def __init__(self, replay):
+        self.replay = replay
+
+    def slotBeforeRecomputeDocument(self, doc):
+        sec = self.replay.section(doc)
+        if sec is not None and self.replay.drawnFirst is None:
+            self.replay.drawnFirst = (edges(sec), edges(doc.getObject("View")))
+            self.replay.uncentredFirst = [
+                d.Name for d in dimensions(doc)
+                if len(d.SavedGeometryCentres) < len(d.SavedGeometry)
+                or not all(d.SavedGeometryCentres)]
+
+
+def migrated(path, worker, inline, after=None, sourceTouched=False, sourceWritten=False,
+             held=False, facesHeld=False):
     """Opened with the page shown, the migration accepted; what each
     dimension ended with, and the pool's account"""
     WORKERS.SetBool("RecomputeCommand", worker)
@@ -341,6 +407,23 @@ def migrated(path, worker, inline, after=None, sourceTouched=False, sourceWritte
                     sec = doc.getObject("Section")
                     st["before"] = vertices(sec)
                     st["beforeWaiting"] = sec.waitingForResult()
+                    if facesHeld:
+                        # one thread, in turn: the first drawings, then this
+                        # one again, then the faces of what was drawn
+                        view = doc.getObject("View")
+                        replay.again = Held()
+                        replay.held.go.set()
+                        t.stop()
+                        end = time.time() + 60
+                        while not edges(view) and time.time() < end:
+                            pump(0.02)
+                        t.start(50)
+                    if held:
+                        view = doc.getObject("View")
+                        replay.waitedAtBox = sec.waitingForResult() and view.waitingForResult()
+                        replay.drawnAtStart = edges(sec) + edges(view)
+                        replay.others = AfterOthers(replay)
+                        FreeCAD.addDocumentObserver(replay.others)
                     if sourceTouched:
                         # all drawn first, then due by the source
                         settle(doc)
@@ -362,6 +445,8 @@ def migrated(path, worker, inline, after=None, sourceTouched=False, sourceWritte
     t.timeout.connect(look)
     t.start(50)
     replay = Replay()
+    if held:
+        replay.held = Held()
     FreeCAD.addDocumentObserver(replay)
     try:
         doc = FreeCAD.openDocument(path)
@@ -385,6 +470,12 @@ def migrated(path, worker, inline, after=None, sourceTouched=False, sourceWritte
         return st["yes"], ended, info, replay
     finally:
         FreeCAD.removeDocumentObserver(replay)
+        if getattr(replay, "others", None) is not None:
+            FreeCAD.removeDocumentObserver(replay.others)
+        if held:
+            if replay.again is not None:
+                replay.again.letGo()
+            replay.held.letGo()
         t.stop()
         WORKERS.RemBool("RecomputeCommand")
         TD.RemBool("MakeInline")
@@ -514,6 +605,28 @@ def run():
         check("a standard file, the plain view's dimensions too, MakeInline: the migration "
               "asked and accepted, some of them valid", asked and any(not v[2] for v in onPlain),
               (len(onPlain), sum(v[2] for v in onPlain)))
+        asked, ended, _, rp = migrated(both, False, False, held=True)
+        differ = sorted((n, bothInline.get(n), ended.get(n)) for n in bothInline
+                        if bothInline.get(n) != ended.get(n))
+        check("threaded, the first drawings held in the pool: the migration asked and "
+              "accepted, nothing drawn as the recompute began",
+              asked and rp.waitedAtBox is True and rp.drawnAtStart == 0,
+              (asked, rp.waitedAtBox, rp.drawnAtStart))
+        check("... both views are drawn of the file before the recompute makes anything",
+              rp.drawnFirst is not None and min(rp.drawnFirst) > 0, rp.drawnFirst)
+        check("... the dimensions end as with MakeInline", ended and not differ,
+              (len(differ), differ[:3]))
+        asked, ended, _, rp = migrated(both, False, False, held=True, facesHeld=True)
+        differ = sorted((n, bothInline.get(n), ended.get(n)) for n in bothInline
+                        if bothInline.get(n) != ended.get(n))
+        check("threaded, the faces held in the pool: the plain view drawn as the question is "
+              "answered, and waiting for its faces",
+              asked and rp.waitedAtBox is True and (rp.drawnAtStart or 0) > 0,
+              (asked, rp.waitedAtBox, rp.drawnAtStart))
+        check("... every dimension is measured to that drawing before the recompute makes "
+              "anything", rp.uncentredFirst == [], rp.uncentredFirst)
+        check("... the dimensions end as with MakeInline", ended and not differ,
+              (len(differ), differ[:3]))
         as_inline("the source written as the answer came", both, bothInline, again=True,
                   sourceWritten=True)
         for which, revision in (("below zero", -1234567), ("zero", 0),

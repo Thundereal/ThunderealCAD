@@ -7921,6 +7921,10 @@ endif()
 # settings (register 1246)
 fc_add_gui_test(GuiToolbarsKeptByATick_tests_run toolbars-kept-by-a-tick.py --timeout 600)
 
+# register 1377: opening a file again does not take the edits of its document away
+fc_add_gui_test(GuiOpenAgainKeepsWhatIsOpen_tests_run open-again-keeps-what-is-open.py
+                --timeout 180)
+
 # The rows that claim a time, or read frames as they go by: on a box that other
 # work keeps busy they go red by themselves. A round runs them apart from the
 # rest: "ctest -LE timed" first, "ctest -L timed -j2" with nothing beside it.

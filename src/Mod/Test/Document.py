@@ -3979,6 +3979,53 @@ class ElementAppearanceCases(unittest.TestCase):
             pass
 
 
+class OpenInPartCases(unittest.TestCase):
+    """A document read in part, for the links to it, is read again whole when it is
+    opened itself: where nothing was changed in it (registers 1377, 1389)"""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="fc-in-part-")
+
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def linked(self):
+        """The document the link reaches, and its file"""
+        part = FreeCAD.newDocument("InPart")
+        part.addObject("App::FeatureTest", "Linked").Integer = 1
+        part.addObject("App::FeatureTest", "Other")
+        # One that waits for a recompute is opened whole for a link to it
+        part.recompute()
+        path = os.path.join(self.dir, "inpart.TStd")
+        part.saveAs(path)
+        host = FreeCAD.newDocument("InPartHost")
+        host.addObject("App::Link", "L").LinkedObject = part.Linked
+        host.saveAs(os.path.join(self.dir, "host.TStd"))
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+        host = FreeCAD.openDocument(os.path.join(self.dir, "host.TStd"))
+        part = host.L.LinkedObject.Document
+        self.assertTrue(part.Partial)
+        self.assertIsNone(part.getObject("Other"))
+        return part, path
+
+    def testNotChangedItIsReadWhole(self):
+        _part, path = self.linked()
+        whole = FreeCAD.openDocument(path)
+        self.assertFalse(whole.Partial)
+        self.assertIsNotNone(whole.getObject("Other"))
+
+    def testChangedItStays(self):
+        part, path = self.linked()
+        part.Linked.Integer = 5
+        again = FreeCAD.openDocument(path)
+        self.assertEqual(again.Name, part.Name)
+        self.assertEqual(again.Linked.Integer, 5)
+        self.assertTrue(again.Partial)
+
+
 class SaveBackupPolicyCases(unittest.TestCase):
     """A save keeps the file it writes, whatever the backup settings.
 

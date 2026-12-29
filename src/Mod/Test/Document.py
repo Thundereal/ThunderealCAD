@@ -19286,8 +19286,8 @@ class TransactionTwoProcessCases(unittest.TestCase):
 
     def testASaveOfANewerVersionIsNotWrittenOver(self):
         """What a newer version of the program saved may hold what this one
-        does not know: the save stops. By the same version, an older one or
-        another program it is taken in as ever (register 1379)"""
+        does not know, and what another program saved too: the save stops. By
+        the same version or an older one it is taken in as ever (register 1379)"""
         import re
         import zipfile
 
@@ -19319,16 +19319,20 @@ class TransactionTwoProcessCases(unittest.TestCase):
         with zipfile.ZipFile(path) as z:
             v = re.search(rb'ProgramVersion="([^"]*)"', z.read("Document.xml")).group(1).decode()
         v_product = re.search(r"\(\S+ \d+\.\d+\.\d+\)$", v)
+        newer = "a newer version of the program"
         cases = [
-            ("NewerRevision", revision(1), True),
-            ("NewerRelease", both(release(1), revision(-1)), True),
-            ("OlderRevision", revision(-1), False),
-            ("Same", lambda v: v, False),
-            ("AnotherProgram", lambda v: "99.1R999999 (Git) (Other 9999.1.1)", False),
-            ("NoVersion", lambda v: "", False),
+            ("NewerRevision", revision(1), newer),
+            ("NewerRelease", both(release(1), revision(-1)), newer),
+            ("OlderRevision", revision(-1), ""),
+            ("Same", lambda v: v, ""),
+            ("AnotherProgram", lambda v: "0.1R1 (Git) (Other 1.2.3)", "Other 1.2.3"),
+            ("Unreadable", lambda v: "of my own", "another program"),
+            ("NoVersion", lambda v: "", ""),
         ]
         if v_product:
-            cases.append(("OlderRelease", both(release(-1), revision(1)), False))
+            cases.append(("OlderRelease", both(release(-1), revision(1)), ""))
+            cases.append(("FreeCAD", lambda v: "1.1R41234 (Git)", "FreeCAD 1.1"))
+            cases.append(("FreeCADPoint", lambda v: "1.2.0", "FreeCAD 1.2"))
         for schema in (4, 5):
             for name, change, stops in cases:
                 with self.subTest(name, schema=schema):
@@ -19347,7 +19351,7 @@ class TransactionTwoProcessCases(unittest.TestCase):
                     for _ in range(2):
                         with self.assertRaises(Exception) as caught:
                             doc.save()
-                        self.assertIn("by a newer version of the program", str(caught.exception))
+                        self.assertIn("' was saved by %s since" % stops, str(caught.exception))
                         self.assertIn(os.path.basename(path), str(caught.exception))
                         self.assertIn("another name", str(caught.exception))
                         self.assertTrue(doc.getLastSavePull()["stopped"])

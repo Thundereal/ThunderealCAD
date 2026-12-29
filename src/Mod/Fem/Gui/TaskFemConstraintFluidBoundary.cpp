@@ -685,7 +685,15 @@ void TaskFemConstraintFluidBoundary::onButtonDirection(const bool pressed)
     std::vector<std::string> direction(1, subNamesElement);
 
     Part::Feature* feat = static_cast<Part::Feature*>(selectionElement.getObject());
-    TopoDS_Shape ref = feat->Shape.getShape().getSubShape(subNamesElement.c_str());
+    TopoDS_Shape ref = feat->Shape.getShape().getSubShape(subNamesElement.c_str(), true);
+    if (ref.IsNull()) {
+        QMessageBox::warning(
+            this,
+            tr("Wrong Selection"),
+            tr("The selected element is not in the model anymore")
+        );
+        return;
+    }
 
     if (subNamesElement.substr(0, 4) == "Face") {
         if (!Fem::Tools::isPlanar(TopoDS::Face(ref))) {

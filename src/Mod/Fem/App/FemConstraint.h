@@ -222,6 +222,17 @@ protected:
      *  variables. It should be rewritten at a different place.
      */
     const Base::Vector3d getDirection(const App::PropertyLinkSub& direction);
+    /**
+     * @brief Say which face or edge the constraint refers to is not there.
+     *
+     * A constraint that is recomputed is in error then, as its values would
+     * be those of the shape before.
+     *
+     * @return
+     *  Words for the user, empty if all are there
+     */
+    virtual std::string missingElement() const;
+    static std::string missingElement(const App::PropertyLinkSub& link);
     virtual void slotChangedObject(const App::DocumentObject& Obj, const App::Property& Prop);
 
 private:

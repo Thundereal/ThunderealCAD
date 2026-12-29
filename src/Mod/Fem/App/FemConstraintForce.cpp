@@ -98,6 +98,12 @@ void ConstraintForce::handleChangedPropertyType(
     }
 }
 
+std::string ConstraintForce::missingElement() const
+{
+    std::string missing = Constraint::missingElement();
+    return missing.empty() ? Constraint::missingElement(Direction) : missing;
+}
+
 void ConstraintForce::onChanged(const App::Property* prop)
 {
     // Note: If we call this at the end, then the arrows are not oriented correctly initially

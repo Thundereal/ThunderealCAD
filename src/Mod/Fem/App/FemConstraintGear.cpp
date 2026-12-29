@@ -60,6 +60,12 @@ App::DocumentObjectExecReturn* ConstraintGear::execute()
     return ConstraintBearing::execute();
 }
 
+std::string ConstraintGear::missingElement() const
+{
+    std::string missing = ConstraintBearing::missingElement();
+    return missing.empty() ? Constraint::missingElement(Direction) : missing;
+}
+
 void ConstraintGear::onChanged(const App::Property* prop)
 {
     ConstraintBearing::onChanged(prop);

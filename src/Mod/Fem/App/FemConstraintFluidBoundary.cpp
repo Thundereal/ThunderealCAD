@@ -105,6 +105,12 @@ App::DocumentObjectExecReturn* ConstraintFluidBoundary::execute()
     return Constraint::execute();
 }
 
+std::string ConstraintFluidBoundary::missingElement() const
+{
+    std::string missing = Constraint::missingElement();
+    return missing.empty() ? Constraint::missingElement(Direction) : missing;
+}
+
 void ConstraintFluidBoundary::onChanged(const App::Property* prop)
 {
     // Note: If we call this at the end, then the arrows are not oriented correctly initially

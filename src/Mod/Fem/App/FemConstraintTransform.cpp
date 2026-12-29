@@ -98,25 +98,19 @@ void ConstraintTransform::onChanged(const App::Property* prop)
 {
     if (prop == &References) {
         std::string transform_type = TransformType.getValueAsString();
-        if (transform_type == "Cylindrical") {
+        std::vector<App::DocumentObject*> ref = References.getValues();
+        if (transform_type == "Cylindrical" && !ref.empty()) {
             // Extract geometry from References
-            std::vector<App::DocumentObject*> ref = References.getValues();
             std::vector<std::string> subRef = References.getSubValues();
-            if (ref.empty()) {
-                return;
-            }
-
             Part::Feature* feat = static_cast<Part::Feature*>(ref.front());
             TopoDS_Shape sh = Tools::getFeatureSubShape(feat, subRef.front().c_str(), true);
 
             Base::Vector3d axis, base;
             double height, radius;
-            if (!Tools::getCylinderParams(sh, base, axis, height, radius)) {
-                return;
+            if (Tools::getCylinderParams(sh, base, axis, height, radius)) {
+                BasePoint.setValue(base);
+                Axis.setValue(axis);
             }
-
-            BasePoint.setValue(base);
-            Axis.setValue(axis);
         }
     }
 

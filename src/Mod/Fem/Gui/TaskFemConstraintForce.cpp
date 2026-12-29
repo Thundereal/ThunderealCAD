@@ -288,7 +288,10 @@ std::pair<App::DocumentObject*, std::string> TaskFemConstraintForce::getDirectio
         std::string subNamesElement = subNames[0];
 
         const Part::Feature* feat = static_cast<const Part::Feature*>(selectionElement.getObject());
-        TopoDS_Shape ref = feat->Shape.getShape().getSubShape(subNamesElement.c_str());
+        TopoDS_Shape ref = feat->Shape.getShape().getSubShape(subNamesElement.c_str(), true);
+        if (ref.IsNull()) {
+            return link;
+        }
 
         if (ref.ShapeType() == TopAbs_EDGE) {
             if (Fem::Tools::isLinear(TopoDS::Edge(ref))) {

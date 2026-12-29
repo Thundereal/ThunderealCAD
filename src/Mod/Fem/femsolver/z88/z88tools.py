@@ -122,12 +122,13 @@ class Z88Tools(ObjectTools):
         self._load_dat_results()
 
     def _clear_results(self):
-        # results are z88oN.txt files
-        dir_content = os.listdir(self.obj.WorkingDirectory)
-        for f in dir_content:
-            if re.match(r"^z88o\d+\.txt$", f) or re.match(r"^.+\.dat$", f):
-                path = os.path.join(self.obj.WorkingDirectory, f)
-                os.remove(path)
+        # what a run leaves: Z88's z88oN.txt and its log, in either case as
+        # append_section() reads them, and the section print made of them.
+        # Every other file in the folder is the user's (register 1351)
+        for f in os.listdir(self.obj.WorkingDirectory):
+            name = f.lower()
+            if re.fullmatch(r"z88o\d+\.txt", name) or name in (self.print_file, self.log_file):
+                self._remove_old(os.path.join(self.obj.WorkingDirectory, f))
 
     def _load_dat_results(self):
         # search dat output

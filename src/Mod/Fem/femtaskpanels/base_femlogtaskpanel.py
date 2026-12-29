@@ -178,7 +178,18 @@ class _BaseLogTaskPanel(base_femtaskpanel._BaseTaskPanel, ABC):
             return None
 
     def preparation_finished(self):
-        self.tool.compute()
+        self.compute()
+
+    def compute(self):
+        """
+        Start the program; the log says why it was not, where the tool refuses
+        """
+        try:
+            self.tool.compute()
+        except RuntimeError as e:
+            self.stop_timer()
+            FreeCAD.Console.PrintError("{}\n".format(e))
+            self.write_log("{}\n".format(e), QtGui.QColor(getOutputWinColor("Error")))
 
     def process_finished(self, code, status):
         if status == QtCore.QProcess.ExitStatus.NormalExit:
@@ -401,7 +412,7 @@ class _BaseWorkerTaskPanel(_BaseLogTaskPanel):
         self.elapsed.restart()
         if self.prepared:
             self.timer.start(100)
-            self.tool.compute()
+            self.compute()
         else:
             # run complete process if 'Apply' is pressed without
             # previously write the input files

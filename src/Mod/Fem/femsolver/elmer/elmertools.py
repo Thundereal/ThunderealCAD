@@ -30,7 +30,6 @@ from PySide.QtCore import QProcess, QProcessEnvironment
 import os
 import re
 import numpy as np
-import shutil
 
 import FreeCAD
 
@@ -39,6 +38,13 @@ from .. import settings
 
 from femtools import membertools
 from femtools.objecttools import ObjectTools
+
+# "Filename = File "frequency.dat"" and "Capacitance Matrix Filename = "a.dat""
+# of a case, the quotes and the type left out or not
+_FILENAME = re.compile(
+    r"""^[ \t]*(?:[\w \t]+[ \t])?filename[ \t]*=[ \t]*(?:(?:file|string)[ \t]+)?(?:"([^"\n]*)"|(\S+))""",
+    re.I | re.M,
+)
 
 
 class ElmerTools(ObjectTools):
@@ -120,17 +126,44 @@ class ElmerTools(ObjectTools):
         self._load_dat_results()
 
     def _clear_results(self):
-        dat_dir = os.path.join(self.obj.WorkingDirectory, writer.SCALARS_DIRECTORY)
-        shutil.rmtree(dat_dir, ignore_errors=True)
-        res_dir = os.path.join(self.obj.WorkingDirectory, writer.RESULT_DIRECTORY)
-        shutil.rmtree(res_dir, ignore_errors=True)
+        # What a run leaves, by its names. Every other file in the folder is
+        # the user's (register 1351)
+        work = self.obj.WorkingDirectory
+        dat_files = self._dat_files()
+        # with those an earlier case of this solver may have asked for
+        scalars = dat_files + ["scanning.dat", "buckling.dat", "frequency.dat"]
+        self._remove_old_folder(
+            os.path.join(work, writer.SCALARS_DIRECTORY),
+            lambda f: f in scalars or f.removesuffix(".names") in scalars,
+        )
+        self._remove_old_folder(os.path.join(work, writer.RESULT_DIRECTORY), self._is_result)
+        for f in dat_files:
+            self._remove_old(os.path.join(work, f))
+            self._remove_old(os.path.join(work, f + ".names"))
 
-        # try to remove posible .dat files in working directory
-        for f in os.listdir(self.obj.WorkingDirectory):
-            path = os.path.join(self.obj.WorkingDirectory, f)
-            base, ext = os.path.splitext(path)
-            if ext == ".dat":
-                os.remove(path)
+    @staticmethod
+    def _is_result(name):
+        # FreeCAD_t0001.vtu, FreeCAD_2np1_t0001.vtu, FreeCAD.pvd
+        base, ext = os.path.splitext(name)
+        return base.startswith(writer.RESULT_FILENAME) and ext in (".vtu", ".pvtu", ".pvd")
+
+    def _dat_files(self):
+        """
+        The .dat files the case asks for, the user's changes in it included.
+        Plain names only: a name with a path would lead out of the folder
+        """
+        try:
+            path = os.path.join(self.obj.WorkingDirectory, writer._SIF_NAME)
+            with open(path, "r", errors="replace") as file:
+                case = file.read()
+        except OSError:
+            return []
+        names = []
+        for quoted, plain in _FILENAME.findall(case):
+            name = quoted or plain
+            if name.endswith(".dat") and not re.search(r"[/\\:]", name) and name not in names:
+                names.append(name)
+        return names
 
     def _load_vtk_results(self):
         # search current pipeline
@@ -180,7 +213,7 @@ class ElmerTools(ObjectTools):
             res_list = []
             for f in files:
                 base, ext = os.path.splitext(f)
-                if ext == self._result_format:
+                if ext == self._result_format and self._is_result(f):
                     res_list.append(f)
             if not res_list:
                 return None
@@ -204,7 +237,7 @@ class ElmerTools(ObjectTools):
         else:
             for f in files:
                 base, ext = os.path.splitext(f)
-                if ext == self._result_format:
+                if ext == self._result_format and self._is_result(f):
                     res = os.path.join(res_dir, f)
                     pipeline.read(res)
                     if self.obj.SimulationType == "Transient":
@@ -235,11 +268,12 @@ class ElmerTools(ObjectTools):
     def _collect_dat(self, dat):
         dat_text = ""
         dat_dir = os.path.join(self.obj.WorkingDirectory, writer.SCALARS_DIRECTORY)
+        own = self._dat_files()
         files = []
         if os.path.isdir(dat_dir):
             files = os.listdir(dat_dir)
         for f in files:
-            if f.endswith(".dat"):
+            if f in own:
                 # search for .names files
                 f_names = f + ".names"
                 if f_names in files:
@@ -252,7 +286,7 @@ class ElmerTools(ObjectTools):
         # collect possible .dat from working directory
         files = os.listdir(self.obj.WorkingDirectory)
         for f in files:
-            if f.endswith(".dat"):
+            if f in own:
                 dat_file = os.path.join(self.obj.WorkingDirectory, f)
                 dat_text += f + "\n\n"
                 with open(dat_file, "r") as file:

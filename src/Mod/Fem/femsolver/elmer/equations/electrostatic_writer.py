@@ -33,6 +33,7 @@ __url__ = "https://www.freecad.org"
 from FreeCAD import Units
 
 from .. import sifio
+from femtools import solvertexts
 
 
 class ESwriter:
@@ -114,9 +115,9 @@ class ESwriter:
     def handleElectrostaticMaterial(self, bodies):
         for obj in self.write.getMember("App::MaterialObject"):
             m = obj.Material
-            refs = obj.References[0][1] if obj.References else self.write.getAllBodies()
+            refs = solvertexts.elements(obj) if obj.References else self.write.getAllBodies()
             for name in (n for n in refs if n in bodies):
-                self.write.material(name, "Name", m["Name"])
+                self.write.material(name, "Name", solvertexts.elmer_name(m["Name"]))
                 if "RelativePermittivity" in m:
                     self.write.material(
                         name, "Relative Permittivity", float(m["RelativePermittivity"])
@@ -125,10 +126,10 @@ class ESwriter:
     def handleElectrostaticBndConditions(self):
         for obj in self.write.getMember("Fem::ConstraintElectromagnetic"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     # output the FreeCAD label as comment
                     if obj.Label:
-                        self.write.boundary(name, "! FreeCAD Name", obj.Label)
+                        self.write.boundary(name, "! FreeCAD Name", solvertexts.one_line(obj.Label))
                     if obj.BoundaryCondition == "Dirichlet":
                         if obj.PotentialEnabled:
                             potential = obj.Potential.getValueAs("V")
@@ -156,8 +157,8 @@ class ESwriter:
                     continue
 
             for feat, sub_elem in obj.References:
-                for name in sub_elem:
-                    self.write.boundary(name, "! FreeCAD Name", obj.Label)
+                for name in solvertexts.elements(obj, sub_elem):
+                    self.write.boundary(name, "! FreeCAD Name", solvertexts.one_line(obj.Label))
                     self.write.boundary(
                         name,
                         "Surface Charge Density",
@@ -176,8 +177,8 @@ class ESwriter:
                     continue
 
             for feat, sub_elem in obj.References:
-                for name in sub_elem:
-                    self.write.bodyForce(name, "! FreeCAD Name", obj.Label)
+                for name in solvertexts.elements(obj, sub_elem):
+                    self.write.bodyForce(name, "! FreeCAD Name", solvertexts.one_line(obj.Label))
                     self.write.bodyForce(name, "Charge Density", density.getValueAs("C/m^3"))
                     self.write.handled(obj)
 

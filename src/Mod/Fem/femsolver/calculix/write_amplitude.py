@@ -25,6 +25,8 @@ __title__ = "FreeCAD FEM calculix amplitude"
 __author__ = "Jakub Michalski"
 __url__ = "https://www.freecad.org"
 
+from femtools import solvertexts
+
 
 def write_amplitude(f, ccxwriter):
 
@@ -33,7 +35,7 @@ def write_amplitude(f, ccxwriter):
     def write_obj_amplitude(obj):
         if obj.EnableAmplitude:
             f.write(f"*AMPLITUDE, NAME={obj.Name}\n")
-            for value in obj.AmplitudeValues:
+            for value in solvertexts.number_lines(obj, "AmplitudeValues"):
                 f.write(f"{value}\n")
             f.write("\n")
 

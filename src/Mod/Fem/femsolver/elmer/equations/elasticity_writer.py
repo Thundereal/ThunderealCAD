@@ -34,6 +34,7 @@ from FreeCAD import Units
 from .. import sifio
 from .. import writer as general_writer
 from femtools import femutils
+from femtools import solvertexts
 from . import elasticity
 
 
@@ -72,7 +73,9 @@ class ElasticityWriter:
                 s["Eigen System Compute Residuals"] = equation.EigenSystemComputeResiduals
             s["Eigen System Damped"] = equation.EigenSystemDamped
             s["Eigen System Max Iterations"] = equation.EigenSystemMaxIterations
-            s["Eigen System Select"] = equation.EigenSystemSelect
+            s["Eigen System Select"] = solvertexts.choice(
+                equation, "EigenSystemSelect", elasticity.EIGEN_SYSTEM_SELECT
+            )
             s["Eigen System Values"] = equation.EigenSystemValues
             if equation.StabilityAnalysis:
                 s["Stability Analysis"] = equation.StabilityAnalysis
@@ -91,7 +94,7 @@ class ElasticityWriter:
         s["Stabilize"] = equation.Stabilize
         if equation.UpdateTransientSystem:
             s["Update Transient System"] = equation.UpdateTransientSystem
-        s["Variable"] = equation.Variable
+        s["Variable"] = solvertexts.elmer_text(equation, "Variable")
         s["Variable DOFs"] = self.write.getCoordSystemDimension()
         return s
 
@@ -339,7 +342,7 @@ class ElasticityWriter:
     def handleElasticityBndConditions(self):
         for obj in self.write.getMember("Fem::ConstraintPressure"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     pressure = float(obj.Pressure.getValueAs("Pa"))
                     if not obj.Reversed:
                         pressure *= -1
@@ -347,7 +350,7 @@ class ElasticityWriter:
                 self.write.handled(obj)
         for obj in self.write.getMember("Fem::ConstraintFixed"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     self.write.boundary(name, "Displacement 1", 0.0)
                     self.write.boundary(name, "Displacement 2", 0.0)
                     if self.write.getCoordSystemDimension() == 3:
@@ -355,7 +358,7 @@ class ElasticityWriter:
                 self.write.handled(obj)
         for obj in self.write.getMember("Fem::ConstraintForce"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     force = float(obj.Force.getValueAs("N"))
                     self.write.boundary(name, "Force 1", obj.DirectionVector.x * force)
                     self.write.boundary(name, "Force 1 Normalize by Area", True)
@@ -367,7 +370,7 @@ class ElasticityWriter:
                 self.write.handled(obj)
         for obj in self.write.getMember("Fem::ConstraintDisplacement"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     if obj.useFlowSurfaceForce:
                         self.write.boundary(name, "FSI BC", obj.useFlowSurfaceForce)
                         # if useFlowSurfaceForce no displacements must be output
@@ -376,24 +379,24 @@ class ElasticityWriter:
                         if not obj.hasXFormula:
                             displacement = float(obj.xDisplacement.getValueAs("m"))
                         else:
-                            displacement = obj.xDisplacementFormula
+                            displacement = solvertexts.elmer_formula(obj, "xDisplacementFormula")
                         self.write.boundary(name, "Displacement 1", displacement)
                     if not obj.yFree:
                         if not obj.hasYFormula:
                             displacement = float(obj.yDisplacement.getValueAs("m"))
                         else:
-                            displacement = obj.yDisplacementFormula
+                            displacement = solvertexts.elmer_formula(obj, "yDisplacementFormula")
                         self.write.boundary(name, "Displacement 2", displacement)
                     if not obj.zFree:
                         if not obj.hasZFormula:
                             displacement = float(obj.zDisplacement.getValueAs("m"))
                         else:
-                            displacement = obj.zDisplacementFormula
+                            displacement = solvertexts.elmer_formula(obj, "zDisplacementFormula")
                         self.write.boundary(name, "Displacement 3", displacement)
                 self.write.handled(obj)
         for obj in self.write.getMember("Fem::ConstraintSpring"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     if obj.ElmerStiffness == "Normal Stiffness":
                         spring = float(obj.NormalStiffness.getValueAs("N/m"))
                     else:
@@ -442,7 +445,7 @@ class ElasticityWriter:
         # get the material data for all bodies
         for obj in self.write.getMember("App::MaterialObject"):
             m = obj.Material
-            refs = obj.References[0][1] if obj.References else self.write.getAllBodies()
+            refs = solvertexts.elements(obj) if obj.References else self.write.getAllBodies()
             for name in (n for n in refs if n in bodies):
                 # don't evaluate fluid material
                 if self.write.isBodyMaterialFluid(name):
@@ -456,7 +459,7 @@ class ElasticityWriter:
                         "There are two or more materials with empty references.\n\n"
                         "Set for the materials to what solid they belong to.\n"
                     )
-                self.write.material(name, "Name", m["Name"])
+                self.write.material(name, "Name", solvertexts.elmer_name(m["Name"]))
                 if "Density" in m:
                     self.write.material(name, "Density", self.write.getDensity(m))
                 self.write.material(name, "Youngs Modulus", self._getYoungsModulus(m))

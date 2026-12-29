@@ -25,6 +25,8 @@ __title__ = "FreeCAD FEM calculix constraint heatflux"
 __author__ = "Bernd Hahnebach"
 __url__ = "https://www.freecad.org"
 
+from femtools import solvertexts
+
 
 def get_analysis_types():
     return ["thermomech"]
@@ -59,7 +61,9 @@ def write_meshdata_constraint(f, femobj, heatflux_obj, ccxwriter):
         heatflux_facetype = "R"
         amb_temp = heatflux_obj.AmbientTemp.getValueAs("K").Value
         if heatflux_obj.CavityRadiation:
-            heatflux_key_word = f"RADIATE, CAVITY={heatflux_obj.CavityName}"
+            heatflux_key_word = "RADIATE, CAVITY=" + solvertexts.in_parameter(
+                heatflux_obj, "CavityName"
+            )
             heatflux_facesubtype = "CR"
             # set negative temperature for closed cavity
             if heatflux_obj.ClosedCavity:

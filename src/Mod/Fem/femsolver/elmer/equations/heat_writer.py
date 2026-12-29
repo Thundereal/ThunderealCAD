@@ -36,6 +36,7 @@ import FreeCAD
 from .. import sifio
 from .. import writer as general_writer
 from femtools import membertools
+from femtools import solvertexts
 from femmesh import meshtools
 from . import heat
 
@@ -69,9 +70,17 @@ class Heatwriter:
     def handleHeatEquation(self, bodies, equation):
         for b in bodies:
             if equation.Convection != "None":
-                self.write.equation(b, "Convection", equation.Convection)
+                self.write.equation(
+                    b,
+                    "Convection",
+                    solvertexts.choice(equation, "Convection", heat.CONVECTION_TYPE),
+                )
             if equation.PhaseChangeModel != "None":
-                self.write.equation(b, "Phase Change Model", equation.PhaseChangeModel)
+                self.write.equation(
+                    b,
+                    "Phase Change Model",
+                    solvertexts.choice(equation, "PhaseChangeModel", heat.PHASE_CHANGE_MODEL),
+                )
 
     def _updateHeatSolver(self, equation):
         # updates older Heat equations
@@ -108,7 +117,7 @@ class Heatwriter:
             )
             NumberOfNodes = len(femobjects[i]["Nodes"])
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     if obj.ConstraintType == "Temperature":
                         temperature = float(obj.Temperature.getValueAs("K"))
                         self.write.boundary(name, "Temperature", temperature)
@@ -120,7 +129,7 @@ class Heatwriter:
                 self.write.handled(obj)
         for obj in self.write.getMember("Fem::ConstraintHeatflux"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     if obj.ConstraintType == "Convection":
                         film = obj.FilmCoef.getValueAs("W/(m^2*K)").Value
                         temp = obj.AmbientTemp.getValueAs("K").Value
@@ -192,7 +201,7 @@ class Heatwriter:
         bodyHeats = self.write.getMember("Fem::ConstraintBodyHeatSource")
         for obj in bodyHeats:
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     self._outputHeatBodyForce(obj, name)
                 self.write.handled(obj)
             else:
@@ -216,13 +225,13 @@ class Heatwriter:
                 self.write.material(name, "Reference Temperature", refTemp)
         for obj in self.write.getMember("App::MaterialObject"):
             m = obj.Material
-            refs = obj.References[0][1] if obj.References else self.write.getAllBodies()
+            refs = solvertexts.elements(obj) if obj.References else self.write.getAllBodies()
             for name in (n for n in refs if n in bodies):
                 if "Density" not in m:
                     raise general_writer.WriteError(
                         "Used material does not specify the necessary 'Density'."
                     )
-                self.write.material(name, "Name", m["Name"])
+                self.write.material(name, "Name", solvertexts.elmer_name(m["Name"]))
                 self.write.material(name, "Density", self.write.getDensity(m))
                 if "ThermalConductivity" not in m:
                     raise general_writer.WriteError(

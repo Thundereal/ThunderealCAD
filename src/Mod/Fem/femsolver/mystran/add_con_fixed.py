@@ -48,21 +48,18 @@ def add_con_fixed(f, model, mystran_writer):
         fixed_code += "model.add_spc1(conid={}, components={}, nodes=nodes_{})\n\n".format(
             conid, "123456", fixed_obj.Name
         )
+        model.add_spc1(conid=conid, components=123456, nodes=femobj["Nodes"])
 
     # spcadd card
     spcadd_code = "# spcadd card, Single-Point Constraint Set Combination from SPC or SPC1 cards\n"
     spcadd_code += f"model.add_spcadd(conid=1, sets={spc_ids})\n\n"
+    model.add_spcadd(conid=1, sets=spc_ids)
 
     pynas_code = f"{fixed_code}\n{spcadd_code}"
     # print(pynas_code)
 
     # write the pyNastran code
     f.write(pynas_code)
-
-    # execute pyNastran code to add data to the model
-    # print(model.get_bdf_stats())
-    exec(pynas_code)
-    # print(model.get_bdf_stats())
     return model
 
 

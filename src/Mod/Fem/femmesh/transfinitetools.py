@@ -31,6 +31,7 @@ import FreeCAD
 from FreeCAD import Console
 import Part
 from femtools import geomtools
+from femtools import solvertexts
 
 from enum import Enum, auto
 from dataclasses import dataclass, field
@@ -66,7 +67,8 @@ class TFCurveDefinition:
 
     @staticmethod
     def from_tfcurve_obj(obj):
-        return TFCurveDefinition(obj.Nodes, obj.Coefficient, obj.Distribution, obj.Invert)
+        distribution = solvertexts.choice(obj, "Distribution", ("Constant", "Bump", "Progression"))
+        return TFCurveDefinition(obj.Nodes, obj.Coefficient, distribution, obj.Invert)
 
 
 @dataclass(frozen=True)
@@ -91,7 +93,12 @@ class TFSurfaceDefinition:
 
     @staticmethod
     def from_tfsurface_obj(obj):
-        return TFSurfaceDefinition(obj.Recombine, obj.TriangleOrientation)
+        orientation = solvertexts.choice(
+            obj,
+            "TriangleOrientation",
+            ("Left", "Right", "AlternateRight", "AlternateLeft"),
+        )
+        return TFSurfaceDefinition(obj.Recombine, orientation)
 
 
 class Creation(Enum):

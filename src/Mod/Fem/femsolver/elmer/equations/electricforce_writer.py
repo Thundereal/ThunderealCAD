@@ -31,6 +31,7 @@ __url__ = "https://www.freecad.org"
 
 from .. import sifio
 from . import electricforce
+from femtools import solvertexts
 
 
 class EFwriter:
@@ -46,7 +47,9 @@ class EFwriter:
         s = self.write.createEmptySolver()
         s["Equation"] = "Electric Force"  # equation.Name
         s["Procedure"] = sifio.FileAttr("ElectricForce/StatElecForce")
-        s["Exec Solver"] = equation.ExecSolver
+        s["Exec Solver"] = solvertexts.choice(
+            equation, "ExecSolver", electricforce.SOLVER_EXEC_METHODS
+        )
         s["Stabilize"] = equation.Stabilize
         return s
 

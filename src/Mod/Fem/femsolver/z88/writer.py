@@ -37,6 +37,7 @@ import FreeCAD
 
 from .. import writerbase
 from femmesh import meshtools
+from femtools import solvertexts
 
 from .write_constraint_displacement import WriterDisplacement
 from .write_constraint_fixed import WriterFixed
@@ -170,6 +171,10 @@ class FemInputWriterZ88(writerbase.FemInputWriter):
         self.z88elp.close()
 
     # ********************************************************************************************
+    def _order(self, name):
+        known = {prop.name: prop.value for prop in self.solver_obj.Proxy._get_properties()}
+        return solvertexts.choice(self.solver_obj, name, [str(v) for v in known[name]])
+
     def write_z88_integration_properties(self):
         integration_properties_file_path = os.path.join(
             self.solver_obj.WorkingDirectory, "z88int.txt"
@@ -184,16 +189,16 @@ class FemInputWriterZ88(writerbase.FemInputWriter):
             idx = np.arange(1, len(self.elements) + 1)[self.elements["type"] == t]
             if t in [16, 17]:
                 # tetra elements
-                param = f"{self.solver_obj.IntegrationOrderTetra} 0"
+                param = f"{self._order('IntegrationOrderTetra')} 0"
             elif t in [14, 15, 18, 24]:
                 # tria elements
-                param = f"{self.solver_obj.IntegrationOrderTria} 0"
+                param = f"{self._order('IntegrationOrderTria')} 0"
             elif t in [7, 8, 20, 23]:
                 # quad elements
-                param = f"{self.solver_obj.IntegrationOrderQuad} 0"
+                param = f"{self._order('IntegrationOrderQuad')} 0"
             elif t in [1, 7, 8, 10, 20, 23]:
                 # hexa elements
-                param = f"{self.solver_obj.IntegrationOrderHexa} 0"
+                param = f"{self._order('IntegrationOrderHexa')} 0"
 
             # write integration orders as z88 ranges
             first = idx[0]

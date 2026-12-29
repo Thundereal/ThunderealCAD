@@ -31,6 +31,8 @@ import FreeCAD
 from FreeCAD import Console
 from os import path, remove
 
+from femtools import solvertexts
+
 
 def create_mesh_file(objname, data, folder_path):
     # writes a mesh file to the folder, that gmsh can import
@@ -103,7 +105,8 @@ def append_to_element_file(objname, data, field, folder_path):
 
         components = array.GetNumberOfComponents()
 
-        field_name = field.replace(" ", "_")
+        # shown in Gmsh, a name in quotes
+        field_name = solvertexts.one_line(field).replace(" ", "_").replace("'", "_")
         f.write("$NodeData\n")
         f.write("1\n")  # 1 string
         f.write(f"'{field_name}'\n")  # field name

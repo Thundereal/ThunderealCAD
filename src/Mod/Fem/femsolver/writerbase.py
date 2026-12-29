@@ -34,6 +34,7 @@ from os.path import join
 import FreeCAD
 
 from femmesh import meshsetsgetter
+from femtools import solvertexts
 
 
 class FemInputWriter:
@@ -165,7 +166,7 @@ class FemInputWriter:
             for femobj in femobjs:
                 # femobj --> dict, FreeCAD document object is femobj["Object"]
                 the_obj = femobj["Object"]
-                the_file.write(f"** {the_obj.Label}\n")
+                the_file.write(f"** {solvertexts.one_line(the_obj.Label)}\n")
                 con_module.write_meshdata_constraint(the_file, femobj, the_obj, self)
             if write_after != "":
                 the_file.write(write_after)
@@ -208,7 +209,7 @@ class FemInputWriter:
         for femobj in femobjs:
             # femobj --> dict, FreeCAD document object is femobj["Object"]
             the_obj = femobj["Object"]
-            f.write(f"** {the_obj.Label}\n")
+            f.write(f"** {solvertexts.one_line(the_obj.Label)}\n")
             con_module.write_constraint(f, femobj, the_obj, self)
         if write_after != "":
             f.write(write_after)

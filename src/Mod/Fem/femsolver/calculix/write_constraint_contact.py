@@ -25,6 +25,8 @@ __title__ = "FreeCAD FEM calculix constraint contact"
 __author__ = "Bernd Hahnebach"
 __url__ = "https://www.freecad.org"
 
+from femtools import solvertexts
+
 
 def get_analysis_types():
     return "all"  # write for all analysis types
@@ -122,6 +124,6 @@ def write_constraint(f, femobj, contact_obj, ccxwriter):
         f.write(f"{friction:.13G}, {stick:.13G}\n")
     if contact_obj.EnableThermalContact:
         f.write("*GAP CONDUCTANCE\n")
-        for value in contact_obj.ThermalContactConductance:
+        for value in solvertexts.number_lines(contact_obj, "ThermalContactConductance"):
             f.write(f"{value}\n")
         f.write("\n")

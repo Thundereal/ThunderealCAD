@@ -25,6 +25,8 @@ __title__ = "FreeCAD FEM calculix write inpfile femelement geometry"
 __author__ = "Bernd Hahnebach"
 __url__ = "https://www.freecad.org"
 
+from femtools import solvertexts
+
 
 def write_femelement_geometry(f, ccxwriter):
 
@@ -100,7 +102,9 @@ def write_femelement_geometry(f, ccxwriter):
             elif "fluidsection_obj" in matgeoset:  # fluid mesh
                 fluidsec_obj = matgeoset["fluidsection_obj"]
                 if fluidsec_obj.SectionType == "Liquid":
-                    section_type = fluidsec_obj.LiquidSectionType
+                    section_type = solvertexts.choice(
+                        fluidsec_obj, "LiquidSectionType", fluidsec_obj.Proxy.known_liquid_types
+                    )
                     if (section_type == "PIPE INLET") or (section_type == "PIPE OUTLET"):
                         section_type = "PIPE INOUT"
                     section_def = "*FLUID SECTION, {}TYPE={}, {}\n".format(

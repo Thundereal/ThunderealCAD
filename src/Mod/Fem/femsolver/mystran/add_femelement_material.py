@@ -42,14 +42,10 @@ def add_femelement_material(f, model, mystran_writer):
     PR = float(mat_obj.Material["PoissonRatio"])
     pynas_code = "# mat1 card, material properties for linear isotropic material\n"
     pynas_code += f"mat = model.add_mat1(mid=1, E={YM_in_MPa:.1f}, G=None, nu={PR})\n\n\n"
+    model.add_mat1(mid=1, E=float(f"{YM_in_MPa:.1f}"), G=None, nu=PR)
 
     # write the pyNastran code
     f.write(pynas_code)
-
-    # execute pyNastran code to add data to the model
-    # print(model.get_bdf_stats())
-    exec(pynas_code)
-    # print(model.get_bdf_stats())
 
     return model
 

@@ -50,6 +50,12 @@ from femtest.app.test_fluidsection import TestFluidSection as FemTestFluidSectio
 from femtest.app.test_postsave_whole import TestPostSaveWhole as FemTestPostSaveWhole
 from femtest.app.test_postsave_whole import TestPostOpenWhole as FemTestPostOpenWhole
 from femtest.app.test_lostresult import TestLostResult as FemTestLostResult
+from femtest.app.test_solver_texts import TestGmshTexts as FemTestGmshTexts
+from femtest.app.test_solver_texts import TestElmerTexts as FemTestElmerTexts
+from femtest.app.test_solver_texts import TestCalculixTexts as FemTestCalculixTexts
+from femtest.app.test_solver_texts import TestZ88Texts as FemTestZ88Texts
+from femtest.app.test_solver_texts import TestMystranTexts as FemTestMystranTexts
+from femtest.app.test_solver_texts import TestNetgenTexts as FemTestNetgenTexts
 
 # dummy usage to get flake8 and lgtm quiet
 False if FemTest01.__name__ else True

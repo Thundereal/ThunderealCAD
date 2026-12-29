@@ -30,6 +30,7 @@ __url__ = "https://www.freecad.org"
 
 from FreeCAD import Units
 from .. import sifio
+from femtools import solvertexts
 
 
 class SCwriter:
@@ -65,9 +66,9 @@ class SCwriter:
     def handleStaticCurrentMaterial(self, bodies):
         for obj in self.write.getMember("App::MaterialObject"):
             m = obj.Material
-            refs = obj.References[0][1] if obj.References else self.write.getAllBodies()
+            refs = solvertexts.elements(obj) if obj.References else self.write.getAllBodies()
             for name in (n for n in refs if n in bodies):
-                self.write.material(name, "Name", m["Name"])
+                self.write.material(name, "Name", solvertexts.elmer_name(m["Name"]))
                 if "ElectricalConductivity" in m:
                     self.write.material(
                         name,
@@ -78,10 +79,10 @@ class SCwriter:
     def handleStaticCurrentBndConditions(self):
         for obj in self.write.getMember("Fem::ConstraintElectromagnetic"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     # output the FreeCAD label as comment
                     if obj.Label:
-                        self.write.boundary(name, "! FreeCAD Name", obj.Label)
+                        self.write.boundary(name, "! FreeCAD Name", solvertexts.one_line(obj.Label))
                     if obj.BoundaryCondition == "Dirichlet":
                         if obj.PotentialEnabled:
                             self.write.boundary(name, "Current Density BC", False)
@@ -92,10 +93,10 @@ class SCwriter:
 
         for obj in self.write.getMember("Fem::ConstraintCurrentDensity"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in solvertexts.elements(obj):
                     # output the FreeCAD label as comment
                     if obj.Label:
-                        self.write.boundary(name, "! FreeCAD Name", obj.Label)
+                        self.write.boundary(name, "! FreeCAD Name", solvertexts.one_line(obj.Label))
                     if obj.Mode == "Normal":
                         self.write.boundary(name, "Current Density BC", True)
                         self.write.boundary(

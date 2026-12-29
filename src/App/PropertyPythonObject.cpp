@@ -24,6 +24,8 @@
 #include "PreCompiled.h"
 
 #include <iostream>
+#include <mutex>
+#include <set>
 #include <boost/regex.hpp>
 
 #include <boost/iostreams/copy.hpp>
@@ -420,21 +422,135 @@ PropertyPythonObject::RestoreFailed& restoreFailedObserver()
 // object's Proxy and a view provider's.  Anything else is refused
 // before importing and the object is left without a Proxy, logged.
 
+/// Whether \a module is of Python's own library. Most of it is loaded in every
+/// session, and none of its classes is an object's Proxy.
+bool ofPythonItself(const std::string& module)
+{
+    PyObject* names = PySys_GetObject("stdlib_module_names");  // borrowed
+    if (!names) {
+        return false;
+    }
+    Py::String top(module.substr(0, module.find('.')));
+    const int found = PySequence_Contains(names, top.ptr());
+    if (found < 0) {
+        PyErr_Clear();
+    }
+    return found > 0;
+}
+
+struct Refused
+{
+    std::mutex mutex;
+    std::set<std::string> here;
+    std::set<std::string> there;
+};
+
+Refused& refusedNames()
+{
+    static Refused refused;
+    return refused;
+}
+
+/// Notes whether the class was made of what a file says, or refused
+void noteRefused(const std::string& name, bool refused)
+{
+    auto& names = refusedNames();
+    std::lock_guard<std::mutex> lock(names.mutex);
+    if (refused) {
+        names.here.insert(name);
+    }
+    else {
+        names.here.erase(name);
+    }
+}
+
+/// What a function of freecad.savednames says of \a args; true where there is
+/// no such module, in a program that has its libraries only
+bool savedNames(const char* function, const Py::Tuple& args)
+{
+    PyObject* names = PyImport_ImportModule("freecad.savednames");
+    if (!names) {
+        PyErr_Clear();
+        return true;
+    }
+    Py::Module mod(names, true);
+    return Py::Callable(mod.getAttr(function)).apply(args).isTrue();
+}
+
+/// The class \a cls of the module \a name, which is imported for it: a class,
+/// and that module's own, or one it passes on from another of the program's or
+/// of an addon's. Throws Py::Exception, \a ruled out by what it is, not by an
+/// import that failed.
+Py::Object proxyClass(const std::string& name, const std::string& cls, bool& ruled)
+{
+    ruled = true;
+    PyObject* mods = PyImport_GetModuleDict();
+    if (!mods || !PyDict_GetItemString(mods, name.c_str())) {
+        // Not imported for a class it does not have
+        if (!savedNames("holds", Py::TupleN(Py::String(name), Py::String(cls)))) {
+            throw Py::AttributeError("Module " + name + " has no class " + cls);
+        }
+    }
+    Py::Module module(PyImport_ImportModule(name.c_str()), true);
+    if (module.isNull()) {
+        ruled = false;
+        throw Py::Exception();
+    }
+    Py::Object found = module.getAttr(cls);
+    if (!PyType_Check(found.ptr())) {
+        throw Py::TypeError("neither class nor type object");
+    }
+    if (found.hasAttr("__module__")) {
+        const Py::Object said = found.getAttr("__module__");
+        const std::string home = said.isString() ? said.as_string() : name;
+        const std::string package = name.substr(0, name.find('.'));
+        if (home != "__main__" && home.substr(0, home.find('.')) != package
+            && (ofPythonItself(home) || !savedNames("ours", Py::TupleN(said)))) {
+            throw Py::TypeError(name + "." + cls + " is not a class of that module");
+        }
+    }
+    ruled = false;
+    return found;
+}
+
 bool proxyModuleAllowed(const App::Property& prop, const char* module, const char* cls)
 {
-    if (Base::Type::moduleAllowed(module))
+    {
+        auto& names = refusedNames();
+        std::lock_guard<std::mutex> lock(names.mutex);
+        if (names.there.count(std::string(module) + "." + cls)) {
+            return false;  // said by the asking process
+        }
+    }
+    if (!ofPythonItself(module) && Base::Type::moduleAllowed(module))
         return true;
+    noteRefused(std::string(module) + "." + cls, true);
     const App::PropertyContainer* owner = prop.getContainer();
     std::string who = owner ? owner->getFullName() : std::string("?");
     if (prop.getName())
         who += std::string(".") + prop.getName();
     Base::Console().Error("PropertyPythonObject::Restore: %s names Proxy %s.%s, and '%s' is"
-                          " not a FreeCAD module (not loaded and not under a Mod directory);"
+                          " not a FreeCAD module (of Python's own library, or not loaded and"
+                          " not under a Mod directory);"
                           " not imported, the object is left without a Proxy, and what the"
                           " file says of it is kept and saved back unchanged\n",
                           who.c_str(), module, cls, module);
     return false;
 }
+}
+
+std::set<std::string> PropertyPythonObject::refusedClasses()
+{
+    auto& names = refusedNames();
+    std::lock_guard<std::mutex> lock(names.mutex);
+    return names.here;
+}
+
+void PropertyPythonObject::setRefusedThere(std::set<std::string> classes)
+{
+    auto& names = refusedNames();
+    std::lock_guard<std::mutex> lock(names.mutex);
+    names.there = std::move(classes);
 }
 
 void PropertyPythonObject::setRestoreFailed(RestoreFailed observer)
@@ -474,6 +590,8 @@ void PropertyPythonObject::Restore(Base::XMLReader &reader)
 
     // The class tried, for the restore-failed observer
     std::string tried;
+    // Not made for what it is, where nothing failed (refusedClasses())
+    bool ruled = false;
     // What the import raised, for the log
     std::string why;
     // The class as the file names it, kept if it cannot be made; empty
@@ -501,21 +619,8 @@ void PropertyPythonObject::Restore(Base::XMLReader &reader)
             }
             else {
                 tried = std::string(module) + "." + cls;
-                Py::Module mod(PyImport_ImportModule(module), true);
-                if (mod.isNull())
-                    throw Py::Exception();
-                PyObject* pycls = mod.getAttr(cls).ptr();
-                if (!pycls) {
-                    std::stringstream s;
-                    s << "Module " << module << " has no class " << cls;
-                    throw Py::AttributeError(s.str());
-                }
-                if (PyType_Check(pycls)) {
-                    this->object = PyType_GenericAlloc((PyTypeObject*)pycls, 0);
-                }
-                else {
-                    throw Py::TypeError("neither class nor type object");
-                }
+                Py::Object pycls = proxyClass(module, cls, ruled);
+                this->object = PyType_GenericAlloc((PyTypeObject*)pycls.ptr(), 0);
                 load_json = true;
             }
         }
@@ -529,16 +634,23 @@ void PropertyPythonObject::Restore(Base::XMLReader &reader)
             }
             else {
                 tried = nam + "." + cls;
-                Py::Module mod(PyImport_ImportModule(nam.c_str()),true);
-                if (mod.isNull())
+                // a class, as such a file has it, made as the pickle was
+                // read: without its constructor, which wants the object
+                Py::Object made = proxyClass(nam, cls, ruled);
+                made = Py::Object(PyObject_CallMethod(made.ptr(), "__new__", "O", made.ptr()), true);
+                if (made.isNull()) {
                     throw Py::Exception();
-                this->object = PyObject_CallObject(mod.getAttr(cls).ptr(), NULL);
+                }
+                this->object = made;
                 load_pickle = true;
                 buffer = std::string(what[2].second, end);
             }
         }
         else if (reader.hasAttribute("json")) {
             load_json = true;
+        }
+        if (!tried.empty()) {
+            noteRefused(tried, false);
         }
     }
     catch (Py::Exception&) {
@@ -570,6 +682,9 @@ void PropertyPythonObject::Restore(Base::XMLReader &reader)
         e.ReportException();
         this->object = Py::None();
         load_failed = true;
+        if (ruled) {
+            noteRefused(tried, true);
+        }
         why = e.what();
         if (restoreFailedObserver()) {
             restoreFailedObserver()(*this, tried, e.what());

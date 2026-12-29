@@ -35,7 +35,7 @@ import Path.Op.Gui.Selection as PathSelection
 import Path.Tool.Controller as PathToolController
 from Path.Tool.library.ui.dock import ToolBitLibraryDock
 import PathScripts.PathUtils as PathUtils
-import importlib
+from freecad import savednames
 from PySide.QtCore import QT_TRANSLATE_NOOP
 
 from PySide import QtCore, QtGui, QtSvg, QtWidgets
@@ -211,11 +211,20 @@ class ViewProvider(object):
         if 0 == mode:
             if vobj is None:
                 vobj = self.vobj
+            try:
+                page = self.getTaskPanelOpPage(vobj.Object)
+            except (ImportError, savednames.RefusedName) as refused:
+                Path.Log.error(
+                    translate("PathOp", "{} cannot be edited: {}").format(
+                        vobj.Object.Label, refused
+                    )
+                )
+                return False
+
             # Mark as selected and update workplane visualization
             self._selected = True
             self.updateWorkplaneVisualization()
 
-            page = self.getTaskPanelOpPage(vobj.Object)
             page.setTitle(self.OpName)
             page.setIcon(self.OpIcon)
             selection = self.getSelectionFactory()
@@ -282,8 +291,9 @@ class ViewProvider(object):
 
     def getTaskPanelOpPage(self, obj):
         """getTaskPanelOpPage(obj) ... use the stored information to instantiate the receiver op's page controller."""
-        mod = importlib.import_module(self.OpPageModule)
-        cls = getattr(mod, self.OpPageClass)
+        # The document names it: only a page its module, one of the program or
+        # of an addon, defines (1353)
+        cls = savednames.cls(self.OpPageModule, self.OpPageClass, TaskPanelPage)
         return cls(obj, 0)
 
     def getSelectionFactory(self):

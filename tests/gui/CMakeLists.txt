@@ -6031,6 +6031,12 @@ fc_add_gui_test(GuiVrmlResourcesNeutral_tests_run
                 vrml-resources-neutral.py
                 --timeout 180)
 
+# A class or a function a file names is found in the program and its addons
+# (register 1353).
+fc_add_gui_test(GuiNamesInAFile_tests_run
+                names-in-a-file.py
+                --timeout 300)
+
 # A label goes whole into the commands that make an object of it (register
 # 1354).
 fc_add_gui_test(GuiLabelsWholeInCommands_tests_run

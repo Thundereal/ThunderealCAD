@@ -66,6 +66,7 @@ SET(Test_SRCS
     LinkReaders.py
     KeptShapes.py
     ReceivedFiles.py
+    SavedNames.py
     ReadersAcrossFiles.py
     ExportsKeepTheFile.py
     ExportersWork.py

@@ -19,6 +19,7 @@ does not exist, the way a missing addon's is.
 """
 
 import base64
+import importlib.util
 import json
 import os
 import re
@@ -194,3 +195,65 @@ class ProxyKeptAsReadCases(unittest.TestCase):
         resaved = os.path.join(self.dir, "undone.FCStd")
         doc.saveAs(resaved)
         self.assertKept(resaved)
+
+
+class AProxysClass(unittest.TestCase):
+    """The class of a Proxy as a file names it, in the oldest form too, and one
+    that has moved to another module since (register 1353)"""
+
+    setUp = ProxyKeptAsReadCases.setUp
+    tearDown = ProxyKeptAsReadCases.tearDown
+
+    def named(self, module, cls):
+        """The document with the Proxy's class said to be this one"""
+        target = os.path.join(self.dir, "named.FCStd")
+        rewrite(
+            self.saved,
+            target,
+            lambda xml: xml.replace(
+                'module="%s" class="Keeper"' % __name__, 'module="%s" class="%s"' % (module, cls)
+            ),
+        )
+        return target
+
+    def oldest(self, module, cls):
+        """The same in the form of the oldest files, which name it in the text"""
+        text = "(i%s\n%s\np1\n(dp2\nS'kind'\np3\nS'screw'\np4\nsb." % (module, cls)
+        value = base64.b64encode(text.encode()).decode("ascii")
+        target = os.path.join(self.dir, "oldest.FCStd")
+        rewrite(
+            self.saved,
+            target,
+            lambda xml: re.sub(
+                r'<Python [^>]*module="%s"[^>]*?/>' % __name__,
+                '<Python value="%s" encoded="yes"/>' % value,
+                xml,
+            ),
+        )
+        return target, value
+
+    def testAClassOfTheOldestFilesIsMade(self):
+        doc = FreeCAD.openDocument(self.oldest(__name__, "Keeper")[0])
+        self.assertIsInstance(doc.Screw.Proxy, Keeper)
+        self.assertEqual(doc.Screw.Proxy.kind, "screw")
+
+    def testTheOldestFormsProxyIsMadeWithoutItsConstructor(self):
+        # Draft's and Arch's want the object: not made, their files lost them
+        for module, name, home in (
+            ("Draft", "_Wire", "draftobjects.wire"),
+            ("ArchWall", "_Wall", "ArchWall"),
+        ):
+            if not importlib.util.find_spec(module):
+                continue
+            with self.subTest(module=module):
+                doc = FreeCAD.openDocument(self.oldest(module, name)[0])
+                self.assertEqual(type(doc.Screw.Proxy).__module__, home)
+                self.assertEqual(doc.Screw.Proxy.kind, "screw")
+                FreeCAD.closeDocument(doc.Name)
+
+    def testAClassPassedOnByAnotherOfOursIsMade(self):
+        # as the documents of a former Draft name it
+        if not importlib.util.find_spec("draftobjects"):
+            self.skipTest("no Draft here")
+        doc = FreeCAD.openDocument(self.named("Draft", "_Wire"))
+        self.assertEqual(type(doc.Screw.Proxy).__module__, "draftobjects.wire")

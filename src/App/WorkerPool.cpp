@@ -2360,6 +2360,54 @@ void WorkerPool::Private::installCopy(const std::string& where, const std::strin
     }
 }
 
+namespace
+{
+/// The modules of tests this process has loaded, which a worker may import too
+std::vector<std::string> loadedTests()
+{
+    Base::PyGILStateLocker lock;
+    std::vector<std::string> names;
+    try {
+        Py::Module saved(PyImport_ImportModule("freecad.savednames"), true);
+        if (saved.isNull()) {
+            throw Py::Exception();
+        }
+        Py::Sequence found(Py::Callable(saved.getAttr("loaded_tests")).apply(Py::Tuple()));
+        for (const auto& name : found) {
+            names.push_back(Py::String(name).as_std_string());
+        }
+    }
+    catch (Py::Exception&) {
+        PyErr_Clear();
+    }
+    return names;
+}
+
+/// In a worker: what the asking process refuses and has loaded, taken with a
+/// copy, before it is opened
+void takeRefusals(const json& header)
+{
+    PropertyPythonObject::setRefusedThere(
+        header.value("refusedClasses", std::set<std::string>()));
+    Base::PyGILStateLocker lock;
+    try {
+        Py::Module saved(PyImport_ImportModule("freecad.savednames"), true);
+        if (saved.isNull()) {
+            throw Py::Exception();
+        }
+        Py::List names;
+        for (const auto& name : header.value("testModules", std::vector<std::string>())) {
+            names.append(Py::String(name));
+        }
+        saved.setAttr("tests_there", names);
+    }
+    catch (Py::Exception&) {
+        // Not taken: no module of tests is imported
+        PyErr_Clear();
+    }
+}
+}  // namespace
+
 json WorkerPool::Private::setupFor(Proc& proc)
 {
     // The document's name and label: an export names what it writes by them
@@ -2367,6 +2415,8 @@ json WorkerPool::Private::setupFor(Proc& proc)
     json setup {{"type", "setup"},
                 {"proxies", proxies},
                 {"unmadeHere", unmadeHere},
+                {"refusedClasses", PropertyPythonObject::refusedClasses()},
+                {"testModules", loadedTests()},
                 {"name", doc.getName()},
                 {"label", doc.Label.getStrValue()},
                 {"relayLog", App::WorkerParams::getRelayLog()}};
@@ -5868,6 +5918,7 @@ int WorkerPool::serve()
             // there and here it is made by its base class, the same result
             // (sec 93, report 294). Only a class that fails HERE alone --
             // an addon whose import needs the GUI -- makes the copy unfit
+            takeRefusals(header);
             std::set<std::string> unmadeThere;
             for (const auto& n : header.value("unmadeHere", json::array())) {
                 if (n.is_string()) {

@@ -44,6 +44,7 @@ import Draft
 import DraftVecUtils
 
 from draftutils import params
+from freecad import savednames
 
 if FreeCAD.GuiUp:
     from PySide.QtCore import QT_TRANSLATE_NOOP
@@ -589,24 +590,22 @@ class _ViewProviderRebar(ArchComponent.ViewProviderComponent):
         if mode != 0:
             return None
 
-        if hasattr(vobj.Object, "RebarShape"):
-            try:
-                # Import module of RebarShape
-                module = __import__(vobj.Object.RebarShape)
-            except ImportError:
-                FreeCAD.Console.PrintError("Unable to import RebarShape module\n")
-                return False
-        elif vobj.RebarShape:
-            try:
-                # Import module of RebarShape
-                module = __import__(vobj.RebarShape)
-            except ImportError:
-                FreeCAD.Console.PrintError("Unable to import RebarShape module\n")
-                return False
-        else:
+        shape = getattr(vobj.Object, "RebarShape", None) or vobj.RebarShape
+        if not shape:
+            return False
+        try:
+            # The dialog of an installed addon, the Reinforcement workbench's (1353)
+            edit = savednames.function(shape, "editDialog")
+        except (ImportError, savednames.RefusedName) as refused:
+            FreeCAD.Console.PrintError(
+                translate("Arch", "{} cannot be edited in its own dialog: {}").format(
+                    vobj.Object.Label, refused
+                )
+                + "\n"
+            )
             return False
 
-        module.editDialog(vobj)
+        edit(vobj)
         return False
 
     def updateData(self, obj, prop):

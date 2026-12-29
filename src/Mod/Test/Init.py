@@ -49,6 +49,7 @@ FreeCAD.__unit_test__ += [
     "LinkReaders",
     "KeptShapes",
     "ReceivedFiles",
+    "SavedNames",
     "ReadersAcrossFiles",
     "ExportsKeepTheFile",
     "ExportersWork",

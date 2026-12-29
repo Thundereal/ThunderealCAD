@@ -5684,17 +5684,66 @@ void Document::_restoreStringTable(Base::XMLReader& reader, StringHasher& read)
         reader.setPartialRestore(true);
         return;
     }
+    // Out of the archive in one go, and from its buffer: a stream reading the
+    // table word by word takes what cannot be unpacked for the end of it --
+    // or lets the archive's exception through, where the standard library is
+    // libc++ and the word begins the block (register 1398)
+    std::string why;
+    std::string bytes;
+    // The very bytes a save wrote. What is not may be as sound: a folder's
+    // text has other line ends after a checkout, another build may have
+    // reckoned its hash otherwise. So it is no damage by itself
+    bool asSaved = false;
+    const bool spelled = read.getContentIds();
     try {
-        read.restoreTable(*in);
+        std::vector<char> block(std::size_t(1) << 16);
+        for (;;) {
+            const auto got = in->rdbuf()->sgetn(block.data(),
+                                                static_cast<std::streamsize>(block.size()));
+            if (got <= 0)
+                break;
+            bytes.append(block.data(), static_cast<std::size_t>(got));
+        }
+        asSaved = FileBlobManager::hashBytes(bytes) == hash;
     }
     catch (const Base::Exception& e) {
-        e.ReportException();
-        FC_ERR(getName() << ": the string table " << file << " cannot be read. It is strongly "
-               "recommended to recompute the whole document.");
+        why = e.what();
+    }
+    catch (const std::exception& e) {
+        why = e.what();
+    }
+    // The strings ahead of a damage are read all the same
+    try {
+        std::istringstream table(bytes);
+        read.restoreTable(table);
+        // How its names are spelled is behind the rows, and said by the
+        // document too: a table without it has been cut there
+        if (why.empty() && !hash.empty() && !asSaved && spelled && !read.getContentIds())
+            why = "it ends early";
+    }
+    catch (const Base::Exception& e) {
+        if (why.empty())
+            why = e.what();
+    }
+    catch (const std::exception& e) {
+        if (why.empty())
+            why = e.what();
+    }
+    if (!why.empty()) {
+        FC_ERR(getName() << ": the string table " << file << " cannot be read (" << why
+               << "). It is strongly recommended to recompute the whole document.");
         reader.setPartialRestore(true);
         return;
     }
-    if (!hash.empty() && d->history)
+    if (hash.empty())
+        return;
+    if (!asSaved) {
+        // Read in whole, but not what the hash is of: another document of
+        // the file reads it again
+        FC_LOG(getName() << ": the string table " << file
+               << " is not as it was saved; its hash is not noted");
+    }
+    else if (d->history)
         d->history->noteTable(hash);
 }
 

@@ -514,6 +514,10 @@ bool FileHistory::readTable(const std::string& path)
         FC_ERR("the string table of " << path << " cannot be read: " << e.what());
         return false;
     }
+    catch (const std::exception& e) {
+        FC_ERR("the string table of " << path << " cannot be read: " << e.what());
+        return false;
+    }
     if (!_hasher)
         _hasher = table;
     else if (!_hasher->merge(*table)) {

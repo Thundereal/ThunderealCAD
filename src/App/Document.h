@@ -111,7 +111,8 @@ private:
 struct CapturedValue;
 
 /** An object, or a property of one, that a restore to a version could not
- * take back (Document::restoreVersion(), register 1282)
+ * take back (Document::restoreVersion(), register 1282), or that the document's
+ * file has not or cannot be read for (Document::lostValues())
  */
 struct NotRestored
 {
@@ -527,6 +528,9 @@ public:
      * as those the open finds (register 1343). No change of the document.
      */
     void tellLost(DocumentObject *obj);
+    /// The values whose file is not in the document or cannot be read, as far as
+    /// that is known: a shape that is put off is read when it is first asked for
+    std::vector<NotRestored> lostValues() const;
     /// Whether \a obj still has a parked entry.
     bool hasDeferredFile(const Base::Persistence *obj) const;
     /// Whether anything at all is still parked, i.e. whether this document

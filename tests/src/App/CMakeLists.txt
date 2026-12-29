@@ -145,6 +145,16 @@ add_test(NAME RestoreDrain_tests_run COMMAND RestoreDrain_tests_run)
 # The recompute passing over an object that waits for its inputs
 # (DocumentObject::waitsForInputs, register 297): the engine's own rule,
 # shown on a plain object with no workbench in it.
+add_executable(HalfRead_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/HalfRead.cpp)
+target_include_directories(HalfRead_tests_run PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_BINARY_DIR}/src
+    ${Python3_INCLUDE_DIRS}
+    ${XercesC_INCLUDE_DIRS})
+target_link_libraries(HalfRead_tests_run gtest_main FreeCADApp FreeCADBase)
+add_test(NAME HalfRead_tests_run COMMAND HalfRead_tests_run)
+
 add_executable(WaitsForInputs_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/WaitsForInputs.cpp)
 target_include_directories(WaitsForInputs_tests_run PRIVATE
     ${CMAKE_SOURCE_DIR}

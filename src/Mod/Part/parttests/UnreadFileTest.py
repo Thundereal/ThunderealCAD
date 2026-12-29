@@ -1,0 +1,355 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A value whose file is damaged is not taken for one, and what is there is kept.
+
+Register 1343, after LostFileSaveTest and LostFileReadersTest. The file of a shape, a
+mesh or a cloud of points was read for what could be made of it: cut short, it gave an
+empty shape, or a mesh and points with as many corners as before at made-up places, and
+changed under its checksum it was taken as it was, all without a word. The next save
+wrote that in its place.
+
+Such a value is lost as one is whose file is not there, with its own reason, and the
+file is written back as it was found, for a repair, until the object has a value again.
+"""
+
+import os
+import zipfile
+
+import FreeCAD
+import Part
+
+import ArchiveMembers
+
+from .LostFileSaveTest import FORMATS, LostFileSaveTest as _Base, _Heard, _Saved
+
+WHY = {
+    "Shape": "its stored shape cannot be read",
+    "Mesh": "its stored mesh cannot be read",
+    "Points": "its stored points cannot be read",
+}
+
+
+def stored(path, name):
+    """The entry as the archive has it: method, checksum, size and bytes"""
+    with zipfile.ZipFile(path) as archive:
+        info = archive.getinfo(name)
+        with open(path, "rb") as file:
+            file.seek(info.header_offset + 26)
+            lengths = file.read(4)
+            file.seek(
+                info.header_offset
+                + 30
+                + int.from_bytes(lengths[:2], "little")
+                + int.from_bytes(lengths[2:], "little")
+            )
+            data = file.read(info.compress_size)
+        return info.compress_type, info.CRC, info.file_size, data
+
+
+class UnreadFileTest(_Base):
+    WAYS = ("short", "changed", "packed")
+
+    def damaged(self, ext, way, method=zipfile.ZIP_DEFLATED):
+        """The file made(), with the files of VALUES damaged"""
+        whole = self.made(ext)
+        saved = _Saved(whole)
+        files = [saved.entry(*value) for value in self.VALUES]
+        self.assertNotIn("", files)
+        path = self.path("damaged" + ext)
+        with zipfile.ZipFile(path, "w") as out:
+            for info, data in ArchiveMembers.members(whole):
+                if info.filename in files:
+                    info.compress_type = method
+                    if way == "short":
+                        data = data[: len(data) * 2 // 3]
+                    elif way == "changed":
+                        # Still what can be read, and the size it was
+                        info.compress_type = zipfile.ZIP_STORED
+                out.writestr(info, data)
+        if way != "short":
+            for name in files:
+                self.change(path, name, way)
+        return path
+
+    def change(self, path, name, way):
+        _method, _crc, _size, data = stored(path, name)
+        with open(path, "rb") as file:
+            at = file.read().index(data)
+        data = bytearray(data)
+        middle = len(data) // 2
+        if way == "packed":
+            data[middle:] = b"\xff" * (len(data) - middle)
+        elif name.endswith(".brp"):
+            digits = [i for i in range(middle, len(data)) if data[i : i + 1] in b"345678"]
+            data[digits[0]] += 1
+        else:
+            data[-5] ^= 1
+        with open(path, "r+b") as file:
+            file.seek(at)
+            file.write(data)
+
+    def eachDamage(self):
+        for ext in FORMATS:
+            for way in self.WAYS:
+                yield ext, way, self.damaged(ext, way)
+
+    def assertUnread(self, doc):
+        """None has a value, and each says why"""
+        for obj, prop in self.VALUES:
+            self.assertEqual(self.size(doc, obj, prop), 0, obj)
+            self.assertFalse(doc.getObject(obj).isValid(), obj)
+            self.assertIn(obj + ": " + WHY[prop], doc.getObject(obj).getStatusString())
+
+    def assertKept(self, path, before):
+        """The files are in the archive as they were"""
+        was, now = _Saved(before), _Saved(path)
+        for value in self.VALUES:
+            self.assertEqual(now.name(*value), was.name(*value))
+            self.assertEqual(now.entry(*value), was.entry(*value))
+            self.assertEqual(
+                stored(path, now.entry(*value)), stored(before, was.entry(*value)), value
+            )
+
+    def testTheOpenSaysIt(self):
+        for ext, way, path in self.eachDamage():
+            with self.subTest(ext=ext, way=way):
+                with _Heard() as heard:
+                    doc = FreeCAD.openDocument(path)
+                    self.assertUnread(doc)
+                    placed = doc.Plain.Placement
+                    self.assertLess((placed.Base - FreeCAD.Vector(1, 2, 3)).Length, 1e-9)
+                for obj, prop in self.VALUES:
+                    self.assertTrue(any(obj + ": " + WHY[prop] in line for line in heard.lines))
+                self.assertTrue(doc.Blank.isValid())
+                FreeCAD.closeDocument(doc.Name)
+
+    def testSavedItIsAsItWas(self):
+        """In place, elsewhere, and what was saved so again; and the next open
+        finds it as this one did"""
+        for ext, way, path in self.eachDamage():
+            with self.subTest(ext=ext, way=way):
+                first = self.path("first" + ext)
+                with open(path, "rb") as data, open(first, "wb") as copy:
+                    copy.write(data.read())
+                for turn in range(2):
+                    doc = FreeCAD.openDocument(path)
+                    if turn:
+                        self.assertUnread(doc)  # and not only told when asked
+                    doc.Label = doc.Label + "a"
+                    doc.save()
+                    doc.saveCopy(self.path("copy" + ext))
+                    FreeCAD.closeDocument(doc.Name)
+                    self.assertKept(path, first)
+                    self.assertKept(self.path("copy" + ext), first)
+
+    def testInTheOtherFormatAndBack(self):
+        for ext, way, path in self.eachDamage():
+            other = FORMATS[1 - FORMATS.index(ext)]
+            with self.subTest(ext=ext, way=way):
+                doc = FreeCAD.openDocument(path)
+                doc.saveAs(self.path("other" + other))
+                FreeCAD.closeDocument(doc.Name)
+                was, now = _Saved(path), _Saved(self.path("other" + other))
+                for value in self.VALUES:
+                    self.assertEqual(
+                        stored(self.path("other" + other), now.entry(*value)),
+                        stored(path, was.entry(*value)),
+                        value,
+                    )
+                doc = FreeCAD.openDocument(self.path("other" + other))
+                self.assertUnread(doc)
+                doc.saveAs(self.path("back" + ext))
+                FreeCAD.closeDocument(doc.Name)
+                back = _Saved(self.path("back" + ext))
+                for value in self.VALUES:
+                    self.assertEqual(
+                        stored(self.path("back" + ext), back.entry(*value)),
+                        stored(path, was.entry(*value)),
+                        value,
+                    )
+                doc = FreeCAD.openDocument(self.path("back" + ext))
+                self.assertUnread(doc)
+                FreeCAD.closeDocument(doc.Name)
+
+    def testInAFolderAndBack(self):
+        for ext, way, path in self.eachDamage():
+            with self.subTest(ext=ext, way=way):
+                folder = self.path("folder-%s-%s" % (ext[1:], way))
+                os.mkdir(folder)
+                doc = FreeCAD.openDocument(path)
+                doc.saveAs(folder)
+                name = doc.FileName
+                FreeCAD.closeDocument(doc.Name)
+                doc = FreeCAD.openDocument(name)
+                self.assertUnread(doc)
+                doc.saveAs(self.path("back" + ext))
+                FreeCAD.closeDocument(doc.Name)
+                doc = FreeCAD.openDocument(self.path("back" + ext))
+                self.assertUnread(doc)
+                FreeCAD.closeDocument(doc.Name)
+
+    def testCopiedToAnotherDocument(self):
+        for ext, way, path in self.eachDamage():
+            with self.subTest(ext=ext, way=way):
+                doc = FreeCAD.openDocument(path)
+                other = FreeCAD.newDocument("Other")
+                other.copyObject([doc.getObject(value[0]) for value in self.VALUES])
+                FreeCAD.closeDocument(doc.Name)
+                file = self.path("taken-" + way + ext)
+                other.saveAs(file)
+                was, now = _Saved(path), _Saved(file)
+                for value in self.VALUES:
+                    self.assertEqual(
+                        stored(file, now.entry(*value)), stored(path, was.entry(*value)), value
+                    )
+                FreeCAD.closeDocument(other.Name)
+
+    def testAValueSetTakesItsPlace(self):
+        """The damaged file goes, and undo brings it back"""
+        for ext, way, path in self.eachDamage():
+            with self.subTest(ext=ext, way=way):
+                doc = FreeCAD.openDocument(path)
+                doc.UndoMode = 1
+                self.assertUnread(doc)
+                doc.openTransaction("set")
+                doc.Plain.Shape = Part.makeBox(1, 1, 1)
+                doc.Box.touch()
+                doc.recompute()
+                doc.commitTransaction()
+                self.assertTrue(doc.Plain.isValid())
+                self.assertTrue(doc.Box.isValid())
+                file = self.path("set" + ext)
+                doc.saveCopy(file)
+                was, now = _Saved(path), _Saved(file)
+                for name in ("Plain", "Box"):
+                    self.assertNotEqual(
+                        stored(file, now.entry(name, "Shape")),
+                        stored(path, was.entry(name, "Shape")),
+                    )
+                again = FreeCAD.openDocument(file)
+                self.assertEqual(self.size(again, "Plain", "Shape"), 6)
+                self.assertEqual(self.size(again, "Box", "Shape"), 6)
+                FreeCAD.closeDocument(again.Name)
+                doc.undo()
+                doc.saveCopy(file)
+                now = _Saved(file)
+                self.assertEqual(
+                    stored(file, now.entry("Plain", "Shape")),
+                    stored(path, was.entry("Plain", "Shape")),
+                )
+                FreeCAD.closeDocument(doc.Name)
+
+    def testReadInTurn(self):
+        """As the archive is read where its list of entries cannot be"""
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+        group.SetBool("ArchiveRandomAccess", False)
+        self.addCleanup(group.RemBool, "ArchiveRandomAccess")
+        for way in self.WAYS:
+            with self.subTest(way=way):
+                path = self.damaged(".FCStd", way)
+                doc = FreeCAD.openDocument(path)
+                self.assertUnread(doc)
+                file = self.path("turn.FCStd")
+                doc.saveCopy(file)
+                self.assertKept(file, path)
+                FreeCAD.closeDocument(doc.Name)
+
+    def testLengthsThatAreNotSaid(self):
+        """Some programs write an entry's length after it. By its list of entries
+        such an archive is read as any; in turn it is refused, with the reason,
+        where all but its first entry counted as missing"""
+
+        class Forward:
+            """What cannot be gone back in"""
+
+            def __init__(self, file):
+                self.write, self.flush = file.write, file.flush
+
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+        self.addCleanup(group.RemBool, "ArchiveRandomAccess")
+        for ext in FORMATS:
+            with self.subTest(ext=ext):
+                path = self.path("forward" + ext)
+                with open(path, "wb") as file, zipfile.ZipFile(Forward(file), "w") as out:
+                    for info, data in ArchiveMembers.members(self.made(ext)):
+                        out.writestr(info.filename, data, compress_type=zipfile.ZIP_DEFLATED)
+                group.SetBool("ArchiveRandomAccess", True)
+                doc = FreeCAD.openDocument(path)
+                self.assertNotIn(0, [self.size(doc, *value) for value in self.VALUES])
+                FreeCAD.closeDocument(doc.Name)
+                group.SetBool("ArchiveRandomAccess", False)
+                with self.assertRaisesRegex(Exception, "do not say their length"):
+                    FreeCAD.openDocument(path)
+                self.assertFalse(FreeCAD.listDocuments())
+
+    def testPackedFast(self):
+        """As `zip -1` marks its entries: taken for one that is not supported"""
+        for ext in FORMATS:
+            with self.subTest(ext=ext):
+                path = self.path("fast" + ext)
+                with zipfile.ZipFile(path, "w") as out:
+                    for info, data in ArchiveMembers.members(self.made(ext)):
+                        out.writestr(info.filename, data, compress_type=zipfile.ZIP_DEFLATED)
+                    offsets = [info.header_offset for info in out.infolist()]
+                with open(path, "rb") as file:
+                    data = bytearray(file.read())
+                for at in offsets:
+                    self.assertEqual(data[at : at + 4], b"PK\3\4")
+                    data[at + 6] |= 6
+                at = data.index(b"PK\1\2")
+                for _ in offsets:
+                    self.assertEqual(data[at : at + 4], b"PK\1\2")
+                    data[at + 8] |= 6
+                    at += 46 + sum(
+                        int.from_bytes(data[at + i : at + i + 2], "little") for i in (28, 30, 32)
+                    )
+                with open(path, "wb") as file:
+                    file.write(data)
+                doc = FreeCAD.openDocument(path)
+                self.assertNotIn(0, [self.size(doc, *value) for value in self.VALUES])
+                FreeCAD.closeDocument(doc.Name)
+
+    def testAWholeFileIsRead(self):
+        """Stored and compressed, written by another zip program: Python's"""
+        for ext in FORMATS:
+            for method in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                with self.subTest(ext=ext, method=method):
+                    path = self.path("repacked" + ext)
+                    whole = self.made(ext)
+                    with zipfile.ZipFile(path, "w") as out:
+                        for info, data in ArchiveMembers.members(whole):
+                            out.writestr(info.filename, data, compress_type=method)
+                    doc = FreeCAD.openDocument(whole)
+                    had = [self.size(doc, *value) for value in self.VALUES]
+                    self.assertNotIn(0, had)
+                    FreeCAD.closeDocument(doc.Name)
+                    doc = FreeCAD.openDocument(path)
+                    self.assertEqual([self.size(doc, *value) for value in self.VALUES], had)
+                    self.assertTrue(all(obj.isValid() for obj in doc.Objects))
+                    FreeCAD.closeDocument(doc.Name)
+
+    def testAWholeFileIsReadInTurn(self):
+        """Also one with its sizes in 64 bits, which some programs write always"""
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+        group.SetBool("ArchiveRandomAccess", False)
+        self.addCleanup(group.RemBool, "ArchiveRandomAccess")
+        for ext in FORMATS:
+            for method in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                with self.subTest(ext=ext, method=method):
+                    path = self.path("large" + ext)
+                    with zipfile.ZipFile(path, "w") as out:
+                        for info, data in ArchiveMembers.members(self.made(ext)):
+                            entry = zipfile.ZipInfo(info.filename)
+                            entry.compress_type = method
+                            with out.open(entry, "w", force_zip64=True) as file:
+                                file.write(data)
+                    doc = FreeCAD.openDocument(path)
+                    self.assertNotIn(0, [self.size(doc, *value) for value in self.VALUES])
+                    self.assertTrue(all(obj.isValid() for obj in doc.Objects))
+                    FreeCAD.closeDocument(doc.Name)
+
+
+# The cases of the class it is made from run there
+for _name in [n for n in dir(_Base) if n.startswith("test")]:
+    if _name not in UnreadFileTest.__dict__:
+        setattr(UnreadFileTest, _name, None)
+del _Base

@@ -31,13 +31,15 @@ namespace Gui
 {
 class PrefCheckBox;
 class PrefColorButton;
+class PrefSpinBox;
 }
 
 namespace PMIGui
 {
 
-/// Preferences, PMI (Part/Part Design): how a PMI view is shown, and the
-/// colour a STEP file's PMI graphics are written in
+/// Preferences, PMI (Part/Part Design): the text height by the size of the
+/// part, how a PMI view is shown, and the colour a STEP file's PMI graphics
+/// are written in
 class DlgSettingsPMI: public Gui::Dialog::PreferencePage
 {
     Q_OBJECT
@@ -57,6 +59,7 @@ private:
 
     Gui::PrefCheckBox* _newView = nullptr;
     Gui::PrefColorButton* _exportColor = nullptr;
+    Gui::PrefSpinBox* _divisor = nullptr;
 };
 
 }  // namespace PMIGui

@@ -88,6 +88,14 @@ public:
         add_varargs_method("feature", &Module::feature,
                            "feature(set, solid, faces, kind=None) -> the set's toleranced feature "
                            "on these faces, made if there is none");
+        add_varargs_method("textHeight", &Module::textHeight,
+                           "textHeight(set, divisor=40) -> the text height a new annotation of "
+                           "the set gets, and the set keeps: its own, else the one most of its "
+                           "annotations have, else the size of its part over divisor.");
+        add_varargs_method("textHeightFor", &Module::textHeightFor,
+                           "textHeightFor(part, divisor=40) -> the text height that suits a part: "
+                           "the diagonal of its box over divisor, at most a quarter of the box's "
+                           "middle size, as a usual size of lettering.");
         add_varargs_method("nextDatumLetter", &Module::nextDatumLetter,
                            "nextDatumLetter(set, solid=None) -> the first letter not used");
         add_varargs_method("frame", &Module::frame,
@@ -287,6 +295,26 @@ private:
             throw Py::ValueError("no feature: a set, a solid and faces are needed");
         }
         return Py::asObject(feat->getPyObject());
+    }
+
+    Py::Object textHeight(const Py::Tuple& args)
+    {
+        PyObject* pyset;
+        double divisor = 40;
+        if (!PyArg_ParseTuple(args.ptr(), "O|d", &pyset, &divisor)) {
+            throw Py::Exception();
+        }
+        return Py::Float(Api::textHeight(toSet(pyset), divisor));
+    }
+
+    Py::Object textHeightFor(const Py::Tuple& args)
+    {
+        PyObject* pypart;
+        double divisor = 40;
+        if (!PyArg_ParseTuple(args.ptr(), "O|d", &pypart, &divisor)) {
+            throw Py::Exception();
+        }
+        return Py::Float(Api::textHeightFor(toObject(pypart), divisor));
     }
 
     Py::Object nextDatumLetter(const Py::Tuple& args)

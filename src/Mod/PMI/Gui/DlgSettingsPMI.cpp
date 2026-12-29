@@ -24,6 +24,7 @@
 
 #include "PreCompiled.h"
 
+#include <QCoreApplication>
 #include <QEvent>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -31,6 +32,7 @@
 #include <QVBoxLayout>
 
 #include <Gui/PrefWidgets.h>
+#include <Mod/PMI/Gui/PMIGuiParams.h>
 
 #include "DlgSettingsPMI.h"
 
@@ -41,6 +43,23 @@ DlgSettingsPMI::DlgSettingsPMI(QWidget* parent)
 {
     setWindowTitle(tr("PMI"));
     auto layout = new QVBoxLayout(this);
+    auto size = new QGroupBox(this);
+    size->setObjectName(QStringLiteral("textSize"));
+    auto sizeRow = new QHBoxLayout(size);
+    auto sizeLabel = new QLabel(size);
+    sizeLabel->setObjectName(QStringLiteral("divisorLabel"));
+    sizeRow->addWidget(sizeLabel);
+    _divisor = new Gui::PrefSpinBox(size);
+    _divisor->setObjectName(QStringLiteral("TextHeightDivisor"));
+    _divisor->setEntryName("TextHeightDivisor");
+    _divisor->setParamGrpPath("Mod/PMI");
+    _divisor->setRange(5, 1000);
+    _divisor->setSingleStep(5);
+    _divisor->setValue(static_cast<int>(PMIGuiParams::defaultTextHeightDivisor()));
+    sizeLabel->setBuddy(_divisor);
+    sizeRow->addWidget(_divisor);
+    sizeRow->addStretch();
+    layout->addWidget(size);
     auto group = new QGroupBox(this);
     group->setObjectName(QStringLiteral("views"));
     auto inner = new QVBoxLayout(group);
@@ -76,6 +95,14 @@ DlgSettingsPMI::~DlgSettingsPMI() = default;
 void DlgSettingsPMI::retranslateUi()
 {
     setWindowTitle(tr("PMI"));
+    if (auto group = findChild<QGroupBox*>(QStringLiteral("textSize"))) {
+        group->setTitle(tr("Text size"));
+    }
+    if (auto label = findChild<QLabel*>(QStringLiteral("divisorLabel"))) {
+        label->setText(tr("Text height of a part's first annotation: part size divided by"));
+    }
+    _divisor->setToolTip(QCoreApplication::translate("PMIGuiParams",
+                                                     PMIGuiParams::docTextHeightDivisor()));
     if (auto group = findChild<QGroupBox*>(QStringLiteral("views"))) {
         group->setTitle(tr("PMI views"));
     }
@@ -98,12 +125,14 @@ void DlgSettingsPMI::retranslateUi()
 
 void DlgSettingsPMI::saveSettings()
 {
+    _divisor->onSave();
     _newView->onSave();
     _exportColor->onSave();
 }
 
 void DlgSettingsPMI::loadSettings()
 {
+    _divisor->onRestore();
     _newView->onRestore();
     _exportColor->onRestore();
 }

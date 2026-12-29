@@ -112,9 +112,6 @@ public:
     void sayNextTarget();
     /// A note just made: its text selected and the keys going to it
     void typeText();
-    /// The text height the user gave in this panel, typed or applied to all;
-    /// 0 when it was left as it was
-    double givenTextHeight() const;
     /// Reattach: the Pick button of the first side that is missing, else of
     /// the first side, pressed
     void startPick();
@@ -135,6 +132,9 @@ private:
 
     /// Every annotation of the part at this one's text height
     void applyToAll();
+    /// The text height given here is the set's from now on, for the next ones
+    /// made (register 1393); in the panel's step, so Cancel takes it back
+    void keepHeight();
 
     /// A datum's letter, the first row (register 1161)
     void addLetter(QFormLayout* form);
@@ -225,7 +225,6 @@ private:
     QLabel* _hidden = nullptr;
     QLabel* _nextTarget = nullptr;
     bool _filling = false;
-    bool _heightGiven = false;
     std::vector<Side> _sides;
     /// This annotation and the listed ones, each with what it stood under
     /// when the panel opened
@@ -274,8 +273,7 @@ private:
  * each an undo of its own; Cancel puts back everything since the panel
  * opened, on every annotation it was on. The edit ended from elsewhere (End
  * edit) keeps it, as OK does. A text height given in the panel and kept is
- * the size of the annotations made after it (PMIGuiParams::TextHeight), in
- * every document and after a restart.
+ * the size of the part's annotations made after it (AnnotationSet::TextHeight).
  *
  * The program's edit is that of the annotation the panel was opened on,
  * host(), as long as the panel is up; that one's view provider hands what the
@@ -370,11 +368,6 @@ public:
     void made(PMI::Callout* obj, int step);
     /// It made nothing: the panel goes on with the one it has
     void madeNone();
-    /// The text height given in the panel, for one made while it is up; 0: none
-    double givenHeight() const
-    {
-        return _height;
-    }
     QDialogButtonBox::StandardButtons getStandardButtons() const override
     {
         return QDialogButtonBox::Ok | QDialogButtonBox::Cancel;
@@ -399,9 +392,6 @@ private:
     /// What was given to the annotation shown: one undo step, none where
     /// nothing was changed
     void endStep();
-    /// The text height given to the one shown, the size of the next ones
-    /// made once the edit is kept
-    void takeHeight();
 
     Gui::TaskView::TaskBox* _frameBox = nullptr;
     Gui::TaskView::TaskBox* _box = nullptr;
@@ -414,7 +404,6 @@ private:
     /// The one opened last, which any command may have closed since
     int _step = 0;
     bool _goingOn = false;
-    double _height = 0.0;
     std::optional<Base::Placement> _seenAt;
     fastsignals::scoped_connection _deleted;
     fastsignals::scoped_connection _undone;

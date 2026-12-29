@@ -30,10 +30,13 @@
 #include <map>
 #include <set>
 
+#include <BRepBndLib.hxx>
 #include <BRepGProp.hxx>
+#include <Bnd_Box.hxx>
 #include <GProp_GProps.hxx>
 #include <gp_Ax3.hxx>
 #include <Standard_Failure.hxx>
+#include <TopLoc_Location.hxx>
 
 #include <Base/Exception.h>
 
@@ -410,6 +413,89 @@ TolerancedFeature* Api::feature(AnnotationSet* set, App::DocumentObject* solid,
         feat->Kind.setValue(kind);
     }
     return feat;
+}
+
+namespace
+{
+/// The usual size of lettering for \a height, none larger than \a most. The
+/// sizes are some 1.4 times apart: one up to 1.12 times the height is taken,
+/// halfway would be 1.18, as text too large is in the way more than small text
+double usualSize(double height, double most)
+{
+    static const double sizes[] = {1.0, 1.4, 1.8, 2.5, 3.5, 5.0, 7.0};
+    const double limit = std::min(1.12 * height, most) * (1 + 1e-9);
+    const int decade = static_cast<int>(std::floor(std::log10(limit)));
+    double best = height;
+    for (int d = decade - 1; d <= decade; ++d) {
+        for (double size : sizes) {
+            const double one = size * std::pow(10.0, d);
+            if (one <= limit) {
+                best = one;
+            }
+        }
+    }
+    // 1.4000000000000001e-1 is 0.14
+    return std::stod(std::to_string(best * 1e6)) / 1e6;
+}
+}  // namespace
+
+double Api::textHeightFor(const App::DocumentObject* part, double divisor)
+{
+    constexpr double fallback = 3.5;
+    auto topo = part ? Part::Feature::getTopoShape(part) : Part::TopoShape();
+    if (topo.isNull() || !(divisor > 0)) {
+        return fallback;
+    }
+    // In its own axes: turned in the document it is no larger
+    const TopoDS_Shape shape = topo.getShape().Located(TopLoc_Location());
+    Bnd_Box box;
+    try {
+        BRepBndLib::Add(shape, box);
+    }
+    catch (const Standard_Failure&) {
+        return fallback;
+    }
+    if (box.IsVoid() || box.IsOpen()) {
+        return fallback;
+    }
+    box.SetGap(0.0);
+    double x0, y0, z0, x1, y1, z1;
+    box.Get(x0, y0, z0, x1, y1, z1);
+    double size[] = {x1 - x0, y1 - y0, z1 - z0};
+    std::sort(std::begin(size), std::end(size));
+    const double diagonal = std::sqrt(size[0] * size[0] + size[1] * size[1] + size[2] * size[2]);
+    // An endless one is a plane or a line as large as OCCT makes them
+    if (!(diagonal > 1e-6) || diagonal > 1e9) {
+        return fallback;
+    }
+    const double most = size[1] > 1e-6 * diagonal ? size[1] / 4 : diagonal;
+    return usualSize(std::min(diagonal / divisor, most), most);
+}
+
+double Api::textHeight(AnnotationSet* set, double divisor)
+{
+    if (!set) {
+        return 3.5;
+    }
+    if (set->TextHeight.getValue() > 0) {
+        return set->TextHeight.getValue();
+    }
+    std::map<double, int> had;
+    double height = 0;
+    int most = 0;
+    for (auto obj : set->Group.getValues()) {
+        auto callout = freecad_cast<Callout*>(obj);
+        const double h = callout ? callout->TextHeight.getValue() : 0;
+        if (h > 0 && ++had[h] >= most) {
+            most = had[h];
+            height = h;
+        }
+    }
+    if (height <= 0) {
+        height = textHeightFor(set->getPart(), divisor);
+    }
+    set->TextHeight.setValue(height);
+    return height;
 }
 
 std::string Api::nextDatumLetter(AnnotationSet* set, App::DocumentObject* solid)

@@ -111,6 +111,20 @@ PMIExport App::DocumentObject* frame(AnnotationSet* set, const std::vector<std::
 
 /// The first datum letter the solid has not used (ASME skips I, O, Q)
 PMIExport std::string nextDatumLetter(AnnotationSet* set, App::DocumentObject* solid);
+/** The text height for the annotations of \a part (register 1393): the
+ * diagonal of the box round it, in its own axes, over \a divisor, no more
+ * than a quarter of the box's middle size -- a rod's text is not higher than
+ * the rod is thick -- as one of the usual sizes of lettering, 1.8, 2.5, 3.5,
+ * 5, 7, 10, 14 and so on up and down (ISO 3098), between two rather the
+ * smaller. 3.5 for a part with no size.
+ */
+PMIExport double textHeightFor(const App::DocumentObject* part, double divisor);
+/** The text height a new annotation of \a set gets, and the set keeps: its
+ * own, where it has one; else the one most of its annotations have, of two
+ * the later's -- a file from before the set had one, or a STEP file; else by
+ * its part.
+ */
+PMIExport double textHeight(AnnotationSet* set, double divisor);
 /// The callout \a callout is stacked under by default (docs/GDandT.md sec
 /// 6.4): the set's last one on the same feature, or null. A linear or an
 /// angular dimension, drawn with its own lines, is never in a stack.

@@ -30,6 +30,7 @@
 #include <App/DocumentObjectGroup.h>
 #include <App/PropertyLinks.h>
 #include <App/PropertyStandard.h>
+#include <App/PropertyUnits.h>
 
 #include <Mod/PMI/PMIGlobal.h>
 
@@ -72,6 +73,9 @@ public:
     /// The tolerance of what no annotation tolerances, e.g. "ISO 2768-mK"
     App::PropertyString GeneralTolerance;
     App::PropertyInteger DecimalPlaces;
+    /// The text height of its annotations made from now on, mm in the model's
+    /// own size; 0 until the first one decides it (Api::textHeight())
+    App::PropertyLength TextHeight;
 
     bool allowObject(App::DocumentObject* obj) override;
     /// Not the set's to say, though a plain group answers for its members:

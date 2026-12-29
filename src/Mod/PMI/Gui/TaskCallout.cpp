@@ -70,7 +70,6 @@
 #include <Mod/PMI/App/Note.h>
 #include <Mod/PMI/App/View.h>
 
-#include <Mod/PMI/Gui/PMIGuiParams.h>
 
 #include "PanelWidth.h"
 #include "PropertyExactUnitItem.h"
@@ -301,13 +300,14 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
     }
 
     _textHeight = number(this, "textHeight", 0.001, 1000.0, 0.5, QStringLiteral("mm"));
-    _textHeight->setToolTip(tr("The height of a capital letter, in the model's own size"));
+    _textHeight->setToolTip(tr("The height of a capital letter, in the model's own size.\n"
+                               "The part's annotations made after it get the same."));
     form->addRow(tr("Text height"), _textHeight);
     connect(_textHeight, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double v) {
         auto obj = object();
         if (!_filling && obj) {
             obj->TextHeight.setValue(v);
-            _heightGiven = true;
+            keepHeight();
             changed();
         }
     });
@@ -1379,10 +1379,12 @@ void TaskCallout::typeText()
     }
 }
 
-double TaskCallout::givenTextHeight() const
+void TaskCallout::keepHeight()
 {
     auto obj = object();
-    return _heightGiven && obj ? obj->TextHeight.getValue() : 0.0;
+    if (auto set = obj ? obj->getSet() : nullptr) {
+        set->TextHeight.setValue(obj->TextHeight.getValue());
+    }
 }
 
 void TaskCallout::applyToAll()
@@ -1401,7 +1403,7 @@ void TaskCallout::applyToAll()
             changed.push_back(other);
         }
     }
-    _heightGiven = true;
+    keepHeight();
     // Each with what is stacked under it; one stacked itself is drawn again
     // with the one it is under, and once more here does no harm
     for (auto other : changed) {
@@ -1780,7 +1782,6 @@ void TaskDlgCallout::makeWay(const std::vector<App::DocumentObject*>& going)
     if (keys && (_box->isAncestorOf(keys) || _frameBox->isAncestorOf(keys))) {
         keys = nullptr;
     }
-    takeHeight();
     endStep();
     _ended = true;
     if (auto shown =
@@ -1788,7 +1789,6 @@ void TaskDlgCallout::makeWay(const std::vector<App::DocumentObject*>& going)
         shown->letGo();
     }
     const std::vector<int> steps = _steps;
-    const double height = _height;
     // This panel is gone before the next one opens, which would be refused
     // beside it; deleted it is later
     gdoc->resetEditOf(hostView);
@@ -1804,12 +1804,6 @@ void TaskDlgCallout::makeWay(const std::vector<App::DocumentObject*>& going)
         auto nextView = Gui::Application::Instance->getViewProvider(next);
         gdoc->addEditSteps(nextView, steps);
         gdoc->keepEditStepsApart(nextView);
-        if (dlg->_height <= 0.0) {
-            dlg->_height = height;
-        }
-    }
-    else if (height > 0.0) {
-        PMIGuiParams::setTextHeight(height);
     }
     if (keys && keys->isVisible()) {
         keys->setFocus();
@@ -1845,7 +1839,6 @@ void TaskDlgCallout::setObject(PMI::Callout* next)
         || next->getDocument() != host->getDocument()) {
         return;
     }
-    takeHeight();
     endStep();
     if (auto old = freecad_cast<ViewProviderCallout*>(
             Gui::Application::Instance->getViewProvider(object()))) {
@@ -1880,7 +1873,6 @@ void TaskDlgCallout::aboutToMake()
     if (_ended) {
         return;
     }
-    takeHeight();
     endStep();
 }
 
@@ -1979,21 +1971,9 @@ void TaskDlgCallout::keep()
         return;
     }
     _ended = true;
-    takeHeight();
     endStep();
-    if (_height > 0.0) {
-        PMIGuiParams::setTextHeight(_height);
-    }
     if (auto host = this->host()) {
         ActiveDatum::letGo(host->getDocument());
-    }
-}
-
-void TaskDlgCallout::takeHeight()
-{
-    const double height = _widget->givenTextHeight();
-    if (height > 0.0) {
-        _height = height;
     }
 }
 

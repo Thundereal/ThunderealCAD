@@ -301,30 +301,23 @@ void offerTools()
     Gui::ToolContext::setPinned("PMI", true);
 }
 
-/// \a var, a new annotation, at the size the user last gave one in its panel
-/// (PMIGuiParams::TextHeight)
+/// \a var, a new annotation, at the text height of its set, which the part's
+/// first decides (register 1393)
 void sized(Gui::Command* cmd, const char* var)
 {
-    double height = PMIGui::PMIGuiParams::getTextHeight();
-    auto gdoc = cmd->getActiveGuiDocument();
-    auto panel = gdoc ? PMIGui::TaskDlgCallout::takingNew(gdoc->getDocument()) : nullptr;
-    if (panel && panel->givenHeight() > 0.0) {
-        // Given in the panel that is up, which keeps it with OK
-        height = panel->givenHeight();
-    }
-    if (height > 0.0) {
-        cmd->doCommand(Gui::Command::Doc, "%s.TextHeight = %.17g", var, height);
-    }
+    cmd->doCommand(Gui::Command::Doc, "%s.TextHeight = PMI.textHeight(_set, %ld)", var,
+                   PMIGui::PMIGuiParams::getTextHeightDivisor());
 }
 
 void addToSet(Gui::Command* cmd, const char* type, const char* name)
 {
     cmd->doCommand(Gui::Command::Doc, "_obj = _set.Document.addObject('PMI::%s', '%s')", type,
                    name);
-    cmd->doCommand(Gui::Command::Doc, "_set.addObject(_obj)");
+    // Before it is in the set, whose annotations may say the size
     if (std::strcmp(type, "View") != 0) {
         sized(cmd, "_obj");
     }
+    cmd->doCommand(Gui::Command::Doc, "_set.addObject(_obj)");
 }
 
 /// What a new annotation, _obj, gets before its step ends: stacked, shown in

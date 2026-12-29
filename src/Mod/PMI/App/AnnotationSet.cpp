@@ -58,6 +58,10 @@ AnnotationSet::AnnotationSet()
                       "The tolerance of what no annotation tolerances, e.g. ISO 2768-mK");
     ADD_PROPERTY_TYPE(DecimalPlaces, (2), "PMI", App::Prop_None,
                       "Decimal places a dimension shows unless it says otherwise");
+    ADD_PROPERTY_TYPE(TextHeight, (0.0), "PMI", App::Prop_None,
+                      "The height of a capital letter in the annotations made from now on, in the "
+                      "model's own size. The first annotation decides it by the size of the part; "
+                      "0 before that. Those there are keep theirs.");
 }
 
 bool AnnotationSet::allowObject(App::DocumentObject* obj)

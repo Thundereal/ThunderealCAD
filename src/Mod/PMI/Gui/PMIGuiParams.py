@@ -35,7 +35,7 @@ sys.path.append(os.path.join(
     'Tools'))
 import params_utils
 
-from params_utils import ParamFloat
+from params_utils import ParamInt
 
 NameSpace = 'PMIGui'
 ClassName = 'PMIGuiParams'
@@ -43,15 +43,14 @@ ParamPath = 'User parameter:BaseApp/Preferences/Mod/PMI'
 ClassDoc = 'Convenient class to obtain what the PMI workbench remembers'
 
 Params = [
-    # The size the user last gave an annotation in its panel (register 974):
-    # the next ones are made with it, in every document and after a restart
-    ParamFloat('TextHeight', 3.5,
-        title='Text height of new annotations',
-        doc="mm, the height of a capital letter, in the model's own size. New "
-            "dimensions, notes, datums and tolerances are made with it. It "
-            "follows you: a text height you set in an annotation's panel and "
-            "accept is kept here for the next ones. Annotations already made "
-            "keep theirs."),
+    # The user (register 1393): "try auto decide a sensable text height to be
+    # stored in the PMI group", "make that factor a setting"
+    ParamInt('TextHeightDivisor', 40,
+        title='Text height by the size of the part',
+        doc="The first annotation of a part decides the text height of all: the "
+            "diagonal of the part divided by this number, as a usual size of "
+            "lettering. A larger number makes smaller text. Parts that have "
+            "annotations keep their size, which is Text Height of the PMI group."),
 ]
 
 

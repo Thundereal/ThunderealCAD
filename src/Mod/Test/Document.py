@@ -4005,8 +4005,8 @@ class OpenInPartCases(unittest.TestCase):
         host.saveAs(os.path.join(self.dir, "host.TStd"))
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
-        host = FreeCAD.openDocument(os.path.join(self.dir, "host.TStd"))
-        part = host.L.LinkedObject.Document
+        self.host = FreeCAD.openDocument(os.path.join(self.dir, "host.TStd"))
+        part = self.host.L.LinkedObject.Document
         self.assertTrue(part.Partial)
         self.assertIsNone(part.getObject("Other"))
         return part, path
@@ -4016,6 +4016,25 @@ class OpenInPartCases(unittest.TestCase):
         whole = FreeCAD.openDocument(path)
         self.assertFalse(whole.Partial)
         self.assertIsNotNone(whole.getObject("Other"))
+
+    def testItIsNotSaved(self):
+        """A file of it would lack what was not read (register 1395): said to
+        whoever saves it, where it was taken for saved"""
+        part, path = self.linked()
+        part.Linked.Integer = 5
+        with open(path, "rb") as file:
+            was = file.read()
+        other = os.path.join(self.dir, "other.TStd")
+        for save in (part.save, lambda: part.saveAs(other), lambda: part.saveCopy(other)):
+            with self.assertRaisesRegex(Exception, "open in part only"):
+                save()
+        with open(path, "rb") as file:
+            self.assertEqual(file.read(), was)
+        self.assertFalse(os.path.exists(other))
+        self.assertEqual(part.FileName.replace("\\", "/"), path.replace("\\", "/"))
+        self.assertEqual(part.Linked.Integer, 5)
+        # The one that links to it is saved as ever
+        self.host.save()
 
     def testChangedItStays(self):
         part, path = self.linked()

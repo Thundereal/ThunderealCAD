@@ -108,13 +108,17 @@ class Case:
         return [o.Name for o in self.doc.Objects if "Touched" in o.State]
 
     def quiet(self, seconds=2.0):
-        """Until nothing has been under way for that long"""
+        """Until nothing has been under way for that long. Of a turn of the loop no more than
+        0.05 s counts: one that took two seconds is one look of the program's, which takes a
+        dropped recompute up after three"""
         end = time.monotonic() + 120
-        still = time.monotonic()
-        while time.monotonic() < end and time.monotonic() - still < seconds:
+        still = 0.0
+        while time.monotonic() < end and still < seconds:
+            began = time.monotonic()
             pump(0.01)
+            still += min(time.monotonic() - began, 0.05)
             if self.pool.recomputing() or self.doc.Recomputing:
-                still = time.monotonic()
+                still = 0.0
 
     def made(self, length):
         shape = self.chain[-1].Shape

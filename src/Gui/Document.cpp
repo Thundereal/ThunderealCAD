@@ -3936,9 +3936,17 @@ bool Document::saveAs()
     // for a remembered preference to raise.
     auto hGrp = App::GetApplication().GetParameterGroupByPath(
             "User parameter:BaseApp/Preferences/Document");
-    const char *curFile = getDocument()->FileName.getValue();
+    std::string curFile = getDocument()->FileName.getStrValue();
+    // One that is a part of its file: beside it, under a name of its own
+    // (register 1363)
+    if (const std::string& of = getDocument()->incompleteOf(); curFile.empty() && !of.empty()) {
+        const Base::FileInfo whole(of);
+        const std::string ext = whole.extension();
+        curFile = whole.dirPath() + '/' + whole.fileNamePure() + " (recovered)"
+            + (ext.empty() ? std::string() : '.' + ext);
+    }
     bool compact = getDocument()->getSaveSchemaVersion() >= 5;
-    if (!(curFile && curFile[0]))
+    if (!getDocument()->isSaved())
         compact = compact && hGrp->GetBool("PreferCompactFormat", true);
     DocumentFormatOption::Choices chosen;
     chosen.compact = compact;
@@ -3952,7 +3960,7 @@ bool Document::saveAs()
     const long schema = compact ? App::Document::getCurrentSchemaVersion() : 4;
     QString exe = qApp->applicationName();
     QString fn = FileDialog::getSaveFileName(getMainWindow(), QObject::tr("Save %1 Document").arg(exe),
-        QString::fromUtf8(App::Document::fileNameForSchema(curFile ? curFile : "", schema).c_str()),
+        QString::fromUtf8(App::Document::fileNameForSchema(curFile, schema).c_str()),
         documentFilter(QStringLiteral("%1 %2").arg(exe, QObject::tr("Document")), compact),
         nullptr, QFileDialog::Options(), QFileDialog::AnyFile,
         new DocumentFormatOption(compact, &chosen));

@@ -581,6 +581,39 @@ void sayOnceSettled(const QString& text, int tries = 0)
     });
 }
 
+/// Says of each document that is only a part of its file that it is, once
+void sayIncomplete()
+{
+    static std::set<std::string> told;
+    std::set<std::string> now;
+    QStringList names;
+    for (auto doc : App::GetApplication().getDocuments()) {
+        auto gdoc = Application::Instance->getDocument(doc);
+        if (doc->incompleteOf().empty() || !gdoc || gdoc->getMDIViews().empty()) {
+            continue;
+        }
+        now.insert(doc->getName());
+        if (!told.count(doc->getName())) {
+            names << QObject::tr("%1, open as \"%2\"")
+                         .arg(QString::fromUtf8(doc->incompleteOf().c_str()),
+                              QString::fromUtf8(doc->Label.getValue()));
+        }
+    }
+    told = std::move(now);
+    if (names.isEmpty()) {
+        return;
+    }
+    QMessageBox box(QMessageBox::Critical, QObject::tr("Not everything could be read"),
+                    QObject::tr("Only a part of this could be read:") + QStringLiteral("\n\n")
+                        + names.join(QLatin1Char('\n')) + QStringLiteral("\n\n")
+                        + QObject::tr("The file is as it was. The part that is open is a document "
+                                      "of its own, without a file: to keep it, save it under "
+                                      "another name. The report view says what could not be read."),
+                    QMessageBox::Ok, getMainWindow());
+    box.setTextFormat(Qt::PlainText);
+    box.exec();
+}
+
 // The migration prompt's recompute says its failures in one box. A TechDraw
 // view whose making it left running on a thread fails after the recompute
 // returned (docs/TechDrawErrors.md 3.5), so the box is decided once those
@@ -846,6 +879,12 @@ Application::Application(bool GUIenabled)
                 posted = false;
                 App::GetApplication().commitImplicitTransactions();
             });
+        });
+
+        App::GetApplication().signalFinishOpenDocument.connect([]() {
+            // Once whoever opens is through with it: said of every way to open,
+            // and not inside a script (register 1363)
+            QTimer::singleShot(0, getMainWindow(), &sayIncomplete);
         });
 
         App::GetApplication().signalFinishOpenDocument.connect([]() {
@@ -1177,6 +1216,9 @@ void Application::open(const char* FileName, const char* Module)
 
     if (Module) {
         try {
+            // What there is of a file that is not read to its end is shown
+            // (register 1363)
+            App::Document::KeepIncomplete keep;
             if (File.isDir() || File.hasExtension("FCStd") || File.hasExtension("TStd")) {
                 bool handled = false;
                 // The file by any path to it: the document that has it comes to
@@ -1210,7 +1252,14 @@ void Application::open(const char* FileName, const char* Module)
 
             // the original file name is required
             QString filename = QString::fromUtf8(File.filePath().c_str());
-            getMainWindow()->appendRecentFile(filename);
+            // Not one that is not open: only a part of it is
+            const bool part = std::any_of(d->documents.begin(), d->documents.end(),
+                                          [&told, &File](const auto& v) {
+                return !told.count(v.first) && !v.first->incompleteOf().empty()
+                    && Base::FileInfo(v.first->incompleteOf()).filePath() == File.filePath();
+            });
+            if (!part)
+                getMainWindow()->appendRecentFile(filename);
             FileDialog::setWorkingDirectory(filename);
 
             // What could not be read whole, and that it is not lost: a file

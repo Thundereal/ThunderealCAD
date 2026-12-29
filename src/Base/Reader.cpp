@@ -1229,6 +1229,13 @@ bool offerEntry(const std::string &name, const std::function<bool()> &offer)
     catch (const Base::AbortException&) {
         throw;
     }
+    // Memory that is gone is no damage of the file
+    catch (const Base::MemoryException&) {
+        throw;
+    }
+    catch (const std::bad_alloc&) {
+        throw;
+    }
     catch (const Base::Exception &e) {
         e.ReportException();
     }
@@ -1346,6 +1353,11 @@ void Base::ZipReader::readFiles(XMLReader &xmlReader)
             try {
                 Base::ZipReader zipreader(_stream, FileList[jt].FileName, &xmlReader);
                 xmlReader.serveEntry(zipreader, FileList[jt].Object, FileList[jt].FileName);
+            } catch(const Base::MemoryException &) {
+                // Memory that is gone is no damage of the file
+                throw;
+            } catch(const std::bad_alloc &) {
+                throw;
             } catch(Base::AbortException &e) {
                 e.ReportException();
                 FC_ERR("User abort when reading embedded file: " << FileList[jt].FileName);
@@ -1883,6 +1895,11 @@ void Base::ZipFileReader::readFiles(XMLReader &xmlReader)
             auto stream = openEntry(entry.FileName);
             Base::ZipReader zipreader(*stream, entry.FileName, &xmlReader);
             xmlReader.serveEntry(zipreader, entry.Object, entry.FileName);
+        } catch(const Base::MemoryException &) {
+            // Memory that is gone is no damage of the file
+            throw;
+        } catch(const std::bad_alloc &) {
+            throw;
         } catch(Base::AbortException &e) {
             e.ReportException();
             FC_ERR("User abort when reading embedded file: " << entry.FileName);
@@ -1989,6 +2006,11 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
                 XMLReader::fileNotThere(entry);
             } else
                 xmlReader.serveEntry(freader, entry.Object, entry.FileName);
+        } catch(const Base::MemoryException &) {
+            // Memory that is gone is no damage of the file
+            throw;
+        } catch(const std::bad_alloc &) {
+            throw;
         } catch(Base::AbortException &e) {
             e.ReportException();
             FC_ERR("User abort when reading: " << fi.filePath());

@@ -10379,6 +10379,11 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
                 THROWM(Base::BadFormatError,
                        name + " in the document is damaged: it is not what was written")
             }
+        } catch (const Base::MemoryException &) {
+            // Memory that is gone is no damage of the file
+            throw;
+        } catch (const std::bad_alloc &) {
+            throw;
         } catch (Base::Exception &e) {
             e.ReportException();
             FC_ERR("Reading failed from deferred embedded file: " << name);
@@ -21750,6 +21755,9 @@ void addUntappedMembers(Base::Reader* source, const std::string& path,
                 FC_WARN("version 1 of " << path << " is without " << name << ", which is damaged");
                 continue;
             }
+        }
+        catch (const std::bad_alloc&) {
+            throw;
         }
         catch (const std::exception& e) {
             FC_WARN("version 1 of " << path << " is without " << name << ", which cannot be read: "

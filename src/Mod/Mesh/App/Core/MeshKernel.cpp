@@ -1024,6 +1024,9 @@ void MeshKernel::Read(std::istream& rclIn)
             _aclPointArray.swap(pointArray);
             _aclFacetArray.swap(facetArray);
         }
+        catch (const std::bad_alloc&) {
+            throw;
+        }
         catch (std::exception&) {
             // Special handling of std::length_error
             THROWM(Base::BadFormatError, "Reading from stream failed")

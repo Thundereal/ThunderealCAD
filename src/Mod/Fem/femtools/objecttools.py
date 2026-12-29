@@ -137,6 +137,50 @@ class ObjectTools(ABC):
         if self.process.state() != QProcess.ProcessState.NotRunning:
             self.process.kill()
 
+    def _remove_old(self, path):
+        """
+        Remove a file that the last run left, a link itself and not what it leads
+        to. In a run's way it would be taken for the new result: one that stays
+        is an error, and the run does not start
+        """
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        except OSError as err:
+            raise RuntimeError(
+                "{}, of an earlier run, cannot be removed: {}. "
+                "The solver was not started.".format(path, err.strerror or err)
+            )
+
+    def _remove_old_folder(self, folder, is_own):
+        """
+        Remove from a folder the files a run makes, is_own(name), and the
+        folder where nothing else is in it. No link is followed: one in the
+        folder's place goes, what it leads to stays
+        """
+        if os.path.islink(folder):
+            self._remove_old(folder)
+            return
+        # (os.path.isjunction() is of Python 3.12)
+        if getattr(os.path, "isjunction", lambda path: False)(folder):
+            try:
+                os.rmdir(folder)
+            except OSError as err:
+                raise RuntimeError(
+                    "{} cannot be removed: {}. The solver was not started.".format(
+                        folder, err.strerror or err
+                    )
+                )
+            return
+        if not os.path.isdir(folder):
+            return
+        for name in os.listdir(folder):
+            if is_own(name):
+                self._remove_old(os.path.join(folder, name))
+        if not os.listdir(folder):
+            os.rmdir(folder)
+
     def _process_finished(self, code, status):
         if self.abandoned:
             return

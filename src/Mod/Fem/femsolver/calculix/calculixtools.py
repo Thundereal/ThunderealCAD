@@ -28,7 +28,7 @@ __url__ = "https://www.freecad.org"
 
 from PySide.QtCore import QProcess, QThread, QProcessEnvironment
 import os
-import shutil
+import re
 
 from vtkmodules.util import numpy_support as vtk_np
 from vtkmodules.vtkIOXML import vtkXMLMultiBlockDataReader
@@ -52,6 +52,10 @@ from femtools.objecttools import ObjectTools
 # counted: past them ccx stops at once with exit 201
 DECK_NAME_LIMIT = 127
 
+# What Fem.frdToVTK() puts behind the deck's name for the result it makes of a
+# .frd: <deck><type>.vtm, with its .vtu files in the folder <deck><type>
+RESULT_TYPES = ("Static", "TimeStep", "Frequency", "LoadStep", "User")
+
 
 class CalculiXTools(ObjectTools):
 
@@ -67,8 +71,6 @@ class CalculiXTools(ObjectTools):
         return ["Calculix"]
 
     def prepare(self):
-
-        self._clear_results()
 
         mesh_obj = membertools.get_mesh_to_solve(self.analysis)
         message = check_member_for_solver_calculix(
@@ -156,6 +158,12 @@ class CalculiXTools(ObjectTools):
             self.result_problem = "The solver's result cannot be read. {}".format(err)
             FreeCAD.Console.PrintError(self.result_problem + "\n")
             return
+        if not self._result_file():
+            self.result_problem = "The solver's result was not made: no {} in {}".format(
+                ", no ".join(self._result_names()), self.obj.WorkingDirectory
+            )
+            FreeCAD.Console.PrintError(self.result_problem + "\n")
+            return
         # TODO at the moment, only one .vtm file is assumed
         self._load_vtk_results()
         self._load_dat_results()
@@ -175,22 +183,29 @@ class CalculiXTools(ObjectTools):
         return self._missing(".dat")
 
     def _clear_results(self):
-        # result is a 'Result.vtm' file and a 'Result' directory
-        # with the .vtu files, made of the .frd file
-        dir_content = os.listdir(self.obj.WorkingDirectory)
-        for f in dir_content:
-            path = os.path.join(self.obj.WorkingDirectory, f)
-            base, ext = os.path.splitext(path)
-            if ext == ".vtm":
-                # remove .vtm file
-                os.remove(path)
-                # remove dir with .vtu files
-                shutil.rmtree(base)
-            elif ext == ".dat" or (self.input_deck and f == self.input_deck + ".frd"):
-                # remove .dat file, and before ccx starts (compute) the last
-                # run's .frd, not to be taken for this one's; another deck's
-                # .frd is the user's
-                os.remove(path)
+        # What the last run of this deck left, by its names, not to be taken
+        # for this one's. Every other file in the folder is the user's, or
+        # another deck's (register 1351)
+        work = self.obj.WorkingDirectory
+        for ext in (".frd", ".dat"):
+            self._remove_old(os.path.join(work, self.input_deck + ext))
+        for name in self._result_names():
+            self._remove_old(os.path.join(work, name))
+            base = os.path.splitext(name)[0]
+            piece = re.compile(re.escape(base) + r"(_\d+)+\.vt[a-z]")
+            self._remove_old_folder(os.path.join(work, base), piece.fullmatch)
+
+    def _result_names(self):
+        # the names a result made of the deck's .frd can have
+        return [self.input_deck + kind + ".vtm" for kind in RESULT_TYPES]
+
+    def _result_file(self):
+        # the result made of the deck's .frd, empty if there is none
+        for name in self._result_names():
+            path = os.path.join(self.obj.WorkingDirectory, name)
+            if os.path.isfile(path):
+                return path
+        return ""
 
     def _load_dat_results(self):
         # search dat output
@@ -216,13 +231,9 @@ class CalculiXTools(ObjectTools):
             tmp.append(dat)
             self.obj.Results = tmp
 
-        files = os.listdir(self.obj.WorkingDirectory)
-        for f in files:
-            if f.endswith(".dat"):
-                dat_file = os.path.join(self.obj.WorkingDirectory, f)
-                with open(dat_file, "r") as file:
-                    dat.Text = file.read()
-                break
+        # (there: not missing, above)
+        with open(os.path.join(self.obj.WorkingDirectory, self.input_deck + ".dat"), "r") as file:
+            dat.Text = file.read()
 
     def _load_vtk_results(self):
         # search current pipeline
@@ -242,19 +253,14 @@ class CalculiXTools(ObjectTools):
             self.obj.Results = tmp
             create = True
 
-        files = os.listdir(self.obj.WorkingDirectory)
-        for f in files:
-            if f.endswith(".vtm"):
-                vtm_file = os.path.join(self.obj.WorkingDirectory, f)
-                reader = vtkXMLMultiBlockDataReader()
-                reader.SetFileName(vtm_file)
-                reader.Update()
-                multi_block = reader.GetOutput()
-                multi_block = self._generate_derived_result(multi_block)
-                if self.obj.DisplaceMesh:
-                    multi_block = self._generate_disp_mesh(multi_block)
-                pipeline.Data = multi_block
-                break
+        reader = vtkXMLMultiBlockDataReader()
+        reader.SetFileName(self._result_file())
+        reader.Update()
+        multi_block = reader.GetOutput()
+        multi_block = self._generate_derived_result(multi_block)
+        if self.obj.DisplaceMesh:
+            multi_block = self._generate_disp_mesh(multi_block)
+        pipeline.Data = multi_block
 
         pipeline.renameArrays(self.frd_var_conversion(self.obj.AnalysisType))
         self._set_time_info(pipeline)

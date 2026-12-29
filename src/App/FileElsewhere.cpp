@@ -244,8 +244,12 @@ DiskStamp DiskStamp::of(const std::string& path)
     if (QFileInfo(target).isDir())
         target += QStringLiteral("/Document.xml");
 #ifdef _WIN32
-    QFileInfo fi(target);
-    if (!fi.exists())
+    // Of the file a link leads to, as stat() has it: Qt gives the link's own size
+    // and time here, which a save by another through the file's own name does not
+    // change (register 1382)
+    const std::string end = FileHistory::linkEnd(target.toStdString());
+    QFileInfo fi(QString::fromStdString(end));
+    if (end.empty() || !fi.exists())
         return s;
     s.size = static_cast<int64_t>(fi.size());
     s.mtime = static_cast<int64_t>(fi.lastModified().toMSecsSinceEpoch()) * 1000000;

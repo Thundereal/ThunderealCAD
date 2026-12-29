@@ -53,3 +53,4 @@ from bimtests.TestArchCovering import TestArchCovering
 from bimtests.TestIFCGeometry import TestIFCGeometry
 from bimtests.TestIFCSolids import TestIFCSolids
 from bimtests.TestNativeIFCOpen import TestNativeIFCOpen
+from bimtests.TestNativeIFCSave import TestNativeIFCSave

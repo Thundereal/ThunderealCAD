@@ -450,8 +450,11 @@ class ifc_vp_document(ifc_vp_object):
     def save(self):
         """Saves the associated IFC file"""
 
+        from . import ifc_observer  # lazy import
         from . import ifc_tools  # lazy import
 
+        if not ifc_observer.ask_before_saving([self.Object]):
+            return
         ifc_tools.save(self.Object)
         self.Object.Document.recompute()
 

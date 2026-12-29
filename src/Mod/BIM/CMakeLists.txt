@@ -242,6 +242,7 @@ SET(bimtests_SRCS
     bimtests/TestIFCGeometry.py
     bimtests/TestIFCSolids.py
     bimtests/TestNativeIFCOpen.py
+    bimtests/TestNativeIFCSave.py
     bimtests/TestArchCoveringGui.py
     bimtests/TestArchBuildingPart.py
     bimtests/TestArchRoof.py

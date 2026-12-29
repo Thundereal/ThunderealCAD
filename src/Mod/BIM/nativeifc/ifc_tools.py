@@ -1323,17 +1323,27 @@ def set_axis_points(obj, element, ifcfile):
     return False
 
 
+def get_linked_path(obj):
+    """Returns the whole path of the IFC file a project is linked to, or None.
+    obj is the project object, or the document that is the project"""
+
+    filepath = getattr(obj, "IfcFilePath", None)
+    if not filepath:
+        return None
+    if filepath[0] == ".":
+        # path relative to the FreeCAD file directory
+        document = obj.Document if isinstance(obj, FreeCAD.DocumentObject) else obj
+        filepath = os.path.join(os.path.dirname(document.FileName), filepath)
+        # absolute path
+        filepath = os.path.abspath(filepath)
+    return filepath
+
+
 def save_ifc(obj, filepath=None):
     """Saves the linked IFC file of a project, but does not mark it as saved"""
 
     if not filepath:
-        if getattr(obj, "IfcFilePath", None):
-            filepath = obj.IfcFilePath
-            if filepath[0] == ".":
-                # path relative to the FreeCAD file directory
-                filepath = os.path.join(os.path.dirname(obj.Document.FileName), filepath)
-                # absolute path
-                filepath = os.path.abspath(filepath)
+        filepath = get_linked_path(obj)
     if filepath:
         ifcfile = get_ifcfile(obj)
         if not ifcfile:

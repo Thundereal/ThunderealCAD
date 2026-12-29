@@ -190,10 +190,13 @@ class IFC_Save:
         return False
 
     def Activated(self):
+        from . import ifc_observer  # lazy loading
         from . import ifc_tools  # lazy loading
 
         doc = FreeCAD.ActiveDocument
         if getattr(doc, "IfcFilePath", None):
+            if not ifc_observer.ask_before_saving([doc]):
+                return
             ifc_tools.save(doc)
             gdoc = FreeCADGui.getDocument(doc.Name)
             try:

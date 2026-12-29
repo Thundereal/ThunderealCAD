@@ -17999,6 +17999,51 @@ class OneFileOneDocumentCases(unittest.TestCase):
             shutil.rmtree(self.real)
             os.makedirs(self.real)
 
+    def testOneOpenInPartWithAChangeStays(self):
+        self.each(self.changedStays)
+
+    def changedStays(self, folder, other):
+        # A change in a file open in part cannot be saved there: it is not
+        # closed to be read again, for a link or for the user
+        for at in (self.real, other):
+            part, name = self.saved(folder)
+            main = FreeCAD.newDocument("OneFileMain")
+            main.addObject("App::Link", "L").LinkedObject = part.A
+            mainPath = os.path.join(self.real, "OneFileMain.FCStd")
+            main.saveAs(mainPath)
+            self.closeAll()
+            part = FreeCAD.openDocument(os.path.join(at, name))
+            second = FreeCAD.newDocument("Second")
+            second.addObject("App::Link", "L").LinkedObject = part.B
+            secondPath = os.path.join(at, "Second.FCStd")
+            second.saveAs(secondPath)
+            self.closeAll()
+            main = FreeCAD.openDocument(mainPath)
+            part = main.L.LinkedObject.Document
+            part.A.Integer = 9
+            second = FreeCAD.openDocument(secondPath)
+            self.assertEqual(main.L.LinkedObject.Integer, 9, at)
+            self.assertIsNone(second.L.LinkedObject, at)
+            second.L.touch()
+            second.recompute()
+            said = second.L.getStatusString()
+            self.assertIn("'%s' is open in part and has changes" % part.Label, said)
+            self.assertIn("Close '%s'" % part.Label, said)
+            whole = FreeCAD.openDocument(os.path.join(at, name))
+            self.assertEqual((whole, whole.A.Integer), (part, 9))
+            self.assertIsNone(whole.getObject("B"))
+            # as it says: both closed, and the second opened again
+            FreeCAD.closeDocument(part.Name)
+            FreeCAD.closeDocument(second.Name)
+            second = FreeCAD.openDocument(secondPath)
+            self.assertIsNotNone(second.L.LinkedObject, at)
+            self.assertIsNotNone(main.L.LinkedObject, at)
+            self.assertEqual(second.L.LinkedObject.Document, main.L.LinkedObject.Document)
+            self.assertEqual(main.L.LinkedObject.Integer, 1)
+            self.closeAll()
+            shutil.rmtree(self.real)
+            os.makedirs(self.real)
+
     def testACopyElsewhereIsAnotherDocument(self):
         doc, name = self.saved(False)
         elsewhere = os.path.join(self.dir, "elsewhere")

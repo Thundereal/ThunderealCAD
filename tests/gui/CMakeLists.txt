@@ -3677,6 +3677,9 @@ fc_add_gui_test(GuiExportTooFine_tests_run export-too-fine.py
 # A mesh export is of the part alone, not of what the view had meshed (register 1218)
 fc_add_gui_test(GuiExportAfterTheView_tests_run export-after-the-view.py
                 --timeout 300)
+# A file of the document's folder that another program changed (register 1097)
+fc_add_gui_test(GuiFolderFileChangedOutside_tests_run folder-file-changed-outside.py
+                --timeout 180)
 
 # Part_CheckGeometry checks in a worker, by default, and here when the setting
 # says no; the panel lists the same either way.

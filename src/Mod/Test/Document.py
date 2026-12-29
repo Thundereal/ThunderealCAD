@@ -47,7 +47,9 @@ def tearDownModule():
     if _temp_folder is not None:
         shutil.rmtree(_temp_folder, ignore_errors=True)
         _temp_folder = None
+import hashlib
 import math
+import re
 
 # ---------------------------------------------------------------------------
 # define the functions to test the FreeCAD Document code
@@ -15592,6 +15594,357 @@ class FolderSaveCases(unittest.TestCase):
         self.assertTrue(
             os.path.realpath(doc.F.File).startswith(os.path.realpath(doc.TransientDir) + os.sep),
             doc.F.File)
+
+    # A file of the folder another program changed, or took away, while the
+    # document reads it where it is (register 1097, sec 38.24)
+
+    HOW = ("written into", "replaced", "deleted")
+
+    def outside(self, path, content, how="written into"):
+        if how == "deleted":
+            os.remove(path)
+        elif how == "replaced":
+            with open(path + ".new", "wb") as f:
+                f.write(content)
+            os.replace(path + ".new", path)
+        else:
+            with open(path, "r+b") as f:
+                f.write(content)
+                f.truncate()
+
+    def content(self, doc):
+        """What the file of F holds, None where it has none"""
+        if not doc.F.File or not os.path.isfile(doc.F.File):
+            return None
+        with open(doc.F.File, "rb") as f:
+            return f.read()
+
+    def blob(self, path, ext):
+        (name,) = [n for n in self.blobFiles(path) if n.endswith(ext)]
+        return os.path.join(path, "blobs", name)
+
+    def testAFileChangedOutsideIsInTheArchive(self):
+        # Its bytes went into the archive under the hash of what it was; the
+        # archive is read by the bytes, and the property was empty at the next
+        # open.
+        for closed in (False, True):
+            for how in ("written into", "replaced"):
+                for ways in ("saveAs", "saveCopy", "another folder"):
+                    with self.subTest(closed=closed, how=how, ways=ways):
+                        name = "Arch%d%s%s" % (closed, how[0], ways[-1])
+                        doc, path = self.withFile(name)
+                        at = doc.F.File
+                        if closed:
+                            FreeCAD.closeDocument(doc.Name)
+                        self.outside(at, b"by hand", how)
+                        if closed:
+                            doc = self.track(FreeCAD.openDocument(path))
+                        there = os.path.join(self.dir, name + "There")
+                        if ways == "another folder":
+                            os.makedirs(there)
+                        else:
+                            there += ".FCStd"
+                        (doc.saveCopy if ways == "saveCopy" else doc.saveAs)(there)
+                        self.assertEqual(self.content(doc), b"by hand")
+                        FreeCAD.closeDocument(doc.Name)
+                        doc = self.track(FreeCAD.openDocument(there))
+                        self.assertEqual(self.content(doc), b"by hand")
+                        FreeCAD.closeDocument(doc.Name)
+
+    def testAFileChangedOutsideIsTheValueItIsNow(self):
+        # An edit made outside: what is there is the value, a save says so, and
+        # what it was is not kept under its name.
+        doc, path = self.withFile("Now")
+        self.outside(doc.F.File, b"by hand")
+        self.assertEqual(self.content(doc), b"by hand")
+        doc.save()
+        index = open(os.path.join(path, "blobs", "Content.xml")).read()
+        self.assertIn(hashlib.sha1(b"by hand").hexdigest(), index)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        doc.UndoMode = 1
+        self.assertEqual(self.content(doc), b"by hand")
+        # and is what an undo goes back to
+        self.setFile(doc, b"two")
+        doc.undo()
+        self.assertEqual(self.content(doc), b"by hand")
+        doc.redo()
+        self.assertEqual(self.content(doc), b"two")
+
+    def testTwoChangesAtOneTimeAreTwo(self):
+        # Of one size, and written so soon after each other that the file has
+        # the same time: the second is noticed all the same
+        doc, path = self.withFile("Twice")
+        at = os.path.realpath(doc.F.File)
+        self.outside(at, b"first ")
+        self.assertEqual(self.content(doc), b"first ")
+        stamp = os.stat(at).st_mtime_ns
+        self.setFile(doc, b"two")
+        self.outside(at, b"second")
+        os.utime(at, ns=(stamp, stamp))
+        doc.undo()
+        self.assertIsNone(self.content(doc))
+
+    def testALinkPutInTheFilesPlaceIsNoFileOfTheDocument(self):
+        # One that leads out of the folder is not read at an open, and is none
+        # that the document takes for the file changed either (register 1359)
+        import zipfile
+
+        doc, path = self.withFile("Leads")
+        at = doc.F.File
+        other = os.path.join(self.dir, "other.txt")
+        with open(other, "wb") as f:
+            f.write(b"another's")
+        os.remove(at)
+        try:
+            os.symlink(other, at)
+        except (OSError, NotImplementedError):
+            self.skipTest("no links here")
+        there = os.path.join(self.dir, "LeadsThere.FCStd")
+        doc.saveAs(there)
+        self.assertNotEqual(self.content(doc), b"another's")
+        with zipfile.ZipFile(there) as archive:
+            for name in archive.namelist():
+                self.assertNotIn(b"another's", archive.read(name), name)
+        with open(other, "rb") as f:
+            self.assertEqual(f.read(), b"another's")
+
+    def testAnUndoGivesNoFileRatherThanAnother(self):
+        # The file of the value before was changed: what it was is nowhere. The
+        # undo leaves no file; the redo brings the present one again.
+        for saved in (False, True):
+            for how in self.HOW:
+                with self.subTest(how=how, saved=saved):
+                    doc, path = self.withFile("Undo%d%s" % (saved, how[0]))
+                    at = doc.F.File
+                    self.setFile(doc, b"two")
+                    self.outside(at, b"another", how)
+                    if saved:
+                        # The save gives that name other content: what was
+                        # there is copied in first, if it is what it was
+                        doc.save()
+                    self.assertEqual(self.content(doc), b"two")
+                    doc.undo()
+                    self.assertIsNone(self.content(doc))
+                    doc.redo()
+                    self.assertEqual(self.content(doc), b"two")
+                    doc.undo()
+                    self.assertIsNone(self.content(doc))
+                    doc.redo()
+                    FreeCAD.closeDocument(doc.Name)
+
+    def older(self, name):
+        """A folder with a version "first" whose files the document has no more:
+        its file and its shape were others"""
+        doc, path = self.withFile(name)
+
+        def shape(d):
+            d.addObject("Part::Feature", "S").Shape = Part.makeSphere(5)
+
+        import Part
+
+        self.edit(doc, "shape", shape)
+        doc.save()
+        num = doc.getTransactionVersions()[-1]["num"]
+        doc.nameTransactionVersion(num, "first")
+        self.setFile(doc, b"two")
+        self.edit(doc, "box", lambda d: setattr(d.S, "Shape", Part.makeBox(1, 2, 3)))
+        doc.save()
+        FreeCAD.closeDocument(doc.Name)
+        # What this process parsed is not what is asked about
+        doc = self.track(FreeCAD.openDocument(path))
+        doc.UndoMode = 1
+        (num,) = [v["num"] for v in doc.getTransactionVersions() if v["name"] == "first"]
+        index = open(os.path.join(path, "blobs", "Content.xml")).read()
+        (one,) = re.findall(r'n="([^"]*)" h="%s"' % hashlib.sha1(b"one").hexdigest(), index)
+        return doc, path, num, os.path.join(path, "blobs", one)
+
+    def testAVersionWhoseFileWasChangedIsRefusedByName(self):
+        # Before anything is changed; the file is named in the error.
+        for how in self.HOW:
+            with self.subTest(how=how):
+                doc, path, num, one = self.older("Vers" + how[0])
+                self.outside(one, b"another", how)
+                steps = doc.UndoCount
+                for go in (doc.restoreTransactionVersion, doc.openTransactionVersion):
+                    with self.assertRaises(Exception) as said:
+                        go(num)
+                    self.assertIn(os.path.basename(one), str(said.exception))
+                    self.assertEqual(self.content(doc), b"two")
+                    self.assertAlmostEqual(doc.S.Shape.Volume, 6)
+                    self.assertEqual(doc.UndoCount, steps)
+                self.assertEqual([d for d in FreeCAD.listDocuments() if d.startswith("Vers")],
+                                 [doc.Name])
+                FreeCAD.closeDocument(doc.Name)
+
+    def testAVersionWhoseFilesAreAsTheyWereIsRestored(self):
+        # A new time is no new content, nor is another file changed of matter.
+        doc, path, num, one = self.older("Fine")
+        os.utime(one, (1, 1))
+        self.outside(os.path.realpath(doc.F.File), b"by hand")
+        doc.restoreTransactionVersion(num)
+        self.assertEqual(self.content(doc), b"one")
+        self.assertAlmostEqual(doc.S.Shape.Volume, 523.6, 1)
+
+    def testARecoveredFileChangedSinceIsTheValueItIsNow(self):
+        import subprocess
+
+        exe = consoleExe()
+        if not exe:
+            self.skipTest("no FreeCADCmd beside this build")
+        doc, path = self.withFile("RecoverChanged")
+        at = doc.F.File
+        FreeCAD.closeDocument(doc.Name)
+        script = os.path.join(self.dir, "crash.py")
+        with open(script, "w") as f:
+            f.write(
+                "import os, FreeCAD\n"
+                "p = FreeCAD.ParamGet('User parameter:BaseApp/Preferences/Document')\n"
+                "p.SetInt('TransactionLog', 2)\n"
+                "doc = FreeCAD.openDocument(%r)\n"
+                "doc.UndoMode = 1\n"
+                "doc.openTransaction('label')\n"
+                "doc.F.Label = 'edited'\n"
+                "doc.commitTransaction()\n"
+                "doc.getTransactionLog()\n"
+                "print('dir', doc.TransientDir, flush=True)\n"
+                "os._exit(0)\n" % path
+            )
+        out = subprocess.run([exe, script], capture_output=True, timeout=300)
+        text = out.stdout.decode("utf-8", "replace")
+        dirs = [l[4:].strip() for l in text.splitlines() if l.startswith("dir ")]
+        self.assertTrue(dirs, text + out.stderr.decode("utf-8", "replace"))
+        self.outside(at, b"by hand")
+        doc = self.track(FreeCAD.recoverDocument(dirs[0]))
+        self.assertEqual(doc.F.Label, "edited")
+        self.assertEqual(self.content(doc), b"by hand")
+        there = os.path.join(self.dir, "Recovered.FCStd")
+        doc.saveAs(there)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(there))
+        self.assertEqual(self.content(doc), b"by hand")
+
+    def testAFileTakenAwayDoesNotKeepTheDocumentFromBeingSaved(self):
+        # Every save failed: "doesn't exist". The value has no file then.
+        for archive in (False, True):
+            with self.subTest(archive=archive):
+                doc, path = self.withFile("Gone%d" % archive)
+                os.remove(doc.F.File)
+                self.edit(doc, "x", lambda d: d.addObject("App::FeatureTest", "X"))
+                if archive:
+                    path = os.path.join(self.dir, "Gone.FCStd")
+                    doc.saveAs(path)
+                else:
+                    doc.save()
+                self.assertIsNone(self.content(doc))
+                FreeCAD.closeDocument(doc.Name)
+                doc = self.track(FreeCAD.openDocument(path))
+                self.assertIsNotNone(doc.getObject("X"))
+                self.assertIsNone(self.content(doc))
+                FreeCAD.closeDocument(doc.Name)
+
+    def testAShapeAndATextChangedOutside(self):
+        # The shape's file while it is closed, as a merge does it, and while it
+        # is open; a program's text with it. None of it lost in an archive.
+        import Part
+
+        for closed in (True, False):
+            with self.subTest(closed=closed):
+                name = "Shape%d" % closed
+                path = os.path.join(self.dir, name)
+                os.makedirs(path)
+                doc = self.track(FreeCAD.newDocument(name))
+                text = "// one\n" * 2000
+
+                def make(d):
+                    d.addObject("Part::Feature", "S").Shape = Part.makeSphere(5)
+                    d.addObject("App::ShaderProgram", "P").FragmentProgram = text
+
+                self.edit(doc, "create", make)
+                doc.saveAs(path)
+                FreeCAD.closeDocument(doc.Name)
+                if not closed:
+                    doc = self.track(FreeCAD.openDocument(path))
+                    self.assertAlmostEqual(doc.S.Shape.Volume, 523.6, 1)
+                other = os.path.join(self.dir, "other.brp")
+                Part.makeBox(2, 3, 4).exportBrep(other)
+                with open(other, "rb") as f:
+                    self.outside(self.blob(path, ".brp"), f.read())
+                (prog,) = [n for n in self.blobFiles(path) if "FragmentProgram" in n]
+                self.outside(os.path.join(path, "blobs", prog), text.replace("one", "two").encode())
+                if closed:
+                    doc = self.track(FreeCAD.openDocument(path))
+                there = os.path.join(self.dir, name + ".FCStd")
+                doc.saveAs(there)
+                self.assertAlmostEqual(doc.S.Shape.Volume, 24)
+                self.assertEqual(doc.P.FragmentProgram, text.replace("one", "two"))
+                FreeCAD.closeDocument(doc.Name)
+                doc = self.track(FreeCAD.openDocument(there))
+                self.assertAlmostEqual(doc.S.Shape.Volume, 24)
+                self.assertEqual(doc.P.FragmentProgram, text.replace("one", "two"))
+                FreeCAD.closeDocument(doc.Name)
+
+    def testAWorkersCopyIsNoSecondNameOfTheFoldersFile(self):
+        # A hard link: what is written into the folder's file later was in the
+        # worker's copy too.
+        if not hasattr(FreeCAD, "workerPool"):
+            self.skipTest("no worker processes in this build")
+        doc, path = self.withFile("Links")
+        pool = FreeCAD.workerPool(doc)
+        self.assertTrue(pool.start(), pool.info()["Reason"])
+        job = pool.submit("test.echo", {}, module="TestWorkerPool")
+        self.assertTrue(job and pool.wait(180), pool.info())
+        for n in self.blobFiles(path):
+            self.assertEqual(os.stat(os.path.join(path, "blobs", n)).st_nlink, 1, n)
+
+    def testWhatWasChangedOutsideIsSaidOnce(self):
+        # By the file's name, with what one can do; a new time says nothing.
+        import subprocess
+
+        exe = consoleExe()
+        if not exe:
+            self.skipTest("no FreeCADCmd beside this build")
+        doc, path = self.withFile("Said")
+        at = doc.F.File
+        FreeCAD.closeDocument(doc.Name)
+        script = os.path.join(self.dir, "said.py")
+        with open(script, "w") as f:
+            f.write(
+                "import os, FreeCAD\n"
+                "p = FreeCAD.ParamGet('User parameter:BaseApp/Preferences/Document')\n"
+                "p.SetInt('TransactionLog', 2)\n"
+                "doc = FreeCAD.openDocument(%r)\n"
+                "doc.UndoMode = 1\n"
+                "at = doc.F.File\n"
+                "def two(c):\n"
+                "    with open(%r, 'wb') as f:\n"
+                "        f.write(c)\n"
+                "    doc.openTransaction('file')\n"
+                "    doc.F.File = %r\n"
+                "    doc.commitTransaction()\n"
+                "print('== time', flush=True)\n"
+                "os.utime(at, (1, 1))\n"
+                "doc.F.File, doc.F.File\n"
+                "print('== edit', flush=True)\n"
+                "with open(at, 'wb') as f:\n"
+                "    f.write(b'by hand')\n"
+                "doc.F.File, doc.F.File\n"
+                "doc.saveCopy(%r)\n"
+                "print('== undo', flush=True)\n"
+                "two(b'two')\n"
+                "with open(at, 'wb') as f:\n"
+                "    f.write(b'another')\n"
+                "doc.undo(); doc.redo(); doc.undo()\n"
+                "print('== end', flush=True)\n" % (path, at + ".src", at + ".src",
+                                                    os.path.join(self.dir, "Said.FCStd"))
+            )
+        out = subprocess.run([exe, script], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             timeout=300).stdout.decode("utf-8", "replace")
+        name = os.path.basename(at)
+        parts = re.split(r"== \w+", out)
+        self.assertEqual(len(parts), 5, out)
+        said = [sum(name in line and "changed" in line for line in p.splitlines()) for p in parts]
+        self.assertEqual(said, [0, 0, 1, 1, 0], out)
 
     def testAnotherOpenerKeepsTheNamesItMayRead(self):
         # Sec 38.9: while another process has the folder open, a save gives

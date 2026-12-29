@@ -5,7 +5,8 @@ Registers 1420, 1421. Claims, each for a file that is open with a change not sav
 external reference's Open, the BIM library's Link and a project template loaded into another
 document leave the document open, with its change, and it still counts as changed, so closing
 it asks. After a template the document it was loaded into is the active one, and a template
-that was not open is closed again.
+that was not open is closed again. The library's panel closes the preview it has made, and
+no document of the user's that is named like it.
 
   scripts/gui-test.sh tests/gui/commands-keep-the-open-document.py /tmp/keep
 """
@@ -84,6 +85,17 @@ def load_template(path):
     settle(0.5)
 
 
+def library_panel():
+    from bimcommands import BimLibrary
+
+    BimLibrary.PARAMS.SetBool("LibraryOnline", False)
+    BimLibrary.PARAMS.SetBool("3DPreview", False)
+    panel = BimLibrary.BIM_Library_TaskPanel(offlinemode=True)
+    FreeCADGui.Control.showDialog(panel)
+    settle(0.5)
+    return panel
+
+
 def claims():
     import Arch
 
@@ -117,6 +129,23 @@ def claims():
     check("a template that was not open is closed again",
           set(FreeCAD.listDocuments()) == before, sorted(FreeCAD.listDocuments()))
     active(work, "one that was not")
+
+    name, path = changed("Viewer")
+    FreeCAD.setActiveDocument(work.Name)
+    library_panel().reject()
+    settle(0.5)
+    kept("the library's panel closed, one named like its preview", name)
+    FreeCAD.setActiveDocument(work.Name)
+    before = set(FreeCAD.listDocuments())
+    panel = library_panel()
+    panel.form.check3DPreview.setChecked(True)
+    settle(0.5)
+    made = set(FreeCAD.listDocuments()) - before
+    panel.reject()
+    settle(0.5)
+    kept("the library's preview made and closed", name)
+    check("... and the preview it made is closed",
+          len(made) == 1 and set(FreeCAD.listDocuments()) == before, sorted(made))
 
 
 def run():

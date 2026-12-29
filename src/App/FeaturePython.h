@@ -185,6 +185,9 @@ public:
     }
     /// recalculate the Feature
     DocumentObjectExecReturn *execute() override {
+        // A script without what it had stored makes something else (register 1341)
+        if (Proxy.lostDocFile())
+            return new App::DocumentObjectExecReturn(Proxy.whyLost());
         try {
             bool handled = imp->execute();
             if (!handled)

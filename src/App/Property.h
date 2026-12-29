@@ -588,7 +588,10 @@ protected:
     /// Gets called by all setValue() methods before the value has changed
     virtual void aboutToSetValue();
 
-    /// Marks the value there is, the empty one, as lost; or takes the mark off
+    /** Marks the value there is, the empty one, as lost; or takes the mark off.
+     * Of a view's the user is told here: an object's and a document's are asked
+     * for (Document::lostValues()).
+     */
     void setLostDocFile(const Base::LostDocFile &file);
     /// What the user knows the value as: "its stored ... cannot be read"
     virtual std::string lostValueName() const;

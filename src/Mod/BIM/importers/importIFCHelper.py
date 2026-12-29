@@ -249,6 +249,9 @@ def getGeomSettings(preferences):
     (see setIncludeCurves below). Which API is present depends on the
     ifcopenshell that is installed, so both are supported here.
     """
+    from nativeifc import prepare_geometry
+
+    prepare_geometry()
     import ifcopenshell.geom
 
     settings = ifcopenshell.geom.settings()
@@ -296,6 +299,9 @@ def createShape(settings, product, curves=False):
     representation is looked up and passed explicitly. Structural
     entities, which want the curve, keep the plain call.
     """
+    from nativeifc import prepare_geometry
+
+    prepare_geometry()
     import ifcopenshell.geom
 
     if hasattr(settings, "USE_BREP_DATA") or curves:

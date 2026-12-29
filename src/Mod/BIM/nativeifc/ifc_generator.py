@@ -42,6 +42,7 @@ from FreeCAD import Base
 
 from . import ifc_tools
 from . import ifc_export
+from . import prepare_geometry
 
 
 def generate_geometry(obj, cached=False):
@@ -406,6 +407,7 @@ def get_geom_iterator(ifcfile, elements, brep_mode):
     from the given ifcfile and elements list. brep_mode indicates
     if we want brep data or not"""
 
+    prepare_geometry()
     settings = ifcopenshell.geom.settings()
     body_contexts = ifc_tools.get_body_context_ids(ifcfile)  # TODO migrate here?
     if brep_mode:

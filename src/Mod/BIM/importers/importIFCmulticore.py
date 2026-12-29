@@ -74,6 +74,9 @@ def insert(filename, docname=None, preferences=None):
 def _insert(filename, docname=None, preferences=None):
     """imports the contents of an IFC file in the given document"""
 
+    from nativeifc import prepare_geometry
+
+    prepare_geometry()
     import ifcopenshell
     from ifcopenshell import geom
 

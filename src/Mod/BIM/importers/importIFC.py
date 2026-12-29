@@ -231,6 +231,9 @@ def _insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
         for example, `'ifcProduct'
     """
     try:
+        from nativeifc import prepare_geometry
+
+        prepare_geometry()
         import ifcopenshell
         from ifcopenshell import geom
 

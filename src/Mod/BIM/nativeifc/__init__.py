@@ -1,12 +1,16 @@
 """Shared NativeIFC availability helpers."""
 
+import ctypes
+import glob
 import importlib.util
+import os
+import sys
 
 import FreeCAD
 
 translate = FreeCAD.Qt.translate
 
-_ifcopenshell_state = {"available": None, "reported_missing": False}
+_ifcopenshell_state = {"available": None, "reported_missing": False, "geometry": False}
 
 
 def invalidate_ifcopenshell_cache():
@@ -26,6 +30,43 @@ def has_ifcopenshell(report=False):
         report_missing_ifcopenshell()
 
     return _ifcopenshell_state["available"]
+
+
+def schema_libraries():
+    """The libraries of ifcopenshell that have the classes of an IFC schema, one for each
+    schema the package brings. They are in the "lib" folder that its Python part is under."""
+
+    spec = importlib.util.find_spec("ifcopenshell")
+    folder = os.path.dirname(spec.origin) if spec and spec.origin else ""
+    while folder and folder != os.path.dirname(folder):
+        found = glob.glob(os.path.join(glob.escape(folder), "ifcopenshell_parse_schema_*.dylib"))
+        if found:
+            return sorted(found)
+        folder = os.path.dirname(folder)
+    return []
+
+
+def prepare_geometry():
+    """To be called before the first use of ifcopenshell.geom, in every place that uses it.
+
+    On macOS the first shape made of an IFC file ended the program ("missing symbol called",
+    register 1429). The package is linked with a flat name space there: the library that maps a
+    schema's geometry asks for the schema's classes without saying which library has them, and
+    the one that has them came in through a plug-in, which keeps it out of that search. Loaded
+    here for all to see, they are found. A package linked without the flat name space does not
+    need this, and is not harmed by it.
+    """
+
+    if _ifcopenshell_state["geometry"]:
+        return
+    _ifcopenshell_state["geometry"] = True
+    if sys.platform != "darwin":
+        return
+    for path in schema_libraries():
+        try:
+            ctypes.CDLL(path, ctypes.RTLD_GLOBAL)
+        except OSError as error:
+            FreeCAD.Console.PrintLog("IFC schema library not loaded: %s\n" % error)
 
 
 def report_missing_ifcopenshell():

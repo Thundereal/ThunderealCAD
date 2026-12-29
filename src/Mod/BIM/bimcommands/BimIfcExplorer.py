@@ -275,6 +275,9 @@ class BIM_IfcExplorer:
         "turns mesh display on/off"
 
         import Mesh
+        from nativeifc import prepare_geometry
+
+        prepare_geometry()
         import ifcopenshell
         from ifcopenshell import geom
 

@@ -2300,6 +2300,9 @@ def getRepresentation(
 
                     # new ifcopenshell serializer
 
+                    from nativeifc import prepare_geometry
+
+                    prepare_geometry()
                     from ifcopenshell import geom
 
                     serialized = False

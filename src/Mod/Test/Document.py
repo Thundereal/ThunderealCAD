@@ -18989,11 +18989,11 @@ class TransactionTwoProcessCases(unittest.TestCase):
         doc = self.track(FreeCAD.openDocument(path))
         self.assertEqual(doc.Box.Length.Value, 20)
 
-    def cannotBeReadWhole(self, path, damaged=False, value=False):
+    def cannotBeReadWhole(self, path, damaged=False, value=False, cut=False):
         """The file with what another program has added of a kind this one does
         not know: in its objects, or in the rows of its history; or with a
         history that is not what the file says it is; or with only a value of
-        such a kind. Returns the file as it was."""
+        such a kind; or with a shape that ends too early. Returns the file as it was."""
         import hashlib
         import shutil
         import sqlite3
@@ -19025,11 +19025,16 @@ class TransactionTwoProcessCases(unittest.TestCase):
                         for other in ("Document.xml", "blobs/Content.xml"):
                             self.assertIn(was, entries[other])
                             entries[other] = entries[other].replace(was, now)
+                elif cut:
+                    if name == "Box.Shape.brp":
+                        data = data[: len(data) // 2]
+                        cut = "done"
                 elif name == "Document.xml":
                     kind = b"App::PropertyPercent" if value else b"App::FeaturePython"
                     self.assertIn(kind, data)
                     data = data.replace(kind, b"NoSuch::Kind")
                 entries[name] = data
+            self.assertIn(cut, (False, "done"))
             for name in z.namelist():
                 out.writestr(name, entries[name])
         return whole
@@ -19039,7 +19044,7 @@ class TransactionTwoProcessCases(unittest.TestCase):
         file as it was: it would be written over (register 1379)"""
         import shutil
 
-        for schema, name in ((5, "Rows"), (5, "Damaged"), (4, "Found"), (4, "Value")):
+        for schema, name in ((5, "Rows"), (5, "Damaged"), (4, "Found"), (4, "Value"), (4, "Cut")):
             with self.subTest(name):
                 doc, path = self.made(name, schema)
                 self.other(
@@ -19053,7 +19058,9 @@ class TransactionTwoProcessCases(unittest.TestCase):
                     "doc.Box.Share = 40",
                     schema=schema,
                 )
-                whole = self.cannotBeReadWhole(path, name == "Damaged", name == "Value")
+                whole = self.cannotBeReadWhole(
+                    path, name == "Damaged", name == "Value", name == "Cut"
+                )
                 with open(path, "rb") as f:
                     theirs = f.read()
                 self.edit(doc, "ours", lambda d: setattr(d.Box, "Length", 20))

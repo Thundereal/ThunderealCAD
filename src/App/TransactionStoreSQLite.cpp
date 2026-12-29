@@ -51,6 +51,7 @@
 #include "CrashRecovery.h"
 #include "TransactionLog.h"
 #include "TransactionStore.h"
+#include "private/Unpack.h"
 
 FC_LOG_LEVEL_INIT("App", true, true)
 
@@ -2490,11 +2491,7 @@ public:
         }
 #ifdef FC_HAVE_ZSTD
         else if (enc == "zstd") {
-            out.assign(size, '\0');
-            size_t n = ZSTD_decompress(out.data(), out.size(), data.data(), data.size());
-            ok = !ZSTD_isError(n);
-            if (ok)
-                out.resize(n);
+            ok = unpackZstd(data, size, out);
         }
 #endif
         else if (enc == "delta" && depth < 1024) {
@@ -4048,12 +4045,9 @@ private:
                 ZSTD_getFrameContentSize(payload.data(), payload.size());
             if (size == ZSTD_CONTENTSIZE_ERROR || size == ZSTD_CONTENTSIZE_UNKNOWN)
                 THROWM(Base::RuntimeError, "Transaction log: a row's script cannot be read");
-            std::string out(static_cast<size_t>(size), '\0');
-            const size_t got = ZSTD_decompress(out.data(), out.size(), payload.data(),
-                                               payload.size());
-            if (ZSTD_isError(got))
+            std::string out;
+            if (!unpackZstd(payload, size, out))
                 THROWM(Base::RuntimeError, "Transaction log: a row's script cannot be read");
-            out.resize(got);
             payload = std::move(out);
 #else
             THROWM(Base::RuntimeError,

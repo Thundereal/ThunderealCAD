@@ -71,6 +71,7 @@ UndoRedoMenu::UndoRedoMenu(bool redo, QWidget* parent)
   : QMenu(parent)
   , redo(redo)
 {
+    ToolTip::leaveToWidget(this);   // event()
     connect(this, &QMenu::aboutToShow, this, &UndoRedoMenu::onFetchInfo);
     connect(this, &QMenu::aboutToHide, this, &UndoRedoMenu::endTips);
 }
@@ -139,6 +140,7 @@ void UndoRedoMenu::onFetchInfo()
         QMenu* sub = addMenu(tr("%1 (%2 steps)").arg(names[int(first)]).arg(members.size()));
         sub->menuAction()->setData(int(r));
         sub->installEventFilter(this);   // its steps' tooltips
+        ToolTip::leaveToWidget(sub);
         for (std::size_t m : members) {
             QAction* action = sub->addAction(names[int(m)], this, &UndoRedoMenu::onStepSelected);
             action->setData(QVariantList {int(r), steps[m].id});

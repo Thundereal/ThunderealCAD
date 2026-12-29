@@ -2033,11 +2033,29 @@ void ToolTip::onHideTimer(bool hideOverlay)
     TipLabel::hideLabel(hideOverlay);
 }
 
+namespace
+{
+/// The property of a widget that answers for itself: ToolTip::leaveToWidget()
+constexpr const char* OwnToolTipKey = "_fc_own_tooltip";
+}  // namespace
+
+void ToolTip::leaveToWidget(QWidget* widget)
+{
+    if (widget)
+        widget->setProperty(OwnToolTipKey, true);
+}
+
 bool ToolTip::checkToolTip(QWidget *w, QHelpEvent *helpEvent) {
     if (ViewParams::getToolTipDisable())
         return true;
     if (ViewParams::getToolTipIconSize() <= 0)
         return false;
+    if (w->property(OwnToolTipKey).toBool()) {
+        // What this class shows, or waits to, makes room for the widget's
+        instance()->tooltipTimer.stop();
+        TipLabel::hideLabel(false);
+        return false;
+    }
     QString tooltip;
     if (auto menu = qobject_cast<QMenu*>(w)) {
         if (const QAction *action = menu->actionAt(helpEvent->pos()))

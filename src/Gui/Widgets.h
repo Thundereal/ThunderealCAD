@@ -621,6 +621,12 @@ public:
                          QWidget * w = nullptr);
     static void hideText(int delay=0, bool hideOverlay=true);
 
+    /** \a widget answers QEvent::ToolTip itself, or an event filter of its own
+     * does. From its first use on this class is asked before every widget, and
+     * would answer with the toolTip() of the widget, or of a menu's action.
+     */
+    static void leaveToWidget(QWidget* widget);
+
     static ToolTip* instance();
 
 protected:

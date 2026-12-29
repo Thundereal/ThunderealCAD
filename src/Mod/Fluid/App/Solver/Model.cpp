@@ -19,6 +19,8 @@ namespace
 struct Hash
 {
     std::uint64_t value = 14695981039346656037ULL;
+    // points and directions to a nanometre
+    bool grained = true;
 
     void bytes(const void* data, std::size_t size)
     {
@@ -46,9 +48,17 @@ struct Hash
     }
     void vec(const Vec3& v)
     {
-        number(v[0]);
-        number(v[1]);
-        number(v[2]);
+        for (double c : v) {
+            // beyond the range it is a number as any other
+            if (grained && std::fabs(c) < 1.0e9) {
+                // off by an odd part of one: no round size lies where a
+                // rounding apart would be the next number
+                integer(std::llround(c * 1.0e9 + 0.137));
+            }
+            else {
+                number(c);
+            }
+        }
     }
     void surface(const Surface& s)
     {
@@ -103,9 +113,10 @@ double hairOf(const Vec3& min, const Vec3& max)
 }
 }  // namespace
 
-std::uint64_t Fluid::Solver::signature(const Model& model)
+std::uint64_t Fluid::Solver::signature(const Model& model, bool exact)
 {
     Hash hash;
+    hash.grained = !exact;
     hash.integer(model.version);
     hash.integer(static_cast<std::int64_t>(model.walls.size()));
     for (const auto& wall : model.walls) {

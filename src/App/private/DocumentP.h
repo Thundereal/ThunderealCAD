@@ -413,6 +413,8 @@ struct DocumentP
     DiskStamp namedStamp;
     std::string diskSaveId;
     int64_t diskSeq {0};
+    /// The saves this program had made when the file was read or written (1390)
+    std::uint64_t diskCount {0};
     DiskStamp readStamp;
     /// A stamp seen and found to be only a touch: not asked again.
     mutable DiskStamp touchedStamp;

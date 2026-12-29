@@ -8350,6 +8350,20 @@ void Document::setIncomplete(const std::string& why)
 }
 
 namespace {
+/// The last save of each file by a document of this program, counted, for one
+/// that has the file too to know that it was not the one (register 1390)
+struct SavedHere
+{
+    std::uint64_t count {0};
+    DiskStamp stamp;
+};
+std::map<std::string, SavedHere>& savesHere()
+{
+    static std::map<std::string, SavedHere> saves;
+    return saves;
+}
+std::uint64_t saveCount {0};
+
 /// A save over what another document has saved in the file since (1390)
 [[noreturn]] void refuseSavedByAnother(const Document& doc, const std::string& file)
 {
@@ -8505,6 +8519,14 @@ bool Document::save ()
                 + "' is still open with your changes: save it under another name. File";
             THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
         }
+        // Nor what one has saved there that is closed by now: a merge of the
+        // two would find changes on both sides that only one has made
+        const auto here = savesHere().find(key);
+        if (here != savesHere().end() && d->diskStamp.valid()
+                && FileHistory::pathKey(d->diskStamp.path) == key
+                && here->second.count > d->diskCount
+                && here->second.stamp.sameAs(DiskStamp::of(file)))
+            refuseSavedByAnother(*this, file);
         // A pull left to merge is that file's: a save to another, or to it
         // gone since, has no other save to take in, and lets the merge go
         // (sec 38.21 F7). The branch stays in the log, to merge by hand; a
@@ -8547,7 +8569,9 @@ bool Document::save ()
             FC_MSG("'" << Label.getValue() << "' saved as " << file << ", beside "
                     << beside << ", which is left as it was");
         d->fileSchema = getSaveSchemaVersion();
+        ++saveCount;
         _noteDiskState(file);
+        savesHere()[FileHistory::pathKey(file)] = {saveCount, d->diskStamp};
         d->ownStamps[FileHistory::pathKey(file)] = d->diskStamp;
         // The save into another folder is in: what the log holds of the
         // links is said from there (register 1069 step two). Also what a
@@ -8582,6 +8606,7 @@ void Document::_noteDiskState(const std::string& file)
         d->diskStamp = d->readStamp;
     else
         d->diskStamp = DiskStamp::of(file);
+    d->diskCount = saveCount;
     d->touchedStamp = DiskStamp();
     d->movedStamp = DiskStamp();
     d->askedStamp = DiskStamp();
@@ -8612,8 +8637,6 @@ void Document::_noteDiskState(const std::string& file)
 }
 
 namespace {
-size_t operationsIn(TransactionStore& store, const std::vector<LogTransaction>& rows);
-
 /// The document at `file`, a file or a folder, copied whole into the folder
 /// `dir`, made for it: the copy's path, empty when it could not be
 std::string copyOfDocument(const std::string& file, const std::string& dir)
@@ -8897,33 +8920,8 @@ void Document::_pullFromDisk(const std::string& file)
         d->pullFile = file;
     }
     d->lastPull.branch = d->pullBranch;
-    if (!imported.rows) {
+    if (!imported.rows)
         FC_LOG("'" << getName() << "': nothing to bring from " << file << ": " << imported.reason);
-        // Nothing the history has not. That is this document's too, but for
-        // two of one file in this process, by Document.load(): one history,
-        // one branch, and the rows of each are not in the other (1390)
-        TransactionLog* log = getTransactionLog();
-        int64_t version = 0;
-        int64_t seq = 0;
-        if (d->pullBranch.empty() && log && !saved.saveId.empty()) {
-            log->flush();
-            auto& store = log->store();
-            if (TransactionLog::savedAt(store, saved.saveId, version, seq)) {
-                std::set<int64_t> reached;
-                for (const auto& t : store.history(log->head()))
-                    reached.insert(t.seq);
-                std::vector<LogTransaction> others;
-                for (const auto& t : store.chain(seq)) {
-                    if (t.branch == log->branch() && !reached.count(t.seq))
-                        others.push_back(t);
-                }
-                if (operationsIn(store, others)) {
-                    d->lastPull.stopped = "saved by another document of the file, open here";
-                    refuseSavedByAnother(*this, file);
-                }
-            }
-        }
-    }
     if (!d->pullBranch.empty()) {
         const MergeResult merged = mergeBranch(d->pullBranch);
         d->lastPull.seconds =

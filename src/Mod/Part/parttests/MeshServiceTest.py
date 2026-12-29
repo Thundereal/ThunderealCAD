@@ -271,7 +271,8 @@ class MeshServiceTest(unittest.TestCase):
         end = "finally:\n    render.RemInt('LevelMemoryFloorMB')\n"
         env = {"FC_TEST_HELPER_ROOM_MB": str(room)}
         lines = inspect.getsource(slowFace) + lines
-        return self.consoleRun(lines + body + end, env, timeout)[0]
+        res, self.said = self.consoleRun(lines + body + end, env, timeout)
+        return res
 
     # The deviation at which the mesh of a sphere of 10 mm takes more than the
     # tests below leave it, whichever kernel makes it: 625 MB where the mesher
@@ -283,8 +284,12 @@ class MeshServiceTest(unittest.TestCase):
         """A mesh that would go under the floor is ended with its helper: the
         helpers never held more than was free over it, and little more for the
         time it takes to see it. A coarser mesh of the shape is made; the same
-        ask is refused at once, until there is half as much room again"""
+        ask is refused at once, until there is half as much room again. The
+        log says that the helper was ended, and at how much: it said nothing
+        of it, and counted the helper as one that died"""
         res = self.withRoom(
+            "App.setLogLevel('Part', 'Log')\n"
+            "App.Console.SetStatus('Console', 'Log', True)\n"
             "s = Part.makeSphere(10)\n"
             "ask = lambda: Part.meshShape(s, %g, 0.1, 'worker')\n"
             "fine, most = peak(ask)\n"
@@ -314,6 +319,10 @@ class MeshServiceTest(unittest.TestCase):
         self.assertEqual(res["ended"], 1, res)
         self.assertTrue(res["later"], res)
         self.assertGreater(res["many"], 100 * res["few"], res)
+        self.assertRegex(
+            self.said,
+            r"of 1 faces to \S+ mm and 0\.1 rad: the helper was ended at \d+ MB, making part\.mesh",
+        )
 
     def testLargeMeshesWaitForRoomBesideEachOther(self):
         """Two shapes of many faces asked for at once where there is room for

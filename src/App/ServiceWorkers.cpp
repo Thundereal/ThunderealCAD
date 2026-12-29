@@ -1322,7 +1322,7 @@ private:
                 std::lock_guard<std::mutex> lock(m);
                 me.pid = 0;
             }
-            else if (got != Got::Message) {
+            else if (got != Got::Message && !over) {
                 if (got == Got::Timeout || got == Got::Broken) {
                     h.process->kill();
                 }

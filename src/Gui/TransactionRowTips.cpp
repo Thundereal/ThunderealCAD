@@ -237,8 +237,18 @@ bool TransactionRowTips::plainInverse(App::TransactionStore& store, const App::L
 int64_t TransactionRowTips::stepRow(App::TransactionStore& store, int64_t seq)
 {
     App::LogTransaction step = rowAt(store, seq);
-    for (int guard = 0; guard < 10000 && plainInverse(store, step); ++guard)
-        step = rowAt(store, step.inverts);
+    for (int guard = 0; guard < 10000; ++guard) {
+        if (step.inverts <= 0 || (step.kind != "undo" && step.kind != "redo"))
+            break;
+        const App::LogTransaction of = rowAt(store, step.inverts);
+        // What it took is trimmed away: nothing is left that tells of the
+        // step, but where the row is one, an undo of a row chosen in the log
+        if (of.seq == 0)
+            return step.name.rfind("Undo ", 0) == 0 ? step.seq : 0;
+        if (of.name != step.name)
+            break;
+        step = of;
+    }
     return step.seq;
 }
 

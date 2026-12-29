@@ -25,12 +25,12 @@
 
 #ifndef _PreComp_
 #include <QAction>
+#include <QApplication>
 #include <QHelpEvent>
 #include <QKeyEvent>
 #include <QList>
 #include <QMouseEvent>
 #include <QScreen>
-#include <QTextDocument>
 #include <QToolTip>
 #endif
 
@@ -174,7 +174,8 @@ bool UndoRedoMenu::eventFilter(QObject* watched, QEvent* event)
 }
 
 /** Beside the menu, and beside an edit's steps where they are open: over the
- * rows it would hide what the user is choosing from.
+ * rows it would hide what the user is choosing from. To the right, else to
+ * the left, else below or above; with no room for it anywhere, not at all.
  */
 void UndoRedoMenu::showTip(QMenu* menu, QHelpEvent* event)
 {
@@ -190,18 +191,39 @@ void UndoRedoMenu::showTip(QMenu* menu, QHelpEvent* event)
         taken |= menu->geometry();
     else if (action->menu() && action->menu()->isVisible())
         taken |= action->menu()->geometry();
-    QTextDocument measure;
-    measure.setDefaultFont(QToolTip::font());
-    measure.setHtml(text);
-    constexpr int margin = 12;
-    const int width = int(measure.idealWidth()) + margin;
-    int x = taken.right() + 1;
-    if (auto at = menu->screen()) {
-        const QRect room = at->availableGeometry();
-        if (x + width > room.right())
-            x = std::max(room.left(), taken.left() - width - margin);
+    const int level = menu->mapToGlobal(row.topLeft()).y();
+    QToolTip::showText(QPoint(taken.right() + 1, level), text, menu, row);
+
+    // Qt puts it where a pointer would leave it to be read, back over the
+    // list near an edge of the screen. How large it is only itself knows: its
+    // text is plain or HTML, wrapped or not
+    auto screen = menu->screen();
+    if (!screen)
+        return;
+    const QRect room = screen->availableGeometry();
+    const auto windows = QApplication::topLevelWidgets();
+    for (QWidget* tip : windows) {
+        if (!tip->isVisible() || !tip->inherits("QTipLabel"))
+            continue;
+        const QSize size = tip->size();
+        auto within = [](int at, int length, int from, int to) {
+            return std::max(from, std::min(at, to - length + 1));
+        };
+        QPoint at(taken.right() + 1, within(level, size.height(), room.top(), room.bottom()));
+        if (at.x() + size.width() - 1 > room.right())
+            at.setX(taken.left() - size.width());
+        if (at.x() < room.left()) {
+            at.setX(within(taken.left(), size.width(), room.left(), room.right()));
+            at.setY(taken.bottom() + 1);
+            if (at.y() + size.height() - 1 > room.bottom())
+                at.setY(taken.top() - size.height());
+            if (at.y() < room.top()) {
+                QToolTip::hideText();
+                return;
+            }
+        }
+        tip->move(at);
     }
-    QToolTip::showText(QPoint(x, menu->mapToGlobal(row.topLeft()).y()), text, menu, row);
 }
 
 QString UndoRedoMenu::tipOf(QAction* action)

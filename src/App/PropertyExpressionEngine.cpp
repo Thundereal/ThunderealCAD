@@ -41,6 +41,7 @@
 #include "ExpressionEvaluator.h"
 #include "InputStratum.h"
 #include "PropertyExpressionEngine.h"
+#include "PropertyFile.h"
 #include "TransactionValue.h"
 #include "PropertyUnits.h"
 #include "ExpressionParser.h"
@@ -1314,7 +1315,10 @@ void PropertyExpressionEngine::evaluateBinding(const ObjectIdentifier &path,
         // Evaluate expression
         value = ExpressionSandbox::evaluate(expression.get(),
                                             Expression::OptionCallFrame);
-        prop->setPathValue(path, value);
+        {
+            FormulaGives gives(docObj, prop);
+            prop->setPathValue(path, value);
+        }
         if(touched && !*touched)
             *touched = prop->isTouched();
     }catch(Base::Exception &e) {

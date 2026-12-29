@@ -23,6 +23,8 @@
 
 #include "PreCompiled.h"
 
+#include <optional>
+
 #include <QDir>
 
 #include <Base/Console.h>
@@ -65,7 +67,27 @@ bool isInside(const std::string& path, const std::string& folder)
     return !dir.empty() && path.size() > dir.size() + 1 && path.compare(0, dir.size(), dir) == 0
         && path[dir.size()] == '/';
 }
+
+thread_local const FormulaGives* formulaGives = nullptr;
 }  // namespace
+
+FormulaGives::FormulaGives(const DocumentObject* owner, const Property* prop)
+    : owner(owner)
+    , prop(prop)
+    , outer(formulaGives)
+{
+    formulaGives = this;
+}
+
+FormulaGives::~FormulaGives()
+{
+    formulaGives = outer;
+}
+
+const DocumentObject* FormulaGives::ownerFor(const Property& prop)
+{
+    return formulaGives && formulaGives->prop == &prop ? formulaGives->owner : nullptr;
+}
 
 /// A path given to \a prop by a caller in the sandbox: the program reads the
 /// file for it, now or at a recompute, so it is the caller's to read
@@ -73,7 +95,16 @@ bool isInside(const std::string& path, const std::string& folder)
 /// are; what the program itself sets does not come here.
 void App::checkFileGiven(const Property& prop, const std::string& path)
 {
-    if (path.empty() || !ExpressionSecurity::Runtime::scopeActive()) {
+    if (path.empty()) {
+        return;
+    }
+    // A formula's value is the document's, whoever recomputes; within a
+    // caller's scope it stays that caller's
+    std::optional<ExpressionSecurity::Runtime::Scope> formula;
+    if (auto owner = FormulaGives::ownerFor(prop)) {
+        formula.emplace(owner);
+    }
+    if (!ExpressionSecurity::Runtime::scopeActive()) {
         return;
     }
     const std::string real = ExpressionSecurity::normalizeHostPath(path);

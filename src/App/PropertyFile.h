@@ -37,6 +37,7 @@ class Writer;
 
 namespace App
 {
+class DocumentObject;
 
 /** File properties
   * This property holds a file name
@@ -68,6 +69,27 @@ private:
  * ones the program ships may; nothing is asked of the user's or the program's
  * own calls. */
 AppExport void checkFileGiven(const Property& prop, const std::string& path);
+
+/** While a formula's value is put into \a prop. The formula has been evaluated
+ * by then, as the document's own code, and that is over: checkFileGiven() asks
+ * for that document what is given to this property, and to no other. */
+class AppExport FormulaGives
+{
+public:
+    FormulaGives(const DocumentObject* owner, const Property* prop);
+    ~FormulaGives();
+
+    FormulaGives(const FormulaGives&) = delete;
+    FormulaGives& operator=(const FormulaGives&) = delete;
+
+    /// The object whose formula gives \a prop its value now, or null
+    static const DocumentObject* ownerFor(const Property& prop);
+
+private:
+    const DocumentObject* owner;
+    const Property* prop;
+    const FormulaGives* outer;
+};
 
 /** File include properties
   * This property doesn't only save the file name like PropertyFile

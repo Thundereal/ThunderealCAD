@@ -4494,6 +4494,8 @@ void Document::onChanged(const Property* prop)
         // is not what the file is registered as (sec 27.7).
         if (d->history && !testStatus(VersionDoc))
             d->history->setPath(FileName.getStrValue());
+        d->namedFile = FileName.getStrValue();
+        d->namedStamp = d->namedFile.empty() ? DiskStamp() : DiskStamp::of(d->namedFile);
     } else if (prop == &Uid) {
         std::string new_dir = getTransientDirectoryName(this->Uid.getValueStr(),this->FileName.getStrValue());
         std::string old_dir = this->TransientDir.getStrValue();
@@ -8344,6 +8346,18 @@ void Document::setIncomplete(const std::string& why)
     Label.setValue(Label.getStrValue() + " (incomplete)");
 }
 
+namespace {
+/// A save over what another document has saved in the file since (1390)
+[[noreturn]] void refuseSavedByAnother(const Document& doc, const std::string& file)
+{
+    const std::string label = doc.Label.getStrValue();
+    const std::string text = "Not saved: another document has saved the file since '" + label
+        + "' took it. The file was left as it is. '" + label
+        + "' is still open with your changes: save it under another name. File";
+    THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
+}
+}  // namespace
+
 bool Document::save ()
 {
     if (!d->incompleteOf.empty() && !isSaved()) {
@@ -8398,6 +8412,14 @@ bool Document::save ()
         // extension, the original is left as it was, and the document lives
         // at the sibling from here on (user ruling 2026-10-14).
         const std::string target = getSaveFileName();
+        // Named by a script, not read: what was there then is the script's to
+        // replace, and not what another saved since (1390)
+        if (target == d->namedFile
+            && (!d->diskStamp.valid() || !FileHistory::samePath(d->diskStamp.path, target))) {
+            const DiskStamp now = DiskStamp::of(target);
+            if (now.valid() && !now.sameAs(d->namedStamp))
+                refuseSavedByAnother(*this, target);
+        }
         if (target != FileName.getStrValue()) {
             // A new file on the host, not the document's own (7.29).
             ExpressionSecurity::checkHostPath(ExpressionSecurity::Permission::FsWrite, target);
@@ -8587,6 +8609,7 @@ void Document::_noteDiskState(const std::string& file)
 }
 
 namespace {
+size_t operationsIn(TransactionStore& store, const std::vector<LogTransaction>& rows);
 
 /// The document at `file`, a file or a folder, copied whole into the folder
 /// `dir`, made for it: the copy's path, empty when it could not be
@@ -8806,8 +8829,33 @@ void Document::_pullFromDisk(const std::string& file)
         d->pullFile = file;
     }
     d->lastPull.branch = d->pullBranch;
-    if (!imported.rows)
+    if (!imported.rows) {
         FC_LOG("'" << getName() << "': nothing to bring from " << file << ": " << imported.reason);
+        // Nothing the history has not. That is this document's too, but for
+        // two of one file in this process, by Document.load(): one history,
+        // one branch, and the rows of each are not in the other (1390)
+        TransactionLog* log = getTransactionLog();
+        int64_t version = 0;
+        int64_t seq = 0;
+        if (d->pullBranch.empty() && log && !saved.saveId.empty()) {
+            log->flush();
+            auto& store = log->store();
+            if (TransactionLog::savedAt(store, saved.saveId, version, seq)) {
+                std::set<int64_t> reached;
+                for (const auto& t : store.history(log->head()))
+                    reached.insert(t.seq);
+                std::vector<LogTransaction> others;
+                for (const auto& t : store.chain(seq)) {
+                    if (t.branch == log->branch() && !reached.count(t.seq))
+                        others.push_back(t);
+                }
+                if (operationsIn(store, others)) {
+                    d->lastPull.stopped = "saved by another document of the file, open here";
+                    refuseSavedByAnother(*this, file);
+                }
+            }
+        }
+    }
     if (!d->pullBranch.empty()) {
         const MergeResult merged = mergeBranch(d->pullBranch);
         d->lastPull.seconds =

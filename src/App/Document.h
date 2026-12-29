@@ -122,6 +122,7 @@ struct NotRestored
     std::string property;  ///< empty for the object itself
     bool view {false};     ///< the property is its view provider's
     bool link {false};     ///< a link that did not find what it names, and names it still
+    bool kept {false};     ///< a save writes what the file has of it, not what is there now
     std::string why;
 };
 
@@ -556,7 +557,7 @@ public:
     /// Adds to notRead() while the file of `container`'s document is read.
     /// `property` empty: the object as a whole
     static void noteNotRead(const PropertyContainer& container, const std::string& property,
-                            const std::string& why, bool link = false);
+                            const std::string& why, bool link = false, bool kept = false);
     /// Whether \a obj still has a parked entry.
     bool hasDeferredFile(const Base::Persistence *obj) const;
     /// Whether anything at all is still parked, i.e. whether this document

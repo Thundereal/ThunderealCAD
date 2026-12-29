@@ -2146,6 +2146,36 @@ void PropertyDiffuseColor::Restore(Base::XMLReader &reader)
         restoreXML(reader);
 }
 
+void PropertyDiffuseColor::RestoreDocFile(Base::Reader &reader)
+{
+    if (!_appearance) {
+        App::PropertyColorList::RestoreDocFile(reader);
+        return;
+    }
+    // The colours go to the appearance, which may have been read by now: those
+    // of a damaged file are not to take the place of its own
+    const std::string bytes(std::istreambuf_iterator<char>(reader), {});
+    if (!reader.readWhole()) {
+        THROWM(Base::BadFormatError, reader.getFileName() + " in the document is damaged")
+    }
+    std::istringstream stream(bytes, std::ios::in | std::ios::binary);
+    Base::Reader whole(stream, reader.getFileName(), reader.getParent());
+    App::PropertyColorList::RestoreDocFile(whole);
+}
+
+void PropertyDiffuseColor::docFileNotThere(const Base::LostDocFile &file)
+{
+    if (!_appearance) {
+        App::PropertyColorList::docFileNotThere(file);
+        return;
+    }
+    // A second name of what the appearance has, but in a file older than that.
+    // Nothing is kept: the next save writes the colours there are
+    if (!_appearance->wasRestored() && getContainer() && hasName()) {
+        App::Document::noteNotRead(*getContainer(), getName(), "its stored colors cannot be read");
+    }
+}
+
 void PropertyDiffuseColor::restoreXML(Base::XMLReader &reader)
 {
     if (!_appearance) {
@@ -4416,6 +4446,14 @@ void settleAdoptedWhenRead()
 }
 
 }  // namespace
+
+bool ViewProviderPartExt::isReadElsewhere(const App::Property &prop) const
+{
+    if(&prop != &ShapeAppearance && &prop != &LineColorArray && &prop != &PointColorArray)
+        return inherited::isReadElsewhere(prop);
+    const auto feat = appearanceStore();
+    return feat && feat->ElementAppearance.wasRestored();
+}
 
 Part::Feature *ViewProviderPartExt::appearanceStore() const
 {

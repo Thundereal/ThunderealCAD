@@ -432,6 +432,11 @@ const AppearanceList &PropertyElementAppearance::listAt(int slot) const
     return _held[slot] ? _held[slot]->list.getList() : nothing;
 }
 
+bool PropertyElementAppearance::isLost(int slot) const
+{
+    return _held[slot] && _held[slot]->list.lostDocFile();
+}
+
 AppearanceList &PropertyElementAppearance::editList(int slot)
 {
     auto &held = _held[slot];
@@ -448,6 +453,10 @@ AppearanceList &PropertyElementAppearance::editList(int slot)
 void PropertyElementAppearance::assign(int slot, const AppearanceList &list, bool hold)
 {
     if (list.getSize() == 0) {
+        if (_held[slot] && _held[slot]->list.lostDocFile()) {
+            // Its file is not to come any more: none is what it is given
+            _held[slot].reset();
+        }
         Held::drop(_held[slot]);
         return;
     }
@@ -498,6 +507,9 @@ void PropertyElementAppearance::pruneHeld()
         // Whether the kind's own look is the card's is said by the numbered
         // list as by the own look, so that what is drawn of it -- the same
         // storage, where nothing more is laid in -- says it too
+        if (isLost(SlotBase + k)) {
+            continue;
+        }
         const bool following = isFollowingMaterial(static_cast<Kind>(k));
         if (list.isFollowingMaterial() != following) {
             held->list.heldList().setFollowMaterial(following);
@@ -551,6 +563,11 @@ void PropertyElementAppearance::conformNames(bool keepHeld)
 bool PropertyElementAppearance::hasBase(Kind kind) const
 {
     return listAt(SlotBase + kind).getSize() > 0;
+}
+
+bool PropertyElementAppearance::isBaseLost(Kind kind) const
+{
+    return isLost(SlotBase + kind);
 }
 
 const MaterialAppearance &PropertyElementAppearance::getBase(Kind kind) const
@@ -634,6 +651,11 @@ void PropertyElementAppearance::setDetachedNamed(const AppearanceList &looks,
 
 bool PropertyElementAppearance::isFollowingMaterial(Kind kind) const
 {
+    // One that is lost may have been chosen: the card's in its place would be
+    // saved as the object's own (register 1341)
+    if (isLost(SlotBase + kind)) {
+        return false;
+    }
     const AppearanceList &list = listAt(SlotBase + kind);
     return list.getSize() == 0 || list.isFollowingMaterial();
 }

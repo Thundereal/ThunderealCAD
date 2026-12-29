@@ -848,6 +848,11 @@ void PropertyLists::docFileNotThere(const Base::LostDocFile &file)
     if (getSize())
         setSize(0);
     setLostDocFile(file);
+    // What an object or a document has says so itself (Document::lostValues())
+    auto owner = getContainer();
+    if (owner && hasName() && !owner->isDerivedFrom(DocumentObject::getClassTypeId())
+            && !owner->isDerivedFrom(Document::getClassTypeId()))
+        Document::noteNotRead(*owner, getName(), whyLost(), false, true);
 }
 
 bool PropertyLists::isLostToItsOwner() const

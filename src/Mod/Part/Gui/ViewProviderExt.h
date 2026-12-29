@@ -165,6 +165,9 @@ public:
 
     void Save(Base::Writer &writer) const override;
     void Restore(Base::XMLReader &reader) override;
+    /// Reads all of the file before a colour of it is the appearance's
+    void RestoreDocFile(Base::Reader &reader) override;
+    void docFileNotThere(const Base::LostDocFile &file) override;
 
 protected:
     /// Reinterpret an all-zero-alpha Python assignment written for the old
@@ -412,6 +415,8 @@ public:
     /// shape that is shown. None for a view of another shape of an object
     /// (setShapePropertyName()), which keeps values of its own.
     Part::Feature *appearanceStore() const;
+    /// The colours the object has are in the view's files for older versions
+    bool isReadElsewhere(const App::Property &prop) const override;
     void applyMaterialAppearance() override;
     bool canResetAppearanceToMaterial() const override;
     bool resetAppearanceToMaterial() override;

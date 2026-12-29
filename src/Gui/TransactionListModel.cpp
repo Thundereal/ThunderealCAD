@@ -566,6 +566,13 @@ QString TransactionListModel::rowName(int64_t seq) const
     return t ? t->shown : QString();
 }
 
+QString TransactionListModel::cellText(int64_t seq, int column) const
+{
+    const std::size_t i = indexOf(seq);
+    const Texts* t = i < _heads.size() ? texts(i) : nullptr;
+    return t ? columnText(_heads[i], *t, column) : QString();
+}
+
 QString TransactionListModel::rowView(int64_t seq) const
 {
     const std::size_t i = indexOf(seq);

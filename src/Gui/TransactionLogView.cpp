@@ -104,6 +104,7 @@
 #include "TransactionLogView.h"
 #include "TransactionListModel.h"
 #include "TransactionOpsModel.h"
+#include "TransactionRowTips.h"
 #include "TransactionLogViewParams.h"
 #include "Application.h"
 #include "Document.h"
@@ -125,6 +126,7 @@ FC_LOG_LEVEL_INIT("Gui", true, true)
 
 using namespace Gui;
 using namespace Gui::DockWnd;
+using namespace Gui::LogText;
 
 namespace {
 
@@ -226,8 +228,6 @@ constexpr int RoleParent = Qt::UserRole + 1;   // on TxnParent: the parent seq
 constexpr int RoleBranch = Qt::UserRole + 2;   // on TxnBranch: the branch id
 constexpr int RoleRecord = Qt::UserRole + 3;   // on TxnKind: true for a row with no ops
 constexpr int RoleMerged = Qt::UserRole + 4;   // on TxnMerged: a merge's second parent
-/// The owners a summary has a line for; the rest are counted
-constexpr int SummaryOwners = 8;
 enum OpColumn { OpIdx, OpOp, OpContainer, OpProp, OpType, OpBefore, OpAfter, OpDerived, OpColumns };
 // The ops pane is a tree by owner (register 649): on an owner's node, on
 // OpIdx, the object's id (0 for the document); on an op, the row it is of
@@ -270,33 +270,6 @@ QString byteSize(uint64_t bytes)
     if (bytes < 1024 * 1024)
         return QObject::tr("%1 KB").arg(double(bytes) / 1024, 0, 'f', 1);
     return QObject::tr("%1 MB").arg(double(bytes) / (1024 * 1024), 0, 'f', 1);
-}
-
-/** What took a version, as its tooltip's first line says (register 655, the
- * user: "give special name for non-user initiated saves", "include 'user
- * save' as one of the reason"): "Saved by you" for the user's, "Auto saved:
- * ..." for one taken on its own, nothing for one from before the mark.
- */
-QString versionCauseText(const App::LogVersion& v)
-{
-    const std::string& c = v.cause;
-    if (c == "user")
-        return QObject::tr("Saved by you");
-    if (v.ofCopy())
-        return QObject::tr("A copy saved by you");
-    if (c == "auto")
-        return QObject::tr("Auto saved: every so many steps, or after the autosave interval");
-    if (c == "open")
-        return QObject::tr("Auto saved: when the file was opened");
-    if (c == "workers")
-        return QObject::tr("Auto saved: for a recompute in a worker process");
-    if (c == "branch")
-        return QObject::tr("Auto saved: before switching branch");
-    if (c == "merge")
-        return QObject::tr("Auto saved: before taking a branch's changes");
-    if (v.takenOnItsOwn())
-        return QObject::tr("Auto saved");
-    return {};
 }
 
 /** One tooltip for a version's row, every column the same (342: "combine
@@ -344,78 +317,6 @@ QString versionTip(const App::LogVersion& v, const QString& branch, size_t entri
     return lines.join(QLatin1Char('\n'));
 }
 
-/** An object of the log as the user knows it (register 649): "Label
- * (Name)" while it is in the document; once it is gone, the internal name a
- * create or remove op carried, else its id, said deleted. \a name gets its
- * internal name, for the filter.
- */
-/// An object's internal name from an op: a view provider's op names it
-/// "?Name.ViewObject"
-QString internalName(const std::string& cname)
-{
-    QString name = QString::fromStdString(cname);
-    if (name.startsWith(QLatin1Char('?')) && name.endsWith(QLatin1String(".ViewObject")))
-        name = name.mid(1, name.size() - 1 - int(strlen(".ViewObject")));
-    return name;
-}
-
-QString logObjectText(App::Document* doc, long cid, const std::string& cname,
-                   QString* name = nullptr)
-{
-    if (auto obj = doc ? doc->getObjectByID(cid) : nullptr) {
-        const QString internal = QString::fromUtf8(obj->getNameInDocument());
-        if (name)
-            *name = internal;
-        const QString label = QString::fromUtf8(obj->Label.getValue());
-        return label == internal ? label : QStringLiteral("%1 (%2)").arg(label, internal);
-    }
-    const QString internal = cname.empty() ? QStringLiteral("#%1").arg(cid) : internalName(cname);
-    if (name)
-        *name = internal;
-    return QObject::tr("%1 (deleted)").arg(internal);
-}
-
-/** A row's View cell from the view kept on it (register 649): the page's or
- * the spreadsheet's label while its object is in the document, said
- * deleted once it is not; "3D view"; "every view" for a step made in none;
- * the kind of tab for one that shows no document ("Start page");
- * nothing where the row did not record it (a record, a row from before).
- */
-QString viewLabel(const QString& view, App::Document* doc)
-{
-    QString text;
-    if (view == QLatin1String("all")) {
-        text = QObject::tr("every view");
-    }
-    else if (view == QLatin1String("3d")) {
-        text = QObject::tr("3D view");
-    }
-    else if (view == QLatin1String("view")) {
-        text = QObject::tr("another view");
-    }
-    else if (view.startsWith(QLatin1String("view:"))) {
-        // a tab of no document, by its kind (MDIView::undoViewId())
-        const QString tab = view.mid(5);
-        text = tab == QLatin1String("start")    ? QObject::tr("Start page")
-             : tab == QLatin1String("editor")   ? QObject::tr("a macro's editor")
-             : tab == QLatin1String("web")      ? QObject::tr("a web page")
-                                                : QObject::tr("another view");
-    }
-    else if (!view.isEmpty()) {
-        const QString kind = view.section(QLatin1Char(':'), 0, 0);
-        const long id = view.section(QLatin1Char(':'), 1).toLong();
-        if (auto obj = doc ? doc->getObjectByID(id) : nullptr)
-            text = QString::fromUtf8(obj->Label.getValue());
-        else if (kind == QLatin1String("page"))
-            text = QObject::tr("a deleted page");
-        else if (kind == QLatin1String("sheet"))
-            text = QObject::tr("a deleted spreadsheet");
-        else
-            text = QObject::tr("a deleted object's view");
-    }
-    return text;
-}
-
 /** The columns of one of the panel's lists, user-sized (register 649, the
  * user: "Why I cannot resize the container column"): a Stretch section is
  * one Qt does not let the user drag. Every column is Interactive; on each
@@ -459,87 +360,6 @@ void fitTreeColumns(QTreeView* tree, int filler, std::initializer_list<int> skip
     if (left > header->sectionSize(filler))
         header->resizeSection(filler, left);
     tree->setProperty(Fitting, false);
-}
-
-/// A property's name as the property editor shows it: "FontSize" -> "Font Size"
-QString editorName(const std::string& prop)
-{
-    QString out;
-    const QString name = QString::fromStdString(prop);
-    for (int i = 0; i < name.size(); ++i) {
-        const QChar c = name[i];
-        if (i > 0 && c.isUpper() && (name[i - 1].isLower()
-                                     || (i + 1 < name.size() && name[i + 1].isLower()
-                                         && name[i - 1].isUpper())))
-            out += QLatin1Char(' ');
-        out += c;
-    }
-    return out;
-}
-
-/// The value="..." attributes of a stored value's XML, in order
-QStringList fragmentValues(const std::string& fragment)
-{
-    QStringList out;
-    const QString text = QString::fromStdString(fragment);
-    static const QRegularExpression value(QStringLiteral("\\bvalue=\"([^\"]*)\""));
-    auto it = value.globalMatch(text);
-    while (it.hasNext())
-        out << it.next().captured(1);
-    return out;
-}
-
-/** A simple value in words (register 649 item 8): a number as the editor
- * would show it, with the unit of its type; true and false as on and off.
- * Empty where the value is not one simple value.
- */
-QString simpleValue(const std::string& ptype, const std::string& fragment)
-{
-    // a colour is a packed number, a material many values: named, not shown
-    const QString kind = QString::fromStdString(ptype);
-    if (kind.contains(QLatin1String("Color")) || kind.contains(QLatin1String("Material")))
-        return {};
-    const QStringList values = fragmentValues(fragment);
-    if (values.size() != 1)
-        return {};
-    QString v = values.front();
-    if (v == QLatin1String("true"))
-        return QObject::tr("on");
-    if (v == QLatin1String("false"))
-        return QObject::tr("off");
-    bool number = false;
-    const double d = v.toDouble(&number);
-    if (number) {
-        v = QLocale().toString(d, 'g', 6);
-        const QString type = QString::fromStdString(ptype);
-        if (type.contains(QLatin1String("Length")) || type.contains(QLatin1String("Distance")))
-            v += QStringLiteral(" mm");
-        else if (type.contains(QLatin1String("Angle")))
-            v += QStringLiteral(" deg");
-    }
-    if (v.size() > 24)
-        v = v.left(21) + QStringLiteral("...");
-    return v;
-}
-
-/** An object of a row by the name it had (register 649 item 10): as it is
- * now while it is in the document; once deleted, by the label its kept
- * content in the log has (\a labelRef, its Label's value) and its internal
- * name, with no "(deleted)" -- the line says so.
- */
-QString loggedName(App::Document* doc, App::TransactionLog* log, long cid, const std::string& cname,
-                   const std::string& labelRef)
-{
-    if (doc && doc->getObjectByID(cid))
-        return logObjectText(doc, cid, cname);
-    const QString name = cname.empty() ? QStringLiteral("#%1").arg(cid) : internalName(cname);
-    App::CapturedValue v;
-    if (log && !labelRef.empty() && log->readValue(labelRef, v)) {
-        const QStringList values = fragmentValues(v.fragment);
-        if (!values.isEmpty() && !values.front().isEmpty() && values.front() != name)
-            return QStringLiteral("%1 (%2)").arg(values.front(), name);
-    }
-    return name;
 }
 
 /// An op's container: the document, or its object, a view provider marked
@@ -2249,6 +2069,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     // 343): a widget item per row held some 4.4 KB each, every row. The
     // headers are the model's, the same words.
     _txnModel = new Gui::TransactionListModel(this);
+    _rowTips = std::make_unique<TransactionRowTips>([this]() { return _doc; }, *_txnModel);
     _transactions->setModel(_txnModel);
     // the Objects and View cells name what a row kept as the document has
     // it now (register 649)
@@ -2719,7 +2540,7 @@ void TransactionLogView::relabelRows()
     if (!_doc)
         return;
     // the names a summary says are those of now
-    _summaries.clear();
+    _rowTips->clear();
     _txnModel->relabel();
     if (_onlySelection->isChecked())
         applyVisibility();
@@ -3609,394 +3430,6 @@ void TransactionLogView::onHeaderContextMenu(const QPoint& pos)
     applyVisibility();   // the filter searches the columns shown
 }
 
-QStringList TransactionLogView::rowFields(int64_t seq) const
-{
-    // The user: "let's put all the column info in the 'Name' tooltip so user
-    // can glance it without needing to scroll"
-    QStringList lines;
-    if (!log())
-        return lines;
-    auto add = [&](int column, const QString& text) {
-        if (!text.isEmpty())
-            lines << QStringLiteral("%1: %2").arg(
-                _txnModel->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString(), text);
-    };
-    // another row, with its name: a number alone says little
-    auto row = [&](int column) {
-        const int64_t of = rowText(seq, column).toLongLong();
-        if (of <= 0)
-            return;
-        const QString name = _txnModel->rowName(of);
-        add(column, name.isEmpty() ? QString::number(of)
-                                   : QStringLiteral("%1 ('%2')").arg(of).arg(name));
-    };
-    for (const auto& c : ListColumns) {
-        if (c.column != TxnName)
-            add(c.column, rowText(seq, c.column));
-    }
-    row(TxnParent);
-    row(TxnInverts);
-    row(TxnMerged);
-    add(TxnOrigin, rowText(seq, TxnOrigin));
-    for (QString& line : lines)
-        line = Gui::TransactionListModel::clipTipLine(line);
-    return lines;
-}
-
-QString TransactionLogView::recordText(int64_t seq) const
-{
-    auto l = log();
-    if (!l || !_doc)
-        return {};
-    constexpr int fewNames = 5;
-    // the first few, the rest counted
-    auto few = [](const QStringList& names) {
-        const QString text = QStringList(names.mid(0, fewNames)).join(QStringLiteral(", "));
-        return names.size() > fewNames
-            ? tr("%1 and %2 more").arg(text).arg(names.size() - fewNames)
-            : text;
-    };
-    const QString kind = rowText(seq, TxnKind);
-    const QString name = rowText(seq, TxnName);
-    const QJsonObject said = QJsonDocument::fromJson(_txnModel->script(seq).toUtf8()).object();
-    // The version a save or a snapshot took, by the moment both carry
-    auto version = [&]() {
-        App::LogVersion found;
-        try {
-            for (const auto& t : l->store().transactionsBetween(seq, seq, false)) {
-                for (const auto& v : l->store().versions()) {
-                    if (v.created == t.time && v.branch == t.branch)
-                        found = v;
-                }
-            }
-        }
-        catch (Base::Exception& e) {
-            FC_ERR("transaction log view: " << e.what());
-        }
-        return found;
-    };
-    QStringList lines;
-    if (kind == QLatin1String("recompute")) {
-        QStringList rebuilt;
-        QStringList failed;
-        int count = 0;
-        int gone = 0;
-        int errors = 0;
-        const QJsonArray objects = said.value(QLatin1String("objects")).toArray();
-        for (const auto& value : objects) {
-            const QJsonObject o = value.toObject();
-            const long id = static_cast<long>(o.value(QLatin1String("id")).toDouble());
-            // One deleted since has no name here: it is counted
-            const bool there = _doc->getObjectByID(id) != nullptr;
-            const QString text = there ? loggedName(_doc, l, id, std::string(), std::string())
-                                       : tr("an object deleted since");
-            if (o.contains(QLatin1String("error"))) {
-                if (++errors <= fewNames) {
-                    failed << tr("%1 failed: %2")
-                                  .arg(text, o.value(QLatin1String("error")).toString());
-                }
-                continue;
-            }
-            if (!o.contains(QLatin1String("s")))
-                continue;   // looked at, not rebuilt
-            ++count;
-            if (there)
-                rebuilt << text;
-            else
-                ++gone;
-        }
-        const double seconds = said.value(QLatin1String("seconds")).toDouble();
-        const QString took = seconds < 0.01 ? tr("less than 0.01 s")
-                                            : tr("%1 s").arg(seconds, 0, 'f', seconds < 10 ? 2 : 1);
-        if (said.isEmpty())
-            lines << tr("The document was recomputed.");
-        else if (count == 0)
-            lines << tr("The document was recomputed: no object was rebuilt.");
-        else if (count == 1)
-            lines << tr("The document was recomputed: 1 object rebuilt in %1.").arg(took);
-        else
-            lines << tr("The document was recomputed: %1 objects rebuilt in %2.").arg(count).arg(took);
-        if (!rebuilt.isEmpty())
-            lines << tr("Rebuilt: %1").arg(few(rebuilt));
-        if (gone)
-            lines << tr("Deleted since: %1").arg(gone);
-        lines << failed;
-        if (errors > fewNames)
-            lines << tr("%1 more failed").arg(errors - fewNames);
-    }
-    else if (kind == QLatin1String("workers")) {
-        lines << tr("A copy of the document was made for the background worker processes.");
-    }
-    else if (kind == QLatin1String("save") || kind == QLatin1String("history")) {
-        const auto v = version();
-        if (v.num && v.ofCopy())
-            lines << tr("A copy of the document was saved, as version %1.").arg(v.num);
-        else
-            lines << (v.num ? tr("The document was saved, as version %1.").arg(v.num)
-                            : tr("The document was saved."));
-    }
-    else if (kind == QLatin1String("snapshot")) {
-        const auto v = version();
-        lines << (v.num ? tr("A snapshot of the document was stored in the log, as version %1.")
-                              .arg(v.num)
-                        : tr("A snapshot of the document was stored in the log."));
-        const QString cause = v.num ? versionCauseText(v) : QString();
-        if (!cause.isEmpty())
-            lines << cause;
-    }
-    else if (kind == QLatin1String("restore")) {
-        lines << tr("The document was opened from its file.");
-    }
-    else if (kind == QLatin1String("recover")) {
-        lines << tr("The document was recovered from its log after a crash.");
-    }
-    else if (kind == QLatin1String("switch")) {
-        const QString from = said.value(QLatin1String("from_branch")).toString();
-        const QString to = rowText(seq, TxnBranch);
-        lines << (from.isEmpty() ? tr("The document was switched to branch %1.").arg(to)
-                                 : tr("The document was switched from branch %1 to branch %2.")
-                                       .arg(from, to));
-    }
-    else if (kind == QLatin1String("branch")) {
-        lines << tr("A branch was made here: %1").arg(name);
-    }
-    else if (kind == QLatin1String("trim")) {
-        lines << tr("Older rows or versions were taken out of the log: %1").arg(name);
-    }
-    else if (kind == QLatin1String("squash")) {
-        lines << tr("Several rows were put together into one: %1").arg(name);
-    }
-    else if (kind == QLatin1String("merge")) {
-        lines << tr("Another branch was merged into this one: %1").arg(name);
-    }
-    else if (kind == QLatin1String("import")) {
-        lines << tr("Another copy of the file was brought in: %1").arg(name);
-    }
-    else if (kind == QLatin1String("set")) {
-        lines << tr("The documents linked together were imported or merged as a set: %1").arg(name);
-    }
-    else if (kind == QLatin1String("request")) {
-        lines << tr("A file with changes was sent to be merged: %1").arg(name);
-    }
-    else if (kind == QLatin1String("drop")) {
-        lines << tr("A file that was sent is no longer kept: %1").arg(name);
-    }
-    else if (kind == QLatin1String("login")) {
-        lines << tr("Someone connected to the shared session: %1").arg(name);
-    }
-    else {
-        // A step that came to nothing
-        lines << (kind == name || name.isEmpty() ? kind : QStringLiteral("%1: %2").arg(kind, name));
-    }
-    lines << tr("This row is a record: it changed nothing in the document, so there is nothing to "
-                "undo.");
-    return lines.join(QLatin1Char('\n'));
-}
-
-QString TransactionLogView::rowSummary(int64_t seq)
-{
-    // The step in words (register 649 item 8, the user: "make it use human
-    // readable words to describe the operations ... at least tell user which
-    // objects/views involved, and what type of operation"): what it was and
-    // where, a line for each object it changed -- made, deleted, changed, its
-    // display -- and its recompute in one.
-    auto cached = _summaries.find(seq);
-    if (cached != _summaries.end())
-        return cached->second;
-    auto l = log();
-    if (!l)
-        return {};
-    const auto* head = _txnModel->rowHead(seq);
-    if (head && head->record) {
-        const QString text = wrapToolTip((QStringList {recordText(seq), QString()}
-                                          + rowFields(seq)).join(QLatin1Char('\n')), true);
-        _summaries[seq] = text;
-        return text;
-    }
-    const QString kind = rowText(seq, TxnKind);
-    QString what;
-    if (kind == QLatin1String("user")) {
-        what = tr("your step");
-    }
-    else if (kind == QLatin1String("implicit")) {
-        what = tr("a change made without a step of its own");
-    }
-    else if (kind == QLatin1String("recompute")) {
-        what = tr("a recompute");
-    }
-    else if (kind == QLatin1String("undo") || kind == QLatin1String("redo")) {
-        // what it undid or redid, by its name
-        QString of;
-        const qlonglong inverts = rowText(seq, TxnInverts).toLongLong();
-        // from the store: the row it undid may be filtered out of the list
-        try {
-            for (const auto& t : inverts ? l->store().transactionsBetween(inverts, inverts, false)
-                                         : std::vector<App::LogTransaction>())
-                of = QString::fromStdString(t.name);
-        }
-        catch (Base::Exception& e) {
-            FC_ERR("transaction log view: " << e.what());
-        }
-        // nothing where the name says it: "Undo Pad"
-        what = of.isEmpty() ? (kind == QLatin1String("undo") ? tr("an undo") : tr("a redo"))
-                            : QString();
-    }
-    else {
-        what = kind;
-    }
-    const QString view = rowText(seq, TxnView);
-    const QString title = rowText(seq, TxnName);
-    what = what.isEmpty() ? title : QStringLiteral("%1 -- %2").arg(title, what);
-    if (view == tr("3D view"))
-        what += tr(", in the 3D view");
-    else if (!view.isEmpty() && view != tr("every view"))
-        what += tr(", in %1").arg(view);
-    QStringList lines {what};
-    try {
-        struct Owner
-        {
-            bool made {false};
-            bool deleted {false};
-            QStringList changes;
-            QStringList display;
-            std::string cname;
-            std::string labelRef;
-        };
-        std::map<long, Owner> owners;
-        std::vector<long> order;
-        QStringList documentChanges;
-        std::set<long> recomputed;
-        auto read = [&l](const std::string& ref) {
-            App::CapturedValue v;
-            return !ref.empty() && l->readValue(ref, v) ? v.fragment : std::string();
-        };
-        for (const auto& op : l->store().ops(seq)) {
-            if (op.derived) {
-                recomputed.insert(op.cid);
-                continue;
-            }
-            QString change;
-            if (op.op == "addprop") {
-                change = tr("added %1").arg(editorName(op.prop));
-            }
-            else if (op.op == "delprop") {
-                change = tr("removed %1").arg(editorName(op.prop));
-            }
-            else if (op.op == "set") {
-                const QString name = editorName(op.prop);
-                const QString type = QString::fromStdString(op.ptype);
-                if (type.contains(QLatin1String("Shape"))) {
-                    // a shape is named, not shown
-                    change = name;
-                }
-                else if (type.contains(QLatin1String("LinkList"))) {
-                    // the members put in and taken out, by internal name
-                    const QStringList before = fragmentValues(read(op.vbefore));
-                    const QStringList after = fragmentValues(read(op.vafter));
-                    QStringList moved;
-                    for (const auto& n : after) {
-                        if (!before.contains(n))
-                            moved << QStringLiteral("+") + n;
-                    }
-                    for (const auto& n : before) {
-                        if (!after.contains(n))
-                            moved << QStringLiteral("-") + n;
-                    }
-                    change = moved.isEmpty() ? name
-                                             : QStringLiteral("%1 (%2)").arg(name, moved.join(
-                                                   QStringLiteral(", ")));
-                }
-                else {
-                    const QString b = simpleValue(op.ptype, read(op.vbefore));
-                    const QString a = simpleValue(op.ptype, read(op.vafter));
-                    change = !a.isEmpty() && !b.isEmpty() ? QStringLiteral("%1 %2 -> %3").arg(name, b, a)
-                        : !a.isEmpty() ? QStringLiteral("%1 -> %2").arg(name, a)
-                                       : name;
-                }
-            }
-            if (op.ckind == "doc") {
-                if (!change.isEmpty())
-                    documentChanges << change;
-                continue;
-            }
-            auto found = owners.find(op.cid);
-            if (found == owners.end()) {
-                order.push_back(op.cid);
-                found = owners.emplace(op.cid, Owner()).first;
-            }
-            Owner& owner = found->second;
-            if (owner.cname.empty())
-                owner.cname = op.cname;
-            if (op.ckind == "obj" && op.prop == "Label")
-                owner.labelRef = op.vbefore.empty() ? op.vafter : op.vbefore;
-            if (op.op == "create")
-                owner.made = true;
-            else if (op.op == "remove")
-                owner.deleted = true;
-            else if (!change.isEmpty())
-                (op.ckind == "view" ? owner.display : owner.changes) << change;
-        }
-        // a list in the tip: its first names, the rest counted (register 649
-        // item 12: a row of hundreds of objects ran past the screen)
-        auto listed = [](const QStringList& names) {
-            constexpr int limit = Gui::TransactionListModel::TipNames;
-            QStringList shown;
-            for (const QString& name : names.mid(0, limit))
-                shown << Gui::TransactionListModel::clipTipLine(name);
-            QString text = shown.join(QStringLiteral(", "));
-            if (names.size() > limit)
-                text = tr("%1 ... and %2 more").arg(text).arg(names.size() - limit);
-            return text;
-        };
-        QStringList made;
-        QStringList deleted;
-        QStringList others;
-        for (long cid : order) {
-            const Owner& owner = owners[cid];
-            // one made or deleted is its line alone: what it kept of its
-            // properties, and of its display, is no change of their own
-            // (register 649 item 10)
-            const QString name = loggedName(_doc, l, cid, owner.cname, owner.labelRef);
-            if (owner.made) {
-                made << name;
-                continue;
-            }
-            if (owner.deleted) {
-                deleted << name;
-                continue;
-            }
-            if (!owner.changes.isEmpty())
-                others << tr("Changed %1: %2").arg(name, listed(owner.changes));
-            if (!owner.display.isEmpty())
-                others << tr("Display of %1: %2").arg(name, listed(owner.display));
-        }
-        if (!documentChanges.isEmpty())
-            others << tr("Changed the document: %1").arg(listed(documentChanges));
-        // one line for the objects made, one for those deleted, then the rest
-        QStringList owned;
-        if (!made.isEmpty())
-            owned << tr("Made %1").arg(listed(made));
-        if (!deleted.isEmpty())
-            owned << tr("Deleted %1").arg(listed(deleted));
-        owned << others;
-        for (int i = 0; i < owned.size() && i < SummaryOwners; ++i)
-            lines << owned[i];
-        if (owned.size() > SummaryOwners)
-            lines << tr("+%1 more").arg(owned.size() - SummaryOwners);
-        if (!recomputed.empty())
-            lines << (recomputed.size() == 1
-                          ? tr("and the recompute of 1 object")
-                          : tr("and the recompute of %1 objects").arg(recomputed.size()));
-    }
-    catch (Base::Exception& e) {
-        FC_ERR("transaction log view: " << e.what());
-    }
-    lines << QString() << rowFields(seq);
-    const QString text = wrapToolTip(lines.join(QLatin1Char('\n')), true);
-    _summaries[seq] = text;
-    return text;
-}
-
 bool TransactionLogView::eventFilter(QObject* obj, QEvent* ev)
 {
     // The Name's tooltip, and a grey row's Kind's: the row's summary, made
@@ -4009,7 +3442,7 @@ bool TransactionLogView::eventFilter(QObject* obj, QEvent* ev)
         const auto* head = seq ? _txnModel->rowHead(seq) : nullptr;
         if (seq && (index.column() == TxnName
                     || (index.column() == TxnKind && head && head->record))) {
-            QToolTip::showText(help->globalPos(), rowSummary(seq), _transactions->viewport());
+            QToolTip::showText(help->globalPos(), _rowTips->text(seq), _transactions->viewport());
             return true;
         }
     }
@@ -4236,7 +3669,7 @@ void TransactionLogView::onTransactionSelected()
     if (_opsModel->rowCount() == 0) {
         const auto* head = _txnModel->rowHead(seq);
         const QString script = _txnModel->script(seq);
-        const QString words = head && head->record ? recordText(seq) : QString();
+        const QString words = head && head->record ? _rowTips->record(seq) : QString();
         _value->setPlainText(words.isEmpty()        ? script
                                  : script.isEmpty() ? words
                                                     : words + QStringLiteral("\n\n") + script);

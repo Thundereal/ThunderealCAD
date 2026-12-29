@@ -63,6 +63,7 @@ struct LogOp;
 namespace Gui {
 class TransactionListModel;
 class TransactionOpsModel;
+class TransactionRowTips;
 namespace DockWnd {
 
 class TransactionDiffBar;
@@ -156,8 +157,6 @@ private Q_SLOTS:
     void saveColumns();
     /// Which columns show, and "Reset columns"
     void onHeaderContextMenu(const QPoint& pos);
-    /// Every column's text of row `seq` that has one, a line each
-    QStringList rowFields(int64_t seq) const;
 
 public Q_SLOTS:
     /// Merge branch `name` into the one the document is on
@@ -284,16 +283,8 @@ private:
     /// The rows, the versions and what the panes say of them, emptied
     void clearRows();
     void appendTransactions(int64_t fromSeq);
-    /// The row's summary in words, the Name's tooltip (register 649 item 8)
-    QString rowSummary(int64_t seq);
-    /** What a record -- a grey row, one that changed nothing -- is, in
-     * sentences a user can read (register 960): the Name's and the Kind's
-     * tooltip, and what the value pane begins with when it is selected.
-     */
-    QString recordText(int64_t seq) const;
-    /// The rows' summaries made so far (rowSummary), let go of on a reload
-    /// or a rename
-    std::map<int64_t, QString> _summaries;
+    /// The Name's tooltips, let go of on a reload or a rename
+    std::unique_ptr<TransactionRowTips> _rowTips;
     bool eventFilter(QObject* obj, QEvent* ev) override;
     /// The ops of the rows (seq, parent) as a tree by owner (register 649)
     void showOps(const std::vector<std::pair<int64_t, int64_t>>& rows);

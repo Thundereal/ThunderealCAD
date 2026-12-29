@@ -144,6 +144,8 @@ public:
     QString rowView(int64_t seq) const;
     /// The name the list shows a row under, filtered away or not
     QString rowName(int64_t seq) const;
+    /// What row `seq` has in `column`, filtered away or not
+    QString cellText(int64_t seq, int column) const;
     /// The objects shown in a row's Objects cell; the rest are counted
     static constexpr int ObjectsShown = 3;
     /// The names a row's tooltip lists, each at most TipLineWidth long; the

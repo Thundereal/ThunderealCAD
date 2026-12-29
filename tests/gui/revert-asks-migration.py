@@ -221,6 +221,17 @@ def run():
         holds_run_out()
         reverted = revert(doc, boxes)
         action = refreshAction()
+        # The grey window is the load's: sampled from when the document says
+        # it is loading. Sampled from the revert's return, a load not begun
+        # within half a second found Refresh lit, and the loop ended there
+        # with no grey sample at all (register 525: alone on a quiet box,
+        # 1 run in 3 and 1 in 5)
+        loaded = FreeCAD.getDocument(doc.Name)
+        began = time.time()
+        while not loaded.Loading and time.time() - began < 10:
+            pump(1)
+        note("INFO revert, No: Document.Loading %s after %.2f s" % (
+            loaded.Loading, time.time() - began))
         samples = []
         t0 = time.time()
         while time.time() - t0 < 30:

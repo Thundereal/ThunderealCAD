@@ -412,6 +412,7 @@ SET(FemTestsApp_SRCS
     femtest/app/test_solver_elmer.py
     femtest/app/test_solver_mystran.py
     femtest/app/test_solver_z88.py
+    femtest/app/test_fluidsection.py
     femtest/app/test_gmsh.py
 )
 

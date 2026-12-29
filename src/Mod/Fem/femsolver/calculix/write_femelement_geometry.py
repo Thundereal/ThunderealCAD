@@ -199,8 +199,9 @@ def liquid_section_def(obj, section_type):
         )
         return section_geo
     elif section_type == "LIQUID PUMP":
-        # flow and head by turns; ccx takes eight values from each line but the last
-        curve = [
+        # ccx does not use the first value, flow and head follow by turns; it takes eight values
+        # from each line but the last
+        curve = [""] + [
             f"{value:.13G}" for pair in zip(obj.PumpFlowRate, obj.PumpHeadLoss) for value in pair
         ]
         return "".join(",".join(curve[i : i + 8]) + "\n" for i in range(0, len(curve), 8))

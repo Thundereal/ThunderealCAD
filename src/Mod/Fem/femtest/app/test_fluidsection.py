@@ -39,7 +39,8 @@ class TestFluidSection(unittest.TestCase):
         for kind in self.section.getEnumerationsOfProperty("LiquidSectionType"):
             with self.subTest(kind):
                 for line in self.written(kind):
-                    self.assertTrue([float(value) for value in line.split(",")])
+                    # a pump's first value is empty
+                    self.assertTrue([float(value) for value in line.split(",") if value])
 
     def testAPipeByWhiteColebrook(self):
         """Area, diameter, length (ccx takes the element's), grain diameter, form factor"""
@@ -50,10 +51,10 @@ class TestFluidSection(unittest.TestCase):
         self.assertEqual(self.written("PIPE WHITE-COLEBROOK"), ["20,3,-1,0.0025,1"])
 
     def testAPump(self):
-        """Flow and head by turns, eight values in each line but the last"""
+        """An empty value, then flow and head by turns, eight values in each line but the last"""
         self.section.PumpFlowRate = [0, 1, 2, 3, 4]
         self.section.PumpHeadLoss = [30, 29.5, 26, 23, 18]
-        self.assertEqual(self.written("LIQUID PUMP"), ["0,30,1,29.5,2,26,3,23", "4,18"])
+        self.assertEqual(self.written("LIQUID PUMP"), [",0,30,1,29.5,2,26,3", "23,4,18"])
         self.section.PumpFlowRate = [0, 1, 2, 3]
         self.section.PumpHeadLoss = [30, 29, 26, 23]
-        self.assertEqual(self.written("LIQUID PUMP"), ["0,30,1,29,2,26,3,23"])
+        self.assertEqual(self.written("LIQUID PUMP"), [",0,30,1,29,2,26,3", "23"])

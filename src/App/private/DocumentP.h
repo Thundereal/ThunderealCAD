@@ -406,6 +406,11 @@ struct DocumentP
     /// `Version` carried, and the row of the log whose state it is -- and
     /// the stamp taken as a restore starts, kept once the restore is done.
     DiskStamp diskStamp;
+    /// The file FileName was set to last, and what was there then. Where the
+    /// document was not read from it, a save does not replace what another
+    /// saved there since (register 1390)
+    std::string namedFile;
+    DiskStamp namedStamp;
     std::string diskSaveId;
     int64_t diskSeq {0};
     DiskStamp readStamp;

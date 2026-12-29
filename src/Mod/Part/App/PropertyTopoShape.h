@@ -177,6 +177,8 @@ public:
     bool canDeferRestore() const override { return true; }
     bool isRestorePending() const override { return _RestorePending; }
     void setRestorePending(bool on) override { _RestorePending = on; }
+    bool isRestoreShort() const override { return _RestorePending && _RestoreShort; }
+    void setRestoreShort(bool on) override;
     //@}
 
     /** @name Blob storage (docs/SharedShapeStorage.md sec 12.3)
@@ -290,6 +292,7 @@ private:
     mutable int _HasherIndex = 0;
     mutable bool _SaveHasher = false;
     mutable bool _RestorePending = false;
+    bool _RestoreShort = false;
     /** Byte position of this shape in the document's shared store.
      *
      * Two lives, never at once: on save it is what the collect pass stamped

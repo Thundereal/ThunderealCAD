@@ -531,6 +531,13 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
             parsed.tables = std::move(set);
         }
     }
+    // Memory that is gone is no damage of the file, and nothing to keep
+    catch (const Standard_OutOfMemory&) {
+        throw Base::MemoryException();
+    }
+    catch (const Base::MemoryException&) {
+        throw;
+    }
     catch (const Standard_Failure& e) {
         FC_ERR("Failed to read the geometry in " << blob->hash() << ": " << e.GetMessageString());
         parsed = ParsedShape();
@@ -1136,6 +1143,17 @@ void PropertyPartShape::serveFromBlob()
     }
 }
 
+void PropertyPartShape::setRestoreShort(bool on)
+{
+    if (on && !_RestoreShort) {
+        auto owner = Base::freecad_dynamic_cast<App::DocumentObject>(getContainer());
+        FC_ERR((owner ? owner->Label.getStrValue() : getFullName())
+               << ": there is not enough memory to read its shape. The shape is still in the file, "
+                  "and is read when it is needed");
+    }
+    _RestoreShort = on;
+}
+
 void PropertyPartShape::ensureRestored() const
 {
     if (!_RestorePending)
@@ -1158,7 +1176,24 @@ void PropertyPartShape::ensureRestored() const
         // Cleared before serving: whatever runs below reads the property
         // again, and must find a settled state instead of re-entering.
         self->_RestorePending = false;
-        self->serveFromBlob();
+        const std::string hash = _RestoreHash;
+        // Still to be read, once there is memory for it
+        const auto stillPending = [&]() {
+            self->_RestoreHash = hash;
+            self->_RestorePending = true;
+            self->setRestoreShort(true);
+        };
+        try {
+            self->serveFromBlob();
+        }
+        catch (const Base::MemoryException&) {
+            stillPending();
+            throw;
+        }
+        catch (const std::bad_alloc&) {
+            stillPending();
+            throw;
+        }
     }
     else if (!owner || !owner->getDocument()) {
         self->_RestorePending = false;
@@ -1178,12 +1213,29 @@ void PropertyPartShape::ensureRestored() const
         // Cleared before serving: whatever runs below reads the property
         // again, and must find a settled state instead of re-entering.
         self->_RestorePending = false;
-        self->serveFromStore();
+        const uint64_t pos = _StorePos;
+        const auto stillPending = [&]() {
+            self->_StorePos = pos;
+            self->_RestorePending = true;
+            self->setRestoreShort(true);
+        };
+        try {
+            self->serveFromStore();
+        }
+        catch (const Base::MemoryException&) {
+            stillPending();
+            throw;
+        }
+        catch (const std::bad_alloc&) {
+            stillPending();
+            throw;
+        }
     }
     else {
         self->_RestorePending = false;
         owner->getDocument()->restoreDeferredFile(self);
     }
+    self->_RestoreShort = false;
     // The shape-content expansion Feature::onDocumentRestored() left for
     // the shape's arrival.
     if (auto feat = Base::freecad_dynamic_cast<Feature>(owner))
@@ -1236,6 +1288,7 @@ void PropertyPartShape::cancelRestorePending()
     if (!_RestorePending)
         return;
     _RestorePending = false;
+    _RestoreShort = false;
     // A store position is dropped the same way an archive entry is: the value
     // it would have produced has just been overwritten. So is a blob still
     // waiting to be handed over -- and the manager has to be told, or it

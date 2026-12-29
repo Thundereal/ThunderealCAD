@@ -7688,6 +7688,9 @@ static void collectPreMeshItems(App::Document *doc,
                     || feat->get_ShapeContentOwnerProperty())
                 continue;
         }
+        if (auto prop = vp->getObject()->getPropertyByName(vp->getShapePropertyName());
+            prop && prop->isRestoreShort())
+            continue;
         TopoDS_Shape shape;
         try {
             shape = vp->getShape().getShape();
@@ -8407,7 +8410,15 @@ void ViewProviderPartExt::updateVisual()
             ~FaultInScope() { slot = outer; }
         } scope{faultingIn, faultingIn};
         faultingIn = this;
-        missing = shapeStillMissing();
+        // One there was no memory for is not asked for again by a drawing: it
+        // comes here again when somebody needed it and it could be read
+        const auto prop = getObject()->getPropertyByName(getShapePropertyName());
+        try {
+            missing = (prop && prop->isRestoreShort()) || shapeStillMissing();
+        }
+        catch (const Base::MemoryException&) {
+            missing = true;
+        }
     }
     if (missing) {
         VisualTouched = true;

@@ -813,6 +813,13 @@ void TopoShape::importBrep(std::istream& str, int indicator)
         }
         setShape(aShape);
     }
+    // Memory that is gone is no damage of the data
+    catch (const Standard_OutOfMemory&) {
+        throw Base::MemoryException();
+    }
+    catch (const std::bad_alloc&) {
+        throw;
+    }
     catch (Standard_Failure& e) {
         THROWM(Base::CADKernelError, e.GetMessageString())
     }
@@ -840,6 +847,9 @@ void TopoShape::importBinary(std::istream& str)
         BinTools::GetInteger(str, locId);
         BinTools::GetInteger(str, orient);
     }
+    catch (const Standard_OutOfMemory&) {
+        throw Base::MemoryException();
+    }
     catch (const Standard_Failure& e) {
         THROWM(Base::CADKernelError, e.GetMessageString())
     }
@@ -852,6 +862,9 @@ void TopoShape::importBinary(std::istream& str)
         setShape(theShapeSet.Shape(shapeId));
         this->_Shape.Location(theShapeSet.Locations().Location (locId));
         this->_Shape.Orientation (anOrient);
+    }
+    catch (const Standard_OutOfMemory&) {
+        throw Base::MemoryException();
     }
     catch (Standard_Failure&) {
         THROWM(Base::RuntimeError, "Failed to read shape from binary stream")

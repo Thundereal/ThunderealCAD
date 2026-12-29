@@ -18923,6 +18923,90 @@ class TransactionTwoProcessCases(unittest.TestCase):
         doc = self.track(FreeCAD.openDocument(path))
         self.assertEqual(doc.Box.Length.Value, 20)
 
+    def cannotBeReadWhole(self, path):
+        """The file with what another program has added of a kind this one does
+        not know: in its objects, or in the rows of its history. Returns the
+        file as it was."""
+        import shutil
+        import sqlite3
+        import zipfile
+
+        whole = path + ".whole"
+        shutil.copyfile(path, whole)
+        with zipfile.ZipFile(whole) as z, zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as out:
+            for name in z.namelist():
+                data = z.read(name)
+                if name.endswith("History.db"):
+                    base = path + ".db"
+                    with open(base, "wb") as f:
+                        f.write(data)
+                    rows = sqlite3.connect(base)
+                    changed = rows.execute(
+                        "UPDATE name SET text='NoSuch::Kind' WHERE text='App::FeaturePython'"
+                    )
+                    self.assertEqual(changed.rowcount, 1)
+                    rows.commit()
+                    rows.close()
+                    with open(base, "rb") as f:
+                        data = f.read()
+                elif name == "Document.xml":
+                    self.assertIn(b"App::FeaturePython", data)
+                    data = data.replace(b"App::FeaturePython", b"NoSuch::Kind")
+                out.writestr(name, data)
+        return whole
+
+    def testASaveThatCannotTakeItAllWritesNothing(self):
+        """What another process saved comes whole, or the save stops with the
+        file as it was: it would be written over (register 1379)"""
+        import shutil
+
+        for schema, name in ((5, "Rows"), (4, "Found")):
+            with self.subTest(schema):
+                doc, path = self.made(name, schema)
+                self.other(
+                    path,
+                    "doc.BlobCompression = 'Deflate'\n"
+                    "doc.Box.Width = 30\n"
+                    "doc.commitTransaction()\n"
+                    "doc.openTransaction('more')\n"
+                    "doc.addObject('App::FeaturePython', 'FromElsewhere')",
+                    schema=schema,
+                )
+                whole = self.cannotBeReadWhole(path)
+                with open(path, "rb") as f:
+                    theirs = f.read()
+                self.edit(doc, "ours", lambda d: setattr(d.Box, "Length", 20))
+                # and again: it is no other file for having been looked at
+                for _ in range(2):
+                    with self.assertRaises(Exception) as caught:
+                        doc.save()
+                    self.assertIn("Not saved", str(caught.exception))
+                    pull = doc.getLastSavePull()
+                    self.assertTrue(pull["stopped"], pull)
+                    self.assertFalse(pull["merged"], pull)
+                    self.assertEqual(pull["pending"], "", pull)
+                    with open(path, "rb") as f:
+                        self.assertEqual(f.read(), theirs)
+                    self.assertEqual((doc.Box.Length.Value, doc.Box.Width.Value), (20, 10))
+                    self.assertTrue(doc.isFileChangedElsewhere())
+                # under another name it saves, and the file stays theirs
+                aside = os.path.join(self.dir, "Aside" + os.path.basename(path))
+                doc.saveCopy(aside)
+                self.assertTrue(os.path.exists(aside))
+                # once it can be read, the same save takes it in
+                shutil.copyfile(whole, path)
+                doc.save()
+                pull = doc.getLastSavePull()
+                self.assertTrue(pull["merged"], pull)
+                self.assertEqual(pull["stopped"], "", pull)
+                self.assertEqual((doc.Box.Length.Value, doc.Box.Width.Value), (20, 30))
+                self.assertIsNotNone(doc.getObject("FromElsewhere"))
+                FreeCAD.closeDocument(doc.Name)
+                doc = self.track(FreeCAD.openDocument(path))
+                self.assertEqual((doc.Box.Length.Value, doc.Box.Width.Value), (20, 30))
+                self.assertIsNotNone(doc.getObject("FromElsewhere"))
+                FreeCAD.closeDocument(doc.Name)
+
     # Register 1059: the file is a document of another making by now, put there
     # under the name this one has. Nothing of it is this document's to merge.
 

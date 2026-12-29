@@ -121,6 +121,7 @@ struct NotRestored
     std::string label;     ///< its label, where the document has it
     std::string property;  ///< empty for the object itself
     bool view {false};     ///< the property is its view provider's
+    bool link {false};     ///< a link that did not find what it names, and names it still
     std::string why;
 };
 
@@ -536,11 +537,11 @@ public:
      * value is what could be read, or the default, and a save writes that. In
      * the report view as it happened; the window says it in one box.
      */
-    const std::vector<NotRestored>& notRead() const;
+    std::vector<NotRestored> notRead() const;
     /// Adds to notRead() while the file of `container`'s document is read.
     /// `property` empty: the object as a whole
     static void noteNotRead(const PropertyContainer& container, const std::string& property,
-                            const std::string& why);
+                            const std::string& why, bool link = false);
     /// Whether \a obj still has a parked entry.
     bool hasDeferredFile(const Base::Persistence *obj) const;
     /// Whether anything at all is still parked, i.e. whether this document

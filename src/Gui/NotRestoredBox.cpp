@@ -155,18 +155,29 @@ private:
         return std::find(reach.begin(), reach.end(), doc) != reach.end();
     }
 
-    /// What becomes of it. `kept`: there are stored shapes that are missing or
-    /// damaged; `gone`: there are values that are other than they were
-    static QString whatOfIt(bool kept, bool gone)
+    struct Kinds
+    {
+        bool kept {false};   ///< stored shapes that are missing or damaged
+        bool links {false};  ///< links that do not find what they name
+        bool gone {false};   ///< values that are other than they were
+    };
+
+    /// What becomes of it
+    static QString whatOfIt(const Kinds& kinds)
     {
         QStringList parts;
-        if (kept) {
+        if (kinds.kept) {
             parts << QObject::tr("A stored shape, mesh or points that are missing or damaged are "
                                  "made again at the next recompute if they can be. Otherwise they "
                                  "stay empty, and saving keeps what the file has of them.");
         }
-        if (gone) {
-            parts << (kept ? QObject::tr("Everything else that is listed is saved as it is now. "
+        if (kinds.links) {
+            parts << QObject::tr("A link that does not find its document or object still names it. "
+                                 "It finds it again when that is back and the document is opened "
+                                 "anew.");
+        }
+        if (kinds.gone) {
+            parts << (kinds.kept || kinds.links ? QObject::tr("Everything else that is listed is saved as it is now. "
                                          "Keep a copy of the file before you save.")
                            : QObject::tr("It is saved as it is now. Keep a copy of the file before "
                                          "you save."));
@@ -182,8 +193,7 @@ private:
             return;
         }
         QStringList names;
-        bool kept = false;
-        bool gone = false;
+        Kinds kinds;
         const auto byWindow = std::exchange(_byWindow, {});
         for (const auto& name : std::exchange(_docs, {})) {
             auto doc = App::GetApplication().getDocument(name.c_str());
@@ -191,11 +201,13 @@ private:
                 continue;
             }
             auto lost = doc->lostValues();
-            kept = kept || !lost.empty();
+            kinds.kept = kinds.kept || !lost.empty();
             // One that is a part of its file says so in a box of its own
             if (byWindow.count(name) && doc->incompleteOf().empty()) {
-                const auto& more = doc->notRead();
-                gone = gone || !more.empty();
+                const auto more = doc->notRead();
+                for (const auto& each : more) {
+                    (each.link ? kinds.links : kinds.gone) = true;
+                }
                 lost.insert(lost.end(), more.begin(), more.end());
             }
             auto& told = _told[name];
@@ -212,7 +224,7 @@ private:
         showNotRestored(getMainWindow(), QObject::tr("Not everything could be read"),
                         QObject::tr("The document was opened, but not all of it could be read. "
                                     "This is not as it was saved:"),
-                        names, whatOfIt(kept, gone));
+                        names, whatOfIt(kinds));
     }
 
     std::set<std::string> _docs;

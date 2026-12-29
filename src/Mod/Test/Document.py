@@ -18923,11 +18923,11 @@ class TransactionTwoProcessCases(unittest.TestCase):
         doc = self.track(FreeCAD.openDocument(path))
         self.assertEqual(doc.Box.Length.Value, 20)
 
-    def cannotBeReadWhole(self, path, damaged=False):
+    def cannotBeReadWhole(self, path, damaged=False, value=False):
         """The file with what another program has added of a kind this one does
         not know: in its objects, or in the rows of its history; or with a
-        history that is not what the file says it is. Returns the file as it
-        was."""
+        history that is not what the file says it is; or with only a value of
+        such a kind. Returns the file as it was."""
         import hashlib
         import shutil
         import sqlite3
@@ -18960,8 +18960,9 @@ class TransactionTwoProcessCases(unittest.TestCase):
                             self.assertIn(was, entries[other])
                             entries[other] = entries[other].replace(was, now)
                 elif name == "Document.xml":
-                    self.assertIn(b"App::FeaturePython", data)
-                    data = data.replace(b"App::FeaturePython", b"NoSuch::Kind")
+                    kind = b"App::PropertyPercent" if value else b"App::FeaturePython"
+                    self.assertIn(kind, data)
+                    data = data.replace(kind, b"NoSuch::Kind")
                 entries[name] = data
             for name in z.namelist():
                 out.writestr(name, entries[name])
@@ -18972,7 +18973,7 @@ class TransactionTwoProcessCases(unittest.TestCase):
         file as it was: it would be written over (register 1379)"""
         import shutil
 
-        for schema, name in ((5, "Rows"), (5, "Damaged"), (4, "Found")):
+        for schema, name in ((5, "Rows"), (5, "Damaged"), (4, "Found"), (4, "Value")):
             with self.subTest(name):
                 doc, path = self.made(name, schema)
                 self.other(
@@ -18981,10 +18982,12 @@ class TransactionTwoProcessCases(unittest.TestCase):
                     "doc.Box.Width = 30\n"
                     "doc.commitTransaction()\n"
                     "doc.openTransaction('more')\n"
-                    "doc.addObject('App::FeaturePython', 'FromElsewhere')",
+                    "doc.addObject('App::FeaturePython', 'FromElsewhere')\n"
+                    "doc.Box.addProperty('App::PropertyPercent', 'Share')\n"
+                    "doc.Box.Share = 40",
                     schema=schema,
                 )
-                whole = self.cannotBeReadWhole(path, name == "Damaged")
+                whole = self.cannotBeReadWhole(path, name == "Damaged", name == "Value")
                 with open(path, "rb") as f:
                     theirs = f.read()
                 self.edit(doc, "ours", lambda d: setattr(d.Box, "Length", 20))

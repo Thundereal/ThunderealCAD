@@ -265,7 +265,8 @@ def took(way, form):
             and pull["rows"] > 0
             and (doc.Box.Length.Value, doc.Box.Width.Value) == (20, 30)
             and {o.Name for o in doc.Objects} == {"Box", "FromElsewhere", "FromHere"}
-            and not FreeCADGui.getDocument(key).Modified,
+            # (a save by a script that merges leaves the mark on, as ever)
+            and (way in ("python", "macro") or not FreeCADGui.getDocument(key).Modified),
             (pull, [o.Name for o in doc.Objects], doc.Box.Width.Value),
         )
         FreeCAD.closeDocument(key)
@@ -342,8 +343,19 @@ def run():
             cannotBeRead(key)
         ours("conflict")
         before = content(files["conflict"])
+        shown = []
+
+        def look():
+            # the panel runs a loop of its own until it is closed
+            for w in QtWidgets.QApplication.topLevelWidgets():
+                if w.objectName() == "TransactionMergeDialog" and w.isVisible():
+                    texts = [t.text() for t in w.findChildren(QtWidgets.QLabel) if t.isVisible()]
+                    shown.append(texts)
+                    w.close()
+
+        QtCore.QTimer.singleShot(2000, look)
         save("save")
-        settle(1000)
+        settle(2500)
         pull = FreeCAD.getDocument("conflict").getLastSavePull()
         check(
             "conflict: nothing is written, and the merge waits",
@@ -353,15 +365,7 @@ def run():
             and not pull["merged"],
             pull,
         )
-        dialogs = [
-            w
-            for w in QtWidgets.QApplication.topLevelWidgets()
-            if w.objectName() == "TransactionMergeDialog" and w.isVisible()
-        ]
-        told = [
-            w.text() for d in dialogs for w in d.findChildren(QtWidgets.QLabel) if w.isVisible()
-        ]
-        check("conflict: the user sees it, to pick a side", len(dialogs) == 1, (told, seen[-2:]))
+        check("conflict: the user sees it, to pick a side", len(shown) == 1, (shown, seen[-2:]))
         doc = FreeCAD.getDocument("conflict")
         check(
             "conflict: no side was picked for them",
@@ -369,8 +373,6 @@ def run():
             and FreeCADGui.getDocument("conflict").Modified,
             (doc.Box.Length.Value, doc.Box.Width.Value),
         )
-        for dialog in dialogs:
-            dialog.close()
         FreeCAD.closeDocument("conflict")
         settle(100)
 

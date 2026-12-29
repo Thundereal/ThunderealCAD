@@ -33,9 +33,13 @@ drawings are compared.
 The same where the part is made feature by feature, as a task panel makes it, with no recompute
 of the document before the drawing's; and where the part is in another file, open beside this
 one, changed and recomputed there first.
+
+First of all is before the open's own drawing is made: the pool the drawings wait in is held from
+before the open until the recompute has been asked for. Left to itself the drawing can be faster.
 """
 import os
 import re
+import threading
 import time
 import traceback
 import zipfile
@@ -195,10 +199,46 @@ def make(path, outside, ext=None):
     return edge
 
 
+class Held(QtCore.QRunnable):
+    """The threads' pool, one thread, kept busy until let go"""
+
+    def __init__(self):
+        super().__init__()
+        self.go = threading.Event()
+        self.pool = QtCore.QThreadPool.globalInstance()
+        self.threads = self.pool.maxThreadCount()
+        self.setAutoDelete(False)
+        self.pool.setMaxThreadCount(1)
+        self.pool.start(self)
+
+    def run(self):
+        self.go.wait(120)
+
+    def let_go(self):
+        self.go.set()
+        self.pool.setMaxThreadCount(self.threads)
+
+
+def held(does):
+    """Does it with the pool held, which it is given to let go"""
+    hold = Held()
+    try:
+        does(hold)
+    finally:
+        hold.let_go()
+
+
 def case(tag, path, edge, stored, worker, first, compared=False):
+    if first:
+        case_with(None, tag, path, edge, stored, worker, compared)
+    else:
+        held(lambda hold: case_with(hold, tag, path, edge, stored, worker, compared))
+
+
+def case_with(hold, tag, path, edge, stored, worker, compared):
     TDGEN.SetBool("StoreProjectedGeometry", stored)
     doc = FreeCAD.openDocument(path)
-    if first:
+    if not hold:
         settle(doc)
         doc.recompute()
         settle(doc)
@@ -212,6 +252,8 @@ def case(tag, path, edge, stored, worker, first, compared=False):
         check("%s: precondition: a worker made it" % tag, by_worker(doc))
     else:
         doc.recompute()
+        if hold:
+            hold.let_go()
         settle(doc)
     check("%s: the section is drawn" % tag, len(ends(section)) > 0 and "Invalid" not in section.State,
           (len(ends(section)), section.State))
@@ -229,6 +271,10 @@ def case(tag, path, edge, stored, worker, first, compared=False):
 
 
 def part_first(tag, path, edge, how, ext=None):
+    held(lambda hold: part_first_with(hold, tag, path, edge, how, ext))
+
+
+def part_first_with(hold, tag, path, edge, how, ext):
     TDGEN.SetBool("StoreProjectedGeometry", False)
     src = FreeCAD.openDocument(ext) if ext else None
     doc = FreeCAD.openDocument(path)
@@ -253,7 +299,9 @@ def part_first(tag, path, edge, how, ext=None):
         doc.commitTransaction()
     else:
         src.recompute()
+    check("%s: precondition: nor as the recompute is asked for" % tag, len(ends(section)) == 0)
     doc.recompute()
+    hold.let_go()
     settle(doc)
     check("%s: the section is drawn" % tag, len(ends(section)) > 0 and "Invalid" not in section.State,
           (len(ends(section)), section.State))

@@ -21,9 +21,11 @@ with getRenumbering(). Claims, threaded and with MakeInline:
     the step: through the Refine toggle on their own; the step taken off,
     each on its own or said in the view's tip;
   - a file saved with no projection stored and the Refine toggle and a step
-    move pending, opened and recomputed at once -- threaded (the open's
-    making not finished, the references the only evidence), inline, and with
-    a worker recomputing the model: the end of each the same as in a
+    move pending, opened and recomputed at once -- threaded, the pool the
+    makings wait in held from before the open until after the recompute (the
+    open's making not finished, the references the only evidence); threaded,
+    the open's making finished (measured against its table); inline; and
+    with a worker recomputing the model: the end of each the same as in a
     session, none on another edge;
   - the same file with its page not following the model, followed at once;
   - the same, with dimensions only on edges the change moves: nothing to
@@ -31,6 +33,7 @@ with getRenumbering(). Claims, threaded and with MakeInline:
 """
 
 import os
+import threading
 import time
 import traceback
 
@@ -357,7 +360,43 @@ def pending_file(name, follows=True, only=None):
     return path, made, session
 
 
+class Held(QtCore.QRunnable):
+    """The threads' pool, one thread, kept busy until let go"""
+
+    def __init__(self):
+        super().__init__()
+        self.go = threading.Event()
+        self.pool = QtCore.QThreadPool.globalInstance()
+        self.threads = self.pool.maxThreadCount()
+        self.setAutoDelete(False)
+        self.pool.setMaxThreadCount(1)
+        self.pool.start(self)
+
+    def run(self):
+        self.go.wait(120)
+
+    def let_go(self):
+        self.go.set()
+        self.pool.setMaxThreadCount(self.threads)
+
+
 def open_and_recompute(path, made, how):
+    held = Held() if how == "threaded" else None
+    try:
+        doc, info = opened_and_recomputed(path, how, held)
+    finally:
+        if held:
+            held.let_go()
+    settle(doc)
+    # the model recomputed: the step's edges moved
+    if not any(2.0 in (e[0][0], e[1][0]) for e in ends(doc.Section)):
+        note("INFO %s: the model was not recomputed" % how)
+    got = judge(doc, made, STEP_DOWN), doc.Section.getRenumbering(), info
+    FreeCAD.closeDocument(doc.Name)
+    return got
+
+
+def opened_and_recomputed(path, how, held):
     doc = FreeCAD.openDocument(path)
     info = None
     if how == "worker":
@@ -381,16 +420,17 @@ def open_and_recompute(path, made, how):
         info = {k: info.get(k) - before.get(k, 0) if isinstance(info.get(k), int) else info.get(k)
                 for k in ("Started", "Applied", "Unfit", "Failed", "Reason")}
     else:
+        if how == "drawn":
+            loaded(doc)
+            settle(doc)
+        if held or how == "drawn":
+            check("setup: %s: the section is %sdrawn as the recompute is asked for" % (
+                how, "" if how == "drawn" else "not "),
+                bool(ends(doc.Section)) == (how == "drawn"), len(ends(doc.Section)))
         if not doc.Page.KeepUpdated:
             doc.Page.KeepUpdated = True
         doc.recompute()  # at once: the open's making not waited for
-    settle(doc)
-    # the model recomputed: the step's edges moved
-    if not any(2.0 in (e[0][0], e[1][0]) for e in ends(doc.Section)):
-        note("INFO %s: the model was not recomputed" % how)
-    got = judge(doc, made, STEP_DOWN), doc.Section.getRenumbering(), info
-    FreeCAD.closeDocument(doc.Name)
-    return got
+    return doc, info
 
 
 def run():
@@ -412,7 +452,7 @@ def run():
              % (counts(session),))
         check("in a session: none on another edge, each in error says why",
               not session["silent"] and said_why(session), session)
-        for how in ("threaded", "inline", "worker"):
+        for how in ("threaded", "drawn", "inline", "worker"):
             pref.SetBool("MakeInline", how == "inline")
             j, r, info = open_and_recompute(path, made, how)
             note("INFO opened, recomputed at once (%s): %s %s %s" % (how, counts(j), r, info))
@@ -429,6 +469,9 @@ def run():
             if how == "threaded":
                 check("... threaded, the open's making not finished: measured by what the "
                       "references kept", r["Measured"] == "references", r)
+            if how == "drawn":
+                check("... threaded, the open's making finished: measured against its table",
+                      r["Measured"] == "table", r)
 
         pref.SetBool("MakeInline", False)
         path, made, session = pending_file("NotFollowing", follows=False)

@@ -4797,12 +4797,14 @@ fc_add_gui_test(GuiSheetAliasRedByTheme_tests_run sheet-alias-red-by-theme.py --
 fc_add_gui_test(GuiFileChooserDotsInEachTheme_tests_run file-chooser-dots-in-each-theme.py
                 --timeout 300)
 # ... on a scaled screen and with a large font too, by one sheet of each kind
-foreach(scale 1.25 1.5)
-    string(REPLACE "." "_" row "GuiFileChooserDots_${scale}x_tests_run")
-    fc_add_gui_test(${row} file-chooser-dots-in-each-theme.py --timeout 240)
-    set_property(TEST ${row} APPEND PROPERTY ENVIRONMENT
-                 "QT_SCALE_FACTOR=${scale}" "GT_RATIO=${scale}" "GT_SHEETS=ProDark Dark-modern")
-endforeach()
+fc_add_gui_test(GuiFileChooserDots_1_25x_tests_run file-chooser-dots-in-each-theme.py
+                --timeout 240)
+set_property(TEST GuiFileChooserDots_1_25x_tests_run APPEND PROPERTY ENVIRONMENT
+             "QT_SCALE_FACTOR=1.25" "GT_RATIO=1.25" "GT_SHEETS=ProDark Dark-modern")
+fc_add_gui_test(GuiFileChooserDots_1_5x_tests_run file-chooser-dots-in-each-theme.py
+                --timeout 240)
+set_property(TEST GuiFileChooserDots_1_5x_tests_run APPEND PROPERTY ENVIRONMENT
+             "QT_SCALE_FACTOR=1.5" "GT_RATIO=1.5" "GT_SHEETS=ProDark Dark-modern")
 fc_add_gui_test(GuiFileChooserDotsLargeFont_tests_run file-chooser-dots-in-each-theme.py
                 --timeout 240)
 set_property(TEST GuiFileChooserDotsLargeFont_tests_run APPEND PROPERTY ENVIRONMENT

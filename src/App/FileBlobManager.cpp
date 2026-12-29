@@ -1617,7 +1617,14 @@ std::map<std::string, BlobIndexEntry> FileBlobManager::readIndex(std::istream& f
                     entry.referrers.push_back(token);
                 }
             }
-            index[reader.getAttribute("n")] = std::move(entry);
+            // A file of this folder, "Box.Shape.brp": any other name is not
+            // one a save chose, and would be written or taken away as one
+            const std::string name = reader.getAttribute("n");
+            if (name.find_first_of("/\\") != std::string::npos || !Base::isInnerName(name)) {
+                FC_WARN("Not a file of this folder: '" << name << "' in " << path);
+                continue;
+            }
+            index[name] = std::move(entry);
         }
     }
     catch (const Base::Exception& e) {

@@ -6725,6 +6725,10 @@ fc_add_gui_test(GuiStartPageWithDamagedFiles_tests_run start-page-with-damaged-f
 fc_add_gui_test(GuiHalfReadIsNotItsFile_tests_run half-read-document-is-not-its-file.py
                 --timeout 180)
 
+# register 1412: STEPZ is unpacked and packed in a folder of its own, and leaves
+# what the common temporary folder has under its name
+fc_add_gui_test(GuiStepzOwnFolder_tests_run stepz-own-folder.py --timeout 180)
+
 # register 1377: opening a file again does not take the edits of its document away
 fc_add_gui_test(GuiOpenAgainKeepsWhatIsOpen_tests_run open-again-keeps-what-is-open.py
                 --timeout 180)

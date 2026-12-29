@@ -4016,10 +4016,9 @@ bool Document::saveAs()
                 App::DocumentParams::setDedupCongruentShapes(chosen.dedupCongruent);
             if (chosen.dedupGeometry != App::DocumentParams::getDedupCrossFileGeometry())
                 App::DocumentParams::setDedupCrossFileGeometry(chosen.dedupGeometry);
-            if (chosen.compact != (getDocument()->getSaveSchemaVersion() >= 5))
-                Command::doCommand(Command::Doc,
-                        "App.getDocument(\"%s\").SaveSchemaVersion = %d", DocName,
-                        chosen.compact ? (int)App::Document::getCurrentSchemaVersion() : 4);
+            // The name says the format by now, and App::Document::saveAs()
+            // takes it from there: into SaveSchemaVersion, and back out of it
+            // where nothing could be written
             std::string literal = Base::Tools::pythonLiteral(fn);
             Command::doCommand(Command::Doc,"App.getDocument(\"%s\").saveAs(%s)"
                                            , DocName, literal.c_str());

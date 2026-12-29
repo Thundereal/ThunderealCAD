@@ -18,9 +18,9 @@ The edge takes a pick near the vertex only where its hit is nearer the
 camera and the vertex more than 0.447 units (0.2 squared) from it; inside
 that the vertex takes it from the edge, if the pick gets that far. So the
 test looks at a corner one edge of which runs towards the camera, centred
-and zoomed in to 0.2 mm a pixel, and puts the pointer one pixel up that
+and zoomed in to 0.2 mm a point, and puts the pointer one point up that
 edge: the edge's hit under it is about 0.25 mm from the vertex and nearer.
-(At a fitted 100 mm box a pixel is a millimetre, and no pixel falls inside.)
+(At a fitted 100 mm box a point is a millimetre, and no point falls inside.)
 Measured on the desktop before the change (a 9x9 sweep around the vertex):
 there the datum made first gave the edge, the box made first the vertex, with
 UseNewRayPick off -- the single pick gathering the ray's whole sorted list,
@@ -35,7 +35,7 @@ or point mark no longer ends that search either. Where a datum line lies
 elsewhere it keeps what it had, claimed here in both creation orders: a line
 crossing the box's edge mid-span a millimetre behind it leaves the edge; a
 line in front of a face is the line; and a line in front of the edge near
-the corner, ten pixels up it, outside the vertex's pick radius, is the line
+the corner, ten points up it, outside the vertex's pick radius, is the line
 (within the radius a datum line gives way to the vertex, which
 GuiPickVertexOverDatum claims). On Linux (occt, 2026-12-05) main gave the
 edge for the datum line made after the box too, in both modes -- not traced
@@ -53,7 +53,7 @@ the vertex every time. The test prints those (INFO); it claims nothing there.
 
 Claims, by the user's steps -- the pointer moved and clicked through the
 window (QTest), preselection read before the click, selection after; the
-pointer one pixel up the edge from the vertex; UseNewRayPick off:
+pointer one point up the edge from the vertex; UseNewRayPick off:
   - a datum point on the corner, made before the box (the datum first in the
     scene): the vertex, both;
   - the same, made after the box (the box first): the vertex, both;
@@ -87,7 +87,7 @@ except ImportError:
     from PySide2 import QtTest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from window_picture import view_to_window  # noqa: E402
+from window_picture import view_ratio, view_to_window  # noqa: E402
 
 Qt = QtCore.Qt
 OUT = os.environ["GT_OUT"]
@@ -95,7 +95,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 V = FreeCAD.Vector
 S = {}
-MM_PER_PX = 0.2
+MM_PER_POINT = 0.2  # of the pointer's: on a screen of 2x two of the view's pixels
 
 
 def note(msg):
@@ -208,13 +208,13 @@ def make_datum(kind, corner, name=None):
 
 
 def centre_on(point):
-    """The camera centred on the point, MM_PER_PX millimetres a pixel."""
+    """The camera centred on the point, MM_PER_POINT millimetres a point."""
     cam = view().getCameraNode()
     direction = view().getViewDirection()
     position = point - direction * 500.0
     cam.position.setValue(position.x, position.y, position.z)
     cam.focalDistance.setValue(500.0)
-    cam.height.setValue(MM_PER_PX * view().getSize()[1])
+    cam.height.setValue(MM_PER_POINT * view().getSize()[1] / view_ratio(view()))
     pump(60)
     return cam, direction
 
@@ -280,12 +280,13 @@ def case(kind, datum_first, new_ray_pick=False, selectable=True):
     pump(30)
     cam, direction = centre_on(corner)
     vertex = vertex_name(box.Shape, corner)
-    # one pixel from the vertex's up the edge towards the camera
+    # one point from the vertex's up the edge towards the camera
+    ratio = view_ratio(view())
     x0, y0 = view().getPointOnViewport(corner)
     x1, y1 = view().getPointOnViewport(near)
     length = math.hypot(x1 - x0, y1 - y0)
-    x = round(x0 + (x1 - x0) / length)
-    y = round(y0 + (y1 - y0) / length)
+    x = round(x0 + ratio * (x1 - x0) / length)
+    y = round(y0 + ratio * (y1 - y0) / length)
     # the edge's point under the pointer, in 3D, from the vertex: the
     # pointer's offset on the screen over the sine of the edge's angle to
     # the view direction
@@ -358,8 +359,8 @@ def line_case(where, datum_first):
         base = target - direction * 5.0  # in front of the face
         centre = target
     else:
-        # ten pixels up the edge, in front of it
-        target = corner + unit * (10 * MM_PER_PX / sine)
+        # ten points up the edge, in front of it
+        target = corner + unit * (10 * MM_PER_POINT / sine)
         base = target - direction * 5.0
         centre = corner
     names = {"mid-edge": "EdgeLine", "face": "FaceLine", "near-corner": "NearLine"}
@@ -398,7 +399,8 @@ def line_case(where, datum_first):
     if where == "near-corner":
         radius = VIEW.GetFloat("PickRadius", 5.0)
         check(name + ": the pointer is outside the vertex's pick radius",
-              math.hypot(x - vx, y - vy) > 1.5 * radius, "%.1f px" % math.hypot(x - vx, y - vy))
+              math.hypot(x - vx, y - vy) / view_ratio(view()) > 1.5 * radius,
+              "%.1f points" % (math.hypot(x - vx, y - vy) / view_ratio(view())))
     FreeCADGui.Selection.clearSelection()
     pump(10)
     move(x, y)

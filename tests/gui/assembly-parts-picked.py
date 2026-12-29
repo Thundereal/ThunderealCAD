@@ -191,6 +191,24 @@ def on(part, *local):
     return tuple(part.Placement.multVec(FreeCAD.Vector(*local)))
 
 
+def closer(at):
+    """The view so near that 2 mm of a part are far more than the pointer
+    reaches, `at` in its middle; what puts it back"""
+    camera = view().getCameraNode()
+    height, position = camera.height.getValue(), camera.position.getValue().getValue()
+    camera.height = port().height() / 10.0  # ten points to the millimetre
+    back = view().getViewDirection() * camera.focalDistance.getValue()
+    camera.position.setValue(*(FreeCAD.Vector(*at) - back))
+    settle(0.3)
+
+    def restore():
+        camera.height = height
+        camera.position.setValue(*position)
+        settle(0.3)
+
+    return restore
+
+
 def joint(where, assembly):
     """Made, and changed, by clicks on the parts"""
     doc = assembly.Document
@@ -218,9 +236,11 @@ def joint(where, assembly):
     made = made[0]
     made.ViewObject.Proxy.editJoint(made.ViewObject)
     settle(0.8)
+    restore = closer(on(doc.Box, 5, 5, 10))
     click(on(doc.Box, 2, 2, 10))  # a side it has: both are given up
     click(on(doc.Box, 10, 8, 2))
     click(on(doc.Cylinder, 0, -2, 10))
+    restore()
     button(QtWidgets.QDialogButtonBox.Ok)
     got = sides(made)
     check(

@@ -1692,7 +1692,11 @@ bool Page2D::render(uint16_t viewId, uint16_t width, uint16_t height)
     bx::mtxSRT(viewMtx, residual, residual, 1.0f, 0.0f, 0.0f,
                -pageView.rotation, pageView.panX, pageView.panY, 0.0f);
 
-    vg::begin(ctx, viewId, width, height, pageView.devicePixelRatio);
+    // The canvas, the zoom and the pan are all in device pixels, so vg's
+    // unit is one of them on every screen. Told the screen's ratio it took
+    // the unit for a point, and drew hairlines and their fringe at half a
+    // pixel on a screen of 2x (register 1347).
+    vg::begin(ctx, viewId, width, height, 1.0f);
     // Text is drawn at its size on the device, its origin on a whole
     // device pixel (register 310): vg sees only the band, so it is told
     // what the view matrix does after it -- the same matrix, read off by
@@ -1709,8 +1713,7 @@ bool Page2D::render(uint16_t viewId, uint16_t width, uint16_t height)
     vg::transformScale(ctx, band, band);
     // one device pixel, in the units vg measures a stroke's width in
     // once the state scale is applied (its fringe width)
-    const float pixel = 1.0f
-        / (pageView.devicePixelRatio > 0.0f ? pageView.devicePixelRatio : 1.0f);
+    const float pixel = 1.0f;
     // An item whose box misses the frame is left out -- neither recorded
     // nor submitted -- so a zoomed-in frame costs what it shows, not the
     // whole page (register 761 (c)). The box goes through the same band

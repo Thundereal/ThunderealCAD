@@ -66,15 +66,15 @@ public:
     };
 
     /// Page-to-screen view: screen = translate(panX, panY) * rotate *
-    /// scale(zoom) * pagePoint. Pixels; rotation in radians, positive
-    /// turning the page clockwise on screen (y-down, Qt convention).
+    /// scale(zoom) * pagePoint. The device's own pixels: on a screen of 2x
+    /// the caller's points times two. Rotation in radians, positive turning
+    /// the page clockwise on screen (y-down, Qt convention).
     struct View
     {
         float panX = 0.0f;
         float panY = 0.0f;
         float zoom = 1.0f;
         float rotation = 0.0f;
-        float devicePixelRatio = 1.0f;
     };
 
     /// Records one item's content in page coordinates. Filled by the

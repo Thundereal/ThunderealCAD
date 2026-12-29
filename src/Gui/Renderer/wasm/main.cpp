@@ -4475,7 +4475,6 @@ static bool renderPageFrame()
                        BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH
                            | BGFX_CLEAR_STENCIL,
                        0x55585cff, 1.0f, 0);
-    s_pageView.devicePixelRatio = s_dpr;
     s_page->setView(s_pageView);
     s_page->render(viewId, uint16_t(s_width), uint16_t(s_height));
     bgfx::touch(viewId);
@@ -4648,7 +4647,6 @@ static void renderLayoutFrame()
         if (s_page && s_pageW > 0.0f) {
             // The view rect above places the cell; render() only
             // needs the rect's size for its projection.
-            c.pageView.devicePixelRatio = s_dpr;
             s_page->setView(c.pageView);
             s_page->render(vid, uint16_t(dw), uint16_t(dh));
         }

@@ -2661,7 +2661,29 @@ void MainWindow::setCustomTitleBar(bool enable)
             activeSub = qobject_cast<QMdiSubWindow*>(w);
         Base::StateLocker keeping(d->_keepActiveView);
         ViewArea::FocusHold keepFocus;
+#ifdef FC_OS_LINUX
+        // On X11 the window is placed by its content, and the platform's frame
+        // goes around that: above the upper edge the window had with a title
+        // bar of ours, which is content. It went up by one title bar with
+        // every switch there and back (register 1430). Its upper left corner
+        // is asked for again once the frame is there. Not on Wayland, where no
+        // window says where it is.
+        const bool keepCorner = !enable && isVisible() && !isMaximized() && !isFullScreen()
+            && !isMinimized() && QGuiApplication::platformName() == QLatin1String("xcb");
+        const QPoint corner = geometry().topLeft();
+#endif
         setMode(enable ? Mode::Custom : Mode::Native);
+#ifdef FC_OS_LINUX
+        if (keepCorner) {
+            // Before applyTitleBarParams() maximizes the window again: its
+            // timer is started after this one.
+            QTimer::singleShot(TitleBarSwitchSettle, this, [this, corner]() {
+                if (!isCustomTitleBar() && !isMaximized() && !isFullScreen() && !isMinimized()) {
+                    move(corner);
+                }
+            });
+        }
+#endif
         if (activeSub && d->mdiArea->activeSubWindow() != activeSub)
             d->mdiArea->setActiveSubWindow(activeSub);
     }

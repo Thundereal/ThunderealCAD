@@ -1483,6 +1483,12 @@ QPushButton {
     border-radius: 4px;
 }
 
+/* The button that chooses a file is as wide as it is high: no room beside its dots */
+Gui--FileChooser QPushButton {
+    min-width: 0px;
+    padding: 3px 0px;
+}
+
 Gui--PieButton {
     padding: 3px 4px;
 }

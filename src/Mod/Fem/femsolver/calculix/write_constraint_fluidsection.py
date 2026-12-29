@@ -120,6 +120,40 @@ def handle_fluidsection_liquid_inlet_outlet(inpfile, ccxwriter):
 
 
 # ********************************************************************************************
+def write_initial_mass_flow(f, ccxwriter):
+    """The flow a network with a pump begins its iterations with, half of the largest one of the
+    pump's curve. Without it ccx begins with the curve's volume flow for the mass flow, which is
+    too far off in mm and t for most networks to converge"""
+
+    if ccxwriter.analysis_type not in ["thermomech"]:
+        return
+
+    lines = []
+    for matgeoset in ccxwriter.mat_geo_sets:
+        section = matgeoset.get("fluidsection_obj")
+        if (
+            section is None
+            or section.SectionType != "Liquid"
+            or section.LiquidSectionType != "LIQUID PUMP"
+            or isinstance(matgeoset["ccx_elset"], str)
+        ):
+            continue
+        material = ccxwriter.document.getObject(matgeoset["mat_obj_name"]).Material
+        density = FreeCAD.Units.Quantity(material["Density"]).getValueAs("t/mm^3").Value
+        flow = density * max(section.PumpFlowRate, default=0) / 2
+        for element in matgeoset["ccx_elset"]:
+            nodes = ccxwriter.femmesh.getElementNodes(element)
+            # the flow belongs to the node in the middle
+            if flow > 0 and len(nodes) == 3:
+                lines.append(f"{nodes[2]},{flow:.13G}\n")
+    if lines:
+        f.write("\n***********************************************************\n")
+        f.write("** Flow to begin with\n")
+        f.write("*INITIAL CONDITIONS, TYPE=MASS FLOW\n")
+        f.writelines(lines)
+
+
+# ********************************************************************************************
 # TODO:
 # split method into separate methods and move some part into base writer
 # see also method handle_fluidsection_liquid_inlet_outlet

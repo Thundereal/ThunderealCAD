@@ -3,6 +3,7 @@
 """The sections of a pipe network in CalculiX's input file"""
 
 import io
+import math
 import os
 import shutil
 import tempfile
@@ -82,14 +83,44 @@ class TestFluidSection(unittest.TestCase):
 
     @unittest.skipUnless(settings.get_binary("Calculix", silent=True), "no CalculiX")
     def testANewPumpAndAPipe(self):
-        """The pump drives water through 20 m of a pipe of 8 mm, from 0.1 MPa to 0.1 MPa"""
+        """The pump drives water through a pipe, from 0.1 MPa to 0.1 MPa. By hand: the friction of
+        the pipe, by Colebrook, is the head of the curve"""
+        for diameter, length, by_hand in ((4, 5, 0.05075), (8, 20, 0.1475), (16, 100, 0.3385)):
+            with self.subTest(diameter=diameter, length=length):
+                self.assertAlmostEqual(
+                    self.flow(diameter, 1000 * length), by_hand, delta=0.005 * by_hand
+                )
+
+    def testTheFlowAPumpBeginsWith(self):
+        """Half of the curve's largest one, 4.17e5 mm^3/s of water, at the pump's middle node"""
+        fea = self.network(8, 20000)
+        with open(fea.inp_file_name, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("\n*INITIAL CONDITIONS, TYPE=MASS FLOW\n4,0.0002085\n", text)
+        self.assertLess(text.index("*INITIAL CONDITIONS"), text.index("*STEP"))
+        self.section.Document.getObject("Pump").LiquidSectionType = "PIPE WHITE-COLEBROOK"
+        fea.write_inp_file()
+        with open(fea.inp_file_name, encoding="utf-8") as f:
+            self.assertNotIn("*INITIAL CONDITIONS", f.read())
+
+    def flow(self, diameter, length):
+        """Of a new pump and a pipe, in kg/s"""
+        fea = self.network(diameter, length)
+        self.assertEqual(fea.ccx_run(), 0)
+        fea.load_results()
+        results = [obj for obj in fea.analysis.Group if obj.isDerivedFrom("Fem::FemResultObject")]
+        self.assertEqual(len(results), 1)
+        return max(abs(value) for value in results[0].MassFlowRate)
+
+    def network(self, diameter, length):
+        """Its input file written"""
         import Fem
         import Part
         from femtools import ccxtools
 
         folder = tempfile.mkdtemp(prefix="fluid-section-")
         self.addCleanup(shutil.rmtree, folder, True)
-        ends = [0, 10, 20, 20020, 20030]
+        ends = [0, 10, 20, 20 + length, 30 + length]
         at = [FreeCAD.Vector(0, y, 0) for y in ends]
         wire = self.doc.addObject("Part::Feature", "Wire")
         wire.Shape = Part.Wire([Part.makeLine(a, b) for a, b in zip(at, at[1:])])
@@ -101,10 +132,10 @@ class TestFluidSection(unittest.TestCase):
             ObjectsFem.makeElementFluid1D(self.doc, name) for name in ("Inlet", "Pump", "Outlet")
         )
         pump.LiquidSectionType = "LIQUID PUMP"
-        pipe = self.section
+        pipe = ObjectsFem.makeElementFluid1D(self.doc, "Pipe")
         pipe.LiquidSectionType = "PIPE WHITE-COLEBROOK"
-        pipe.ColebrookeArea = "50.2655 mm^2"
-        pipe.ColebrookeRadius = "4 mm"
+        pipe.ColebrookeArea = math.pi * diameter**2 / 4
+        pipe.ColebrookeRadius = diameter / 2
         outlet.LiquidSectionType = "PIPE OUTLET"
         inlet.InletPressure = outlet.OutletPressure = 0.1
         for i, section in enumerate((inlet, pump, pipe, outlet)):
@@ -135,10 +166,4 @@ class TestFluidSection(unittest.TestCase):
         fea.setup_working_dir(folder)
         fea.setup_ccx()
         fea.write_inp_file()
-        self.assertEqual(fea.ccx_run(), 0)
-        fea.load_results()
-        results = [obj for obj in analysis.Group if obj.isDerivedFrom("Fem::FemResultObject")]
-        self.assertEqual(len(results), 1)
-        # by hand: the friction of the pipe, by Colebrook, is the head of the curve
-        flow = max(abs(value) for value in results[0].MassFlowRate)
-        self.assertAlmostEqual(flow, 0.1475, delta=0.0007)
+        return fea

@@ -183,6 +183,7 @@ class FemInputWriterCcx(writerbase.FemInputWriter):
         write_femelement_material.write_femelement_material(inpfile, self)
         self.write_constraints_propdata(inpfile, self.member.cons_initialtemperature, con_itemp)
         write_femelement_geometry.write_femelement_geometry(inpfile, self)
+        con_fluidsection.write_initial_mass_flow(inpfile, self)
 
         # constraints independent from steps
         self.write_constraints_propdata(inpfile, self.member.cons_planerotation, con_planerotation)

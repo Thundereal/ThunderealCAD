@@ -104,6 +104,7 @@ struct FileFacts
     std::string version;        ///< "<num> <save id>"
     std::string lastModified;
     std::string lastModifiedBy;
+    std::string program;        ///< the root's `ProgramVersion`
     std::string uid;
     std::string created;
     std::string historyDb;
@@ -167,6 +168,7 @@ bool readFacts(const std::string& xml, FileFacts& facts)
         return false;
     const std::string schema = attributeAfter(xml, doc, xml.find('>', doc), "SchemaVersion");
     facts.schema = schema.empty() ? 0 : std::atoi(schema.c_str());
+    facts.program = attributeAfter(xml, doc, xml.find('>', doc), "ProgramVersion");
     auto property = [&](const char* name) -> size_t {
         const std::string key = std::string("<Property name=\"") + name + "\"";
         const size_t at = xml.find(key);
@@ -293,6 +295,7 @@ bool FileHistory::savedAs(const std::string& path, Saved& saved, std::string* re
     std::istringstream version(facts.version);
     version >> saved.version >> saved.saveId;
     saved.modifiedBy = facts.lastModifiedBy;
+    saved.program = facts.program;
     saved.hash = FileBlobManager::hashBytes(docXml);
     saved.history = !facts.historyDb.empty() || !facts.historyFile.empty();
     return true;

@@ -558,6 +558,17 @@ void PropertyContainer::Save (Base::Writer &writer) const
 }
 
 PropertyContainer::RestoreStats PropertyContainer::restoreStats;
+
+namespace App
+{
+// (declared in private/DocumentP.h, for the document that is being read)
+std::size_t& propertiesNotRead();
+std::size_t& propertiesNotRead()
+{
+    static std::size_t count = 0;
+    return count;
+}
+}  // namespace App
 std::size_t PropertyContainer::savedDefaults;
 std::size_t PropertyContainer::savedDefaultsUnknown;
 std::size_t PropertyContainer::savedDefaultsValue;
@@ -841,19 +852,23 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
             e.ReportException();
             FC_ERR(getFullName() << '.' << PropName << " (" << TypeName
                     << ") restore error.");
+            ++propertiesNotRead();
         }
         catch (const std::exception &e) {
             FC_ERR(getFullName() << '.' << PropName << " (" << TypeName
                     << ") restore error: " << e.what());
+            ++propertiesNotRead();
         }
         catch (const char* e) {
             FC_ERR(getFullName() << '.' << PropName << " (" << TypeName
                     << ") restore error: " << e);
+            ++propertiesNotRead();
         }
 #ifndef FC_DEBUG
         catch (...) {
             FC_ERR(getFullName() << '.' << PropName << " (" << TypeName
                     << ") restore error: Unknown C++ exception thrown\n");
+            ++propertiesNotRead();
         }
 #endif
         reader.readEndElement("Property",&guard);

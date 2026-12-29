@@ -7091,6 +7091,7 @@ Document::readObjects(Base::XMLReader& reader)
         }
         catch (const Base::Exception& e) {
             Base::Console().Error("Cannot create object '%s': (%s)\n", name.c_str(), e.what());
+            d->notReadWhole = true;
         }
     }
     if(!testStatus(Status::Importing))
@@ -10366,6 +10367,8 @@ void Document::restore(Base::XMLReader &reader,
     // and for it is of objects that go (register 1088)
     seenForget(this);
 
+    d->notReadWhole = false;
+    const std::size_t notRead = propertiesNotRead();
     d->restoreTiming.clear();
     FC_TIME_INIT(tRestore);
 
@@ -10386,6 +10389,8 @@ void Document::restore(Base::XMLReader &reader,
         Base::Console().Error("Invalid Document.xml: %s\n", e.what());
         setStatus(Document::RestoreError, true);
     }
+    if (propertiesNotRead() != notRead)
+        d->notReadWhole = true;
     // Before readFiles() moves a forward-only archive reader off the entry.
     endRestoreTap(reader);
 
@@ -19719,6 +19724,20 @@ bool Document::_importStateRow(Document& from, const std::string& file,
     return true;
 }
 
+namespace {
+/// Whether a document just read is without something its file has. For a save,
+/// which writes over that file next: it is in no document, and nobody would
+/// hear of it (register 1379)
+bool leftOut(const Document& doc, const DocumentP& d)
+{
+    return d.notReadWhole || doc.testStatus(Document::RestoreError)
+        || doc.testStatus(Document::PartialRestore);
+}
+
+const char* const notAllOfIt =
+    "the file as found: this program cannot read all of it, see the report view";
+}  // namespace
+
 Document::ImportResult Document::_importState(const std::string& path, const std::string& file,
                                               const std::string& saveId, const std::string& hash,
                                               const std::string& sender, int64_t baseSeq)
@@ -19794,13 +19813,10 @@ Document::ImportResult Document::_importState(const std::string& path, const std
         if (active && app.getActiveDocument() != active)
             app.setActiveDocument(active);
     };
-    // For a save, which writes over the file next: what this program could not
-    // read of it is in no document, and nobody would hear of it (register 1379)
-    if (opened && !d->pullLabel.empty()
-            && (theirs->testStatus(RestoreError) || theirs->testStatus(PartialRestore))) {
+    if (opened && !d->pullLabel.empty() && leftOut(*theirs, *theirs->d)) {
         closeTheirs();
         result.stoppedAt = -1;
-        result.reason = "the file as found: this program cannot read all of it, see the report view";
+        result.reason = notAllOfIt;
         return result;
     }
     Document* replay = nullptr;
@@ -20837,8 +20853,14 @@ Document::ImportResult Document::importFork(const std::string& path, const std::
         try {
             if (opened)
                 asFound = Document::openFileVersion(fork.history, found.num, false);
-            whole = replay->_importStateRow(*asFound, fork.file, ids, names, result, nullptr,
-                                            &same);
+            if (opened && !d->pullLabel.empty() && leftOut(*asFound, *asFound->d)) {
+                whole = false;
+                result.stoppedAt = -1;
+                result.reason = notAllOfIt;
+            }
+            else
+                whole = replay->_importStateRow(*asFound, fork.file, ids, names, result, nullptr,
+                                                &same);
         }
         catch (...) {
             if (opened && asFound)

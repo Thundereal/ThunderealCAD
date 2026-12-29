@@ -12271,7 +12271,8 @@ file is left byte for byte, nothing is merged, `getLastSavePull()['stopped']`
 has the reason, and a box says it and offers another name
 (`Base::FileException`). The next save tries again, and goes on with the
 branch the rows are on. A file without history whose document this program
-cannot read whole -- an object of a kind it does not have -- is one of these.
+cannot read whole -- an object or a value of a kind it does not have
+(`DocumentP::notReadWhole`) -- is one of these.
 
 It met every save by a command: Save, Save All, Save as a window closes, a
 macro. A command may not change a document that is still being filled in

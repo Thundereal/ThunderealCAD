@@ -71,6 +71,10 @@ class Transaction;
 
 using HasherMap = boost::bimap<StringHasherRef,int>;
 
+/// How many values PropertyContainer::Restore() could not read, in this process
+/// so far
+std::size_t& propertiesNotRead();
+
 // Pimpl class
 struct DocumentP
 {
@@ -547,6 +551,9 @@ struct DocumentP
     std::unordered_map<long, uint64_t> folderDirtyViews;
     uint64_t folderGen {1};
     uint64_t folderSaveGen {0};
+    /// The last restore left out an object or a property's value it could not
+    /// make or read, said in the report view alone (register 1379)
+    bool notReadWhole {false};
     /// A restore is past reading the file: what changes now is no longer
     /// what the file holds.
     bool restoreWatch {false};

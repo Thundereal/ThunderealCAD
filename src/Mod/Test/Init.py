@@ -60,5 +60,6 @@ FreeCAD.__unit_test__ += [
     "TruncatedDocument",
     "ArchiveNote",
     "OwnFileNames",
+    "SceneNodeNames",
     "PyCxxExceptions",
 ]

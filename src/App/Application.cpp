@@ -3754,6 +3754,13 @@ void processProgramOptions(const variables_map& vm, std::map<std::string,std::st
 
 void Application::initConfig(int argc, char ** argv)
 {
+    // Node types are the registered ones: ours and pivy's all are. A user's
+    // own setting stays.
+    if (!qEnvironmentVariableIsSet("COIN_NO_SOTYPE_DYNLOAD")
+        && qEnvironmentVariableIntValue("COIN_SOTYPE_DYNLOAD") <= 0) {
+        qputenv("COIN_NO_SOTYPE_DYNLOAD", "1");
+    }
+
     // find the home path....
     mConfig["AppHomePath"] = FindHomePath(argv[0]);
 

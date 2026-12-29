@@ -168,14 +168,18 @@ class DrawViewSymbolTest(unittest.TestCase):
         self.assertTrue("Invalid" in view.State, view.State)
         self.assertIn("NotAPlane is not a section plane", view.getStatusString())
 
-    def testAParametricTemplateWithNoScriptSaysWhich(self):
-        """A parametric template whose script cannot be read is in error,
-        naming it; it succeeded with nothing drawn (docs/TechDrawErrors.md 3.2)"""
-        tpl = FreeCAD.ActiveDocument.addObject("TechDraw::DrawParametricTemplate", "Param")
-        tpl.Template = "no_such_template_script.py"
-        FreeCAD.ActiveDocument.recompute()
-        self.assertTrue("Invalid" in tpl.State, tpl.State)
-        self.assertIn("no_such_template_script.py", tpl.getStatusString())
+    def testAParametricTemplateSaysWhatToUse(self):
+        """Template scripts are no longer supported: a parametric template is in
+        error and says what to use, and its path is kept (1356)"""
+        doc = FreeCAD.getDocument("TDAnno")
+        tpl = doc.addObject("TechDraw::DrawParametricTemplate", "Param")
+        doc.recompute()
+        self.assertIn("Up-to-date", tpl.State)
+        tpl.Template = "template.py"
+        doc.recompute()
+        self.assertIn("Invalid", tpl.State)
+        self.assertIn("Choose an SVG template for this page", tpl.getStatusString())
+        self.assertEqual(tpl.Template, "template.py")
 
 
 if __name__ == "__main__":

@@ -29,8 +29,6 @@
 #include <QCoreApplication>
 
 #include <Base/Exception.h>
-#include <Base/FileInfo.h>
-#include <Base/Interpreter.h>
 
 #include "DrawParametricTemplate.h"
 #include "DrawParametricTemplatePy.h"
@@ -44,7 +42,7 @@ PROPERTY_SOURCE(TechDraw::DrawParametricTemplate, TechDraw::DrawTemplate)
 DrawParametricTemplate::DrawParametricTemplate()
 {
     static const char *group = "Page";
-    ADD_PROPERTY_TYPE(Template ,(""), group, (App::PropertyType) App::Prop_None, "Template script");
+    ADD_PROPERTY_TYPE(Template ,(""), group, (App::PropertyType) App::Prop_None, "The script this template was drawn by. It is no longer run");
 }
 
 DrawParametricTemplate::~DrawParametricTemplate()
@@ -94,31 +92,14 @@ App::DocumentObjectExecReturn *DrawParametricTemplate::execute()
         return App::DocumentObject::StdReturn;
     }
 
-    // a template that draws nothing says why, naming its script
-    // (docs/TechDrawErrors.md 3.2)
-    Base::FileInfo tfi(temp);
-    if (!tfi.isReadable()) {
-        return new App::DocumentObjectExecReturn(
-            QCoreApplication::translate("TechDraw", "The template script %1 cannot be read")
-                .arg(QString::fromUtf8(temp.c_str()))
-                .toStdString(),
-            this);
-    }
-
-    try {
-        Base::Interpreter().runFile(temp.c_str(), true);
-    }
-    catch(const Base::Exception& e) {
-        // a template script that failed to run is a failed recompute, not a
-        // success; reporting it through a Python error left that error set for
-        // an unrelated later call to trip over, and told the document nothing
-        return new App::DocumentObjectExecReturn(
-            QCoreApplication::translate("TechDraw", "The template script %1 failed: %2")
-                .arg(QString::fromUtf8(tfi.fileName().c_str()), QString::fromUtf8(e.what()))
-                .toStdString(),
-            this);
-    }
-    return App::DocumentObject::StdReturn;
+    // Template scripts are no longer supported. The path is kept, and so is
+    // what was drawn; the error says what to use instead (register 1356)
+    return new App::DocumentObjectExecReturn(
+        QCoreApplication::translate(
+            "TechDraw",
+            "Template scripts are no longer run. Choose an SVG template for this page.")
+            .toStdString(),
+        this);
 }
 
 int DrawParametricTemplate::drawLine(double x1, double y1, double x2, double y2)

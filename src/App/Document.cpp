@@ -10445,13 +10445,22 @@ void Document::tellLost(DocumentObject *obj)
     }
 }
 
-const std::vector<NotRestored>& Document::notRead() const
+std::vector<NotRestored> Document::notRead() const
 {
-    return d->notRead;
+    // By the label each has now. As it was noted it may have had none yet, and
+    // an object that could not be read has that of a new one
+    auto list = d->notRead;
+    for (auto& each : list) {
+        if (auto obj = each.id ? getObjectByID(each.id) : nullptr) {
+            each.label = each.property.empty() && !each.view
+                ? obj->getNameInDocument() : obj->Label.getValue();
+        }
+    }
+    return list;
 }
 
 void Document::noteNotRead(const PropertyContainer& container, const std::string& property,
-                           const std::string& why)
+                           const std::string& why, bool link)
 {
     // For a save, which writes over the file that was read (register 1379)
     ++propertiesNotRead();
@@ -10474,6 +10483,7 @@ void Document::noteNotRead(const PropertyContainer& container, const std::string
     }
     one.property = property;
     one.view = view;
+    one.link = link;
     one.why = why;
     auto& list = doc->d->notRead;
     if (std::none_of(list.begin(), list.end(), [&one](const NotRestored& had) {
@@ -21964,7 +21974,7 @@ bool Document::afterRestore(const std::vector<DocumentObject *> &objArray, bool 
                         FC_ERR(obj->getFullName() << '.' << prop->getName() << ": " << errMsg);
                         d->addRecomputeLog(errMsg,obj);
                         setStatus(Document::PartialRestore, true);
-                        noteNotRead(*obj, prop->getName(), errMsg);
+                        noteNotRead(*obj, prop->getName(), errMsg, true);
                     }
                 }
             }

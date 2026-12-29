@@ -161,14 +161,14 @@ def of_the_format(ext):
     linked = FreeCAD.getDocument(make(far)).getObject("Plain7")
     make(near, linked, 31)
     close_all()
-    spoiled(far, ["Plain0"])
+    spoiled(far, ["Plain7"])  # the one the other links to: no other is read
     spoiled(near, ["Plain2"])
     STATE["boxes"] = []
     FreeCADGui.open(near)
     settle(2.5)
     text = STATE["boxes"][0][1] if STATE["boxes"] else ""
     check("%s: one box for two documents that open together" % ext,
-          len(STATE["boxes"]) == 1 and "Shape of Part 0" in text and "Shape of Part 2" in text,
+          len(STATE["boxes"]) == 1 and "Shape of Part 7" in text and "Shape of Part 2" in text,
           STATE["boxes"])
     close_all()
     values_not_read(ext)
@@ -195,7 +195,7 @@ def values_not_read(ext):
                                           text[at:], count=1)
                 at = text.index('<Object name="Box2"', at)
                 at = text.index('<Property name="Length"', at)
-                text = text[:at] + re.sub(r'value="[^"]*"', 'value="wide"', text[at:], count=1)
+                text = text[:at] + re.sub(r'value="[^"]*"', 'valu="1"', text[at:], count=1)
                 data = text.encode("utf-8")
             archive.writestr(info, data)
     STATE["boxes"] = []
@@ -205,7 +205,7 @@ def values_not_read(ext):
     note("INFO %s values not read: %r" % (ext, STATE["boxes"]))
     text = STATE["boxes"][0][1] if STATE["boxes"] else ""
     check("%s: one box names the object and the value that could not be read" % ext,
-          len(STATE["boxes"]) == 1 and "\nPart 1\n" in text and "\nLength of Part 2\n" in text,
+          len(STATE["boxes"]) == 1 and "\nBox1\n" in text and "\nLength of Part 2\n" in text,
           STATE["boxes"])
     check("%s: and says that a save writes what there is" % ext,
           "saved as it is now" in text and "Keep a copy" in text, text)

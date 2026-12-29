@@ -2373,8 +2373,9 @@ class TestDatumTarget(Base):
         c = PMI.moveTargets([t[2], t[1]])
         self.recompute()
         self.assertEqual((c.TypeId, c.Letter, c.getParentGroup()), ("PMI::Datum", "C", self.set))
-        # in the order of their numbers, which they keep
-        self.assertEqual(self.texts(c), ["C2", "C3"])
+        # in the order of their numbers, from 1: no drawing names them yet
+        self.assertEqual(self.texts(c), ["C1", "C2"])
+        self.assertEqual(c.Targets, [t[1], t[2]])
         self.assertEqual(self.texts(a), ["A1"])
         self.assertEqual([x.Views for x in [c] + c.Targets], [[one]] * 3)
         # the last one gone the datum stays, and the check says so

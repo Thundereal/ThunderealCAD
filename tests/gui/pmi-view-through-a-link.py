@@ -7,7 +7,7 @@ turned and moved link; behind a link in a moved App::Part; a Body that is itself
 in a moved App::Part; and the Body itself, not behind a link, as it was before. Looked at straight on its top where it is
 seen, PMI_View:
 
-  - shows what faces the reader and nothing else;
+  - shows what was selected and nothing else;
   - gives its plane to what is made in it, as it is straight on the part;
   - what is made in it lies toward the reader;
   - leaves the 3D view's camera where it is, and has it so when it is
@@ -179,6 +179,8 @@ def run(kind):
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc.Name, root.Name,
                                path + named(solid.Shape, "Face", V(20, 10, 10)))
+    # a new view has what is selected, and nothing else (1388)
+    Gui.Selection.addSelection(up)
     Gui.runCommand("PMI_View")
     settle()
     made = [o for o in doc.Objects if o.TypeId == "PMI::View"]
@@ -186,7 +188,7 @@ def run(kind):
         App.closeDocument(doc.Name)
         return
     view = made[0]
-    check(kind + ": what faces the reader is in it", view in up.Views)
+    check(kind + ": what was selected is in it", view in up.Views)
     check(kind + ": and nothing else", not aside.Views)
     check(kind + ": it gives its plane", view.AnnotationPlane)
     check(kind + ": the camera stays", camera().isSame(was, 1e-5))

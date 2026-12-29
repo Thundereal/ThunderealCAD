@@ -119,6 +119,11 @@ def drop(lines, target):
     return taken
 
 
+def status():
+    return " | ".join(w.text() for w in Gui.getMainWindow().statusBar().findChildren(
+        QtWidgets.QLabel) if w.text()) + Gui.getMainWindow().statusBar().currentMessage()
+
+
 def spot(doc, x, y, also=()):
     Gui.Selection.clearSelection()
     for obj in also:
@@ -192,20 +197,39 @@ def dragged(doc):
     check("3. its own datum does not take it", not drop([find("Datum A", "A1")], find("Datum A"))
           and doc.UndoCount == steps, (texts(doc), doc.UndoCount - steps))
     check("3. nor does a datum take a datum", not drop([find("Datum B")], find("Datum A")))
+    # another part, with a datum of its own
+    other = doc.addObject("Part::Box", "Other")
+    other.Placement.Base.x = 100
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Other", "Face6", 105, 5, 10)
+    Gui.runCommand("PMI_DatumTarget")
+    pump()
+    close_panel()
+    theirs = next(o for o in doc.Objects if o.TypeId == "PMI::AnnotationSet"
+                  and o.Part == other)
+    theirs.Label = "Other PMI"
+    steps = doc.UndoCount
+    check("3. a datum of another part does not take it, and why is said",
+          not drop([find("PMI", "Datum A", "A1")], find("Other PMI", "Datum A"))
+          and doc.UndoCount == steps and "another part" in status(), (doc.UndoCount, status()))
+    # its target goes, the box, made in no step of its own, stays
+    doc.undo()
+    pump()
 
 
 def out_of_it(doc):
     steps = doc.UndoCount
     drop([find("Datum A", "A2")], find("PMI"))
-    check("4. dropped on the set A2 is of a new datum, C", texts(doc) == {
-        "A": ["A1", "A3"], "B": ["B1", "B2"], "C": ["C2"]}, texts(doc))
-    check("4. ... which the tree shows", shown("PMI", "Datum C") == {"C2": {}}, shown("PMI"))
+    check("4. dropped on the set A2 is the first of a new datum, C", texts(doc) == {
+        "A": ["A1", "A3"], "B": ["B1", "B2"], "C": ["C1"]}, texts(doc))
+    check("4. ... which the tree shows", shown("PMI", "Datum C") == {"C1": {}}, shown("PMI"))
     check("4. one step", doc.UndoCount == steps + 1, (steps, doc.UndoCount))
     doc.undo()
     pump()
     drop([find("Datum A", "A2"), find("Datum A", "A3")], find("PMI"))
     check("4. two are of one new datum", texts(doc) == {
-        "A": ["A1"], "B": ["B1", "B2"], "C": ["C2", "C3"]}, texts(doc))
+        "A": ["A1"], "B": ["B1", "B2"], "C": ["C1", "C2"]}, texts(doc))
     doc.undo()
     pump()
 

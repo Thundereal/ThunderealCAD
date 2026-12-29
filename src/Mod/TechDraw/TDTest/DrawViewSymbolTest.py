@@ -1,6 +1,7 @@
 
 import FreeCAD
 import os
+import tempfile
 import unittest
 from .TechDrawTestUtilities import createPageWithSVGTemplate
 
@@ -32,6 +33,96 @@ class DrawViewSymbolTest(unittest.TestCase):
         FreeCAD.ActiveDocument.recompute()
 
         self.assertTrue("Up-to-date" in sym.State)
+
+    AwkwardStyles = ("Bob's", 'a 3" dash', "dash\\", "two\nlines")
+
+    def draftView(self):
+        """A Draft view of a line, on the page and drawn"""
+        import Draft
+
+        line = Draft.make_line(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(10, 5, 0))
+        view = FreeCAD.ActiveDocument.addObject("TechDraw::DrawViewDraft", "DraftView")
+        view.Source = line
+        self.page.addView(view)
+        FreeCAD.ActiveDocument.recompute()
+        self.assertIn("<path", view.Symbol)
+        return view
+
+    def stylesGiven(self):
+        """What Draft is given for a line style from here on, in a list"""
+        import Draft
+
+        given = []
+        real = Draft.get_svg
+
+        def noted(*args, **kwargs):
+            given.append(kwargs.get("linestyle"))
+            return real(*args, **kwargs)
+
+        Draft.get_svg = noted
+        self.addCleanup(setattr, Draft, "get_svg", real)
+        return given
+
+    def testADraftViewsLineStyleIsAText(self):
+        """A Draft view's line style is given to Draft as the text it is, whatever
+        is in it, and as nothing else: with a quote, a backslash or a new line the
+        view failed (1354)"""
+        view = self.draftView()
+        drawn = view.Symbol
+        given = self.stylesGiven()
+        for style in self.AwkwardStyles:
+            with self.subTest(style=style):
+                del given[:]
+                view.Symbol = ""
+                view.LineStyle = style
+                FreeCAD.ActiveDocument.recompute()
+                self.assertIn("Up-to-date", view.State)
+                self.assertEqual(given, [style])
+                # a style there is none of is drawn solid
+                self.assertEqual(view.Symbol, drawn)
+
+    def testADraftViewsLineStyleIsATextAtTheOpen(self):
+        """The same as a document is opened: a page kept up to date draws its
+        Draft views then (1354)"""
+        view = self.draftView()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for number, style in enumerate(self.AwkwardStyles):
+            with self.subTest(style=style):
+                view.LineStyle = style
+                view.purgeTouched()
+                self.page.purgeTouched()
+                path = os.path.join(folder.name, "Style%d.FCStd" % number)
+                FreeCAD.getDocument("TDAnno").saveCopy(path)
+                given = self.stylesGiven()
+                doc = FreeCAD.openDocument(path)
+                try:
+                    self.assertEqual(given, [style])
+                    self.assertIn("Up-to-date", doc.getObject("DraftView").State)
+                finally:
+                    FreeCAD.closeDocument(doc.Name)
+                    FreeCAD.setActiveDocument("TDAnno")
+
+    def testADraftViewsLineStyleIsATextToAWorker(self):
+        """The same in a recompute a worker makes (1354)"""
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetInt("Workers", 1)
+        self.addCleanup(group.RemInt, "Workers")
+        view = self.draftView()
+        doc = FreeCAD.getDocument("TDAnno")
+        pool = FreeCAD.workerPool(doc)
+        for number, style in enumerate(self.AwkwardStyles):
+            with self.subTest(style=style):
+                before = view.Symbol
+                view.LineStyle = style
+                view.Source.End = FreeCAD.Vector(20 + number, 5, 0)
+                self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+                self.assertTrue(pool.waitRecompute(120), pool.recomputeInfo())
+                self.assertEqual(pool.recomputeInfo()["ExecutedHere"], 0)
+                self.assertIn("Up-to-date", view.State)
+                self.assertEqual(view.LineStyle, style)
+                self.assertIn("<path", view.Symbol)
+                self.assertNotEqual(view.Symbol, before)
 
     def testASymbolWithBrokenSvgSaysWhere(self):
         """A symbol whose SVG does not parse draws nothing: it is in error and

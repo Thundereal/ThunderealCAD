@@ -359,6 +359,12 @@ public:
     bool setPath(const std::string& path);
     /// The history registered for the file at `path`, null if none.
     static std::shared_ptr<FileHistory> find(const std::string& path);
+    /** Where `path` leads if it is a symbolic link: through every link of a
+     * chain, a relative one from the folder it is in, to a name that is no link,
+     * whether there is a file yet or not. `path` as given if it is none; empty
+     * where the links lead to each other (register 1382).
+     */
+    static std::string linkEnd(const std::string& path);
     /** The canonical form of `path`: through links to folders, on Windows
      * through junctions, subst drives and 8.3 short names too (register
      * 1094). What is not there yet keeps its name below its nearest folder

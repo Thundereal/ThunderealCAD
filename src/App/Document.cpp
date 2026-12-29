@@ -9192,6 +9192,17 @@ bool Document::saveToFile(const char* filename) const
 
     const_cast<Document*>(this)->flushDeferredFiles();
 
+    // The file is written where the last of its links leads, so that every one of
+    // them is a link after it: one that led to a second link made that one a file,
+    // and the document's own stayed as it was (register 1382)
+    const std::string realfile = FileHistory::linkEnd(filename);
+    if (realfile.empty()) {
+        THROWM(Base::FileException,
+               "Not saved: its links lead to each other and to no file. The document is still "
+               "open with its changes: save it under another name. File",
+               Base::FileInfo(filename));
+    }
+
     signalStartSave(*this, filename);
 
     int compression = DocumentParams::getCompressionLevel();
@@ -9202,14 +9213,6 @@ bool Document::saveToFile(const char* filename) const
     // (register 933)
     bool beside = archive;
     const bool policy = archive && DocumentParams::getBackupPolicy();
-
-    std::string _realfile;
-    const char *realfile = filename;
-    QFileInfo qfi(QString::fromUtf8(filename));
-    if (qfi.isSymLink()) {
-        _realfile = qfi.symLinkTarget().toUtf8().constData();
-        realfile = _realfile.c_str();
-    }
 
     auto canonical_path = [](const char* filename) {
         try {
@@ -9241,7 +9244,7 @@ bool Document::saveToFile(const char* filename) const
     };
 
     //realpath is canonical filename i.e. without symlink
-    std::string nativePath = canonical_path(realfile);
+    std::string nativePath = canonical_path(realfile.c_str());
 #ifdef FC_OS_WIN32
     // std::filesystem's canonical form makes an 8.3 short name long, where
     // FileName and everything read from the file (blob paths, the folder
@@ -9250,7 +9253,7 @@ bool Document::saveToFile(const char* filename) const
     // nothing it takes away (TransactionLogJournal.md sec 38.12).
     if (FileHistory::samePath(realfile, nativePath)) {
         const QString given =
-            QDir::cleanPath(QFileInfo(QString::fromUtf8(realfile)).absoluteFilePath());
+            QDir::cleanPath(QFileInfo(QString::fromUtf8(realfile.c_str())).absoluteFilePath());
         nativePath = QDir::toNativeSeparators(given).toUtf8().constData();
     }
 #endif

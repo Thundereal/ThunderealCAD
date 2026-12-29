@@ -34,6 +34,7 @@
 # include <windows.h>
 #endif
 
+#include <filesystem>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -637,10 +638,63 @@ QString physicalPath(const QString& path)
 }   // namespace
 #endif
 
-std::string FileHistory::canonicalPath(const std::string& path)
+std::string FileHistory::linkEnd(const std::string& path)
 {
-    if (path.empty())
-        return path;
+    namespace fs = std::filesystem;
+    const auto clean = [](fs::path at) {
+        // "folder/" names the folder
+        if (!at.has_filename() && at.has_relative_path())
+            at = at.parent_path();
+        // ".." is taken after the folder before it, which may be a link too
+        if (at.native().find(fs::path("..").native()) == fs::path::string_type::npos)
+            return at;
+        std::error_code ec;
+        const bool up = at.filename() == "..";
+        const fs::path folder = fs::weakly_canonical(up ? at : at.parent_path(), ec);
+        if (ec)
+            return at;
+        return up ? folder : folder / at.filename();
+    };
+    // As many as Linux goes through
+    constexpr int most = 40;
+    QString at = QString::fromUtf8(path.c_str());
+    for (int step = 0; step <= most; ++step) {
+        const QFileInfo info(at);
+        if (!info.isSymLink())
+            return step ? at.toUtf8().constData() : path;
+        std::error_code ec;
+        const fs::path link = fs::absolute(fs::path(at.toStdU16String()), ec);
+        fs::path next = ec ? fs::path() : fs::read_symlink(link, ec);
+        if (ec || next.empty()) {
+            // A Windows shortcut, which is a link to Qt alone
+            at = info.symLinkTarget();
+            if (at.isEmpty())
+                return path;
+            continue;
+        }
+        if (next.is_relative()) {
+            const fs::path folder = fs::weakly_canonical(link.parent_path(), ec);
+            next = (ec ? link.parent_path() : folder) / next;
+        }
+        at = QString::fromStdU16String(clean(next).u16string());
+    }
+    return {};
+}
+
+std::string FileHistory::canonicalPath(const std::string& name)
+{
+    if (name.empty())
+        return name;
+    std::string path = name;
+    // A link to a file that is not there yet is known by that file's name, as it
+    // is when the file is there (register 1382)
+    if (QFileInfo(QString::fromUtf8(path.c_str())).isSymLink()) {
+        // (asked of the end: Qt says on Windows that a link is there, whatever
+        // it leads to)
+        const std::string end = linkEnd(path);
+        if (!end.empty() && !QFileInfo::exists(QString::fromUtf8(end.c_str())))
+            path = end;
+    }
 #ifdef FC_OS_WIN32
     // Qt goes through a symbolic link here, and not through a junction or a
     // subst drive, and it keeps an 8.3 short name (TEMP may be one); a save

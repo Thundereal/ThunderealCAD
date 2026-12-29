@@ -187,8 +187,8 @@ def liquid_section_def(obj, section_type):
         return section_geo
     elif section_type == "PIPE WHITE-COLEBROOK":
         colebrooke_area = obj.ColebrookeArea.getValueAs("mm^2").Value
-        colebrooke_diameter = 2 * obj.ColebrookeRadius.getValueAs("mm")
-        colebrooke_grain_diameter = obj.ColebrookeGrainDiameter.getValueAs("mm")
+        colebrooke_diameter = 2 * obj.ColebrookeRadius.getValueAs("mm").Value
+        colebrooke_grain_diameter = obj.ColebrookeGrainDiameter.getValueAs("mm").Value
         colebrooke_form_factor = obj.ColebrookeFormFactor
         section_geo = "{:.13G},{:.13G},{},{:.13G},{:.13G}\n".format(
             colebrooke_area,
@@ -199,12 +199,10 @@ def liquid_section_def(obj, section_type):
         )
         return section_geo
     elif section_type == "LIQUID PUMP":
-        section_geo = ""
-        for i in range(len(obj.PumpFlowRate)):
-            flow_rate = obj.PumpFlowRate[i]
-            top = obj.PumpHeadLoss[i]
-            section_geo = f"{section_geo + flow_rate:.13G},{top:.13G},\n"
-        section_geo = f"{section_geo}\n"
-        return section_geo
+        # flow and head by turns; ccx takes eight values from each line but the last
+        curve = [
+            f"{value:.13G}" for pair in zip(obj.PumpFlowRate, obj.PumpHeadLoss) for value in pair
+        ]
+        return "".join(",".join(curve[i : i + 8]) + "\n" for i in range(0, len(curve), 8))
     else:
         return ""

@@ -51,6 +51,7 @@
 
 #include "DlgDocumentPermissions.h"
 #include "MainWindow.h"
+#include "Widgets.h"
 
 using namespace Gui::Dialog;
 namespace Sec = App::ExpressionSecurity;
@@ -458,6 +459,7 @@ SandboxIndicator::SandboxIndicator(QWidget *parent)
     : QToolButton(parent)
 {
     setAutoRaise(true);
+    Gui::ToolTip::leaveToWidget(this);   // event() brings the text up to date
     connect(this, &QToolButton::clicked, this, &SandboxIndicator::toggleRouting);
     observer = std::make_unique<ParamObserver>(this);
     // The padlock is not to stay shut over a sandbox that did not start

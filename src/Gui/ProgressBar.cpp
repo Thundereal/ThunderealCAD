@@ -48,6 +48,7 @@
 #include "GeneralParams.h"
 #include "LiveViewInteraction.h"
 #include "MainWindow.h"
+#include "Widgets.h"
 #include "ProgressDialog.h"
 #include "WaitCursor.h"
 #include "RenderTiming.h"
@@ -725,6 +726,7 @@ ProgressBar::ProgressBar (SequencerBar* s, QWidget * parent)
     d->observeEventFilter = 0;
 
     setAttribute(Qt::WA_Hover);
+    ToolTip::leaveToWidget(this);   // none beside the detail popup: event()
     setFixedWidth(120);
 
     // write percentage to the center

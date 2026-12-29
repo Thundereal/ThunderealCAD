@@ -921,3 +921,48 @@ TEST_F(XMLReaderEntrySink, servedNameIsTheEntrysWhenItsOwnerRegistersMoreInAFold
     readWithSink(xml);
     expectEveryNameServedAsItIs(xml);
 }
+
+// A reader that throws leaves the marks of what it had begun. Whoever goes on after
+// that ends its own element, and reads what comes next (register 1363)
+TEST_F(ReaderTest, anElementEndsByItsMarkWhateverIsLeftInIt)
+{
+    // Arrange
+    givenDataAsXMLStream("<item name='a'><part><deep/></part><part/></item><item name='b'/>");
+    int outer = 0;
+    int next = 0;
+    std::vector<std::string> names;
+
+    // Act
+    Reader()->readElement("item", &outer);
+    names.emplace_back(Reader()->getAttribute("name"));
+    {
+        int part = 0;
+        int deep = 0;
+        Reader()->readElement("part", &part);
+        Reader()->readElement("deep", &deep);
+    }
+    Reader()->readEndElement("item", &outer);
+    Reader()->readElement("item", &next);
+    names.emplace_back(Reader()->getAttribute("name"));
+    Reader()->readEndElement("item", &next);
+
+    // Assert
+    EXPECT_EQ(names, (std::vector<std::string> {"a", "b"}));
+}
+
+TEST_F(ReaderTest, anElementThatHasEndedDoesNotEndByItsMark)
+{
+    // Arrange
+    givenDataAsXMLStream("<item><part/></item><item/>");
+    int item = 0;
+    int part = 0;
+
+    // Act
+    Reader()->readElement("item", &item);
+    Reader()->readElement("part", &part);
+    Reader()->readEndElement("part", &part);
+    Reader()->readEndElement("item", &item);
+
+    // Assert
+    EXPECT_THROW(Reader()->readEndElement("item", &item), Base::XMLParseException);  // NOLINT
+}

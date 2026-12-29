@@ -5419,6 +5419,8 @@ fc_add_gui_test(GuiPMIStep_tests_run pmi-step.py --timeout 300)
 # Datum targets (sec 10.11): PMI_DatumTarget on a datum and a face, its symbol
 # and its mark on the part.
 fc_add_gui_test(GuiPMITargets_tests_run pmi-targets.py --timeout 300)
+# register 1386: the datum of a target just made is active, and the next spots are its own
+fc_add_gui_test(GuiPMIActiveDatum_tests_run pmi-active-datum.py --timeout 300)
 
 # Frames of an Animation made by worker processes (docs/Animation.md 4.2):
 # taken in through the event loop, marked on the timeline, the pictures of

@@ -327,6 +327,9 @@ public:
     /// sec 32.11, 32.27): a value kept or let go, an object kept or no longer.
     /// No row says so, so nothing else does
     fastsignals::signal<void (const App::Document&)> signalLogKeptChanged;
+    /// Asks the window whether the document is modified, which knows of the
+    /// views as well (isChanged())
+    fastsignals::signal<void (const App::Document&, bool&)> signalAskChanged;
     /// signal after the log took a version of the document: a save, a
     /// snapshot, one of its own (register 966). Its row comes with no commit,
     /// so signalCommitTransaction does not tell of it
@@ -474,6 +477,10 @@ public:
     //@{
     /// Serve \a obj its parked entry; false when nothing was parked.
     bool restoreDeferredFile(Base::Persistence *obj);
+    /// Whether something was changed in it since it was read or saved: what is
+    /// lost if it is closed, to be read again (register 1377). Not a change is
+    /// what the read itself touches, as an object that lacks its link
+    bool isChanged() const;
     /// Whether \a obj still has a parked entry.
     bool hasDeferredFile(const Base::Persistence *obj) const;
     /// Whether anything at all is still parked, i.e. whether this document

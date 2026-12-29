@@ -632,6 +632,7 @@ struct DocumentP
     Connection connectTransactionRemove;
     Connection connectPinsReleased;
     Connection connectLogKept;
+    Connection connectAskChanged;
     Connection connectBranches;
     Connection connectSaveMerge;
     Connection connectAssignLook;
@@ -813,6 +814,8 @@ Document::Document(App::Document* pcDocument,Application * app)
     // so keeping or letting go is a change of the file like any other.
     d->connectLogKept = pcDocument->signalLogKeptChanged.connect(
         [this](const App::Document&) { setModified(true); });
+    d->connectAskChanged = pcDocument->signalAskChanged.connect(
+        [this](const App::Document&, bool& changed) { changed = isModified(); });
     // So is a branch made, moved, merged or let go (sec 35.18): a set's
     // import gives a file of it a branch in that file's history, which only
     // its save writes -- closed unsaved, the branch was gone with no word.
@@ -921,6 +924,7 @@ Document::~Document()
     d->connectOpenTransaction.disconnect();
     d->connectTransactionRemove.disconnect();
     d->connectLogKept.disconnect();
+    d->connectAskChanged.disconnect();
     d->connectBranches.disconnect();
     d->connectSaveMerge.disconnect();
     d->connectAssignLook.disconnect();

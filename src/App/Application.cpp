@@ -1358,11 +1358,20 @@ Document* Application::openDocumentPrivate(const char * FileName,
     // one file each saved over what the other had changed (register 1100)
     auto doc = getDocumentByPath(File.filePath().c_str(), PathMatchMode::MatchCanonical);
     if(doc) {
-        if(doc->testStatus(App::Document::PartialDoc)
-                || doc->testStatus(App::Document::PartialRestore)) {
+        // Not one that is whole and could not find all its links
+        // (PartialRestore). It has all its objects, and may have been edited:
+        // read again, it was closed for that with no question (register 1377)
+        if(doc->testStatus(App::Document::PartialDoc)) {
             // Here means a document is already partially loaded, but the document
             // is requested again, either partial or not. We must check if the
             // document contains the required object
+
+            // Not with a change in it, which would go with no question
+            if(doc->isChanged()) {
+                FC_WARN("'" << doc->Label.getValue() << "' is open in part and was changed. "
+                        "To have all of it, close it and open it again");
+                return isMainDoc ? doc : nullptr;
+            }
 
             if(isMainDoc) {
                 // Main document must be open fully, so close and reopen

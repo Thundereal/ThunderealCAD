@@ -337,7 +337,8 @@ class UnreadFileTest(_Base):
         """Document.xml with `other` in front of the properties of an object"""
         at = text.index("<ObjectData")
         found = re.compile(
-            r'<Object name="%s"[^>]*>.*?<Properties Count="(\d+)"[^>]*>(\s*<_Property [^>]*/>)*' % name,
+            r'<Object name="%s"[^>]*>.*?<Properties Count="(\d+)"[^>]*>' % name
+            + r"(\s*<_Property [^>]*/>)*",
             re.DOTALL,
         ).search(text, at)
         self.assertIsNotNone(found)
@@ -345,6 +346,26 @@ class UnreadFileTest(_Base):
         start, end = found.span(1)
         count = str(int(found.group(1)) + 1)
         return text[:start] + count + text[end : found.end()] + other + text[found.end() :]
+
+    def testInAnotherOrder(self):
+        """The entries stand as another program put them, not as they are asked for"""
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+        self.addCleanup(group.RemBool, "ArchiveRandomAccess")
+        for ext in FORMATS:
+            path = self.path("order" + ext)
+            members = ArchiveMembers.members(self.made(ext))
+            entries = [(info.filename, data) for info, data in members]
+            first = [entry for entry in entries if entry[0] == "Document.xml"]
+            rest = [entry for entry in entries if entry[0] not in ("Document.xml", "README.txt")]
+            with zipfile.ZipFile(path, "w") as out:
+                for name, data in first + sorted(rest, reverse=True):
+                    out.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
+            for by_list in (True, False):
+                with self.subTest(ext=ext, by_list=by_list):
+                    group.SetBool("ArchiveRandomAccess", by_list)
+                    doc = FreeCAD.openDocument(path)
+                    self.assertNotIn(0, [self.size(doc, *value) for value in self.VALUES])
+                    FreeCAD.closeDocument(doc.Name)
 
     def testPackedFast(self):
         """As `zip -1` marks its entries: taken for one that is not supported"""

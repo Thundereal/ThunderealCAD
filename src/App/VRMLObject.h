@@ -76,6 +76,14 @@ public:
     }
     /// True if \a resource keeps its own name in the transient directory.
     static bool keepsItsName(const std::string& resource);
+    /// \a resource as one of the document's own files. A VRML file may name
+    /// one beside its folder ("../maps/wood.png"): what leads out is put in
+    /// other letters ("__/maps/wood.png"). A scene keeps its name as long as
+    /// that ends up in the document's folder, since Coin follows it.
+    static std::string ownName(const std::string& resource);
+    /// The file \a resource has under the transient directory, relative to
+    /// it: `<resource>.blob` for a texture, in letters every system takes.
+    static std::string storedName(const std::string& resource);
     /// The archive entry of \a resource, `<Obj>.<Obj>/<path>`: the object
     /// named by the resource's own first segment, as Save always wrote it
     /// (this object's name for one with no segment).
@@ -87,6 +95,9 @@ protected:
     std::string getRelativePath(const std::string&, const std::string&) const;
     std::string fixRelativePath(const std::string&, const std::string&) const;
     void makeDirectories(const std::string&, const std::string&);
+    /// The resource's file in the transient directory, empty where it would
+    /// not lie in there
+    std::string storedPath(const std::string& resource) const;
 
 private:
     mutable std::string vrmlPath;

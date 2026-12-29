@@ -481,7 +481,7 @@ bool unpack(const std::string& data, const std::string& folder)
             // with a '/' in front, add_to_zip().
             std::string name = entry->getName();
             name.erase(0, name.find_first_not_of('/'));
-            if (!Base::isInnerName(name)) {
+            if (!Base::isInnerNameEverywhere(name)) {
                 Base::Console().error("Not a file of this result: %s\n", entry->getName().c_str());
                 return false;
             }

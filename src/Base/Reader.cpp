@@ -1997,11 +1997,22 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
             continue;
         }
         Base::FileInfo fi(_dir+'/'+entry.FileName);
+        const std::string keptName = StoredEntry::folderName(entry.FileName);
+        const std::string kept = _dir + '/' + keptName;
+        // nor through a link in it
+        if ((fi.exists() && !Base::liesInFolder(_dir, fi.filePath()))
+            || (Base::FileInfo(kept).exists() && !Base::liesInFolder(_dir, kept))) {
+            const std::string msg = "Not a file of this document's folder: " + entry.FileName;
+            FC_ERR(msg);
+            entry.Object->SetRestoreError(msg.c_str());
+            XMLReader::fileNotThere(entry);
+            seq.next();
+            continue;
+        }
         const auto unreadable = [&]() {
             XMLReader::fileUnreadable(entry, Base::FileReader(fi).storedEntry());
         };
         // Not read when it was saved, and kept as it was (Writer::writeUnread())
-        const std::string kept = _dir + '/' + StoredEntry::folderName(entry.FileName);
         if (!fi.exists() && Base::FileInfo(kept).exists()) {
             FC_ERR("Reading failed: " << kept);
             std::shared_ptr<const StoredEntry> stored;

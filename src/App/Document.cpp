@@ -8580,15 +8580,25 @@ void Document::_pullFromDisk(const std::string& file)
     const ImportResult imported = importFork(copy);
     d->lastPull.pulled = true;
     d->lastPull.rows = imported.rows;
-    if (!imported.branch.empty() && (imported.rows || imported.stoppedAt)) {
+    // What did not come would be written over by this save. The rows before it
+    // stay on their branch, which the next save's import goes on with; none of
+    // it is merged before all of it is there (register 1379).
+    if (imported.stoppedAt) {
+        d->lastPull.stopped = imported.reason;
+        d->lastPull.branch = imported.branch;
+        const std::string label = Label.getValue();
+        const std::string text = "Not saved: the file was saved by another program or on another "
+            "computer since '" + label + "' read it, and what was saved there could not all be "
+            "brought in (" + imported.reason + "). The file was left as it is. '" + label
+            + "' is still open with your changes: save again, or save it under another name. File";
+        THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
+    }
+    if (!imported.branch.empty() && imported.rows) {
         d->pullBranch = imported.branch;
         d->pullFile = file;
     }
     d->lastPull.branch = d->pullBranch;
-    if (imported.stoppedAt)
-        FC_WARN("'" << Label.getValue() << "': what another process saved came only in part: "
-                    << imported.reason);
-    else if (!imported.rows)
+    if (!imported.rows)
         FC_LOG("'" << getName() << "': nothing to bring from " << file << ": " << imported.reason);
     if (!d->pullBranch.empty()) {
         const MergeResult merged = mergeBranch(d->pullBranch);
@@ -19758,6 +19768,15 @@ Document::ImportResult Document::_importState(const std::string& path, const std
         if (active && app.getActiveDocument() != active)
             app.setActiveDocument(active);
     };
+    // For a save, which writes over the file next: what this program could not
+    // read of it is in no document, and nobody would hear of it (register 1379)
+    if (opened && !d->pullLabel.empty()
+            && (theirs->testStatus(RestoreError) || theirs->testStatus(PartialRestore))) {
+        closeTheirs();
+        result.stoppedAt = -1;
+        result.reason = "the file as found: this program cannot read all of it, see the report view";
+        return result;
+    }
     Document* replay = nullptr;
     bool scratch = false;
     try {

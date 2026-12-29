@@ -1177,9 +1177,11 @@ merges nothing: save this document under another name.</UserDocu>
       <Documentation>
         <UserDocu>getLastSavePull() -> dict
 What the last save took of the file as another process left it (sec 29.8):
-{'pulled', 'branch', 'rows', 'merged', 'unchanged', 'conflicts', 'seconds',
-'pending'}. 'pulled' is False when the save found the file as it had left
-it. 'conflicts' are the keys of the conflicts that stopped the save, and
+{'pulled', 'branch', 'rows', 'merged', 'unchanged', 'conflicts', 'stopped',
+'seconds', 'pending'}. 'pulled' is False when the save found the file as it
+had left it. 'stopped' says why not all of it could be brought in: the save
+stopped, and nothing was written; it is empty when all of it came.
+'conflicts' are the keys of the conflicts that stopped the save, and
 'pending' the branch whose merge the next save tries again, empty when
 none waits.</UserDocu>
       </Documentation>

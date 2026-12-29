@@ -47,6 +47,7 @@
 #include "FileHistory.h"
 #include "LibraryPaths.h"
 #include "TransactionLog.h"
+#include "WriteScope.h"
 #include "Transactions.h"
 #include "Document.h"
 #include "DocumentObject.h"
@@ -4966,6 +4967,11 @@ public:
         pcDoc = doc;
         FC_LOG("attaching " << doc->getName() << ", " << doc->getFileName());
         std::map<App::PropertyLinkBase*,std::vector<App::PropertyXLink*> > parentLinks;
+        // Found again, a link is what its own file has, unless what it finds is
+        // of another time (register 1400)
+        const auto isAsSaved = [doc](const PropertyXLink* link) {
+            return link->stamp == doc->LastModifiedDate.getValue();
+        };
         for(auto it=links.begin(),itNext=it;it!=links.end();it=itNext) {
             ++itNext;
             auto link = *it;
@@ -4976,8 +4982,12 @@ public:
                 continue;
             }
             auto obj = doc->getObject(link->objectName.c_str());
-            if(obj)
+            if(obj) {
+                std::optional<WriteScope> found;
+                if (isAsSaved(link))
+                    found.emplace(WriteCause::DeferredLoad);
                 link->restoreLink(obj);
+            }
             else if (doc->testStatus(App::Document::PartialDoc)) {
                 App::GetApplication().addPendingDocument(
                         doc->FileName.getValue(),
@@ -4990,6 +5000,9 @@ public:
                         << doc->getName() << "'");
         }
         for(auto &v : parentLinks) {
+            std::optional<WriteScope> found;
+            if (std::all_of(v.second.begin(), v.second.end(), isAsSaved))
+                found.emplace(WriteCause::DeferredLoad);
             v.first->setFlag(PropertyLinkBase::LinkRestoring);
             v.first->aboutToSetValue();
             for(auto link : v.second) {
@@ -5128,6 +5141,9 @@ public:
         }
         if(pcDoc!=&doc)
             return;
+        // A link whose file is closed names what it named, and is saved so: no
+        // change of the document it is in (register 1400)
+        const WriteScope apart(WriteCause::DeferredLoad);
         std::map<App::PropertyLinkBase*,std::vector<App::PropertyXLink*> > parentLinks;
         for(auto link : links) {
             link->setFlag(PropertyLinkBase::LinkDetached);

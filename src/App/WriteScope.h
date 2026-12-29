@@ -22,8 +22,11 @@ class Property;
  * WriteEffect bits of the answer and never asks about the cause itself.
  * The table is writeEffectsOf(), and tests/src/App/WriteScope.cpp pins it.
  *
- * ViewFit and Animation are set by a WriteScope; the rest is the document's
- * own state, which Document::writeEffects() adds.
+ * ViewFit and Animation are set by a WriteScope, and DeferredLoad where the
+ * value read late is told on to another document, and where a link into
+ * another file comes apart as that is closed or is found again as it is
+ * opened; the rest is the document's own state, which Document::writeEffects()
+ * adds.
  */
 namespace WriteCause
 {

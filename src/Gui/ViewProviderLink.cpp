@@ -26,6 +26,7 @@
 #ifndef _PreComp_
 # include <atomic>
 # include <cctype>
+# include <optional>
 # include <boost/algorithm/string/predicate.hpp>
 # include <Inventor/SoPickedPoint.h>
 # include <Inventor/actions/SoGetBoundingBoxAction.h>
@@ -60,6 +61,7 @@
 #include <App/GeoFeature.h>
 #include <App/GeoFeatureGroupExtension.h>
 #include <App/PropertyAppearance.h>
+#include <App/WriteScope.h>
 #include <Base/BoundBoxPy.h>
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
@@ -1669,6 +1671,16 @@ void LinkView::onLinkedIconChange(LinkInfoPtr info) {
 void LinkView::onLinkedUpdateData(LinkInfoPtr info, const App::Property *prop) {
     if(info!=linkInfo || !linkOwner || !linkOwner->isLinked() || info==linkOwner)
         return;
+    // What is linked to is still being read, its view made after the open has ended: the
+    // file's own value arriving late, of this link's document as little as of that one
+    // (register 1400)
+    std::optional<App::WriteScope> late;
+    if (const auto linked = info->pcLinked ? info->pcLinked->getObject() : nullptr;
+        linked && (linked->testStatus(App::ObjectStatus::Restore)
+                   || (linked->getDocument()
+                       && linked->getDocument()->testStatus(App::Document::Restoring)))) {
+        late.emplace(App::WriteCause::DeferredLoad);
+    }
     auto ext = linkOwner->pcLinked->getObject()->getExtensionByType<App::LinkBaseExtension>(true);
     if (ext && !(prop->getType() & App::Prop_Output) &&
             !prop->testStatus(App::Property::Output))

@@ -422,6 +422,40 @@ public:
     /// Save a copy under another name; `withHistory` false leaves the
     /// embedded history out of the copy (docs/TransactionLogJournal.md sec 13.3).
     bool saveCopy(const char* file, bool withHistory = true) const;
+    /** @name A file of which only a part could be read (register 1363)
+     *
+     * An object could not be read, and has its defaults, or the reading ended
+     * before all were (RestoreError). The document stays open, for what there is
+     * of it to be saved, and is not the file any more: it has no FileName, a save
+     * of it asks for a name, and no link finds the file in it.
+     */
+    //@{
+    /** While one lives, an open whose reading ended early leaves the document
+     * open too, as the window does for the user. Without one the open throws,
+     * and nothing of the file is open.
+     */
+    class AppExport KeepIncomplete
+    {
+    public:
+        KeepIncomplete();
+        ~KeepIncomplete();
+        KeepIncomplete(const KeepIncomplete &) = delete;
+        KeepIncomplete &operator=(const KeepIncomplete &) = delete;
+        static bool active();
+    };
+    /// The file; empty for any other document, and once saved under a name
+    const std::string& incompleteOf() const;
+    /// What was thrown, and how many objects have only their defaults
+    const std::string& incompleteWhy() const;
+    /// Throws what ended the reading, where something did
+    void throwIncomplete() const;
+    /// Take the document off its file. `why` where the read did not note it
+    void setIncomplete(const std::string& why = std::string());
+    /** restore(), for the user: where the file cannot be read, or only a part
+     * of it, the document is what it was, and this throws.
+     */
+    void revert();
+    //@}
     /** Where a plain save() writes: the document's own file, or a sibling with
      * the extension of the format, where that file's name has the other one's:
      *   - a file in a format other builds read, and the save is not: the

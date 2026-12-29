@@ -44,6 +44,7 @@
 #include <chrono>
 #include <functional>
 #include <map>
+#include <exception>
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
@@ -333,6 +334,15 @@ struct DocumentP
     bool historyNotRead {false};
     /// Edited since it was read or saved: Document::isChanged()
     bool changed {false};
+    /// The file only a part of which could be read into this, and why, until
+    /// it is saved under a name of its own (register 1363)
+    std::string incompleteOf;
+    std::string incompleteWhy;
+    /// What ended the reading, where the file is not read to its end: an
+    /// open tells who asked for it, but for the window
+    std::exception_ptr incompleteThrown;
+    /// A read into this has begun: what it had is gone
+    bool readBegan {false};
     /// The file the document was last read from or saved to, which has the
     /// history `History` names, under whatever name the next save goes.
     std::string historyPlace;

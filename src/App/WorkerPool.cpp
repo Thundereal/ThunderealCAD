@@ -6011,6 +6011,10 @@ int WorkerPool::serve()
                 if (!doc) {
                     why = "cannot open " + file;
                 }
+                else if (doc->testStatus(Document::RestoreError)) {
+                    // Nothing made of a part is the document's
+                    why = "only a part of the copy could be read: " + doc->incompleteWhy();
+                }
                 else {
                     if (auto label = header.find("label");
                         label != header.end() && label->is_string()) {

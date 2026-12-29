@@ -7121,6 +7121,19 @@ Document::readObjects(Base::XMLReader& reader)
     // attributes of the element we are standing on.
     restoreDefaults(reader, reader.getAttributeAsInteger(FC_ATTR_DEFAULTS, "0"));
     std::string objName;
+    // An object that cannot be read has its defaults, and those after it are
+    // read all the same: each is an element of its own (register 1363)
+    std::string whyNot;
+    std::set<DocumentObject*> unread(objs.begin(), objs.end());
+    const auto notRead = [&](const std::string& why) {
+        const std::string text = objName.empty() ? "an object without its name: " + why
+                                                 : objName + ": " + why;
+        FC_ERR("Exception while restoring " << getName() << '.' << text);
+        if (auto obj = objName.empty() ? nullptr : getObject(objName.c_str()))
+            obj->setStatus(ObjectStatus::Restore, false);
+        if (whyNot.empty())
+            whyNot = text;
+    };
     _FC_TIME_INIT(t);
     auto propStats = PropertyContainer::restoreStats;
     try {
@@ -7130,8 +7143,30 @@ Document::readObjects(Base::XMLReader& reader)
             seqRestore.next();
             int guard;
             reader.readElement("Object", &guard);
-            objName = reader.getAttribute("name");
-            readObject(reader);
+            objName.clear();
+            try {
+                objName = reader.getName(reader.getAttribute("name"));
+                readObject(reader);
+                unread.erase(getObject(objName.c_str()));
+            }
+            catch (const Base::XMLParseException&) {
+                throw;
+            }
+            catch (const Base::AbortException&) {
+                throw;
+            }
+            catch (const Base::MemoryException&) {
+                throw;
+            }
+            catch (const std::bad_alloc&) {
+                throw;
+            }
+            catch (const Base::Exception& e) {
+                notRead(e.what());
+            }
+            catch (const std::exception& e) {
+                notRead(e.what());
+            }
             reader.readEndElement("Object",&guard);
         }
     } catch (Base::XMLParseException &e) {
@@ -7140,6 +7175,17 @@ Document::readObjects(Base::XMLReader& reader)
         throw;
     }
     reader.readEndElement("ObjectData");
+    if (!whyNot.empty()) {
+        // A partial load reads some of the objects by intent
+        const auto count = std::count_if(unread.begin(), unread.end(), [](auto obj) {
+            return !obj->testStatus(App::PartialObject);
+        });
+        d->incompleteWhy = whyNot + "; "
+            + (count == 1 ? std::string("one object has")
+                          : std::to_string(count) + " objects have")
+            + " only the defaults";
+        setStatus(Document::RestoreError, true);
+    }
     FC_DURATION_PLUS(d->restoreTiming.data, t);
     d->restoreTiming.props = PropertyContainer::restoreStats - propStats;
     _adoptCarriedUids(objs);
@@ -8021,6 +8067,12 @@ bool Document::saveAs(const char* _file)
     try {
         // (save() says the log's values again once the file is in)
         saved = save();
+        if (saved && !d->incompleteOf.empty()) {
+            // A document as any, of the part there was
+            d->incompleteOf.clear();
+            d->incompleteWhy.clear();
+            setStatus(RestoreError, false);
+        }
         return saved;
     }
     catch (...) {
@@ -8173,8 +8225,66 @@ bool Document::isChanged() const
 }
 
 // Save the document under the name it has been opened
+const std::string& Document::incompleteOf() const
+{
+    return d->incompleteOf;
+}
+
+const std::string& Document::incompleteWhy() const
+{
+    return d->incompleteWhy;
+}
+
+void Document::throwIncomplete() const
+{
+    if (d->incompleteThrown)
+        std::rethrow_exception(d->incompleteThrown);
+}
+
+namespace
+{
+int keepingIncomplete = 0;
+}
+
+Document::KeepIncomplete::KeepIncomplete()
+{
+    ++keepingIncomplete;
+}
+
+Document::KeepIncomplete::~KeepIncomplete()
+{
+    --keepingIncomplete;
+}
+
+bool Document::KeepIncomplete::active()
+{
+    return keepingIncomplete != 0;
+}
+
+void Document::setIncomplete(const std::string& why)
+{
+    if (!why.empty())
+        d->incompleteWhy = why;
+    setStatus(RestoreError, true);
+    if (!isSaved())
+        return;
+    // Who the document is, not a change to it
+    Base::FlagToggler<> quiet(d->bookkeeping, false);
+    d->incompleteOf = FileName.getStrValue();
+    d->diskStamp = DiskStamp();
+    FC_ERR("Only a part of '" << d->incompleteOf << "' could be read (" << d->incompleteWhy
+            << "). It is open as a document of its own, and the file is as it was");
+    FileName.setValue("");
+    Label.setValue(Label.getStrValue() + " (incomplete)");
+}
+
 bool Document::save ()
 {
+    if (!d->incompleteOf.empty() && !isSaved()) {
+        THROWM(Base::RuntimeError,
+               "Not saved: only a part of '" + d->incompleteOf
+                   + "' could be read into this document. Save it under another name")
+    }
     if (testStatus(Document::VersionDoc)) {
         // Read-only as a partial document is (docs/TransactionLogJournal.md sec
         // 27.5 ruling 4); the Gui offers to save it anyway, with a warning.
@@ -10381,6 +10491,7 @@ void Document::restore(Base::XMLReader &reader,
 
     GetApplication().signalStartRestoreDocument(*this);
     setStatus(Document::Restoring, true);
+    d->readBegan = true;
     // Read again (a revert, a file replaced on disk): what was kept of it
     // and for it is of objects that go (register 1088)
     seenForget(this);
@@ -10398,14 +10509,35 @@ void Document::restore(Base::XMLReader &reader,
     d->partialLoadObjects.clear();
     for(auto &name : objNames)
         d->partialLoadObjects.emplace(name,true);
+    // Whatever is thrown, what was read stays, and whoever opens the file is
+    // told that there is more in it (setIncomplete(), register 1363)
+    setStatus(Document::RestoreError, false);
+    d->incompleteWhy.clear();
+    d->incompleteThrown = nullptr;
+    const auto incomplete = [this](const std::string& why) {
+        Base::Console().Error("Invalid Document.xml: %s\n", why.c_str());
+        d->incompleteWhy = d->incompleteWhy.empty() ? why : d->incompleteWhy + "; " + why;
+        setStatus(Document::RestoreError, true);
+    };
     try {
         Document::Restore(reader);
-    } catch (const Base::XMLParseException &) {
-        endRestoreTap(reader);
-        throw;
+    } catch (const Base::XMLParseException &e) {
+        // A Document.xml that is no XML is refused whole. One that is, and has
+        // not what is asked for next, was read as far as that
+        if (!reader.parseFailure().empty()) {
+            endRestoreTap(reader);
+            throw;
+        }
+        incomplete(e.what());
+        d->incompleteThrown = std::current_exception();
     } catch (const Base::Exception& e) {
-        Base::Console().Error("Invalid Document.xml: %s\n", e.what());
-        setStatus(Document::RestoreError, true);
+        incomplete(e.what());
+    } catch (const std::exception& e) {
+        incomplete(e.what());
+        d->incompleteThrown = std::current_exception();
+    } catch (...) {
+        incomplete("an unknown error");
+        d->incompleteThrown = std::current_exception();
     }
     if (propertiesNotRead() != notRead)
         d->notReadWhole = true;
@@ -12708,6 +12840,65 @@ void Document::_restoreAsVersion(const std::shared_ptr<FileHistory>& history,
     // A file the version's entries did not bring into the store
     LogFiles files(*this);
     restore(dir.c_str(), false, objNames);
+    // Named after its file, a part of it would be taken for the version
+    if (testStatus(RestoreError)) {
+        THROWM(Base::RuntimeError,
+               "only a part of the version could be read: " + d->incompleteWhy)
+    }
+}
+
+void Document::revert()
+{
+    // The user gives up what was changed since the save, for the file; not for
+    // a part of it. What there is, is kept until the file is read
+    struct Kept
+    {
+        const std::string dir = Application::getTempFileName("revert");
+        Kept() { Base::FileInfo(dir).createDirectory(); }
+        ~Kept() { Base::FileInfo(dir).deleteDirectoryRecursive(); }
+    } keep;
+    const std::string kept = keep.dir + "/kept.TStd";
+    bool have = false;
+    try {
+        have = saveCopy(kept.c_str());
+    }
+    catch (const Base::Exception& e) {
+        FC_WARN("'" << Label.getValue() << "' cannot be kept for a revert that fails: "
+                << e.what());
+    }
+    const DiskStamp stamp = d->diskStamp;
+    const std::string place = d->historyPlace;
+    std::string why;
+    std::exception_ptr thrown;
+    d->readBegan = false;
+    try {
+        restore();
+        if (!testStatus(RestoreError))
+            return;
+        why = d->incompleteWhy;
+    }
+    catch (...) {
+        // Nothing read yet, the document is as it was
+        if (!d->readBegan)
+            throw;
+        thrown = std::current_exception();
+    }
+    if (have) {
+        restore(kept.c_str());
+        d->diskStamp = stamp;
+        d->historyPlace = place;
+    }
+    if (!have || testStatus(RestoreError)) {
+        setIncomplete(why);
+        if (thrown)
+            std::rethrow_exception(thrown);
+        return;
+    }
+    if (thrown)
+        std::rethrow_exception(thrown);
+    THROWM(Base::RuntimeError,
+           "only a part of the file could be read (" + why
+               + "). The document is as it was before, and so is the file")
 }
 
 Document* Document::_openReadVersion(int64_t num, const std::string& stem, bool active)

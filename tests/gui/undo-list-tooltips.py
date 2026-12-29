@@ -79,6 +79,11 @@ def plain(text):
     return doc.toPlainText().replace(chr(0x2028), "\n").replace(chr(0xa0), " ")
 
 
+def has(phrase, text):
+    """Whether the tooltip says it, wherever its lines break: that is the font's to say"""
+    return phrase in " ".join(text.split())
+
+
 def hover(widget, at):
     """The tooltip `widget` shows at `at`, as the pointer resting there asks for it"""
     QtWidgets.QToolTip.hideText()
@@ -141,9 +146,9 @@ def a_step(doc):
     check("1. the panel was never shown", log is None or not log.isVisible())
     menu = the_list()
     text = tip(menu, 0)
-    check("1. the step says what it changed", "Changed Plate (Box): " in text
-          and "10 mm -> 25 mm" in text, text)
-    check("1. ... and has its row's fields", "Time: " in text and "Seq: " in text, text)
+    check("1. the step says what it changed", has("Changed Plate (Box):", text)
+          and has("10 mm -> 25 mm", text), text)
+    check("1. ... and has its row's fields", has("Time:", text) and has("Seq:", text), text)
     label = tip_widget()
     check("1. the tooltip is beside the list, over none of its rows",
           label is not None and not label.geometry().intersects(menu.geometry()),
@@ -151,7 +156,7 @@ def a_step(doc):
     check("1. the list stays", menu.isVisible())
     picture(menu, "step.png")
     other = tip(menu, 1)
-    check("1. the one below has its own", "Made Plate" in other or "Made " in other, other)
+    check("1. the one below has its own", has("Made Plate", other), other)
     menu.close()
     pump(200)
     return text
@@ -193,7 +198,7 @@ def an_edit(doc):
               (label.geometry() if label else None, sub.geometry(), menu.geometry()))
         picture(menu, "edit.png", sub)
         inner = tip(sub, 0)
-        check("3. a step of the edit has its own tooltip", "21 mm -> 22 mm" in inner, inner)
+        check("3. a step of the edit has its own tooltip", has("21 mm -> 22 mm", inner), inner)
     menu.close()
     pump(200)
 
@@ -215,7 +220,7 @@ def two_documents(doc):
         front(d)
         found = tips()
         check("4. of two documents each has its own: %s" % d.Name,
-              found and found[0][0] == "Size" and words in found[0][1], found)
+              found and found[0][0] == "Size" and has(words, found[0][1]), found)
     FreeCAD.closeDocument(other.Name)
     pump(300)
 
@@ -228,7 +233,7 @@ def cut_and_joined(doc):
     for i in range(6):
         step(small, "Height %d" % i, lambda: setattr(small.Cube, "Height", 20 + i))
     found = tips(count=9)
-    told = ["%s mm -> %s mm" % (19 + i if i else 10, 20 + i) in t
+    told = [has("%s mm -> %s mm" % (19 + i if i else 10, 20 + i), t)
             for i in range(6) for n, t in found if n == "Height %d" % i]
     check("5. with older steps let go of each left has its own row", len(told) >= 2 and all(told),
           found)
@@ -239,8 +244,8 @@ def cut_and_joined(doc):
         step(small, "Drag", lambda: setattr(small.Cube, "Height", value))
     found = tips()
     check("5. a step after changes in a row says what it changed",
-          found and "-> 41 mm" in found[0][1]
-          and "-> 40 mm" not in found[0][1], found)
+          found and has("-> 41 mm", found[0][1])
+          and not has("-> 40 mm", found[0][1]), found)
     PARAMS.SetInt("TransactionLogCoalesceSeconds", 0)
     FreeCAD.closeDocument(small.Name)
     pump(300)
@@ -255,7 +260,7 @@ def out_of_order(doc):
     pump(200)
     found = tips()
     check("6. an undo of a chosen row has its own tooltip",
-          found and found[0][0].startswith("Undo") and "33 mm -> 25 mm" in found[0][1], found)
+          found and found[0][0].startswith("Undo") and has("33 mm -> 25 mm", found[0][1]), found)
 
 
 def opened_again(doc):
@@ -270,7 +275,7 @@ def opened_again(doc):
     check("7. opened again there is no step", not [t for t in found if t[0]], found)
     step(doc, "Size", lambda: setattr(doc.Box, "Length", 55))
     found = tips()
-    check("7. ... and a new one has its own tooltip", found and "25 mm -> 55 mm" in found[0][1],
+    check("7. ... and a new one has its own tooltip", found and has("25 mm -> 55 mm", found[0][1]),
           found)
     return doc
 
@@ -326,7 +331,7 @@ def many(doc):
     doc.getTransactionLog()   # which waits until it is written
     text, took = hovered()
     check("10. 2000 objects made are told of within a second", took < 1.0
-          and "and 1980 more" in text, "%.3f s, %s" % (took, text[:200]))
+          and has("and 1980 more", text), "%.3f s, %s" % (took, text[:200]))
 
 
 def at_the_edges(doc):
@@ -378,7 +383,7 @@ def at_a_version(doc):
     step(then, "There", lambda: setattr(then.getObject("Box"), "Length", 66))
     found = tips()
     check("12. ... and one made there has its own tooltip",
-          found and found[0][0] == "There" and "-> 66 mm" in found[0][1], found)
+          found and found[0][0] == "There" and has("-> 66 mm", found[0][1]), found)
     FreeCAD.closeDocument(then.Name)
     pump(300)
     front(doc)

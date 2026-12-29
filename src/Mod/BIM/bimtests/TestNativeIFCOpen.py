@@ -5,6 +5,7 @@ of the IFC file (register 1370)"""
 
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 
@@ -171,3 +172,33 @@ class TestNativeIFCOpen(unittest.TestCase):
                 obj.addProperty(kind, "Odd", "Other")
                 obj.Odd = value
                 self.assertNotIn("'Other'", self.ifc())
+
+    def testADocumentThatIsTheProject(self):
+        """It is opened with its file, and nobody tries to write the open IFC file down as the
+        value of a property (1371)"""
+        self.close()
+        self.doc = FreeCAD.newDocument("House")
+        self.doc.UndoMode = 1
+        with tempfile.TemporaryFile() as said:
+            kept = [os.dup(1), os.dup(2)]
+            try:
+                sys.stdout.flush()
+                os.dup2(said.fileno(), 1)
+                os.dup2(said.fileno(), 2)
+                self.tools.convert_document(self.doc, self.path, strategy=2, silent=True)
+                self.project = self.doc
+                wall = self.add(Arch.makeWall(None, 1000, 200, 3000))
+                self.tools.save(self.doc)
+                saved = os.path.join(self.dir, "house.FCStd")
+                self.doc.saveAs(saved)
+            finally:
+                sys.stdout.flush()
+                for i, fd in enumerate(kept):
+                    os.dup2(fd, i + 1)
+                    os.close(fd)
+            said.seek(0)
+            self.assertNotIn(b"TypeError", said.read())
+        FreeCAD.closeDocument(self.doc.Name)
+        self.doc = FreeCAD.openDocument(saved)
+        self.assertAlmostEqual(self.doc.getObject(wall).Shape.Volume, 1000 * 200 * 3000, 0)
+        self.assertEqual(len(self.tools.get_ifcfile(self.doc).by_type("IfcWall")), 1)

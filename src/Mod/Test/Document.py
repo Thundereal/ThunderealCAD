@@ -19238,6 +19238,64 @@ class TransactionTwoProcessCases(unittest.TestCase):
         doc = self.track(FreeCAD.openDocument(path))
         self.assertEqual(doc.Box.Length.Value, 25)
 
+    def testTwoDocumentsOfAFileHereTheFirstClosed(self):
+        """What the first saved is not written over by the second, by a
+        script's load() or by a name it gives (register 1390)"""
+        import shutil
+
+        for schema in (4, 5):
+            for how in ("load", "named"):
+                with self.subTest(schema=schema, how=how):
+                    first, path = self.made("Two%d%s" % (schema, how), schema)
+                    if how == "load":
+                        second = self.track(FreeCAD.newDocument("Second"))
+                        second.load(path)
+                    else:
+                        aside = os.path.join(self.dir, "aside" + os.path.basename(path))
+                        shutil.copyfile(path, aside)
+                        second = self.track(FreeCAD.openDocument(aside))
+                        second.FileName = path
+                    second.UndoMode = 1
+                    second.SaveSchemaVersion = schema
+                    self.edit(first, "first", lambda d: setattr(d.Box, "Width", 30))
+                    first.save()
+                    FreeCAD.closeDocument(first.Name)
+                    with open(path, "rb") as f:
+                        theirs = f.read()
+                    self.edit(second, "second", lambda d: setattr(d.Box, "Height", 40))
+                    for _ in range(2):
+                        try:
+                            second.save()
+                        except Exception as e:
+                            self.assertIn("Not saved", str(e))
+                            self.assertIn("another name", str(e))
+                            with open(path, "rb") as f:
+                                self.assertEqual(f.read(), theirs)
+                    self.assertEqual(second.Box.Height.Value, 40)
+                    other = os.path.join(self.dir, "other" + os.path.basename(path))
+                    second.saveAs(other)
+                    self.edit(second, "more", lambda d: setattr(d.Box, "Height", 50))
+                    second.save()
+                    FreeCAD.closeDocument(second.Name)
+                    for file, name, value in ((path, "Width", 30), (other, "Height", 50)):
+                        doc = self.track(FreeCAD.openDocument(file))
+                        self.assertEqual(getattr(doc.Box, name).Value, value, file)
+                        FreeCAD.closeDocument(doc.Name)
+
+    def testANameAScriptGivesReplacesWhatWasThere(self):
+        """As ever: only what is saved there after it is another's (1390)"""
+        first, path = self.made("There")
+        FreeCAD.closeDocument(first.Name)
+        doc = self.track(FreeCAD.newDocument("Mine"))
+        doc.addObject("App::FeaturePython", "Mine")
+        doc.FileName = path
+        doc.save()
+        doc.save()
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        self.assertIsNotNone(doc.getObject("Mine"))
+        FreeCAD.closeDocument(doc.Name)
+
     # Register 1059: the file is a document of another making by now, put there
     # under the name this one has. Nothing of it is this document's to merge.
 

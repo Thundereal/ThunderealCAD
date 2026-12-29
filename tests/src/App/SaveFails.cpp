@@ -28,6 +28,7 @@
 #include "App/Document.h"
 #include "App/DocumentObject.h"
 #include "App/DocumentParams.h"
+#include "App/FileHistory.h"
 #include "App/Link.h"
 #include "App/PropertyFile.h"
 #include "App/PropertyStandard.h"
@@ -136,7 +137,8 @@ protected:
     {
         std::map<std::string, std::string> found;
         for (const auto& it : std::filesystem::recursive_directory_iterator(_dir)) {
-            if (it.is_regular_file() && it.path().filename().string().rfind(".~", 0) != 0) {
+            std::error_code ec;   // of links that lead to each other
+            if (it.is_regular_file(ec) && it.path().filename().string().rfind(".~", 0) != 0) {
                 std::ifstream in(it.path(), std::ios::binary);
                 found[it.path().generic_string()] = {std::istreambuf_iterator<char>(in),
                                              std::istreambuf_iterator<char>()};
@@ -482,6 +484,290 @@ TEST_F(SaveFailsTest, aLinkToTheDocumentStaysAndItsBackupIsAFileOfItsOwn)
         fs::remove(path("opened.TStd"));
     }
 }
+
+// Links that lead to links (register 1382): the save followed one of them, so the
+// second became a file of its own and the document's file stayed as it was
+
+class SaveThroughLinksTest: public SaveFailsTest
+{
+protected:
+    /// Makes `at` a link with the text `to`; false where none can be made here
+    static bool link(const std::filesystem::path& to, const std::filesystem::path& at)
+    {
+        std::error_code refusedLink;
+        std::filesystem::create_directories(at.parent_path());
+        std::filesystem::create_symlink(to, at, refusedLink);
+        return !refusedLink;
+    }
+
+    /// Makes `at` lead to the folder `to`: a junction on Windows
+    static bool linkFolder(const std::filesystem::path& to, const std::filesystem::path& at)
+    {
+        std::error_code refusedLink;
+#ifdef _WIN32
+        const std::wstring command = L"cmd.exe /c mklink /J \""
+            + std::filesystem::path(at).make_preferred().wstring() + L"\" \""
+            + std::filesystem::path(to).make_preferred().wstring() + L"\" >nul";
+        if (_wsystem(command.c_str()) != 0) {
+            return false;
+        }
+#else
+        std::filesystem::create_directory_symlink(to, at, refusedLink);
+#endif
+        return !refusedLink && std::filesystem::exists(at, refusedLink);
+    }
+
+    /// The document is in `file` alone, with a backup of what was there, `was`,
+    /// beside it where there was something, and `links` are links still
+    void isIn(const std::filesystem::path& file,
+              const std::string& was,
+              const std::vector<std::filesystem::path>& links) const
+    {
+        namespace fs = std::filesystem;
+        for (const auto& it : links) {
+            EXPECT_TRUE(fs::is_symlink(it)) << it << " is a link no more";
+        }
+        ASSERT_TRUE(fs::is_regular_file(fs::symlink_status(file))) << "no file at the end";
+        int files = 0;
+        int backups = 0;
+        for (const auto& it : fs::recursive_directory_iterator(_dir)) {
+            if (it.is_symlink() || !it.is_regular_file()
+                || it.path().filename().string().rfind(".~", 0) == 0) {
+                continue;
+            }
+            ++files;
+            if (it.path() != file) {
+                EXPECT_EQ(it.path().parent_path(), file.parent_path())
+                    << it.path() << " is not beside the file";
+                std::ifstream in(it.path(), std::ios::binary);
+                backups += std::string(std::istreambuf_iterator<char>(in),
+                                       std::istreambuf_iterator<char>()) == was ? 1 : 0;
+            }
+        }
+        EXPECT_EQ(files, was.empty() ? 1 : 2);
+        EXPECT_EQ(backups, was.empty() ? 0 : 1) << "the old file has no backup beside it";
+        opens(file.string(), _text->getValue());
+    }
+
+    /// What is in `file`
+    static std::string in(const std::filesystem::path& file)
+    {
+        std::ifstream from(file, std::ios::binary);
+        return {std::istreambuf_iterator<char>(from), std::istreambuf_iterator<char>()};
+    }
+};
+
+TEST_F(SaveThroughLinksTest, oneLinkIsFollowed)
+{
+    const std::filesystem::path file = path("real/part.TStd");
+    const std::filesystem::path one = path("links/one.TStd");
+    std::filesystem::create_directory(file.parent_path());
+    if (!link(file, one)) {
+        GTEST_SKIP() << "no symbolic link can be made here";
+    }
+    ASSERT_TRUE(_doc->saveAs(one.string().c_str()));
+    isIn(file, "", {one});
+    const std::string was = in(file);
+    fill(1000);
+    EXPECT_TRUE(_doc->save());
+    isIn(file, was, {one});
+}
+
+TEST_F(SaveThroughLinksTest, threeInARowAreFollowedToTheFile)
+{
+    // Each in a folder of its own, two of them by a way from there
+    const std::filesystem::path file = path("real/part.TStd");
+    const std::filesystem::path one = path("a/one.TStd");
+    const std::filesystem::path two = path("b/two.TStd");
+    const std::filesystem::path three = path("b/c/three.TStd");
+    ASSERT_TRUE(std::filesystem::create_directory(file.parent_path()));
+    ASSERT_TRUE(_doc->saveAs(file.string().c_str()));
+    if (!link("../../real/part.TStd", three) || !link(three, two)
+        || !link("../b/two.TStd", one)) {
+        GTEST_SKIP() << "no symbolic link can be made here";
+    }
+    const std::string was = in(file);
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(one.string().c_str()));
+    isIn(file, was, {one, two, three});
+    EXPECT_EQ(_doc->FileName.getStrValue(), one.string());
+}
+
+TEST_F(SaveThroughLinksTest, aFileThatIsNotThereYetIsMadeAtTheEnd)
+{
+    for (const int links : {1, 2, 3}) {
+        SCOPED_TRACE(links);
+        const std::string in_ = path(std::to_string(links));
+        const std::filesystem::path file = in_ + "/part.TStd";
+        std::vector<std::filesystem::path> chain;
+        std::filesystem::path to = file;
+        for (int i = 0; i < links; ++i) {
+            chain.emplace_back(in_ + "/links/" + std::to_string(i) + ".TStd");
+            if (!link(to, chain.back())) {
+                GTEST_SKIP() << "no symbolic link can be made here";
+            }
+            to = chain.back().filename();
+        }
+        const std::string name = to.string();
+        const std::string first = in_ + "/links/" + name;
+        // one name for it before it is there and after
+        const std::string before = App::FileHistory::canonicalPath(first);
+        EXPECT_EQ(before, App::FileHistory::canonicalPath(file.string()));
+        fill(1000);
+        ASSERT_TRUE(_doc->saveAs(first.c_str()));
+        EXPECT_EQ(before, App::FileHistory::canonicalPath(first));
+        for (const auto& it : chain) {
+            EXPECT_TRUE(std::filesystem::is_symlink(it)) << it << " is a link no more";
+        }
+        ASSERT_TRUE(std::filesystem::is_regular_file(std::filesystem::symlink_status(file)));
+        opens(file.string(), _text->getValue());
+    }
+}
+
+TEST_F(SaveThroughLinksTest, linksThatLeadToEachOtherAreRefused)
+{
+    const std::string file = path("part.TStd");
+    const std::filesystem::path one = path("links/one.TStd");
+    const std::filesystem::path two = path("links/two.TStd");
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(file.c_str()));
+    if (!link("two.TStd", one) || !link(one, two)) {
+        GTEST_SKIP() << "no symbolic link can be made here";
+    }
+    const auto before = all();
+    fill(1000);
+    for (const bool copy : {false, true}) {
+        SCOPED_TRACE(copy ? "a copy" : "another name");
+        std::string what;
+        try {
+            copy ? _doc->saveCopy(one.string().c_str()) : _doc->saveAs(one.string().c_str());
+        }
+        catch (const Base::FileException& e) {
+            what = e.what();
+        }
+        EXPECT_NE(what.find("links"), std::string::npos) << "'" << what << "'";
+        EXPECT_NE(what.find("one.TStd"), std::string::npos) << "'" << what << "'";
+        EXPECT_TRUE(std::filesystem::is_symlink(one));
+        EXPECT_TRUE(std::filesystem::is_symlink(two));
+        nothingChanged(before);
+        EXPECT_EQ(_doc->FileName.getStrValue(), file);
+    }
+    EXPECT_TRUE(_doc->save());
+    opens(file, _text->getValue());
+}
+
+TEST_F(SaveThroughLinksTest, aFolderThatLeadsElsewhereIsOnTheWay)
+{
+    const std::filesystem::path file = path("real/part.TStd");
+    std::filesystem::create_directory(file.parent_path());
+    ASSERT_TRUE(_doc->saveAs(file.string().c_str()));
+    const std::filesystem::path way = path("way");
+    if (!linkFolder(file.parent_path(), way)) {
+        GTEST_SKIP() << "no folder can lead to another here";
+    }
+    struct Way
+    {
+        std::filesystem::path at;
+        ~Way()
+        {
+            // by itself: what it leads to is not to go with it
+            std::error_code ec;
+            std::filesystem::remove(at, ec);
+        }
+    } gone {way};
+    // the file through the folder
+    std::string was = in(file);
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs((way / "part.TStd").string().c_str()));
+    EXPECT_TRUE(in(file) != was) << "the file is as it was";
+    opens(file.string(), _text->getValue());
+    // two links, the second in the folder it leads to
+    const std::filesystem::path one = path("links/one.TStd");
+    const std::filesystem::path two = path("real/deep/two.TStd");
+    if (!link("../part.TStd", two) || !link(way / "deep" / "two.TStd", one)) {
+        GTEST_SKIP() << "no symbolic link can be made here";
+    }
+    was = in(file);
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(one.string().c_str()));
+    EXPECT_TRUE(std::filesystem::is_symlink(one));
+    EXPECT_TRUE(std::filesystem::is_symlink(two));
+    EXPECT_TRUE(in(file) != was) << "the file is as it was";
+    opens(file.string(), _text->getValue());
+}
+
+TEST_F(SaveThroughLinksTest, aCopyGoesToTheFile)
+{
+    const std::filesystem::path file = path("real/copy.TStd");
+    const std::filesystem::path one = path("links/one.TStd");
+    const std::filesystem::path two = path("links/two.TStd");
+    std::filesystem::create_directory(file.parent_path());
+    if (!link(file, two) || !link("two.TStd", one)) {
+        GTEST_SKIP() << "no symbolic link can be made here";
+    }
+    fill(1000);
+    ASSERT_TRUE(_doc->saveCopy(one.string().c_str()));
+    isIn(file, "", {one, two});
+    const std::string was = in(file);
+    fill(1000);
+    ASSERT_TRUE(_doc->saveCopy(one.string().c_str()));
+    isIn(file, was, {one, two});
+}
+
+TEST_F(SaveThroughLinksTest, aChangeByAnotherIsSeenInTheFile)
+{
+    // Through one link too: on Windows it was the link that was looked at
+    const std::filesystem::path file = path("real/part.TStd");
+    const std::filesystem::path one = path("links/one.TStd");
+    const std::filesystem::path two = path("links/two.TStd");
+    std::filesystem::create_directory(file.parent_path());
+    if (!link(file, two) || !link("two.TStd", one)) {
+        GTEST_SKIP() << "no symbolic link can be made here";
+    }
+    for (const auto& way : {file, two, one}) {
+        SCOPED_TRACE(way.string());
+        fill(1000);
+        ASSERT_TRUE(_doc->saveAs(way.string().c_str()));
+        // another save of it, put there by its own name
+        const std::filesystem::path other = path("other.TStd");
+        std::filesystem::copy_file(file, other, std::filesystem::copy_options::overwrite_existing);
+        fill(2000);
+        ASSERT_TRUE(_doc->save());
+        EXPECT_FALSE(_doc->isFileChangedElsewhere());
+        std::filesystem::copy_file(other, file, std::filesystem::copy_options::overwrite_existing);
+        EXPECT_TRUE(_doc->isFileChangedElsewhere());
+        // and gone again, the next save has nothing to take in
+        std::filesystem::remove(file);
+    }
+    // the first link made anew, straight to the file: the same file
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(one.string().c_str()));
+    std::filesystem::remove(one);
+    ASSERT_TRUE(link(file, one));
+    EXPECT_FALSE(_doc->isFileChangedElsewhere());
+}
+
+#ifdef _WIN32
+TEST_F(SaveThroughLinksTest, aShortNameOnTheWayStays)
+{
+    const std::filesystem::path folder = path("a folder with a long name");
+    std::filesystem::create_directory(folder);
+    std::wstring name(MAX_PATH, L'\0');
+    name.resize(GetShortPathNameW(std::filesystem::path(folder).make_preferred().c_str(),
+                                  name.data(), MAX_PATH));
+    if (name.empty() || std::filesystem::path(name).filename() == folder.filename()) {
+        GTEST_SKIP() << "this volume gives no short name";
+    }
+    const std::string file = (std::filesystem::path(name) / "part.TStd").generic_string();
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(file.c_str()));
+    const std::string was = in(file);
+    fill(1000);
+    ASSERT_TRUE(_doc->save());
+    isIn(folder / "part.TStd", was, {});
+    EXPECT_EQ(_doc->FileName.getStrValue(), file);
+}
+#endif
 
 TEST_F(SaveFailsTest, aFileThatMayNotBeWrittenIsReplacedAndKept)
 {

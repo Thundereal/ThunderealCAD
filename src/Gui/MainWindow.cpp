@@ -2541,7 +2541,7 @@ void MainWindow::applyTitleBarParams()
 {
     const bool custom = MainWindowParams::getCustomTitleBar();
 
-#ifdef FC_OS_WIN32
+#if defined(FC_OS_WIN32) || defined(FC_OS_LINUX)
     // The frame of a maximized window is not changed in place. On Windows the
     // switch recreates the window, and one recreated while maximized is left
     // with two accounts of where its client area is: Windows has it on the
@@ -2556,6 +2556,10 @@ void MainWindow::applyTitleBarParams()
     // later so that Qt has heard where that is, and the window is maximized
     // again once the new frame has settled. A theme or a preference pack is
     // what usually gets here, with the window maximized more often than not.
+    //
+    // On X11 the window is recreated as well, and a window manager that meets
+    // one maximized from its start takes that size for its normal one: GNOME's
+    // left it as large as the screen when it was no longer maximized (1348).
     if (custom != isCustomTitleBar() && isVisible() && isMaximized()) {
         d->titleBarRemaximize = true;
         showNormal();

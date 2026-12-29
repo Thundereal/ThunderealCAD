@@ -358,6 +358,14 @@ public:
      */
     static BlobReferrer referrerOf(const Property* prop,
                                    const DocumentObject* object = nullptr);
+    /** A file of this document that could not be read, and that a value still
+     * names (Base::LostDocFile): the save in progress writes it as it was,
+     * under the name it had, unless it has the content after all.
+     */
+    void noteUnread(const std::string& hash, std::shared_ptr<const Base::StoredEntry> stored,
+                    const BlobReferrer& referrer);
+    /// A blob's file as an archive has it; null when it cannot be read
+    std::shared_ptr<const Base::StoredEntry> storedEntry(const FileBlobHandle& blob) const;
     /** Take back a reference noted for the save in progress.
      *
      * The collect pass runs before a single property has been written, so it
@@ -708,6 +716,22 @@ private:
     /// takeRestoredReferences(), under _mutex.
     std::map<long, std::vector<std::string>> _restoredRefs;
     void noteRestored(BlobReferrerProperty* referrer, const FileBlobHandle& blob);
+    /// A file that could not be read, by the hash it should have
+    struct Unread
+    {
+        std::string name;
+        std::shared_ptr<const Base::StoredEntry> stored;
+        std::vector<std::string> referrers;
+    };
+    /// Those the last restore found; kept, for the names they had
+    std::map<std::string, Unread> _unread;
+    /// Those the save in progress is told of, noteUnread()
+    std::map<std::string, Unread> _saveUnread;
+    /// What a referrer to a hash this has not is told
+    Base::LostDocFile lostFile(const std::string& hash) const;
+    /// Remembers the entry `name`, whose content is not the `hash` it should be
+    void unreadRestored(const std::string& name, const std::string& hash,
+                        std::shared_ptr<const Base::StoredEntry> stored);
     /// setSource(), used by the thread that restores
     std::function<FileBlobHandle(const std::string&)> _source;
     /// takeUnserved(), under _mutex.

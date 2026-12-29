@@ -10283,12 +10283,17 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
     // timer slice and inside arbitrary const accessors -- neither of which
     // may be left to unwind.
     std::unique_ptr<zipios::ZipInputStream> stream;
+    const auto unreadable = [&]() {
+        Base::XMLReader::fileUnreadable({name, prop}, archive->storedEntry(name));
+    };
     try {
         stream = archive->openEntry(name);
     } catch (const std::exception &e) {
         FC_ERR("Deferred entry " << name << " of " << prop->getFullName()
                 << " unreadable from " << archive->getFileName()
                 << ": " << e.what());
+        unreadable();
+        tellLost(owner);
         return false;
     }
     if (!stream) {
@@ -10317,13 +10322,21 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
         try {
             Base::ZipReader zipreader(*stream, name);
             obj->RestoreDocFile(zipreader);
+            // As XMLReader::serveEntry() asks of one read with the document
+            if (!zipreader.readWhole()) {
+                THROWM(Base::BadFormatError,
+                       name + " in the document is damaged: it is not what was written")
+            }
         } catch (Base::Exception &e) {
             e.ReportException();
             FC_ERR("Reading failed from deferred embedded file: " << name);
+            unreadable();
         } catch (...) {
             FC_ERR("Reading failed from deferred embedded file: " << name);
+            unreadable();
         }
     }
+    tellLost(owner);
     FC_DURATION_PLUS(d->deferRestoreTime, tServe);
     // No change notification is replayed here: the serve runs before the
     // visual fill (runDeferredVisualSlice's pre-phase), so consumers pick
@@ -10341,6 +10354,32 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
     if (d->deferredFiles.empty())
         d->archiveReader.reset();
     return true;
+}
+
+void Document::tellLost(DocumentObject *obj)
+{
+    // afterRestore() looks at each once all are read
+    if (testStatus(Restoring) || !obj || !obj->isAttachedToDocument())
+        return;
+    std::vector<DocumentObject*> objs {obj};
+    for (std::size_t i = 0; i < objs.size(); ++i) {
+        const std::string lost = objs[i]->whyLost();
+        if (lost.empty())
+            continue;
+        for (auto reader : objs[i]->getInList()) {
+            if (reader->getLinkedObject(false) == objs[i]
+                    && std::find(objs.begin(), objs.end(), reader) == objs.end())
+                objs.push_back(reader);
+        }
+        if (objs[i]->isError())
+            continue;
+        FC_ERR(objs[i]->getFullName() << ": " << lost);
+        objs[i]->getDocument()->d->addRecomputeLog(lost, objs[i]);
+        // Not touch(): nobody changed it
+        objs[i]->StatusBits.set(ObjectStatus::Enforce);
+        objs[i]->StatusBits.set(ObjectStatus::Touch);
+        objs[i]->_enforceRecompute = true;
+    }
 }
 
 void Document::cancelDeferredFile(Base::Persistence *obj)
@@ -21628,6 +21667,11 @@ void addUntappedMembers(Base::Reader* source, const std::string& path,
             if (!in)
                 continue;
             bytes.assign(std::istreambuf_iterator<char>(*in), std::istreambuf_iterator<char>());
+            // Nor is one that is not what was written (register 1343)
+            if (!in->readWhole()) {
+                FC_WARN("version 1 of " << path << " is without " << name << ", which is damaged");
+                continue;
+            }
         }
         catch (const std::exception& e) {
             FC_WARN("version 1 of " << path << " is without " << name << ", which cannot be read: "

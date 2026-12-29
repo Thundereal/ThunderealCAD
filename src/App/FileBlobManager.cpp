@@ -1182,6 +1182,7 @@ void FileBlobManager::beginSave(Base::Writer& writer)
     // Referrers are recomputed from scratch every save. Nothing is carried
     // forward, so a deleted object cannot leave a name behind it.
     _saveRefs.clear();
+    _saveUnread.clear();
     _saveExts.clear();
     // Decided once, before a single referrer has been written. Below schema 5
     // the properties still carry their own copies; above ForceXML level 3 the
@@ -1572,7 +1573,7 @@ std::map<std::string, BlobIndexEntry> FileBlobManager::readIndex(std::istream& f
         }
     }
     catch (const Base::Exception& e) {
-        // An unreadable index is not an error: it only means this save cannot
+        // An unreadable index is not an error: it only means a save cannot
         // keep the names the last one chose, and has to derive them again.
         FC_WARN("Failed to read " << path << ": " << e.what());
         index.clear();
@@ -1649,8 +1650,10 @@ std::vector<std::string> FileBlobManager::pruned(const std::string& dir,
         if (kept.count(entry.first)) {
             continue;
         }
-        if (Base::FileInfo(dir + entry.first).exists()) {
-            out.push_back(entry.first);
+        for (const auto& name : {entry.first, Base::StoredEntry::folderName(entry.first)}) {
+            if (Base::FileInfo(dir + name).exists()) {
+                out.push_back(name);
+            }
         }
     }
 
@@ -1732,8 +1735,25 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
         }
     }
 
+    // Files that could not be read keep their names, but for one whose content
+    // is here after all
+    std::map<std::string, Unread> unread;
+    {
+        std::lock_guard<std::mutex> guard(_mutex);
+        for (const auto& file : _saveUnread) {
+            if (!_saveSet.count(file.first)) {
+                std::string name = file.second.name;
+                for (int number = 1; !avoid.insert(name).second; ++number) {
+                    name = std::to_string(number) + "." + file.second.name;
+                }
+                unread[file.first] = file.second;
+                unread[file.first].name = name;
+            }
+        }
+    }
+
     const std::vector<SaveEntry> entries = planSave(previous, avoid);
-    if (entries.empty() && previous.empty()) {
+    if (entries.empty() && previous.empty() && unread.empty()) {
         // Nothing to write and nothing to take back: leave the directory
         // without a blobs/ in it at all.
         return;
@@ -1760,6 +1780,14 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
             leaving.push_back(entry.name);
         }
     }
+    std::map<std::string, BlobIndexEntry> carried;
+    for (const auto& file : unread) {
+        kept.insert(file.second.name);
+        kept.insert(Base::StoredEntry::folderName(file.second.name));
+        auto& entry = carried[file.second.name];
+        entry.hash = file.first;
+        entry.referrers = file.second.referrers;
+    }
     const std::vector<std::string> dropping =
         fileWriter ? pruned(dir, previous, kept, alone) : std::vector<std::string>();
     if (fileWriter) {
@@ -1770,7 +1798,6 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
     // A file left while another process reads the folder stays in the index
     // as it was (sec 38.9), so that the save made alone that prunes it knows
     // it is the store's.
-    std::map<std::string, BlobIndexEntry> carried;
     if (fileWriter && !alone) {
         for (const auto& entry : previous) {
             if (!kept.count(entry.first) && Base::FileInfo(dir + entry.first).exists()) {
@@ -1877,6 +1904,13 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
         Base::copyWhole(from, writer.Stream(), Base::FileInfo(entryName));
     }
 
+    for (const auto& file : unread) {
+        const std::string entryName = std::string(archivePrefix()) + file.second.name;
+        // In a folder never as a plain file, not even one stored as it is: a
+        // folder in place is taken for what its index says (restoreFromDirectory())
+        writer.putStoredEntry(entryName, *file.second.stored);
+    }
+
     for (const auto& name : dropping) {
         fileWriter->dropFile(std::string(archivePrefix()) + name);
     }
@@ -1961,6 +1995,7 @@ void FileBlobManager::beginRestore(Base::XMLReader& reader)
             std::lock_guard<std::mutex> guard(_mutex);
             _pending.clear();
             _restoreNames.clear();
+            _unread.clear();
             _restoreClosed = false;
             kept.swap(_keptUnclaimed);
         }
@@ -2301,6 +2336,14 @@ bool FileBlobManager::restoreFromArchive(const std::string& source)
     std::size_t served = 0;
     std::string bytes;
     const auto& entries = archive->entries();
+    // What each should hold: how one that is damaged is told, and whose it is
+    std::map<std::string, BlobIndexEntry> listed;
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        if (entries[i].name == index && archive->read(i, bytes)) {
+            std::istringstream from(bytes);
+            listed = readIndex(from, source + "/" + index);
+        }
+    }
     for (std::size_t i = 0; i < entries.size(); ++i) {
         const auto& entry = entries[i];
         // The index describes the content rather than being any; see
@@ -2312,11 +2355,25 @@ bool FileBlobManager::restoreFromArchive(const std::string& source)
         // holds, never what an entry's name claims, and MiSTer's 87 MB of it
         // costs a fraction of a second. The member itself is copied raw.
         auto member = std::make_shared<BlobRawMember>();
-        if (!archive->readRaw(i, *member) || !decodeMember(*member, bytes)) {
+        const bool there = archive->readRaw(i, *member);
+        const bool decoded = there && decodeMember(*member, bytes);
+        const std::string hash = decoded ? hashBytes(bytes) : std::string();
+        const auto should = listed.find(entry.name.substr(prefix.size()));
+        if (!decoded || (should != listed.end() && should->second.hash != hash)) {
             FC_ERR("Failed to read included file " << entry.name << " from " << source);
+            if (should != listed.end()) {
+                std::shared_ptr<Base::StoredEntry> stored;
+                if (there) {
+                    stored = std::make_shared<Base::StoredEntry>();
+                    stored->method = member->method;
+                    stored->crc = member->crc;
+                    stored->size = member->size;
+                    stored->data = std::move(member->data);
+                }
+                unreadRestored(should->first, should->second.hash, std::move(stored));
+            }
             continue;
         }
-        const std::string hash = hashBytes(bytes);
         std::string ext = Base::FileInfo(entry.name).extension();
         if (!isPlainExtension(ext)) {
             ext.clear();
@@ -2368,14 +2425,32 @@ void FileBlobManager::restoreFromDirectory(const std::string& dir, bool inPlace)
     }
     // In place (sec 38.9): the index says what each file holds, so nothing
     // is read. A file it does not name is hashed where it is.
-    const auto index = inPlace ? readIndex(dir + indexName())
-                               : std::map<std::string, BlobIndexEntry>();
+    const auto index = readIndex(dir + indexName());
     // Canonical, so that copyIn() and settleInPlace() compare paths as text.
     const std::string canonical = inPlace ? FileHistory::canonicalPath(dir) : std::string();
     for (const QFileInfo& info : source.entryInfoList(QDir::Files)) {
         if (info.fileName() == QString::fromUtf8(indexName())) {
             // Describes the content rather than being any; see readBlobEntry().
             continue;
+        }
+        // One that could not be read when it was saved (writeBlobs())
+        const std::string whole = info.fileName().toUtf8().constData();
+        const std::string mark = Base::StoredEntry::folderName({});
+        if (whole.size() > mark.size()
+            && whole.compare(whole.size() - mark.size(), mark.size(), mark) == 0) {
+            const std::string name = whole.substr(0, whole.size() - mark.size());
+            auto found = index.find(name);
+            if (found != index.end()) {
+                try {
+                    unreadRestored(name, found->second.hash,
+                                   Base::ZipFileReader(dir + whole)
+                                       .storedEntry(archivePrefix() + name));
+                }
+                catch (const Base::Exception& e) {
+                    e.ReportException();
+                }
+                continue;
+            }
         }
         if (inPlace) {
             const std::string name = info.fileName().toUtf8().constData();
@@ -2410,6 +2485,12 @@ void FileBlobManager::restoreFromDirectory(const std::string& dir, bool inPlace)
                 ext = stored.c_str();
             }
             FileBlobHandle blob = insertFile(path.c_str(), ext);
+            const auto should = index.find(name);
+            if (blob && should != index.end() && should->second.hash != blob->hash()) {
+                FC_ERR("Failed to read included file " << name << ": it is damaged");
+                unreadRestored(name, should->second.hash, storedEntry(blob));
+                continue;
+            }
             nameRestored(blob, name);
             hold(std::move(blob));
         }
@@ -2640,14 +2721,78 @@ std::string nameOfReferrer(BlobReferrerProperty* referrer)
     return owner + "." + name;
 }
 
-/// The document has no file of this hash, and that is final (register 1304)
-void tellNotThere(BlobReferrerProperty* referrer, const std::string& hash)
+/// The document has no file of this hash, or none that can be read, and that is
+/// final (register 1304, 1343)
+void tellNotThere(BlobReferrerProperty* referrer, const Base::LostDocFile& file)
 {
     if (auto prop = dynamic_cast<Property*>(referrer)) {
-        prop->docFileNotThere(hash);
+        prop->docFileNotThere(file);
     }
 }
 }  // namespace
+
+Base::LostDocFile FileBlobManager::lostFile(const std::string& hash) const
+{
+    std::lock_guard<std::mutex> guard(_mutex);
+    auto it = _unread.find(hash);
+    return it == _unread.end() ? Base::LostDocFile(hash)
+                               : Base::LostDocFile(hash, it->second.stored);
+}
+
+void FileBlobManager::unreadRestored(const std::string& name, const std::string& hash,
+                                     std::shared_ptr<const Base::StoredEntry> stored)
+{
+    std::lock_guard<std::mutex> guard(_mutex);
+    auto& file = _unread[hash];
+    file.name = name;
+    file.stored = std::move(stored);
+}
+
+std::shared_ptr<const Base::StoredEntry>
+FileBlobManager::storedEntry(const FileBlobHandle& blob) const
+{
+    if (!blob) {
+        return {};
+    }
+    auto entry = std::make_shared<Base::StoredEntry>();
+    if (blob->inPack()) {
+        if (auto member = readMember(*blob)) {
+            entry->method = member->method;
+            entry->crc = member->crc;
+            entry->size = member->size;
+            entry->data = member->data;
+            return entry;
+        }
+    }
+    if (!blob->read(entry->data)) {
+        return {};
+    }
+    entry->size = entry->data.size();
+    entry->crc = static_cast<uint32_t>(
+        crc32_z(0, reinterpret_cast<const Bytef*>(entry->data.data()), entry->data.size()));
+    return entry;
+}
+
+void FileBlobManager::noteUnread(const std::string& hash,
+                                 std::shared_ptr<const Base::StoredEntry> stored,
+                                 const BlobReferrer& referrer)
+{
+    if (!stored || BlobRecorder::current()) {
+        return;
+    }
+    std::lock_guard<std::mutex> guard(_mutex);
+    auto& file = _saveUnread[hash];
+    if (file.name.empty()) {
+        auto unread = _unread.find(hash);
+        auto restored = _restoreNames.find(hash);
+        file.name = unread != _unread.end() ? unread->second.name
+            : restored != _restoreNames.end() ? restored->second : hash + ".brp";
+    }
+    file.stored = std::move(stored);
+    if (!referrer.name.empty()) {
+        file.referrers.push_back(std::to_string(referrer.id) + ":" + referrer.name);
+    }
+}
 
 void FileBlobManager::setSource(std::function<FileBlobHandle(const std::string&)> source)
 {
@@ -2704,7 +2849,7 @@ void FileBlobManager::addPendingReferrer(const std::string& hash, BlobReferrerPr
         FC_WARN("Included file " << hash << " requested after the restore closed");
         _unserved[hash].push_back(nameOfReferrer(prop));
         guard.unlock();
-        tellNotThere(prop, hash);
+        tellNotThere(prop, lostFile(hash));
         return;
     }
     _pending.emplace_back(hash, prop);
@@ -2799,7 +2944,7 @@ void FileBlobManager::dispatchPending()
                 ++counts.second;
             }
             else if (!dynamic_cast<PropertyHistory*>(entry.second)) {
-                tellNotThere(entry.second, entry.first);
+                tellNotThere(entry.second, lostFile(entry.first));
                 // Not the property that is the file's history, which a copy is
                 // without: nothing is made from it. By its type, whatever its
                 // name or size
@@ -2812,7 +2957,9 @@ void FileBlobManager::dispatchPending()
         const auto total = entry.second.first;
         const auto stood_in = entry.second.second;
         std::ostringstream str;
-        str << "Included file " << entry.first << " is missing from the document";
+        str << "Included file " << entry.first
+            << (lostFile(entry.first).unreadable ? " cannot be read"
+                                                 : " is missing from the document");
         if (total > 1) {
             str << ", named by " << total << " properties";
         }

@@ -1522,3 +1522,41 @@ is empty on purpose.
 - **Not done.** The transaction log's store is not asked for the hash. It names
   the document's files by the same hashes and can hold older content as a patch,
   so it may at times still have what the archive lost.
+
+## 17. A file that is damaged (register 1342, 1343, 2026-12-29)
+
+A damaged entry of the archive costs what is in it and nothing else. The open
+reads every entry within a guard of its own, those too that nobody asked for:
+the files of the store, and what the history's first version takes of the file.
+Only Document.xml, or an archive without a list of its entries that can be read,
+stops the open.
+
+- **What is damaged.** An entry that cannot be unpacked, or whose length or
+  checksum is not what the archive's directory says of it, whatever the reader
+  made of it (`Base::Reader::readWhole()`, asked in `XMLReader::serveEntry()`
+  and where a shape put off is read). Nothing is unpacked past the length it
+  should have. In the store, content whose hash is not the one Content.xml
+  gives. And a shape, a mesh or points whose file is sound and ends too early.
+- **What becomes of the value.** It is lost as one is whose file is not there
+  (sec 16), and says "cannot be read" in place of "is missing in the file".
+  What the reader had made of it goes. A shape put off is found out when it is
+  first read: its object, and a link to it, are in error from then on.
+- **What is kept.** The entry as the archive has it, packed
+  (`Base::StoredEntry`), with the value (`Base::LostDocFile`): through undo and
+  a copy into another document, until the value is set or made again.
+- **What a save writes.** The same bytes under the same name, with the checksum
+  and the length they came with, so that the next open finds what this one did
+  and a repair stays possible. In the other format too: an entry of the store
+  becomes `<hash>.brp` in one that has no store, and is an entry of the store
+  again on the way back. In a folder, which has no place for a checksum, it is
+  an archive of its own beside the name, `<name>.unread.zip`; so it is in the
+  folder of the recovery files.
+- **What is not kept.** An entry the archive's end cuts off, and a value taken
+  back from the history once the document was closed: there the name alone is
+  kept, as for a lost file.
+- **Not done.** Values of several files (a list of shapes) and lists of colours
+  and numbers: a damaged file of theirs is told in the report view, and the
+  value is what could be read. A FEM mesh whose file is sound and ends early.
+  A folder opened where it is: its store is taken for what Content.xml says of
+  it and not read, so a file of it changed under its hash is found only where
+  its reader fails.

@@ -245,6 +245,8 @@ struct ParsedShape
      */
     std::shared_ptr<ShapeRefSet> tables;
     std::string plan;
+    /// Read to its end, with all it borrows: a null root is a null shape then
+    bool whole {false};
 };
 
 /** One parse per file, however many properties refer to it.
@@ -488,6 +490,10 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
         if (!blob->read(bytes)) {
             FC_ERR("Cannot read the geometry in " << blob->hash());
         }
+        else if (blob->inPlace() && App::FileBlobManager::hashBytes(bytes) != blob->hash()) {
+            // A file of the document's folder, read for the first time
+            FC_ERR("The geometry in " << blob->hash() << " is damaged");
+        }
         else if (PropertyPartShape::isBinaryContent(bytes, blob->hasExtension("bin"))) {
             // The binary format has no way to name another file, so nothing
             // written through it borrows anything.
@@ -495,21 +501,26 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
             TopoShape shape;
             shape.importBinary(in);
             parsed.root = shape.getShape();
+            parsed.whole = !in.fail();
         }
         else {
             std::istringstream in(std::move(bytes), std::ios::in | std::ios::binary);
             BRep_Builder builder;
             auto set = std::make_shared<ShapeRefSet>(builder);
+            bool lacks = false;
             set->setResolver([&](const std::string& hash) -> const ShapeRefSet* {
                 App::FileBlobHandle source = manager.find(hash);
                 if (!source) {
+                    lacks = true;
                     return nullptr;
                 }
                 sources.push_back(source);
                 const ParsedShape* borrowed = parseBlob(manager, source, depth + 1);
+                lacks = lacks || !borrowed || !borrowed->whole;
                 return borrowed ? borrowed->tables.get() : nullptr;
             });
             parsed.root = set->read(in);
+            parsed.whole = !in.fail() && !lacks;
             parsed.plan = set->plan();
             // The resolver closes over this frame, so it does not outlive it.
             // read() has already dropped what it borrowed from.
@@ -986,14 +997,28 @@ void PropertyPartShape::assignRestoredBlob(const App::FileBlobHandle& blob)
     _PendingManager = nullptr;
 }
 
-void PropertyPartShape::docFileNotThere(const std::string &name)
+void PropertyPartShape::docFileNotThere(const Base::LostDocFile &file)
 {
+    // What was made of a damaged file is not the value. Its names stay, with
+    // which a repaired file would be read
+    if (!_Shape.isNull()) {
+        auto elementMap = _Shape.resetElementMap();
+        auto hasher = _Shape.Hasher;
+        const std::string ver = _Ver;
+        const std::string checked = _VerChecked;
+        TopoShape none;
+        none.Hasher = hasher;
+        none.resetElementMap(elementMap);
+        setValue(none);
+        _Ver = ver;
+        _VerChecked = checked;
+    }
     // Nothing is on its way any more. The null shape there is reads as one,
     // and lostDocFile() says that it is none
     _RestorePending = false;
     _RestoreHash.clear();
     _PendingManager = nullptr;
-    PropertyComplexGeoData::docFileNotThere(name);
+    PropertyComplexGeoData::docFileNotThere(file);
 }
 
 void PropertyPartShape::takeLostDocFile(const App::Property &from)
@@ -1021,8 +1046,8 @@ void PropertyPartShape::moveLostDocFile(const TopLoc_Location &loc)
 {
     // A file known by its hash was written at the origin; one with another
     // name has its place in it
-    const std::string *lost = lostDocFile();
-    if (lost && !hashOfLostFile(*lost).empty())
+    const Base::LostDocFile *lost = lostDocFile();
+    if (lost && !hashOfLostFile(lost->name).empty())
         _RestoreLoc = loc;
 }
 
@@ -1087,6 +1112,17 @@ void PropertyPartShape::serveFromBlob()
     _blobMotion = _RestoreMotion;
     if (owner && !wasTouched)
         owner->purgeTouched();
+    // The file is the one that was written, and does not end with a shape, or
+    // it needs another one that is lost (register 1343)
+    if (!parsed || !parsed->whole) {
+        const Base::LostDocFile file(blob->hash(), blobManager().storedEntry(blob));
+        _blob.reset();
+        _blobPlan.clear();
+        _blobMotion = TopLoc_Location();
+        docFileNotThere(file);
+        if (owner && owner->getDocument())
+            owner->getDocument()->tellLost(owner);
+    }
 }
 
 void PropertyPartShape::ensureRestored() const
@@ -1738,9 +1774,16 @@ void PropertyPartShape::beforeSave(Base::Writer &writer) const
     // in Save() because the entries are planned, named and pruned as a set --
     // this pass is the last point at which the set can still grow.
     // Of a value without its file there is nothing to store.
-    if (usesBlob(writer) && !lostDocFile()) {
+    // What there is of one that cannot be read goes back where it was
+    const Base::LostDocFile *lost = lostDocFile();
+    if (usesBlob(writer) && !lost) {
         makeBlob(writer);
         noteBlob(writer);
+    }
+    else if (usesBlob(writer) && lost->stored) {
+        const std::string hash = hashOfLostFile(lost->name);
+        if (!hash.empty())
+            blobManager().noteUnread(hash, lost->stored, App::FileBlobManager::referrerOf(this));
     }
 
     _HasherIndex = 0;
@@ -1830,7 +1873,7 @@ void PropertyPartShape::Save (Base::Writer &writer) const
     // The top level location, taken off the geometry below and written here
     // instead (docs/SharedShapeStorage.md sec 11.4). Absent means the geometry
     // carries its own location, which is what every schema below 5 writes.
-    const std::string *lost = lostDocFile();
+    const Base::LostDocFile *lost = lostDocFile();
     const TopLoc_Location loc = lost ? _RestoreLoc
         : stripsLocation(writer) ? _Shape.getShape().Location() : TopLoc_Location();
     if (!isIdentityLocation(loc))
@@ -1845,7 +1888,7 @@ void PropertyPartShape::Save (Base::Writer &writer) const
 
     bool binary = writer.getMode("BinaryBrep");
     bool toXML = writer.getFileVersion()>1 && writer.isForceXML()>=(binary?3:2);
-    const std::string lostHash = lost ? hashOfLostFile(*lost) : std::string();
+    const std::string lostHash = lost ? hashOfLostFile(lost->name) : std::string();
     if (!lostHash.empty() && (writer.getMode("BlobRef") || usesBlob(writer))) {
         // The value's file is lost: the hash says which one, and no file is
         // written, least of all an empty shape under the name of it
@@ -1938,8 +1981,8 @@ void PropertyPartShape::checkedByMigration()
     // transaction has open takes the value before, so undoing the migration
     // asks again; and the shape, which is the same, is not drawn again.
     // Which is no new value either: one without its file stays so
-    const std::string *lost = lostDocFile();
-    const std::string kept = lost ? *lost : std::string();
+    const Base::LostDocFile *lost = lostDocFile();
+    const Base::LostDocFile kept = lost ? *lost : Base::LostDocFile();
     aboutToSetValue();
     if (!kept.empty())
         PropertyComplexGeoData::docFileNotThere(kept);
@@ -2393,11 +2436,26 @@ void PropertyPartShape::RestoreDocFile(Base::Reader &reader)
 
     Base::FileInfo brep(reader.getFileName());
     TopoShape shape;
-    if (brep.hasExtension("bin")) {
-        shape.importBinary(reader);
+    try {
+        // The shape stands at the end of the file, an empty one too. Older
+        // versions wrote no more than an empty file for that
+        const bool nothing = reader.peek() == std::char_traits<char>::eof() && !reader.bad();
+        if (nothing) {
+            reader.clear();
+        }
+        else if (brep.hasExtension("bin")) {
+            shape.importBinary(reader);
+        }
+        else {
+            shape.importBrep(reader);
+        }
+        if (reader.fail()) {
+            THROWM(Base::BadFormatError, "The stored shape ends too early")
+        }
     }
-    else {
-        shape.importBrep(reader);
+    catch (...) {
+        _Shape.resetElementMap(elementMap);
+        throw;
     }
     // Back on before anything can see the value: outside a recompute
     // Feature::onChanged reads Placement out of the shape's own transform,

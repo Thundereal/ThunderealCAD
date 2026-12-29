@@ -522,6 +522,11 @@ public:
     //@{
     /// Serve \a obj its parked entry; false when nothing was parked.
     bool restoreDeferredFile(Base::Persistence *obj);
+    /** Told where a value is found unreadable after the open, by who reads it
+     * first: its object, and what links to it, are in error with that and due,
+     * as those the open finds (register 1343). No change of the document.
+     */
+    void tellLost(DocumentObject *obj);
     /// Whether \a obj still has a parked entry.
     bool hasDeferredFile(const Base::Persistence *obj) const;
     /// Whether anything at all is still parked, i.e. whether this document

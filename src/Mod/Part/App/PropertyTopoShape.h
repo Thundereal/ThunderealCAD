@@ -206,7 +206,7 @@ public:
     /// log); null whenever the geometry has changed since it was written.
     App::FileBlobHandle contentBlob() const override { return _blob; }
 
-    void docFileNotThere(const std::string &name) override;
+    void docFileNotThere(const Base::LostDocFile &file) override;
     void takeLostDocFile(const App::Property &from) override;
     /// The owner of a shape without its file (lostDocFile()) is moved: where the
     /// geometry goes, once it is found again. No new value.

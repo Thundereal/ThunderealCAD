@@ -787,6 +787,17 @@ void PropertyMeshKernel::RestoreDocFile(Base::Reader& reader)
     hasSetValue();
 }
 
+void PropertyMeshKernel::docFileNotThere(const Base::LostDocFile& file)
+{
+    // What was made of a damaged file is not the value
+    if (_meshObject->countPoints() > 0) {
+        aboutToSetValue();
+        _meshObject->getKernel().Clear();
+        hasSetValue();
+    }
+    App::PropertyComplexGeoData::docFileNotThere(file);
+}
+
 App::Property* PropertyMeshKernel::Copy() const
 {
     // Note: Copy the content, do NOT reference the same mesh object

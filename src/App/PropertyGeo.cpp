@@ -1539,10 +1539,10 @@ bool PropertyComplexGeoData::isSame(const Property &_other) const
 /// A mark was given once: on any thread, and never taken back
 static std::atomic<bool> lostSeen {false};
 
-void PropertyComplexGeoData::docFileNotThere(const std::string &name)
+void PropertyComplexGeoData::docFileNotThere(const Base::LostDocFile &file)
 {
-    _lostDocFile = name;
-    if (!name.empty())
+    _lostDocFile = file;
+    if (!file.empty())
         lostSeen = true;
 }
 
@@ -1561,7 +1561,8 @@ std::string PropertyComplexGeoData::whyLost() const
         : name == "Mesh" || name == "FemMesh" ? "mesh"
         : name == "Points" ? "points" : "value";
     return (owner ? owner->Label.getStrValue() + ": " : std::string())
-        + "its stored " + what + " is missing in the file";
+        + "its stored " + what
+        + (_lostDocFile.unreadable ? " cannot be read" : " is missing in the file");
 }
 
 void PropertyComplexGeoData::refuseRead(bool raise) const
@@ -1576,22 +1577,22 @@ void PropertyComplexGeoData::refuseRead(bool raise) const
         THROWM(Base::RuntimeError, why)
 }
 
-const std::string *PropertyComplexGeoData::lostDocFile() const
+const Base::LostDocFile *PropertyComplexGeoData::lostDocFile() const
 {
     return _lostDocFile.empty() ? nullptr : &_lostDocFile;
 }
 
 void PropertyComplexGeoData::takeLostDocFile(const Property &from)
 {
-    const std::string *lost = from.lostDocFile();
-    PropertyComplexGeoData::docFileNotThere(lost ? *lost : std::string());
+    const Base::LostDocFile *lost = from.lostDocFile();
+    PropertyComplexGeoData::docFileNotThere(lost ? *lost : Base::LostDocFile());
 }
 
 void PropertyComplexGeoData::aboutToSetValue()
 {
     // First, for whoever keeps the value there is: a refused change leaves it
     PropertyGeometry::aboutToSetValue();
-    _lostDocFile.clear();
+    _lostDocFile = {};
 }
 
 void PropertyComplexGeoData::afterRestore()

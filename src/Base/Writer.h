@@ -24,6 +24,8 @@
 #define BASE_WRITER_H
 
 
+#include <deque>
+#include <limits>
 #include <set>
 #include <unordered_set>
 #include <string>
@@ -44,6 +46,7 @@
 #include <zipios++/meta-iostreams.h>
 
 #include "FileInfo.h"
+#include "Persistence.h"
 #include "Stream.h"
 #include "Type.h"
 
@@ -218,6 +221,12 @@ public:
         (void)entry;
         return false;
     }
+
+    /** Write an entry that could not be read as it was found: raw where this
+     * takes that, else beside its name in an archive of its own
+     * (StoredEntry::folderName()).
+     */
+    void putStoredEntry(const std::string& filename, const StoredEntry& entry);
 
     /// insert a file as CDATA section in the XML file
     void insertAsciiFile(const char* FileName);
@@ -432,6 +441,17 @@ protected:
         const Base::Persistence* Object;
     };
     std::vector<FileEntry> FileList;
+    /** What there is of the files that could not be read (LostDocFile), by the
+     * name each keeps: for writeFiles() to write as it was, before the FileList's
+     * `Before`. An archive read in turn is read in the order its files are named.
+     */
+    struct UnreadEntry
+    {
+        std::string FileName;
+        std::shared_ptr<const StoredEntry> Stored;
+        std::size_t Before;
+    };
+    std::deque<UnreadEntry> UnreadList;
     std::vector<std::string> FileNames;
     std::unordered_set<std::string> FileNameSet;
     std::vector<std::string> Errors;
@@ -482,6 +502,9 @@ private:
     void captureBytes(const char* p, std::size_t n);
 
 protected:
+    /// The UnreadList, by every writeFiles() that serves the FileList: what is
+    /// to be before its `index`, or all that is left
+    void writeUnread(std::size_t index = std::numeric_limits<std::size_t>::max());
     /// putNextEntry() + SaveDocFile() for one registered entry, tapped for
     /// the entry sink when one is set. What every writeFiles() loop calls.
     void writeEntry(const FileEntry& entry);

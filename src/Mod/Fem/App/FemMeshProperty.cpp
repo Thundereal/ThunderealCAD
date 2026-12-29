@@ -169,7 +169,7 @@ void PropertyFemMesh::afterRestore()
     if (_FemMesh->isUnread()) {
         App::noteUnread(*this, "the mesh");
     }
-    if (const std::string* lost = _FemMesh->lostDocFile()) {
+    if (const Base::LostDocFile* lost = _FemMesh->lostDocFile()) {
         docFileNotThere(*lost);
         _FemMesh->setLostDocFile(nullptr);
     }

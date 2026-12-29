@@ -24,6 +24,11 @@
 #ifndef APP_PERSISTENCE_H
 #define APP_PERSISTENCE_H
 
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <utility>
+
 #include "BaseClass.h"
 
 namespace Base
@@ -31,6 +36,52 @@ namespace Base
 class Reader;
 class Writer;
 class XMLReader;
+
+/** An entry of an archive as the archive has it, compressed or not. One that
+ * cannot be read is kept so, and saved again as it was (register 1343).
+ */
+struct StoredEntry
+{
+    /// Zip method: 0 stored, 8 deflate, 93 zstd.
+    int method {0};
+    /// Checksum and size of the content, as the archive says them.
+    std::uint32_t crc {0};
+    std::uint64_t size {0};
+    std::string data;
+
+    /** Where a document is a folder, the file beside the one that has the name:
+     * an archive of this entry alone. A file says nothing of what it should be.
+     */
+    static std::string folderName(const std::string& name)
+    {
+        return name + ".unread.zip";
+    }
+};
+
+/// The file a value was in and is not read from: lost, or in the document and
+/// unreadable.
+struct LostDocFile
+{
+    LostDocFile() = default;
+    LostDocFile(std::string name)  // NOLINT: a name alone is a file that is not there
+        : name(std::move(name))
+    {}
+    LostDocFile(std::string name, std::shared_ptr<const StoredEntry> stored)
+        : name(std::move(name))
+        , unreadable(true)
+        , stored(std::move(stored))
+    {}
+    bool empty() const
+    {
+        return name.empty();
+    }
+
+    std::string name;
+    /// It is in the document, and could not be read
+    bool unreadable {false};
+    /// Then what is there, if that could be had
+    std::shared_ptr<const StoredEntry> stored;
+};
 
 /// Persistence class and root of the type system
 class BaseExport Persistence: public BaseClass
@@ -144,17 +195,20 @@ public:
     virtual void RestoreDocFile(Reader& /*reader*/);
 
     /** Told by the reader that a file asked for with XMLReader::addFile() is not
-     * in the document. An object whose value is that file remembers the name and
-     * answers lostDocFile() with it, until it is given a value again (register
-     * 1304). One with several files, or that can do without, need not.
+     * in the document, or cannot be read: then what the object took from it is
+     * not its value either, and goes. An object whose value is that file
+     * remembers it and answers lostDocFile() with it, until it is given a value
+     * again (register 1304, 1343). One with several files, or that can do
+     * without, need not.
      */
-    virtual void docFileNotThere(const std::string& /*name*/)
+    virtual void docFileNotThere(const LostDocFile& /*file*/)
     {}
-    /** The name of the file the object's value was in, where that file is not in
-     * the document: the value reads as empty and is not. Null for any other
-     * object. Writer::addFile() keeps the name and writes no file for it.
+    /** The file the object's value was in, where that is not in the document or
+     * cannot be read: the value reads as empty and is not. Null for any other
+     * object. Writer::addFile() keeps the name, and writes for it what there is
+     * of the file, or none.
      */
-    virtual const std::string* lostDocFile() const
+    virtual const LostDocFile* lostDocFile() const
     {
         return nullptr;
     }

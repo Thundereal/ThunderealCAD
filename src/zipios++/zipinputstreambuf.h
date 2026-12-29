@@ -3,6 +3,7 @@
 
 #include "zipios-config.h"
 
+#include <string>
 #include <vector>
 
 #include <zlib.h>
@@ -39,11 +40,44 @@ public:
   */
   ConstEntryPointer getNextEntry() ;
 
+  /** What the open entry comes to, if other than its own header says: the
+      archive's directory knows it as well. Before the first byte is read.
+      @param size of what comes out of it, @param packed of what is stored. */
+  void expect( uint32 crc, unsigned long long size, unsigned long long packed ) ;
+
+  /** Reads the open entry to its end: whether it could be, and is as long and
+      has the checksum that the archive says. Nothing of it is left to read. */
+  bool readWhole() ;
+
+  /** The open entry as the archive has it, not decompressed. False if the
+      archive ends before it. What is read next of the entry is undefined. */
+  bool readStored( std::string &data ) ;
+
+  const ZipLocalEntry &getCurrentEntry() const { return _curr_entry ; }
+
+  /** The open entry's length is written after it alone: where it ends, and
+      the next one begins, is not known before it is read. */
+  bool isLengthUnknown() const
+    { return _open_entry && ! _stated && _curr_entry.trailingDataDescriptor() ; }
+
+  /** What the open entry comes to, with 64 bits. */
+  unsigned long long getStatedSize() const { return _stated_size ; }
+
   /** Destructor. */
   virtual ~ZipInputStreambuf() ;
 protected:
   virtual int underflow() ;
 private:
+  int fillBuffer() ;
+  bool _stated ;       // the archive says what the entry comes to
+  uint32 _stated_crc ;
+  unsigned long long _stated_size ;
+  unsigned long long _packed ;
+  uint32 _got_crc ;
+  unsigned long long _got_size ;
+  bool _at_end ;
+  bool _damaged ;
+
   bool _open_entry ;
   ZipLocalEntry _curr_entry ;
   std::streamoff _data_start ; // Don't forget entry header has a length too.

@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 #ifndef _PreComp_
 #include <QtConcurrentMap>
+#include <algorithm>
 #include <boost/math/special_functions/fpclassify.hpp>
 #include <cmath>
 #include <iostream>
@@ -229,14 +230,32 @@ void PointKernel::RestoreDocFile(Base::Reader& reader)
     Base::InputStream str(reader,boost::ends_with(reader.getFileName(),".bin"));
     uint32_t uCt = 0;
     str >> uCt;
-    _Points.resize(uCt);
-    for (unsigned long i = 0; i < uCt; i++) {
-        float x;
-        float y;
-        float z;
+    // As many as are there, not as many as are said to be: in steps, so that a
+    // damaged count asks for no memory
+    constexpr uint32_t step = 1U << 20U;
+    _Points.clear();
+    for (uint32_t i = 0; i < uCt; i++) {
+        if (i % step == 0) {
+            _Points.resize(std::min(uCt - i, step) + i);
+        }
+        float x {};
+        float y {};
+        float z {};
         str >> x >> y >> z;
+        if (!reader) {
+            break;
+        }
         _Points[i].Set(x, y, z);
     }
+    if (!reader) {
+        THROWM(Base::BadFormatError, "The stored points end too early")
+    }
+}
+
+void PointKernel::docFileNotThere(const Base::LostDocFile& file)
+{
+    _Points.clear();
+    _lostDocFile = file;
 }
 
 void PointKernel::save(const char* file) const

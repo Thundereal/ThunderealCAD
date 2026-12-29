@@ -462,9 +462,10 @@ CmdPMIDatum::CmdPMIDatum()
     sAppModule = "PMI";
     sGroup = QT_TR_NOOP("PMI");
     sMenuText = QT_TR_NOOP("Datum feature");
-    sToolTipText = QT_TR_NOOP("Make the picked face a datum feature, with the next free letter");
+    sToolTipText = QT_TR_NOOP("Make the picked face a datum (A, B, C...): the part is held on the "
+                              "whole face and measured from it. On a hole, the axis is the datum.");
     sWhatsThis = "PMI_Datum";
-    sStatusTip = sToolTipText;
+    sStatusTip = QT_TR_NOOP("Make the picked face a datum (A, B, C...)");
     sPixmap = "PMI_Datum";
     // Beside an annotation's panel too: isActive() says when
     eType |= ForEdit;
@@ -554,10 +555,13 @@ CmdPMIDatumTarget::CmdPMIDatumTarget()
     sAppModule = "PMI";
     sGroup = QT_TR_NOOP("PMI");
     sMenuText = QT_TR_NOOP("Datum target");
-    sToolTipText = QT_TR_NOOP("A datum target where the face is picked: of the datum picked "
-                              "with it, else of a new datum with the next free letter");
+    sToolTipText = QT_TR_NOOP("Hold the part on chosen spots of a face instead of the whole face. "
+                              "The spot picked becomes target 1 of a new datum, such as A1. Select "
+                              "that datum together with the next spot to make A2, A3... The kind "
+                              "(point, line, rectangle, circle, circular curve or area) is set in "
+                              "the target's properties.");
     sWhatsThis = "PMI_DatumTarget";
-    sStatusTip = sToolTipText;
+    sStatusTip = QT_TR_NOOP("Hold the part on chosen spots of a face instead of the whole face");
     sPixmap = "PMI_DatumTarget";
     // Beside an annotation's panel too: isActive() says when
     eType |= ForEdit;

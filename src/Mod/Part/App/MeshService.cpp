@@ -1021,6 +1021,7 @@ Came meshThere(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
         }
     }
     const double began = now();
+    std::size_t faceCount = 0;
     Out o;
     o.put(RequestMagic);
     putParams(o, params);
@@ -1028,7 +1029,8 @@ Came meshThere(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
     {
         writeShape(o, shape);
         const Topology topo(shape);
-        o.put<std::uint32_t>(static_cast<std::uint32_t>(topo.tfaces.size()));
+        faceCount = topo.tfaces.size();
+        o.put<std::uint32_t>(static_cast<std::uint32_t>(faceCount));
         for (auto& f : topo.tfaces) {
             putMade(o, f->ActiveTriangulation());
         }
@@ -1062,8 +1064,12 @@ Came meshThere(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
             // same and what it takes with it is the application
             // Said to the user by the view that shows less for it, or by
             // the error of what was asked for
-            FC_LOG("meshing " << name << ": " << reply.error
-                              << "; not enough memory at this detail, not meshed");
+            // Which shape and which ask: tests/gui/meshes-keep-to-the-memory.py
+            // reads the numbers
+            FC_LOG("meshing " << name << " of " << faceCount << " faces to " << params.Deflection
+                              << " mm and " << params.Angle << " rad: " << reply.error
+                              << "; not enough memory at this detail, "
+                              << (reply.room >> 20) << " MB to be had, not meshed");
             std::lock_guard<std::mutex> lock(client().lock);
             ++client().stats.noMemory;
             Ask ask(params);

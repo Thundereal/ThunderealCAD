@@ -238,6 +238,7 @@ SET(bimtests_SRCS
     bimtests/TestArchBaseGui.py
     bimtests/TestArchComponent.py
     bimtests/TestArchCovering.py
+    bimtests/TestIFCGeometry.py
     bimtests/TestNativeIFCOpen.py
     bimtests/TestArchCoveringGui.py
     bimtests/TestArchBuildingPart.py

@@ -50,4 +50,5 @@ from bimtests.TestArchComponent import TestArchComponent
 from bimtests.TestWebGLExport import TestWebGLExport
 from bimtests.TestArchReport import TestArchReport
 from bimtests.TestArchCovering import TestArchCovering
+from bimtests.TestIFCGeometry import TestIFCGeometry
 from bimtests.TestNativeIFCOpen import TestNativeIFCOpen

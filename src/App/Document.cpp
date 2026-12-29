@@ -20134,10 +20134,14 @@ namespace {
 /// Whether a document just read is without something its file has. For a save,
 /// which writes over that file next: it is in no document, and nobody would
 /// hear of it (register 1379)
-bool leftOut(const Document& doc, const DocumentP& d)
+bool leftOut(Document& doc, const DocumentP& d)
 {
-    return d.notReadWhole || doc.testStatus(Document::RestoreError)
-        || doc.testStatus(Document::PartialRestore);
+    if (d.notReadWhole || doc.testStatus(Document::RestoreError)
+            || doc.testStatus(Document::PartialRestore))
+        return true;
+    // Nor a value whose file is damaged (register 1343), known once it is read
+    doc.flushDeferredFiles();
+    return !doc.lostValues().empty();
 }
 
 const char* const notAllOfIt =

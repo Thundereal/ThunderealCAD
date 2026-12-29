@@ -18,6 +18,7 @@ import FreeCAD
 import Part
 
 import ArchiveMembers
+from MemoryBound import MemoryBound
 
 from .LostFileSaveTest import FORMATS, LostFileSaveTest as _Base, _Heard, _Saved
 
@@ -47,6 +48,12 @@ def stored(path, name):
 
 class UnreadFileTest(_Base):
     WAYS = ("short", "changed", "packed")
+
+    def setUp(self):
+        super().setUp()
+        # Without the mend a damaged count takes all the memory there is
+        bound = MemoryBound()
+        self.addCleanup(bound.release)
 
     def damaged(self, ext, way, method=zipfile.ZIP_DEFLATED):
         """The file made(), with the files of VALUES damaged"""

@@ -36,6 +36,9 @@ class DamagedEntryTest(unittest.TestCase):
     def path(self, name):
         return os.path.join(self.dir, name)
 
+    def fill(self, held):
+        """More of the document, for a class made from this one"""
+
     def made(self, ext):
         """The file of a document with a value of each kind that is an entry"""
         import Mesh
@@ -64,6 +67,7 @@ class DamagedEntryTest(unittest.TestCase):
         ):
             held.addProperty(kind, name)
             setattr(held, name, value)
+        self.fill(held)
         doc.recompute()
         path = self.path("whole" + ext)
         doc.saveAs(path)

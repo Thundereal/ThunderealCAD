@@ -2474,10 +2474,11 @@ fc_add_gui_test(GuiReferenceImageKeepsItsSize_tests_run
 # An automatic datum plane comes back from a file at its saved size in
 # either open mode, and the origin sized over it with it: it sized itself
 # only during the load, before the features after it had a visual
-# (docs/DocumentLoad.md sec 19).
+# (docs/DocumentLoad.md sec 19). It opens 24 files of up to 900 objects and
+# waits 68 s in all: 293 s on Windows beside other tests, 166 of them the opens.
 fc_add_gui_test(GuiDatumSizeAfterOpen_tests_run
                 datum-size-after-open.py
-                --timeout 240)
+                --timeout 500)
 
 # A worker's copy of a file opened in the GUI holds the file's strings.
 fc_add_gui_test(GuiWorkerTableAfterOpen_tests_run

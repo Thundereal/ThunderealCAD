@@ -2681,9 +2681,6 @@ protected:
     /// The undo and redo stacks the rows after `after` on the current
     /// branch's chain leave, as cold stubs.
     void _rebuildUndoFromLog(int64_t after = 0);
-    /// Make this document what `version` (a scratch document holding a
-    /// version) is, recorded into the open transaction (sec 24.5); the view
-    /// providers too when `views`, or under ViewObjectTransaction.
     /** What a walk to another state could not make what the log has: an
      * object, or a property of it. The one place all of them go through:
      * onto the list of the restore in progress (DocumentP::notRestored),
@@ -2694,6 +2691,9 @@ protected:
     /// `prop` made `value`. In a restore that keeps a list, one that cannot
     /// be is `now` again, what it had, and throws why
     void _putValue(Property& prop, const CapturedValue& value, const CapturedValue& now);
+    /// Make this document what `version` (a scratch document holding a
+    /// version) is, recorded into the open transaction (sec 24.5); the view
+    /// providers too when `views`, or under ViewObjectTransaction.
     void _applyVersion(Document& version, bool views = false,
                        const std::map<std::string, std::string>* names = nullptr);
     /// Version `num` read into a document of its own as openFileVersion()

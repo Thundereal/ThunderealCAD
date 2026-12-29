@@ -11,6 +11,9 @@ Claims, the default (docked) layout, the panel shown:
   - its least height is what its other rows need plus ONE pane's least
     height, not the three together;
   - with room, every pane still has some: nothing is folded at the start;
+  - the tabs left of the lists ask for no more height than they did above them:
+    the length of all of them, one after the other, was asked for where a style
+    has no scroll buttons (450 on macOS, from the room of the panels beside it);
 and every dock overlaid (Std_DockOverlayAll):
   - the log's dock asks no more height than the panel's least, as docked
     (a docked least carried into the overlay is how g1pro read 445).
@@ -94,6 +97,10 @@ def expected(panel):
     return total
 
 
+def pages_least(tabs):
+    return max(least(tabs.widget(i)).height() for i in range(tabs.count()))
+
+
 def run():
     try:
         mw().showNormal()
@@ -117,6 +124,15 @@ def run():
         check("docked, the panel's least height holds one pane, not all three",
               got <= want + 2, (got, want))
         check("with room, every pane has some", all(s > 0 for s in sp.sizes()), sp.sizes())
+        for name in ("TransactionTabs", "TransactionVersionTabs"):
+            tabs = panel.findChild(QtWidgets.QTabWidget, name)
+            if not check("%s is there" % name, tabs is not None):
+                continue
+            check("%s: tabs with no room are scrolled to" % name, tabs.usesScrollButtons())
+            row = least(tabs.tabBar()).width()
+            check("%s asks for its lists and a row of tabs, not for all its tabs' length" % name,
+                  least(tabs).height() <= pages_least(tabs) + row + 4,
+                  (least(tabs).height(), pages_least(tabs), row, least(tabs.tabBar()).height()))
 
         FreeCADGui.runCommand("Std_DockOverlayAll")
         settle(2500)

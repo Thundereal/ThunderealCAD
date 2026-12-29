@@ -6524,6 +6524,13 @@ fc_add_gui_test(GuiTxnPanelGoesToRows_tests_run txn-panel-goes-to-rows.py --time
 # the detail beside it, in the Classic, Light and Dark themes
 fc_add_gui_test(GuiTxnPanelHeadersLevel_tests_run txn-panel-headers-level.py --timeout 400)
 
+# register 1426: docked beside another panel it is made as low as its lists allow, whatever the
+# length of its tabs, on a screen at 100 % and at 200 %
+fc_add_gui_test(GuiTxnPanelLow_tests_run txn-panel-low.py --timeout 300)
+fc_add_gui_test(GuiTxnPanelLowHiDpi_tests_run txn-panel-low.py --timeout 300)
+set_property(TEST GuiTxnPanelLowHiDpi_tests_run APPEND PROPERTY
+             ENVIRONMENT "QT_SCALE_FACTOR=2;GT_RATIO=2")
+
 # register 1373: the graph's rows stay level with the list's when the theme, its sheet or the
 # font changes while the program runs
 fc_add_gui_test(GuiTxnGraphRowsFollowTheme_tests_run txn-graph-rows-follow-theme.py --timeout 300)

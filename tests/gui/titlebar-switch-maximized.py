@@ -17,7 +17,11 @@ Claims, with the window maximized and the custom title bar on:
     window's top left corner;
   - on Windows, the client area the system reports is the same rectangle;
   - back in the normal state, the window is where it was before any switch;
-  - after three more switches it still is, and maximizes to the same place.
+  - after three more switches it still is, and maximizes to the same place;
+  - switched three times in the normal state, the window stays where it is: on
+    X11 the platform's frame went above the upper edge the window had, and it
+    was one title bar higher with every round (register 1430; seen on GNOME,
+    --vdesk, for a window manager that puts a frame around the window).
 
 Where the window cannot be maximized at all (a display with no window
 manager) the test says so and claims nothing.
@@ -176,6 +180,11 @@ def run():
         settle(0.8)
         check("and returns to the same normal placement", geometry() == normal,
               (geometry(), normal))
+        for _ in range(3):
+            switch(False)
+            switch(True)
+        check("switched three times in the normal state, it stays where it was",
+              geometry() == normal, (geometry(), normal))
     except NothingToJudge:
         pass
     except Exception:

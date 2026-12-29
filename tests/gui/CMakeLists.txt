@@ -6703,6 +6703,10 @@ fc_add_gui_test(GuiStartPageWithDamagedFiles_tests_run start-page-with-damaged-f
 fc_add_gui_test(GuiHalfReadIsNotItsFile_tests_run half-read-document-is-not-its-file.py
                 --timeout 180)
 
+# register 1377: opening a file again does not take the edits of its document away
+fc_add_gui_test(GuiOpenAgainKeepsWhatIsOpen_tests_run open-again-keeps-what-is-open.py
+                --timeout 180)
+
 # register 506: Insert Landmark Dimension's refusal says plainly what to
 # select, under the title the other dimension commands use
 fc_add_gui_test(GuiTdLandmarkRefusalSaysWhatToSelect_tests_run

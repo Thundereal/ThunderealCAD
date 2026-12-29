@@ -56,7 +56,10 @@ def close_boxes():
         if isinstance(w, QtWidgets.QMessageBox):
             STATE["boxes"].append(w.text())
             yes = w.button(QtWidgets.QMessageBox.Yes)
-            if yes:
+            cancel = w.button(QtWidgets.QMessageBox.Cancel)
+            if cancel:
+                cancel.click()
+            elif yes:
                 yes.click()
             else:
                 w.done(0)
@@ -171,10 +174,16 @@ def of_the_format(ext):
           (STATE["boxes"], doc.FileName, [o.Name for o in doc.Objects]))
     close_all()
 
-    # The file changed on the disk while the document is open
+    # The file changed on the disk while the document is open. One of its boxes
+    # is hidden: its shape is asked for by nobody until it is saved
     doc = FreeCAD.openDocument(path)
     settle(0.5)
+    doc.Box3.ViewObject.Visibility = False
+    doc.openTransaction("edit")
     doc.Box2.Length = 77
+    doc.commitTransaction()
+    doc.recompute()
+    undos = doc.UndoCount
     with open(path, "wb") as file:
         file.write(bytes_of(nameless))
     STATE["boxes"] = []
@@ -188,6 +197,32 @@ def of_the_format(ext):
           and os.path.basename(left[0].FileName) == os.path.basename(path)
           and [o.Length.Value for o in left[0].Objects] == [10, 11, 77, 13],
           [(d.FileName, d.Label, [o.Length.Value for o in d.Objects]) for d in left])
+    doc = left[0]
+    views = [sub.widget() for sub in
+             FreeCADGui.getMainWindow().findChildren(QtWidgets.QMdiSubWindow) if sub.widget()]
+    check(ext + ", ... it counts as changed", FreeCADGui.getDocument(doc.Name).Modified
+          and any(view.isWindowModified() for view in views),
+          [(view.windowTitle(), view.isWindowModified()) for view in views])
+    check(ext + ", ... and it is said that the undo steps are gone",
+          undos > 0 and doc.UndoCount == 0
+          and any("undo steps" in text for text in STATE["boxes"]), (undos, STATE["boxes"]))
+    STATE["boxes"] = []
+    FreeCADGui.runCommand("Std_CloseActiveWindow", 0)
+    settle(1)
+    check(ext + ", ... closing it asks", len(STATE["boxes"]) == 1 and FreeCAD.listDocuments(),
+          STATE["boxes"])
+    doc = list(FreeCAD.listDocuments().values())[0]
+    volumes = [round(o.Shape.Volume, 6) for o in doc.Objects]
+    check(ext + ", ... every shape is there, the hidden one's too",
+          volumes == [1000, 1100, 7700, 1300], volumes)
+    kept = os.path.join(OUT, "kept" + ext)
+    doc.saveAs(kept)
+    close_all()
+    doc = FreeCAD.openDocument(kept)
+    settle(0.5)
+    volumes = [round(o.Shape.Volume, 6) for o in doc.Objects]
+    check(ext + ", ... and in its file, saved", volumes == [1000, 1100, 7700, 1300]
+          and not doc.Box3.ViewObject.Visibility, volumes)
     close_all()
 
 

@@ -36,6 +36,8 @@ XERCES_CPP_NAMESPACE_BEGIN
 class DOMNode;
 class DOMElement;
 class DOMDocument;
+class SAX2XMLReader;
+class XercesDOMParser;
 XERCES_CPP_NAMESPACE_END
 
 // Helper class
@@ -46,6 +48,14 @@ public:
     static std::basic_string<XMLCh> toXMLString(const char* const fromTranscode);
     static void initialize();
     static void terminate();
+
+    /** Have `parser` read the text it is given and nothing else: no entity and
+     * no DTD the text names by an address, on the disk or on the network, and
+     * no entity it declares itself. To be called before parsing. A text that
+     * uses one is an error then; what we write uses none.
+     */
+    static void onlyTheText(XERCES_CPP_NAMESPACE::XercesDOMParser& parser);
+    static void onlyTheText(XERCES_CPP_NAMESPACE::SAX2XMLReader& parser);
 
 private:
     static std::unique_ptr<XERCES_CPP_NAMESPACE::XMLTranscoder> transcoder;  // NOLINT

@@ -41,6 +41,7 @@
 #include <Base/Console.h>
 #include <Base/Sequencer.h>
 #include <Base/PyObjectBase.h>
+#include <Base/XMLTools.h>
 
 #include <CXX/Extensions.hxx>
 #include <CXX/Objects.hxx>
@@ -839,6 +840,7 @@ Cloud::CloudWriter::CloudWriter(const char* URL,
         XercesDOMParser* parser = new XercesDOMParser();
         parser->setValidationScheme(XercesDOMParser::Val_Always);
         parser->setDoNamespaces(true);
+        XMLTools::onlyTheText(*parser);
 
         xercesc::MemBufInputSource myxml_buf((const XMLByte* const)s.c_str(),
                                              s.size(),
@@ -1061,6 +1063,7 @@ Cloud::CloudReader::CloudReader(const char* URL,
             XercesDOMParser* parser = new XercesDOMParser();
             parser->setValidationScheme(XercesDOMParser::Val_Always);
             parser->setDoNamespaces(true);
+            XMLTools::onlyTheText(*parser);
 
             xercesc::MemBufInputSource myxml_buf((const XMLByte* const)s.c_str(),
                                                  s.size(),

@@ -214,6 +214,7 @@ bool ProjectFile::parseDocument(std::istream& str, const char* name)
     parser->setDoSchema(false);
     parser->setValidationSchemaFullChecking(false);
     parser->setCreateEntityReferenceNodes(false);
+    XMLTools::onlyTheText(*parser);
 
     try {
         Base::StdInputSource inputSource(str, name);

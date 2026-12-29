@@ -23,12 +23,49 @@
 
 #include "PreCompiled.h"
 
+#include <xercesc/parsers/XercesDOMParser.hpp>
+#include <xercesc/sax2/SAX2XMLReader.hpp>
+#include <xercesc/util/SecurityManager.hpp>
+#include <xercesc/util/XMLUni.hpp>
+
 #include "XMLTools.h"
 
 using namespace Base;
 XERCES_CPP_NAMESPACE_USE
 
 std::unique_ptr<XMLTranscoder> XMLTools::transcoder;  // NOLINT
+
+namespace
+{
+
+/// For every parser, which does not own it: it outlives them
+SecurityManager* noExpansion()
+{
+    static SecurityManager* manager = [] {
+        auto* made = new SecurityManager;
+        made->setEntityExpansionLimit(0);
+        return made;
+    }();
+    return manager;
+}
+
+}  // namespace
+
+void XMLTools::onlyTheText(XercesDOMParser& parser)
+{
+    parser.setDisableDefaultEntityResolution(true);
+    parser.setLoadExternalDTD(false);
+    parser.setSecurityManager(noExpansion());
+}
+
+void XMLTools::onlyTheText(SAX2XMLReader& parser)
+{
+    // With validation on, an external DTD is loaded whatever is said of it
+    parser.setFeature(XMLUni::fgSAX2CoreValidation, false);
+    parser.setFeature(XMLUni::fgXercesDisableDefaultEntityResolution, true);
+    parser.setFeature(XMLUni::fgXercesLoadExternalDTD, false);
+    parser.setProperty(XMLUni::fgXercesSecurityManager, noExpansion());
+}
 
 void XMLTools::initialize()
 {

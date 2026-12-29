@@ -21,8 +21,28 @@
 # *                                                                         *
 # ***************************************************************************
 from __future__ import annotations
+import os
+import re
 import urllib.parse
 from typing import Dict, Any, Mapping
+
+
+def names_a_file_inside(name: str) -> bool:
+    """
+    Whether a name makes a file of the folder it is used in, or of one below.
+
+    "/" and "\\" both part a name, on every system: a store may be shared
+    between them.
+    """
+    parts = re.split(r"[/\\]", name)
+    return (
+        bool(parts[-1])
+        and bool(parts[0])
+        and ".." not in parts
+        and "\0" not in name
+        and not re.match(r"[A-Za-z]:", name)
+        and not (os.name == "nt" and ":" in name)
+    )
 
 
 class AssetUri:

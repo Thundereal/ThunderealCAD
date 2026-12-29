@@ -23,7 +23,7 @@
 import re
 import pathlib
 from typing import List, Dict, Tuple, Optional, cast
-from ..uri import AssetUri
+from ..uri import AssetUri, names_a_file_inside
 from .base import AssetStore
 
 
@@ -207,7 +207,14 @@ class FileStore(AssetStore):
         self._base_dir = new_dir.resolve()
 
     def _uri_to_path(self, uri: AssetUri) -> pathlib.Path:
-        """Converts an AssetUri to a filesystem path using mapping."""
+        """
+        Converts an AssetUri to a filesystem path using mapping. Raises a
+        ValueError for one that names no file of the store.
+        """
+        for part in (uri.asset_type, uri.asset_id, uri.version):
+            if part is not None and not names_a_file_inside(part):
+                raise ValueError(f"Not a name for a file of the store: {part!r}")
+
         path_format_str = self._get_path_format_for_uri_type(uri.asset_type)
 
         format_values: Dict[str, str] = {

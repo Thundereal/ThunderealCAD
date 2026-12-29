@@ -24,6 +24,7 @@ import pathlib
 from typing import Optional, List, Type, Iterable
 from PySide.QtWidgets import QFileDialog, QMessageBox
 from ...assets import AssetSerializer
+from ...assets.uri import names_a_file_inside
 from ...assets.ui.util import (
     make_import_filters,
     get_serializer_from_extension,
@@ -65,6 +66,8 @@ class ToolBitOpenDialog(QFileDialog):
             toolbit = serializer_class.deep_deserialize(raw_data)
             if not isinstance(toolbit, ToolBit):
                 raise TypeError("Deserialized asset is not of type ToolBit")
+            if not names_a_file_inside(toolbit.get_id()):
+                raise ValueError(f"Not a name for a file: {toolbit.get_id()!r}")
             return toolbit
         except Exception as e:
             QMessageBox.critical(self, "Error", f"Failed to import toolbit: {e}")

@@ -10,10 +10,10 @@ first view's lattice reached -- and grid snapping used that view's step
 whatever view the pointer was in.
 
 Two views of one edit (the edit shared, PerViewEdit off), both orthographic,
-looking down on the sketch: A at a height of 100 mm, B at 1000 -- one grid
-level apart with ten subdivisions, so A's step is 10 mm and B's 100 mm, by
-the Sketcher's rule (GridSize 10 x 10^(1 + floor(log10(view size / lines /
-10))), lines = the view's larger side in pixels / 15). The grid drawn solid
+looking down on the sketch: A at a height of 100 mm, B at 1000, so B's step is
+ten times A's by the Sketcher's rule (register 1374: GridSize 10 times 1, 2 or
+5 and a power of ten, the smallest not finer than view size / lines, lines =
+the view's larger side in pixels / 15): 5 and 50 mm in views of 700 pixels. The grid drawn solid
 red and opaque, so its lines are found in the view's own frame: along a row
 of pixels clear of the sketch and its axes, the gap between grid lines, in
 model units.
@@ -23,9 +23,9 @@ model units.
   2. A draws A's step;
   3. B draws B's step, along a row of its frame away from the middle (before:
      A's lattice, a patch 1.5 times A's view, at B's middle);
-  4. a point placed in B, 6 mm off a 100 mm node in x and y (and 4 off the
-     nearest 10 mm one), snaps to the 100 mm node: B's step. On A's step it
-     stays where it was put, being outside that step's tolerance (a fifth).
+  4. a point placed in B, 6 mm off a node of B's grid in x and y, snaps to that
+     node: B's step. On A's step it would go to a node of its own near by, or
+     stay where it was put.
 
 Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout); registered in ctest by tests/gui/CMakeLists.txt.
@@ -145,17 +145,24 @@ def visible(view):
     return (height * aspect, height) if aspect >= 1 else (height, height / aspect)
 
 
-def expected_step(view, grid=10.0, sub=10, threshold=15):
-    """the Sketcher's auto spacing for this view's camera (computeGridSize:
-    the view volume's larger side over the lines its larger pixel side
-    holds)"""
+def one_two_five(finest, spacing=10.0):
+    """automatic spacing (1374): the smallest of the spacing times 1, 2 or 5 and a
+    power of ten that is not finer than the finest step the view allows"""
+    power = spacing * 10.0 ** (math.floor(math.log10(finest / spacing)) - 1)
+    return next(s for e in range(4) for s in (m * 10 ** e * power for m in (1, 2, 5))
+                if s >= finest * (1 - 1e-4))
+
+
+def expected_step(view, grid=10.0, threshold=15):
+    """the Sketcher's auto spacing for this view's camera: from the view
+    volume's larger side over the lines its larger pixel side holds"""
     w, h = view.getSize()
     # ViewerContext::getMaxDimension(): the camera's height, times the
     # aspect in a wide view (in a tall one it stays the camera's height)
     height = view.getCameraNode().height.getValue()
     size = height * max(1.0, w / float(h))
     lines = max(w, h) // threshold
-    return grid * sub ** (1 + math.floor(math.log(size / lines / grid) / math.log(sub)))
+    return one_two_five(size / lines, grid)
 
 
 def frame(view, tag):
@@ -278,7 +285,7 @@ def run():
         check("view B draws its own camera's step (%g mm) across its frame" % want["B"],
               got["B"][0] is not None and abs(got["B"][0] - want["B"]) <= 0.15 * want["B"],
               (want["B"], got["B"]))
-        # snap: 6 mm off the 100 mm node (100, 200), 4 off the 10 mm node (110, 190)
+        # snap: 6 mm off B's node (100, 200), within a fifth of a step of 50 or 100
         landed = place_point(b, sk, V(106, 194, 0))
         note("INFO the point placed in view B landed at %r" % (landed,))
         check("a point placed in view B snaps to B's grid: (100, 200)",

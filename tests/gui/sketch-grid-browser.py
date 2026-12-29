@@ -333,10 +333,18 @@ def poll():
     QtCore.QTimer.singleShot(500, verify)
 
 
+def one_two_five(finest, spacing=10.0):
+    """automatic spacing (1374): the smallest of the spacing times 1, 2 or 5 and a
+    power of ten that is not finer than the finest step the view allows"""
+    power = spacing * 10.0 ** (math.floor(math.log10(finest / spacing)) - 1)
+    return next(s for e in range(4) for s in (m * 10 ** e * power for m in (1, 2, 5))
+                if s >= finest * (1 - 1e-4))
+
+
 def expected(ppm):
     """the Sketcher's auto spacing for a view at ppm pixels per mm: its size
     over its lines is 15 / ppm, whatever its width"""
-    return 10.0 * 10 ** (1 + math.floor(math.log10(15.0 / ppm / 10.0)))
+    return one_two_five(15.0 / ppm)
 
 
 def reading(tag, r):
@@ -376,8 +384,8 @@ def verify():
             check("%s: the step drawn is the page's camera's (%g mm)" % (tag, want),
                   abs(step - want) <= 0.05 * want, "%.3f mm, %s" % (step, detail))
         if len(steps) == 2:
-            check("the two zooms are a grid level apart",
-                  steps["far"][1] == 10 * steps["near"][1],
+            check("the two zooms are grid levels apart",
+                  steps["far"][1] >= 4 * steps["near"][1],
                   "near %g mm, far %g mm" % (steps["near"][1], steps["far"][1]))
         note("INFO scene updates while the page zoomed: %s" % out.get("zoomUpdates"))
         check("the page leaves the edit", out.get("left") is True, out.get("left"))

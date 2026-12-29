@@ -43,13 +43,16 @@ struct GridSpec
 {
     /// The base (finest) step, model units.
     double spacing = 10.0;
-    /// A major line every this many minor ones.
+    /// A major line every this many minor ones; 1 = no major lines. With the
+    /// automatic steps of 1, 2 and 5 only that 1 has a say: the major lines
+    /// stand on the next power of ten above the step (gridMajorEvery()).
     int majorEvery = 10;
     /// Pick the step from the camera (the Sketcher's GridAuto); off, one
     /// level at `spacing`.
     bool autoLevels = true;
-    /// Step ratio between levels; 0 means `majorEvery`. A ratio of 1 or less
-    /// cannot step, and 10 is used, as the Sketcher always has.
+    /// Step ratio between levels; 0 means the steps go by 1, 2 and 5 times
+    /// the powers of ten (register 1374). A ratio of 1 cannot step, and 10
+    /// is used.
     int levelFactor = 0;
     /// The finest step allowed on the screen, pixels (the Sketcher's
     /// GridSizePixelThreshold).
@@ -70,12 +73,45 @@ struct GridSpec
     bool fade = true;
 };
 
-/// The step ratio between two levels.
+/// Whether the steps go by 1, 2 and 5: 10, 20, 50, 100 for a spacing of 10.
+/// A step is then no multiple of the one before it (5 of 2): what is drawn
+/// comes from one step alone, never from two.
+inline bool gridByOneTwoFive(const GridSpec& spec)
+{
+    return spec.autoLevels && spec.levelFactor <= 0;
+}
+
+/// The step ratio between two levels, where it is one and the same.
 inline int gridFactor(const GridSpec& spec)
 {
-    int f = spec.levelFactor > 0 ? spec.levelFactor : spec.majorEvery;
-    return f <= 1 ? 10 : f;
+    return spec.levelFactor <= 1 ? 10 : spec.levelFactor;
 }
+
+/// The level `n` of 1, 2 and 5 as a power of ten and which of the three it
+/// is: 0 is 1, 1 is 2, 2 is 5, 3 is 10, and -1 is 0.5.
+struct GridOneTwoFive
+{
+    int power;
+    int which;
+
+    explicit GridOneTwoFive(int n)
+        : power(n >= 0 ? n / 3 : -((2 - n) / 3))
+        , which(n - 3 * power)
+    {}
+
+    double times() const
+    {
+        constexpr double of[3] = {1.0, 2.0, 5.0};
+        return of[which] * std::pow(10.0, power);
+    }
+
+    /// How many of its lines from one power of ten to the next
+    int inTen() const
+    {
+        constexpr int of[3] = {10, 5, 2};
+        return of[which];
+    }
+};
 
 /// How many lines the view's larger side holds at the finest spacing
 /// allowed: its pixels over `minPixelSpacing`, whole numbers both, as the
@@ -87,34 +123,80 @@ inline int gridLineCount(const GridSpec& spec, double viewPixels)
     return std::max(1, px / threshold);
 }
 
-/// The fractional level for a view: `viewSize` is the view volume's larger
-/// side in model units at the grid (the Sketcher's getMaxDimension()),
-/// `viewPixels` the viewport's larger side. Its whole part is the Sketcher's
-/// level: the step is spacing * factor^floor(level); its fraction says how
-/// far the view is toward the next level, for the fade.
+/// The finest step allowed in a view, over `spacing`: `viewSize` is the view
+/// volume's larger side in model units at the grid (the Sketcher's
+/// getMaxDimension()), `viewPixels` the viewport's larger side.
+inline double gridFinest(const GridSpec& spec, double viewSize, double viewPixels)
+{
+    // the view size over the line count in float, then over the spacing in
+    // double: the Sketcher's own arithmetic (a float view size divided by an
+    // int), so a level boundary falls on the same side as it always has
+    const float perLine = static_cast<float>(viewSize) / gridLineCount(spec, viewPixels);
+    return perLine / spec.spacing;
+}
+
+/// The whole level by 1, 2 and 5 for a view: the smallest step no finer than
+/// `finest` (gridFinest()). A step finer by one part in ten thousand will do:
+/// a view of a round size is exactly at a change of step, and the two draws
+/// and the snapping work that size out each in floats of its own. The change
+/// is moved off the round numbers, so that they agree there and none of them
+/// flickers between the two.
+inline int gridOneTwoFive(double finest)
+{
+    // a size that is none, or beyond any, ends the search below all the same
+    if (!(finest > 1e-30)) {
+        finest = 1e-30;
+    }
+    finest = std::min(finest, 1e30) * (1.0 - 1e-4);
+    int n = 3 * (static_cast<int>(std::floor(std::log10(finest))) - 1);
+    while (GridOneTwoFive(n).times() < finest) {
+        ++n;
+    }
+    return n;
+}
+
+/// The fractional level for a view. Its whole part is the level drawn
+/// (gridLevelStep()); its fraction says how far the view is toward the next
+/// level, for a fade.
 inline double gridLevel(const GridSpec& spec, double viewSize, double viewPixels)
 {
     if (!spec.autoLevels || spec.spacing <= 0.0 || viewSize <= 0.0 || viewPixels <= 0.0) {
         return 0.0;
     }
-    const double f = gridFactor(spec);
-    // the view size over the line count in float, then over the spacing in
-    // double: the Sketcher's own arithmetic (a float view size divided by an
-    // int), so a level boundary falls on the same side as it always has
-    const float perLine = static_cast<float>(viewSize) / gridLineCount(spec, viewPixels);
-    const double ratio = perLine / spec.spacing;
-    return 1.0 + std::log(ratio) / std::log(f);
+    const double finest = gridFinest(spec, viewSize, viewPixels);
+    if (gridByOneTwoFive(spec)) {
+        const int n = gridOneTwoFive(finest);
+        const double before = GridOneTwoFive(n - 1).times();
+        const double part = std::log(finest / before) / std::log(GridOneTwoFive(n).times() / before);
+        // never the next whole number, which would be the next level
+        return n + std::min(std::max(part, 0.0), 1.0 - 1e-6);
+    }
+    return 1.0 + std::log(finest) / std::log(static_cast<double>(gridFactor(spec)));
 }
 
-/// The step of level `n`.
+/// The step of level `n`: n steps of 1, 2 and 5 from the spacing, or that
+/// power of the ratio.
 inline double gridLevelStep(const GridSpec& spec, int n)
 {
     // kept to a float, between the smallest and largest one, as the Sketcher
     // has kept its grid size: the step snapped to is the same number
-    const double step = spec.spacing * std::pow(static_cast<double>(gridFactor(spec)), n);
+    const double times = gridByOneTwoFive(spec)
+        ? GridOneTwoFive(n).times()
+        : std::pow(static_cast<double>(gridFactor(spec)), n);
     const float lo = std::numeric_limits<float>::min();
     const float hi = std::numeric_limits<float>::max();
-    return std::min(std::max(static_cast<float>(step), lo), hi);
+    return std::min(std::max(static_cast<float>(spec.spacing * times), lo), hi);
+}
+
+/// A major line every how many of level `n`'s; 1 = none. By 1, 2 and 5 they
+/// stand on the next power of ten above the step, and so stay where they are
+/// while the step goes 1, 2, 5.
+inline int gridMajorEvery(const GridSpec& spec, int n)
+{
+    if (spec.majorEvery <= 1) {
+        return 1;
+    }
+    return gridByOneTwoFive(spec) ? GridOneTwoFive(n).inTen() : spec.majorEvery;
 }
 
 /// The step a view snaps to and draws its minor lines at: the whole level's
@@ -143,9 +225,11 @@ struct GridLevelSet
     double level = 0.0;
     /// How many entries below are drawn (0..3).
     int count = 0;
-    /// Each drawn level's step and whether it draws only every
-    /// `majorEvery`-th line of that step (a fixed grid's majors).
+    /// Each drawn level's step. By 1, 2 and 5 a step is no multiple of the
+    /// one before it.
     double step[3] = {0.0, 0.0, 0.0};
+    /// A major line every this many of the finest level's; 1 = none.
+    int majorEvery = 1;
     /// Each drawn level's fade, 0..1: the finest fades out as the view
     /// nears the next level.
     float alpha[3] = {0.f, 0.f, 0.f};
@@ -169,6 +253,7 @@ inline GridLevelSet gridLevels(const GridSpec& spec,
         if (fits(minor)) {
             out.step[out.count] = minor;
             out.alpha[out.count++] = 1.f;
+            out.majorEvery = gridMajorEvery(spec, 0);
         }
         else if (spec.majorEvery > 1 && fits(major)) {
             out.step[out.count] = major;
@@ -182,6 +267,7 @@ inline GridLevelSet gridLevels(const GridSpec& spec,
     while (!fits(gridLevelStep(spec, n)) && n < 64) {
         ++n;
     }
+    out.majorEvery = gridMajorEvery(spec, n);
     for (int i = 0; i < 3; ++i) {
         out.step[out.count] = gridLevelStep(spec, n + i);
         out.alpha[out.count++] = i == 0 ? 1.f - fraction : 1.f;
@@ -192,8 +278,8 @@ inline GridLevelSet gridLevels(const GridSpec& spec,
 /// The lines a view draws over the window [umin, umax] x [vmin, vmax] of
 /// the grid's plane: the finest level drawn (`levels.step[0]`), each line
 /// as u0, v0, u1, v1 into `minor` or `major` -- a major line every
-/// `majorEvery` of the level's (with levels off and only the majors left,
-/// every line drawn is a major one). The line on an axis is left out: it
+/// `levels.majorEvery` of the level's (with levels off and only the majors
+/// left, every line drawn is a major one). The line on an axis is left out: it
 /// would be drawn into the axis line, whatever width and pattern that has
 /// (upstream 90ca7a30d9). One list for the Coin draw and the backend, so
 /// the two draw the same lattice.
@@ -212,7 +298,7 @@ inline void gridLines(const GridSpec& spec,
         return;
     }
     const double step = levels.step[0];
-    const int every = std::max(1, spec.majorEvery);
+    const int every = std::max(1, levels.majorEvery);
     const bool majorsOnly = !spec.autoLevels && step > gridLevelStep(spec, 0) * 1.5;
     auto family = [&](double lo, double hi, double across0, double across1, bool vertical) {
         const long long first = static_cast<long long>(std::ceil(lo / step));

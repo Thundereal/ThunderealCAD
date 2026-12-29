@@ -7,21 +7,28 @@ one node seen by two views zoomed one level apart draws a different step
 in each, and nothing in the scene changes as a camera moves.
 
 The Legacy render type at render cache 0 (Coin draws), one SoFCGrid under the scene's root: the
-Sketcher's settings (spacing 10, a major every 10 minor lines, levels on,
-15 px), drawn solid and opaque red. Two views, orthographic, looking down,
-100 and 1000 mm high (steps 10 and 100 by the Sketcher's rule):
+Sketcher's settings (spacing 10, levels on, 15 px), drawn solid and opaque,
+its minor lines red and its major ones blue. Two views, orthographic, looking
+down, 100 and 1000 mm high. The step each draws is worked out here from its
+own camera (register 1374: 10 times 1, 2 or 5 and a power of ten, the smallest
+not finer than 15 px), the same in Coin's draw and the render engine's, which
+runs this row too:
 
-  1. view A draws step 10 across its frame (the gap between its lines
-     along a row, in model units);
-  2. view B draws step 100 across its frame;
-  3. zooming view B in by ten draws step 10 there -- with no field of the
+  1. view A draws its step across its frame (the gap between its lines along
+     a row, in model units), and its major lines ten, five or two steps apart,
+     at a power of ten;
+  2. view B draws its own, ten times A's;
+  3. zooming view B in by ten draws A's step there -- with no field of the
      node changed;
-  4. the node adds nothing to the scene's bounding box;
-  5. a pick at a grid line finds nothing.
+  4. view B at five more zooms, each 2.5 times the one before, so that every
+     one has another step: that step, and its major lines;
+  5. the node adds nothing to the scene's bounding box;
+  6. a pick at a grid line finds nothing.
 
 Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout); registered in ctest by tests/gui/CMakeLists.txt.
 """
+import math
 import os
 import time
 import traceback
@@ -40,6 +47,7 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "SoFCGridCoin"
 RED = 0xFF0000FF
+BLUE = 0x0000FFFF
 
 
 def note(msg):
@@ -91,37 +99,79 @@ def visible_height(view):
     return height if aspect >= 1 else height / aspect
 
 
-def drawn_step(view, tag):
+def one_two_five(finest, spacing=10.0):
+    """automatic spacing (1374): the smallest of the spacing times 1, 2 or 5 and a
+    power of ten that is not finer than the finest step the view allows"""
+    power = spacing * 10.0 ** (math.floor(math.log10(finest / spacing)) - 1)
+    return next(s for e in range(4) for s in (m * 10 ** e * power for m in (1, 2, 5))
+                if s >= finest * (1 - 1e-4))
+
+
+def expected(view, threshold=15):
+    """the step, and that of the major lines, for this view's camera"""
+    w, h = view.getSize()
+    size = view.getCameraNode().height.getValue() * max(1.0, w / float(h))
+    step = one_two_five(size / (max(w, h) // threshold))
+    return step, 10.0 ** (math.floor(math.log10(step) + 1e-6) + 1)
+
+
+def lines_along(img, row, colours):
+    """where the lines of these colours cross a row of pixels, and how much of
+    the row they cover"""
+    found, run, covered = [], None, 0
+    for x in range(img.width()):
+        c = img.pixelColor(x, row)
+        r, g, b = c.red(), c.green(), c.blue()
+        # over the background: the backend's antialiased lines blend
+        hit = ("red" in colours and r > 150 and r - max(g, b) > 80) \
+            or ("blue" in colours and b > 150 and b - max(r, g) > 80)
+        covered += hit
+        if hit and run is None:
+            run = x
+        elif not hit and run is not None:
+            found.append((run + x - 1) / 2.0)
+            run = None
+    return found, covered
+
+
+def drawn(view, tag):
+    """(the step drawn, the gap between major lines, in model units; the
+    detail) from a row of the view's frame"""
     activate(view)
     view.redraw()
     settle(300)
     img = gl_widget(view).grabFramebuffer()
     img.save(os.path.join(OUT, "%s.png" % tag))
     w, h = img.width(), img.height()
+    per_px = visible_height(view) / float(h)
     # a row of pixels that crosses the vertical lines without running along
-    # a horizontal one: the first, from a fifth of the way down, whose red
-    # covers less than half of it
-    xs = []
+    # a horizontal one: the first, from a fifth of the way down, whose lines
+    # cover less than half of it
     for row in range(int(h * 0.2), int(h * 0.45), 3):
-        found, run, reds = [], None, 0
-        for x in range(w):
-            c = img.pixelColor(x, row)
-            # red over the background: the backend's antialiased lines blend
-            red = c.red() > 150 and c.red() - max(c.green(), c.blue()) > 80
-            reds += red
-            if red and run is None:
-                run = x
-            elif not red and run is not None:
-                found.append((run + x - 1) / 2.0)
-                run = None
-        if reds < w / 2 and len(found) >= 4:
-            xs = found
+        xs, covered = lines_along(img, row, ("red", "blue"))
+        if covered < w / 2 and len(xs) >= 4:
             break
-    if len(xs) < 4:
-        return None, "%d lines" % len(xs)
-    gaps = sorted(b - a for a, b in zip(xs, xs[1:]))
-    gap = gaps[len(gaps) // 2]
-    return gap * visible_height(view) / float(h), "%d lines, %.1f px apart" % (len(xs), gap)
+    else:
+        return None, None, "no row of lines"
+
+    def gap(at):
+        gaps = sorted(q - p for p, q in zip(at, at[1:]))
+        return gaps[len(gaps) // 2] * per_px if gaps else None
+
+    # the axis at 0 has no line of the grid's: its place counts for the major
+    # lines, in the middle of the frame
+    majors = sorted(lines_along(img, row, ("blue",))[0] + [(w - 1) / 2.0])
+    return gap(xs), gap(majors), "%d lines, %d major" % (len(xs), len(majors) - 1)
+
+
+def looks_right(name, view, tag):
+    step, thick = expected(view)
+    got = drawn(view, tag)
+    check("%s draws its own camera's step (%g mm)" % (name, step), near(got[0], step), got)
+    w, h = view.getSize()
+    if thick * 2 < visible_height(view) * w / float(h) * 0.95:
+        check("%s: a major line every %g mm" % (name, thick), near(got[1], thick), got)
+    return step
 
 
 def near(got, want):
@@ -154,7 +204,7 @@ def run():
         if not check("the node type is registered", grid is not None):
             return
         grid.minorColor = RED
-        grid.majorColor = RED
+        grid.majorColor = BLUE
         grid.minorPattern = 0xFFFF
         root = a.getSceneGraph()
         b.getSceneGraph().addChild(grid)
@@ -168,22 +218,24 @@ def run():
         look(a, 100.0)
         look(b, 1000.0)
         settle(800)
-        sa = drawn_step(a, "A")
-        sb = drawn_step(b, "B")
-        note("INFO A %r B %r" % (sa, sb))
-        check("view A draws step 10", near(sa[0], 10.0), sa)
-        check("view B draws step 100", near(sb[0], 100.0), sb)
+        sa = looks_right("view A", a, "A")
+        sb = looks_right("view B", b, "B")
+        check("precondition: the two are ten times apart", near(sb, 10 * sa), (sa, sb))
         look(b, 100.0)
         settle(500)
-        sb2 = drawn_step(b, "B-zoomed")
-        check("view B zoomed in by ten draws step 10, the node unchanged",
-              near(sb2[0], 10.0), sb2)
+        looks_right("view B zoomed in by ten, the node unchanged,", b, "B-zoomed")
+        seen = set()
+        for height in (150.0, 375.0, 940.0, 2350.0, 5900.0):
+            look(b, height)
+            settle(300)
+            seen.add(looks_right("view B %g mm high" % height, b, "B-%g" % height))
+        check("precondition: those are five different steps", len(seen) == 5, sorted(seen))
         check("the node adds nothing to the scene's bounding box",
               box0.isEmpty() == box1.isEmpty()
               and (box0.isEmpty() or (box0.getMin() == box1.getMin()
                                       and box0.getMax() == box1.getMax())),
               (box0.isEmpty(), box1.isEmpty()))
-        # a pick on a grid line (x = 30, a minor line of A's step)
+        # a pick on a grid line (x = 30, one of A's step)
         x, y = a.getPointOnViewport(FreeCAD.Vector(30, 20, 0))
         info = a.getObjectInfo((int(x), int(y)))
         pick = coin.SoRayPickAction(a.getViewer().getSoRenderManager().getViewportRegion())

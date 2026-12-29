@@ -227,8 +227,8 @@ async function openPage(browser, url, account) {
     out.near = await read(page, 'near');
 
     // 2. Out by the wheel, the page's own camera alone, until the square is
-    // under 110 px wide: a grid level up from the fitted view (its step
-    // 10 mm at 1.5 to 15 px per mm, 100 mm at 0.15 to 1.5)
+    // under 110 px wide: some grid levels up from the fitted view (a step of
+    // 5 mm at 3 to 7.5 px per mm, of 20 mm at 0.75 to 1.5)
     const before = live.updates;
     out.notches = 0;
     let far = null;

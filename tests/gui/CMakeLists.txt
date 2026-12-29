@@ -5461,6 +5461,10 @@ fc_add_gui_test(GuiBimReferenceReadsOwnFiles_tests_run bim-reference-reads-own-f
 # what is the matter where it can not (register 1228)
 fc_add_gui_test(GuiBimLibraryLink_tests_run bim-library-link.py --timeout 240)
 
+# A saved document with an IFC project opens, and the looks of its objects are
+# no data of the IFC file (register 1370)
+fc_add_gui_test(GuiBimIfcDocumentOpens_tests_run bim-ifc-document-opens.py --timeout 300)
+
 # Seven scripts that ran only when someone remembered them, registered so the
 # suite runs them (2026-11-30). The first six hold only on the offscreen
 # platform -- they move the pointer or ask who has the focus -- and say SKIP

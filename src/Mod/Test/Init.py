@@ -51,6 +51,7 @@ FreeCAD.__unit_test__ += [
     "ReceivedFiles",
     "SavedNames",
     "DocumentTypes",
+    "E57Files",
     "ReadersAcrossFiles",
     "ExportsKeepTheFile",
     "ExportersWork",

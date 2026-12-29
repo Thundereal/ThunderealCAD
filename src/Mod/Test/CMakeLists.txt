@@ -68,6 +68,7 @@ SET(Test_SRCS
     ReceivedFiles.py
     SavedNames.py
     DocumentTypes.py
+    E57Files.py
     ReadersAcrossFiles.py
     ExportsKeepTheFile.py
     ExportersWork.py

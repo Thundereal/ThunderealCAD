@@ -430,6 +430,30 @@ class AFolderDocument(ReceivedFilesCase):
             for entry in z.namelist():
                 self.assertNotIn(b"the user's own", z.read(entry), entry)
 
+    def testALinkThatLeadsOutIsKeptBySaves(self):
+        """What it is for is not dropped: the value names its file still, and
+        has it once the file is there"""
+        own = self.write("own.txt", data=b"the user's own")
+        os.remove(self.blob)
+        try:
+            os.symlink(own, self.blob)
+        except (OSError, NotImplementedError):
+            self.skipTest("no links here")
+        doc = FreeCAD.openDocument(self.folder)
+        for name in ("Other", "Another"):
+            doc.addObject("App::FeaturePython", name)
+            doc.save()
+            self.assertTrue(os.path.islink(self.blob), self.files(self.folder))
+        with open(own, "rb") as f:
+            self.assertEqual(f.read(), b"the user's own")
+        FreeCAD.closeDocument(doc.Name)
+        os.remove(self.blob)
+        with open(self.blob, "wb") as f:
+            f.write(b"its content")
+        doc = FreeCAD.openDocument(self.folder)
+        self.assertIsNotNone(doc.getObject("Another"))
+        self.assertEqual(self.content(doc), b"its content")
+
     def testTheFolderByALink(self):
         """Where the folder itself is reached by one, its files are its own"""
         link = self.path("link")

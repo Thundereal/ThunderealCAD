@@ -7880,6 +7880,11 @@ fc_add_gui_test(GuiDressUpPicksBesidePreview_tests_run dressup-picks-beside-prev
 fc_add_gui_test(GuiEditDeletedAsItEnds_tests_run edit-deleted-as-it-ends.py
                 --timeout 300)
 
+# An object a script removes while it is edited goes as the edit ends, by an
+# undo step of its own, not at some later recompute (register 1383)
+fc_add_gui_test(GuiRemovedWhileEdited_tests_run removed-while-edited.py
+                --timeout 200)
+
 # A deleted widget's Python wrapper is not given to the next one made at its
 # address, and an edit whose start raises leaves no panel (register 1252)
 fc_add_gui_test(GuiPythonWrapperLetGo_tests_run python-wrapper-let-go.py --timeout 180)

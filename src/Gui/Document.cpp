@@ -3139,10 +3139,11 @@ FormatAnswer confirmCompactFormat(ParameterGrp::handle hGrp)
  * Fires only when the scan found something that would actually be dropped,
  * so it is a decision and not a reminder, and offers the upgrade first
  * because the alternative loses data. `acked` comes back set when the user
- * asked not to be told again about this document.
+ * asked not to be told again about this document; without it that is not
+ * offered.
  */
 FormatAnswer confirmSchemaUpgrade(const QStringList &docs, bool history, bool content,
-                                  bool *acked)
+                                  bool *acked = nullptr)
 {
     QMessageBox box(getMainWindow());
     box.setIcon(QMessageBox::Warning);
@@ -3168,8 +3169,11 @@ FormatAnswer confirmSchemaUpgrade(const QStringList &docs, bool history, bool co
     auto anyway = box.addButton(QObject::tr("Save anyway"), QMessageBox::DestructiveRole);
     box.addButton(QMessageBox::Cancel);
     box.setDefaultButton(upgrade);
-    auto again = new QCheckBox(QObject::tr("Do not ask again for this document"), &box);
-    box.setCheckBox(again);
+    QCheckBox* again = nullptr;
+    if (acked) {
+        again = new QCheckBox(QObject::tr("Do not ask again for this document"), &box);
+        box.setCheckBox(again);
+    }
     box.exec();
 
     auto clicked = box.clickedButton();
@@ -3177,7 +3181,8 @@ FormatAnswer confirmSchemaUpgrade(const QStringList &docs, bool history, bool co
         return FormatAnswer::Compact;
     if (clicked != anyway)
         return FormatAnswer::Cancel;
-    *acked = again->isChecked();
+    if (acked)
+        *acked = again->isChecked();
     return FormatAnswer::Standard;
 }
 
@@ -4133,16 +4138,51 @@ bool Document::saveCopy()
 {
     getMainWindow()->showMessage(QObject::tr("Save a copy of the document under new filename..."));
 
-    // A copy is written at the document's own schema; its name follows that.
-    const long schema = getDocument()->getSaveSchemaVersion();
+    // The dialog opens on the document's own format. The copy is written in
+    // the one its name says, which App::Document::saveCopy() takes for the
+    // time of the writing: the document keeps its own.
+    long schema = getDocument()->getSaveSchemaVersion();
     const bool compact = schema >= 5;
     QString exe = qApp->applicationName();
     QString fn = FileDialog::getSaveFileName(getMainWindow(), QObject::tr("Save %1 Document").arg(exe),
         QString::fromUtf8(App::Document::fileNameForSchema(
             getDocument()->FileName.getStrValue(), schema).c_str()),
         documentFilter(QObject::tr("%1 document").arg(exe), compact));
-    if (!fn.isEmpty() && !nameForSchema(fn, schema))
-        fn.clear();
+    // What the copy will not hold, with the user not asked about it
+    QStringList untold;
+    if (!fn.isEmpty()) {
+        if (const long named = App::Document::schemaForName(fn.toUtf8().constData()))
+            schema = named;
+        // What Save As asks of a standard file that cannot hold all of the
+        // document. The answer is this copy's, and is not kept for the
+        // document's own saves
+        if (schema < 5) {
+            const bool past = losesHistory(getDocument());
+            const bool own = needsBlobStore(getDocument());
+            if (d->_schemaDowngradeAcked) {
+                if (past)
+                    untold << QStringLiteral("the document's history");
+                if (own)
+                    untold << QStringLiteral("its texture images or materials of your own");
+            }
+            else if (past || own) {
+                const QStringList names {
+                    QString::fromUtf8(getDocument()->Label.getValue())};
+                switch (confirmSchemaUpgrade(names, past, own)) {
+                case FormatAnswer::Compact:
+                    schema = App::Document::getCurrentSchemaVersion();
+                    break;
+                case FormatAnswer::Standard:
+                    break;
+                case FormatAnswer::Cancel:
+                    fn.clear();
+                    break;
+                }
+            }
+        }
+        if (!fn.isEmpty() && !nameForSchema(fn, schema))
+            fn.clear();
+    }
     if (!fn.isEmpty()) {
         const char * DocName = App::GetApplication().getDocumentName(getDocument());
 
@@ -4152,6 +4192,13 @@ bool Document::saveCopy()
         try {
             Command::doCommand(Command::Doc,"App.getDocument(\"%s\").saveCopy(%s)"
                                            , DocName, pyfn.c_str());
+            // as a script's copy is reported
+            if (!untold.isEmpty())
+                Base::Console().warning(getDocument()->Label.getStrValue(),
+                    "The copy '%s' is saved in the standard format, as its name says, and does "
+                    "not hold %s.\n",
+                    fn.toUtf8().constData(),
+                    untold.join(QStringLiteral(", nor ")).toUtf8().constData());
         }
         catch (const Base::Exception& e) {
             // said in the Report view alone, a copy that is not there was

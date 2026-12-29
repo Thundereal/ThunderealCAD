@@ -780,7 +780,8 @@ class SandboxHostFilesTest(unittest.TestCase):
         self.write_names("Uid", "0b2f3c1e-5a64-4d0c-9a55-7d1f6a1e1349")
 
     def test_j_thumbnail_file_is_read_only_there(self):
-        picture = os.path.join(self.tmp, "picture.png")
+        # one of the document's own: any other is refused as a read first
+        picture = os.path.join(self.doc.TransientDir, "picture.png")
         with open(picture, "wb") as f:
             f.write(b"none")
         self.write_names("ThumbnailFile", picture)
@@ -921,14 +922,25 @@ class SandboxHostFilesTest(unittest.TestCase):
             self.assertEqual(f.read(), "private", said)
 
     def test_t_a_file_is_taken_in_as_the_document_s(self):
+        """What a formula gives, whoever recomputes; the user's own is theirs"""
         path = self.file_properties()
-        for prop in ("Included", "Named"):
-            try:
-                self.S.evaluate(self.owner, "setattr(this, %r, %r)" % (prop, path), self.opts)
-            except Exception as e:
-                mark("%s: %s" % (prop, e))
-            self.assertEqual(getattr(self.owner, prop), "")
-        self.assertTrue(self.new_audit("fs.read", "private.txt"))
+        self.doc.addObject("App::VRMLObject", "Scene")
+        self.owner.addProperty("App::PropertyString", "Which")
+        self.owner.Which = path
+        for obj, prop in ((self.owner, "Included"), (self.owner, "Named"), (self.doc.Scene, "Urls")):
+            mark = len(self.new_audit("fs.read", "private.txt"))
+            before = getattr(obj, prop)
+            formula = "Owner.Which" if prop != "Urls" else "[Owner.Which]"
+            obj.setExpression(prop, formula)
+            self.doc.recompute()
+            value = getattr(obj, prop)
+            self.assertNotIn("private", str(value), prop)
+            if prop != "Urls":
+                self.assertEqual(value, before, prop)
+            self.assertGreater(len(self.new_audit("fs.read", "private.txt")), mark, prop)
+            obj.setExpression(prop, None)
+        self.owner.Named = path
+        self.assertEqual(self.owner.Named, path)
 
     def test_w_a_scene_s_files_are_taken_in_as_the_session_s(self):
         """What a VRML object lists goes into the document at a save"""

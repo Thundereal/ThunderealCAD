@@ -23,6 +23,7 @@ Claims:
 A run that ends without its last line has crashed.
 """
 import os
+import time
 import traceback
 
 import FreeCAD
@@ -109,7 +110,18 @@ def open_page():
     return bool(shown)
 
 
+def loaded(tag):
+    """Waits until the document has finished loading: a revert reads the file again,
+    and until that is through the program refuses the next command that edits"""
+    end = time.monotonic() + 120
+    while FreeCAD.getDocument("Reverted").Loading and time.monotonic() < end:
+        settle(50)
+    check("setup: %s: the document has finished loading" % tag,
+          not FreeCAD.getDocument("Reverted").Loading)
+
+
 def revert(tag):
+    loaded("before " + tag)
     doc = FreeCAD.getDocument("Reverted")
     doc.Box1.Length = 77
     doc.addObject("Part::Cylinder", "Extra")
@@ -120,6 +132,7 @@ def revert(tag):
     FreeCADGui.runCommand("Std_Revert")
     # the queued commit of whatever the revert left open runs here
     settle(1500)
+    loaded("after " + tag)
     doc = FreeCAD.getDocument("Reverted")
     check("%s: the command asked its question" % tag, ASKED == ["Revert document"], ASKED)
     names = sorted(o.Name for o in doc.Objects)

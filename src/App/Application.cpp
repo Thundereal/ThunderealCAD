@@ -1200,6 +1200,15 @@ std::vector<Document*> Application::openDocuments(const std::vector<std::string>
                 continue;
             }
 
+            // Nor one asked for that was open already, and was not read here:
+            // finished once more, it counted as unchanged and as recomputed,
+            // and one open in part could be closed to be read again, with the
+            // changes it was kept for (register 1420)
+            if (!doc->testStatus(Document::Restoring) && !doc->testStatus(Document::VersionDoc)) {
+                it = docs.erase(it);
+                continue;
+            }
+
             auto &timing = timings[doc];
             FC_TIME_INIT(t1);
             // A version's document was restored when it was opened, whole or

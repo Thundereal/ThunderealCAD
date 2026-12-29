@@ -80,26 +80,20 @@ def sayzerr(msg):
 def import_stpz(fn, fc, doc):
 
     # sayz(fn)
-    ext = os.path.splitext(os.path.basename(fn))[1]
     fname = os.path.splitext(os.path.basename(fn))[0]
-    basepath = os.path.split(fn)[0]
-    filepath = os.path.join(basepath, fname + ".stp")
 
-    tempdir = tempfile.gettempdir()  # get the current temporary directory
-    tempfilepath = os.path.join(tempdir, fname + ".stp")
-
-    with builtins.open(tempfilepath, "wb") as f:  # py3
-        f.write(fc)
-    # ImportGui.insert(filepath)
-    if doc is None:
-        ImportGui.open(tempfilepath)
-    else:
-        ImportGui.open(tempfilepath, doc.Name)
-    FreeCADGui.SendMsgToActiveView("ViewFit")
-    try:
-        os.remove(tempfilepath)
-    except OSError:
-        sayzerr("error on removing " + tempfilepath + " file")
+    # In a folder of its own: under a name that can be told beforehand in the
+    # common one, what was there was written over, through a link too
+    # (GHSA-78hj-4hh8-w6f9; upstream's e5fabddebb by Chris Hennes)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tempdir:
+        tempfilepath = os.path.join(tempdir, fname + ".stp")
+        with builtins.open(tempfilepath, "wb") as f:  # py3
+            f.write(fc)
+        if doc is None:
+            ImportGui.open(tempfilepath)
+        else:
+            ImportGui.open(tempfilepath, doc.Name)
+        FreeCADGui.SendMsgToActiveView("ViewFit")
 
 
 ###
@@ -140,43 +134,19 @@ def export(objs, filename):
 
     # sayz(filename)
     sayz("stpZ version " + ___stpZversion___)
-    ext = os.path.splitext(os.path.basename(filename))[1]
     fname = os.path.splitext(os.path.basename(filename))[0]
     basepath = os.path.split(filename)[0]
-    tempdir = tempfile.gettempdir()  # get the current temporary directory
-
-    filepath = os.path.join(basepath, fname) + ".stp"
-    filepath_base = os.path.join(basepath, fname)
-
-    namefpath = os.path.join(basepath, fname)
-
     outfpath = os.path.join(basepath, fname) + ".stpZ"
-    outfpathT = os.path.join(tempdir, fname) + ".stpZ"
-    outfpath_stp = os.path.join(basepath, fname) + ".stp"
-    outfpathT_stp = os.path.join(tempdir, fname) + ".stp"
 
-    outfpath_base = basepath
-    # outfpath_str = mkz_string(os.path.join(basepath,fname))
-    outfpath_str = os.path.join(basepath, fname) + ".stp"
-    outfpathT_str = os.path.join(tempdir, fname) + ".stp"
-
-    if os.path.exists(outfpathT_stp):
-        os.remove(outfpathT_stp)
-        sayzw("Old temp file with the same name removed '" + outfpathT_stp + "'")
-    ImportGui.export(objs, outfpathT_stp)
-    with builtins.open(outfpathT_stp, "rb") as f_in:
-        file_content = f_in.read()
-        new_f_content = file_content
-        f_in.close()
-    with gz.open(outfpathT_str, "wb") as f_out:
-        f_out.write(new_f_content)
-        f_out.close()
-    if os.path.exists(outfpath):
-        shutil.move(outfpathT_str, outfpath)
-        # os.remove(outfpathT_stp)
-    else:
-        shutil.move(outfpathT_str, outfpath)
-        # os.remove(outfpathT_stp)
+    # In a folder of its own, as import_stpz()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tempdir:
+        tempfilepath = os.path.join(tempdir, fname) + ".stp"
+        ImportGui.export(objs, tempfilepath)
+        with builtins.open(tempfilepath, "rb") as f_in:
+            file_content = f_in.read()
+        with gz.open(tempfilepath, "wb") as f_out:
+            f_out.write(file_content)
+        shutil.move(tempfilepath, outfpath)
 
 
 ####

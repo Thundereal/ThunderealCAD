@@ -52,7 +52,7 @@ constexpr int TxnMerged = TransactionListModel::ColMerged;
 constexpr int TxnBranch = TransactionListModel::ColBranch;
 constexpr int TxnView = TransactionListModel::ColView;
 /// The owners a summary has a line for; the rest are counted
-constexpr int SummaryOwners = 8;
+constexpr std::size_t SummaryOwners = 8;
 
 //! the panel's own translation context: its texts are translated there
 QString tr(const char* text)
@@ -219,6 +219,27 @@ QString LogText::loggedName(App::Document* doc, App::TransactionLog* log, long c
             return QStringLiteral("%1 (%2)").arg(values.front(), name);
     }
     return name;
+}
+
+App::LogTransaction TransactionRowTips::rowAt(App::TransactionStore& store, int64_t seq)
+{
+    for (const auto& t : store.transactionsBetween(seq, seq, false))
+        return t;
+    return App::LogTransaction();
+}
+
+bool TransactionRowTips::plainInverse(App::TransactionStore& store, const App::LogTransaction& t)
+{
+    return t.inverts > 0 && (t.kind == "undo" || t.kind == "redo")
+        && rowAt(store, t.inverts).name == t.name;
+}
+
+int64_t TransactionRowTips::stepRow(App::TransactionStore& store, int64_t seq)
+{
+    App::LogTransaction step = rowAt(store, seq);
+    for (int guard = 0; guard < 10000 && plainInverse(store, step); ++guard)
+        step = rowAt(store, step.inverts);
+    return step.seq;
 }
 
 QStringList TransactionRowTips::fields(int64_t seq) const
@@ -471,24 +492,22 @@ QString TransactionRowTips::text(int64_t seq)
         {
             bool made {false};
             bool deleted {false};
-            QStringList changes;
-            QStringList display;
+            std::vector<const App::LogOp*> changes;
+            std::vector<const App::LogOp*> display;
             std::string cname;
             std::string labelRef;
         };
         std::map<long, Owner> owners;
         std::vector<long> order;
-        QStringList documentChanges;
+        std::vector<const App::LogOp*> documentChanges;
         std::set<long> recomputed;
         auto read = [&l](const std::string& ref) {
             App::CapturedValue v;
             return !ref.empty() && l->readValue(ref, v) ? v.fragment : std::string();
         };
-        for (const auto& op : l->store().ops(seq)) {
-            if (op.derived) {
-                recomputed.insert(op.cid);
-                continue;
-            }
+        // what an op changed, its values read here: for the few that are shown,
+        // not for each of a row of thousands
+        auto changed = [&read](const App::LogOp& op) {
             QString change;
             if (op.op == "addprop") {
                 change = tr("added %1").arg(editorName(op.prop));
@@ -528,9 +547,18 @@ QString TransactionRowTips::text(int64_t seq)
                                        : name;
                 }
             }
+            return change;
+        };
+        const auto ops = l->store().ops(seq);
+        for (const auto& op : ops) {
+            if (op.derived) {
+                recomputed.insert(op.cid);
+                continue;
+            }
+            const bool change = op.op == "addprop" || op.op == "delprop" || op.op == "set";
             if (op.ckind == "doc") {
-                if (!change.isEmpty())
-                    documentChanges << change;
+                if (change)
+                    documentChanges.push_back(&op);
                 continue;
             }
             auto found = owners.find(op.cid);
@@ -547,54 +575,66 @@ QString TransactionRowTips::text(int64_t seq)
                 owner.made = true;
             else if (op.op == "remove")
                 owner.deleted = true;
-            else if (!change.isEmpty())
-                (op.ckind == "view" ? owner.display : owner.changes) << change;
+            else if (change)
+                (op.ckind == "view" ? owner.display : owner.changes).push_back(&op);
         }
         // a list in the tip: its first names, the rest counted (register 649
         // item 12: a row of hundreds of objects ran past the screen)
-        auto listed = [](const QStringList& names) {
-            constexpr int limit = TransactionListModel::TipNames;
+        auto listed = [](const auto& items, auto&& nameOf) {
+            constexpr std::size_t limit = TransactionListModel::TipNames;
             QStringList shown;
-            for (const QString& name : names.mid(0, limit))
-                shown << TransactionListModel::clipTipLine(name);
+            for (std::size_t i = 0; i < items.size() && i < limit; ++i)
+                shown << TransactionListModel::clipTipLine(nameOf(items[i]));
             QString text = shown.join(QStringLiteral(", "));
-            if (names.size() > limit)
-                text = tr("%1 ... and %2 more").arg(text).arg(names.size() - limit);
+            if (items.size() > limit)
+                text = tr("%1 ... and %2 more").arg(text).arg(items.size() - limit);
             return text;
         };
-        QStringList made;
-        QStringList deleted;
-        QStringList others;
+        auto ownerName = [&](long cid) {
+            const Owner& owner = owners[cid];
+            return loggedName(doc, l, cid, owner.cname, owner.labelRef);
+        };
+        auto changeOf = [&changed](const App::LogOp* op) { return changed(*op); };
+        std::vector<long> made;
+        std::vector<long> deleted;
+        // the lines, made where they are shown
+        std::vector<std::function<QString()>> owned;
         for (long cid : order) {
             const Owner& owner = owners[cid];
             // one made or deleted is its line alone: what it kept of its
             // properties, and of its display, is no change of their own
             // (register 649 item 10)
-            const QString name = loggedName(doc, l, cid, owner.cname, owner.labelRef);
-            if (owner.made) {
-                made << name;
-                continue;
-            }
-            if (owner.deleted) {
-                deleted << name;
-                continue;
-            }
-            if (!owner.changes.isEmpty())
-                others << tr("Changed %1: %2").arg(name, listed(owner.changes));
-            if (!owner.display.isEmpty())
-                others << tr("Display of %1: %2").arg(name, listed(owner.display));
+            if (owner.made)
+                made.push_back(cid);
+            else if (owner.deleted)
+                deleted.push_back(cid);
         }
-        if (!documentChanges.isEmpty())
-            others << tr("Changed the document: %1").arg(listed(documentChanges));
         // one line for the objects made, one for those deleted, then the rest
-        QStringList owned;
-        if (!made.isEmpty())
-            owned << tr("Made %1").arg(listed(made));
-        if (!deleted.isEmpty())
-            owned << tr("Deleted %1").arg(listed(deleted));
-        owned << others;
-        for (int i = 0; i < owned.size() && i < SummaryOwners; ++i)
-            lines << owned[i];
+        if (!made.empty())
+            owned.emplace_back([&]() { return tr("Made %1").arg(listed(made, ownerName)); });
+        if (!deleted.empty())
+            owned.emplace_back([&]() { return tr("Deleted %1").arg(listed(deleted, ownerName)); });
+        for (long cid : order) {
+            const Owner& owner = owners[cid];
+            if (owner.made || owner.deleted)
+                continue;
+            if (!owner.changes.empty())
+                owned.emplace_back([&, cid]() {
+                    return tr("Changed %1: %2")
+                        .arg(ownerName(cid), listed(owners[cid].changes, changeOf));
+                });
+            if (!owner.display.empty())
+                owned.emplace_back([&, cid]() {
+                    return tr("Display of %1: %2")
+                        .arg(ownerName(cid), listed(owners[cid].display, changeOf));
+                });
+        }
+        if (!documentChanges.empty())
+            owned.emplace_back([&]() {
+                return tr("Changed the document: %1").arg(listed(documentChanges, changeOf));
+            });
+        for (std::size_t i = 0; i < owned.size() && i < SummaryOwners; ++i)
+            lines << owned[i]();
         if (owned.size() > SummaryOwners)
             lines << tr("+%1 more").arg(owned.size() - SummaryOwners);
         if (!recomputed.empty())

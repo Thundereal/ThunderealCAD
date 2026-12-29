@@ -165,6 +165,10 @@ struct UndoStep
     /// Whether the step itself stands in the way, and not only what was
     /// written after it outside any step (Document::stepsInTheWay())
     bool itself {true};
+    /// The row the transaction log wrote for it last, 0 for none: the step's
+    /// own, or that of the redo which made it again, of the undo which took
+    /// it back (register 1385)
+    int64_t logSeq {0};
 };
 
 /// The document class

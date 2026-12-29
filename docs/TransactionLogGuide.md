@@ -254,6 +254,8 @@ Edit > Undo and Redo work on the steps you named; the log records more.
   for Redo. Steps in the middle cannot be picked there: for one of those,
   **Undo row N** in the row's menu, and for several, select them and
   **Undo N rows**.
+  Rest the pointer on a step for what it changed: it has the tooltip its row
+  has here, also with the panel closed. An edit of several steps lists them.
 - **A step that cannot be undone or redone** is said in a dialog, with the
   reason -- most often that something written since changed what the step
   set, and which row did. Nothing in the document moves. **Skip this step**

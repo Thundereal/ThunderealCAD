@@ -73,7 +73,7 @@ void TransactionListModel::readMaps()
     }
 }
 
-void TransactionListModel::reload()
+void TransactionListModel::reload(int64_t from)
 {
     beginResetModel();
     _heads.clear();
@@ -84,7 +84,7 @@ void TransactionListModel::reload()
     if (_store) {
         try {
             readMaps();
-            _heads = _store->rowHeads(0);
+            _heads = _store->rowHeads(from);
         }
         catch (Base::Exception& e) {
             FC_ERR("transaction list: " << e.what());
@@ -562,8 +562,24 @@ std::vector<TransactionListModel::RowObject> TransactionListModel::rowObjects(in
 QString TransactionListModel::rowName(int64_t seq) const
 {
     const std::size_t i = indexOf(seq);
-    const Texts* t = i < _heads.size() ? texts(i) : nullptr;
-    return t ? t->shown : QString();
+    if (const Texts* t = i < _heads.size() ? texts(i) : nullptr) {
+        return t->shown;
+    }
+    // before the rows read: reload(from)
+    if (!_store || _heads.empty() || seq <= 0 || seq > _heads.front().seq) {
+        return {};
+    }
+    std::vector<Texts> made;
+    try {
+        for (const auto& t : _store->transactionsBetween(seq, seq, false)) {
+            made.push_back(makeTexts(t));
+        }
+        nameInverses(made, _heads.size());
+    }
+    catch (Base::Exception& e) {
+        FC_ERR("transaction list: " << e.what());
+    }
+    return made.empty() ? QString() : made.front().shown;
 }
 
 QString TransactionListModel::cellText(int64_t seq, int column) const

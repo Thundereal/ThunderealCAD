@@ -611,6 +611,9 @@ public:
     const std::string& path() const;
     /// Wait until every queued job has been written.
     void flush();
+    /// flush(), given up after \a seconds: for a reader that would rather do
+    /// without than wait for a long write. True when all is written.
+    bool flushWithin(double seconds);
     /// Transactions numbered so far (the last seq, queued writes included).
     int64_t lastSeq() const;
     /// The branch the document is on (sec 26) and its head: the seq of its

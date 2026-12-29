@@ -25,24 +25,45 @@
 
 #ifndef _PreComp_
 #include <QAction>
+#include <QHelpEvent>
 #include <QKeyEvent>
 #include <QList>
 #include <QMouseEvent>
+#include <QScreen>
+#include <QTextDocument>
+#include <QToolTip>
 #endif
 
+#include <algorithm>
 #include <map>
 
 #include <App/Document.h>
+#include <App/TransactionLog.h>
 #include <App/Transactions.h>
+#include <Base/Console.h>
+#include <Base/Exception.h>
 
 #include "DlgUndoRedo.h"
 #include "Application.h"
 #include "Document.h"
 #include "MainWindow.h"
 #include "MDIView.h"
+#include "TransactionListModel.h"
+#include "TransactionRowTips.h"
+#include "Widgets.h"
 
+FC_LOG_LEVEL_INIT("Gui", true, true)
 
+using namespace Gui;
 using namespace Gui::Dialog;
+
+namespace
+{
+/// How long a hover waits for the log to have written what it has, seconds
+constexpr double TipWait = 0.1;
+/// The steps an edit's tooltip lists; the rest are counted
+constexpr std::size_t TipSteps = 10;
+}  // namespace
 
 /* TRANSLATOR Gui::Dialog::UndoRedoDialog */
 
@@ -51,6 +72,7 @@ UndoRedoMenu::UndoRedoMenu(bool redo, QWidget* parent)
   , redo(redo)
 {
     connect(this, &QMenu::aboutToShow, this, &UndoRedoMenu::onFetchInfo);
+    connect(this, &QMenu::aboutToHide, this, &UndoRedoMenu::endTips);
 }
 
 UndoRedoMenu::~UndoRedoMenu() = default;
@@ -67,12 +89,17 @@ void UndoRedoMenu::onFetchInfo()
     clear(); // Remove first all items
     for (QMenu* group : groups)
         group->deleteLater();
+    endTips();
+    rows.clear();
+    steps.clear();
+    names.clear();
+    document.reset();
 
     MDIView* mdi =  getMainWindow()->activeWindow();
     if (!mdi)
         return;
-    const QStringList names = redo ? mdi->redoActions() : mdi->undoActions();
-    const auto steps = mdi->undoSteps(redo);
+    names = redo ? mdi->redoActions() : mdi->undoActions();
+    steps = mdi->undoSteps(redo);
     // A view whose undo is not its document's lists names only
     bool grouped = steps.size() == static_cast<std::size_t>(names.size());
     if (!grouped) {
@@ -83,7 +110,8 @@ void UndoRedoMenu::onFetchInfo()
 
     // One row a step, or a group of an edit's steps (sec 12.11), in the
     // order the first of each is listed
-    std::vector<std::vector<std::size_t>> rows;
+    if (auto doc = mdi->getGuiDocument())
+        document = std::make_unique<App::DocumentWeakPtrT>(doc->getDocument());
     std::map<int64_t, std::size_t> rowOfGroup;
     for (std::size_t i = 0; i < steps.size(); ++i) {
         const int64_t group = steps[i].group;
@@ -110,11 +138,139 @@ void UndoRedoMenu::onFetchInfo()
         const std::size_t first = redo ? members.front() : members.back();
         QMenu* sub = addMenu(tr("%1 (%2 steps)").arg(names[int(first)]).arg(members.size()));
         sub->menuAction()->setData(int(r));
+        sub->installEventFilter(this);   // its steps' tooltips
         for (std::size_t m : members) {
             QAction* action = sub->addAction(names[int(m)], this, &UndoRedoMenu::onStepSelected);
             action->setData(QVariantList {int(r), steps[m].id});
         }
     }
+}
+
+void UndoRedoMenu::endTips()
+{
+    logTips.reset();
+    logRows.reset();
+    firstLogRow = 0;
+}
+
+bool UndoRedoMenu::event(QEvent* event)
+{
+    if (event->type() == QEvent::ToolTip) {
+        showTip(this, static_cast<QHelpEvent*>(event));
+        return true;
+    }
+    return QMenu::event(event);
+}
+
+bool UndoRedoMenu::eventFilter(QObject* watched, QEvent* event)
+{
+    if (event->type() == QEvent::ToolTip) {
+        if (auto menu = qobject_cast<QMenu*>(watched)) {
+            showTip(menu, static_cast<QHelpEvent*>(event));
+            return true;
+        }
+    }
+    return QMenu::eventFilter(watched, event);
+}
+
+/** Beside the menu, and beside an edit's steps where they are open: over the
+ * rows it would hide what the user is choosing from.
+ */
+void UndoRedoMenu::showTip(QMenu* menu, QHelpEvent* event)
+{
+    QAction* action = menu->actionAt(event->pos());
+    const QString text = action ? tipOf(action) : QString();
+    if (text.isEmpty()) {
+        QToolTip::hideText();
+        return;
+    }
+    const QRect row = menu->actionGeometry(action);
+    QRect taken = geometry();
+    if (menu != this)
+        taken |= menu->geometry();
+    else if (action->menu() && action->menu()->isVisible())
+        taken |= action->menu()->geometry();
+    QTextDocument measure;
+    measure.setDefaultFont(QToolTip::font());
+    measure.setHtml(text);
+    constexpr int margin = 12;
+    const int width = int(measure.idealWidth()) + margin;
+    int x = taken.right() + 1;
+    if (auto at = menu->screen()) {
+        const QRect room = at->availableGeometry();
+        if (x + width > room.right())
+            x = std::max(room.left(), taken.left() - width - margin);
+    }
+    QToolTip::showText(QPoint(x, menu->mapToGlobal(row.topLeft()).y()), text, menu, row);
+}
+
+QString UndoRedoMenu::tipOf(QAction* action)
+{
+    // A step of an edit
+    const QVariantList data = action->data().toList();
+    if (data.size() == 2) {
+        for (const auto& step : steps) {
+            if (step.id == data[1].toInt())
+                return stepTip(step);
+        }
+        return {};
+    }
+    const int r = rowOf(action);
+    if (r < 0 || r >= int(rows.size()))
+        return {};   // names only: a view whose undo is its own
+    if (rows[r].size() == 1)
+        return stepTip(steps[rows[r].front()]);
+    QStringList lines {action->text(), QString()};
+    for (std::size_t i = 0; i < rows[r].size() && i < TipSteps; ++i)
+        lines << TransactionListModel::clipTipLine(names[int(rows[r][i])]);
+    if (rows[r].size() > TipSteps)
+        lines << tr("and %1 more").arg(rows[r].size() - TipSteps);
+    return wrapToolTip(lines.join(QLatin1Char('\n')), true);
+}
+
+App::Document* UndoRedoMenu::shownDocument() const
+{
+    return document && !document->expired() ? **document : nullptr;
+}
+
+QString UndoRedoMenu::stepTip(const App::UndoStep& step)
+{
+    auto doc = shownDocument();
+    auto log = doc ? doc->getTransactionLog() : nullptr;
+    if (!log || step.logSeq <= 0)
+        return {};
+    try {
+        // Busy with a long step's values: without, and asked again at the
+        // next hover
+        if (!log->flushWithin(TipWait))
+            return {};
+        auto& store = log->store();
+        const int64_t row = TransactionRowTips::stepRow(store, step.logSeq);
+        if (row <= 0)
+            return {};
+        if (!logRows) {
+            logRows = std::make_unique<TransactionListModel>();
+            logRows->setNamer({[this](long cid, const std::string& cname, QString* name) {
+                                   return LogText::logObjectText(shownDocument(), cid, cname, name);
+                               },
+                               [this](const QString& view) {
+                                   return LogText::viewLabel(view, shownDocument());
+                               }});
+            logTips = std::make_unique<TransactionRowTips>(
+                [this]() { return shownDocument(); }, *logRows);
+        }
+        if (firstLogRow == 0 || row < firstLogRow) {
+            // From this row on: a long log is not read whole for its end
+            logRows->setStore(&store);
+            logRows->reload(row);
+            firstLogRow = row;
+        }
+        return logTips->text(row);
+    }
+    catch (const Base::Exception& e) {
+        FC_ERR("undo list: " << e.what());
+    }
+    return {};
 }
 
 int UndoRedoMenu::rowOf(QAction* action) const

@@ -24,9 +24,20 @@
 #ifndef GUI_DIALOG_DLGUNDOREDO_H
 #define GUI_DIALOG_DLGUNDOREDO_H
 
+#include <cstdint>
+#include <memory>
+#include <vector>
+
 #include <QMenu>
 
+#include <App/Document.h>
+#include <App/DocumentObserver.h>
+
+class QHelpEvent;
+
 namespace Gui {
+class TransactionListModel;
+class TransactionRowTips;
 namespace Dialog {
 
 /** The list of an undo or a redo button: what the active view would undo
@@ -35,6 +46,11 @@ namespace Dialog {
  * The steps of an edit ended with OK are one row (docs/MultiViewEdit.md sec
  * 12.11), as one undo takes them: picking the row takes the edit, and
  * hovering it opens its steps, to undo the edit down to one of them.
+ *
+ * A step's tooltip is the one its row has in the transaction panel (register
+ * 1385), read from the document's log when it is hovered; the panel need not
+ * be there. An edit's row lists its steps. Where the log has no row for a
+ * step -- it is off, or let go of it -- or is busy writing, there is none.
  */
 class UndoRedoMenu : public QMenu
 {
@@ -47,6 +63,8 @@ public:
 protected:
   void mouseReleaseEvent(QMouseEvent* event) override;
   void keyPressEvent(QKeyEvent* event) override;
+  bool event(QEvent* event) override;
+  bool eventFilter(QObject* watched, QEvent* event) override;
 
 protected Q_SLOTS:
   void onSelected();
@@ -58,8 +76,23 @@ private:
   bool takeRows(int rows);
   /// The row \a action is, or -1
   int rowOf(QAction* action) const;
+  /// The tooltip of what \a menu, this one or an edit's, has under the pointer
+  void showTip(QMenu* menu, QHelpEvent* event);
+  QString tipOf(QAction* action);
+  QString stepTip(const App::UndoStep& step);
+  /// What is kept for the tooltips let go of
+  void endTips();
 
   bool redo;
+  /// The rows as last filled: the steps, by place in `steps`, in each
+  std::vector<std::vector<std::size_t>> rows;
+  std::vector<App::UndoStep> steps;
+  QStringList names;
+  std::unique_ptr<App::DocumentWeakPtrT> document;
+  App::Document* shownDocument() const;
+  std::unique_ptr<TransactionListModel> logRows;
+  std::unique_ptr<TransactionRowTips> logTips;
+  int64_t firstLogRow {0};   ///< the first in `logRows`
 };
 
 /** This class implements the undo dialog.

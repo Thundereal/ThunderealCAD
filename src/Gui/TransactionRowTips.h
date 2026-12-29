@@ -28,6 +28,8 @@ namespace App
 {
 class Document;
 class TransactionLog;
+class TransactionStore;
+struct LogTransaction;
 struct LogVersion;
 }  // namespace App
 
@@ -71,7 +73,7 @@ QString loggedName(App::Document* doc, App::TransactionLog* log, long cid,
 /** The tooltip of a row of a document's log: the step in words -- what it was
  * and where, the objects it made, deleted and changed -- and every field the
  * row has. The transaction panel has it on a row's Name (register 649 item 8,
- * 1301).
+ * 1301), the undo and redo lists on their steps (1385), which need no panel.
  *
  * Read from the log, over a list model that holds the rows, filtered or not;
  * nothing for a row the model does not have.
@@ -97,6 +99,20 @@ public:
     {
         _made.clear();
     }
+
+    /// Row \a seq of \a store, its script left out; seq 0 for none
+    static App::LogTransaction rowAt(App::TransactionStore& store, int64_t seq);
+    /** Whether \a t took back or made again a step as Undo and Redo do: such
+     * a row has the name of what it took. An undo of a row chosen in the log
+     * is a step of its own, "Undo ...".
+     */
+    static bool plainInverse(App::TransactionStore& store, const App::LogTransaction& t);
+    /** The row a step was made by: \a seq itself, or, for the undo or the
+     * redo that took the step last, the row it began with -- a redo is logged
+     * as the inverse of the undo, and the next undo as that of the redo. 0
+     * where it is in the log no more.
+     */
+    static int64_t stepRow(App::TransactionStore& store, int64_t seq);
 
 private:
     /// Every field of the row that has a text, a line each (register 1301)

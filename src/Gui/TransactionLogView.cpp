@@ -3486,18 +3486,12 @@ std::vector<TransactionLogView::Related> TransactionLogView::relatedRows(int64_t
     if (!l)
         return out;
     auto& store = l->store();
-    auto rowAt = [&store](int64_t at) {
-        for (const auto& t : store.transactionsBetween(at, at, false))
-            return t;
-        return App::LogTransaction();
-    };
+    auto rowAt = [&store](int64_t at) { return TransactionRowTips::rowAt(store, at); };
     auto inverse = [](const App::LogTransaction& t) {
         return t.inverts > 0 && (t.kind == "undo" || t.kind == "redo");
     };
-    // A plain undo or redo is logged under the name of what it took; an undo
-    // of a row chosen in the log is a step of its own, "Undo ..."
     auto plain = [&](const App::LogTransaction& t) {
-        return inverse(t) && rowAt(t.inverts).name == t.name;
+        return TransactionRowTips::plainInverse(store, t);
     };
     auto add = [&](int64_t at, const QString& text, const QString& name) {
         if (_txnModel->rowHead(at))   // else trimmed away
@@ -3508,9 +3502,8 @@ std::vector<TransactionLogView::Related> TransactionLogView::relatedRows(int64_t
         if (inverse(t)) {
             // The step itself: a redo is logged as the inverse of the undo,
             // and the next undo as that of the redo
-            App::LogTransaction step = rowAt(t.inverts);
-            for (int guard = 0; guard < 10000 && plain(step); ++guard)
-                step = rowAt(step.inverts);
+            const App::LogTransaction step =
+                rowAt(TransactionRowTips::stepRow(store, t.inverts));
             add(step.seq,
                 t.kind == "undo" ? tr("Go to the undone row %1 ('%2')")
                                  : tr("Go to the redone row %1 ('%2')"),

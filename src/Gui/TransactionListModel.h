@@ -142,7 +142,8 @@ public:
     std::vector<RowObject> rowObjects(int64_t seq) const;
     /// The view identity a row kept ("3d", "page:12", ...), empty for none
     QString rowView(int64_t seq) const;
-    /// The name the list shows a row under, filtered away or not
+    /// The name the list shows a row under, filtered away or not, also of one
+    /// before those read
     QString rowName(int64_t seq) const;
     /// What row `seq` has in `column`, filtered away or not
     QString cellText(int64_t seq, int column) const;
@@ -165,8 +166,8 @@ public:
     /// The colour a record's texts are drawn in (the list's disabled text)
     void setRecordColour(const QColor& colour);
 
-    /// Every row read again: a reset
-    void reload();
+    /// Every row read again, or those from row `from` on: a reset
+    void reload(int64_t from = 0);
     /// The rows the store has beyond those known: put in at the top where
     /// that is all that changed, a reset otherwise
     void append();

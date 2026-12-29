@@ -1905,6 +1905,13 @@ void TransactionLog::flush()
     dropUnrecorded();
 }
 
+bool TransactionLog::flushWithin(double seconds)
+{
+    return _c.flushUntil(std::chrono::steady_clock::now()
+                         + std::chrono::milliseconds(static_cast<int64_t>(seconds * 1000)))
+        == 0;
+}
+
 int64_t TransactionLog::session() const
 {
     return _c._session;

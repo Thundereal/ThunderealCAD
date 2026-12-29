@@ -3239,16 +3239,22 @@ std::vector<UndoStep> Document::getAvailableUndoSteps() const
 {
     std::vector<UndoStep> out;
     for (auto step : stepsOf(mUndoTransactions, d->activeUndoTransaction,
-                             d->transactionLog != nullptr))
-        out.push_back({step->getID(), step->Name, step->Group});
+                             d->transactionLog != nullptr)) {
+        UndoStep listed {step->getID(), step->Name, step->Group};
+        listed.logSeq = step->LogSeq;
+        out.push_back(std::move(listed));
+    }
     return out;
 }
 
 std::vector<UndoStep> Document::getAvailableRedoSteps() const
 {
     std::vector<UndoStep> out;
-    for (auto step : stepsOf(mRedoTransactions, nullptr, d->transactionLog != nullptr))
-        out.push_back({step->getID(), step->Name, step->Group});
+    for (auto step : stepsOf(mRedoTransactions, nullptr, d->transactionLog != nullptr)) {
+        UndoStep listed {step->getID(), step->Name, step->Group};
+        listed.logSeq = step->LogSeq;
+        out.push_back(std::move(listed));
+    }
     return out;
 }
 

@@ -929,15 +929,18 @@ public:
     size_t heldBlobCount();
     bool readRevert(int64_t seq, TransactionLog::Revert& out);
     /// `branch`: the saving document's, the one the file reopens on
-    /// (sec 27.16); 0 leaves the store's.
+    /// (sec 27.16); 0 leaves the store's. `head`: the row that document is at.
+    /// The branch's own is another's where two documents of one file are open
+    /// on it (register 1390); 0 takes the branch's.
     TransactionLog::Embedded embed(const std::string& saveDate, int64_t branch = 0,
                                    const std::string& saveId = std::string(),
-                                   const std::string& trigger = std::string());
+                                   const std::string& trigger = std::string(),
+                                   int64_t head = 0);
     /// What every copy starts with: the file-scope state into the store,
     /// the save recorded under its id (made when `saveId` is empty), with
     /// who asked for it (`trigger`, entry 167).
     TransactionLog::Embedded beginEmbed(int64_t branch, const std::string& saveId,
-                                        const std::string& trigger);
+                                        const std::string& trigger, int64_t head);
     /// What every copy ends with: retention, the blobs it holds as files,
     /// its sessions closed, the guard's meta.
     void finishEmbed(TransactionStore& copy, TransactionLog::Embedded& out,
@@ -947,7 +950,8 @@ public:
                                          const std::string& folder, const std::string& target,
                                          const std::string& previous,
                                          const std::string& saveId = std::string(),
-                                         const std::string& trigger = std::string());
+                                         const std::string& trigger = std::string(),
+                                         int64_t head = 0);
     /** What a folder's own copy of the store lacks is recorded (sec 38.9):
      * `folder` the folder, `saveId` the save its copy is of -- the store
      * as it is now, less retention -- and `pending` the save being written

@@ -433,6 +433,75 @@ class UnreadFileTest(_Base):
                     self.assertTrue(all(obj.isValid() for obj in doc.Objects))
                     FreeCAD.closeDocument(doc.Name)
 
+    def outcome(self, what):
+        """What a call gives, or the name of the error it ends with"""
+        try:
+            return what()
+        except Exception as error:
+            return type(error).__name__
+
+    def testWithoutTheMemoryItIsStillToBeRead(self):
+        """No damage of the file: told once, read again once there is room, and no save
+        writes an empty shape for it"""
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Part")
+        kept = group.GetBool("ImmutableShapeValues", True)
+        # Else a .TStd's shape is at hand from the document that wrote it
+        group.SetBool("ImmutableShapeValues", False)
+        self.addCleanup(group.SetBool, "ImmutableShapeValues", kept)
+        # One curve of many points: it is one piece of memory that is not to be had, and
+        # not each of ten thousand small ones, which no program lives through
+        many = 1000000
+        curve = Part.BSplineCurve()
+        curve.buildFromPolesMultsKnots(
+            [FreeCAD.Vector(i / 7, i % 13 / 3, i % 5 / 9) for i in range(many)],
+            [2] + [1] * (many - 2) + [2],
+            list(range(many)),
+            False,
+            1,
+        )
+
+        def points(doc):
+            return doc.Many.Shape.Edges[0].Curve.NbPoles
+
+        for ext in FORMATS:
+            with self.subTest(ext=ext):
+                doc = FreeCAD.newDocument("Large")
+                doc.addObject("Part::Feature", "Many").Shape = curve.toShape()
+                doc.recompute()
+                path = self.path("large" + ext)
+                doc.saveAs(path)
+                FreeCAD.closeDocument(doc.Name)
+                with open(path, "rb") as file:
+                    was = file.read()
+                if ext == ".TStd":
+                    doc = FreeCAD.openDocument(path)
+                bound = MemoryBound(16 << 20)
+                try:
+                    with _Heard() as heard:
+                        if ext != ".TStd":
+                            # Without a window its shape is asked for by the open itself
+                            doc = FreeCAD.openDocument(path)
+                        got = [self.outcome(lambda: points(doc)) for _ in range(3)]
+                    saved = self.outcome(doc.save)
+                finally:
+                    bound.release()
+                self.assertEqual(got, ["MemoryError"] * 3)
+                told = [line for line in heard.lines if "not enough memory" in line]
+                self.assertEqual(len(told), 1, told)
+                self.assertIn("Many: ", told[0])
+                # Nothing takes the place of the file
+                self.assertEqual(saved, "MemoryError")
+                with open(path, "rb") as file:
+                    self.assertEqual(file.read(), was)
+                self.assertTrue(doc.Many.isValid(), doc.Many.getStatusString())
+                self.assertEqual(points(doc), many)
+                again = self.path("again" + ext)
+                doc.saveAs(again)
+                FreeCAD.closeDocument(doc.Name)
+                doc = FreeCAD.openDocument(again)
+                self.assertEqual(points(doc), many)
+                FreeCAD.closeDocument(doc.Name)
+
 
 # The cases of the class it is made from run there
 for _name in [n for n in dir(_Base) if n.startswith("test")]:

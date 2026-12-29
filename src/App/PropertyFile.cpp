@@ -34,8 +34,10 @@
 #include <Base/Tools.h>
 
 #include "PropertyFile.h"
+#include "Application.h"
 #include "Document.h"
 #include "DocumentObject.h"
+#include "ExpressionSecurityRuntime.h"
 #include "FileBlobManager.h"
 #include "PropertyContainer.h"
 
@@ -53,6 +55,47 @@ FC_LOG_LEVEL_INIT("App", true, 2, true)
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 TYPESYSTEM_SOURCE(App::PropertyFileIncluded , App::Property)
+
+namespace
+{
+/// Whether \a path, resolved, is a file under \a folder
+bool isInside(const std::string& path, const std::string& folder)
+{
+    const std::string dir = ExpressionSecurity::normalizeHostPath(folder);
+    return !dir.empty() && path.size() > dir.size() + 1 && path.compare(0, dir.size(), dir) == 0
+        && path[dir.size()] == '/';
+}
+
+/// A path given to \a prop by a caller in the sandbox: the program reads the
+/// file for it, now or at a recompute, so it is the caller's to read
+/// (register 1350). The document's own files and the ones the program ships
+/// are; what the program itself sets does not come here.
+void checkFileRead(const Property& prop, const std::string& path)
+{
+    if (path.empty() || !ExpressionSecurity::Runtime::scopeActive()) {
+        return;
+    }
+    const std::string real = ExpressionSecurity::normalizeHostPath(path);
+    auto container = prop.getContainer();
+    auto doc = container ? container->getOwnerDocument() : nullptr;
+    if ((doc && isInside(real, doc->TransientDir.getStrValue()))
+        || isInside(real, Application::getResourceDir())) {
+        return;
+    }
+    try {
+        ExpressionSecurity::checkHostPath(ExpressionSecurity::Permission::FsRead, path);
+    }
+    catch (ExpressionSecurity::PermissionNeededException& e) {
+        // Refused to a document's own code, whatever the user says: what
+        // they can do about it is told with it
+        if (!e.isPromptable() && prop.hasName()) {
+            e.setMessage(std::string(e.what()) + ". Set the file in the property '"
+                         + prop.getName() + "' itself, without a formula.");
+        }
+        throw;
+    }
+}
+}  // namespace
 
 
 PropertyFileIncluded::PropertyFileIncluded() = default;
@@ -244,19 +287,25 @@ bool isIOFile(PyObject* file)
 }
 }
 
+void PropertyFileIncluded::setGiven(const std::string& path, const char* name)
+{
+    checkFileRead(*this, path);
+    setValue(path.c_str(), name);
+}
+
 void PropertyFileIncluded::setPyObject(PyObject *value)
 {
     if (PyUnicode_Check(value)) {
         std::string string = PyUnicode_AsUTF8(value);
-        setValue(string.c_str());
+        setGiven(string);
     }
     else if (PyBytes_Check(value)) {
         std::string string = PyBytes_AsString(value);
-        setValue(string.c_str());
+        setGiven(string);
     }
     else if (isIOFile(value)){
         std::string string = getNameFromFile(value);
-        setValue(string.c_str());
+        setGiven(string);
     }
     else if (PyTuple_Check(value)) {
         if (PyTuple_Size(value) != 2)
@@ -298,7 +347,7 @@ void PropertyFileIncluded::setPyObject(PyObject *value)
             THROWM(Base::TypeError, error)
         }
 
-        setValue(fileStr.c_str(),nameStr.c_str());
+        setGiven(fileStr, nameStr.c_str());
     }
     else if (PyDict_Check(value)) {
         Py::Dict dict(value);
@@ -307,7 +356,7 @@ void PropertyFileIncluded::setPyObject(PyObject *value)
         }
         if (dict.hasKey("filename")) {
             std::string string = static_cast<std::string>(Py::String(dict.getItem("filename")));
-            setValue(string.c_str());
+            setGiven(string);
         }
     }
     else {
@@ -633,6 +682,25 @@ std::string PropertyFile::getFilter() const
     return m_filter;
 }
 
+void PropertyFile::setGiven(const std::string& path)
+{
+    // The one it has is named already
+    if (path != getStrValue()) {
+        checkFileRead(*this, path);
+    }
+    setValue(path.c_str());
+}
+
+void PropertyFile::setPathValue(const ObjectIdentifier& path, const App::any& value)
+{
+    if (value.type() == typeid(std::string)) {
+        verifyPath(path);
+        setGiven(App::any_cast<const std::string&>(value));
+        return;
+    }
+    PropertyString::setPathValue(path, value);
+}
+
 void PropertyFile::setPyObject(PyObject *value)
 {
     if (PyDict_Check(value)) {
@@ -642,11 +710,14 @@ void PropertyFile::setPyObject(PyObject *value)
         }
         if (dict.hasKey("filename")) {
             std::string string = static_cast<std::string>(Py::String(dict.getItem("filename")));
-            setValue(string.c_str());
+            setGiven(string);
         }
     }
     else {
-        PropertyString::setPyObject(value);
+        // Its text, converted as any string's
+        PropertyString given;
+        given.setPyObject(value);
+        setGiven(given.getStrValue());
     }
 }
 

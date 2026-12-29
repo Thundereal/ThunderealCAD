@@ -8584,7 +8584,19 @@ void Document::_pullFromDisk(const std::string& file)
     // A file without history comes against the state this document left it
     // in (Q3).
     d->pullBase = d->diskSeq;
-    const ImportResult imported = importFork(copy);
+    ImportResult imported;
+    try {
+        imported = importFork(copy);
+    }
+    catch (const Base::AbortException&) {
+        throw;
+    }
+    catch (const Base::Exception& e) {
+        // Not to be read at all is no more than in part: said the same way
+        imported = ImportResult();
+        imported.stoppedAt = -1;
+        imported.reason = e.what();
+    }
     d->lastPull.pulled = true;
     d->lastPull.rows = imported.rows;
     // What did not come would be written over by this save. The rows before it

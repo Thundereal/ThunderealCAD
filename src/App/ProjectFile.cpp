@@ -208,13 +208,12 @@ bool ProjectFile::isDirectory() const
 
 bool ProjectFile::parseDocument(std::istream& str, const char* name)
 {
-    std::unique_ptr<XercesDOMParser> parser(new XercesDOMParser);
+    std::unique_ptr<XercesDOMParser> parser(new PlainXMLParser);
     parser->setValidationScheme(XercesDOMParser::Val_Auto);
     parser->setDoNamespaces(false);
     parser->setDoSchema(false);
     parser->setValidationSchemaFullChecking(false);
     parser->setCreateEntityReferenceNodes(false);
-    XMLTools::onlyTheText(*parser);
 
     try {
         Base::StdInputSource inputSource(str, name);
@@ -226,6 +225,9 @@ bool ProjectFile::parseDocument(std::istream& str, const char* name)
         return false;
     }
     catch (const DOMException&) {
+        return false;
+    }
+    catch (const Base::Exception&) {
         return false;
     }
 }

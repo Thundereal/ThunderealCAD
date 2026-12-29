@@ -35,6 +35,7 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/ParamRegistry.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/ParamThreads.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Property.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/ProjectFile.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/PartGroupMode.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/PropertyStep.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/ProxyImport.cpp

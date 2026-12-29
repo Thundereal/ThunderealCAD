@@ -10406,10 +10406,13 @@ void Document::restore (const char *filename,
     // file, which the open closes again (Application::openDocumentPrivate)
     // rather than leave half made (register 495)
     auto damaged = [&]() {
+        // (none where it was refused ahead of its content)
+        const long line = _xmlReader->parseFailureLine();
         FC_THROWM(Base::FileException,
                   "The file '" << fi.filePath() << "' is incomplete or damaged: its "
-                               << "Document.xml cannot be read past line "
-                               << _xmlReader->parseFailureLine() << " ("
+                               << "Document.xml cannot be read"
+                               << (line > 0 ? " past line " + std::to_string(line) : std::string())
+                               << " ("
                                << _xmlReader->parseFailure() << ")");
     };
     try {

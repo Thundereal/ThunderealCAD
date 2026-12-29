@@ -27,6 +27,7 @@
 
 #include <memory>
 #include <iostream>
+#include <xercesc/parsers/XercesDOMParser.hpp>
 #include <xercesc/util/TransService.hpp>
 
 #include <Base/Exception.h>
@@ -37,7 +38,6 @@ class DOMNode;
 class DOMElement;
 class DOMDocument;
 class SAX2XMLReader;
-class XercesDOMParser;
 XERCES_CPP_NAMESPACE_END
 
 // Helper class
@@ -53,12 +53,34 @@ public:
      * no DTD the text names by an address, on the disk or on the network, and
      * no entity it declares itself. To be called before parsing. A text that
      * uses one is an error then; what we write uses none.
+     *
+     * A reader also refuses a text that declares a document type, with a
+     * Base::XMLParseException out of the parse, and takes the parser's lexical
+     * handler for it. For a tree, PlainXMLParser does. (A line that names a type
+     * and declares nothing may pass: there is nothing in it to read.)
      */
     static void onlyTheText(XERCES_CPP_NAMESPACE::XercesDOMParser& parser);
     static void onlyTheText(XERCES_CPP_NAMESPACE::SAX2XMLReader& parser);
 
 private:
     static std::unique_ptr<XERCES_CPP_NAMESPACE::XMLTranscoder> transcoder;  // NOLINT
+};
+
+/** The parser that makes a tree of an XML text of ours: XMLTools::onlyTheText(),
+ * and a text that declares a document type is refused, with a
+ * Base::XMLParseException out of parse(). Not for texts of other programs where
+ * such a line is ordinary, as in SVG.
+ */
+class BaseExport PlainXMLParser: public XERCES_CPP_NAMESPACE_QUALIFIER XercesDOMParser
+{
+public:
+    PlainXMLParser();
+
+    void doctypeDecl(const XERCES_CPP_NAMESPACE_QUALIFIER DTDElementDecl& root,
+                     const XMLCh* const publicId,
+                     const XMLCh* const systemId,
+                     const bool hasIntSubset,
+                     const bool hasExtSubset = false) override;
 };
 
 //**************************************************************************

@@ -289,6 +289,34 @@ class _Counted:
         return None
 
 
+class _MadeAtOpen(_Counted):
+    """One whose result is made as its document is restored too, and written
+    only where it differs, as a view of a page that is kept up to date;
+    `Aside`, at the open, is put to 1 and by execute() to 0 again"""
+
+    def __init__(self, obj):
+        super().__init__(obj)
+        obj.addProperty("App::PropertyString", "Drawn")
+        obj.addProperty("App::PropertyInteger", "Aside")
+
+    def make(self, obj):
+        drawn = "<%d>" % obj.Input
+        if obj.Drawn != drawn:
+            obj.Drawn = drawn
+
+    def onDocumentRestored(self, obj):
+        self.make(obj)
+        obj.Aside = 1
+
+    def execute(self, obj):
+        if obj.Sleep:
+            time.sleep(obj.Sleep)
+        if obj.Input < 0:
+            raise ValueError("less than none")
+        self.make(obj)
+        obj.Aside = 0
+
+
 class _CountedShape(_Counted):
     """A _Counted of Part's with a shape, a box as long as its Input, made at
     each execute(). A copy of it is pasted with a shape that has no names of
@@ -4386,6 +4414,132 @@ class TestWorkerRecompute(unittest.TestCase):
         info = self.byWorker()
         self.assertEqual(info["MadeHere"], 1, info)
         self.assertEqual(len(edges()), 9)
+
+    def aPage(self):
+        page = self.doc.addObject("TechDraw::DrawPage", "Page")
+        template = self.doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+        template.Template = os.path.join(
+            App.getHomePath(), "Mod", "TechDraw", "TDTest", "TestTemplate.svg")
+        page.Template = template
+        return page
+
+    def sameByWorker(self, obj, prop, changes):
+        """Each of `changes`, a function, then a recompute by a worker: `prop`
+        of `obj` is what a recompute here makes of it, and it changed"""
+        for change in changes:
+            before = getattr(obj, prop)
+            change()
+            applied = self.pool.recomputeInfo()["Applied"]
+            info = self.byWorker()
+            self.assertEqual(info["Applied"], applied + 1, info)
+            self.assertEqual(info["ExecutedHere"], 0, info)
+            self.assertEqual(self.touched(), [])
+            made = getattr(obj, prop)
+            obj.touch()
+            self.doc.recompute()
+            self.assertEqual(made, getattr(obj, prop))
+            self.assertNotEqual(made, before)
+
+    def testAViewsOwnSettingChangesItsDrawing(self):
+        """A page kept up to date draws its views as the worker's copy opens:
+        what the recompute draws then is no change there, and comes back all
+        the same (docs/WorkerProcess.md sec 127)"""
+        import Draft
+        import TechDraw  # noqa: F401
+
+        page = self.aPage()
+        line = Draft.make_line(App.Vector(0, 0, 0), App.Vector(10, 5, 0))
+        view = self.doc.addObject("TechDraw::DrawViewDraft", "View")
+        view.Source = line
+        page.addView(view)
+        self.doc.recompute()
+        self.sameByWorker(view, "Symbol", [
+            lambda: setattr(view, "LineWidth", 3),
+            # by the same copy, moved along
+            lambda: setattr(view, "LineWidth", 1),
+            lambda: setattr(line, "End", App.Vector(30, 5, 0)),
+        ])
+
+    def testASheetsViewIsDrawnAnew(self):
+        """The same of a spreadsheet's view"""
+        import Spreadsheet  # noqa: F401
+        import TechDraw  # noqa: F401
+
+        page = self.aPage()
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        sheet.set("A1", "one")
+        view = self.doc.addObject("TechDraw::DrawViewSpreadsheet", "View")
+        view.Source = sheet
+        view.CellStart = "A1"
+        view.CellEnd = "B2"
+        page.addView(view)
+        self.doc.recompute()
+        self.sameByWorker(view, "Symbol", [
+            lambda: setattr(view, "TextSize", 20),
+            lambda: setattr(view, "LineWidth", 2),
+        ])
+
+    def testWhatAnOpenMadeAlreadyComesBack(self):
+        """An object whose result is made as its document is restored, written
+        only where it differs: the worker's recompute writes nothing, and the
+        value comes back (docs/WorkerProcess.md sec 127). What the open wrote
+        and the recompute put back is not sent; one in error sends no more
+        than its execute() wrote; and a change made here meanwhile stands"""
+        obj = self.doc.addObject("App::FeaturePython", "Drawn")
+        _MadeAtOpen(obj)
+        obj.Input = 1
+        self.doc.recompute()
+        self.assertEqual((obj.Drawn, obj.Aside), ("<1>", 0))
+        written = []
+
+        class Watch:
+            def slotChangedObject(self, changed, prop):
+                if changed == obj:
+                    written.append(prop)
+
+        watch = Watch()
+        App.addDocumentObserver(watch)
+        self.addCleanup(App.removeDocumentObserver, watch)
+        for value in (2, 3):
+            obj.Input = value
+            del written[:]
+            applied = self.pool.recomputeInfo()["Applied"]
+            info = self.byWorker()
+            self.assertEqual(info["Applied"], applied + 1, info)
+            self.assertEqual((obj.Drawn, obj.Aside), ("<%d>" % value, 0))
+            self.assertIn("Drawn", written)
+            self.assertNotIn("Input", written)
+        # one in error
+        obj.Input = -1
+        self.byWorker()
+        self.assertEqual(obj.Drawn, "<3>")
+        self.assertIn("Invalid", obj.State)
+        # the later act wins
+        obj.Input = 5
+        obj.Sleep = 1.0
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        obj.Input = 6
+        self.pool.waitRecompute(120)
+        self.assertNotEqual(obj.Drawn, "<5>")
+        self.doc.recompute()
+        self.assertEqual(obj.Drawn, "<6>")
+
+    def testTheDrawingThatComesBackIsInTheRecomputesStep(self):
+        """Undone with the recompute, and there again with a redo"""
+        obj = self.doc.addObject("App::FeaturePython", "Drawn")
+        _MadeAtOpen(obj)
+        obj.Input = 1
+        self.doc.recompute()
+        self.doc.UndoMode = 1
+        self.doc.openTransaction("two")
+        obj.Input = 2
+        self.byWorker()
+        self.doc.commitTransaction()
+        self.assertEqual(obj.Drawn, "<2>")
+        self.doc.undo()
+        self.assertEqual((obj.Input, obj.Drawn), (1, "<1>"))
+        self.doc.redo()
+        self.assertEqual((obj.Input, obj.Drawn), (2, "<2>"))
 
     def testAViewsLateWarningsComeBackWithIt(self):
         """What a view's making said of it beside its error -- its late

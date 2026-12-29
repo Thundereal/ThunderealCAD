@@ -30,6 +30,8 @@
 #include <atomic>
 #include <cctype>
 #include <cassert>
+#include <cerrno>
+#include <cstdlib>
 #include <deque>
 #include <limits>
 #include <set>
@@ -534,7 +536,13 @@ void readRegistry(const std::string& text, std::map<std::int64_t, StringID::Dige
             digest[k] = static_cast<std::uint8_t>(hi * 16 + lo);
         }
         if (ok) {
-            registry.emplace(std::stoll(entry.substr(0, colon), nullptr, 16), digest);
+            // A spelling is a positive number; what is none, or too large a
+            // one, is left out
+            errno = 0;
+            const long long spelled = std::strtoll(entry.c_str(), nullptr, 16);
+            if (spelled > 0 && errno == 0) {
+                registry.emplace(spelled, digest);
+            }
         }
     }
 }
@@ -753,12 +761,21 @@ void StringHasher::restoreTable(std::istream& stream)
     const long last = _hashes->LastID;
     clear();
     _hashes->LastID = last;
+    // A table that ends early is not one with less in it: whoever reads it is
+    // told, as of any other damage (register 1398)
+    auto endsEarly = []() {
+        THROWM(Base::RuntimeError, "The string table ends early");
+    };
     std::string marker;
-    stream >> marker;
+    if (!(stream >> marker)) {
+        endsEarly();
+    }
     if (marker == "StringTableStart") {
         std::string ver;
         std::size_t count = 0;
-        stream >> ver >> count;
+        if (!(stream >> ver >> count)) {
+            endsEarly();
+        }
         if (ver != "v1") {
             FC_WARN("Unknown string table format");
         }
@@ -769,12 +786,14 @@ void StringHasher::restoreTable(std::istream& stream)
         std::string trailer;
         if (stream >> trailer && trailer == "StringTableContent") {
             std::size_t entries = 0;
-            stream >> entries;
+            if (!(stream >> entries)) {
+                endsEarly();
+            }
             std::map<std::int64_t, StringID::Digest> registry;
             for (std::size_t k = 0; k < entries; ++k) {
                 std::string entry;
                 if (!(stream >> entry)) {
-                    break;
+                    endsEarly();
                 }
                 readRegistry(entry, registry);
             }
@@ -784,6 +803,9 @@ void StringHasher::restoreTable(std::istream& stream)
             if (!_hashes->ContentIds) {
                 setContentIds(true);
             }
+        }
+        else if (stream.bad()) {
+            endsEarly();
         }
         else if (_hashes->ContentIds) {
             // None: it counts its ids, whatever the hasher read into was made
@@ -796,6 +818,9 @@ void StringHasher::restoreTable(std::istream& stream)
     }
     // A count alone: the older private tables (<shape>.Table), which count
     // their ids
+    if (marker.find_first_not_of("0123456789") != std::string::npos) {
+        THROWM(Base::RuntimeError, "Not a string table");
+    }
     restoreStream(stream, std::strtoul(marker.c_str(), nullptr, 10));
     if (_hashes->ContentIds) {
         setContentIds(false);
@@ -2789,7 +2814,7 @@ void StringHasher::Restore(Base::XMLReader& reader)
         restoreStream(reader.beginCharStream(),count);
     }
     else {
-        for (std::size_t i = 0; i < count; ++i) {
+        for (uint32_t i = 0; i < count; ++i) {
             reader.readElement("Item");
             StringIDRef sid;
             long id = reader.getAttributeAsInteger("id");

@@ -271,6 +271,15 @@ public:
       return {};
   }
 
+  /** Whether what `prop` has is read from elsewhere, and its own file is for
+   * older versions of the program only: a view's face colours, which the
+   * object has. Without that file nothing is lost.
+   */
+  virtual bool isReadElsewhere(const Property &prop) const {
+      (void)prop;
+      return false;
+  }
+
   /// find a property by its name
   virtual Property *getPropertyByName(const char* name) const;
   /// get the name of a property

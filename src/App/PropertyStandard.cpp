@@ -4026,6 +4026,17 @@ void PropertyAppearanceList::restoreStream(Base::InputStream &str, unsigned uCt)
  */
 void PropertyAppearanceList::Save(Base::Writer &writer) const
 {
+    if (lostDocFile()) {
+        // Not the empty list it reads as: what there is of its file, and what
+        // that is written in
+        writer.Stream() << writer.ind() << '<' << xmlName() << " file=\""
+                        << writer.addFile(getFileName(".bin"), this) << "\"";
+        if (_fileVersion) {
+            writer.Stream() << " version=\"" << _fileVersion << "\"";
+        }
+        writer.Stream() << "/>\n";
+        return;
+    }
     _list.ensureNormalized();
     // ⭐ The finish goes out ahead of the material element, as an element of
     // its own inside this property's -- as though an older format had kept it
@@ -4110,6 +4121,7 @@ void PropertyAppearanceList::Restore(Base::XMLReader &reader)
             carrier.takeValues(_pendingTexturePalette, _pendingTextureIndex);
         }
     }
+    _wasRestored = true;
     // Remembered for RestoreDocFile, which is called later and separately
     _fileVersion = reader.hasAttribute("version")
         ? static_cast<int>(reader.getAttributeAsInteger("version"))
@@ -4240,6 +4252,19 @@ void PropertyAppearanceList::SaveDocFile(Base::Writer &writer) const
     str << FieldStreamMarker;
     str << static_cast<uint32_t>(_list.rd().count);
     saveFieldStream(str);
+}
+
+void PropertyAppearanceList::docFileNotThere(const Base::LostDocFile &file)
+{
+    _pendingFinish.clear();
+    _pendingTexturePalette.clear();
+    _pendingTextureIndex.clear();
+    PropertyLists::docFileNotThere(file);
+    // Looks are no value anything is made of: the object is as good as it was,
+    // and the user is told
+    if (_holder && _holder->getContainer() && _holder->hasName())
+        Document::noteNotRead(*_holder->getContainer(), _holder->getName(),
+                              "its stored looks cannot be read", false, true);
 }
 
 void PropertyAppearanceList::RestoreDocFile(Base::Reader &reader)

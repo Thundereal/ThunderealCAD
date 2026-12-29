@@ -703,6 +703,15 @@ public:
     void Restore(Base::XMLReader &reader) override;
     void SaveDocFile(Base::Writer &writer) const override;
     void RestoreDocFile(Base::Reader &reader) override;
+    void docFileNotThere(const Base::LostDocFile &file) override;
+    /// Of one that has entries none is lost: a held list is written to where it
+    /// is (heldList()), and says nothing of it
+    const Base::LostDocFile *lostDocFile() const override
+    {
+        return getSize() ? nullptr : PropertyLists::lostDocFile();
+    }
+    /// Whether the document read has said something of it
+    bool wasRestored() const { return _wasRestored; }
 
 protected:
     MaterialAppearance getPyValue(PyObject *) const;
@@ -811,6 +820,7 @@ private:
      * file this fork wrote at schema 5 or later, there is no second pass.
      */
     int _fileVersion {0};
+    bool _wasRestored {false};
 };
 
 

@@ -795,17 +795,22 @@ void Feature::giveDefaultAppearance()
 {
     Store &store = ElementAppearance;
     Store::Edit edit(store);
-    if (!store.hasBase(Store::Face)) {
+    // One whose file cannot be read is not none: the default would be saved in
+    // its place (register 1341)
+    const auto hasNone = [&store](Store::Kind kind) {
+        return !store.hasBase(kind) && !store.isBaseLost(kind);
+    };
+    if (hasNone(Store::Face)) {
         applyMaterialAppearance();
         if (!store.hasBase(Store::Face)) {
             // A card that says nothing of a look: the preference's
             store.followMaterial(Store::Face, *Materials::MaterialManager::defaultAppearance());
         }
     }
-    if (!store.hasBase(Store::Edge)) {
+    if (hasNone(Store::Edge)) {
         store.setBaseList(Store::Edge, defaultLineLook("DefaultShapeLineColor"));
     }
-    if (!store.hasBase(Store::Vertex)) {
+    if (hasNone(Store::Vertex)) {
         store.setBaseList(Store::Vertex, defaultLineLook("DefaultShapeVertexColor"));
     }
 }

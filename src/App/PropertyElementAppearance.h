@@ -190,6 +190,9 @@ public:
     //@{
     /// Whether one was given. Until then getBase() is the default material.
     bool hasBase(Kind kind) const;
+    /// Whether one was given, in a file that is not there or cannot be read:
+    /// none is to be given in its place but by who chooses one
+    bool isBaseLost(Kind kind) const;
     const MaterialAppearance &getBase(Kind kind) const;
     void setBase(Kind kind, const MaterialAppearance &look);
     /// No look given again: what a link has that gives none of its own
@@ -457,6 +460,9 @@ private:
     friend class Edit;
 
     const AppearanceList &listAt(int slot) const;
+    /// The list in \a slot has a file that is not there or cannot be read:
+    /// it has no entries, and that says nothing of the look
+    bool isLost(int slot) const;
     /// The list in \a slot to write to, where it is: made if it is not
     /// there. Only inside an Edit, which is what announces the write.
     AppearanceList &editList(int slot);

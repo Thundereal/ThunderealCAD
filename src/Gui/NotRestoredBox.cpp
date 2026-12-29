@@ -157,7 +157,7 @@ private:
 
     struct Kinds
     {
-        bool kept {false};   ///< stored shapes that are missing or damaged
+        bool kept {false};   ///< stored values that are missing or damaged
         bool links {false};  ///< links that do not find what they name
         bool gone {false};   ///< values that are other than they were
     };
@@ -167,9 +167,9 @@ private:
     {
         QStringList parts;
         if (kinds.kept) {
-            parts << QObject::tr("A stored shape, mesh or points that are missing or damaged are "
-                                 "made again at the next recompute if they can be. Otherwise they "
-                                 "stay empty, and saving keeps what the file has of them.");
+            parts << QObject::tr("A stored value that is missing or damaged is made again at the "
+                                 "next recompute if it can be. Otherwise it stays empty, and "
+                                 "saving keeps what the file has of it.");
         }
         if (kinds.links) {
             parts << QObject::tr("A link that does not find its document or object still names it. "
@@ -206,7 +206,7 @@ private:
             if (byWindow.count(name) && doc->incompleteOf().empty()) {
                 const auto more = doc->notRead();
                 for (const auto& each : more) {
-                    (each.link ? kinds.links : kinds.gone) = true;
+                    (each.link ? kinds.links : each.kept ? kinds.kept : kinds.gone) = true;
                 }
                 lost.insert(lost.end(), more.begin(), more.end());
             }

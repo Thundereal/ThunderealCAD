@@ -10633,7 +10633,7 @@ std::vector<NotRestored> Document::notRead() const
 }
 
 void Document::noteNotRead(const PropertyContainer& container, const std::string& property,
-                           const std::string& why, bool link)
+                           const std::string& why, bool link, bool kept)
 {
     // For a save, which writes over the file that was read (register 1379)
     ++propertiesNotRead();
@@ -10657,6 +10657,7 @@ void Document::noteNotRead(const PropertyContainer& container, const std::string
     one.property = property;
     one.view = view;
     one.link = link;
+    one.kept = kept;
     one.why = why;
     auto& list = doc->d->notRead;
     if (std::none_of(list.begin(), list.end(), [&one](const NotRestored& had) {

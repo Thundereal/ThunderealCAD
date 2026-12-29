@@ -12338,6 +12338,90 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertFalse(hasattr(doc.Sheet, "width"))
         self.assertFalse([o.Name for o in doc.Objects if "Invalid" in o.State])
 
+    def testASheetsTextsFollowTheBranch(self):
+        # Register 1427: a text put back from the log is the text it was. One
+        # that would read as something else is kept with a quote before it, and
+        # was read a second time without: '123 came back as a number, and
+        # '=1+1 as a formula.
+        doc = self.track(FreeCAD.newDocument("SheetTexts"))
+        doc.UndoMode = 1
+        texts = {"A1": "'123", "A2": "'=1+1", "A3": "words", "A4": "=B1 * 2", "B1": "7"}
+        doc.openTransaction("create")
+        sheet = doc.addObject("Spreadsheet::Sheet", "Sheet")
+        for cell, text in texts.items():
+            sheet.set(cell, text)
+        doc.recompute()
+        doc.commitTransaction()
+        doc.saveAs(os.path.join(self.dir, "sheet-texts.TStd"))
+
+        def cells():
+            return {c: doc.Sheet.getContents(c) for c in texts}
+
+        had = cells()
+        self.assertEqual((had["A1"], had["A2"]), ("'123", "'=1+1"))
+        doc.createTransactionBranch("side")
+        doc.switchTransactionBranch("side")
+        doc.openTransaction("theirs")
+        doc.Sheet.set("B1", "8")
+        doc.recompute()
+        doc.commitTransaction()
+        doc.switchTransactionBranch("main")
+        self.assertEqual(cells(), had)
+        self.assertEqual(doc.Sheet.get("A1"), "123")
+        doc.recompute()
+        self.assertEqual(doc.Sheet.get("A4"), 14)
+        doc.switchTransactionBranch("side")
+        self.assertEqual(cells(), dict(had, B1="8"))
+        # Merged, and restored to an older version
+        doc.switchTransactionBranch("main")
+        doc.openTransaction("ours")
+        doc.Sheet.set("C1", "1")
+        doc.recompute()
+        doc.commitTransaction()
+        doc.mergeTransactionBranch("side")
+        self.assertEqual(cells(), dict(had, B1="8"))
+        doc.restoreTransactionVersion(doc.getTransactionVersions()[0]["num"])
+        self.assertEqual(cells(), had)
+        doc.undo()
+        self.assertEqual(cells(), dict(had, B1="8"))
+
+    def testASheetsTextsAreUndoneFarBack(self):
+        # The same of a step that is no longer held in memory: its values come
+        # out of the log
+        doc = self.track(FreeCAD.newDocument("SheetTextsUndone"))
+        doc.UndoMode = 1
+        doc.openTransaction("create")
+        doc.addObject("App::FeatureTest", "Other")
+        sheet = doc.addObject("Spreadsheet::Sheet", "Sheet")
+        texts = {"A1": "'123", "A2": "'=1+1", "B1": "7"}
+        for cell, text in texts.items():
+            sheet.set(cell, text)
+        doc.recompute()
+        doc.commitTransaction()
+
+        def step(name, change):
+            doc.openTransaction(name)
+            change()
+            doc.recompute()
+            doc.commitTransaction()
+
+        step("edit", lambda: doc.Sheet.set("B1", "8"))
+        step("remove", lambda: doc.removeObject("Sheet"))
+        for i in range(25):
+            step("step %d" % i, lambda: setattr(doc.Other, "Integer", i + 1))
+        while doc.UndoNames[0] != "remove":
+            doc.undo()
+        doc.undo()
+
+        def cells():
+            return {c: doc.Sheet.getContents(c) for c in texts}
+
+        self.assertEqual(cells(), dict(texts, B1="8"))
+        doc.undo()
+        self.assertEqual(cells(), texts)
+        doc.redo()
+        self.assertEqual(cells(), dict(texts, B1="8"))
+
     def testASheetsWidthsFollowTheBranch(self):
         # Sec 31.6: the same of a sheet's column widths and row heights,
         # which were read into the widths that were there.
@@ -19167,6 +19251,28 @@ class TransactionTwoProcessCases(unittest.TestCase):
         fn(doc)
         doc.recompute()
         doc.commitTransaction()
+
+    def testASheetsTextsStayWhereASaveMerges(self):
+        # Register 1427: '123 came back from the merge as a number, '=1+1 as a
+        # formula, and the save wrote that
+        doc, path = self.made("SheetShared")
+        texts = {"A1": "'123", "A2": "'=1+1", "B1": "7"}
+
+        def sheet(d):
+            d.addObject("Spreadsheet::Sheet", "Sheet")
+            for cell, text in texts.items():
+                d.Sheet.set(cell, text)
+
+        self.edit(doc, "sheet", sheet)
+        doc.save()
+        self.other(path, "doc.Sheet.set('B1', '8')")
+        self.edit(doc, "ours", lambda d: setattr(d.Box, "Length", 20))
+        doc.save()
+        self.assertTrue(doc.getLastSavePull()["merged"], doc.getLastSavePull())
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        had = {c: doc.Sheet.getContents(c) for c in texts}
+        self.assertEqual(had, dict(texts, B1="8"))
 
     def testASaveMergesWhatAnotherProcessSaved(self):
         doc, path = self.made("Shared")

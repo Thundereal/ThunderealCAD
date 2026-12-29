@@ -162,6 +162,46 @@ os._exit(0)
 """
 
 
+# A sheet whose texts would read as something else, changed after its save
+SHEET = r"""
+import FreeCAD, json, os, pathlib, sqlite3, time
+FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("TransactionLog", 2)
+doc = FreeCAD.newDocument("Sheets")
+doc.UndoMode = 1
+doc.saveAs(os.path.join(os.environ["CR_WHERE"], "sheets.TStd"))
+doc.openTransaction("make")
+sheet = doc.addObject("Spreadsheet::Sheet", "Sheet")
+for cell, text in json.loads(os.environ["CR_TEXTS"]).items():
+    sheet.set(cell, text)
+doc.recompute()
+doc.commitTransaction()
+log = pathlib.Path(doc.TransientDir, "history", "log.db").as_uri() + "?mode=ro"
+end = time.monotonic() + 120
+while time.monotonic() < end:
+    db = sqlite3.connect(log, uri=True)
+    try:
+        if db.execute("SELECT 1 FROM txn WHERE name = 'make'").fetchone():
+            break
+    except sqlite3.OperationalError:
+        pass    # being written
+    finally:
+        db.close()
+    time.sleep(0.05)
+with open(os.path.join(os.environ["CR_WHERE"], "dir.txt"), "w") as f:
+    f.write(doc.TransientDir)
+os._exit(0)
+"""
+
+READ_SHEET = r"""
+import FreeCAD, json, os
+FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("TransactionLog", 2)
+doc = FreeCAD.recoverDocument(os.environ["CR_DIR"])
+with open(os.environ["CR_OUT"], "w") as f:
+    json.dump({c: doc.Sheet.getContents(c) for c in json.loads(os.environ["CR_TEXTS"])}, f)
+os._exit(0)
+"""
+
+
 def consoleExe():
     ext = ".exe" if sys.platform == "win32" else ""
     base = os.path.splitext(os.path.basename(sys.executable))[0]
@@ -251,6 +291,20 @@ class CrashRecovery(unittest.TestCase):
         """What the next start would offer: the directories with a log in them"""
         return sorted(os.path.join(temp, n) for n in os.listdir(temp)
                       if "_Doc_" in n and os.path.exists(os.path.join(temp, n, "history", "log.db")))
+
+    def testASheetsTextsAreTheTextsTheyWere(self):
+        """Register 1427: '123 came back as a number, '=1+1 as a formula"""
+        texts = {"A1": "'123", "A2": "'=1+1", "A3": "words"}
+        env = {"CR_WHERE": self.dir, "CR_TEXTS": json.dumps(texts)}
+        self.child(SHEET, os.path.join(self.dir, "sheettemp"), **env)
+        with open(os.path.join(self.dir, "dir.txt")) as f:
+            crashed = f.read()
+        out = os.path.join(self.dir, "sheet.json")
+        self.child(READ_SHEET, os.path.join(self.dir, "readtemp"), CR_DIR=crashed, CR_OUT=out,
+                   **env)
+        self.assertTrue(os.path.exists(out), self.said)
+        with open(out) as f:
+            self.assertEqual(json.load(f), texts)
 
     def testAFailureAtAnyStepLosesNothing(self):
         crashed, made = self.session()

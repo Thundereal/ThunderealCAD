@@ -11,6 +11,8 @@ the items that are not there.
 """
 
 import os
+import re
+import struct
 import zipfile
 
 import FreeCAD
@@ -97,6 +99,40 @@ class CountOfItemsTest(_Base):
                     self.assertEqual(read.Held.Floats, held.Floats)
                     self.assertEqual(read.Held.Vectors, held.Vectors)
                     FreeCAD.closeDocument(read.Name)
+
+    def testNumbersInSinglePrecision(self):
+        """As documents have them that are older than the version of their file: read
+        for numbers twice as long, they gave places that were never there"""
+        path = self.made(".FCStd")
+        old = self.path("old.FCStd")
+        single = {"Held.Floats.bin": 1, "Held.Vectors.bin": 3, "Held.Places.bin": 7}
+        with zipfile.ZipFile(old, "w") as archive:
+            for info, data in ArchiveMembers.members(path):
+                if info.filename == "Document.xml":
+                    data, found = re.subn(rb' FileVersion="\d+"', b"", data, count=1)
+                    self.assertEqual(found, 1)
+                elif info.filename in single:
+                    count = int.from_bytes(data[:4], "little") * single.pop(info.filename)
+                    numbers = struct.unpack("<%dd" % count, data[4:])
+                    data = data[:4] + struct.pack("<%df" % count, *numbers)
+                archive.writestr(info.filename, data)
+        self.assertEqual(single, {})
+        with _Heard() as heard:
+            doc = FreeCAD.openDocument(old)
+        self.assertFalse([line for line in heard.lines if "items" in line or "failed" in line])
+        held = doc.Held
+        self.assertEqual(len(held.Floats), 40)
+        for i, number in enumerate(held.Floats):
+            self.assertAlmostEqual(number, i / 7, 5)
+        self.assertEqual(held.Vectors, [FreeCAD.Vector(i, 1, 2) for i in range(40)])
+        self.assertEqual(len(held.Places), 20)
+        self.assertTrue(all(place.isIdentity() for place in held.Places))
+        # and written as any
+        again = self.path("again.FCStd")
+        doc.saveCopy(again)
+        read = FreeCAD.openDocument(again)
+        self.assertEqual(read.Held.Floats, held.Floats)
+        self.assertEqual(read.Held.Vectors, held.Vectors)
 
 
 # The cases of the class it is made from run there

@@ -7935,6 +7935,12 @@ fc_add_gui_test(GuiToolbarsKeptByATick_tests_run toolbars-kept-by-a-tick.py --ti
 fc_add_gui_test(GuiOpenAgainKeepsWhatIsOpen_tests_run open-again-keeps-what-is-open.py
                 --timeout 180)
 
+# An object deleted together with the part it refers to, in one step (register 1399)
+if(BUILD_FEM AND BUILD_DRAFT AND BUILD_BIM)
+    fc_add_gui_test(GuiDeleteWithWhatItLinksTo_tests_run delete-with-what-it-links-to.py
+                    --timeout 300)
+endif()
+
 # The rows that claim a time, or read frames as they go by: on a box that other
 # work keeps busy they go red by themselves. A round runs them apart from the
 # rest: "ctest -LE timed" first, "ctest -L timed -j2" with nothing beside it.

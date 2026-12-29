@@ -1798,6 +1798,89 @@ class UndoRedoCases(unittest.TestCase):
         self.assertEqual(doc.getObject("Base").Integer, before)
         self.assertNotIn("Something done", doc.UndoNames)
 
+    def testAnObjectRemovedInTheStepThatChangedItsLinks(self):
+        """The step keeps a copy of the value the object had, and is asked for the
+        status of that copy: with a list of links to elements that crashed"""
+        self.Doc.UndoMode = 1
+        base = self.Doc.Base
+        for kind, first, second in (
+            ("App::PropertyLinkSubList", [(base, "Face1")], [(base, "Face2")]),
+            ("App::PropertyLinkSubList", [(base, "Face1")], []),
+            ("App::PropertyLinkSubListGlobal", [(base, "Face1")], [(base, "Face2")]),
+            ("App::PropertyLinkSub", (base, ["Face1"]), (base, ["Face2"])),
+            ("App::PropertyLinkList", [base], []),
+            ("App::PropertyXLinkSubList", [(base, "Face1")], [(base, "Face2")]),
+        ):
+            with self.subTest(kind, second=second):
+                obj = self.Doc.addObject("App::FeaturePython", "Links")
+                name = obj.Name
+                obj.addProperty(kind, "Links")
+                obj.Links = first
+                self.Doc.recompute()
+                stored = obj.Links
+                self.Doc.openTransaction("Change and remove")
+                obj.Links = second
+                self.Doc.removeObject(name)
+                self.Doc.commitTransaction()
+                self.assertIsNone(self.Doc.getObject(name))
+                self.Doc.undo()
+                self.assertEqual(self.Doc.getObject(name).Links, stored)
+                self.Doc.redo()
+                self.assertIsNone(self.Doc.getObject(name))
+
+    def testALinkPropertyRemoved(self):
+        """The step keeps a copy of the removed property's value as well, and undo
+        makes the property again with the status of that copy"""
+        self.Doc.UndoMode = 1
+        base = self.Doc.Base
+        for kind, value in (
+            ("App::PropertyLinkSubList", [(base, "Face1")]),
+            ("App::PropertyLinkSubListGlobal", [(base, "Face1")]),
+            ("App::PropertyLinkSub", (base, ["Face1"])),
+            ("App::PropertyLinkList", [base]),
+            ("App::PropertyXLinkSubList", [(base, "Face1")]),
+        ):
+            with self.subTest(kind):
+                obj = self.Doc.addObject("App::FeaturePython", "Links")
+                obj.addProperty(kind, "Links")
+                obj.Links = value
+                self.Doc.recompute()
+                stored = obj.Links
+                self.Doc.openTransaction("Remove the property")
+                obj.removeProperty("Links")
+                self.Doc.commitTransaction()
+                self.assertNotIn("Links", obj.PropertiesList)
+                self.Doc.undo()
+                self.assertEqual(obj.Links, stored)
+                self.Doc.redo()
+                self.assertNotIn("Links", obj.PropertiesList)
+                self.Doc.undo()
+                self.assertEqual(obj.Links, stored)
+
+    def testAnObjectRemovedAfterWhatItLinksTo(self):
+        """In one step, as Delete does with both selected"""
+        self.Doc.UndoMode = 1
+        for kind in ("App::PropertyLinkSubList", "App::PropertyLinkSubListGlobal"):
+            for target_first in (True, False):
+                with self.subTest(kind, target_first=target_first):
+                    target = self.Doc.addObject("App::FeatureTest", "Target").Name
+                    obj = self.Doc.addObject("App::FeaturePython", "Links")
+                    name = obj.Name
+                    obj.addProperty(kind, "Links")
+                    obj.Links = [(self.Doc.getObject(target), "Face1")]
+                    self.Doc.recompute()
+                    self.Doc.openTransaction("Remove both")
+                    for each in (target, name) if target_first else (name, target):
+                        self.Doc.removeObject(each)
+                    self.Doc.commitTransaction()
+                    self.Doc.undo()
+                    self.assertEqual(
+                        self.Doc.getObject(name).Links,
+                        [(self.Doc.getObject(target), ("Face1",))],
+                    )
+                    self.Doc.redo()
+                    self.assertIsNone(self.Doc.getObject(name))
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("UndoTest")

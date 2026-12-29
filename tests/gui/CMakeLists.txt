@@ -7696,6 +7696,12 @@ fc_add_gui_test(GuiTdPageConcaveFillPastGlLimit_tests_run
 fc_add_gui_test(GuiFemMaterialPanelsOpen_tests_run fem-material-panels-open.py
                 --timeout 240)
 
+# A FEM constraint whose face is gone from the model is in error, and its panel
+# opens and closes as ever: a transform on a hole that was moved out of the part
+# crashed FreeCAD (register 1375)
+fc_add_gui_test(GuiFemConstraintFaceGone_tests_run fem-constraint-face-gone.py
+                --timeout 400)
+
 # A FEM warp filter moves the model by its factor times the displacement,
 # whichever solver made the result: the CalculiX solver's pipeline is in mm,
 # a result object's was written in metres, and the filter assumed metres

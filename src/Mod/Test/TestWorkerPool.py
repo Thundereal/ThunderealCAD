@@ -5968,6 +5968,109 @@ class TestWorkerRecompute(unittest.TestCase):
                 self.assertEqual(here[1], (30, 31, []))
                 self.assertEqual(there[1], here[1])
 
+    def linkApart(self, changed):
+        """A document that links to a box in a file that is closed, and that
+        file. What reads the link was made of a box 10 high, and what comes
+        after it takes its time. `changed`: the file is of another time by now
+        than the one linked to, and the box in it 30 high"""
+        import Part  # noqa: F401
+
+        folder = _temp.mkdtemp(prefix="fc-found-")
+        there = os.path.join(folder, "found-parts.TStd")
+        parts = App.newDocument("FoundParts")
+        self.addCleanup(self.closeAll, [parts.Name])
+        far = parts.addObject("Part::Box", "Far")
+        parts.recompute()
+        parts.saveAs(there)
+        doc = App.newDocument("FindsAFile")
+        self.addCleanup(self.closeAll, [doc.Name])
+        doc.UndoMode = 1
+        doc.saveAs(os.path.join(folder, "finds-a-file.TStd"))
+        link = doc.addObject("App::Link", "Link")
+        link.LinkedObject = far
+        element = doc.addObject("Part::Element", "Element")
+        element.Target = (link, ["Face6"])
+        slow = doc.addObject("App::FeaturePython", "Slow")
+        _Counted(slow)
+        slow.addProperty("App::PropertyLink", "After")
+        slow.After = element
+        slow.Sleep = 1.5
+        # Some 1.5 s: a file saved after it has a time of its own
+        doc.recompute()
+        if changed:
+            far.Height = 30
+            parts.recompute()
+            parts.save()
+        App.closeDocument(parts.Name)
+        return doc, there
+
+    @staticmethod
+    def closeAll(names):
+        for name in names:
+            if name in App.listDocuments():
+                App.closeDocument(name)
+
+    def testAFileFoundDropsTheJobMadeWithoutIt(self):
+        """A worker is at it with a link whose file is closed, and the file is
+        opened: what it makes is of a link that was broken, and is not put in.
+        Of the file as it was linked to that is no edit either, and in no undo
+        step. Closed once more, and opened between two recomputes, a worker's
+        answer is the program's, or there is none (register 1400,
+        docs/WorkerProcess.md sec 132)"""
+        document = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+        log = document.GetInt("TransactionLog", 2)
+        self.addCleanup(document.SetInt, "TransactionLog", log)
+        refused = "a file linked to and open is no worker's"
+        high = lambda doc: round(doc.Element.Shape.BoundBox.ZMax, 6)
+        made = lambda doc: (high(doc), doc.Element.getStatusString(), self.touchedIn(doc))
+        for changed in (False, True):
+            for mode in ("log on", "log off", "step open"):
+                with self.subTest(changed=changed, mode=mode):
+                    document.SetInt("TransactionLog", 0 if mode == "log off" else log)
+                    right = ((30 if changed else 10), "Valid", [])
+                    doc, there = self.linkApart(changed)
+                    if mode == "step open":
+                        doc.openTransaction("a step")
+                    doc.Element.touch()
+                    pool = App.workerPool(doc)
+                    self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+                    steps = list(doc.UndoNames)
+                    name = App.openDocument(there).Name
+                    self.assertEqual(pool.recomputeInfo()["Applied"], 0, "over too early to say")
+                    pool.waitRecompute(120)
+                    info = pool.recomputeInfo()
+                    self.assertEqual(info["Applied"], 0, info)
+                    self.assertFalse(info["Running"], info)
+                    if not changed:
+                        self.assertEqual(list(doc.UndoNames), steps)
+                    if mode == "step open":
+                        doc.commitTransaction()
+                    self.assertEqual(high(doc), 10)
+                    self.assertFalse(pool.recompute(), refused)
+                    doc.recompute()
+                    self.assertEqual(made(doc), right)
+
+                    doc.Slow.Sleep = 0
+                    doc.recompute()
+                    App.closeDocument(name)
+                    said = []
+                    for by_worker in (True, False):
+                        doc.Element.touch()
+                        if by_worker:
+                            self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+                            self.assertTrue(pool.waitRecompute(120), pool.recomputeInfo())
+                        else:
+                            doc.recompute()
+                        said.append((high(doc), doc.Element.getStatusString()))
+                    self.assertEqual(said[0], said[1])
+                    self.assertNotEqual(said[0][1], "Valid")
+                    name = App.openDocument(there).Name
+                    doc.Element.touch()
+                    self.assertFalse(pool.recompute(), refused)
+                    doc.recompute()
+                    self.assertEqual(made(doc), right)
+                    self.closeAll([name, doc.Name])
+
     def crashedOnce(self):
         """Crash, an object whose recompute crashed a worker: refused here
         since"""

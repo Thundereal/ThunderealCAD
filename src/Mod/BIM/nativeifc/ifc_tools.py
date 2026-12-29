@@ -1338,6 +1338,10 @@ def save_ifc(obj, filepath=None):
         ifcfile = get_ifcfile(obj)
         if not ifcfile:
             ifcfile = create_ifcfile()
+
+        from . import ifc_psets  # lazy loading
+
+        ifc_psets.remove_looks(ifcfile)
         # the project's own file: whole, or as it was (902); the library goes by
         # the extension, so the name is kept
         with writewhole.whole_with_others(filepath) as path:

@@ -109,12 +109,20 @@ class ifc_object:
             self.edit_geometry(obj, prop)
         elif hasattr(obj, prop) and obj.getGroupOfProperty(prop) == "Quantities":
             self.edit_quantity(obj, prop)
-        elif hasattr(obj, prop) and obj.getGroupOfProperty(prop) not in NON_PSETS:
-            # Treat all property groups outside the default ones as Psets
+        elif (
+            hasattr(obj, prop)
+            and obj.getGroupOfProperty(prop) not in NON_PSETS
+            and "PropDynamic" in obj.getPropertyStatus(prop)
+        ):
+            # Treat all property groups outside the default ones as Psets. Not
+            # what every object has of itself, as its colors: those come here
+            # while a document opens too, and are no data of the IFC file
             # print("DEBUG: editinog pset prop",prop)
             self.edit_pset(obj, prop)
 
     def onDocumentRestored(self, obj):
+        from . import ifc_tools  # lazy import
+
         self.rebuild_classlist(obj)
         if hasattr(obj, "IfcFilePath"):
             # once we have loaded the project, recalculate child coin nodes

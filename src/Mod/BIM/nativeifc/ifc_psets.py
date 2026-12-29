@@ -28,10 +28,16 @@ import os
 import re
 
 import FreeCAD
+import ifcopenshell
+import ifcopenshell.api
 
 from . import ifc_tools
 
 translate = FreeCAD.Qt.translate
+
+# The group the looks of an object have in FreeCAD. Written as a property set by
+# versions of October to December 2026, by mistake (register 1370)
+LOOKS = "Appearances#1"
 
 
 def has_psets(obj):
@@ -96,6 +102,7 @@ def show_psets(obj):
     if not element:
         return
     psets = get_psets(element)
+    psets.pop(LOOKS, None)
     for gname, pset in psets.items():
         for pname, pvalue in pset.items():
             oname = pname
@@ -170,6 +177,28 @@ def show_psets(obj):
                 setattr(obj, pname, value)
 
 
+def remove_looks(ifcfile):
+    """Removes the property sets an earlier version made of the looks of the objects"""
+
+    for pset in [p for p in ifcfile.by_type("IfcPropertySet") if p.Name == LOOKS]:
+        for rel in ifcfile.get_inverse(pset):
+            if rel.is_a("IfcRelDefinesByProperties"):
+                # one object is left to it, so it goes with the set
+                rel.RelatedObjects = rel.RelatedObjects[:1]
+        ifcopenshell.api.run("pset.remove_pset", ifcfile, product=None, pset=pset)
+
+
+def is_ifc_value(value):
+    """True for a value IfcOpenShell can write in a property set. It gives no error for most
+    others, it crashes"""
+
+    if isinstance(value, list):
+        return all(is_ifc_value(v) for v in value)
+    if isinstance(value, ifcopenshell.entity_instance):
+        return True
+    return value is None or isinstance(value, (str, bool, int, float))
+
+
 def edit_pset(obj, prop, value=None, force=False, ifcfile=None, element=None):
     """Edits the corresponding property. If force is True,
     the property is created even if it has no value"""
@@ -227,13 +256,8 @@ def edit_pset(obj, prop, value=None, force=False, ifcfile=None, element=None):
     if not target_prop:
         target_prop = prop
 
-    # create pset if needed
-    if pset in pset_exist:
-        ifcpset = get_pset(pset, element)
-        if target_prop in pset_exist[pset]:
-            value_exist = pset_exist[pset][target_prop].split("(", 1)[1][:-1].strip("'")
-    else:
-        ifcpset = ifc_tools.api_run("pset.add_pset", ifcfile, product=element, name=pset)
+    if pset in pset_exist and target_prop in pset_exist[pset]:
+        value_exist = pset_exist[pset][target_prop].split("(", 1)[1][:-1].strip("'")
 
     # value conversions
     if value_exist in [".F.", ".U."]:
@@ -253,7 +277,7 @@ def edit_pset(obj, prop, value=None, force=False, ifcfile=None, element=None):
             if value_exist:
                 while value_exist > 360:
                     value_exist = value_exist - 360
-            value = value.getValueAs("deg")
+            value = value.getValueAs("deg").Value
         elif value.Unit.Type == "Length":
             value = value.getValueAs("mm").Value * ifc_tools.get_scale(ifcfile)
         else:
@@ -280,6 +304,21 @@ def edit_pset(obj, prop, value=None, force=False, ifcfile=None, element=None):
         + type(value).__name__
         + ")\n"
     )
+
+    if not is_ifc_value(value):
+        FreeCAD.Console.PrintWarning(
+            translate("BIM", "The property {} of {} is not written to the IFC file: {}").format(
+                prop, obj.Label, obj.getTypeIdOfProperty(prop)
+            )
+            + "\n"
+        )
+        return False
+
+    # create pset if needed
+    if pset in pset_exist:
+        ifcpset = get_pset(pset, element)
+    else:
+        ifcpset = ifc_tools.api_run("pset.add_pset", ifcfile, product=element, name=pset)
 
     # run the change
     # TODO the property type is automatically determined by ifcopenhell

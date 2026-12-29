@@ -8635,10 +8635,17 @@ bool Document::save ()
 void Document::_noteDiskState(const std::string& file)
 {
     // The stamp a restore took before it read, else the file as written.
-    if (d->readStamp.valid() && d->readStamp.path == file)
+    if (d->readStamp.valid() && d->readStamp.path == file) {
         d->diskStamp = d->readStamp;
-    else
+        d->diskContents = std::exchange(d->readContents, std::string());
+    }
+    else {
         d->diskStamp = DiskStamp::of(file);
+        const auto written = std::exchange(d->writtenContents, {});
+        d->diskContents.clear();
+        if (!written.first.empty() && FileHistory::samePath(written.first, file))
+            d->diskContents = written.second;
+    }
     d->diskCount = saveCount;
     d->touchedStamp = DiskStamp();
     d->movedStamp = DiskStamp();
@@ -8707,6 +8714,15 @@ bool Document::isFileChangedElsewhere() const
         return false;
     if (d->movedStamp.valid() && now.sameAs(d->movedStamp))
         return true;
+    // Touched, copied back or synced: a file of another time that holds what was
+    // left here. Asked of the archive's directory, which is a read or two at its
+    // end, whether or not the file has a history (register 1422)
+    if (!d->diskContents.empty() && now.size == d->diskStamp.size
+            && Base::archiveContents(file) == d->diskContents
+            && DiskStamp::of(file).sameAs(now)) {
+        d->touchedStamp = now;
+        return false;
+    }
     // Touched and not written: the save id is still the one left here.
     if (!d->diskSaveId.empty()) {
         FileHistory::Saved saved;
@@ -9681,6 +9697,7 @@ bool Document::saveToFile(const char* filename) const
 
     std::vector<std::string> fileNames;
     std::vector<std::string> removals;
+    d->writtenContents = {};
 
     // open extra scope to close ZipWriter properly
     {
@@ -9787,6 +9804,7 @@ bool Document::saveToFile(const char* filename) const
                 FC_WARN("'" << Label.getValue() << "' is a file of more than 2 GB, or of more than "
                         "65535 parts: an older version of the program may not open " << nativePath);
             }
+            d->writtenContents = {nativePath, zipwriter->contents()};
             // from here on it is what the backup step puts in place
             tmpGuard.file.clear();
         }
@@ -10297,6 +10315,7 @@ void Document::restore (const char *filename,
     // The file as it is before a byte of it is read (docs/TransactionLogJournal.md
     // sec 29.8): what a save later compares the file on disk with.
     d->readStamp = DiskStamp::of(filename);
+    d->readContents.clear();
     const DiskStamp readStart = d->readStamp;
     if (!d->checkingOut)
         d->historyPlace = FileHistory::canonicalPath(filename);
@@ -10359,6 +10378,7 @@ void Document::restore (const char *filename,
         if (DocumentParams::getArchiveRandomAccess()) {
             try {
                 zfreader = std::make_shared<Base::ZipFileReader>(filename);
+                d->readContents = zfreader->contents();
             } catch (Base::Exception &e) {
                 // An archive the central-directory index cannot digest may
                 // still open the old way (and if not, the forward walk
@@ -12626,6 +12646,7 @@ bool Document::recoverFromLog(const std::string& oldDir)
             d->movedStamp = d->diskStamp;
             d->diskStamp.mtime -= 1;   // valid, and not the file's
             d->diskSaveId.clear();
+            d->diskContents.clear();
         }
     }
     FC_LOG("recover " << getName() << ": " << rows << " rows after version "
@@ -13241,6 +13262,7 @@ void Document::revert()
                 << e.what());
     }
     const DiskStamp stamp = d->diskStamp;
+    const std::string contents = d->diskContents;
     const std::string place = d->historyPlace;
     const bool undos = getAvailableUndos() > 0 || getAvailableRedos() > 0;
     std::string why;
@@ -13263,6 +13285,7 @@ void Document::revert()
         // What was put off until it is asked for is in the copy, which goes
         flushDeferredFiles();
         d->diskStamp = stamp;
+        d->diskContents = contents;
         d->historyPlace = place;
     }
     if (!have || testStatus(RestoreError)) {
@@ -22099,6 +22122,7 @@ bool Document::afterRestore(bool checkPartial) {
             && !testStatus(PartialDoc) && !testStatus(VersionDoc) && !testStatus(TempDoc))
         _noteDiskState(FileName.getStrValue());
     d->readStamp = DiskStamp();
+    d->readContents.clear();
     // The blobs each object was handed, now that every referrer has turned up.
     d->folderRead.refs = getFileBlobManager().takeRestoredReferences();
     d->folderRead.afterDone = true;

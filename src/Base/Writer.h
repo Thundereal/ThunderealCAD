@@ -648,6 +648,9 @@ public:
     {
         return ZipStream.zip64();
     }
+    /// archiveContents() of what was written, from what the writer knows of it;
+    /// after close()
+    std::string contents() const;
     /// What the archive is written through: how much, and what went wrong
     const WatchedStreambuf& written() const
     {

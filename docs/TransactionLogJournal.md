@@ -12196,6 +12196,13 @@ as a restore starts and kept once it is done, and taken again after each
 save. A save compares the file with the stamp.
 
 - **Same stamp:** nobody wrote the file, and the save goes on as before.
+- **Another time or inode at the same size:** the archive's own directory is
+  compared with the one read or written there last -- each entry's name, size and
+  checksum, kept as one hash (`Base::archiveContents()`), which the reader of an
+  open and the writer of a save know without another look at the file, so a save
+  with no second writer reads nothing for it. The same one is a file touched,
+  synced or copied back, with a history or without: remembered as a touch
+  (register 1422). A folder is not asked this.
 - **Different stamp, and the document wrote the history into the file:**
   the file's `Version` is read. If the save id is still this document's,
   the file was only touched (a sync tool, a backup, `touch`). That stamp

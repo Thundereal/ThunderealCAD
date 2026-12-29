@@ -43,6 +43,8 @@
 #include "Writer.h"
 #include "Stream.h"
 
+class QCryptographicHash;
+
 namespace zipios
 {
 class ZipInputStream;
@@ -714,6 +716,29 @@ protected:
     zipios::ZipInputStream &_stream;
 };
 
+/** What an archive says it holds, in one short text: a hash over each entry's
+ * name, size and checksum, in archive order. The text in front, archiveNoteName(),
+ * is no part of it.
+ */
+class BaseExport ArchiveContents
+{
+public:
+    ArchiveContents();
+    ~ArchiveContents();
+    ArchiveContents(const ArchiveContents&) = delete;
+    ArchiveContents& operator=(const ArchiveContents&) = delete;
+    void add(const std::string& name, std::uint64_t size, std::uint32_t crc);
+    std::string result() const;
+
+private:
+    std::unique_ptr<QCryptographicHash> _hash;
+    bool _first {true};
+};
+
+/// ArchiveContents of the zip archive at \a fileName, from the directory at its
+/// end: no entry is read. Empty when the file is not a whole archive.
+BaseExport std::string archiveContents(const std::string& fileName);
+
 /** Random-access archive reader over a document zip.
  *
  * Where ZipReader hands every consumer the one forward-only stream --
@@ -745,6 +770,9 @@ public:
     /// the entry cannot be opened. Null when absent, or cut off by the file's end.
     std::shared_ptr<const StoredEntry> storedEntry(const std::string &name) const;
     using Base::Reader::storedEntry;
+
+    /// archiveContents() of the file, as its directory was read
+    std::string contents() const;
 
     /// How many times a central directory has been read, by any reader, since
     /// the process started: one per reader made. An open that reads its

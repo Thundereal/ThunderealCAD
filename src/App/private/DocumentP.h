@@ -418,6 +418,13 @@ struct DocumentP
     std::string namedFile;
     DiskStamp namedStamp;
     std::string diskSaveId;
+    /// Base::archiveContents() of the file at diskStamp; empty for a folder, and
+    /// where it is not known
+    std::string diskContents;
+    /// The same of the file a restore reads, till it is done, and of the one the
+    /// last save wrote, with its path: neither is read again for it
+    std::string readContents;
+    std::pair<std::string, std::string> writtenContents;
     int64_t diskSeq {0};
     /// The saves this program had made when the file was read or written (1390)
     std::uint64_t diskCount {0};

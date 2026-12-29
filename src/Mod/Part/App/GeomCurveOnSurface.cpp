@@ -48,6 +48,7 @@
 
 #include "CurveOnSurfacePy.h"
 #include "GeomCurveOnSurface.h"
+#include "TopoShape.h"
 
 using namespace Part;
 
@@ -320,7 +321,13 @@ template<class T>
 void readGeom(T& geom, const char* encoded)
 {
     std::istringstream is(Base::base64_decode(std::string(encoded)));
-    GeomTools::Read(geom, is);
+    try {
+        ReadToEnd whole(is);
+        GeomTools::Read(geom, is);
+    }
+    catch (const std::ios_base::failure&) {
+        THROWM(Base::RestoreError, "GeomCurveOnSurface: the data end too early");
+    }
     if (geom.IsNull()) {
         THROWM(Base::RestoreError, "GeomCurveOnSurface: an unreadable curve or surface");
     }

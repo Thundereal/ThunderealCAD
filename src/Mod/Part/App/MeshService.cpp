@@ -73,6 +73,7 @@
 #include <Base/Parameter.h>
 
 #include "MeshService.h"
+#include "TopoShape.h"
 #include "OCCTFork.h"
 #include <App/WorkerParams.h>
 
@@ -607,8 +608,15 @@ bool readShape(In& in, TopoDS_Shape& shape, std::string& error)
     std::istringstream stream(bytes, std::ios::in | std::ios::binary);
     BinTools_ShapeSet set;
     set.SetWithTriangles(true);
-    set.Read(stream);
-    set.ReadSubs(shape, stream, set.NbShapes());
+    try {
+        ReadToEnd whole(stream);
+        set.Read(stream);
+        set.ReadSubs(shape, stream, set.NbShapes());
+    }
+    catch (const std::ios_base::failure&) {
+        error = "the shape ends too early";
+        return false;
+    }
     ExactLocations exact;
     if (!exact.read(in, set.Locations(), error)) {
         return false;

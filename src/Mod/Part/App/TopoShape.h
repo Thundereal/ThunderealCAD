@@ -138,6 +138,26 @@ struct HLRParams {
     bool onShape = false;
 };
 
+/** While one lives, a stream throws where it has nothing left to read, or not
+ * what is asked for.
+ *
+ * The kernel's readers of a shape do not ask: from a text that ends early they
+ * read for ever, or call themselves until the stack is full (register 1343). What
+ * reads a shape that is whole never fails on the way.
+ */
+class PartExport ReadToEnd
+{
+public:
+    explicit ReadToEnd(std::istream &stream);
+    ~ReadToEnd();
+    ReadToEnd(const ReadToEnd &) = delete;
+    ReadToEnd &operator=(const ReadToEnd &) = delete;
+
+private:
+    std::istream &_stream;
+    std::ios_base::iostate _was;
+};
+
 /** The representation for a CAD Shape
  */
 class PartExport TopoShape : public Data::ComplexGeoData

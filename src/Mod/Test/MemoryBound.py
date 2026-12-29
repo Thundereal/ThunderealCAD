@@ -8,9 +8,16 @@ no more than the bound beyond what it has, and the test fails instead.
 """
 
 import ctypes
+import mmap
 import sys
+import unittest
 
 GIGABYTE = 1 << 30
+
+
+class NoBound(unittest.SkipTest):
+    """The system gives this process no bound, and why. A test that has asked for one
+    is skipped with that reason: it is never run without it"""
 
 
 class _Windows:
@@ -98,6 +105,10 @@ class _Windows:
         if not done:
             raise ctypes.WinError(ctypes.get_last_error())
 
+    def holds(self, _more):
+        """limit() raises where the system does not take it"""
+        return True
+
 
 class _Posix:
     """The address space, which is what an allocation takes"""
@@ -108,7 +119,20 @@ class _Posix:
         self.resource = resource
         self.had = resource.getrlimit(resource.RLIMIT_AS)
 
+    def _mapped(self):
+        """The address space of this process on macOS: hundreds of gigabytes, most of
+        it the system's. No limit below it can be set there; one above it is kept"""
+        info = (ctypes.c_uint32 * 12)()
+        count = ctypes.c_uint32(len(info))
+        system = ctypes.CDLL(None)
+        me = ctypes.c_uint32.in_dll(system, "mach_task_self_")
+        if system.task_info(me, 20, info, ctypes.byref(count)):  # MACH_TASK_BASIC_INFO
+            raise OSError("the size of this process cannot be asked for")
+        return ctypes.cast(info, ctypes.POINTER(ctypes.c_uint64))[0]
+
     def used(self):
+        if sys.platform == "darwin":
+            return self._mapped()
         try:
             with open("/proc/self/statm", encoding="ascii") as told:
                 return int(told.read().split()[0]) * self.resource.getpagesize()
@@ -127,24 +151,36 @@ class _Posix:
         return size if sys.platform == "darwin" else size * 1024
 
     def limit(self, size):
-        if sys.platform == "darwin":
-            return  # not kept to there: peak() is all a test has
         soft, hard = self.had
         if size:
             soft = size if hard == self.resource.RLIM_INFINITY else min(size, hard)
         self.resource.setrlimit(self.resource.RLIMIT_AS, (soft, hard))
 
+    def holds(self, more):
+        """Whether more than the bound is refused: asked for, and never touched"""
+        try:
+            mmap.mmap(-1, more + GIGABYTE).close()
+        except (OSError, MemoryError):
+            return True
+        return False
+
 
 class MemoryBound:
     """No more than `more` bytes beyond what the process has, until release().
 
-    The process itself must be able to ask for that, or this raises: a test that
-    needs the bound does not run without it.
+    The process itself must be able to ask for that, and the system to keep to it, or
+    this raises NoBound: a test that needs the bound is skipped, not run without it.
     """
 
     def __init__(self, more=4 * GIGABYTE):
-        self._system = _Windows() if sys.platform == "win32" else _Posix()
-        self._system.limit(self._system.used() + more)
+        try:
+            self._system = _Windows() if sys.platform == "win32" else _Posix()
+            self._system.limit(self._system.used() + more)
+        except (AttributeError, ImportError, OSError, ValueError) as why:
+            raise NoBound("no bound on the memory of this process: %s" % why) from why
+        if not self._system.holds(more):
+            self._system.limit(0)
+            raise NoBound("a bound on the memory of this process is not kept to here")
         self._peak = self._system.peak()
 
     def grown(self):

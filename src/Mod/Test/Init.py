@@ -57,6 +57,7 @@ FreeCAD.__unit_test__ += [
     "SandboxModelDump",
     "UserPaths",
     "CrashHandlerBound",
+    "AddonsAtStart",
     "CrashExit",
     "TruncatedDocument",
     "ArchiveNote",

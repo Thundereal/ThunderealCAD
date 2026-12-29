@@ -71,6 +71,7 @@
 #include "View3DInventor.h"
 #include "ViewPlacement.h"
 #include "ViewProviderDocumentObject.h"
+#include "Widgets.h"
 
 using namespace Gui;
 
@@ -211,6 +212,7 @@ public:
         // No Q_OBJECT here (the class lives in this .cpp), so the
         // object name is what tests and stylesheets can find it by.
         setObjectName(QStringLiteral("ViewAreaMenuButton"));
+        ToolTip::leaveToWidget(this);   // showTipWithKeys()
         setCursor(Qt::ArrowCursor);
         setToolTip(QObject::tr("Click to choose what this view shows,\n"
                                "or to split, maximize or close it."));
@@ -556,6 +558,7 @@ public:
         : QSplitterHandle(orientation, parent)
     {
         auto own = qobject_cast<ViewAreaSplitter*>(parent);
+        ToolTip::leaveToWidget(this);   // showTipWithKeys()
         // what each drag does: mouseMoveEvent(), contextMenuEvent()
         setToolTip(own && own->panelPair
             ? QObject::tr("Drag to resize the task panel.\n"
@@ -1449,6 +1452,7 @@ ViewAreaZone::ViewAreaZone(ViewAreaCell *cell, Corner corner)
 {
     setCursor(Qt::CrossCursor);
     setMouseTracking(true);
+    ToolTip::leaveToWidget(this);   // showTipWithKeys()
     // what each drag does: mouseMoveEvent(). Shown after the usual delay and
     // taken away by the press, as every tool tip is
     setToolTip(tr("Drag into this view to split it, or all the way across to close it.\n"

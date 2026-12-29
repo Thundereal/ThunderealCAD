@@ -204,12 +204,12 @@ void PropertyCurvatureList::saveStream(Base::OutputStream &str) const
 
 void PropertyCurvatureList::restoreStream(Base::InputStream &str, unsigned uCt)
 {
-    std::vector<CurvatureInfo> values(uCt);
-    for (auto& it : values) {
+    std::vector<CurvatureInfo> values;
+    str.readItems(values, uCt, [&str](CurvatureInfo& it) {
         str >> it.fMaxCurvature >> it.fMinCurvature;
         str >> it.cMaxCurvDir.x >> it.cMaxCurvDir.y >> it.cMaxCurvDir.z;
         str >> it.cMinCurvDir.x >> it.cMinCurvDir.y >> it.cMinCurvDir.z;
-    }
+    });
     setValues(std::move(values));
 }
 
@@ -494,23 +494,17 @@ void PropertyMaterial::RestoreDocFile(Base::Reader& reader)
     auto restoreColor = [&str](std::vector<App::Color>& color) {
         uint32_t count = 0;
         str >> count;
-        color.resize(count);
-        for (auto& it : color) {
+        str.readItems(color, count, [&str](App::Color& it) {
             uint32_t value {};  // must be 32 bit long
             str >> value;
             it.setPackedValue(value);
-        }
+        });
     };
 
     auto restoreFloat = [&str](std::vector<float>& value) {
         uint32_t count = 0;
         str >> count;
-        value.resize(count);
-        for (auto& it : value) {
-            float valueF {};
-            str >> valueF;
-            it = valueF;
-        }
+        str.readItems(value, count, [&str](float& it) { str >> it; });
     };
 
     MeshCore::Material material;

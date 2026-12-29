@@ -957,33 +957,16 @@ void MeshKernel::Read(std::istream& rclIn)
 
         try {
             // read the data
-            // As many as are there, not as many as are said to be: in steps, so
-            // that a damaged count asks for no memory
-            constexpr std::size_t step = std::size_t(1) << 20U;
             MeshPointArray pointArray;
-            for (std::size_t i = 0; i < uCtPts; ++i) {
-                if (i % step == 0) {
-                    pointArray.resize(std::min<std::size_t>(uCtPts, i + step));
-                }
-                auto& it = pointArray[i];
+            str.readItems(pointArray, uCtPts, [&str](MeshPoint& it) {
                 str >> it.x >> it.y >> it.z;
-                if (!rclIn) {
-                    THROWM(Base::BadFormatError, "The stored mesh ends too early")
-                }
-            }
+            });
 
             MeshFacetArray facetArray;
 
-            uint32_t v1 {}, v2 {}, v3 {};
-            for (std::size_t i = 0; i < uCtFts; ++i) {
-                if (i % step == 0) {
-                    facetArray.resize(std::min<std::size_t>(uCtFts, i + step));
-                }
-                auto& it = facetArray[i];
+            str.readItems(facetArray, uCtFts, [&](MeshFacet& it) {
+                uint32_t v1 {}, v2 {}, v3 {};
                 str >> v1 >> v2 >> v3;
-                if (!rclIn) {
-                    THROWM(Base::BadFormatError, "The stored mesh ends too early")
-                }
 
                 // make sure to have valid indices
                 if (v1 >= uCtPts || v2 >= uCtPts || v3 >= uCtPts) {
@@ -1031,7 +1014,7 @@ void MeshKernel::Read(std::istream& rclIn)
                 else {
                     it._aulNeighbours[2] = FACET_INDEX_MAX;
                 }
-            }
+            });
 
             str >> _clBoundBox.MinX >> _clBoundBox.MaxX;
             str >> _clBoundBox.MinY >> _clBoundBox.MaxY;
@@ -1061,12 +1044,14 @@ void MeshKernel::Read(std::istream& rclIn)
         if (ratio < 2.5f) {
             // the stored mesh kernel might be empty
             if (uCtPts > 0) {
-                pointArray.resize(uCtPts);
-                rclIn.read((char*)&(pointArray[0]), uCtPts * sizeof(MeshPoint));
+                str.readItems(pointArray, uCtPts, [&rclIn](MeshPoint& it) {
+                    rclIn.read((char*)&it, sizeof(MeshPoint));
+                });
             }
             if (uCtFts > 0) {
-                facetArray.resize(uCtFts);
-                rclIn.read((char*)&(facetArray[0]), uCtFts * sizeof(MeshFacet));
+                str.readItems(facetArray, uCtFts, [&rclIn](MeshFacet& it) {
+                    rclIn.read((char*)&it, sizeof(MeshFacet));
+                });
             }
             rclIn.read((char*)&_clBoundBox, sizeof(Base::BoundBox3f));
         }
@@ -1075,17 +1060,15 @@ void MeshKernel::Read(std::istream& rclIn)
             unsigned long uCtEdges = uCtFts;
             str >> magic;
             uCtFts = magic;
-            pointArray.resize(uCtPts);
-            for (auto& it : pointArray) {
+            str.readItems(pointArray, uCtPts, [&str](MeshPoint& it) {
                 str >> it.x >> it.y >> it.z;
-            }
+            });
             uint32_t dummy {};
-            for (unsigned long i = 0; i < uCtEdges; i++) {
+            for (unsigned long i = 0; i < uCtEdges && rclIn; i++) {
                 str >> dummy;
             }
-            uint32_t v1 {}, v2 {}, v3 {};
-            facetArray.resize(uCtFts);
-            for (auto& it : facetArray) {
+            str.readItems(facetArray, uCtFts, [&str](MeshFacet& it) {
+                uint32_t v1 {}, v2 {}, v3 {};
                 str >> v1 >> v2 >> v3;
                 it._aulNeighbours[0] = v1;
                 it._aulNeighbours[1] = v2;
@@ -1095,7 +1078,7 @@ void MeshKernel::Read(std::istream& rclIn)
                 it._aulPoints[1] = v2;
                 it._aulPoints[2] = v3;
                 str >> it._ucFlag;
-            }
+            });
 
             str >> _clBoundBox.MinX >> _clBoundBox.MinY >> _clBoundBox.MinZ >> _clBoundBox.MaxX
                 >> _clBoundBox.MaxY >> _clBoundBox.MaxZ;

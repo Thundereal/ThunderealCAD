@@ -2695,10 +2695,10 @@ void PropertyFilletEdges::saveStream(Base::OutputStream &str) const
 
 void PropertyFilletEdges::restoreStream(Base::InputStream &str, unsigned uCt)
 {
-    std::vector<FilletElement> values(uCt);
-    for (auto & it : values) {
+    std::vector<FilletElement> values;
+    str.readItems(values, uCt, [&str](FilletElement &it) {
         str >> it.edgeid >> it.radius1 >> it.radius2;
-    }
+    });
     setValue(std::move(values));
 }
 

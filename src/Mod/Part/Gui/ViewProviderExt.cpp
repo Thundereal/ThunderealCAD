@@ -2192,12 +2192,12 @@ void PropertyDiffuseColor::restoreStream(Base::InputStream &str, unsigned count)
         App::PropertyColorList::restoreStream(str, count);
         return;
     }
-    std::vector<Base::Color> values(count);
-    uint32_t packed = 0;  // must be 32 bit long
-    for (auto &color : values) {
+    std::vector<Base::Color> values;
+    str.readItems(values, count, [&str](Base::Color &color) {
+        uint32_t packed = 0;  // must be 32 bit long
         str >> packed;
         color.setPackedValue(packed);
-    }
+    });
     setValues(std::move(values));
 }
 

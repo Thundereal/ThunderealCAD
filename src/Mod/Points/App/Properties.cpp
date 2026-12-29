@@ -333,12 +333,12 @@ void PropertyCurvatureList::saveStream(Base::OutputStream &str) const
 
 void PropertyCurvatureList::restoreStream(Base::InputStream &str, unsigned uCt)
 {
-    std::vector<CurvatureInfo> values(uCt);
-    for (auto& value : values) {
+    std::vector<CurvatureInfo> values;
+    str.readItems(values, uCt, [&str](CurvatureInfo& value) {
         str >> value.fMaxCurvature >> value.fMinCurvature;
         str >> value.cMaxCurvDir.x >> value.cMaxCurvDir.y >> value.cMaxCurvDir.z;
         str >> value.cMinCurvDir.x >> value.cMinCurvDir.y >> value.cMinCurvDir.z;
-    }
+    });
     setValues(std::move(values));
 }
 

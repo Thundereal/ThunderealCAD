@@ -25,6 +25,7 @@
 #ifndef _PreComp_
 #include <BinTools_ShapeReader.hxx>
 #include <Standard_Failure.hxx>
+#include <Standard_OutOfMemory.hxx>
 #include <TopoDS_Shape.hxx>
 #endif
 
@@ -141,6 +142,20 @@ TopoDS_Shape PropertyShapeStore::readShape(uint64_t pos) const
         _reader->file.seekg(static_cast<std::streamoff>(pos));
         ReadToEnd whole(_reader->file);
         _reader->reader.Read(_reader->file, shape);
+    }
+    // Memory that is gone is no damage of the store. Read from its start again:
+    // the reader has a part of what it read last
+    catch (const Standard_OutOfMemory&) {
+        _reader.reset();
+        throw Base::MemoryException();
+    }
+    catch (const Base::MemoryException&) {
+        _reader.reset();
+        throw;
+    }
+    catch (const std::bad_alloc&) {
+        _reader.reset();
+        throw;
     }
     catch (const Standard_Failure& e) {
         FC_ERR("Failed to read the shape at " << pos << " of " << getFullName() << ": "

@@ -10245,6 +10245,7 @@ void Document::restore (const char *filename,
                     d->deferredFiles[std::make_pair(
                             std::string(owner->getNameInDocument()),
                             std::string(prop->getName()))] = name;
+                    d->deferredPassed.reset();
                     prop->setRestorePending(true);
                     return true;
                 });
@@ -10344,13 +10345,28 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
     // Opening is as fallible as reading: an archive truncated, replaced or
     // deleted since the load throws from here, and this runs inside a
     // timer slice and inside arbitrary const accessors -- neither of which
-    // may be left to unwind.
+    // may be left to unwind. Out of memory does, for whoever asked cannot go on
+    // without the value: it is no damage, and the entry stays parked, to be read
+    // when it is asked for again. Else it would be an empty value for good, which
+    // a save writes.
+    const auto stillParked = [&]() {
+        d->deferredFiles.emplace(std::make_pair(std::string(owner->getNameInDocument()),
+                                                std::string(prop->getName())), name);
+        prop->setRestorePending(true);
+        prop->setRestoreShort(true);
+    };
     std::unique_ptr<zipios::ZipInputStream> stream;
     const auto unreadable = [&]() {
         Base::XMLReader::fileUnreadable({name, prop}, archive->storedEntry(name));
     };
     try {
         stream = archive->openEntry(name);
+    } catch (const Base::MemoryException &) {
+        stillParked();
+        throw;
+    } catch (const std::bad_alloc &) {
+        stillParked();
+        throw;
     } catch (const std::exception &e) {
         FC_ERR("Deferred entry " << name << " of " << prop->getFullName()
                 << " unreadable from " << archive->getFileName()
@@ -10391,9 +10407,10 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
                        name + " in the document is damaged: it is not what was written")
             }
         } catch (const Base::MemoryException &) {
-            // Memory that is gone is no damage of the file
+            stillParked();
             throw;
         } catch (const std::bad_alloc &) {
+            stillParked();
             throw;
         } catch (Base::Exception &e) {
             e.ReportException();
@@ -10404,6 +10421,7 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
             unreadable();
         }
     }
+    prop->setRestoreShort(false);
     tellLost(owner);
     FC_DURATION_PLUS(d->deferRestoreTime, tServe);
     // No change notification is replayed here: the serve runs before the
@@ -10584,13 +10602,28 @@ bool Document::serveDeferredFiles(double budgetSeconds)
                 Base::SequencerLauncher::KeepInteractive);
     auto start = std::chrono::steady_clock::now();
     std::size_t served = 0;
-    while (!d->deferredFiles.empty()) {
-        auto key = d->deferredFiles.begin()->first;
+    // One there was no memory for stays parked, and is passed over from then on:
+    // tried at each turn, it would be for ever. Who needs it asks for it, a save
+    // among them (register 1405)
+    const auto next = [this]() {
+        return d->deferredPassed ? d->deferredFiles.upper_bound(*d->deferredPassed)
+                                 : d->deferredFiles.begin();
+    };
+    for (auto it = next(); it != d->deferredFiles.end(); it = next()) {
+        const auto key = it->first;
         auto oit = d->objectMap.find(key.first);
         App::Property *prop = oit == d->objectMap.end() ? nullptr
             : oit->second->getPropertyByName(key.second.c_str());
-        if (!prop || !prop->canDeferRestore() || !restoreDeferredFile(prop))
-            d->deferredFiles.erase(key);
+        try {
+            if (!prop || !prop->canDeferRestore() || !restoreDeferredFile(prop))
+                d->deferredFiles.erase(key);
+        }
+        catch (const Base::MemoryException&) {
+            d->deferredPassed = key;
+        }
+        catch (const std::bad_alloc&) {
+            d->deferredPassed = key;
+        }
         ++served;
         // Serving one entry can cancel another (a consumer overwriting a
         // parked value), and the cancel that empties the map drops this
@@ -10608,8 +10641,9 @@ bool Document::serveDeferredFiles(double budgetSeconds)
             << "s (open " << d->deferOpenTime.count()
             << "s, restore " << d->deferRestoreTime.count()
             << "s cumulative), " << d->deferredFiles.size() << " pending");
-    if (d->deferredFiles.empty()) {
+    if (d->deferredFiles.empty())
         d->archiveReader.reset();
+    if (next() == d->deferredFiles.end()) {
         d->deferServeSeq.reset();
         return false;
     }

@@ -44,6 +44,7 @@
 #include <chrono>
 #include <functional>
 #include <map>
+#include <optional>
 #include <exception>
 #include <set>
 #include <unordered_map>
@@ -507,6 +508,9 @@ struct DocumentP
      */
     std::shared_ptr<Base::ZipFileReader> archiveReader;
     std::map<std::pair<std::string, std::string>, std::string> deferredFiles;
+    /// The last of them serveDeferredFiles() had no memory for. It goes on
+    /// after it, and leaves those up to it to who needs them
+    std::optional<std::pair<std::string, std::string>> deferredPassed;
     /** Which object each split-XML entry of the save in progress is for.
      *
      * The entry used to be found by reading the object's name back out of the

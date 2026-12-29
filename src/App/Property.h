@@ -349,6 +349,14 @@ public:
     /// Set/clear the parked state; only the document and the property
     /// itself have business calling this.
     virtual void setRestorePending(bool) {}
+    /** Whether there was no memory for it when it was last asked for. It is
+     * pending still, and is no empty value (register 1405). Whoever needs the
+     * value asks again; a timer or a drawing, which would do so for ever,
+     * passes it over.
+     */
+    virtual bool isRestoreShort() const { return false; }
+    /// Set by whoever serves it. The first time says so to the user
+    virtual void setRestoreShort(bool) {}
     //@}
 
     /** Property status handling

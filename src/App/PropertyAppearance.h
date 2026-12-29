@@ -587,6 +587,8 @@ public:
     /// file with several referrers -- which is why the appearance names its
     /// own referrers here instead of handing the collect pass one handle.
     void collectBlobs(FileBlobManager &manager, const DocumentObject *object) const override;
+    /// What another program put into a file of the document's folder is taken
+    void takeOutsideEdits(FileBlobManager &manager) override;
     bool namesLostContent() const override { return _namesLost; }
     /** Take hold of the stored content the value names
      *

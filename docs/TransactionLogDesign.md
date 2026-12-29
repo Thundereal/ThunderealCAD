@@ -1063,7 +1063,9 @@ copies it into its store; while another process has the folder open (a marker
 line not ours), a save gives no name new content and prunes nothing. Save-as
 re-points to the target's same-content files. Folders that go away (checked-out
 version, recovery anchor, pull copy) are copied as before. Known weakness: a
-folder moved or deleted by hand while open loses its blobs.
+folder moved or deleted by hand while open loses its blobs. A file of it that another
+program changed is an edit made outside for the present value, and no longer to be had
+for an older one, which is said (sec 38.24).
 
 **Keeping unchanged object files.** After a save (or an open) of its own folder
 the document remembers the folder stamp, the options that decide bytes, the

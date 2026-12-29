@@ -2029,6 +2029,22 @@ void PropertyElementAppearance::collectBlobs(FileBlobManager &manager,
     }
 }
 
+void PropertyElementAppearance::takeOutsideEdits(FileBlobManager &manager)
+{
+    const auto changed = [](const std::unique_ptr<Held> &held) {
+        return held && held->list.getList().changedOutside();
+    };
+    if (std::none_of(_held.begin(), _held.end(), changed)) {
+        return;
+    }
+    Edit edit(*this);
+    for (const auto &held : _held) {
+        if (changed(held)) {
+            held->list.heldList().takeOutsideEdits(manager);
+        }
+    }
+}
+
 bool PropertyElementAppearance::namesLostContent() const
 {
     return std::any_of(std::begin(_held), std::end(_held), [](const auto &held) {

@@ -3668,6 +3668,13 @@ void PropertyAppearanceList::collectBlobs(FileBlobManager &manager,
     _namesLost = !_list.noteTextureBlobs(manager, FileBlobManager::referrerOf(this, object));
 }
 
+void PropertyAppearanceList::takeOutsideEdits(FileBlobManager &manager)
+{
+    if (_list.changedOutside()) {
+        change([&]() { _list.takeOutsideEdits(manager); });
+    }
+}
+
 void PropertyAppearanceList::assignRestoredBlob(const FileBlobHandle &blob)
 {
     // No value change: this completes the restore of a value the document

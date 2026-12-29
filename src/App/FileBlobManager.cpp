@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cerrno>
+#include <chrono>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -67,6 +68,7 @@
 #include <Base/Uuid.h>
 
 #include "Application.h"
+#include "CrashRecovery.h"
 #include "Document.h"
 #include "FileBlobManager.h"
 #include "FileElsewhere.h"
@@ -826,7 +828,42 @@ const std::string& FileBlob::path() const
     if (!_materialized.load(std::memory_order_acquire) && _owner) {
         _owner->materialize(*this);
     }
+    if (inPlace() && _owner && !holds()) {
+        _owner->changedOutside();
+    }
     return _path;
+}
+
+namespace
+{
+/// The stamp a look at a file is remembered by: none for one written to just
+/// now. A second write as soon after may leave it the same time, whose steps are
+/// some 15 ms on Windows and two seconds on some disks
+DiskStamp settled(const DiskStamp& stamp)
+{
+    using namespace std::chrono;
+    const auto now = duration_cast<nanoseconds>(system_clock::now().time_since_epoch()).count();
+    return stamp.mtime < now - 2000000000LL ? stamp : DiskStamp();
+}
+}  // namespace
+
+bool FileBlob::holds() const
+{
+    if (!inPlace()) {
+        return true;
+    }
+    std::lock_guard<std::mutex> guard(_look);
+    const DiskStamp now = DiskStamp::of(_path);
+    if (!now.valid()) {
+        // Copied in meanwhile (FileBlobManager::copyIn()), or gone
+        _seen = DiskStamp();
+        return !inPlace();
+    }
+    if (!_seen.valid() || !now.sameAs(_seen)) {
+        _held = FileBlobManager::hashFile(_path.c_str()) == _hash;
+        _seen = settled(now);
+    }
+    return _held || !inPlace();
 }
 
 bool FileBlob::inArchive() const
@@ -904,8 +941,13 @@ bool FileBlob::read(std::string& bytes) const
     if (inArchive()) {
         return _owner && _owner->readPacked(*this, bytes);
     }
+    const bool shared = inPlace();
+    const DiskStamp before = shared ? DiskStamp::of(_path) : DiskStamp();
     Base::ifstream from(Base::FileInfo(_path), std::ios::in | std::ios::binary);
     if (!from) {
+        if (shared && _owner) {
+            _owner->changedOutside();
+        }
         return false;
     }
     bytes.reserve(static_cast<std::size_t>(_size));
@@ -913,6 +955,24 @@ bool FileBlob::read(std::string& bytes) const
     while (from.read(chunk.data(), static_cast<std::streamsize>(chunk.size()))
            || from.gcount() > 0) {
         bytes.append(chunk.data(), static_cast<std::size_t>(from.gcount()));
+    }
+    // Another program's file, for all that is known: what was read says what it
+    // is, which no look before or after does
+    if (shared) {
+        const bool same = FileBlobManager::hashBytes(bytes) == _hash;
+        {
+            std::lock_guard<std::mutex> guard(_look);
+            _held = same;
+            // Written to while it was read: looked at again
+            _seen = DiskStamp::of(_path).sameAs(before) ? settled(before) : DiskStamp();
+        }
+        if (!same) {
+            bytes.clear();
+            if (_owner) {
+                _owner->changedOutside();
+            }
+            return false;
+        }
     }
     return true;
 }
@@ -1806,6 +1866,8 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
         }
     }
 
+    dropChanged(fileWriter ? FileHistory::canonicalPath(dir) + "/" : std::string());
+
     // Files that could not be read keep their names, but for one whose content
     // is here after all
     std::map<std::string, Unread> unread;
@@ -1942,6 +2004,12 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
             writer.Stream().write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
             continue;
         }
+        if (entry.blob->inPlace() && !entry.blob->holds()) {
+            // Of this folder, under a name the plan did not leave it: an older
+            // value's file another program changed
+            FC_WARN(changedText(*entry.blob, false) << ": what it was is not in what is saved");
+            continue;
+        }
         Base::ifstream from(Base::FileInfo(entry.blob->path()), std::ios::in | std::ios::binary);
         if (!from) {
             std::stringstream str;
@@ -2003,6 +2071,7 @@ void FileBlobManager::writeInlineBlobs(Base::Writer& writer)
         return;
     }
 
+    dropChanged(std::string());
     std::vector<FileBlobHandle> pending = collected();
     if (pending.empty()) {
         return;
@@ -2685,6 +2754,127 @@ FileBlobHandle FileBlobManager::blobInPlace(const std::string& path)
     return adoptInPlace(file, hash, static_cast<uint64_t>(Base::FileInfo(file).size()));
 }
 
+bool FileBlobManager::sayOnce(const std::string& key)
+{
+    std::lock_guard<std::mutex> guard(_mutex);
+    return _saidOutside.insert(key).second;
+}
+
+std::string FileBlobManager::changedText(const FileBlob& blob, bool advice)
+{
+    // As it stands in the folder: blobs/<name>
+    const Base::FileInfo file(blob._path);
+    std::string text = "'" + (archivePrefix() + file.fileName()) + "' was "
+        + (file.exists() ? "changed" : "removed") + " by another program";
+    if (advice) {
+        text += ": what it was is no longer to be had. Put the older file back there, from git for "
+                "one, and try again";
+    }
+    return text;
+}
+
+namespace
+{
+/// Whether <folder>/blobs/<name> lies in that folder still: a link in its
+/// place that leads out of it is no file of the document (register 1359)
+bool isInItsFolder(const std::string& path)
+{
+    const Base::FileInfo file(path);
+    const Base::FileInfo store(file.dirPath());
+    return Base::InnerFolder(store.dirPath()).has(store.fileName() + "/" + file.fileName());
+}
+}  // namespace
+
+FileBlobHandle FileBlobManager::nowInPlace(const FileBlobHandle& blob, bool quietly)
+{
+    if (!blob || blob->holds()) {
+        return blob;
+    }
+    const std::string path = blob->_path;
+    FileBlobHandle now;
+    const std::string hash = isInItsFolder(path) ? hashFile(path.c_str()) : std::string();
+    if (!hash.empty()) {
+        now = adoptInPlace(path, hash, static_cast<uint64_t>(Base::FileInfo(path).size()));
+    }
+    if (sayOnce("now " + path + " " + hash)) {
+        FC_WARN(changedText(*blob, false) << (now ? ": the document takes it as it is now"
+                                                  : ": the document has it no more"));
+    }
+    if (quietly) {
+        _takenAtOpen = true;
+        changedOutside();
+    }
+    return now;
+}
+
+FileBlobHandle FileBlobManager::putBackOf(const FileBlobHandle& blob,
+                                          const PropertyContainer* container)
+{
+    if (!blob || blob->holds()) {
+        return blob;
+    }
+    const Document* doc = nullptr;
+    if (auto obj = Base::freecad_dynamic_cast<const DocumentObject>(container)) {
+        doc = obj->getDocument();
+    }
+    else {
+        doc = Base::freecad_dynamic_cast<const Document>(container);
+    }
+    // A view provider's, too: whoever changes it, an undo does it of its
+    // document
+    bool back = doc && doc->isPerformingTransaction();
+    if (!doc) {
+        for (auto other : GetApplication().getDocuments()) {
+            back = back || other->isPerformingTransaction();
+        }
+    }
+    if (!back) {
+        return nowInPlace(blob);
+    }
+    if (sayOnce("before " + blob->_path + " " + blob->_hash)) {
+        FC_WARN(changedText(*blob, true));
+    }
+    return {};
+}
+
+void FileBlobManager::changedOutside()
+{
+    if (_outsidePosted.exchange(true)) {
+        return;
+    }
+    Document::postOutsideEdits();
+}
+
+void FileBlobManager::visit(BlobReferrerProperty& referrer, const DocumentObject* object)
+{
+    if (_taking) {
+        referrer.takeOutsideEdits(*this);
+    }
+    else {
+        referrer.collectBlobs(*this, object);
+    }
+}
+
+bool FileBlobManager::takenAtOpen()
+{
+    _outsidePosted = false;
+    return _takenAtOpen.exchange(false);
+}
+
+void FileBlobManager::dropChanged(const std::string& own)
+{
+    for (const auto& blob : collected()) {
+        if (!blob->inPlace() || (!own.empty() && blob->_path.compare(0, own.size(), own) == 0)
+            || blob->holds()) {
+            continue;
+        }
+        // The present values took what is there now, before the save: this is an
+        // older one, that the history names
+        FC_WARN(changedText(*blob, false) << ": what it was is not in what is saved");
+        dropReferenced(blob);
+    }
+}
+
 bool FileBlobManager::putBack(const FileBlobHandle& blob, const std::string& bytes)
 {
     const std::string ext = blob->extension();
@@ -2738,7 +2928,8 @@ void FileBlobManager::copyIn(const std::string& path)
         }
         std::string bytes;
         if (!blob->read(bytes)) {
-            FC_ERR("Included file " << blob->hash() << " cannot be read from " << path
+            // Another program's by now. Said where what it was is asked for
+            FC_LOG("Included file " << blob->hash() << " cannot be read from " << path
                    << " to keep it");
             continue;
         }
@@ -2935,6 +3126,15 @@ void FileBlobManager::addPendingReferrer(const std::string& hash, BlobReferrerPr
         blob = _source(hash);
     }
     if (blob) {
+        if (_restoreClosed && !CrashRecovery::running() && !blob->holds()) {
+            // Not the document being read in: a value out of its log, an older
+            // one, whose file another program changed (sec 38.24 of
+            // docs/TransactionLogJournal.md)
+            if (sayOnce("before " + blob->_path + " " + hash)) {
+                FC_WARN(changedText(*blob, true));
+            }
+            return;
+        }
         FC_TRACE("referrer served at once from " << hash);
         prop->assignRestoredBlob(blob);
         noteRestored(prop, blob);

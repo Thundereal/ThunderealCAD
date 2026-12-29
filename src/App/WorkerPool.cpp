@@ -2772,7 +2772,9 @@ void writePending(CopyPending& p)
                 ++p.kept;
                 continue;
             }
-            if (!blob->inPack() && !blob->inArchive()) {
+            // Not one of the document's folder: what another program writes
+            // into that would be in the workers' copy too
+            if (!blob->inPack() && !blob->inArchive() && !blob->inPlace()) {
                 std::error_code ec;
                 std::filesystem::create_hard_link(std::filesystem::u8path(blob->path()),
                                                   std::filesystem::u8path(target), ec);
@@ -3220,8 +3222,8 @@ bool WorkerPool::Private::exportBlobs(TransactionLogCore& core, int64_t num)
             FC_LOG(doc.getName() << ": blob " << hash << " of version " << num << " not found");
             return false;
         }
-        if (!blob->inPack() && !blob->inArchive()) {
-            // A file of its own: the same file under a second name, which
+        if (!blob->inPack() && !blob->inArchive() && !blob->inPlace()) {
+            // A file of its own, not one of the document's folder: the same file under a second name, which
             // stays whatever the store does with its own
             std::error_code ec;
             std::filesystem::create_hard_link(blob->path(), target, ec);

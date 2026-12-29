@@ -1116,6 +1116,12 @@ public:
     void noteExtension(const std::string& hash, const std::string& ext);
     /// The blob `hash` if the file's store has it live, null if not.
     FileBlobHandle liveBlob(const std::string& hash) const;
+    /** Throws where a file version `num` needs, of the document's folder and
+     * read there, was changed or removed by another program
+     * (docs/TransactionLogJournal.md sec 38.24): it names them, and `what` cannot
+     * be done. Main thread, before anything is changed.
+     */
+    void checkFilesOf(int64_t num, const std::string& what);
     /// Let go of the file of every blob no longer stored as `file`: gone
     /// to the collector, or kept as a delta. After anything that removes
     /// or re-encodes entities.

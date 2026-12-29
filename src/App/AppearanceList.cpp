@@ -486,6 +486,70 @@ std::vector<SurfaceTexture> AppearanceList::textureRecords() const
     return records;
 }
 
+bool AppearanceList::changedOutside() const
+{
+    const auto &held = rd().textureBlobs;
+    return std::any_of(held.begin(), held.end(),
+                       [](const auto &entry) { return entry.second && !entry.second->holds(); });
+}
+
+void AppearanceList::takeOutsideEdits(FileBlobManager &manager)
+{
+    if (!changedOutside()) {
+        return;
+    }
+    // By what the names were: the new content's
+    std::map<std::string, std::string> renamed;
+    Data &d = wd();
+    const auto held = d.textureBlobs;
+    for (const auto &entry : held) {
+        if (!entry.second || entry.second->holds()) {
+            continue;
+        }
+        d.textureBlobs.erase(entry.first);
+        if (FileBlobHandle now = manager.nowInPlace(entry.second)) {
+            renamed[entry.first] = now->hash();
+            d.textureBlobs[now->hash()] = now;
+        }
+    }
+    // A manifest names its files by content: another one, where one changed
+    for (const auto &hash : materialXHashes()) {
+        const auto it = held.find(hash);
+        MaterialXDocument manifest;
+        if (it == held.end() || !it->second->holds()
+            || !MaterialXDocument::readFile(it->second->path(), manifest)) {
+            continue;
+        }
+        bool changed = false;
+        for (auto &file : manifest.files) {
+            const auto now = renamed.find(file.hash);
+            if (now != renamed.end()) {
+                file.hash = now->second;
+                changed = true;
+            }
+        }
+        if (!changed) {
+            continue;
+        }
+        if (FileBlobHandle now = manifest.store(manager)) {
+            renamed[hash] = now->hash();
+            d.textureBlobs[now->hash()] = now;
+        }
+    }
+    auto rename = [&renamed](std::string &hash) {
+        const auto now = renamed.find(hash);
+        if (now != renamed.end()) {
+            hash = now->second;
+        }
+    };
+    for (auto &value : d.texturePalette) {
+        std::for_each(std::begin(value.maps), std::end(value.maps), rename);
+    }
+    std::for_each(std::begin(d.base.texture.maps), std::end(d.base.texture.maps), rename);
+    rename(d.base.materialx);
+    std::for_each(d.materialx.begin(), d.materialx.end(), rename);
+}
+
 std::vector<std::string> AppearanceList::materialXHashes() const
 {
     std::vector<std::string> hashes;

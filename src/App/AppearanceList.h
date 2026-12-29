@@ -451,6 +451,14 @@ public:
     /// hash, because shared content is one file with several referrers.
     /// False where something named is not held, so that the save lacks it.
     bool noteTextureBlobs(FileBlobManager &manager, const BlobReferrer &referrer) const;
+    /// Whether a file held was changed, or taken away, by another program
+    /// (FileBlob::holds())
+    bool changedOutside() const;
+    /** Those files taken as they are now, and named by what they hold: the
+     * slots of a map, the manifest a MaterialX file is listed in. A file that
+     * is gone is held no more; its name stays.
+     */
+    void takeOutsideEdits(FileBlobManager &manager);
     /// Take a restored blob into whichever slots name its hash. Idempotent.
     void assignRestoredBlob(const FileBlobHandle &blob);
     /// Whether content is held for every hash the palette names, which is

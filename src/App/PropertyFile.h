@@ -172,6 +172,8 @@ public:
 
     /// Note this property's file for the save in progress, named after it.
     void collectBlobs(FileBlobManager &manager, const DocumentObject *object) const override;
+    /// What another program put into a file of the document's folder is taken
+    void takeOutsideEdits(FileBlobManager &manager) override;
 
     /// The extension of the name this property stores its file under.
     std::string blobExtension() const override;
@@ -290,6 +292,8 @@ public:
     void assignRestoredBlob(const FileBlobHandle &blob) override;
     /// Note this property's text for the save in progress, named after it.
     void collectBlobs(FileBlobManager &manager, const DocumentObject *object) const override;
+    /// What another program put into a file of the document's folder is taken
+    void takeOutsideEdits(FileBlobManager &manager) override;
 
 protected:
     /// Store owning the content: the document's when there is one.
@@ -388,6 +392,8 @@ public:
     /// Note every file of the set, each named after the entry that holds
     /// it so an unpacked project shows what it is.
     void collectBlobs(FileBlobManager &manager, const DocumentObject *object) const override;
+    /// What another program put into a file of the document's folder is taken
+    void takeOutsideEdits(FileBlobManager &manager) override;
     /// True while there is anything to write: a set of files has no
     /// spelling below schema 5, so the save has to offer one.
     bool blobContentNeedsStore() const override { return !_files.empty(); }

@@ -488,11 +488,12 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
         // path for the same reason.
         std::string bytes;
         if (!blob->read(bytes)) {
+            if (!blob->holds()) {
+                // Another program's by now, in the document's folder: not kept
+                // as what this content parses to, which another file may have
+                return nullptr;
+            }
             FC_ERR("Cannot read the geometry in " << blob->hash());
-        }
-        else if (blob->inPlace() && App::FileBlobManager::hashBytes(bytes) != blob->hash()) {
-            // A file of the document's folder, read for the first time
-            FC_ERR("The geometry in " << blob->hash() << " is damaged");
         }
         else if (PropertyPartShape::isBinaryContent(bytes, blob->hasExtension("bin"))) {
             // The binary format has no way to name another file, so nothing
@@ -1015,6 +1016,39 @@ void PropertyPartShape::assignRestoredBlob(const App::FileBlobHandle& blob)
     _PendingManager = nullptr;
 }
 
+void PropertyPartShape::takeOutsideEdits(App::FileBlobManager& manager)
+{
+    if (_RestorePending || !_blob || _blob->holds())
+        return;
+    const TopLoc_Location motion = _blobMotion;
+    const App::FileBlobHandle now = manager.nowInPlace(_blob);
+    const ParsedShape* parsed = now ? parseBlob(manager, now) : nullptr;
+    if (!parsed || parsed->root.IsNull()) {
+        // The shape is here: written again
+        _blob.reset();
+        _blobPlan.clear();
+        _blobMotion = TopLoc_Location();
+        return;
+    }
+    const std::string plan = parsed->plan;
+    TopoShape shape(parsed->root.Moved(motion));
+    // The names of its elements go by their numbers: kept where there are as
+    // many of each
+    TopoShape had = _Shape;
+    bool alike = true;
+    for (auto type : {TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX})
+        alike = alike && had.countSubShapes(type) == shape.countSubShapes(type);
+    if (alike) {
+        shape.Tag = had.Tag;
+        shape.Hasher = had.Hasher;
+        shape.resetElementMap(had.resetElementMap());
+    }
+    setValue(shape);
+    _blob = now;
+    _blobPlan = plan;
+    _blobMotion = motion;
+}
+
 void PropertyPartShape::docFileNotThere(const Base::LostDocFile &file)
 {
     // What was made of a damaged file is not the value. Its names stay, with
@@ -1068,13 +1102,21 @@ void PropertyPartShape::serveFromBlob()
     // Held across the setValue below: the value about to be announced is
     // exactly this file's content, so the property keeps the file and the
     // next save has nothing to serialize.
-    const App::FileBlobHandle blob = _blob;
+    App::FileBlobHandle blob = _blob;
     if (!blob)
         return;
     auto owner = Base::freecad_dynamic_cast<App::DocumentObject>(getContainer());
 
     FC_TRACE(getFullName() << " parsing " << blob->hash());
     const ParsedShape* parsed = parseBlob(blobManager(), blob);
+    if (!parsed && !blob->holds()) {
+        // Changed by another program since the folder was saved, by a merge for
+        // one: the shape is what is there now
+        if (App::FileBlobHandle now = blobManager().nowInPlace(blob, true)) {
+            blob = now;
+            parsed = parseBlob(blobManager(), blob);
+        }
+    }
     const TopoDS_Shape geometry = parsed ? parsed->root : TopoDS_Shape();
     // What the file says it borrows, taken from the file itself. Without this
     // a reopened document could not tell whether its own files are still what
@@ -1124,7 +1166,9 @@ void PropertyPartShape::serveFromBlob()
     // The file is the one that was written, and does not end with a shape, or
     // it needs another one that is lost (register 1343)
     if (!parsed || !parsed->whole) {
-        const Base::LostDocFile file(blob->hash(), blobManager().storedEntry(blob));
+        const auto stored = blobManager().storedEntry(blob);
+        const auto file = stored || blob->holds() ? Base::LostDocFile(blob->hash(), stored)
+                                                  : Base::LostDocFile(blob->hash());
         _blob.reset();
         _blobPlan.clear();
         _blobMotion = TopLoc_Location();

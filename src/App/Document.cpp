@@ -9510,6 +9510,8 @@ bool Document::saveToFile(const char* filename) const
     seqSave.setStandalone();
 
     const_cast<Document*>(this)->flushDeferredFiles();
+    // What another program changed in the folder is what is saved (sec 38.24)
+    const_cast<Document*>(this)->takeOutsideEdits();
 
     // The file is written where the last of its links leads, so that every one of
     // them is a link after it: one that led to a second link made that one a file,
@@ -12016,6 +12018,9 @@ std::string Document::materialiseVersion(TransactionLogCore& log, int64_t num, c
     LogVersion version;
     if (!log.store().getVersion(num, version))
         THROWM(Base::RuntimeError, "no such version");
+    // Not what a crash left: that is had as far as it goes
+    if (!CrashRecovery::running())
+        log.checkFilesOf(num, "Version " + std::to_string(num) + " cannot be read");
     auto manifest = log.store().manifest(num);
     Base::FileInfo(dir).deleteDirectoryRecursive();
     if (!Base::FileInfo(dir + "/" + FileBlobManager::archivePrefix()).createDirectories())
@@ -12067,6 +12072,13 @@ std::string Document::materialiseVersion(TransactionLogCore& log, int64_t num, c
                 && (log.liveBlob(e.hash)
                     || log.restoreBlob(e.hash, Base::FileInfo(e.entry).extension()))) {
             ++fromStore;
+        }
+        // A file of the folder that another program changed since the crash: the
+        // value that has it takes what is there now (sec 38.24)
+        else if (const auto live = isBlob && CrashRecovery::running() ? log.liveBlob(e.hash)
+                                                                      : FileBlobHandle();
+                 live && !live->holds()) {
+            continue;
         }
         // A crashed session's attached file that cannot be read any more: no
         // reason to give up the rest of it (sec 25.9)
@@ -13090,6 +13102,8 @@ bool Document::restoreVersion(int64_t num, const std::map<std::string, std::stri
     LogVersion version;
     if (!log->store().getVersion(num, version))
         THROWM(Base::RuntimeError, "no such version");
+    TransactionLogCore::of(getFileHistory())
+        .checkFilesOf(num, "Version " + std::to_string(num) + " cannot be restored");
 
     if (!joined) {
         _clearMyRedos();
@@ -22434,6 +22448,56 @@ void Document::_noteObjectsInHistory() const
     d->objectCounts.clear();
 }
 
+void Document::postOutsideEdits()
+{
+    auto app = QCoreApplication::instance();
+    if (!app) {
+        return;
+    }
+    QMetaObject::invokeMethod(
+        app,
+        [] {
+            for (auto doc : GetApplication().getDocuments()) {
+                doc->takeOutsideEdits();
+            }
+        },
+        Qt::QueuedConnection);
+}
+
+void Document::takeOutsideEdits()
+{
+    // docs/TransactionLogJournal.md sec 38.24
+    if (!d->history || testStatus(VersionDoc) || testStatus(FrozenVersion)) {
+        return;
+    }
+    auto& manager = getFileBlobManager();
+    // Not in the middle of something: the next save does it, or the next look
+    // at the file
+    if (testStatus(Restoring) || testStatus(Recomputing) || isPerformingTransaction()
+        || d->activeUndoTransaction || d->committing || d->checkingOut) {
+        manager.lookAgain();
+        return;
+    }
+    if (manager.takenAtOpen()) {
+        // By a property that could not say so, as it was being read in
+        signalLogKeptChanged(*this);
+    }
+    if (!manager.inPlaceCount()) {
+        return;
+    }
+    struct Taking
+    {
+        FileBlobManager& manager;
+        explicit Taking(FileBlobManager& manager)
+            : manager(manager)
+        {
+            manager.takeOutsideEdits(true);
+        }
+        ~Taking() { manager.takeOutsideEdits(false); }
+    } taking(manager);
+    collectFileBlobs({});
+}
+
 void Document::collectFileBlobs(const std::vector<App::DocumentObject*>& objs) const
 {
     auto &manager = getFileBlobManager();
@@ -22452,7 +22516,7 @@ void Document::collectFileBlobs(const std::vector<App::DocumentObject*>& objs) c
             // concrete class is a list of what gets saved, and a property
             // left off it loses its content silently.
             if (auto owner = dynamic_cast<BlobReferrerProperty*>(prop)) {
-                owner->collectBlobs(manager, nullptr);
+                manager.visit(*owner, nullptr);
                 if (!lost && owner->namesLostContent())
                     lost = prop;
             }
@@ -22468,7 +22532,7 @@ void Document::collectFileBlobs(const std::vector<App::DocumentObject*>& objs) c
     // the three the save budgeted for, and restating here once shrank the
     // total to this phase alone and left the bar pinned at full for the rest.
     for (auto obj : objs.empty() ? d->objectArray : objs) {
-        if (d->saveSeq) {
+        if (d->saveSeq && !manager.takingOutsideEdits()) {
             d->saveSeq->next();
         }
         if (obj && obj->isPreview())

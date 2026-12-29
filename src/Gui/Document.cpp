@@ -4317,7 +4317,7 @@ void Document::collectFiles(App::FileBlobManager &manager,
         container->getPropertyList(props);
         for (auto prop : props) {
             if (auto owner = dynamic_cast<App::BlobReferrerProperty*>(prop)) {
-                owner->collectBlobs(manager, object);
+                manager.visit(*owner, object);
             }
         }
     };

@@ -99,7 +99,10 @@ def switch(on):
 
 
 def at(mm_x, mm_y):
-    return page_view().mapFromScene(QtCore.QPointF(mm_x * 10.0, -mm_y * 10.0))
+    # in the picture's pixels
+    v = page_view()
+    p = v.viewportTransform().map(QtCore.QPointF(mm_x * 10.0, -mm_y * 10.0))
+    return (p * v.devicePixelRatioF()).toPoint()
 
 
 def dark(img, x, y):
@@ -162,6 +165,7 @@ def frame_side(img):
 
 def measure(tag, zoom):
     img = page_view().grab().toImage()
+    img.setDevicePixelRatio(1.0)
     img.save(os.path.join(OUT, "%s-%g.png" % (tag, zoom)))
     out = {
         # the hidden pocket's upper side: 10 above the middle, from -15 to 15
@@ -181,7 +185,10 @@ def measure(tag, zoom):
 def set_zoom(zoom):
     v = page_view()
     v.resetTransform()
-    v.scale(zoom / 10.0, zoom / 10.0)
+    # so many of the screen's own pixels to the millimetre: the picture is the
+    # same whether a point has one of them or two each way
+    scale = zoom / 10.0 / v.devicePixelRatioF()
+    v.scale(scale, scale)
     v.centerOn(QtCore.QPointF(VIEW_X * 10.0, -(VIEW_Y + 6) * 10.0))
 
 

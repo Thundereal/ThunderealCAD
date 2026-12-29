@@ -4289,9 +4289,15 @@ fc_add_gui_test(GuiViewSplitNewViewFromItsCorner_tests_run
 # A TechDraw page drawn by the backend has the Qt page's dashes at any zoom:
 # zoomed out they closed up, a cosmetic frame's grew with the zoom. Both count
 # a pattern in the width asked for since 701; rounded, in whole tenths.
+# Again with two pixels to the point (register 1347): the same picture.
 fc_add_gui_test(GuiTechDrawPageBackendDashes_tests_run
                 techdraw-page-backend-dashes.py
                 --timeout 180)
+fc_add_gui_test(GuiTechDrawPageBackendDashes_2x_tests_run
+                techdraw-page-backend-dashes.py
+                --timeout 180)
+set_property(TEST GuiTechDrawPageBackendDashes_2x_tests_run APPEND PROPERTY
+             ENVIRONMENT "QT_SCALE_FACTOR=2")
 
 # A TechDraw page drawn by the backend has its lines at the widths asked for,
 # as the Qt page has them since 701 (before it Qt cut 0.35 mm to 0.3); the

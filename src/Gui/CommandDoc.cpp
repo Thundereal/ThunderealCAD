@@ -1091,6 +1091,9 @@ void StdCmdRevert::activated(int iMsg)
     int ret = msgBox.exec();
     if (ret == QMessageBox::Yes) {
         try {
+            // Over all of it: what there is, is kept first, in case the file
+            // cannot be read
+            Gui::WaitCursor wc;
             doCommand(Command::App,"App.ActiveDocument.restore()");
         }
         catch (const Base::Exception& e) {

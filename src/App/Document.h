@@ -1913,6 +1913,14 @@ public:
 
     static void clearPendingRemove();
 
+    /** Remove the objects removeObject() was asked for while they were edited,
+     * those whose edit is over: each document's as an undo step of its own.
+     * A document with a step open, or in the middle of a recompute or an undo,
+     * is left for later.
+     * \return whether any is left whose edit is over
+     */
+    static bool removeAfterEdits();
+
 
     /** Copy objects from another document to this document
      *

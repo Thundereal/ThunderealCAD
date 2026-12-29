@@ -100,6 +100,9 @@ struct DocumentP
     std::unordered_map<std::string, DocumentObject*> objectUidMap;
     std::unordered_map<std::string, bool> partialLoadObjects;
     std::vector<DocumentObjectT> pendingRemove;
+    /// By id, the objects asked to be removed while they were edited
+    /// (Document::removeAfterEdits)
+    std::vector<long> removeAfterEdit;
     std::vector<App::DocumentObject*> skippedObjs;
     /// The only objects the recompute under way makes, null for any other
     /// (Document::recomputeAlone)

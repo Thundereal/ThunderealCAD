@@ -1106,6 +1106,22 @@ static void parentFromDocument(App::DocumentObject *obj, App::DocumentObject *&p
     subname = std::move(sub);
 }
 
+/// The objects a script removed while they were edited go once the event that
+/// ended the edit is done: the step its OK opened is committed then. One that
+/// has to wait for a step still open is tried again.
+static void removeAfterEdits(int delay = 0)
+{
+    static bool due = false;
+    if (due)
+        return;
+    due = true;
+    QTimer::singleShot(delay, qApp, []() {
+        due = false;
+        if (App::Document::removeAfterEdits())
+            removeAfterEdits(200);
+    });
+}
+
 bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
 {
     static bool _Busy;
@@ -1443,6 +1459,7 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
         guard.active = false;
         guard2.detach();
         App::Document::clearPendingRemove();
+        removeAfterEdits();
         return false;
     }
     session->viewProvider = startedVp;
@@ -1460,6 +1477,7 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
         // removal.
         guard2.detach();
         App::Document::clearPendingRemove();
+        removeAfterEdits();
         return false;
     } else if (!Application::Instance->isInEdit(this) || !hasEditSession(session)) {
         // It is possible when calling startEditing() above show triggers some
@@ -1470,6 +1488,7 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
         guard.active = false;
         guard2.detach();
         App::Document::clearPendingRemove();
+        removeAfterEdits();
         return false;
     }
 
@@ -1516,6 +1535,7 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
     const bool started = !running.expired() && session->viewProvider;
     guard2.detach(/*reset*/!started);
     App::Document::clearPendingRemove();
+    removeAfterEdits();
     return started;
 }
 
@@ -1875,6 +1895,7 @@ void Document::_resetEditSession(EditSession *s)
     }
     if (d->_editSessions.empty())
         Application::Instance->unsetEditDocument(this);
+    removeAfterEdits();
 }
 
 void Document::_resetEdit()

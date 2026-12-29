@@ -12274,6 +12274,13 @@ branch the rows are on. A file without history whose document this program
 cannot read whole -- an object or a value of a kind it does not have
 (`DocumentP::notReadWhole`) -- is one of these.
 
+A property of a newer version that this one does not know leaves no such
+mark: it reads like one that was renamed. So a file that states a newer
+version of this program (`ProgramVersion`; of one version, the higher
+revision) is not taken in at all: the save stops the same way, and another
+name is the way out. Files of the same version, an older one or another
+program are taken in as before.
+
 It met every save by a command: Save, Save All, Save as a window closes, a
 macro. A command may not change a document that is still being filled in
 (`UserEditGuard`), and the document the rows are replayed in has just been

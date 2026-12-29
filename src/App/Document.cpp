@@ -85,6 +85,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 #include <filesystem>
 #include <limits>
 #include <random>
+#include <regex>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -8756,6 +8757,49 @@ std::vector<std::string> Document::fileOpeners() const
     return out;
 }
 
+namespace {
+/// A `ProgramVersion` as programVersionAttribute() writes it, in parts
+struct WrittenBy
+{
+    std::string product;         ///< empty where the program is FreeCAD itself
+    std::vector<long> version;   ///< the product's, or the release at its head
+    long revision {0};           ///< 0 where none is stated
+};
+
+WrittenBy writtenBy(const std::string& stated)
+{
+    static const std::regex head(R"(^(\d{1,8})\.(\d{1,8})R(\d{1,9}))");
+    static const std::regex tail(R"(\((\S+) (\d{1,8})\.(\d{1,8})\.(\d{1,8})\)$)");
+    WrittenBy by;
+    std::smatch m;
+    if (std::regex_search(stated, m, head)) {
+        by.version = {std::stol(m[1]), std::stol(m[2])};
+        by.revision = std::stol(m[3]);
+    }
+    if (std::regex_search(stated, m, tail)) {
+        by.product = m[1];
+        by.version = {std::stol(m[2]), std::stol(m[3]), std::stol(m[4])};
+    }
+    return by;
+}
+
+/** Whether a file states a newer version of this program than this one: it may
+ * hold what this one does not know, and leaves out without knowing that it
+ * does (register 1379). Development builds of one version go by the revision.
+ * Another program's versions are not to be compared with this one's.
+ */
+bool writtenByNewer(const std::string& stated)
+{
+    const WrittenBy theirs = writtenBy(stated);
+    const WrittenBy ours = writtenBy(programVersionAttribute());
+    if (theirs.version.empty() || ours.version.empty() || theirs.product != ours.product)
+        return false;
+    if (theirs.version != ours.version)
+        return theirs.version > ours.version;
+    return ours.revision && theirs.revision > ours.revision;
+}
+}  // namespace
+
 void Document::_pullFromDisk(const std::string& file)
 {
     // Whoever saves: a command that does is not the one that changes what the
@@ -8790,6 +8834,16 @@ void Document::_pullFromDisk(const std::string& file)
     // Sec 29.7 Q4: named after who saved it, and continued by the next.
     FileHistory::Saved saved;
     FileHistory::savedAs(copy, saved);
+    if (writtenByNewer(saved.program)) {
+        d->lastPull.pulled = true;
+        d->lastPull.stopped = "saved by a newer version of the program: " + saved.program;
+        const std::string label = Label.getValue();
+        const std::string text = "Not saved: '" + fi.fileName() + "' was saved by a newer version "
+            "of the program since you opened it, and may hold what this version does not know. "
+            "The file was left as it is. '" + label + "' is still open with your changes: save "
+            "it under another name. File";
+        THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
+    }
     d->pullLabel = fi.fileNamePure()
         + (saved.modifiedBy.empty() ? std::string(" saved elsewhere")
                                     : " saved by " + saved.modifiedBy);

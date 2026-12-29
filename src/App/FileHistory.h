@@ -389,6 +389,7 @@ public:
         std::string modifiedBy;   ///< its `LastModifiedBy`
         std::string hash;         ///< of its Document.xml, as the log hashes
         bool history = false;     ///< it carries a history
+        std::string program;      ///< its `ProgramVersion`: what wrote it
     };
     /// Read them from the file at `path`; false, with `reason` set, when it
     /// is no document archive.

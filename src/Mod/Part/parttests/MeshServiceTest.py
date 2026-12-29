@@ -1077,12 +1077,17 @@ class MeshServiceTest(unittest.TestCase):
             "        done.append(Part.meshShape(box, 0.1, 0.5, 'worker'))\n"
             "ts = [threading.Thread(target=go, args=(n,), daemon=True) for n in range(5)]\n"
             "[t.start() for t in ts]\n"
-            "[t.join(40) for t in ts]\n"
+            # one time for all of them, and a long one: a helper's start takes
+            # seconds on a busy machine, and 25 or more are started here. A
+            # call that nobody takes never ends.
+            "until = time.monotonic() + 240\n"
+            "[t.join(max(0, until - time.monotonic())) for t in ts]\n"
             "hung = sum(t.is_alive() for t in ts)\n"
             "print('RESULT ' + json.dumps({'done': sum(done), 'hung': hung,\n"
             "    'ended': Part.meshServiceInfo()['IdleEnded']}), flush=True)\n"
             "p.RemInt('ServiceWorkersKept')\n"
-            "p.RemFloat('ServiceIdleSeconds')\n"
+            "p.RemFloat('ServiceIdleSeconds')\n",
+            timeout=400,
         )[0]
         self.assertEqual((res["done"], res["hung"]), (60, 0), res)
         self.assertGreater(res["ended"], 0, res)

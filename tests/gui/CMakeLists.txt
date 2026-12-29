@@ -6446,6 +6446,10 @@ fc_add_gui_test(GuiTxnLogOpsTreeAsDrawn_tests_run txn-log-ops-tree-as-drawn.py -
 fc_add_gui_test(GuiTxnPanelColumns_tests_run txn-panel-columns.py --timeout 300)
 fc_add_gui_test(GuiTxnPanelGoesToRows_tests_run txn-panel-goes-to-rows.py --timeout 300)
 
+# The panel's tabs stand left of its lists, so that a list's header is level with that of
+# the detail beside it, in the Classic, Light and Dark themes
+fc_add_gui_test(GuiTxnPanelHeadersLevel_tests_run txn-panel-headers-level.py --timeout 400)
+
 # register 649 item 11: the operations tree is a model over the store -- a row deleting
 # 2000 objects shows its owners only, in under 0.2 s, no op read; an owner's ops read
 # when it is opened, 200 a page, "+N more" reading the next

@@ -1367,6 +1367,7 @@ Document* Application::openDocumentPrivate(const char * FileName,
     // open, by this path or by another one to the same file: two documents of
     // one file each saved over what the other had changed (register 1100)
     auto doc = getDocumentByPath(File.filePath().c_str(), PathMatchMode::MatchCanonical);
+    std::string openAs;
     if(doc) {
         // Not one that is whole and could not find all its links
         // (PartialRestore). It has all its objects, and may have been edited:
@@ -1384,9 +1385,19 @@ Document* Application::openDocumentPrivate(const char * FileName,
             }
 
             if(isMainDoc) {
-                // Main document must be open fully, so close and reopen
+                // Main document must be open fully, so close and reopen. By
+                // the path it was open by, as one open in full stays: the
+                // links into it know it by that, and by another path to the
+                // file they were left with nothing (register 1100)
+                openAs = doc->FileName.getStrValue();
                 closeDocument(doc->getName());
                 doc = nullptr;
+                if (!openAs.empty() && FileInfo(openAs).exists()) {
+                    if (propFileName == FileName)
+                        propFileName = openAs.c_str();
+                    FileName = openAs.c_str();
+                    File.setFile(openAs);
+                }
             } else if(_allowPartial) {
                 bool reopen = false;
                 for(const auto &name : objNames) {

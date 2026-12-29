@@ -179,6 +179,12 @@ struct DocumentP
     /// Branch: never a transaction, never an undo step (docs/TransactionLogJournal.md
     /// sec 16.4, 27.5).
     bool bookkeeping {false};
+    /// The program itself writing what names the document's places on the
+    /// disk -- its file, its transient folder, the Uid that folder is named
+    /// by. From inside the sandbox they are read only, and this is what an
+    /// open, a new document or a save allowed there writes them under
+    /// (register 1349, Document::onBeforeChange()).
+    bool namesItself {false};
     /// This document joined a file history another document of the file
     /// made (docs/TransactionLogJournal.md sec 27.7): its restore does not start
     /// or adopt a history, the log has one.

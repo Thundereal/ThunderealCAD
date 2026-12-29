@@ -426,6 +426,13 @@ bool App::restoringValue()
 
 void App::restoreValue(Property& prop, const CapturedValue& value)
 {
+    // A row of a history came with the file it is in: where the document
+    // lives here is not its to say, nor which picture of this machine the
+    // next save takes in (register 1349)
+    if (auto doc = Base::freecad_dynamic_cast<Document>(prop.getContainer())) {
+        if (doc->namesPlace(&prop) || &prop == &doc->ThumbnailFile)
+            return;
+    }
     struct Depth
     {
         Depth() { ++valueRestores; }

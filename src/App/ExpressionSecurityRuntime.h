@@ -242,6 +242,11 @@ public:
      * calling outside any evaluation is host code -- already trusted).
      */
     void check(Permission perm, const std::string &target = "*");
+    /** Refuse the current principal a write no grant allows, as a denied
+     * check(): audited, thrown, not promptable. The same no-op outside a
+     * scope and with enforcement off.
+     */
+    void refuseWrite(const std::string &target);
 
     /** Record a pending request WITHOUT deciding or throwing: for the
      * things that are actions the user takes rather than permissions the
@@ -434,6 +439,10 @@ AppExport void auditAllowed(Permission perm, const std::string &target,
  * PermissionNeededException unless the principal holds it.
  */
 AppExport void checkHostPath(Permission perm, const std::string &path);
+
+/// What only the program writes (Document::FileName and the like): refused
+/// to a caller in the sandbox, whatever it was granted. Host code passes.
+AppExport void refuseWrite(const std::string &target);
 
 /** The C7 gate (docs/ExpressionSandbox.md sec 7.1). Classifies a simple
  * attribute read during identifier drill-down: reads on FreeCAD-bound

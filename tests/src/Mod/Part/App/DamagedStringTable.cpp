@@ -238,6 +238,15 @@ TEST_F(DamagedStringTable, oneThatEndsEarly)
     expectTold("all rows, and not how its names are spelled");
 }
 
+TEST_F(DamagedStringTable, oneThatCountsMoreRowsThanItHas)
+{
+    // The older form, a count and its rows: the count is only what it says
+    openWithTable("4294967295\n1 0 0:one\n");
+    expectTold("a count and one row");
+    openWithTable("99999999999\n1 0 0:one\n");
+    expectTold("a count past any table's");
+}
+
 TEST_F(DamagedStringTable, oneThatIsNone)
 {
     openWithTable("no string table\n");

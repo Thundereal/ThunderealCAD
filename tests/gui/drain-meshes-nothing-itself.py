@@ -286,14 +286,23 @@ def loaded():
         note("ABORT after load %d:\n%s" % (state["load"], traceback.format_exc()))
         finish()
         return
-    cur["digests"], cur["same"], cur["until"] = None, 0, time.monotonic() + 30
+    cur["digests"], cur["same"], cur["until"] = None, 0, time.monotonic() + 60
     QtCore.QTimer.singleShot(700, lambda: digest(cur))
 
 
+def going():
+    """How many meshes asked for are not there yet, nor given up"""
+    info = Part.meshServiceInfo()
+    return sum(info["Calls"].values()) - sum(info[k] for k in (
+        "Worker", "Here", "Died", "Refused", "NoMemory", "TooFine", "FellBack"))
+
+
 def digest(cur):
-    """The meshes, once they have not changed for a second and a half: after the
-    drain a view asks for finer ones of what is large in it, and on a screen of two
-    pixels per point that lands a moment before this looks or a moment after"""
+    """The meshes, once none is being made and they have not changed for a second
+    and a half: after the drain a view asks for finer ones of what is large in it,
+    and on a screen of two pixels per point that lands a moment before this looks
+    or a moment after. On a busy box the second and a half passed while four were
+    still being made, and Pair was compared before its finer mesh came"""
     if state["done"]:
         return
     try:
@@ -303,12 +312,14 @@ def digest(cur):
         note("ABORT after load %d:\n%s" % (state["load"], traceback.format_exc()))
         finish()
         return
-    cur["same"] = cur["same"] + 1 if now == cur["digests"] else 0
+    left = going()
+    cur["same"] = cur["same"] + 1 if now == cur["digests"] and not left else 0
     cur["digests"] = now
     if cur["same"] < 3 and time.monotonic() < cur["until"]:
         QtCore.QTimer.singleShot(500, lambda: digest(cur))
         return
-    note("INFO load %d: Plate0 at the end %s" % (state["load"], now.get("Plate0")))
+    note("INFO load %d: Plate0 at the end %s, meshes still being made %d"
+         % (state["load"], now.get("Plate0"), left))
     next_load()
 
 

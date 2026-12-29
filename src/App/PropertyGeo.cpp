@@ -1564,14 +1564,16 @@ std::string PropertyComplexGeoData::whyLost() const
         + "its stored " + what + " is missing in the file";
 }
 
-void PropertyComplexGeoData::refuseRead() const
+void PropertyComplexGeoData::refuseRead(bool raise) const
 {
     auto reader = DocumentObject::executingObject();
-    if (!reader || reader == getContainer())
+    // A copy, for undo or to compare with, is nobody's: who made it knows
+    if (!reader || !getContainer() || reader == getContainer())
         return;
     const std::string why = whyLost();
     DocumentObject::reportLostRead(why);
-    THROWM(Base::RuntimeError, why)
+    if (raise)
+        THROWM(Base::RuntimeError, why)
 }
 
 const std::string *PropertyComplexGeoData::lostDocFile() const

@@ -68,11 +68,13 @@ const FemMesh& PropertyFemMesh::getValue() const
 
 const Data::ComplexGeoData* PropertyFemMesh::getComplexData() const
 {
+    noteRead();
     return static_cast<FemMesh*>(_FemMesh);
 }
 
 Base::BoundBox3d PropertyFemMesh::getBoundingBox() const
 {
+    checkRead();
     return _FemMesh->getBoundBox();
 }
 

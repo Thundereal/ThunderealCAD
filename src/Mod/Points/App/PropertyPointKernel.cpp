@@ -58,6 +58,7 @@ const PointKernel& PropertyPointKernel::getValue() const
 
 const Data::ComplexGeoData* PropertyPointKernel::getComplexData() const
 {
+    noteRead();
     return _cPoints;
 }
 
@@ -73,6 +74,7 @@ Base::Matrix4D PropertyPointKernel::getTransform() const
 
 Base::BoundBox3d PropertyPointKernel::getBoundingBox() const
 {
+    checkRead();
     return _cPoints->getBoundBox();
 }
 

@@ -641,11 +641,13 @@ const MeshObject* PropertyMeshKernel::getValuePtr() const
 
 const Data::ComplexGeoData* PropertyMeshKernel::getComplexData() const
 {
+    noteRead();
     return static_cast<MeshObject*>(_meshObject);
 }
 
 Base::BoundBox3d PropertyMeshKernel::getBoundingBox() const
 {
+    checkRead();
     return _meshObject->getBoundBox();
 }
 

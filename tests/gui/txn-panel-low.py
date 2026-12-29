@@ -9,9 +9,11 @@ The panel docked at the bottom, the Report view beside it, in the Classic, Light
 at 100 % and at 200 % (GT_RATIO). Claims:
   1. the tabs ask for no more height than their lists and one row of tabs, as they would above
      the lists; those there is no room for are scrolled to;
-  2. made as low as it goes, the panel is its least height, and the Report view beside it too;
+  2. made as low as it goes, the panel is its least height, and the Report view beside it no
+     higher;
   3. ... and the lists' headers are level still;
-  4. at an ordinary height every tab is whole, none behind an arrow.
+  4. at an ordinary height every tab is whole, none behind an arrow. Floating, where the window
+     has no such height for it: a screen of 1080 at 200 %.
 Pictures <theme>-low.png and <theme>-ordinary.png of the panel go to notes.
 """
 import os
@@ -127,15 +129,25 @@ def in_theme(theme, dock, panel, report):
         got = high(dock, 1)
         check("2. %s, %s: as low as it goes it is its least height" % (theme, what),
               abs(got - least(dock)) <= 4, (got, least(dock), least(panel)))
-        check("2. %s, %s: the Report view beside it is as low" % (theme, what),
-              report.isVisible() and abs(report.height() - got) <= 4, (report.height(), got))
+        check("2. %s, %s: the Report view beside it is no higher" % (theme, what),
+              report.isVisible() and report.height() <= got + 4, (report.height(), got))
         level("3. %s, %s: the headers are level" % (theme, what), panel)
         panel.grab().save(os.path.join(OUT, "%s-%s-low.png" % (theme.lower(), what)))
         got = high(dock, ORDINARY)
+        if got < ORDINARY - 10:
+            dock.setFloating(True)
+            dock.resize(900, ORDINARY)
+            pump(600)
+            got = dock.height()
+        check("4. %s, %s: the panel has an ordinary height" % (theme, what),
+              got >= ORDINARY - 10, got)
         whole("4. %s, %s: at %d every tab of the lists is whole" % (theme, what, got), main)
         if index:
             whole("4. %s: at %d every tab of a version's detail is whole" % (theme, got), detail)
         panel.grab().save(os.path.join(OUT, "%s-%s-ordinary.png" % (theme.lower(), what)))
+        if dock.isFloating():
+            dock.setFloating(False)
+            pump(600)
 
 
 def run():

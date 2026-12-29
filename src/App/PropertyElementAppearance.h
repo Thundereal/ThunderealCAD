@@ -434,6 +434,8 @@ public:
     /** @name The content a look names (a texture map, a MaterialX set) */
     //@{
     void collectBlobs(FileBlobManager &manager, const DocumentObject *object) const override;
+    /// What another program put into a file of the document's folder is taken
+    void takeOutsideEdits(FileBlobManager &manager) override;
     bool namesLostContent() const override;
     void assignRestoredBlob(const FileBlobHandle &blob) override;
     bool blobContentNeedsStore() const override;

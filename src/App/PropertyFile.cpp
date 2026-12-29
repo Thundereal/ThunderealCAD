@@ -268,6 +268,17 @@ void PropertyFileIncluded::collectBlobs(FileBlobManager& manager,
     manager.noteReferenced(_blob, FileBlobManager::referrerOf(this, object));
 }
 
+void PropertyFileIncluded::takeOutsideEdits(FileBlobManager& manager)
+{
+    if (!_blob || _blob->holds()) {
+        return;
+    }
+    FileBlobHandle now = manager.nowInPlace(_blob);
+    aboutToSetValue();
+    _blob = std::move(now);
+    hasSetValue();
+}
+
 std::string PropertyFileIncluded::blobExtension() const
 {
     return Base::FileInfo(_BaseFileName).extension();
@@ -709,6 +720,8 @@ void PropertyFileIncluded::Paste(const Property &from)
         // the content into this document's own transient directory.
         if (blob->owner() != &manager)
             blob = manager.insertFile(blob->path().c_str());
+        else
+            blob = manager.putBackOf(blob, getContainer());
     }
 
     aboutToSetValue();
@@ -891,6 +904,24 @@ void PropertyStringIncluded::collectBlobs(FileBlobManager& manager,
     // manager, so a property staying inline costs a call and no more.
     noteLostFile(*this, manager, object);
     manager.noteReferenced(ensureBlob(), FileBlobManager::referrerOf(this, object));
+}
+
+void PropertyStringIncluded::takeOutsideEdits(FileBlobManager& manager)
+{
+    if (!_blob || _blob->holds()) {
+        return;
+    }
+    const FileBlobHandle now = manager.nowInPlace(_blob);
+    std::string text;
+    if (!now || !now->read(text)) {
+        // The text is here: written again
+        _blob.reset();
+        return;
+    }
+    aboutToSetValue();
+    _cValue = std::move(text);
+    _blob = now;
+    hasSetValue();
 }
 
 void PropertyStringIncluded::assignRestoredBlob(const FileBlobHandle& blob)
@@ -1114,6 +1145,22 @@ void PropertyFileIncludedList::collectBlobs(FileBlobManager &manager,
     _files.collectBlobs(manager, FileBlobManager::referrerOf(this, object));
 }
 
+void PropertyFileIncludedList::takeOutsideEdits(FileBlobManager &manager)
+{
+    std::vector<Entry> files = _files.entries();
+    bool changed = false;
+    for (auto &file : files) {
+        if (file.blob && !file.blob->holds()) {
+            file.blob = manager.nowInPlace(file.blob);
+            file.hash = file.blob ? file.blob->hash() : std::string();
+            changed = true;
+        }
+    }
+    if (changed) {
+        setValues(std::move(files));
+    }
+}
+
 void PropertyFileIncludedList::Save(Base::Writer &writer) const
 {
     // Below schema 5 there is no store to write to and no per-property
@@ -1144,7 +1191,15 @@ Property *PropertyFileIncludedList::Copy() const
 void PropertyFileIncludedList::Paste(const Property &from)
 {
     const auto &other = dynamic_cast<const PropertyFileIncludedList&>(from);
-    setValues(other._files.entries());
+    std::vector<Entry> files = other._files.entries();
+    auto &manager = blobManager();
+    for (auto &file : files) {
+        if (file.blob && file.blob->owner() == &manager) {
+            file.blob = manager.putBackOf(file.blob, getContainer());
+            file.hash = file.blob ? file.blob->hash() : std::string();
+        }
+    }
+    setValues(std::move(files));
 }
 
 unsigned int PropertyFileIncludedList::getMemSize() const

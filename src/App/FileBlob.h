@@ -26,10 +26,13 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
 #include <FCGlobal.h>
+
+#include "FileElsewhere.h"
 
 namespace Base
 {
@@ -113,6 +116,11 @@ public:
      * use read() instead, and one that only needs to know what the content is
      * should use hasExtension() -- either of those asked of thousands of blobs
      * through this is thousands of file creates.
+     *
+     * One read in place (inPlace()) is looked at first: where another program
+     * changed it, the document takes what is there now as an edit made
+     * outside, soon (FileBlobManager::changedOutside()). The path is given
+     * either way.
      */
     const std::string& path() const;
     uint64_t size() const { return _size; }
@@ -135,6 +143,16 @@ public:
      */
     bool inPlace() const;
 
+    /** Whether the content is still to be had: a file read in place holds it.
+     *
+     * Another program may have changed that file, or taken it away
+     * (docs/TransactionLogJournal.md sec 38.24). Its size and time are compared
+     * with those of the last look, and it is hashed where they differ -- or
+     * when it was not looked at yet: the folder's index is trusted at the open.
+     * A file put back as it was holds it again. Always true of the store's own.
+     */
+    bool holds() const;
+
     /// Whether the content is stored under this extension. Never writes a file.
     bool hasExtension(const char* ext) const;
     /// The extension the content is stored under, without the dot, empty
@@ -142,7 +160,8 @@ public:
     std::string extension() const;
 
     /// The whole content, from the file or from the pack store. False, and
-    /// \a bytes empty, when it cannot be read.
+    /// \a bytes empty, when it cannot be read, or when what is read is not
+    /// this content: a file read in place that another program changed.
     bool read(std::string& bytes) const;
 
     /** The other stored files this content reads, by hash.
@@ -174,6 +193,12 @@ private:
     /// Read where it is (inPlace()); cleared, under the manager's lock and
     /// after _path, when the file is copied in.
     std::atomic<bool> _inPlace {false};
+    /// The last look at a file read in place, holds(): the file as it was,
+    /// not valid before the first or where it was only just written to, and
+    /// whether it held the content.
+    mutable std::mutex _look;
+    mutable DiskStamp _seen;
+    mutable bool _held {true};
     /** The logical segment holding the member, 0 while it is only in memory.
      *
      * Logical: a merge sends the segments it empties to the one it wrote
@@ -227,6 +252,17 @@ public:
      * missing from the archive.
      */
     virtual void collectBlobs(FileBlobManager& manager, const DocumentObject* object) const = 0;
+
+    /** Take what another program put into the files this value is read from.
+     *
+     * The present value's file in the document's folder, changed outside, is an
+     * edit (docs/TransactionLogJournal.md sec 38.24): for each blob held that is
+     * not FileBlob::holds(), the property takes FileBlobManager::nowInPlace(),
+     * with aboutToSetValue() and hasSetValue(). Null is a file that is gone: a
+     * value that is only that file has none then, one that is in memory is
+     * written again.
+     */
+    virtual void takeOutsideEdits(FileBlobManager& manager) { (void)manager; }
 
     /** Whether the last collectBlobs() found the value naming content that is
      * not held: the save then is without it, which the document says.

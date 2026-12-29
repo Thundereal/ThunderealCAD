@@ -21,6 +21,8 @@
  *                                                                         *
  **************************************************************************/
 
+#include <algorithm>
+
 #include <QMetaType>
 #include <QUuid>
 
@@ -572,6 +574,53 @@ void PropertyMaterial::assignRestoredBlob(const App::FileBlobHandle& blob)
         return;
     }
     assign(card, false);
+}
+
+void PropertyMaterial::takeOutsideEdits(App::FileBlobManager& manager)
+{
+    if (_blob && !_blob->holds()) {
+        const App::FileBlobHandle now = manager.nowInPlace(_blob);
+        const auto card = now ? MaterialCards::load(now->hash(),
+                                                    QString::fromUtf8(now->path().c_str()),
+                                                    _uuid,
+                                                    _name)
+                              : nullptr;
+        if (card) {
+            aboutToSetValue();
+            _blob = now;
+            assign(card, false);
+            hasSetValue();
+        }
+        else {
+            // No card, or none any more: the one that is here is written again
+            _blob.reset();
+        }
+    }
+    const auto changed = [](const App::FileBlobHandle& blob) { return blob && !blob->holds(); };
+    if (!_card || std::none_of(_materialXBlobs.begin(), _materialXBlobs.end(), changed)) {
+        return;
+    }
+    // The card names its files by content: another card, with the new names
+    Material card(*_card);
+    std::vector<std::string> hashes = card.getMaterialXHashes();
+    std::vector<App::FileBlobHandle> held;
+    for (const auto& blob : _materialXBlobs) {
+        if (!changed(blob)) {
+            continue;
+        }
+        if (auto now = manager.nowInPlace(blob)) {
+            std::replace(hashes.begin(), hashes.end(), blob->hash(), now->hash());
+            held.push_back(std::move(now));
+        }
+    }
+    if (hashes == card.getMaterialXHashes()) {
+        // The manifest, or files that are gone: let go of
+        _materialXBlobs.erase(std::remove_if(_materialXBlobs.begin(), _materialXBlobs.end(), changed),
+                              _materialXBlobs.end());
+        return;
+    }
+    card.setMaterialXHashes(hashes);
+    setValue(card);
 }
 
 std::shared_ptr<Material> PropertyMaterial::libraryCard() const

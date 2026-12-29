@@ -63,7 +63,7 @@ question is the one that holds.
 | 35 | An assembly whose files share no history, as branches: linked sets (L1-L9) | built L1-L8; gaps G1-G7: G1 G2 G4 G5 G7 built (35.16, 35.17), G3 G6 left |
 | 36 | Object UIDs; the `_ObjectUUID` carrier (36.7) | built; U5 and the look under Assign built (35.18), the marks moot |
 | 37 | Audit of the implementation: fixed (37.1), left (37.2), sound (37.3), storage growth measured and reduced, proposals P1-P8 (37.4), as built (37.5), the WAL (37.6), the items left elaborated (37.7), rulings and builds of 2026-10-22 (37.8), a paste asked first and owned objects (37.9-37.10), an origin's planes in every copy (37.11), a drag out of an Auto Delete group (37.12), the cache tier's budget (37.13) | none left from 37.13 |
-| 38 | A document as a folder, the format the log wants: the folder save today (38.2), its cost measured (38.3), a save killed part way (38.4), stages S1-S3 proposed (38.5), questions (38.6), S1 as built: the save goes in whole (38.8), S3 (a), saved blobs read in place and a read-only folder, as built (38.9), an archive extracted by hand opens as a folder: `BlobCompression` (38.10), S2's survey and S2a, the congruence search kept across saves (38.11), S2b: an unchanged object is not written (38.12), the history saved alone into a folder (38.13), view-provider files kept, and the first save after an open (38.14), element maps keep their numbers (38.15), Q2/Q5/Q6 ruled and a folder save flushed to the disk (38.16), Q7: a working folder proposed, withdrawn, and Q7 closed with nothing built (38.17), a survey of what a save spends on kept objects (38.18), B: a frozen edge's pcurve test answered once (38.19), the save measured again with B and the freeze on (38.20), an audit of the folder and two-process code (38.21), its fixes and the merge's GUI failures (38.22), a view cell's handles keep their corners over laid-over bars (38.23) | S1, S2a, S2b, S3 (a), blobs in place, `BlobCompression`, folder history-only save, 38.14, 38.15, Q5, B built; Q2, Q6, Q7, A ruled (Q7, A: nothing built) |
+| 38 | A document as a folder, the format the log wants: the folder save today (38.2), its cost measured (38.3), a save killed part way (38.4), stages S1-S3 proposed (38.5), questions (38.6), S1 as built: the save goes in whole (38.8), S3 (a), saved blobs read in place and a read-only folder, as built (38.9), an archive extracted by hand opens as a folder: `BlobCompression` (38.10), S2's survey and S2a, the congruence search kept across saves (38.11), S2b: an unchanged object is not written (38.12), the history saved alone into a folder (38.13), view-provider files kept, and the first save after an open (38.14), element maps keep their numbers (38.15), Q2/Q5/Q6 ruled and a folder save flushed to the disk (38.16), Q7: a working folder proposed, withdrawn, and Q7 closed with nothing built (38.17), a survey of what a save spends on kept objects (38.18), B: a frozen edge's pcurve test answered once (38.19), the save measured again with B and the freeze on (38.20), an audit of the folder and two-process code (38.21), its fixes and the merge's GUI failures (38.22), a view cell's handles keep their corners over laid-over bars (38.23), a file of the folder that another program changed (38.24) | S1, S2a, S2b, S3 (a), blobs in place, `BlobCompression`, folder history-only save, 38.14, 38.15, Q5, B built; Q2, Q6, Q7, A ruled (Q7, A: nothing built) |
 | 39 | Audit of the whole implementation (2026-10-27): sixteen fixed (39.1), the rest left (39.2); the design document `docs/TransactionLogDesign.md` written beside this journal | fixed |
 
 ## 1. The idea (user, 2026-09-18)
@@ -26741,6 +26741,70 @@ does not reach the case, and it passes without the fix too.
 
 **Gates** (round s38m): 25 GUI checks; Python 3911 OK and C++ 1018/1018
 with freeze on and off; driven 329/329.
+
+### 38.24 A file of the folder that another program changed (register 1097, 2026-12-27)
+
+A blob read in place (38.9) is a file any program can write to, git for one, and its
+hash is the index's word. No read asked whether the file still was what the hash
+says. Measured, with a file of an open folder written over:
+
+- an undo to it gave the other program's bytes; so did an older version (10 shapes of
+  10), and a recovery after a crash. A save, which copies a file in before it replaces
+  it, copied those;
+- **saved as an archive the file was lost**: its bytes went in under the old hash, an
+  archive is read by its bytes, and the property was empty at the next open;
+- a file that was gone kept the document from being saved at all;
+- a worker's copy of a version held the folder's own file by a hard link.
+
+Nothing was said. All 39 places that read such content get it by two functions, and
+it is there that it is looked at now:
+
+- **`FileBlob::read()`** hashes what it read of a file read in place, and gives nothing
+  that is not the content (26.3 -> 29.6 us for 40 KB).
+- **`FileBlob::path()`** compares the file's size, time and inode with those of the last
+  look and hashes it where they differ, or when it was never looked at:
+  `FileBlob::holds()`. A stat takes 2 us. Nothing is hashed at the open. A file put
+  back as it was holds its content again. One written to less than two seconds ago is
+  hashed at each look: a second write may leave it the same time.
+
+What becomes of it goes by what is asked for (ruled for the user by notes, the user may
+overrule):
+
+- **The present value is what is there now: an edit made outside.** To refuse it would
+  punish somebody who edited a file by hand or merged with git, which is what a folder
+  is for. The property takes it under its own hash
+  (`BlobReferrerProperty::takeOutsideEdits()`, `FileBlobManager::nowInPlace()`), the
+  document is marked as changed, the report view names the file once. It is met where
+  the file is used and taken once the event loop turns, or by the next save
+  (`Document::takeOutsideEdits()`); no file is watched. So is one changed while the
+  document was closed. A shape not read yet is taken as it is read. A value that is in
+  memory -- a shape, a text, a card -- whose file is gone, or is nothing of the kind, is
+  written again; one that is only the file has none then. A texture or a MaterialX file
+  gets its new name in the look or the card that lists it.
+- **What is older is no longer to be had**, and nothing is given in its place. An undo
+  leaves no file and says so, with what one can do: put the older file back, from git for
+  one. The redo brings the present one again. A version that needs such a file is refused
+  by the file's name before anything is changed (`TransactionLogCore::checkFilesOf()`).
+  A save leaves it out of what it writes elsewhere, and says so.
+- A worker's copy holds no link to a file of the folder.
+
+- A link put in the file's place that leads out of the folder is not followed: the
+  document has the file no more, as at an open (register 1359).
+
+A shape taken from outside while the document is open keeps the names of its elements
+where it has as many faces, edges and vertices as before; else it has none until its
+object is recomputed. Not looked at: two programs on one network folder.
+
+Tests: `Document.FolderSaveCases` (`testAFileChangedOutsideIsInTheArchive`,
+`testAFileChangedOutsideIsTheValueItIsNow`,
+`testAnUndoGivesNoFileRatherThanAnother`,
+`testAVersionWhoseFileWasChangedIsRefusedByName`,
+`testAVersionWhoseFilesAreAsTheyWereIsRestored`,
+`testARecoveredFileChangedSinceIsTheValueItIsNow`,
+`testAFileTakenAwayDoesNotKeepTheDocumentFromBeingSaved`,
+`testAShapeAndATextChangedOutside`,
+`testAWorkersCopyIsNoSecondNameOfTheFoldersFile`,
+`testWhatWasChangedOutsideIsSaidOnce`), `tests/gui/folder-file-changed-outside.py`.
 
 ## 39. Audit of the whole implementation (2026-10-27)
 

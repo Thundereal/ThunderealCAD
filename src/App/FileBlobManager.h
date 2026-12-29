@@ -457,6 +457,42 @@ public:
     /// restore holds what it reads, until endRestore(): what a recovery of
     /// the folder's document takes its saved blobs from.
     void holdFolderBlobs(const std::string& folder);
+    /** @name A file read in place that another program changed
+     *
+     * docs/TransactionLogJournal.md sec 38.24. What the document has there now is
+     * an edit made outside: the value takes it, under its own hash. What is
+     * older is no longer to be had, and nothing is given in its place.
+     */
+    //@{
+    /** The present value's file as it is now: `blob` where it holds its
+     * content, else a blob of what is there, null where there is none. Said
+     * once a file. `quietly`: the property cannot announce the change, as it is
+     * only being read in; the document is told soon.
+     */
+    FileBlobHandle nowInPlace(const FileBlobHandle& blob, bool quietly = false);
+    /** What an undo, or a copy, puts back of `blob`: itself; or, where its
+     * file was changed, null for an older value, which is said, and
+     * nowInPlace() for a present one.
+     */
+    FileBlobHandle putBackOf(const FileBlobHandle& blob, const PropertyContainer* container);
+    /// The name of its file in the folder and what became of it, for a blob
+    /// that does not hold(); what to do about it with `advice`.
+    static std::string changedText(const FileBlob& blob, bool advice);
+    /// Noticed at a read or a path given: the documents of the file take the
+    /// edit once the event loop turns; without one, their next save does.
+    void changedOutside();
+    /// The pass of a save over all that holds blobs, for either use of it:
+    /// the property notes what it holds, or takes the edits made outside.
+    void visit(BlobReferrerProperty& referrer, const DocumentObject* object);
+    /// Those passes, from here on, take the edits
+    void takeOutsideEdits(bool on) { _taking = on; }
+    bool takingOutsideEdits() const { return _taking; }
+    /// They could not be taken now: the next look at such a file asks again
+    void lookAgain() { _outsidePosted = false; }
+    /// Whether an edit was taken since the last call that no property could
+    /// announce, as the document was being opened
+    bool takenAtOpen();
+    //@}
     //@}
     /** Note that a property refers to this content.
      *
@@ -710,6 +746,17 @@ private:
     FileHistory* _history {nullptr};
     /// The folder whose next restore reads its blobs in place (sec 38.9).
     std::string _inPlaceDir;
+    /// Files another program changed that were spoken of, by their paths and
+    /// what they were found to be; under _mutex
+    std::set<std::string> _saidOutside;
+    std::atomic<bool> _outsidePosted {false};
+    std::atomic<bool> _takenAtOpen {false};
+    bool _taking {false};
+    /// Before a save writes: what it would write of files read in place that
+    /// do not hold their content goes from what it saves. Those in `own`, the
+    /// folder's `blobs/` it saves to, stay as they are; empty for none.
+    void dropChanged(const std::string& own);
+    bool sayOnce(const std::string& key);
     mutable std::mutex _mutex;
     /// Format the save in progress writes its content in, see beginSave().
     BlobFormat _format {BlobFormat::None};

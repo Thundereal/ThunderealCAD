@@ -4310,6 +4310,45 @@ FileBlobHandle TransactionLogCore::liveBlob(const std::string& hash) const
     return _history.blobs().find(hash);
 }
 
+void TransactionLogCore::checkFilesOf(int64_t num, const std::string& what)
+{
+    if (!_history.blobs().inPlaceCount())
+        return;
+    flush();
+    std::set<std::string> seen;
+    std::vector<std::string> todo;
+    for (const auto& e : _store->manifest(num))
+        todo.push_back(e.hash);
+    std::string text;
+    int count = 0;
+    while (!todo.empty()) {
+        const std::string hash = std::move(todo.back());
+        todo.pop_back();
+        LogEntity e;
+        if (hash.empty() || !seen.insert(hash).second || !_store->getEntity(hash, e))
+            continue;
+        if (e.enc == "delta")
+            todo.push_back(e.base);
+        for (const auto& r : e.refs)
+            todo.push_back(r.target);
+        if (e.enc != "file")
+            continue;
+        const auto it = _blobs.find(hash);
+        const FileBlobHandle blob = it != _blobs.end() ? it->second : liveBlob(hash);
+        if (!blob || blob->holds())
+            continue;
+        if (++count == 1)
+            text = FileBlobManager::changedText(*blob, true);
+    }
+    if (!count)
+        return;
+    // The present value may be read from it too
+    _history.blobs().changedOutside();
+    if (count > 1)
+        text += " (and " + std::to_string(count - 1) + " more)";
+    THROWM(Base::RuntimeError, what + ": " + text);
+}
+
 FileBlobHandle TransactionLogCore::heldBlob(const std::string& hash)
 {
     flush();

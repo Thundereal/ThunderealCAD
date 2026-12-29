@@ -678,6 +678,15 @@ public:
      * archive entries itself. See App::FileBlobManager.
      */
     FileBlobManager& getFileBlobManager() const;
+    /** The files of the document's folder that another program changed, taken
+     * as edits made outside (docs/TransactionLogJournal.md sec 38.24): each
+     * present value read from one becomes what is there now. At a save, and
+     * once the event loop turns after one was met. Nothing where all are as
+     * they were.
+     */
+    void takeOutsideEdits();
+    /// The same for every open document, once the event loop turns
+    static void postOutsideEdits();
     /** The history of the file this document is (docs/TransactionLogJournal.md
      * sec 27.7): the blob store and the directory the log lives in, shared
      * by every document of the file. Made on first use, in this document's

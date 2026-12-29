@@ -353,9 +353,24 @@ def run():
             and not pull["merged"],
             pull,
         )
-        for dialog in QtWidgets.QApplication.topLevelWidgets():
-            if dialog.objectName() == "TransactionMergeDialog":
-                dialog.close()
+        dialogs = [
+            w
+            for w in QtWidgets.QApplication.topLevelWidgets()
+            if w.objectName() == "TransactionMergeDialog" and w.isVisible()
+        ]
+        told = [
+            w.text() for d in dialogs for w in d.findChildren(QtWidgets.QLabel) if w.isVisible()
+        ]
+        check("conflict: the user sees it, to pick a side", len(dialogs) == 1, (told, seen[-2:]))
+        doc = FreeCAD.getDocument("conflict")
+        check(
+            "conflict: no side was picked for them",
+            (doc.Box.Length.Value, doc.Box.Width.Value) == (20, 10)
+            and FreeCADGui.getDocument("conflict").Modified,
+            (doc.Box.Length.Value, doc.Box.Width.Value),
+        )
+        for dialog in dialogs:
+            dialog.close()
         FreeCAD.closeDocument("conflict")
         settle(100)
 

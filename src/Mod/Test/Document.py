@@ -19394,46 +19394,50 @@ class TransactionTwoProcessCases(unittest.TestCase):
     def testTwoDocumentsOfAFileHereTheFirstClosed(self):
         """What the first saved is not written over by the second, by a
         script's load() or by a name it gives (register 1390)"""
+        import itertools
         import shutil
 
-        for schema in (4, 5):
-            for how in ("load", "named"):
-                with self.subTest(schema=schema, how=how):
-                    first, path = self.made("Two%d%s" % (schema, how), schema)
-                    if how == "load":
-                        second = self.track(FreeCAD.newDocument("Second"))
-                        second.load(path)
-                    else:
-                        aside = os.path.join(self.dir, "aside" + os.path.basename(path))
-                        shutil.copyfile(path, aside)
-                        second = self.track(FreeCAD.openDocument(aside))
-                        second.FileName = path
-                    second.UndoMode = 1
-                    second.SaveSchemaVersion = schema
-                    self.edit(first, "first", lambda d: setattr(d.Box, "Width", 30))
-                    first.save()
-                    FreeCAD.closeDocument(first.Name)
-                    with open(path, "rb") as f:
-                        theirs = f.read()
+        # the second's change before the first's save, or after it
+        for schema, how, early in itertools.product((4, 5), ("load", "named"), (False, True)):
+            with self.subTest(schema=schema, how=how, early=early):
+                first, path = self.made("Two%d%s%d" % (schema, how, early), schema)
+                if how == "load":
+                    second = self.track(FreeCAD.newDocument("Second"))
+                    second.load(path)
+                else:
+                    aside = os.path.join(self.dir, "aside" + os.path.basename(path))
+                    shutil.copyfile(path, aside)
+                    second = self.track(FreeCAD.openDocument(aside))
+                    second.FileName = path
+                second.UndoMode = 1
+                second.SaveSchemaVersion = schema
+                self.edit(first, "first", lambda d: setattr(d.Box, "Width", 30))
+                if early:
                     self.edit(second, "second", lambda d: setattr(d.Box, "Height", 40))
-                    for _ in range(2):
-                        try:
-                            second.save()
-                        except Exception as e:
-                            self.assertIn("Not saved", str(e))
-                            self.assertIn("another name", str(e))
-                            with open(path, "rb") as f:
-                                self.assertEqual(f.read(), theirs)
-                    self.assertEqual(second.Box.Height.Value, 40)
-                    other = os.path.join(self.dir, "other" + os.path.basename(path))
-                    second.saveAs(other)
-                    self.edit(second, "more", lambda d: setattr(d.Box, "Height", 50))
-                    second.save()
-                    FreeCAD.closeDocument(second.Name)
-                    for file, name, value in ((path, "Width", 30), (other, "Height", 50)):
-                        doc = self.track(FreeCAD.openDocument(file))
-                        self.assertEqual(getattr(doc.Box, name).Value, value, file)
-                        FreeCAD.closeDocument(doc.Name)
+                first.save()
+                FreeCAD.closeDocument(first.Name)
+                with open(path, "rb") as f:
+                    theirs = f.read()
+                if not early:
+                    self.edit(second, "second", lambda d: setattr(d.Box, "Height", 40))
+                for _ in range(2):
+                    try:
+                        second.save()
+                    except Exception as e:
+                        self.assertIn("Not saved", str(e))
+                        self.assertIn("another name", str(e))
+                        with open(path, "rb") as f:
+                            self.assertEqual(f.read(), theirs)
+                self.assertEqual(second.Box.Height.Value, 40)
+                other = os.path.join(self.dir, "other" + os.path.basename(path))
+                second.saveAs(other)
+                self.edit(second, "more", lambda d: setattr(d.Box, "Height", 50))
+                second.save()
+                FreeCAD.closeDocument(second.Name)
+                for file, name, value in ((path, "Width", 30), (other, "Height", 50)):
+                    doc = self.track(FreeCAD.openDocument(file))
+                    self.assertEqual(getattr(doc.Box, name).Value, value, file)
+                    FreeCAD.closeDocument(doc.Name)
 
     def testANameAScriptGivesReplacesWhatWasThere(self):
         """As ever: only what is saved there after it is another's (1390)"""

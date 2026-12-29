@@ -50,6 +50,13 @@ What this gate pins, command by command:
     the picture its file takes in, ThumbnailFile, are read only in the
     sandbox, by whatever call they are written.  A save, an open and a new
     document allowed there still set them.
+  - a save from the guest whose file another process has written since
+    brings that in from a copy the program makes of it: the copy is read
+    with no grant (register 1344), and nothing else is -- a file the
+    copy's content links to is refused, and so is the copy's own path
+    when the guest asks for it.
+  - a file given to a property that takes it into the document, or that
+    names it to be read later, is `fs.read` of the guest that gives it.
   - the same calls made by this test itself -- host code under no
     principal -- are unchanged: no refusal, no prompt, no audit line.
 
@@ -842,9 +849,6 @@ class SandboxHostFilesTest(unittest.TestCase):
         self.assertEqual(str(self.doc.Uid), "0b2f3c1e-5a64-4d0c-9a55-7d1f6a1e1350")
         self.assertEqual(len(self.audit_lines()), mark)
 
-    def open_files(self):
-        return [os.path.realpath(d.FileName) for d in FreeCAD.listDocuments().values() if d.FileName]
-
     def test_u_a_library_folder_named_there_opens_nothing(self):
         """A link through the document's LibraryPaths is read as any other
         file is"""
@@ -860,6 +864,81 @@ class SandboxHostFilesTest(unittest.TestCase):
         self.assertIsNone(self.owner.Linked, said)
         self.assertTrue(self.new_audit("fs.read", "other.FCStd"), said)
         self.assertLeft(other, was, said)
+
+    # ---- 6. a save that brings in what another process saved -----------
+
+    def saved_elsewhere(self, change):
+        """The document's file as another process leaves it: a copy opened
+        here under another path, changed, saved, and put in its place."""
+        folder = os.path.join(self.tmp, "elsewhere")
+        os.mkdir(folder)
+        copy = os.path.join(folder, os.path.basename(self.target))
+        shutil.copyfile(self.target, copy)
+        theirs = FreeCAD.openDocument(copy)
+        change(theirs)
+        theirs.recompute()
+        theirs.save()
+        FreeCAD.closeDocument(theirs.Name)
+        shutil.copyfile(copy, self.target)
+        later = time.time() + 5
+        os.utime(self.target, (later, later))
+        FreeCAD.setActiveDocument(self.doc.Name)
+        self.settle()
+        self.audit_mark = len(self.audit_lines())
+
+    def open_files(self):
+        return [os.path.realpath(d.FileName) for d in FreeCAD.listDocuments().values() if d.FileName]
+
+    def test_q_save_brings_in_the_program_s_own_copy(self):
+        def change(theirs):
+            theirs.addObject("App::FeaturePython", "FromElsewhere")
+
+        self.saved_elsewhere(change)
+        self.doc.addObject("App::FeaturePython", "FromHere")
+        self.assertEqual(self.activate("save"), "saved")
+        self.assertTrue(self.doc.getLastSavePull()["pulled"], "nothing was brought in")
+        self.assertIsNotNone(self.doc.getObject("FromElsewhere"))
+        self.assertIsNotNone(self.doc.getObject("FromHere"))
+        self.assertFalse(self.new_audit("fs.read"), "the program's own copy was refused")
+        # the copy's path is the program's for that one read: a file there
+        # is refused to the guest that names it, as any other
+        grp = FreeCAD.ParamGet(RECENT_FILES)
+        grp.SetInt("RecentFiles", 20)
+        before = set(FreeCAD.listDocuments())
+        for number in range(1, 6):
+            folder = os.path.join(self.doc.TransientDir, "pull", str(number))
+            os.makedirs(folder)
+            path = os.path.join(folder, os.path.basename(self.target))
+            shutil.copyfile(self.target, path)
+            grp.SetString("MRU0", path)
+            self.settle()
+            mark = len(self.new_audit("fs.read"))
+            self.activate("recent_file", read=False)
+            self.settle()
+            self.assertEqual(set(FreeCAD.listDocuments()), before, path)
+            self.assertGreater(len(self.new_audit("fs.read")), mark, path)
+
+    def test_r_what_the_copy_links_to_is_still_refused(self):
+        secret = os.path.join(self.tmp, "secret.FCStd")
+        doc = FreeCAD.newDocument("SandboxHostFilesSecret")
+        doc.addObject("Part::Box", "Hidden")
+        doc.recompute()
+        doc.saveAs(secret)
+
+        def change(theirs):
+            link = theirs.addObject("App::Link", "ToSecret")
+            link.LinkedObject = doc.getObject("Hidden")
+
+        self.saved_elsewhere(change)
+        FreeCAD.closeDocument(doc.Name)
+        self.settle()
+        got = self.activate("save")
+        self.assertTrue(
+            self.new_audit("fs.read", "secret.FCStd"),
+            "the linked file was not asked for as the guest's (%r)" % got,
+        )
+        self.assertNotIn(os.path.realpath(secret), self.open_files())
+
 
 if __name__ == "__main__":
     unittest.main()

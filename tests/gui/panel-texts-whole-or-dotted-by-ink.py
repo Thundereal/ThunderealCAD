@@ -24,7 +24,8 @@ Claims, in Classic, Light and Dark, for each of the three:
     button's edge fall between two pixels of the screen there and are put on one
     or the other by where the button stands. One that just fits in this picture,
     drawn from 0, would lose its edge in another place of the window (register
-    1200).
+    1200). On macOS at one pixel to the point a push button's text may lack one pixel
+    at an edge that it covers in part only.
 """
 import os
 import sys
@@ -33,7 +34,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -44,6 +45,8 @@ KINDS = (QtWidgets.QCheckBox, QtWidgets.QRadioButton, QtWidgets.QPushButton)
 FEW = "fitMinWidth"
 FEW_WIDTH = 30
 PHASES = 8
+# a column at a text's edge no darker than this part of its darkest is a pixel partly covered
+PARTLY = 0.5
 DOTS = "\u2026"
 
 
@@ -93,6 +96,30 @@ def pictures(w, text, wide):
     return {ink(w, text, wide + more) for more in range(PHASES)}
 
 
+def but_for_an_edge(w, text, wide):
+    """On macOS, on a screen of one pixel to the point: the ink of the whole text without
+    its first or its last column, where that pixel is no more than partly covered. The
+    system smooths a letter past the place its figures give it, and at one width a push
+    button's text is short of that part of a pixel ("Tapered", at the tip of its "T").
+    Shortened for it, a word that is there to read would be gone"""
+    if sys.platform != "darwin" or float(w.devicePixelRatioF()) != 1.0:
+        return set()
+    found = set()
+    for more in range(PHASES):
+        image, bare = drawn(w, text, wide + more), drawn(w, " ", wide + more)
+        dark = [max(abs(QtGui.qGray(image.pixel(x, y)) - QtGui.qGray(bare.pixel(x, y)))
+                    for y in range(image.height())) for x in range(image.width())]
+        columns = ink(w, text, wide + more)
+        seen = [x for x, d in enumerate(dark) if d]
+        if not columns or seen[-1] - seen[0] + 1 != len(columns):
+            continue
+        if dark[seen[0]] <= PARTLY * max(dark):
+            found.add(columns[1:])
+        if dark[seen[-1]] <= PARTLY * max(dark):
+            found.add(columns[:-1])
+    return found
+
+
 def button(kind, text, parent):
     w = kind(text, parent)
     if kind is QtWidgets.QPushButton:
@@ -133,6 +160,8 @@ def look(theme, panel, kind, text):
                  whole and ink(w, text, wide) == whole, (len(whole), hint)):
         return
     wholes = pictures(twin, text, wide)
+    if kind is QtWidgets.QPushButton:
+        wholes |= but_for_an_edge(twin, text, wide)
     short = set().union(*(pictures(twin, text[:n] + DOTS, wide) for n in range(len(text))))
     few = pictures(twin, text[:3] + DOTS, wide)
     least = next(x for x in range(FEW_WIDTH, hint) if ink(twin, text[:3] + DOTS, x) in few)

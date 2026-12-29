@@ -207,6 +207,28 @@ AppExport void blessPath(const std::string &path);
 AppExport bool pathBlessed(const std::string &path);
 AppExport void clearBlessedPaths();
 
+/** The program's own copy of a file, made a moment ago, that it opens
+ * while a guest's call is on the stack (Document::_pullFromDisk(): a
+ * guest's save brings in what another process saved to the document's own
+ * file). The first fs.read check of that very path passes while this is
+ * there, and that one only: nothing is granted to the guest, what the file
+ * holds is read as the guest's, and a file it links to, or a second open
+ * of the copy, is checked as ever (register 1344).
+ */
+class AppExport OwnCopy {
+public:
+    explicit OwnCopy(const std::string &path);
+    ~OwnCopy();
+    OwnCopy(const OwnCopy&) = delete;
+    OwnCopy &operator=(const OwnCopy&) = delete;
+    /// Whether `target`, in checkHostPath()'s spelling, is the copy to be
+    /// opened now; it is no more after
+    static bool take(const std::string &target);
+private:
+    std::string path;
+    OwnCopy *before;
+};
+
 /** The frozen pseudo-property -> permission mapping. Returns nullopt for
  * names needing no permission (_math/_re/_coll/_py are Ring-0 in-image
  * modules) and for unknown names. For _part/_cq the permission is

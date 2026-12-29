@@ -448,6 +448,11 @@ public:
         KeepIncomplete &operator=(const KeepIncomplete &) = delete;
         static bool active();
     };
+    /** Throws where the document is open in part only, for the links to it
+     * (PartialDoc): a file written of it would be without the objects that were
+     * not read. Every way to write it asks here (register 1395).
+     */
+    void checkWhole() const;
     /// Whether something was changed in it since it was read or saved: what is
     /// lost if it is closed, to be read again (register 1377). Not a change is
     /// what the read itself touches, as an object that lacks its link

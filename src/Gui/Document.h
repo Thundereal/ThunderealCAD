@@ -677,6 +677,9 @@ public:
 
     /// handles the application close event
     bool canClose(bool checkModify=true, bool checkLink=false);
+    /// Before documents of these labels close, which are open in part only, were
+    /// changed and cannot be saved: whether they may (register 1395)
+    static bool confirmLostInPart(const QStringList& labels);
     bool isLastView();
 
     /// called by Application before being deleted

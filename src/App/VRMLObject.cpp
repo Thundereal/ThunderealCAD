@@ -32,6 +32,7 @@
 #include "Document.h"
 #include "DocumentObjectPy.h"
 #include "FileBlobManager.h"
+#include "PropertyFile.h"
 #include <Base/Console.h>
 #include <Base/FileInfo.h>
 #include <Base/InnerName.h>
@@ -85,6 +86,26 @@ void VRMLObject::onChanged(const App::Property* prop)
         }
     }
     else if (prop == &Urls && !restoringUrls) {
+        // A save takes these files into the document: from the sandbox, only
+        // what the caller may read (register 1350)
+        std::vector<std::string> given = Urls.getValues();
+        bool left = false;
+        for (auto& url : given) {
+            try {
+                checkFileGiven(Urls, url);
+            }
+            catch (const Base::Exception& e) {
+                Base::Console().Error("%s: a file is not taken in: %s\n",
+                                      getFullLabel().c_str(), e.what());
+                url.clear();
+                left = true;
+            }
+        }
+        if (left) {
+            restoringUrls = true;
+            Urls.setValues(given);
+            restoringUrls = false;
+        }
         // save the relative paths to the resource files in the project file.
         // Not while a restore fills Urls with the transient copies: the
         // saved Resources stand, and deriving them again from those paths

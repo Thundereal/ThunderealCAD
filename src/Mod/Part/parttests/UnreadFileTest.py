@@ -246,6 +246,25 @@ class UnreadFileTest(_Base):
                 )
                 FreeCAD.closeDocument(doc.Name)
 
+    def testAShapeCutAnywhere(self):
+        """Read by itself: refused, and in no time. The kernel's reader went on for
+        ever, or until its stack was full, at the end of most of these"""
+        for shape in (Part.makeBox(10, 10, 10), Part.makeCylinder(6, 11)):
+            text = shape.exportBrepToString()
+            for part in range(5, 100, 5):
+                with self.subTest(part=part):
+                    cut = text[: len(text) * part // 100]
+                    with self.assertRaises(Exception):
+                        Part.Shape().importBrepFromString(cut)
+            whole = Part.Shape()
+            whole.importBrepFromString(text)
+            self.assertAlmostEqual(whole.Volume, shape.Volume)
+            path = self.path("cut.brep")
+            with open(path, "w", encoding="ascii") as out:
+                out.write(text[: len(text) // 2])
+            with self.assertRaises(Exception):
+                Part.Shape().importBrep(path)
+
     def testReadInTurn(self):
         """As the archive is read where its list of entries cannot be"""
         group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")

@@ -519,7 +519,10 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
                 lacks = lacks || !borrowed || !borrowed->whole;
                 return borrowed ? borrowed->tables.get() : nullptr;
             });
-            parsed.root = set->read(in);
+            {
+                ReadToEnd whole(in);
+                parsed.root = set->read(in);
+            }
             parsed.whole = !in.fail() && !lacks;
             parsed.plan = set->plan();
             // The resolver closes over this frame, so it does not outlive it.
@@ -530,6 +533,14 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
     }
     catch (const Standard_Failure& e) {
         FC_ERR("Failed to read the geometry in " << blob->hash() << ": " << e.GetMessageString());
+        parsed = ParsedShape();
+    }
+    catch (const Base::Exception& e) {
+        FC_ERR("Failed to read the geometry in " << blob->hash() << ": " << e.what());
+        parsed = ParsedShape();
+    }
+    catch (const std::ios_base::failure&) {
+        FC_ERR("The geometry in " << blob->hash() << " ends too early");
         parsed = ParsedShape();
     }
     // Cached even when the parse failed: a file that cannot be read does not

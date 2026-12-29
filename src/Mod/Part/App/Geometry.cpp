@@ -701,7 +701,13 @@ Handle(T) restoreFromOcctText(Base::XMLReader& reader, const char* what)
     std::istringstream is(
         Base::base64_decode(std::string(reader.getAttribute<const char*>("Data"))));
     Handle(Base_) geom;
-    GeomTools::Read(geom, is);
+    try {
+        ReadToEnd whole(is);
+        GeomTools::Read(geom, is);
+    }
+    catch (const std::ios_base::failure&) {
+        FC_THROWM(Base::RestoreError, what << ": the data end too early");
+    }
     Handle(T) res = Handle(T)::DownCast(geom);
     if (res.IsNull()) {
         FC_THROWM(Base::RestoreError, what << ": not the geometry it was saved as");

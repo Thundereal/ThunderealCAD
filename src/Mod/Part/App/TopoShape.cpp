@@ -753,32 +753,39 @@ void TopoShape::importStep(const char *FileName)
     }
 }
 
-void TopoShape::importBrep(const char *FileName)
+ReadToEnd::ReadToEnd(std::istream &stream)
+    : _stream(stream)
+    , _was(stream.exceptions())
+{
+    _stream.exceptions(std::ios_base::failbit | std::ios_base::badbit);
+}
+
+ReadToEnd::~ReadToEnd()
 {
     try {
-        // read brep-file
-        BRep_Builder aBuilder;
-        TopoDS_Shape aShape;
-        Handle(Message_ProgressIndicator) pi = new ProgressIndicator(100);
-#if OCC_VERSION_HEX < 0x070500
-        pi->NewScope(100, "Reading BREP file...");
-        pi->Show();
-        BRepTools::Read(aShape,encodeFilename(FileName).c_str(),aBuilder,pi);
-        pi->EndScope();
-#else
-        BRepTools::Read(aShape,static_cast<Standard_CString>(FileName),aBuilder,pi->Start());
-#endif
-        setShape(aShape);
+        _stream.exceptions(_was);
     }
-    catch (Standard_Failure& e) {
-        THROWM(Base::CADKernelError, e.GetMessageString())
+    catch (const std::ios_base::failure&) {
+        // it throws for the state it is in, where it did before
     }
+}
+
+void TopoShape::importBrep(const char *FileName)
+{
+    // Through the stream, which the kernel's reader of a file does not ask
+    Base::ifstream file(Base::FileInfo(FileName), std::ios::in | std::ios::binary);
+    if (!file) {
+        setShape(TopoDS_Shape());
+        return;
+    }
+    importBrep(file, 1);
 }
 
 void TopoShape::importBrep(std::istream& str, int indicator)
 {
     try {
         // read brep-file
+        ReadToEnd whole(str);
         BRep_Builder aBuilder;
         TopoDS_Shape aShape;
         if (indicator) {
@@ -795,10 +802,22 @@ void TopoShape::importBrep(std::istream& str, int indicator)
         else {
             BRepTools::Read(aShape,str,aBuilder);
         }
+        if (aShape.IsNull()) {
+            // The kernel gives no shape as well where the data end in front of
+            // the table of shapes, and says so to nobody. One that was written
+            // so has its mark there
+            std::string mark;
+            str >> mark;
+            if (mark != "*")
+                str.setstate(std::ios_base::failbit);  // throws, see ReadToEnd
+        }
         setShape(aShape);
     }
     catch (Standard_Failure& e) {
         THROWM(Base::CADKernelError, e.GetMessageString())
+    }
+    catch (const std::ios_base::failure&) {
+        THROWM(Base::BadFormatError, "The data of a shape end too early, or are none of a shape")
     }
     catch (const std::exception& e) {
         THROWM(Base::CADKernelError, e.what())
@@ -808,14 +827,25 @@ void TopoShape::importBrep(std::istream& str, int indicator)
 void TopoShape::importBinary(std::istream& str)
 {
     BinTools_ShapeSet theShapeSet;
-    theShapeSet.Read(str);
     Standard_Integer shapeId=0, locId=0, orient=0;
-    BinTools::GetInteger(str, shapeId);
-    if (shapeId <= 0 || shapeId > theShapeSet.NbShapes())
-        return;
+    try {
+        ReadToEnd whole(str);
+        theShapeSet.Read(str);
+        BinTools::GetInteger(str, shapeId);
+        if (shapeId <= 0)
+            return;
+        if (shapeId > theShapeSet.NbShapes())
+            str.setstate(std::ios_base::failbit);  // throws, see ReadToEnd
 
-    BinTools::GetInteger(str, locId);
-    BinTools::GetInteger(str, orient);
+        BinTools::GetInteger(str, locId);
+        BinTools::GetInteger(str, orient);
+    }
+    catch (const Standard_Failure& e) {
+        THROWM(Base::CADKernelError, e.GetMessageString())
+    }
+    catch (const std::ios_base::failure&) {
+        THROWM(Base::BadFormatError, "The data of a shape end too early, or are none of a shape")
+    }
     TopAbs_Orientation anOrient = static_cast<TopAbs_Orientation>(orient);
 
     try {

@@ -139,6 +139,7 @@ TopoDS_Shape PropertyShapeStore::readShape(uint64_t pos) const
         // silently serve the wrong shape rather than fail.
         _reader->file.clear();
         _reader->file.seekg(static_cast<std::streamoff>(pos));
+        ReadToEnd whole(_reader->file);
         _reader->reader.Read(_reader->file, shape);
     }
     catch (const Standard_Failure& e) {

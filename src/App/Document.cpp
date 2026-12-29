@@ -4396,6 +4396,14 @@ unsigned int Document::getMaxUndoStackSize()const
 
 void Document::onBeforeChange(const Property* prop)
 {
+    // Where the document lives is the program's to say: its saves write
+    // there, and the transient folder is removed at the close. A caller in
+    // the sandbox reads it (register 1349). ThumbnailFile is read into the
+    // file by the program; a version put back brings its own.
+    if (!d->namesItself
+        && (namesPlace(prop)
+            || (prop == &ThumbnailFile && !d->replaying && !d->checkingOut)))
+        ExpressionSecurity::refuseWrite(std::string(getName()) + "." + prop->getName());
     if(!d->rollback && !d->bookkeeping) {
         // A pinned version refuses its own properties as its objects'
         // (sec 27.22); the naming writes are bookkeeping.
@@ -4423,6 +4431,12 @@ void sayHistoryNotRead(DocumentP& d, const Document& doc, const std::string& wha
 }
 }  // namespace
 
+void Document::clearThumbnailFile()
+{
+    Base::FlagToggler<> naming(d->namesItself, false);
+    ThumbnailFile.setValue("");
+}
+
 void Document::setTransientDir(const std::string& dir)
 {
     // Where the document's files live is no change of it: a pinned version
@@ -4433,6 +4447,7 @@ void Document::setTransientDir(const std::string& dir)
     // lived with no directory named: the one made for it was never removed
     // (docs/WorkerProcess.md sec 50).
     Base::FlagToggler<> quiet(d->bookkeeping, false);
+    Base::FlagToggler<> naming(d->namesItself, false);
     TransientDir.setValue(dir);
 }
 
@@ -4592,6 +4607,7 @@ void Document::onChanged(const Property* prop)
             Base::Console().Warning("Document with the UUID '%s' already exists, change to '%s'\n",
                                     uuid.c_str(), id.getValue().c_str());
             // recursive call of onChanged()
+            Base::FlagToggler<> naming(d->namesItself, false);
             this->Uid.setValue(id);
         }
     } else if (prop == &LibraryPaths) {
@@ -5174,8 +5190,10 @@ void Document::Restore(Base::XMLReader &reader)
         reader.FileVersion = 0;
     }
 
-    if (reader.hasAttribute("Uid"))
+    if (reader.hasAttribute("Uid")) {
+        Base::FlagToggler<> naming(d->namesItself, false);
         Uid.setValue(reader.getAttribute("Uid"));
+    }
     // The file's Uid as read, before a clash with an open copy changes it:
     // what an older file's object UIDs are derived from (sec 36 U3).
     if (reader.hasAttribute("Uid")) {
@@ -5272,11 +5290,14 @@ void Document::Restore(Base::XMLReader &reader)
     std::string DocLabel = Label.getValue();
 
     // read the Document Properties, when reading in Uid the transient directory gets renamed automatically
-    PropertyContainer::Restore(reader);
+    {
+        Base::FlagToggler<> naming(d->namesItself, false);
+        PropertyContainer::Restore(reader);
 
-    // We must restore the correct 'FileName' property again because the stored
-    // value could be invalid.
-    FileName.setValue(FilePath.c_str());
+        // We must restore the correct 'FileName' property again because the stored
+        // value could be invalid.
+        FileName.setValue(FilePath.c_str());
+    }
     Label.setValue(DocLabel.c_str());
 
     // A file in an older format is this fork's own format from here on (user,
@@ -8110,6 +8131,7 @@ bool Document::saveAs(const char* _file)
         if (d->transactionLog && !hadFile.empty())
             d->transactionLog->linksSaidFrom(hadFile, file);
         Base::FlagToggler<> quiet(d->bookkeeping, false);
+        Base::FlagToggler<> naming(d->namesItself, false);
         this->FileName.setValue(file);
         this->Label.setValue(fi.fileNamePure());
         this->Uid.touch(); // this forces a rename of the transient directory
@@ -8143,6 +8165,7 @@ bool Document::saveAs(const char* _file)
             && (!now.valid() || now.sameAs(there))) {
             try {
                 Base::FlagToggler<> quiet(d->bookkeeping, false);
+                Base::FlagToggler<> naming(d->namesItself, false);
                 this->FileName.setValue(hadFile);
                 this->Label.setValue(hadLabel);
                 this->Uid.touch();
@@ -8429,6 +8452,12 @@ bool Document::save ()
         // extension, the original is left as it was, and the document lives
         // at the sibling from here on (user ruling 2026-10-14).
         const std::string target = getSaveFileName();
+        // The document's own file is the one it was read from or last saved
+        // to, however it is spelled; one never saved has none. A save to any
+        // other is checked as saveAs() to it is (register 1349)
+        if (target == FileName.getStrValue()
+            && (!d->diskStamp.valid() || !FileHistory::samePath(d->diskStamp.path, target)))
+            ExpressionSecurity::checkHostPath(ExpressionSecurity::Permission::FsWrite, target);
         // Named by a script, not read: what was there then is the script's to
         // replace, and not what another saved since (1390)
         if (target == d->namedFile
@@ -8453,6 +8482,7 @@ bool Document::save ()
             nameBack.there = DiskStamp::of(target);
             nameBack.hadLock = Base::FileInfo(SaveLock::lockPath(target)).exists();
             Base::FlagToggler<> quiet(d->bookkeeping, false);
+            Base::FlagToggler<> naming(d->namesItself, false);
             FileName.setValue(target);
             Uid.touch(); // a different file: rename the transient directory, as saveAs does
         }
@@ -12534,14 +12564,19 @@ bool Document::recoverFromLog(const std::string& oldDir)
             // The file the document is, before anything of it is read: a
             // link says its file by the way from there, and one read in a
             // document without a file was left empty (register 1082)
-            if (!info.fileName.empty())
+            if (!info.fileName.empty()) {
+                Base::FlagToggler<> naming(d->namesItself, false);
                 FileName.setValue(info.fileName);
+            }
             LogFiles files(*this);
             restore(dir.c_str(), false);
             CrashRecovery::step("restored");
             tRestore = split();
         }
-        FileName.setValue(info.fileName);
+        {
+            Base::FlagToggler<> naming(d->namesItself, false);
+            FileName.setValue(info.fileName);
+        }
         if (!info.label.empty())
             Label.setValue(info.label);
         split();
@@ -13164,6 +13199,7 @@ void Document::_restoreAsVersion(const std::shared_ptr<FileHistory>& history,
     // Who the document is, not a change to it (27.9): no transaction.
     if (!fileName.empty()) {
         Base::FlagToggler<> quiet(d->bookkeeping, false);
+        Base::FlagToggler<> naming(d->namesItself, false);
         FileName.setValue(fileName);
     }
     Base::FlagToggler<> guard(d->checkingOut);
@@ -14039,8 +14075,10 @@ void Document::refreshVersionNames()
         }
         Base::FlagToggler<> quiet(doc->d->bookkeeping, false);
         const std::string fileName = doc->d->versionFile + tail;
-        if (doc->FileName.getStrValue() != fileName)
+        if (doc->FileName.getStrValue() != fileName) {
+            Base::FlagToggler<> naming(doc->d->namesItself, false);
             doc->FileName.setValue(fileName);
+        }
         const std::string label = doc->d->versionLabel + tail;
         if (doc->Label.getStrValue() != label)
             doc->Label.setValue(label);
@@ -19822,6 +19860,7 @@ Document* Document::_importReplay(int64_t base, const std::string& stem, LogBran
             // (sec 35 L1) -- with no name, it was refused.
             if (!FileName.getStrValue().empty()) {
                 Base::FlagToggler<> quiet(replay->d->bookkeeping, false);
+                Base::FlagToggler<> naming(replay->d->namesItself, false);
                 replay->FileName.setValue(FileName.getStrValue() + "@" + made.name + "@");
             }
         }

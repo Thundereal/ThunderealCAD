@@ -839,7 +839,10 @@ App::Document* Application::openDocumentAsNew(const char* FileName)
     if (!doc)
         return nullptr;
     DocFileMap.erase(FileInfo(doc->FileName.getValue()).filePath());
-    doc->FileName.setValue("");
+    {
+        Base::FlagToggler<> naming(doc->d->namesItself, false);
+        doc->FileName.setValue("");
+    }
     return doc;
 }
 
@@ -1338,6 +1341,7 @@ Document* Application::openDocumentPrivate(const char * FileName,
                 if (!base.empty() && base != parts.file
                     && FileHistory::samePath(base, parts.file)) {
                     Base::FlagToggler<> quiet(doc->d->bookkeeping, false);
+                    Base::FlagToggler<> naming(doc->d->namesItself, false);
                     doc->FileName.setValue(parts.file + named.substr(base.size()));
                 }
             }
@@ -1468,6 +1472,7 @@ Document* Application::openDocumentPrivate(const char * FileName,
     // the restore below would commit in every document (sec 27.15).
     {
         Base::FlagToggler<> quiet(newDoc->d->bookkeeping, false);
+        Base::FlagToggler<> naming(newDoc->d->namesItself, false);
         newDoc->FileName.setValue(propFileName==FileName?File.filePath():propFileName);
     }
 

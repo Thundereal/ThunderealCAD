@@ -8283,7 +8283,7 @@ void Document::slotChangePropertyEditor(const App::Document &doc, const App::Pro
             if (doc.SaveThumbnail.getValue() &&
                 !doc.ThumbnailFile.getStrValue().empty())
             {
-                getDocument()->ThumbnailFile.setValue("");
+                getDocument()->clearThumbnailFile();
             }
             d->thumb.setUpdateOnSave(doc.SaveThumbnail.getValue());
         } else if (&Prop == &doc.UnitSystem) {

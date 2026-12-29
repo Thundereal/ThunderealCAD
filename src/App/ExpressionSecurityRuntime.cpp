@@ -628,6 +628,21 @@ void Runtime::check(Permission perm, const std::string &target)
     THROWM(PermissionNeededException, principal, perm, target, promptable);
 }
 
+void Runtime::refuseWrite(const std::string &target)
+{
+    if (_ScopeStack.empty() || !enforced())
+        return;
+    const std::string principal = currentPrincipal();
+    {
+        std::lock_guard<std::recursive_mutex> guard(mutex);
+        ++_refusals;
+        if (!_adopted)
+            audit(principal, Permission::DocWriteSelf, target, Decision::Deny,
+                    scopeContext(_ScopeStack.back()));
+    }
+    THROWM(PermissionNeededException, principal, Permission::DocWriteSelf, target, false);
+}
+
 void Runtime::auditAllowed(Permission perm, const std::string &target,
         const std::string &context)
 {
@@ -916,6 +931,12 @@ void checkHostPath(Permission perm, const std::string &path)
     if (!target.empty() && pathBlessed(target))
         return;
     checkPermission(perm, target.empty() ? std::string("*") : target);
+}
+
+void refuseWrite(const std::string &target)
+{
+    if (Runtime::scopeActive())
+        Runtime::instance().refuseWrite(target);
 }
 
 // Ring-0 module roots: in-image in the final design, no permission attached

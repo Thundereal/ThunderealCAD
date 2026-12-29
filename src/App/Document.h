@@ -287,6 +287,16 @@ public:
     PropertyFile ThumbnailFile;
     /// Indicate whether to auto update thumbnail on saving document
     PropertyBool SaveThumbnail;
+    /// Whether \a prop says where the document lives: its FileName, its
+    /// TransientDir, or the Uid that folder is named by. The program's to
+    /// say, never a value's a file brings (register 1349)
+    bool namesPlace(const Property* prop) const
+    {
+        return prop == &FileName || prop == &TransientDir || prop == &Uid;
+    }
+    /// Let go of the user's own thumbnail picture, the program's doing where
+    /// the thumbnail is to be made at each save again
+    void clearThumbnailFile();
     //@}
 
     /** @name Signals of the document */

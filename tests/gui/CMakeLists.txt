@@ -6733,6 +6733,10 @@ fc_add_gui_test(GuiStepzOwnFolder_tests_run stepz-own-folder.py --timeout 180)
 fc_add_gui_test(GuiOpenAgainKeepsWhatIsOpen_tests_run open-again-keeps-what-is-open.py
                 --timeout 180)
 
+# registers 1420, 1421: a command that opens a file by its path leaves the open document as it is
+fc_add_gui_test(GuiCommandsKeepTheOpenDocument_tests_run commands-keep-the-open-document.py
+                --timeout 180)
+
 # register 1395: a document open in part cannot be saved, and whoever tries is told
 fc_add_gui_test(GuiOpenInPartIsNotSaved_tests_run open-in-part-is-not-saved.py --timeout 180)
 

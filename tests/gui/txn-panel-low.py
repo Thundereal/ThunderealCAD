@@ -154,8 +154,13 @@ def run():
     doc = None
     try:
         if RATIO:
-            check("the screen's ratio is %g" % RATIO, mw().devicePixelRatioF() == RATIO,
-                  mw().devicePixelRatioF())
+            now = mw().devicePixelRatioF()
+            own = now / float(os.environ.get("QT_SCALE_FACTOR", "1"))
+            if own != 1 and now != RATIO:
+                note("SKIP the screen has a scale of %g of its own, which QT_SCALE_FACTOR "
+                     "multiplies: %g here, not %g" % (own, now, RATIO))
+                return
+            check("the screen's ratio is %g" % RATIO, now == RATIO, now)
         mw().showMaximized()
         doc = FreeCAD.newDocument("PanelLow")
         doc.UndoMode = 1

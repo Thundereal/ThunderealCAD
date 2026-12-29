@@ -126,6 +126,11 @@ def look(theme, loader):
 def run():
     ratio = float(os.environ.get("GT_RATIO", "0"))
     now = FreeCADGui.getMainWindow().devicePixelRatioF()
+    own = now / float(os.environ.get("QT_SCALE_FACTOR", "1"))
+    if ratio and own != 1 and now != ratio:
+        note("SKIP the screen has a scale of %g of its own, which QT_SCALE_FACTOR multiplies: "
+             "%g here, not %g" % (own, now, ratio))
+        return
     if ratio and not check("precondition: the screen's scale is %g" % ratio, now == ratio, now):
         return
     points = int(os.environ.get("GT_POINTS", "0"))

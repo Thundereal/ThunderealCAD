@@ -18,17 +18,20 @@ claims a hundred times a second, and asks again when the count has moved.
 A visual put back is counted as that, not as popped twice, and the
 progress bar steps once for each visual.
 
-What is done: a document of two plates -- one planar face with 1500 round
-holes each, about a second to mesh, far under the face count at which a
-shape takes the stand-in path instead -- and twenty spheres is made and
-saved three times over, no two alike, and the three are opened one after
-the other in one process, the first to warm up. Three files and not one
-opened three times: with shape values frozen a parse is kept under the hash
+What is done: documents of two plates -- one planar face with many round
+holes each, far under the face count at which a shape takes the stand-in path
+instead -- and twenty spheres are made and saved, no two alike, and opened one
+after the other in one process, the first to warm up. How many holes make the
+wait long enough is looked for by such loads, each with more than the one
+before it, up to MOST_HOLES: it is the kernel's affair and the machine's (1500
+holes were 1.3 s, and 0.3 s with the next kernel). Two more loads with that
+number are the ones judged. A file for each and not one
+opened again and again: with shape values frozen a parse is kept under the hash
 of its bytes for a while after its document has closed
 (docs/TransactionLogJournal.md sec 27.25), so the same file opened again comes with
 the shapes of the load before, meshed already, and nothing is in flight.
 
-What is asserted of each of the two loads after it, from the drain's own
+What is asserted of each of those two loads, from the drain's own
 closing line and the GUI thread's CPU clock:
   - the case arose: a visual was asked for with its shape in flight, and
     the drain took long enough for a wait to show;
@@ -59,10 +62,12 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PATH = os.path.join(OUT, "drain-waits-%d.TStd")
 PLATES = int(os.environ.get("GT_PLATES", "2"))
-HOLES = int(os.environ.get("GT_HOLES", "1500"))
+HOLES = int(os.environ.get("GT_HOLES", "0"))  # 0: looked for
+MOST_HOLES = 30000
+WAIT = 0.8  # s, looked for; 0.4 are asked for
 SPHERES = int(os.environ.get("GT_SPHERES", "20"))
 COUNT = PLATES + SPHERES
-LOADS = 3
+LOADS = 2  # judged
 SLICES = 100
 
 VISUAL = re.compile(r"progressive load (\S+): (\d+) of (\d+) visuals in (\d+) slices, "
@@ -70,7 +75,8 @@ VISUAL = re.compile(r"progressive load (\S+): (\d+) of (\d+) visuals in (\d+) sl
 SUBMIT = re.compile(r"pre-mesh (\S+): (\d+) of (\d+) parked shapes submitted")
 MESHED = re.compile(r"pre-mesh (\S+): (\d+) of (\d+) claimed shapes meshed in ([-+.\de]+)s")
 
-state = {"done": False, "load": -1, "cur": None, "runs": []}
+state = {"done": False, "load": -1, "cur": None, "runs": [],
+         "holes": HOLES or 1000, "found": bool(HOLES), "warm": False}
 
 
 def note(msg):
@@ -116,8 +122,11 @@ def next_load():
         for name in list(FreeCAD.listDocuments().keys()):
             FreeCAD.closeDocument(name)
         state["load"] += 1
-        if state["load"] >= LOADS:
+        if len(state["runs"]) >= LOADS:
             verdict()
+            return
+        if not save(state["load"], state["holes"]):
+            finish()
             return
         state["cur"] = {}
         doc = FreeCAD.openDocument(PATH % state["load"])
@@ -151,7 +160,7 @@ def loaded():
         cur["objects"] = len(doc.Objects)
         cur["wall"] = cur["t_end"] - cur.get("t_submit", cur["t_end"])
         cur["cpu"] = cur["cpu_end"] - cur.get("cpu_submit", cur["cpu_end"])
-        state["runs"].append(cur)
+        weigh(cur)
         note("INFO load %d: %d built of %d popped in %d slices, put back %s | submit to end "
              "%.2f s, GUI thread %.2f s | %s submitted, batch %s s"
              % (state["load"], cur["built"], cur["popped"], cur["slices"], cur["putback"],
@@ -163,12 +172,24 @@ def loaded():
     QtCore.QTimer.singleShot(700, next_load)
 
 
+def weigh(cur):
+    """The first load warms up, those after it look for the number of holes,
+    and once it is found they are judged"""
+    if not state["warm"]:
+        state["warm"] = True
+    elif state["found"]:
+        state["runs"].append(cur)
+    elif cur["wall"] >= 0.8 * WAIT or state["holes"] >= MOST_HOLES:
+        state["found"] = True
+    else:
+        grow = min(max(WAIT / max(cur["wall"], 0.001), 1.2), 3.0)
+        state["holes"] = min(int(state["holes"] * grow), MOST_HOLES)
+
+
 def verdict():
     try:
         for index, run in enumerate(state["runs"]):
-            if index == 0:
-                continue
-            tag = "load %d: " % index
+            tag = "load %d: " % (index + 1)
             asked = run["putback"] if run["putback"] is not None else run["popped"] - run["built"]
             check(tag + "a visual was asked for with its shape in flight", asked >= 1,
                   "%d put back" % asked)
@@ -201,16 +222,16 @@ def finish():
     QtCore.QTimer.singleShot(300, QtCore.QCoreApplication.quit)
 
 
-def plate(index, load):
-    """One planar face with HOLES round holes: a second to mesh, and one face.
-    No two alike, of one file or of two."""
-    side = int(math.ceil(math.sqrt(HOLES)))
+def plate(index, load, holes):
+    """One planar face with so many round holes. No two alike, of one file or
+    of two."""
+    side = int(math.ceil(math.sqrt(holes)))
     pitch = 10.0 + 0.01 * index + 0.001 * load
     size = pitch * (side + 1)
     wires = [Part.makePolygon([FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(size, 0, 0),
                                FreeCAD.Vector(size, size, 0), FreeCAD.Vector(0, size, 0),
                                FreeCAD.Vector(0, 0, 0)])]
-    for k in range(HOLES):
+    for k in range(holes):
         circle = Part.Circle(FreeCAD.Vector(pitch * (k % side + 1), pitch * (k // side + 1), 0),
                              FreeCAD.Vector(0, 0, 1), 3.0)
         hole = Part.Wire([circle.toShape()])
@@ -218,6 +239,27 @@ def plate(index, load):
         hole.reverse()
         wires.append(hole)
     return Part.Face(wires)
+
+
+def save(load, holes):
+    """The document of a load, made, saved and closed"""
+    doc = FreeCAD.newDocument("DrainWaits")
+    valid = 0
+    for i in range(PLATES):
+        obj = doc.addObject("Part::Feature", "Plate%d" % i)
+        obj.Shape = plate(i, load, holes)
+        obj.Placement.Base = FreeCAD.Vector(0, 0, 40 * (i + 1))
+        valid += 1 if obj.Shape.isValid() and len(obj.Shape.Faces) == 1 else 0
+    for i in range(SPHERES):
+        obj = doc.addObject("Part::Sphere", "S%d" % i)
+        obj.Radius = 8 + 0.01 * i + 0.001 * load
+        obj.Placement.Base = FreeCAD.Vector(30 * i, -40, 0)
+    doc.recompute()
+    doc.saveAs(PATH % load)
+    FreeCAD.closeDocument(doc.Name)
+    note("INFO %d plates of %d holes and %d spheres saved" % (PLATES, holes, SPHERES))
+    return check("the plates of file %d are valid shapes of one face" % load, valid == PLATES,
+                 "%d of %d" % (valid, PLATES))
 
 
 def build():
@@ -233,26 +275,6 @@ def build():
         # The lines read are log lines of the Part module
         FreeCAD.setLogLevel("Part", "Log")
         FreeCAD.Console.AttachObserver(observe)
-        valid = 0
-        for load in range(LOADS):
-            doc = FreeCAD.newDocument("DrainWaits")
-            for i in range(PLATES):
-                obj = doc.addObject("Part::Feature", "Plate%d" % i)
-                obj.Shape = plate(i, load)
-                obj.Placement.Base = FreeCAD.Vector(0, 0, 40 * (i + 1))
-                valid += 1 if obj.Shape.isValid() and len(obj.Shape.Faces) == 1 else 0
-            for i in range(SPHERES):
-                obj = doc.addObject("Part::Sphere", "S%d" % i)
-                obj.Radius = 8 + 0.01 * i + 0.001 * load
-                obj.Placement.Base = FreeCAD.Vector(30 * i, -40, 0)
-            doc.recompute()
-            doc.saveAs(PATH % load)
-            FreeCAD.closeDocument(doc.Name)
-        if not check("the plates are valid shapes of one face", valid == PLATES * LOADS,
-                     "%d of %d" % (valid, PLATES * LOADS)):
-            finish()
-            return
-        note("INFO %d plates of %d holes and %d spheres saved" % (PLATES, HOLES, SPHERES))
     except Exception:
         note("ABORT build:\n" + traceback.format_exc())
         finish()

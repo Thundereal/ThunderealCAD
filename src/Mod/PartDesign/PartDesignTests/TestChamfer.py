@@ -473,7 +473,7 @@ class TestChamferGroups(unittest.TestCase):
                     if item.filename == 'Document.xml':
                         data = re.sub(rb'" group="\d+"', b'"', data)
                     dst.writestr(item, data)
-            os.replace(rewritten, path)
+            ArchiveMembers.putBack(rewritten, path)
         FreeCAD.closeDocument(name)
         self.Doc = FreeCAD.openDocument(path)
         return self.Doc.getObject('Chamfer')

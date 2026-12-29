@@ -32,6 +32,7 @@ import ctypes.util
 import glob
 import os
 import sys
+import time
 import zipfile
 
 ZSTD_METHOD = 93
@@ -110,6 +111,24 @@ def members(path):
                 info.compress_type = zipfile.ZIP_DEFLATED
             out.append((info, data))
     return out
+
+
+def putBack(rewritten, path):
+    """`rewritten` in the place of the archive `path`, as os.replace() does it.
+
+    Tried for three seconds: on a managed Windows machine the replace of a
+    file just saved is refused now and then, for up to 0.65 s as measured,
+    with no process of ours holding it (register 1335). A refusal that lasts
+    is raised as it came.
+    """
+    until = time.monotonic() + 3.0
+    while True:
+        try:
+            return os.replace(rewritten, path)
+        except PermissionError:
+            if time.monotonic() >= until:
+                raise
+            time.sleep(0.1)
 
 
 _DOCUMENT_PARAMS = "User parameter:BaseApp/Preferences/Document"

@@ -4495,7 +4495,9 @@ void Document::onChanged(const Property* prop)
         // is not what the file is registered as (sec 27.7).
         if (d->history && !testStatus(VersionDoc))
             d->history->setPath(FileName.getStrValue());
-        d->namedFile = FileName.getStrValue();
+        // By a script. What the program names it by, an open or a save does:
+        // that file is the document's own
+        d->namedFile = d->bookkeeping ? std::string() : FileName.getStrValue();
         d->namedStamp = d->namedFile.empty() ? DiskStamp() : DiskStamp::of(d->namedFile);
     } else if (prop == &Uid) {
         std::string new_dir = getTransientDirectoryName(this->Uid.getValueStr(),this->FileName.getStrValue());

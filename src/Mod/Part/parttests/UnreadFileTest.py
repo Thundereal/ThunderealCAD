@@ -637,6 +637,31 @@ class UnreadFileTest(_Base):
                     self.assertEqual(wrong, [])
                     FreeCAD.closeDocument(doc.Name)
 
+    @unittest.skipUnless(sys.platform == "win32", "no piece of a file can be kept from us here")
+    def testAnotherFilesBytesAreNotTaken(self):
+        """Asked for again it is the entry that was there, not the one of that name in what
+        has been saved there since"""
+        for ext in FORMATS:
+            with self.subTest(ext=ext):
+                made = self.spaced(ext)
+                path, saved = self.path("place" + ext), self.path("without" + ext)
+                shutil.copyfile(made, path)
+                whole = self.failing(path)
+                doc = FreeCAD.openDocument(path)
+                doc.saveAs(saved, leaveOutUnread=True)
+                whole()
+                other = FreeCAD.openDocument(made)
+                other.Plain.Shape = Part.makeCylinder(3, 4)
+                other.saveAs(path)
+                FreeCAD.closeDocument(other.Name)
+                doc.Label = doc.Label + "a"
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                doc = FreeCAD.openDocument(saved)
+                self.assertEqual(self.size(doc, "Plain", "Shape"), 0)
+                self.assertFalse(doc.Plain.isValid())
+                FreeCAD.closeDocument(doc.Name)
+
     def testWithoutTheMemoryItIsStillToBeRead(self):
         """No damage of the file: told once, read again once there is room, and no save
         writes an empty shape for it"""

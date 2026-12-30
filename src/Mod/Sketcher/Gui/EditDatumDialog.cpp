@@ -99,18 +99,13 @@ EditDatumDialog::EditDatumDialog(ViewProviderSketch* vp, int ConstrNbr)
     , success(false)
 {
     sketch = vp->getSketchObject();
-    const std::vector<Sketcher::Constraint*>& Constraints = sketch->Constraints.getValues();
-    Constr = Constraints[ConstrNbr];
 }
 
 EditDatumDialog::EditDatumDialog(Sketcher::SketchObject* pcSketch, int ConstrNbr)
     : sketch(pcSketch)
     , ConstrNbr(ConstrNbr)
     , success(false)
-{
-    const std::vector<Sketcher::Constraint*>& Constraints = sketch->Constraints.getValues();
-    Constr = Constraints[ConstrNbr];
-}
+{}
 
 EditDatumDialog::~EditDatumDialog()
 {}
@@ -128,6 +123,7 @@ int EditDatumDialog::exec(bool atCursor)
     }
 
     // Return if constraint doesn't have editable value
+    const Sketcher::Constraint* Constr = sketch->Constraints[ConstrNbr];
     if (Constr->isDimensional()) {
 
         if (sketch->hasConflicts()) {
@@ -253,8 +249,10 @@ int EditDatumDialog::exec(bool atCursor)
 void EditDatumDialog::accepted()
 {
     Base::Quantity newQuant = ui_ins_datum->labelEdit->value();
-    if (newQuant.isQuantity() || (Constr->Type == Sketcher::SnellsLaw && newQuant.isDimensionless())
-        || (Constr->Type == Sketcher::Weight && newQuant.isDimensionless())) {
+    // asked now: the Reference box puts a new list of constraints in (register 1525)
+    const auto type = sketch->Constraints[ConstrNbr]->Type;
+    if (newQuant.isQuantity() || (type == Sketcher::SnellsLaw && newQuant.isDimensionless())
+        || (type == Sketcher::Weight && newQuant.isDimensionless())) {
 
         // save the value for the history
         ui_ins_datum->labelEdit->pushToHistory();

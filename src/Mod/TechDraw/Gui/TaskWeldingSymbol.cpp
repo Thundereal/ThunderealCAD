@@ -52,9 +52,6 @@ using namespace TechDrawGui;
 TaskWeldingSymbol::TaskWeldingSymbol(TechDraw::DrawLeaderLine* leadFeat) :
     ui(new Ui_TaskWeldingSymbol),
     m_leadFeat(leadFeat),
-    m_weldFeat(nullptr),
-    m_arrowFeat(nullptr),
-    m_otherFeat(nullptr),
     m_btnOK(nullptr),
     m_btnCancel(nullptr),
     m_createMode(true),
@@ -81,10 +78,7 @@ TaskWeldingSymbol::TaskWeldingSymbol(TechDraw::DrawLeaderLine* leadFeat) :
 //ctor for edit
 TaskWeldingSymbol::TaskWeldingSymbol(TechDraw::DrawWeldSymbol* weld) :
     ui(new Ui_TaskWeldingSymbol),
-    m_leadFeat(nullptr),
     m_weldFeat(weld),
-    m_arrowFeat(nullptr),
-    m_otherFeat(nullptr),
     m_btnOK(nullptr),
     m_btnCancel(nullptr),
     m_createMode(false),
@@ -580,6 +574,11 @@ void TaskWeldingSymbol::enableTaskButtons(bool enable)
 
 //******************************************************************************
 
+std::vector<App::DocumentObjectT> TaskWeldingSymbol::standsOn() const
+{
+    return {m_leadFeat.name(), m_weldFeat.name()};
+}
+
 bool TaskWeldingSymbol::accept()
 {
 //    Base::Console().Message("TWS::accept()\n");
@@ -628,6 +627,7 @@ TaskDlgWeldingSymbol::TaskDlgWeldingSymbol(TechDraw::DrawLeaderLine* leader)
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgWeldingSymbol::TaskDlgWeldingSymbol(TechDraw::DrawWeldSymbol* weld)
@@ -638,6 +638,7 @@ TaskDlgWeldingSymbol::TaskDlgWeldingSymbol(TechDraw::DrawWeldSymbol* weld)
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgWeldingSymbol::~TaskDlgWeldingSymbol()

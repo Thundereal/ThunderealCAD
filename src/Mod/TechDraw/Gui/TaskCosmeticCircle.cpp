@@ -223,6 +223,11 @@ void TaskCosmeticCircle::updateCosmeticCircle(void)
 
 //******************************************************************************
 
+std::vector<App::DocumentObjectT> TaskCosmeticCircle::standsOn() const
+{
+    return {m_partFeat.name()};
+}
+
 bool TaskCosmeticCircle::accept()
 {
     if (m_createMode) {
@@ -262,6 +267,7 @@ TaskDlgCosmeticCircle::TaskDlgCosmeticCircle(TechDraw::DrawViewPart* partFeat,
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgCosmeticCircle::TaskDlgCosmeticCircle(TechDraw::DrawViewPart* partFeat,
@@ -273,6 +279,7 @@ TaskDlgCosmeticCircle::TaskDlgCosmeticCircle(TechDraw::DrawViewPart* partFeat,
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgCosmeticCircle::~TaskDlgCosmeticCircle()

@@ -27,6 +27,7 @@
 #include <QString>
 
 #include <Base/Vector3D.h>
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -43,7 +44,6 @@ class DrawPage;
 
 namespace TechDrawGui
 {
-class MDIViewPage;
 class Ui_TaskProjGroup;
 class ViewProviderProjGroup;
 
@@ -68,6 +68,8 @@ public:
                      QPushButton* btnApply);
 
     void updateTask();
+    /// The group and its page, by name; not its views, which the panel itself takes away
+    std::vector<App::DocumentObjectT> standsOn() const;
     std::pair<int, int> nearestFraction(double val, long int maxDenom = 999) const;
     // Sets the numerator and denominator widgets to match newScale
     void setFractionalScale(double newScale);
@@ -104,11 +106,9 @@ protected Q_SLOTS:
     void scaleManuallyChanged(int unused);
 
 private:
-    TechDraw::DrawPage* m_page;
-    MDIViewPage* m_mdi;
-
     std::unique_ptr<Ui_TaskProjGroup> ui;
-    TechDraw::DrawProjGroup* multiView;
+    App::HeldObject<TechDraw::DrawPage> m_page;
+    App::HeldObject<TechDraw::DrawProjGroup> multiView;
     bool m_createMode;
 
     bool blockUpdate;
@@ -119,7 +119,6 @@ private:
     QPushButton* m_btnCancel;
     QPushButton* m_btnApply;
 
-    std::vector<App::DocumentObject*> m_saveSource;
     std::string    m_saveProjType;
     std::string    m_saveScaleType;
     double         m_saveScale;
@@ -141,9 +140,6 @@ public:
     TaskDlgProjGroup(TechDraw::DrawProjGroup* featView, bool mode);
     ~TaskDlgProjGroup() override;
 
-    const ViewProviderProjGroup * getViewProvider() const { return viewProvider; }
-    TechDraw::DrawProjGroup * getMultiView() const { return multiView; }
-
     QDialogButtonBox::StandardButtons getStandardButtons() const override
     { return QDialogButtonBox::Ok | QDialogButtonBox::Apply | QDialogButtonBox::Cancel; }
     void modifyStandardButtons(QDialogButtonBox* box) override;
@@ -163,10 +159,6 @@ public:
     void setCreateMode(bool mode);
 
     void update();
-
-protected:
-    const ViewProviderProjGroup *viewProvider;
-    TechDraw::DrawProjGroup *multiView;
 
 private:
     TaskProjGroup * widget;

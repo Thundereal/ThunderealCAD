@@ -25,6 +25,7 @@
 
 #include <QTimer>
 #include <Base/Parameter.h>
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -63,6 +64,8 @@ public:
     /// in an edit where each is a step of its own (Gui::EditSteps,
     /// PerViewEdit)
     bool holdsTransaction() const;
+    /// The base view, its page, and the section once there is one, by name
+    std::vector<App::DocumentObjectT> standsOn() const;
 
     /// Gives \a section the identifier \a symbol, as a command. A label the
     /// section was given -- not one the user typed -- is made again from it:
@@ -71,6 +74,8 @@ public:
 
 protected:
     void init();
+    /// The document, null once it is closed
+    App::Document* document() const;
     void changeEvent(QEvent *event) override;
 
     bool apply(bool forceUpdate = false);
@@ -112,8 +117,9 @@ private:
     void setupTransaction();
 
     std::unique_ptr<Ui_TaskSectionView> ui;
-    TechDraw::DrawViewPart* m_base;
-    TechDraw::DrawViewSection* m_section;
+    App::HeldObject<TechDraw::DrawViewPart> m_base;
+    App::HeldObject<TechDraw::DrawPage> m_page;
+    App::HeldObject<TechDraw::DrawViewSection> m_section;
     std::string m_symbol;
     Base::Vector3d m_normal;
     Base::Vector3d m_direction;
@@ -122,8 +128,6 @@ private:
     std::string m_dirName;
     std::string m_sectionName;
     std::string m_baseName;
-    App::Document* m_doc;
-
     bool m_createMode;
 
     std::string m_saveBaseName;

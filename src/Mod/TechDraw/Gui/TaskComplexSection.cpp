@@ -65,9 +65,8 @@ TaskComplexSection::TaskComplexSection(TechDraw::DrawPage* page, TechDraw::DrawV
     ui(new Ui_TaskComplexSection),
     m_page(page),
     m_baseView(baseView),
-    m_section(nullptr),
-    m_shapes(shapes),
-    m_xShapes(xShapes),
+    m_shapes(App::toBeHeld(shapes)),
+    m_xShapes(App::toBeHeld(xShapes)),
     m_profileObject(profileObject),
     m_profileSubs(profileSubs),
     m_dirName("Aligned"),
@@ -80,7 +79,6 @@ TaskComplexSection::TaskComplexSection(TechDraw::DrawPage* page, TechDraw::DrawV
 {
     m_sectionName = std::string();
     if (m_page) {
-        m_doc = m_page->getDocument();
         m_savePageName = m_page->getNameInDocument();
     }
     if (m_baseView) {
@@ -98,10 +96,7 @@ TaskComplexSection::TaskComplexSection(TechDraw::DrawPage* page, TechDraw::DrawV
 //ctor for edit
 TaskComplexSection::TaskComplexSection(TechDraw::DrawComplexSection* complexSection) :
     ui(new Ui_TaskComplexSection),
-    m_page(nullptr),
-    m_baseView(nullptr),
     m_section(complexSection),
-    m_profileObject(nullptr),
     m_dirName("Aligned"),
     m_createMode(false),
     m_applyDeferred(0),
@@ -111,7 +106,6 @@ TaskComplexSection::TaskComplexSection(TechDraw::DrawComplexSection* complexSect
     m_scaleEdited(false)
 {
     m_sectionName = m_section->getNameInDocument();
-    m_doc = m_section->getDocument();
     m_page = m_section->findParentPage();
     // port of upstream 4e4d16795c
     if (!m_page) {
@@ -124,8 +118,8 @@ TaskComplexSection::TaskComplexSection(TechDraw::DrawComplexSection* complexSect
         m_saveBaseName = m_baseView->getNameInDocument();
     }
 
-    m_shapes = m_section->Source.getValues();
-    m_xShapes = m_section->XSource.getValues();
+    m_shapes = App::toBeHeld(m_section->Source.getValues());
+    m_xShapes = App::toBeHeld(m_section->XSource.getValues());
     m_profileObject = m_section->CuttingToolWireObject.getValue();
 
     ui->setupUi(this);
@@ -136,6 +130,11 @@ TaskComplexSection::TaskComplexSection(TechDraw::DrawComplexSection* complexSect
     m_applyDeferred = 0;//setting the direction widgets causes an increment of the deferred count,
                         //so we reset the counter and the message.
     ui->lPendingUpdates->setText(QString());
+}
+
+std::vector<App::DocumentObjectT> TaskComplexSection::standsOn() const
+{
+    return {m_page.name(), m_baseView.name(), m_profileObject.name(), m_section.name()};
 }
 
 void TaskComplexSection::setUiPrimary()
@@ -265,8 +264,8 @@ void TaskComplexSection::saveSectionState()
         m_saved = true;
     }
     if (m_baseView) {
-        m_shapes = m_baseView->Source.getValues();
-        m_xShapes = m_baseView->XSource.getValues();
+        m_shapes = App::toBeHeld(m_baseView->Source.getValues());
+        m_xShapes = App::toBeHeld(m_baseView->XSource.getValues());
     }
 }
 
@@ -302,8 +301,8 @@ void TaskComplexSection::onSectionObjectsUseSelectionClicked()
             newSelection.push_back(sel.getObject());
         }
     }
-    m_shapes = newSelection;
-    m_xShapes = newXSelection;
+    m_shapes = App::toBeHeld(newSelection);
+    m_xShapes = App::toBeHeld(newXSelection);
     ui->leSectionObjects->setText(sourcesToString());
 }
 
@@ -473,12 +472,12 @@ QString TaskComplexSection::sourcesToString()
         }
     }
     else {
-        for (auto& obj : m_shapes) {
+        for (auto obj : App::thoseThere(m_shapes)) {
             result += currentSeparator + Base::Tools::fromStdString(obj->getNameInDocument())
                 + QString::fromUtf8(" / ") + Base::Tools::fromStdString(obj->Label.getValue());
         }
         currentSeparator = QString();
-        for (auto& obj : m_xShapes) {
+        for (auto obj : App::thoseThere(m_xShapes)) {
             result += currentSeparator + Base::Tools::fromStdString(obj->getNameInDocument())
                 + QString::fromUtf8(" / ") + Base::Tools::fromStdString(obj->Label.getValue());
         }
@@ -614,13 +613,13 @@ void TaskComplexSection::createComplexSection()
                 m_section->SectionNormal.setValue(m_saveNormal);
                 m_section->XDirection.setValue(m_saveXDir);
             }
-            m_section->Source.setValues(m_shapes);
-            m_section->XSource.setValues(m_xShapes);
+            m_section->Source.setValues(App::thoseThere(m_shapes));
+            m_section->XSource.setValues(App::thoseThere(m_xShapes));
         }
         m_section->CuttingToolWireObject.setValue(m_profileObject);
         m_section->SectionDirection.setValue("Aligned");
-        m_section->Source.setValues(m_shapes);
-        m_section->XSource.setValues(m_xShapes);
+        m_section->Source.setValues(App::thoseThere(m_shapes));
+        m_section->XSource.setValues(App::thoseThere(m_xShapes));
 
         //auto orientation of view relative to base view
         double viewDirectionAngle = m_compass->positiveValue();
@@ -667,8 +666,8 @@ void TaskComplexSection::updateComplexSection()
         }
         else {
             //without a baseView, our choice of SectionNormal and XDirection may well be wrong
-            m_section->Source.setValues(m_shapes);
-            m_section->XSource.setValues(m_xShapes);
+            m_section->Source.setValues(App::thoseThere(m_shapes));
+            m_section->XSource.setValues(App::thoseThere(m_xShapes));
         }
 
         //auto orientation of view relative to base view
@@ -690,26 +689,12 @@ void TaskComplexSection::failNoObject(void)
 
 bool TaskComplexSection::isBaseValid()
 {
-    if (!m_baseView)
-        return false;
-
-    App::DocumentObject* baseObj = m_doc->getObject(m_saveBaseName.c_str());
-    if (!baseObj)
-        return false;
-
-    return true;
+    return m_baseView.get();
 }
 
 bool TaskComplexSection::isSectionValid()
 {
-    if (!m_section)
-        return false;
-
-    App::DocumentObject* sectionObj = m_doc->getObject(m_sectionName.c_str());
-    if (!sectionObj)
-        return false;
-
-    return true;
+    return m_section.get();
 }
 
 //get required rotation from input angle in [0, 360]
@@ -751,8 +736,10 @@ bool TaskComplexSection::reject()
 
     if (m_createMode) {
         std::string SectionName = m_section->getNameInDocument();
-        Gui::cmdAppObjectArgs(m_page, "removeView(%s)", Gui::Command::getObjectCmd(m_section));
-        Gui::cmdAppDocumentArgs(m_doc, "removeObject('%s')", SectionName);
+        if (m_page) {
+            Gui::cmdAppObjectArgs(m_page, "removeView(%s)", Gui::Command::getObjectCmd(m_section));
+        }
+        Gui::cmdAppDocumentArgs(m_section->getDocument(), "removeObject('%s')", SectionName);
     } else {
         if (m_modelIsDirty) {
             restoreSectionState();
@@ -792,6 +779,7 @@ TaskDlgComplexSection::TaskDlgComplexSection(TechDraw::DrawPage* page,
                                    widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgComplexSection::TaskDlgComplexSection(TechDraw::DrawComplexSection* complexSection)
@@ -803,6 +791,7 @@ TaskDlgComplexSection::TaskDlgComplexSection(TechDraw::DrawComplexSection* compl
                                    widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgComplexSection::~TaskDlgComplexSection() {}

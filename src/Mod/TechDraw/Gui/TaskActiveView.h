@@ -23,6 +23,7 @@
 #ifndef TECHDRAWGUI_TASKACTIVEVIEW_H
 #define TECHDRAWGUI_TASKACTIVEVIEW_H
 
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -58,6 +59,8 @@ public Q_SLOTS:
 public:
     virtual bool accept();
     virtual bool reject();
+    /// The page, by name
+    std::vector<App::DocumentObjectT> standsOn() const;
     void updateTask();
     void saveButtons(QPushButton* btnOK,
                      QPushButton* btnCancel);
@@ -74,8 +77,8 @@ protected:
 private:
     std::unique_ptr<Ui_TaskActiveView> ui;
 
-    TechDraw::DrawPage*       m_pageFeat;
-    TechDraw::DrawViewImage*  m_imageFeat;
+    App::HeldObject<TechDraw::DrawPage> m_pageFeat;
+    App::HeldObject<TechDraw::DrawViewImage> m_imageFeat;
 
     QPushButton* m_btnOK;
     QPushButton* m_btnCancel;

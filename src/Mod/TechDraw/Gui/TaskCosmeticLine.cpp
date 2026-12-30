@@ -235,6 +235,11 @@ void TaskCosmeticLine::updateCosmeticLine(void)
 
 //******************************************************************************
 
+std::vector<App::DocumentObjectT> TaskCosmeticLine::standsOn() const
+{
+    return {m_partFeat.name()};
+}
+
 bool TaskCosmeticLine::accept()
 {
     if (m_createMode) {
@@ -274,6 +279,7 @@ TaskDlgCosmeticLine::TaskDlgCosmeticLine(TechDraw::DrawViewPart* partFeat,
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgCosmeticLine::TaskDlgCosmeticLine(TechDraw::DrawViewPart* partFeat,
@@ -285,6 +291,7 @@ TaskDlgCosmeticLine::TaskDlgCosmeticLine(TechDraw::DrawViewPart* partFeat,
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgCosmeticLine::~TaskDlgCosmeticLine()

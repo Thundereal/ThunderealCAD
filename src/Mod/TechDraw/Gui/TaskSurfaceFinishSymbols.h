@@ -23,6 +23,7 @@
 #ifndef TECHDRAWGUI_TASKSURFACEFINISHSYMBOLS_H
 #define TECHDRAWGUI_TASKSURFACEFINISHSYMBOLS_H
 
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -83,6 +84,8 @@ public:
 
     virtual bool accept();
     virtual bool reject();
+    /// The view, by name
+    std::vector<App::DocumentObjectT> standsOn() const;
     void updateTask();
 
 protected:
@@ -94,7 +97,7 @@ private:
                      anyMethodAll, removeProhibitAll, removeRequiredAll};
     QPixmap baseSymbol(symbolType type);
     std::string completeSymbol();
-    TechDraw::DrawViewPart* selectedView;
+    App::HeldObject<TechDraw::DrawViewPart> selectedView;
     QGraphicsScene* symbolScene;     //note this is not QGSPage, but another scene only used to
                                      //display symbols in this task's ui
     std::vector<std::string> raValues, laySymbols, roughGrades;

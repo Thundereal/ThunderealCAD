@@ -200,6 +200,17 @@ void DrawGuiUtil::showCreationDialog(Gui::TaskView::TaskDialog* dlg)
     Gui::Control().showDialog(dlg);
 }
 
+void DrawGuiUtil::removeMade(App::DocumentObject* obj, const char* step)
+{
+    if (!obj || !obj->isAttachedToDocument()) {
+        return;
+    }
+    App::Document* doc = obj->getDocument();
+    Gui::Command::openCommand(step);
+    doc->removeObject(obj->getNameInDocument());
+    Gui::Command::commitCommand();
+}
+
 namespace
 {
 

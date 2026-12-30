@@ -23,6 +23,7 @@
 #ifndef TECHDRAWGUI_TASKCENTERLINE_H
 #define TECHDRAWGUI_TASKCENTERLINE_H
 
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -69,6 +70,8 @@ public:
 
     virtual bool accept();
     virtual bool reject();
+    /// The view and its page, by name
+    std::vector<App::DocumentObjectT> standsOn() const;
     virtual void setCreateMode(bool mode) { m_createMode = mode; }
     virtual bool getCreateMode() const { return m_createMode; }
     void updateTask();
@@ -95,8 +98,8 @@ protected:
 private:
     std::unique_ptr<Ui_TaskCenterLine> ui;
 
-    TechDraw::DrawViewPart* m_partFeat;
-    TechDraw::DrawPage* m_basePage;
+    App::HeldObject<TechDraw::DrawViewPart> m_partFeat;
+    App::HeldObject<TechDraw::DrawPage> m_basePage;
     bool m_createMode;
 
     QPushButton* m_btnOK;

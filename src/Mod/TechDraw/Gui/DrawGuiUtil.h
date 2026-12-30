@@ -90,6 +90,11 @@ class TechDrawGuiExport DrawGuiUtil {
      */
     static void showCreationDialog(Gui::TaskView::TaskDialog* dlg);
 
+    /// Cancel's, for a panel that made \a obj: whether its step is aborted by
+    /// now or closed by something done after it, the object goes. A step of
+    /// its own named \a step then (register 1473)
+    static void removeMade(App::DocumentObject* obj, const char* step);
+
     /// The decimal places a dimension's text is written with, -1 for a text
     /// that names none
     static int decimalPlaces(const TechDraw::DrawViewDimension* dim);

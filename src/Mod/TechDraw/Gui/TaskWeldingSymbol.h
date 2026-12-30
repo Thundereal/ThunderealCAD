@@ -23,6 +23,7 @@
 #ifndef TECHDRAWGUI_TASKWELDINGSYMBOL_H
 #define TECHDRAWGUI_TASKWELDINGSYMBOL_H
 
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -101,6 +102,8 @@ public:
 
     virtual bool accept();
     virtual bool reject();
+    /// The leader line, and the symbol in its edit, by name
+    std::vector<App::DocumentObjectT> standsOn() const;
     void updateTask();
     void saveButtons(QPushButton* btnOK,
                      QPushButton* btnCancel);
@@ -145,10 +148,10 @@ private:
     QIcon symbolIcon(QPushButton* button, const QString& path);
     std::unique_ptr<Ui_TaskWeldingSymbol> ui;
 
-    TechDraw::DrawLeaderLine* m_leadFeat;
-    TechDraw::DrawWeldSymbol* m_weldFeat;
-    TechDraw::DrawTileWeld*   m_arrowFeat;
-    TechDraw::DrawTileWeld*   m_otherFeat;
+    App::HeldObject<TechDraw::DrawLeaderLine> m_leadFeat;
+    App::HeldObject<TechDraw::DrawWeldSymbol> m_weldFeat;
+    App::HeldObject<TechDraw::DrawTileWeld> m_arrowFeat;
+    App::HeldObject<TechDraw::DrawTileWeld> m_otherFeat;
 
     TileImage m_arrowOut;
     TileImage m_otherOut;

@@ -32,6 +32,7 @@
 #include <App/Document.h>
 #include <Base/Console.h>
 #include <Base/Vector3D.h>
+#include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/CommandT.h>
@@ -42,6 +43,7 @@
 #include <Mod/TechDraw/App/DrawView.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
 
+#include "DrawGuiUtil.h"
 #include "TaskGeomHatch.h"
 #include "TaskReferenceList.h"
 #include "ui_TaskGeomHatch.h"
@@ -55,21 +57,20 @@ using namespace TechDrawGui;
 TaskGeomHatch::TaskGeomHatch(TechDraw::DrawGeomHatch* inHatch, TechDrawGui::ViewProviderGeomHatch* inVp, bool mode) :
     ui(new Ui_TaskGeomHatch),
     m_hatch(inHatch),
-    m_Vp(inVp),
     m_createMode(mode)
 {
     ui->setupUi(this);
     connect(ui->fcFile, &FileChooser::fileNameSelected, this, &TaskGeomHatch::onFileChanged);
 
-    m_source = m_hatch->Source.getValue();
+    m_source = dynamic_cast<TechDraw::DrawView*>(m_hatch->Source.getValue());
     getParameters();
     initUi();
     if (!m_createMode) {
         // Each change a step of its own, or the edit one held to OK, as the
         // other TechDraw edits take them; Cancel takes them back (register 396)
-        m_steps = new Gui::EditSteps(m_Vp, this);
+        m_steps = new Gui::EditSteps(inVp, this);
         if (!m_steps->isOn()) {
-            m_Vp->getDocument()->openCommand(
+            hatchView()->getDocument()->openCommand(
                 QT_TRANSLATE_NOOP("Command", "Edit geometric hatch"));
         }
         addReferences();
@@ -79,15 +80,31 @@ TaskGeomHatch::TaskGeomHatch(TechDraw::DrawGeomHatch* inHatch, TechDrawGui::View
     }
 }
 
+std::vector<App::DocumentObjectT> TaskGeomHatch::standsOn() const
+{
+    return {m_source.name(), m_hatch.name()};
+}
+
+TechDrawGui::ViewProviderGeomHatch* TaskGeomHatch::hatchView() const
+{
+    auto vp = dynamic_cast<TechDrawGui::ViewProviderGeomHatch*>(
+        Gui::Application::Instance->getViewProvider(m_hatch));
+    if (!vp) {
+        THROWM(Base::RuntimeError, "The hatch is deleted: " + m_hatch.name().getObjectName())
+    }
+    return vp;
+}
+
 void TaskGeomHatch::addReferences()
 {
-    auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(m_source);
+    // copies, by name as the panel's
+    App::HeldObject<TechDraw::DrawViewPart> dvp(dynamic_cast<TechDraw::DrawViewPart*>(m_source.get()));
     if (!dvp) {
         return;
     }
     auto box = new QGroupBox(tr("Faces"), this);
     auto boxLayout = new QVBoxLayout(box);
-    TechDraw::DrawGeomHatch* hatch = m_hatch;
+    App::HeldObject<TechDraw::DrawGeomHatch> hatch = m_hatch;
     m_refs = new TaskReferenceList(
         dvp, QStringList {QStringLiteral("Face")},
         [hatch]() { return hatch->Source.getSubValues(); },
@@ -149,8 +166,8 @@ void TaskGeomHatch::showGuesses()
     }
     if (guess != m_hatch->editGuess()) {
         m_hatch->setEditGuess(guess);
-        if (auto dv = dynamic_cast<TechDraw::DrawView*>(m_source)) {
-            dv->requestPaint();
+        if (m_source) {
+            m_source->requestPaint();
         }
     }
 }
@@ -234,16 +251,14 @@ void TaskGeomHatch::onScaleChanged()
 {
     m_scale = ui->sbScale->value().getValue();
     m_hatch->ScalePattern.setValue(ui->sbScale->value().getValue());
-    TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(m_source);
-    dv->requestPaint();
+    m_source->requestPaint();
 }
 
 void TaskGeomHatch::onRotationChanged()
 {
     m_rotation = ui->dsbRotation->value();
     m_hatch->PatternRotation.setValue(m_rotation);
-    TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(m_source);
-    dv->requestPaint();
+    m_source->requestPaint();
 }
 
 void TaskGeomHatch::onOffsetChanged()
@@ -251,34 +266,33 @@ void TaskGeomHatch::onOffsetChanged()
     Base::Vector3d offset(ui->dsbOffsetX->value(), ui->dsbOffsetY->value(), 0.0);
     m_offset = offset;
     m_hatch->PatternOffset.setValue(m_offset);
-    TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(m_source);
-    dv->requestPaint();
+    m_source->requestPaint();
 }
 
 void TaskGeomHatch::onLineWeightChanged()
 {
     m_weight =ui->sbWeight->value().getValue();
-    m_Vp->WeightPattern.setValue(ui->sbWeight->value().getValue());
-    TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(m_source);
-    dv->requestPaint();
+    hatchView()->WeightPattern.setValue(ui->sbWeight->value().getValue());
+    m_source->requestPaint();
 }
 
 void TaskGeomHatch::onColorChanged()
 {
     m_color.setValue<QColor>(ui->ccColor->color());
-    m_Vp->ColorPattern.setValue(m_color);
+    hatchView()->ColorPattern.setValue(m_color);
 }
 
 bool TaskGeomHatch::accept()
 {
-    TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(m_source);
     if (!m_steps) {
         // a creation: the values in its transaction, the one step committed
         updateValues();
         Gui::Command::updateActive();
         Gui::Command::commitCommand();
-        Gui::cmdGuiDocument(m_hatch, "resetEdit()");
-        dv->requestPaint();
+        Gui::cmdGuiDocument(m_hatch.get(), "resetEdit()");
+        if (m_source) {
+            m_source->requestPaint();
+        }
         return true;
     }
     // an edit: its changes are made as they come -- nothing set again here,
@@ -291,12 +305,14 @@ bool TaskGeomHatch::accept()
         m_steps->endEdit();
     }
     else {
-        Gui::Document* doc = m_Vp->getDocument();
+        Gui::Document* doc = hatchView()->getDocument();
         Gui::Command::updateActive();
         Gui::Command::commitCommand();
         doc->resetEdit();
     }
-    dv->requestPaint();
+    if (m_source) {
+        m_source->requestPaint();
+    }
     return true;
 }
 
@@ -304,22 +320,30 @@ bool TaskGeomHatch::reject()
 {
     if (!m_steps) {
         // a creation: aborted, the hatch it made gone with it
-        App::Document* doc = m_source->getDocument();
+        App::Document* doc = m_source.name().getDocument();
         Gui::Command::abortCommand();
+        DrawGuiUtil::removeMade(m_hatch, QT_TRANSLATE_NOOP("Command", "Create GeomHatch"));
         Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
-        doc->recompute();
+        if (doc) {
+            doc->recompute();
+        }
         return false;
     }
     // an edit: a guess dropped (it changed nothing), its own steps taken back,
     // or the transaction it holds aborted -- and the view drawn again as it is
     dropGuesses();
     if (!m_steps->reject()) {
-        Gui::Document* doc = m_Vp->getDocument();
-        doc->abortCommand();
-        doc->resetEdit();
+        // By name: the hatch may be what was deleted (register 1473)
+        if (Gui::Document* doc = Gui::Application::Instance->getDocument(
+                m_hatch.name().getDocumentName().c_str())) {
+            doc->abortCommand();
+            doc->resetEdit();
+        }
     }
     Gui::Command::updateActive();
-    static_cast<TechDraw::DrawView*>(m_source)->requestPaint();
+    if (m_source) {
+        m_source->requestPaint();
+    }
     return false;
 }
 
@@ -330,14 +354,14 @@ void TaskGeomHatch::getParameters()
     m_scale  = m_hatch->ScalePattern.getValue();
     m_rotation = m_hatch->PatternRotation.getValue();
     m_offset   = m_hatch->PatternOffset.getValue();
-    m_color  = m_Vp->ColorPattern.getValue();
-    m_weight = m_Vp->WeightPattern.getValue();
+    m_color  = hatchView()->ColorPattern.getValue();
+    m_weight = hatchView()->WeightPattern.getValue();
     if (!getCreateMode()) {
         m_origFile   = m_hatch->FilePattern.getValue();
         m_origName   = m_hatch->NamePattern.getValue();
         m_origScale  = m_hatch->ScalePattern.getValue();
-        m_origColor  = m_Vp->ColorPattern.getValue();
-        m_origWeight = m_Vp->WeightPattern.getValue();
+        m_origColor  = hatchView()->ColorPattern.getValue();
+        m_origWeight = hatchView()->WeightPattern.getValue();
         m_origRotation = m_hatch->PatternRotation.getValue();
         m_origOffset   = m_hatch->PatternOffset.getValue();
     }
@@ -355,9 +379,9 @@ void TaskGeomHatch::updateValues()
     m_scale = ui->sbScale->value().getValue();
     m_hatch->ScalePattern.setValue(m_scale);
     m_color.setValue<QColor>(ui->ccColor->color());
-    m_Vp->ColorPattern.setValue(m_color);
+    hatchView()->ColorPattern.setValue(m_color);
     m_weight = ui->sbWeight->value().getValue();
-    m_Vp->WeightPattern.setValue(m_weight);
+    hatchView()->WeightPattern.setValue(m_weight);
     m_hatch->PatternRotation.setValue(ui->dsbRotation->value());
 }
 
@@ -380,14 +404,14 @@ void TaskGeomHatch::changeEvent(QEvent *event)
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 TaskDlgGeomHatch::TaskDlgGeomHatch(TechDraw::DrawGeomHatch* inHatch, TechDrawGui::ViewProviderGeomHatch* inVp, bool mode) :
-    TaskDialog(),
-    viewProvider(nullptr)
+    TaskDialog()
 {
     widget  = new TaskGeomHatch(inHatch, inVp, mode);
     taskbox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("TechDraw_TreeView"),
                                          widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
     // A new hatch is made as the panel opens, outside an edit: an Undo with
     // the panel open takes it away, and nothing else closes the panel left
     // on it (port of upstream 024f80c8de, register 586)

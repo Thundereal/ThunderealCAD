@@ -2984,21 +2984,13 @@ class TaskAssemblyCreateJoint(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
     def eventFilter(self, watched, event):
         if self.jForm is not None and watched == self.jForm.featureList:
             if event.type() == QtCore.QEvent.ShortcutOverride:
-                if (
-                    hasattr(self, "deleteAction")
-                    and self.deleteAction.shortcut().matches(event.key())
-                    != QtGui.QKeySequence.NoMatch
-                ):
+                if hasattr(self, "deleteAction") and Gui.QtTools.isDeleteKey(event):
                     event.accept()
                     return True
                 return False
 
             elif event.type() == QtCore.QEvent.KeyPress:
-                if (
-                    hasattr(self, "deleteAction")
-                    and self.deleteAction.shortcut().matches(event.key())
-                    != QtGui.QKeySequence.NoMatch
-                ):
+                if hasattr(self, "deleteAction") and Gui.QtTools.isDeleteKey(event):
                     self.deleteAction.trigger()
                     return True  # Consume the event
 
@@ -3006,14 +2998,8 @@ class TaskAssemblyCreateJoint(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
 
     def createDeleteAction(self):
         """Create delete action with shortcut"""
-        try:
-            delete_sequence = Gui.QtTools.deleteKeySequence()
-        except AttributeError:
-            # fallback to standard key if there is no sequence defined
-            delete_sequence = QtGui.QKeySequence(QtCore.Qt.Key_Delete)
-
         self.deleteAction = QtGui.QAction("Remove", self.jForm)
-        self.deleteAction.setShortcut(delete_sequence)
+        self.deleteAction.setShortcut(Gui.QtTools.deleteKeySequence())
 
         self.deleteAction.setIcon(
             QtWidgets.QApplication.style().standardIcon(QtWidgets.QStyle.SP_DialogCancelButton)

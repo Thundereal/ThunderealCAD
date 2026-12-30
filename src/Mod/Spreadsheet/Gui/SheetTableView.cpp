@@ -48,6 +48,7 @@
 #include <Gui/CommandT.h>
 #include <Gui/MainWindow.h>
 #include <Gui/OverlayScrollBars.h>
+#include <Gui/Tools.h>
 #include <Gui/Widgets.h>
 #include <App/Range.h>
 #include "SpreadsheetDelegate.h"
@@ -941,6 +942,12 @@ bool SheetTableView::event(QEvent* event)
         // If this widget has focus, look for keyboard events that represent movement shortcuts
         // and handle them.
         QKeyEvent* kevent = static_cast<QKeyEvent*>(event);
+        // The table's own key press, not a cell editor's, which has the focus
+        // while it edits
+        if (Gui::QtTools::isDeleteKey(kevent)) {
+            deleteSelection();
+            return true;
+        }
         switch (kevent->key()) {
             case Qt::Key_Return:
                 [[fallthrough]];
@@ -962,16 +969,6 @@ bool SheetTableView::event(QEvent* event)
                 [[fallthrough]];
             case Qt::Key_Backtab:
                 finishEditWithMove(kevent->key(), kevent->modifiers());
-                return true;
-            // Also handle the delete key here (on macOS the key its keyboard
-            // calls delete is Backspace; this is the table's own key press,
-            // not a cell editor's, which has the focus while it edits):
-#ifdef FC_OS_MACOSX
-            case Qt::Key_Backspace:
-                [[fallthrough]];
-#endif
-            case Qt::Key_Delete:
-                deleteSelection();
                 return true;
             case Qt::Key_Escape:
                 sheet->setCopyOrCutRanges({});

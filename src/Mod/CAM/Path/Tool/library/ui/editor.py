@@ -121,12 +121,17 @@ class LibraryEditor(QWidget):
         self.form.TableList.selectionModel().clear()
 
     def eventFilter(self, obj, event):
+        if event.type() == QEvent.ShortcutOverride and self.form.TableList.hasFocus():
+            # the list's own while it has the focus, not the tools' beside it
+            if FreeCADGui.QtTools.isDeleteKey(event):
+                event.accept()
+                return True
         if event.type() == QEvent.KeyPress and self.form.TableList.hasFocus():
             if event.key() == Qt.Key_F2:
                 Path.Log.debug("F2 pressed on library list.")
                 self._on_rename_library_requested()
                 return True
-            elif event.key() == Qt.Key_Delete:
+            elif FreeCADGui.QtTools.isDeleteKey(event):
                 Path.Log.debug("Del pressed on library list.")
                 self._on_remove_library_requested()
                 return True

@@ -1679,6 +1679,7 @@ SET(FreeCADGui_SRCS
     FreeCADStyle.h
     ThemeManager.h
     Thumbnail.h
+    Tools.cpp
     Tools.h
     Utilities.h
     LiveViewInteraction.h

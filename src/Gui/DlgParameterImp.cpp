@@ -55,6 +55,7 @@
 #include "FileDialog.h"
 #include "MainWindow.h"
 #include "SpinBox.h"
+#include "Tools.h"
 #include "PrefWidgets.h"
 #include "ViewParams.h"
 
@@ -1328,18 +1329,10 @@ void ParameterGroup::contextMenuEvent ( QContextMenuEvent* event )
 
 void ParameterGroup::keyPressEvent (QKeyEvent* event)
 {
-    switch ( tolower(event->key()) )
-    {
-#ifdef FC_OS_MACOSX
-    case Qt::Key_Backspace:  // the key a Mac keyboard calls delete
-#endif
-    case Qt::Key_Delete:
-        {
-            onDeleteSelectedItem();
-        }   break;
-    default:
-            QTreeWidget::keyPressEvent(event);
-  }
+    if (QtTools::isDeleteKey(event))
+        onDeleteSelectedItem();
+    else
+        QTreeWidget::keyPressEvent(event);
 }
 
 void ParameterGroup::onDeleteSelectedItem()
@@ -1643,18 +1636,10 @@ void ParameterValue::contextMenuEvent ( QContextMenuEvent* event )
 
 void ParameterValue::keyPressEvent (QKeyEvent* event)
 {
-    switch ( tolower(event->key()) )
-    {
-#ifdef FC_OS_MACOSX
-    case Qt::Key_Backspace:  // the key a Mac keyboard calls delete
-#endif
-    case Qt::Key_Delete:
-        {
-            onDeleteSelectedItem();
-        }   break;
-    default:
-            QTreeWidget::keyPressEvent(event);
-  }
+    if (QtTools::isDeleteKey(event))
+        onDeleteSelectedItem();
+    else
+        QTreeWidget::keyPressEvent(event);
 }
 
 void ParameterValue::resizeEvent(QResizeEvent* event)

@@ -29,6 +29,7 @@ from typing import cast, List, Optional
 from PySide import QtCore, QtGui
 from PySide.QtGui import QMenu, QAction, QKeySequence
 import FreeCAD
+import FreeCADGui
 import Path
 from ...assets import AssetManager, AssetUri
 from ...toolbit import ToolBit
@@ -231,15 +232,28 @@ class LibraryBrowserWidget(ToolBitBrowserWidget, ToolBitTypeFilterMixin):
         duplicate_action.triggered.connect(self._on_duplicate_requested)
         self.addAction(duplicate_action)
 
-        remove_action = QAction(self)
-        remove_action.setShortcut(QKeySequence.Delete)
-        remove_action.triggered.connect(self._on_remove_from_library_requested)
-        self.addAction(remove_action)
+        # The key that deletes is taken by the list of tools itself: as a shortcut it is
+        # the program's Delete as well, in the main window, and then neither has it
+        self._tool_list_widget.installEventFilter(self)
 
         paste_action = QAction(self)
         paste_action.setShortcuts(QKeySequence.Paste)
         paste_action.triggered.connect(self._on_paste_requested)
         self.addAction(paste_action)
+
+    def eventFilter(self, watched, event):
+        """Takes the selected tools out of the library by the key that deletes."""
+        if (
+            watched == self._tool_list_widget
+            and event.type() in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress)
+            and event.modifiers() in (QtCore.Qt.NoModifier, QtCore.Qt.KeypadModifier)
+            and FreeCADGui.QtTools.isDeleteKey(event)
+        ):
+            event.accept()
+            if event.type() == QtCore.QEvent.KeyPress:
+                self._on_remove_from_library_requested()
+            return True
+        return super().eventFilter(watched, event)
 
     def _show_context_menu(self, position):
         """Shows the context menu at the given position."""
@@ -279,7 +293,7 @@ class LibraryBrowserWidget(ToolBitBrowserWidget, ToolBitTypeFilterMixin):
             action = context_menu.addAction(
                 "Remove from Library", self._on_remove_from_library_requested
             )
-            action.setShortcut(QtGui.QKeySequence.Delete)
+            action.setShortcut(FreeCADGui.QtTools.deleteKeySequence())
 
         # Only show "Delete from disk" when viewing 'all tools' (no library selected)
         if not has_library:

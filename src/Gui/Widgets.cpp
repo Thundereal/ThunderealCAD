@@ -1056,7 +1056,7 @@ void StatefulLabel::OnChange(Base::Subject<const char*>& rCaller, const char* rc
     else {
         for (const auto& state : _availableStates) {
             if (state.second.preferenceString == changedItem) {
-                _styleCache.erase(_styleCache.find(state.first));
+                _styleCache.erase(state.first);  // it may not be there
             }
         }
     }
@@ -1122,8 +1122,9 @@ void StatefulLabel::setState(QString state)
             return;
         }
         // else the stylesheet sets our appearance: make sure it recalculates the appearance:
+        // It has the program's style as it is. That one set as its own was kept past
+        // a change of the look, which deletes it, and the program ended.
         this->setStyleSheet(QString());
-        this->setStyle(qApp->style());
         this->style()->unpolish(this);
         this->style()->polish(this);
     }

@@ -48,6 +48,7 @@ from FreeCAD import Vector
 from FreeCAD import Console as FCC
 from draftutils import params
 from draftutils.utils import pyopen
+from freecad import usertext
 from freecad import writewhole
 
 if FreeCAD.GuiUp:
@@ -284,7 +285,7 @@ def parse(filename, doc):
     -------
     None
     """
-    filebuffer = pyopen(filename)
+    filebuffer = usertext.reader(filename)
     global objects
     objects = {}
     global color

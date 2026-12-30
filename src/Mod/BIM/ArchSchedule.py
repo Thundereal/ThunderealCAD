@@ -37,6 +37,7 @@ __url__ = "https://www.freecad.org"
 import FreeCAD
 
 from draftutils import params
+from freecad import usertext
 
 if FreeCAD.GuiUp:
     from PySide import QtCore, QtGui
@@ -905,7 +906,7 @@ class ArchScheduleTaskPanel:
             self.form.list.clearContents()
             import csv
 
-            with open(filename, "r") as csvfile:
+            with usertext.reader(filename) as csvfile:
                 r = 0
                 for row in csv.reader(csvfile):
                     self.form.list.insertRow(r)
@@ -980,7 +981,8 @@ class ArchScheduleTaskPanel:
 
         import csv
 
-        with open(filename, "w") as csvfile:
+        # Excel takes a file without the mark for one in the old code page
+        with open(filename, "w", newline="", encoding="utf-8-sig") as csvfile:
             csvfile = csv.writer(csvfile, delimiter=delimiter)
             csvfile.writerow(
                 [

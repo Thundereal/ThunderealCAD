@@ -50,7 +50,7 @@ import PathScripts.PathUtils as PathUtils
 import os
 import re
 from PySide.QtCore import QT_TRANSLATE_NOOP
-from builtins import open as pyopen
+from freecad import usertext
 
 if FreeCAD.GuiUp:
     import Path.Op.Gui.Custom as PathCustomGui
@@ -185,7 +185,7 @@ def _identifygcodeByToolNumberList(filename):
     Path.Log.track(filename)
     gcodeByToolNumberList = []
 
-    gfile = pyopen(filename)
+    gfile = usertext.reader(filename)
     gcode = gfile.read()
     gfile.close()
 

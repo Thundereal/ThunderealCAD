@@ -30,6 +30,7 @@ import re
 
 import FreeCAD
 import FreeCADGui
+from freecad import usertext
 
 
 def _parse_vector(text):
@@ -518,7 +519,7 @@ class BIM_ProjectManager:
         preset = self.form.presets.itemText(preset)
         pfile = os.path.join(FreeCAD.getUserAppDataDir(), "BIM", preset + ".txt")
         if os.path.exists(pfile):
-            f = open(pfile, "r")
+            f = usertext.reader(pfile)
             buf = f.read()
             f.close()
             lines = buf.split("\n")

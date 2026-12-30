@@ -37,6 +37,7 @@ import Part
 import Mesh
 import MeshPart
 import importDXF
+from freecad import usertext
 
 __title__ = "FreeCAD OpenSCAD Workbench - Utility Functions"
 __author__ = "Sebastian Hoogen"
@@ -198,7 +199,7 @@ def call_openscad_with_pipes(input_filename, output_filename, output_extension, 
     transfer_directory = tempfile.gettempdir()
 
     # Load the data back in from our tempfile:
-    with open(input_filename) as datafile:
+    with usertext.reader(input_filename) as datafile:
         openscad_data = datafile.read()
         # On the command line this looks like:
         #   $ cat myfile.scad | openscad --export-format csg -o - -

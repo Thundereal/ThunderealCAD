@@ -25,6 +25,7 @@ import FreeCAD, Part, os, FreeCADGui
 from FreeCAD import Base
 from math import *
 import ImportGui
+from freecad import usertext
 
 # Python's own, before the open() of this module takes its name. It was saved
 # only where open.__module__ is "__builtin__" or "io", and that is "_io" now
@@ -75,7 +76,7 @@ def insert(filename,docname):
 
 def process_emn(doc,filename):
    """process_emn(document, filename)-> adds emn geometry from emn file"""
-   emnfile=pythonopen(filename, "r")
+   emnfile=usertext.reader(filename)
    emn_unit=1.0 #presume millimeter like emn unit
    emn_version=2 #presume emn_version 2
    board_thickness=0 #presume 0 board height
@@ -228,7 +229,7 @@ def split_records(line_record):
 def process_emp(doc,filename,placement,board_thickness):
    """process_emp(doc,filename,placement,board_thickness) -> place components from emn file to board"""
    filename=filename.partition(".emn")[0]+".emp"
-   empfile=pythonopen(filename, "r")
+   empfile=usertext.reader(filename)
    emp_unit=1.0 #presume millimeter like emn unit
    emp_version=2 #presume emn_version 2
    comp_height=0 #presume 0 part height

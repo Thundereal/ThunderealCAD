@@ -34,6 +34,7 @@ from draftobjects.base import DraftObject
 from draftutils import gui_utils
 from draftutils.messages import _err, _log
 from draftutils.translate import translate
+from freecad import usertext
 
 
 class Hatch(DraftObject):
@@ -243,7 +244,7 @@ class Hatch(DraftObject):
         """returns a list of pattern names found in a PAT file"""
         patterns = []
         if os.path.exists(filename):
-            with open(filename) as patfile:
+            with usertext.reader(filename) as patfile:
                 for line in patfile:
                     if line.startswith("*"):
                         patterns.append(line.split(",")[0][1:])

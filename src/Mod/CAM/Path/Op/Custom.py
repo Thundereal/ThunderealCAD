@@ -27,6 +27,7 @@ import os
 import Path
 import Path.Op.Base as PathOp
 import Constants
+from freecad import usertext
 
 from PySide.QtCore import QT_TRANSLATE_NOOP
 
@@ -212,7 +213,7 @@ class ObjectCustom(PathOp.ObjectOp):
                     translate("PathCustom", "Custom file %s could not be found.") % obj.GcodeFile
                 )
             else:
-                with open(gcode_file) as fd:
+                with usertext.reader(gcode_file) as fd:
                     for i, line in enumerate(fd.readlines()):
                         line = line.strip()
                         line = self.parseExpressions(obj, line, i)

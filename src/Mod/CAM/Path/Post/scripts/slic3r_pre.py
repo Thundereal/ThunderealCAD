@@ -30,7 +30,7 @@ This is an preprocessor to read gcode files produced from slic3r.
 import os
 import Path
 import FreeCAD
-from builtins import open as pyopen
+from freecad import usertext
 
 
 def open(filename):
@@ -42,7 +42,7 @@ def open(filename):
 
 def insert(filename, docname):
     "called when freecad imports a file"
-    gfile = pyopen(filename)
+    gfile = usertext.reader(filename)
     gcode = gfile.read()
     gfile.close()
     gcode = parse(gcode)

@@ -53,7 +53,7 @@ import FreeCAD
 import Path
 import os
 import Path
-from builtins import open as pyopen
+from freecad import usertext
 
 AXIS = (
     "X",
@@ -76,7 +76,7 @@ def insert(filename, docname):
     """called when freecad imports a file
     This insert expects parse to return a list of strings
     each string will become a separate path"""
-    gfile = pyopen(filename)
+    gfile = usertext.reader(filename)
     gcode = gfile.read()
     gfile.close()
     gcode = parse(gcode)

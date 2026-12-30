@@ -31,6 +31,7 @@ from pathlib import Path
 import yaml
 
 import FreeCAD
+from freecad import usertext
 
 
 unicode = str
@@ -135,7 +136,7 @@ def getModelFromPath(filePath):
     """
     try:
         path = Path(filePath)
-        stream = open(path.absolute(), "r")
+        stream = usertext.reader(path.absolute())
         model = yaml.safe_load(stream)
 
         base = "Model"

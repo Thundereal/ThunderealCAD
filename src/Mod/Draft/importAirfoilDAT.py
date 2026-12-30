@@ -46,7 +46,7 @@ import Part
 from FreeCAD import Vector
 from FreeCAD import Console as FCC
 from draftmake import make_wire
-from draftutils.utils import pyopen
+from freecad import usertext
 
 if FreeCAD.GuiUp:
     from draftutils.translate import translate
@@ -133,7 +133,7 @@ def process(filename):
     _regex = r"^\s*" + xval + r"\,?\s*" + yval + r"\s*$"
 
     regex = re.compile(_regex)
-    afile = pyopen(filename, "r")
+    afile = usertext.reader(filename)
     # read the airfoil name which is always in the first line
     airfoilname = afile.readline().strip()
 

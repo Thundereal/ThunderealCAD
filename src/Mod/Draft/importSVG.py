@@ -69,6 +69,7 @@ from draftutils.utils import svg_precision
 from draftutils.translate import translate
 from draftutils.messages import _err, _msg, _wrn
 from draftutils.utils import pyopen
+from freecad import usertext
 from freecad import writewhole
 from SVGPath import SvgPathParser
 import xml.etree.ElementTree as ET
@@ -1215,8 +1216,7 @@ def getContents(filename, tag, stringmode=False):
     if stringmode:
         contents = filename
     else:
-        # Use the native Python open which was saved as `pyopen`
-        f = pyopen(filename)
+        f = usertext.reader(filename)
         contents = f.read()
         f.close()
 

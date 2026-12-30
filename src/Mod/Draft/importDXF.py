@@ -52,6 +52,7 @@ TEXTSCALING = 1.35
 # the minimum version of the dxfLibrary needed to run
 CURRENTDXFLIB = 1.42
 
+import codecs
 import sys
 import os
 import math
@@ -88,6 +89,7 @@ from draftutils import groups
 from draftutils import params
 from draftutils import utils
 from draftutils.utils import pyopen
+from freecad import usertext
 from freecad import writewhole
 from PySide import QtCore, QtGui
 
@@ -4088,6 +4090,26 @@ class dxfcounter:
         return format(self.count, "02x")
 
 
+def _dxfEscape(error):
+    r"""Letters the code page has not, as DXF knows them: \U+XXXX"""
+    data = error.object[error.start : error.end].encode("utf-16-be")
+    units = (data[i : i + 2].hex().upper() for i in range(0, len(data), 2))
+    return "".join("\\U+" + unit for unit in units), error.end
+
+
+codecs.register_error("freecad.dxf", _dxfEscape)
+
+
+def _openPage(path):
+    """The file for a page, whose format (AC1009) is older than UTF-8 in DXF
+
+    On Windows it is in the system's code page, which such a file is read in.
+    """
+    if sys.platform == "win32":
+        return pyopen(path, "w", encoding=usertext.code_page(), errors="freecad.dxf")
+    return pyopen(path, "w")
+
+
 def exportPage(page, filename):
     """Export a page created with Drawing or TechDraw workbenches.
 
@@ -4163,7 +4185,7 @@ def exportPage(page, filename):
     c = dxfcounter()
     pat = re.compile(r"(_handle_)")
     template = pat.sub(c.incr, template)
-    with writewhole.whole(filename) as path, pyopen(path, "w") as f:
+    with writewhole.whole(filename) as path, _openPage(path) as f:
         f.write(template)
 
 

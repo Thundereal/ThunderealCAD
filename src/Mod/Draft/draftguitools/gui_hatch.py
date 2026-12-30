@@ -31,6 +31,7 @@ from draftguitools import gui_base
 from draftutils import params
 from draftutils.todo import todo
 from draftutils.translate import QT_TRANSLATE_NOOP, translate
+from freecad import usertext
 
 
 class Draft_Hatch(gui_base.GuiCommandNeedsSelection):
@@ -139,7 +140,7 @@ class Draft_Hatch_TaskPanel:
         """returns a list of pattern names found in a PAT file"""
         patterns = []
         if os.path.exists(filename):
-            with open(filename) as patfile:
+            with usertext.reader(filename) as patfile:
                 for line in patfile:
                     if line.startswith("*"):
                         patterns.append(line.split(",")[0][1:])

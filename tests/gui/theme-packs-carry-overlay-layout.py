@@ -13,9 +13,9 @@ Claims, from a fresh profile (no GT_MODE):
   - every light and dark theme names the "Overlay" layout, Classic names none;
   - the tree starts docked;
   - Light applied: the tree, the combo view and the report view are in overlays at
-    once, no restart; the right panel 470 wide, room for the widest task panel;
+    once, no restart; the right panel 348 wide, room for a task panel's most;
   - Classic applied: all three docked again, at once;
-  - Dark applied: in overlays again, the right panel 470 wide;
+  - Dark applied: in overlays again, the right panel 348 wide;
   - a pack saved with "Main window layout" ticked carries the four overlay panels,
     one saved without it carries none;
   - under Classic, the first applied puts the panels in overlays, the second leaves
@@ -199,10 +199,9 @@ def save_one(name, with_layout):
     settle(1.0)
 
 
-# The widest task panel (a TechDraw Section View's) needs 466 px, the right panel
-# 470 to show it whole (register 480, measured at 1600x1000, Light and Dark alike):
-# the preset's 300 cut it
-RIGHT_WIDTH = 470
+# A task panel asks for 344 px at most (register 1116), the right panel 348 to show
+# it whole; one that needs more widens it while it is shown (register 480)
+RIGHT_WIDTH = 348
 
 
 def right_width(theme):

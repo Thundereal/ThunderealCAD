@@ -844,7 +844,12 @@ bool TaskCallout::eventFilter(QObject* watched, QEvent* event)
     if (_elements && watched == _elements
         && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
         auto key = static_cast<QKeyEvent*>(event);
-        if (key->key() == Qt::Key_Delete && key->modifiers() == Qt::NoModifier) {
+        bool erase = key->key() == Qt::Key_Delete;
+#ifdef FC_OS_MACOSX
+        // the key a Mac keyboard calls delete, which the program's Delete goes by
+        erase = erase || key->key() == Qt::Key_Backspace;
+#endif
+        if (erase && key->modifiers() == Qt::NoModifier) {
             // The list's while it has the focus: the program's Delete would
             // delete the annotation, which is what is selected
             key->accept();

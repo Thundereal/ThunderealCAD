@@ -89,6 +89,7 @@
 #include "QGMText.h"
 #include "QGSPage.h"
 #include "QGVPage.h"
+#include "TechDrawHandler.h"
 #include "Rez.h"
 #include "ViewProviderPage.h"
 #include "DlgPrintPages.h"
@@ -219,6 +220,14 @@ bool MDIViewPage::onMsg(const char *pMsg, const char **ppReturn)
     else if (strcmp("ViewFit", pMsg) == 0) {
         viewAll();
         return true;
+    }
+    else if (strcmp("BeforeDelete", pMsg) == 0) {
+        // no answer: every view of the document is told
+        QGVPage* page = m_vpPage ? m_vpPage->getQGVPage() : nullptr;
+        if (page && page->toolHandler()) {
+            page->toolHandler()->dropPreview();
+        }
+        return false;
     }
     else if (strcmp("Save", pMsg) == 0) {
         doc->save();

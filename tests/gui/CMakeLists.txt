@@ -3695,6 +3695,9 @@ fc_add_gui_test(GuiExportAfterTheView_tests_run export-after-the-view.py
 # A file of the document's folder that another program changed (register 1097)
 fc_add_gui_test(GuiFolderFileChangedOutside_tests_run folder-file-changed-outside.py
                 --timeout 180)
+# Save pressed while the document is computed cannot take that in, and says so
+fc_add_gui_test(GuiSaveInARecomputeIsRefused_tests_run save-in-a-recompute-is-refused.py
+                --timeout 180)
 
 # Part_CheckGeometry checks in a worker, by default, and here when the setting
 # says no; the panel lists the same either way.

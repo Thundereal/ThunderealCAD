@@ -15884,6 +15884,710 @@ class FolderSaveCases(unittest.TestCase):
                 self.assertEqual(doc.P.FragmentProgram, text.replace("one", "two"))
                 FreeCAD.closeDocument(doc.Name)
 
+    TEXT = "// one\n" * 2000
+
+    def values(self, name):
+        """A folder with a shape, a text and a card, each a file of its own and,
+        read by now, in memory as well"""
+        import Materials
+        import Part
+
+        path = os.path.join(self.dir, name)
+        os.makedirs(path)
+        doc = self.track(FreeCAD.newDocument(name))
+        # One no library has: a stock one with a value changed
+        card = Materials.MaterialManager().getMaterial("92589471-a6cb-4bbc-b748-d425a17dea7d")
+        card.Name = "Own card"
+        card.setPhysicalValue("Density", "1234 kg/m^3")
+
+        def make(d):
+            d.addObject("Part::Feature", "S").Shape = Part.makeBox(2, 3, 4)
+            d.addObject("App::ShaderProgram", "P").FragmentProgram = self.TEXT
+            d.addObject("Part::Feature", "M").ShapeMaterial = card
+
+        self.edit(doc, "create", make)
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        doc.UndoMode = 1
+        self.assertEqual(self.told(doc)[:3], (24.0, self.TEXT, "Own card"))
+        return doc, path
+
+    def told(self, doc):
+        card = doc.M.ShapeMaterial
+        return (
+            round(doc.S.Shape.Volume, 6) if not doc.S.Shape.isNull() else None,
+            doc.P.FragmentProgram,
+            card.Name,
+            card.PhysicalProperties.get("Density"),
+        )
+
+    def assertWhole(self, path):
+        """Each file the document names by its content is there, and holds it. By
+        the files alone: a value may come back from memory where they do not"""
+        import ArchiveMembers
+
+        if os.path.isdir(path):
+            entries = {}
+            for where, _dirs, names in os.walk(path):
+                for name in names:
+                    full = os.path.join(where, name)
+                    with open(full, "rb") as f:
+                        entries[os.path.relpath(full, path).replace(os.sep, "/")] = f.read()
+        else:
+            entries = {info.filename: data for info, data in ArchiveMembers.members(path)}
+        index = entries["blobs/Content.xml"].decode("utf-8")
+        held = {}
+        for one in re.findall(r"<F [^>]*>", index):
+            name, digest = (re.search(r' %s="([^"]*)"' % k, one).group(1) for k in "nh")
+            held[digest] = hashlib.sha1(entries.get("blobs/" + name, b"")).hexdigest()
+        self.assertEqual({h: h for h in held}, held)
+        # What the objects name. The history may name what is not to be had
+        named = set()
+        for name, data in entries.items():
+            if name.endswith(".xml") and not name.startswith("blobs/"):
+                text = data.decode("utf-8")
+                text = re.sub(r'(?s)<Property name="History".*?</Property>', "", text)
+                for one in re.findall(r'(?s)<Property name=.*?</Property>', text):
+                    named |= set(re.findall(r'\bhash="([0-9a-f]{40})"', one))
+        self.assertTrue(named)
+        self.assertEqual(sorted(named - set(held)), [])
+
+    def testAValueInMemoryIsWrittenAgain(self):
+        # The file of a shape, a text and a card is gone, or is nothing of the
+        # kind: the value is here, and is what is saved, wherever that goes
+        for how in ("deleted", "written into"):
+            for where in ("here", "there", "archive"):
+                with self.subTest(how=how, where=where):
+                    name = "Memory%s%s" % (how[0], where)
+                    doc, path = self.values(name)
+                    had = self.told(doc)
+                    for ext in ("S.Shape.brp", "FragmentProgram", "M.ShapeMaterial"):
+                        (one,) = [n for n in self.blobFiles(path) if ext in n]
+                        self.outside(os.path.join(path, "blobs", one), b"nothing of it", how)
+                    if how != "deleted":
+                        # A text is what there is, whatever it is
+                        had = (had[0], "nothing of it") + had[2:]
+                    if where == "here":
+                        doc.save()
+                    else:
+                        path = os.path.join(self.dir, name + "-to")
+                        if where == "there":
+                            os.makedirs(path)
+                        else:
+                            path += ".TStd"
+                        doc.saveAs(path)
+                    self.assertEqual(self.told(doc), had)
+                    FreeCAD.closeDocument(doc.Name)
+                    self.assertWhole(path)
+                    doc = self.track(FreeCAD.openDocument(path))
+                    self.assertEqual(self.told(doc), had)
+                    self.assertTrue(all(o.isValid() for o in doc.Objects))
+                    FreeCAD.closeDocument(doc.Name)
+
+    def testTheOldFileSetAgainIsThatFile(self):
+        # Put back by hand, from an original of what it was
+        for looked in (False, True):
+            with self.subTest(looked=looked):
+                doc, path = self.withFile("Again%d" % looked)
+                self.outside(doc.F.File, b"another")
+                if looked:
+                    self.assertEqual(self.content(doc), b"another")
+                self.setFile(doc, b"one")
+                self.assertEqual(self.content(doc), b"one")
+                doc.save()
+                self.assertEqual(self.content(doc), b"one")
+                FreeCAD.closeDocument(doc.Name)
+                doc = self.track(FreeCAD.openDocument(path))
+                self.assertEqual(self.content(doc), b"one")
+                FreeCAD.closeDocument(doc.Name)
+
+    def testASaveWithAStepOpenHasWhatIsThereNow(self):
+        # Ctrl+S with a panel open: the present value is not left out of it
+        for where in ("here", "there", "archive"):
+            with self.subTest(where=where):
+                name = "Panel" + where
+                doc, path = self.withFile(name)
+                doc.openTransaction("panel")
+                doc.F.Label = "in a panel"
+                self.outside(doc.F.File, b"by hand")
+                if where == "here":
+                    doc.save()
+                else:
+                    path = os.path.join(self.dir, name + "-to")
+                    if where == "there":
+                        os.makedirs(path)
+                    else:
+                        path += ".TStd"
+                    doc.saveCopy(path)
+                self.assertEqual(self.content(doc), b"by hand")
+                # And it is in no step: the panel cancelled leaves it
+                doc.abortTransaction()
+                self.assertEqual(doc.F.Label, "F")
+                self.assertEqual(self.content(doc), b"by hand")
+                FreeCAD.closeDocument(doc.Name)
+                doc = self.track(FreeCAD.openDocument(path))
+                self.assertEqual(self.content(doc), b"by hand")
+                FreeCAD.closeDocument(doc.Name)
+
+    def testASaveInTheMiddleOfSomethingLosesNothing(self):
+        # A macro's, from execute() or an observer: the document cannot take the
+        # edit in then. Refused, with nothing written, and made again after it
+        test = self
+
+        class Saves:
+            def __init__(self, when):
+                self.when = when
+                self.save = None
+                self.said = None
+
+            def now(self, when):
+                if when == self.when and self.save:
+                    save, self.save = self.save, None
+                    try:
+                        save()
+                        self.said = ""
+                    except Exception as e:
+                        self.said = str(e)
+
+            def execute(self, _obj):
+                self.now("execute")
+
+            def slotRecomputedDocument(self, _doc):
+                self.now("recomputed")
+
+            def slotUndoDocument(self, _doc):
+                self.now("undo")
+
+            def slotCommitTransaction(self, _doc):
+                self.now("commit")
+
+        def files(path):
+            if os.path.isfile(path):
+                return "a file"
+            found = {}
+            for where, _dirs, names in os.walk(path):
+                for name in names:
+                    with open(os.path.join(where, name), "rb") as f:
+                        found[os.path.relpath(os.path.join(where, name), path)] = f.read()
+            return found
+
+        def make(when, where, changed, number):
+            name = "Middle%d" % number
+            doc, path = test.withFile(name)
+            saves = Saves(when)
+            doc.addObject("App::FeaturePython", "X").Proxy = saves
+            doc.recompute()
+            doc.save()
+            older = os.path.realpath(doc.F.File)
+            if changed == "older":
+                test.setFile(doc, b"two")
+            test.edit(doc, "label", lambda d: setattr(d.X, "Label", "step"))
+            if changed != "none":
+                test.outside(older, b"by hand")
+            to = path
+            if where == "there":
+                to = os.path.join(test.dir, name + "There")
+                os.makedirs(to)
+            elif where == "archive":
+                to = os.path.join(test.dir, name + ".TStd")
+            save = doc.save if where == "here" else lambda: doc.saveCopy(to)
+            return doc, saves, save, to
+
+        number = 0
+        for when in ("execute", "recomputed", "undo", "commit"):
+            for where in ("here", "there", "archive"):
+                for changed in ("present", "older", "none"):
+                    with self.subTest(when=when, where=where, changed=changed):
+                        number += 1
+                        doc, saves, save, to = make(when, where, changed, number)
+                        before = files(to)
+                        FreeCAD.addDocumentObserver(saves)
+                        try:
+                            saves.save = save
+                            if when == "undo":
+                                doc.undo()
+                            elif when == "commit":
+                                self.edit(doc, "x", lambda d: setattr(d.X, "Label", "other"))
+                            else:
+                                doc.X.touch()
+                                doc.recompute()
+                        finally:
+                            FreeCAD.removeDocumentObserver(saves)
+                        self.assertIsNotNone(saves.said)
+                        content = {"present": b"by hand", "older": b"two", "none": b"one"}[changed]
+                        if changed == "present":
+                            self.assertIn("by another program", saves.said)
+                            self.assertEqual(files(to), before)
+                            save()
+                        else:
+                            self.assertEqual(saves.said, "")
+                        FreeCAD.closeDocument(doc.Name)
+                        doc = self.track(FreeCAD.openDocument(to))
+                        self.assertEqual(self.content(doc), content)
+                        FreeCAD.closeDocument(doc.Name)
+
+    def testACancelGivesThePresentFile(self):
+        # A panel that gave the property another file: what it had before is the
+        # present value still, not an older one
+        doc, _path = self.withFile("Cancel")
+        at = os.path.realpath(doc.F.File)
+        src = os.path.join(self.dir, "panel.src")
+        with open(src, "wb") as f:
+            f.write(b"two")
+        doc.openTransaction("panel")
+        doc.F.File = src
+        self.assertEqual(self.content(doc), b"two")
+        self.outside(at, b"another")
+        doc.abortTransaction()
+        self.assertEqual(self.content(doc), b"another")
+
+    def testATextUndoneIsTheTextItWas(self):
+        # It is in memory: what another program made of its file since is not it
+        for saved in (False, True):
+            with self.subTest(saved=saved):
+                doc, path = self.values("Undone%d" % saved)
+                (one,) = [n for n in self.blobFiles(path) if "FragmentProgram" in n]
+                self.edit(
+                    doc, "text", lambda d: setattr(d.P, "FragmentProgram", self.TEXT + "// two\n")
+                )
+                self.outside(os.path.join(path, "blobs", one), self.TEXT.replace("one", "six").encode())
+                if saved:
+                    doc.save()
+                doc.undo()
+                self.assertEqual(doc.P.FragmentProgram, self.TEXT)
+                doc.save()
+                self.assertEqual(doc.P.FragmentProgram, self.TEXT)
+                FreeCAD.closeDocument(doc.Name)
+                doc = self.track(FreeCAD.openDocument(path))
+                self.assertEqual(doc.P.FragmentProgram, self.TEXT)
+                FreeCAD.closeDocument(doc.Name)
+
+    def looks(self, name, faces):
+        """A folder with a box whose look names an image: its file there"""
+        import Part
+
+        path = os.path.join(self.dir, name)
+        os.makedirs(path)
+        doc = self.track(FreeCAD.newDocument(name))
+        box = doc.addObject("Part::Feature", "B")
+        box.Shape = Part.makeBox(1, 1, 1)
+        if faces > 1:
+            box.ShapeAppearance = [
+                FreeCAD.Material(DiffuseColor=(1.0, 0.0, 0.0) if n == 1 else (0.0, 0.0, 1.0))
+                for n in range(faces)
+            ]
+        else:
+            box.ShapeAppearance.setDiffuseColor(0, (0.0, 0.0, 1.0))
+            box.ShapeAppearance.setTransparency(0, 0.5)
+        self.image(doc, b"one")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        doc.UndoMode = 1
+        (one,) = [n for n in self.blobFiles(path) if "basecolor" in n]
+        return doc, path, os.path.join(path, "blobs", one)
+
+    def image(self, doc, content):
+        src = os.path.join(self.dir, "image.png")
+        with open(src, "wb") as f:
+            f.write(content)
+        doc.B.ShapeAppearance.setTextureFile("basecolor", src)
+
+    def look(self, doc, faces):
+        """The colours, the image's name, and what is in its file"""
+        looks = doc.B.ShapeAppearance
+        name = looks.getTexture(0).get("basecolor")
+        path = looks.getTextureFile(name) if name else ""
+        content = None
+        if path and os.path.isfile(path):
+            with open(path, "rb") as f:
+                content = f.read()
+        colours = [
+            (tuple(round(c, 2) for c in looks.getDiffuseColor(n)[:3]),
+             round(looks.getTransparency(n), 2))
+            for n in range(faces)
+        ]
+        return colours, name, content
+
+    def testALookWhoseImageWasTakenOutOfTheFolder(self):
+        # It costs the image alone (register 1437): the look has its colours,
+        # and names the image still
+        for faces in (1, 6):
+            with self.subTest(faces=faces):
+                doc, path, one = self.looks("Taken%d" % faces, faces)
+                colours, name, content = self.look(doc, faces)
+                self.assertEqual(content, b"one")
+                os.remove(one)
+                for _ in range(2):
+                    doc.save()
+                    self.assertEqual(self.look(doc, faces), (colours, name, None))
+                    FreeCAD.closeDocument(doc.Name)
+                    doc = self.track(FreeCAD.openDocument(path))
+                    self.assertEqual(self.look(doc, faces), (colours, name, None))
+                FreeCAD.closeDocument(doc.Name)
+
+    def testAnUndoneLookDoesNotTakeAnotherImage(self):
+        # Its image is an older one, and is no longer to be had: the look keeps
+        # its colours and the name
+        for faces in (1, 6):
+            for saved in (False, True):
+                with self.subTest(faces=faces, saved=saved):
+                    doc, path, one = self.looks("Back%d%d" % (faces, saved), faces)
+                    colours, name, _content = self.look(doc, faces)
+                    self.edit(doc, "image", lambda d: self.image(d, b"two"))
+                    self.outside(one, b"another's")
+                    if saved:
+                        doc.save()
+                    doc.undo()
+                    self.assertEqual(self.look(doc, faces), (colours, name, None))
+                    doc.save()
+                    self.assertEqual(self.look(doc, faces), (colours, name, None))
+                    doc.redo()
+                    self.assertEqual(self.look(doc, faces)[2], b"two")
+                    FreeCAD.closeDocument(doc.Name)
+
+    def testTheNamesOfAShapeFromOutside(self):
+        # Kept where the shape hangs together as it did: a box made longer. Not
+        # by the numbers alone, as many faces in another order (nothing guesses)
+        import Part
+
+        def solid(length, turned):
+            box = Part.makeBox(length, 3, 4)
+            return Part.Solid(Part.Shell(box.Faces[::-1])) if turned else box
+
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Part")
+        at_hand = group.GetBool("ImmutableShapeValues", True)
+        self.addCleanup(group.SetBool, "ImmutableShapeValues", at_hand)
+        # Closed, what it was is at hand for a while, or is not
+        for closed, kept in ((False, True), (True, True), (True, False)):
+            for turned in (False, True):
+                with self.subTest(closed=closed, kept=kept, turned=turned):
+                    group.SetBool("ImmutableShapeValues", kept)
+                    name = "Names%d%d%d" % (closed, kept, turned)
+                    path = os.path.join(self.dir, name)
+                    os.makedirs(path)
+                    doc = self.track(FreeCAD.newDocument(name))
+                    doc.addObject("Part::Feature", "S").Shape = Part.makeBox(2, 3, 4)
+                    shape = doc.S.Shape.copy()
+                    for kind, count in (("Face", 6), ("Edge", 12), ("Vertex", 8)):
+                        for n in range(1, count + 1):
+                            shape.setElementName("%s%d" % (kind, n), "own%s%d" % (kind, n))
+                    doc.S.Shape = shape
+                    self.assertEqual(doc.S.Shape.ElementMapSize, 26)
+                    doc.saveAs(path)
+                    FreeCAD.closeDocument(doc.Name)
+                    if not closed:
+                        doc = self.track(FreeCAD.openDocument(path))
+                        self.assertEqual(doc.S.Shape.ElementMapSize, 26)
+                    other = os.path.join(self.dir, "other.brp")
+                    solid(5, turned).exportBrep(other)
+                    with open(other, "rb") as f:
+                        self.outside(self.blob(path, ".brp"), f.read())
+                    if closed:
+                        doc = self.track(FreeCAD.openDocument(path))
+                    else:
+                        doc.save()
+                    self.assertAlmostEqual(abs(doc.S.Shape.Volume), 60)
+                    # Nothing to compare with is no reason to go on with the names
+                    names = kept and not turned
+                    self.assertEqual(doc.S.Shape.ElementMapSize, 26 if names else 0)
+                    # They come back by a recompute, which it is due for
+                    doc.save()
+                    if not names:
+                        self.assertIn("Touched", doc.S.State)
+                    FreeCAD.closeDocument(doc.Name)
+
+    def testARecomputeBringsTheNamesBack(self):
+        # And the report view says so
+        import Part
+
+        heard = []
+
+        def listen(_notifier, message, level):
+            if str(level) == "Warning" and "names for its faces" in message:
+                heard.append(message)
+
+        for closed in (False, True):
+            with self.subTest(closed=closed):
+                path = os.path.join(self.dir, "Back%d" % closed)
+                os.makedirs(path)
+                doc = self.track(FreeCAD.newDocument("Back%d" % closed))
+                doc.addObject("Part::Box", "One")
+                doc.addObject("Part::Box", "Two").Placement.Base = FreeCAD.Vector(5, 5, 5)
+                doc.addObject("Part::Cut", "Cut").Base = doc.One
+                doc.Cut.Tool = doc.Two
+                doc.recompute()
+                doc.saveAs(path)
+                FreeCAD.closeDocument(doc.Name)
+                doc = self.track(FreeCAD.openDocument(path))
+                had = self.namesOf(doc)
+                self.assertGreater(len(had["Cut"][1]), 0)
+                if closed:
+                    FreeCAD.closeDocument(doc.Name)
+                other = os.path.join(self.dir, "other.brp")
+                Part.makeBox(5, 5, 5).exportBrep(other)
+                (one,) = [n for n in self.blobFiles(path) if n.startswith("Cut.Shape.")]
+                del heard[:]
+                FreeCAD.Console.AttachObserver(listen)
+                try:
+                    with open(other, "rb") as f:
+                        self.outside(os.path.join(path, "blobs", one), f.read())
+                    if closed:
+                        doc = self.track(FreeCAD.openDocument(path))
+                    doc.save()
+                finally:
+                    FreeCAD.Console.DetachObserver(listen)
+                self.assertAlmostEqual(doc.Cut.Shape.Volume, 125)
+                self.assertEqual(doc.Cut.Shape.ElementMapSize, 0)
+                self.assertEqual(len(heard), 1, heard)
+                self.assertIn("Cut", heard[0])
+                doc.recompute()
+                self.assertEqual(self.namesOf(doc), had)
+                FreeCAD.closeDocument(doc.Name)
+
+    def testNamesHadAgainAreNotSpokenOf(self):
+        # Changed while it was closed, and recomputed before the first save: by
+        # then the shape is another one, with names
+        import Part
+
+        heard = []
+
+        def listen(_notifier, message, level):
+            if str(level) == "Warning" and "names for its faces" in message:
+                heard.append(message)
+
+        # Read before the recompute, or by it, in the middle of it
+        for read in (True, False):
+            with self.subTest(read=read):
+                path = os.path.join(self.dir, "Again%d" % read)
+                os.makedirs(path)
+                doc = self.track(FreeCAD.newDocument("Again%d" % read))
+                doc.addObject("Part::Box", "One")
+                doc.addObject("Part::Box", "Two").Placement.Base = FreeCAD.Vector(5, 5, 5)
+                doc.addObject("Part::Cut", "Cut").Base = doc.One
+                doc.Cut.Tool = doc.Two
+                doc.recompute()
+                doc.saveAs(path)
+                had = self.namesOf(doc)
+                FreeCAD.closeDocument(doc.Name)
+                other = os.path.join(self.dir, "other.brp")
+                Part.makeBox(5, 5, 5).exportBrep(other)
+                (one,) = [n for n in self.blobFiles(path) if n.startswith("Cut.Shape.")]
+                with open(other, "rb") as f:
+                    self.outside(os.path.join(path, "blobs", one), f.read())
+                FreeCAD.Console.AttachObserver(listen)
+                try:
+                    doc = self.track(FreeCAD.openDocument(path))
+                    if read:
+                        self.assertAlmostEqual(doc.Cut.Shape.Volume, 125)
+                        self.assertEqual(doc.Cut.Shape.ElementMapSize, 0)
+                    else:
+                        doc.Cut.touch()
+                    doc.recompute()
+                    self.assertEqual(self.namesOf(doc), had)
+                    doc.save()
+                finally:
+                    FreeCAD.Console.DetachObserver(listen)
+                self.assertEqual(self.namesOf(doc), had)
+                self.assertNotIn("Touched", doc.Cut.State)
+                self.assertEqual(heard, [])
+                FreeCAD.closeDocument(doc.Name)
+                del heard[:]
+
+    def testACommandsRecomputeBringsTheNames(self):
+        # Its step is open as it recomputes. And a pass that did not come to it for
+        # an open step is made by the next recompute, not by the next save alone
+        import Part
+
+        for inside in (True, False):
+            with self.subTest(inside=inside):
+                name = "Command%d" % inside
+                path = os.path.join(self.dir, name)
+                os.makedirs(path)
+                doc = self.track(FreeCAD.newDocument(name))
+                doc.addObject("Part::Box", "One")
+                doc.addObject("Part::Box", "Two").Placement.Base = FreeCAD.Vector(5, 5, 5)
+                doc.addObject("Part::Cut", "Cut").Base = doc.One
+                doc.Cut.Tool = doc.Two
+                doc.recompute()
+                doc.saveAs(path)
+                had = self.namesOf(doc)
+                FreeCAD.closeDocument(doc.Name)
+                other = os.path.join(self.dir, "other.brp")
+                Part.makeBox(5, 5, 5).exportBrep(other)
+                (one,) = [n for n in self.blobFiles(path) if n.startswith("Cut.Shape.")]
+                with open(other, "rb") as f:
+                    self.outside(os.path.join(path, "blobs", one), f.read())
+                doc = self.track(FreeCAD.openDocument(path))
+                doc.UndoMode = 1
+                doc.openTransaction("Command")
+                doc.addObject("App::FeatureTest", "New")
+                self.assertEqual(doc.Cut.Shape.ElementMapSize, 0)
+                if inside:
+                    doc.recompute()
+                    self.assertEqual(doc.Cut.Shape.ElementMapSize, len(had["Cut"][1]))
+                    doc.commitTransaction()
+                else:
+                    self.turnLoop()
+                    doc.commitTransaction()
+                    doc.recompute()
+                doc.removeObject("New")
+                self.assertEqual(self.namesOf(doc), had)
+                self.assertNotIn("Touched", doc.Cut.State)
+                FreeCAD.closeDocument(doc.Name)
+
+    def turnLoop(self):
+        try:
+            from PySide import QtCore
+        except ImportError:
+            return
+        if QtCore.QCoreApplication.instance():
+            QtCore.QCoreApplication.processEvents()
+
+    def testTheNamesOfAWholeFolderFromElsewhere(self):
+        # As git does it for a merge or another branch: Document.xml, the index
+        # and the files come from there together. That is no file changed, and
+        # every name is there
+        import shutil
+
+        import Part
+
+        path = os.path.join(self.dir, "Whole")
+        os.makedirs(path)
+        doc = self.track(FreeCAD.newDocument("Whole"))
+        doc.UndoMode = 1
+        for name in ("One", "Two"):
+            doc.addObject("Part::Box", name)
+        doc.addObject("Part::Cut", "Cut").Base = doc.One
+        doc.Cut.Tool = doc.Two
+        doc.Two.Placement.Base = FreeCAD.Vector(5, 5, 5)
+        doc.recompute()
+        doc.saveAs(path)
+        sides = {}
+
+        def side(name):
+            FreeCAD.closeDocument(doc.Name)
+            shutil.copytree(path, os.path.join(self.dir, name))
+            with_doc = self.track(FreeCAD.openDocument(path))
+            sides[name] = self.namesOf(with_doc)
+            return with_doc
+
+        doc = side("ours")
+        self.edit(doc, "longer", lambda d: setattr(d.One, "Length", 20))
+        self.edit(doc, "moved", lambda d: setattr(d.Two.Placement, "Base", FreeCAD.Vector(5, 0, 0)))
+        doc.save()
+        doc = side("theirs")
+        self.assertNotEqual(sides["ours"], sides["theirs"])
+        FreeCAD.closeDocument(doc.Name)
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Part")
+        at_hand = group.GetBool("ImmutableShapeValues", True)
+        self.addCleanup(group.SetBool, "ImmutableShapeValues", at_hand)
+        for kept in (True, False):
+            group.SetBool("ImmutableShapeValues", kept)
+            for name in ("ours", "theirs", "ours"):
+                with self.subTest(name=name, kept=kept):
+                    shutil.rmtree(path)
+                    shutil.copytree(os.path.join(self.dir, name), path)
+                    doc = self.track(FreeCAD.openDocument(path))
+                    self.assertEqual(self.namesOf(doc), sides[name])
+                    self.assertGreater(doc.Cut.Shape.ElementMapSize, 0)
+                    doc.save()
+                    self.assertEqual(self.namesOf(doc), sides[name])
+                    self.assertFalse([o.Name for o in doc.Objects if "Touched" in o.State])
+                    FreeCAD.closeDocument(doc.Name)
+
+    def namesOf(self, doc):
+        return {
+            o.Name: (round(o.Shape.Volume, 6), sorted(o.Shape.ElementMap.items()))
+            for o in doc.Objects
+        }
+
+    def testAShapeThatSharesOneChangedOutside(self):
+        # A shape's file names the files it shares geometry with: another program
+        # changed that one, and this one is whole all the same
+        import Part
+
+        for how in ("deleted", "replaced"):
+            with self.subTest(how=how):
+                path = os.path.join(self.dir, "Shares" + how)
+                os.makedirs(path)
+                doc = self.track(FreeCAD.newDocument("Shares" + how))
+                box = Part.makeBox(2, 3, 4)
+                doc.addObject("Part::Feature", "A").Shape = box
+                doc.addObject("Part::Feature", "B").Shape = Part.makeCompound(
+                    [box, Part.makeSphere(1, FreeCAD.Vector(9, 9, 9))]
+                )
+                doc.saveAs(path)
+                FreeCAD.closeDocument(doc.Name)
+                doc = self.track(FreeCAD.openDocument(path))
+                whole = doc.B.Shape.Volume
+                self.assertAlmostEqual(doc.A.Shape.Volume, 24)
+                other = os.path.join(self.dir, "other.brp")
+                Part.makeBox(5, 5, 5).exportBrep(other)
+                (one,) = [n for n in self.blobFiles(path) if n.startswith("A.Shape.")]
+                with open(other, "rb") as f:
+                    self.outside(os.path.join(path, "blobs", one), f.read(), how)
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                self.assertWhole(path)
+                doc = self.track(FreeCAD.openDocument(path))
+                self.assertAlmostEqual(doc.B.Shape.Volume, whole)
+                self.assertAlmostEqual(doc.A.Shape.Volume, 24 if how == "deleted" else 125)
+                FreeCAD.closeDocument(doc.Name)
+
+    def testWhatAnotherProgramWroteIsNotTakenAway(self):
+        # Not by a save that has no use for the file any more; one that needs its
+        # name says that it replaced it
+        heard = []
+
+        def listen(_notifier, message, level):
+            if str(level) == "Warning" and "by another program" in message:
+                heard.append(message)
+
+        # Said once, whether or not a history names what the file was
+        for log in (2, 0):
+            with self.subTest(log=log):
+                self.param.SetInt("TransactionLog", log)
+                doc, path = self.withFile("Theirs%d" % log)
+                at = os.path.realpath(doc.F.File)
+                self.edit(doc, "none", lambda d: setattr(d.F, "File", ""))
+                doc.clearUndos()
+                self.outside(at, b"another's")
+                del heard[:]
+                FreeCAD.Console.AttachObserver(listen)
+                try:
+                    doc.save()
+                    with open(at, "rb") as f:
+                        self.assertEqual(f.read(), b"another's")
+                    self.edit(doc, "x", lambda d: d.addObject("App::FeatureTest", "X"))
+                    doc.save()
+                finally:
+                    FreeCAD.Console.DetachObserver(listen)
+                self.assertTrue(os.path.exists(at))
+                self.assertEqual(len(heard), 1, heard)
+                self.assertIn(os.path.basename(at), heard[0])
+                FreeCAD.closeDocument(doc.Name)
+        self.param.SetInt("TransactionLog", 2)
+        del heard[:]
+
+        doc, path = self.withFile("Named")
+        at = os.path.realpath(doc.F.File)
+        self.setFile(doc, b"two")
+        self.outside(at, b"another's")
+        FreeCAD.Console.AttachObserver(listen)
+        try:
+            doc.save()
+        finally:
+            FreeCAD.Console.DetachObserver(listen)
+        with open(at, "rb") as f:
+            replaced = f.read() != b"another's"
+        self.assertEqual(len([m for m in heard if "replaced" in m]), int(replaced), heard)
+        self.assertEqual(self.content(doc), b"two")
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        self.assertEqual(self.content(doc), b"two")
+
     def testAWorkersCopyIsNoSecondNameOfTheFoldersFile(self):
         # A hard link: what is written into the folder's file later was in the
         # worker's copy too.

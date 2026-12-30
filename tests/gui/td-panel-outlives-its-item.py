@@ -10,7 +10,8 @@ Claims, for each of the three, each change of the panel an undo step of its own 
     object, Cancel closes it;
   - the same, and OK closes it, what was entered kept;
   - the view it stands on deleted: the object is in edit and so stays, and its panel;
-    what is entered goes into it, Cancel closes the panel;
+    what is entered goes into it, Cancel closes the panel. A leader line's panel names
+    its view as what it stands on (1473): it closes by itself, and the line stays;
   - the object deleted: it goes as the edit ends, by Cancel;
   - its making undone: the object is gone, and the panel closes by itself, no edit
     and no undo step left open.
@@ -155,10 +156,13 @@ def steps():
             doc, label = yield from case(key, mode, "its view deleted")
             doc.removeObject("View")
             yield 500
-            check(label + ": it stays, and the panel", doc.getObject("Made") and panel())
-            yield from entered(doc, key, label)
-            check(label + ": pressed", press(CANCEL))
-            yield 400
+            if key == "leader":
+                check(label + ": it stays", doc.getObject("Made"))
+            else:
+                check(label + ": it stays, and the panel", doc.getObject("Made") and panel())
+                yield from entered(doc, key, label)
+                check(label + ": pressed", press(CANCEL))
+                yield 400
             nothing_left(doc, label)
             App.closeDocument(doc.Name)
             yield 200

@@ -139,6 +139,17 @@ def closed(doc, label):
           not panel() and not Gui.getDocument(doc.Name).getInEdit()
           and not doc.HasPendingTransaction,
           (panel(), bool(Gui.getDocument(doc.Name).getInEdit()), doc.HasPendingTransaction))
+    # a change with no step of its own would go into one left open; one with a step is a step
+    before = doc.UndoNames
+    there = {o.Name for o in doc.Objects}
+    doc.openTransaction("Next")
+    doc.addObject("App::FeaturePython", "Next")
+    doc.commitTransaction()
+    named = doc.UndoNames
+    doc.undo()
+    check(label + ": what is done next is a step of its own",
+          named == ["Next"] + before and doc.UndoNames == before
+          and {o.Name for o in doc.Objects} == there, (named, before, doc.UndoNames))
 
 
 def leave(doc):

@@ -36,6 +36,8 @@ class SoDrawStyle;
 class SoClipPlane;
 class SoBaseColor;
 class SoCoordinate3;
+class SoGroup;
+class SoPickStyle;
 
 /** The handle of a clipping plane in the 3D view: arrows and rings, and the
  * plane's frame. It moves the SoClipPlane it is given and follows it. Of
@@ -76,5 +78,30 @@ private:
     Gui::CoinPtr<SoDrawStyle> drawStyle;
     bool busy = false;
 };
+
+namespace Gui
+{
+class View3DInventorViewer;
+
+/** While it is on, nothing of a 3D view's scene is picked: a press is a
+ * handle's, which stands beside the scene (getAuxSceneGraph()), or nothing's.
+ * That view's alone. Let go of on every way out by its end, the 3D view there
+ * still or not. Of View > Clipping Plane, and of a PMI view's clipping.
+ */
+class GuiExport HandlesOnlyPicked
+{
+public:
+    explicit HandlesOnlyPicked(View3DInventorViewer* viewer);
+    ~HandlesOnlyPicked();
+    HandlesOnlyPicked(const HandlesOnlyPicked&) = delete;
+    HandlesOnlyPicked& operator=(const HandlesOnlyPicked&) = delete;
+
+    void set(bool on);
+
+private:
+    CoinPtr<SoGroup> scene;
+    CoinPtr<SoPickStyle> style;
+};
+}  // namespace Gui
 
 #endif // GUI_CLIPDRAGGER_H

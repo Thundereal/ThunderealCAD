@@ -35,7 +35,7 @@ sys.path.append(os.path.join(
     'Tools'))
 import params_utils
 
-from params_utils import ParamInt
+from params_utils import ParamBool, ParamInt
 
 NameSpace = 'PMIGui'
 ClassName = 'PMIGuiParams'
@@ -51,6 +51,11 @@ Params = [
             "diagonal of the part divided by this number, as a usual size of "
             "lettering. A larger number makes smaller text. Parts that have "
             "annotations keep their size, which is Text Height of the PMI group."),
+    # The user (register 1475): "put a 'show handle' option in task panel, default on"
+    ParamBool('ShowClipHandle', True,
+        title='Show the handle of a PMI view\'s clipping',
+        doc="While the clipping of a PMI view is set up, its handle stands in the 3D view, and "
+            "nothing else is picked there. Switch it off to pick faces and annotations."),
 ]
 
 

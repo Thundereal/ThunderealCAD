@@ -35,6 +35,7 @@
 #include <App/DocumentObserver.h>
 #include <Base/Placement.h>
 #include <Gui/InventorBase.h>
+#include <Gui/Selection/Selection.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/View3DInventor.h>
 
@@ -47,6 +48,7 @@ class SoDragger;
 
 namespace Gui
 {
+class HandlesOnlyPicked;
 class QuantitySpinBox;
 class ViewerContext;
 }
@@ -63,9 +65,10 @@ namespace PMIGui
  * the handle of View > Clipping Plane on the view's own ClipPlane, and the
  * same by number beside it. The plane's place is where the handle stands; what
  * is on its z side, toward the reader, is cut away. Whatever changes it is an
- * undo step: a drag, a value, a button.
+ * undo step: a drag, a value, a button. While the handle shows nothing else is
+ * picked in its 3D view (register 1475).
  */
-class TaskClip: public QWidget
+class TaskClip: public QWidget, public Gui::SelectionObserver
 {
     Q_OBJECT
 
@@ -98,6 +101,8 @@ private:
     void setUpHandle();
     void showHandle();
     void showFields();
+    void showThrough();
+    void onSelectionChanged(const Gui::SelectionChanges& what) override;
     void say(const QString& what);
     /// The part as the 3D view shows it: its middle, and how large it is
     Base::Vector3d middle(double& size) const;
@@ -116,6 +121,7 @@ private:
     std::weak_ptr<const void> _life;
     Gui::CoinPtr<SoClipPlane> _clip;
     Gui::CoinPtr<ClipDragger> _handle;
+    std::unique_ptr<Gui::HandlesOnlyPicked> _picking;
     bool _in = false;
     /// The step of the drag that goes on, once it has moved the cut
     int _step = 0;
@@ -124,6 +130,7 @@ private:
     double _size = 0.0;
 
     QCheckBox* _on;
+    QCheckBox* _show;
     Gui::QuantitySpinBox* _position;
     Gui::QuantitySpinBox* _tiltUp;
     Gui::QuantitySpinBox* _tiltSide;

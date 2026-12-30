@@ -2966,6 +2966,15 @@ with OK they are one, as with any edit, and Cancel takes them back and gives a R
 brings back the PMI view that was active before. The view let go, or another made active in that
 3D view, ends the edit and keeps the plane; so does its deletion.
 
+**The handle** shows by itself, and while it does nothing else is picked in its 3D view, as with
+View > Clipping Plane and by the same means (`Gui::HandlesOnlyPicked`, register 1475). "Show
+handle" takes it away, to pick faces and annotations; it is remembered
+(`PMIGuiParams::ShowClipHandle`). "Through Selected" is grey while the handle shows and nothing it
+takes is selected, and says why.
+
+**The recompute** is the document's, inside each step, as with any command (register 1478). The view
+was recomputed alone, which leaves it touched by design.
+
 **Where it shows.** The handle is in the 3D view the edit was started in. Every 3D view that has
 this PMI view active is cut as it moves. A browser's is not cut, and has no such entry.
 

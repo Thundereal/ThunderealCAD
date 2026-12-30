@@ -36,6 +36,7 @@
 #include <Base/Tools.h>
 #include "ClipDragger.h"
 #include "SoFCUnifiedSelection.h"
+#include "View3DInventorViewer.h"
 #include "ViewParams.h"
 
 using namespace Gui;
@@ -170,4 +171,29 @@ void ClipDragger::notify(SoNotList * l)
 void ClipDragger::initClass(void)
 {
     SO_NODE_INIT_CLASS(ClipDragger,SoFCCSysDragger,"ClipDragger");
+}
+
+HandlesOnlyPicked::HandlesOnlyPicked(View3DInventorViewer* viewer)
+    : scene(static_cast<SoGroup*>(viewer->getSceneGraph()))
+    , style(new SoPickStyle)
+{
+    style->style.setValue(SoPickStyle::UNPICKABLE);
+    // An object's own pick style does not bring it back
+    style->setOverride(TRUE);
+}
+
+HandlesOnlyPicked::~HandlesOnlyPicked()
+{
+    set(false);
+}
+
+void HandlesOnlyPicked::set(bool on)
+{
+    const int at = scene->findChild(style);
+    if (on && at < 0) {
+        scene->insertChild(style, 0);
+    }
+    else if (!on && at >= 0) {
+        scene->removeChild(at);
+    }
 }

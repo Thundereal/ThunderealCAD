@@ -64,11 +64,7 @@ using namespace TechDrawGui;
 TaskLeaderLine::TaskLeaderLine(TechDrawGui::ViewProviderLeader* leadVP) :
     ui(new Ui_TaskLeaderLine),
     m_tracker(nullptr),
-    m_lineVP(leadVP),
-    m_baseFeat(nullptr),
-    m_basePage(nullptr),
-    m_lineFeat(nullptr),
-    m_qgParent(nullptr),
+    m_line(leadVP->getObject()),
     m_createMode(false),
     m_trackerMode(QGTracker::None),
     m_saveContextPolicy(Qt::DefaultContextMenu),
@@ -86,31 +82,20 @@ TaskLeaderLine::TaskLeaderLine(TechDrawGui::ViewProviderLeader* leadVP) :
     // run beside another view's (docs/HandsOnQueue.md entry 232)
     m_steps = new Gui::EditSteps(leadVP, this);
 
-    m_lineFeat = m_lineVP->getFeature();
-
-    m_basePage = m_lineFeat->findParentPage();
+    auto line = leadVP->getFeature();
+    auto page = line->findParentPage();
     // port of upstream 554041749a: fail the edit, not leave a half-built panel
-    if (!m_basePage) {
+    if (!page) {
         THROWM(Base::RuntimeError, "TaskLeaderLine - Parent page not found")
     }
-    App::DocumentObject* obj = m_lineFeat->LeaderParent.getValue();
-    if (obj) {
-        if (obj->isDerivedFrom(TechDraw::DrawView::getClassTypeId()) )  {
-            m_baseFeat = static_cast<TechDraw::DrawView*>(m_lineFeat->LeaderParent.getValue());
-        }
+    m_page = page;
+    auto base = dynamic_cast<TechDraw::DrawView*>(line->LeaderParent.getValue());
+    if (base) {
+        m_base = base;
     }
 
-    Gui::Document* activeGui = Gui::Application::Instance->getDocument(m_basePage->getDocument());
-    Gui::ViewProvider* vp = activeGui->getViewProvider(m_basePage);
-    m_vpp = static_cast<ViewProviderPage*>(vp);
-
-    m_qgParent = nullptr;
-    if (m_baseFeat) {
-        m_qgParent = m_vpp->getQGSPage()->findQViewForDocObj(m_baseFeat);
-    }
-
-    //TODO: when/if leaders are allowed to be parented to Page, check for m_baseFeat will be removed
-    if (!m_baseFeat || !m_basePage) {
+    //TODO: when/if leaders are allowed to be parented to Page, check for base will be removed
+    if (!base) {
         Base::Console().Error("TaskLeaderLine - bad parameters (2).  Can not proceed.\n");
         return;
     }
@@ -119,8 +104,8 @@ TaskLeaderLine::TaskLeaderLine(TechDrawGui::ViewProviderLeader* leadVP) :
 
     setUiEdit();
 
-    m_attachPoint = Rez::guiX(Base::Vector3d(m_lineFeat->X.getValue(),
-                                            -m_lineFeat->Y.getValue(),
+    m_attachPoint = Rez::guiX(Base::Vector3d(line->X.getValue(),
+                                            -line->Y.getValue(),
                                              0.0));
 
     connect(ui->pbTracker, &QPushButton::clicked,
@@ -132,8 +117,9 @@ TaskLeaderLine::TaskLeaderLine(TechDrawGui::ViewProviderLeader* leadVP) :
     saveState();
 
     m_trackerMode = QGTracker::TrackerMode::Line;
-    if (m_vpp->getMDIViewPage())
-        m_saveContextPolicy = m_vpp->getMDIViewPage()->contextMenuPolicy();
+    if (auto window = getWindow()) {
+        m_saveContextPolicy = window->contextMenuPolicy();
+    }
 }
 
 //ctor for creation
@@ -141,11 +127,8 @@ TaskLeaderLine::TaskLeaderLine(TechDraw::DrawView* baseFeat,
                                TechDraw::DrawPage* page) :
     ui(new Ui_TaskLeaderLine),
     m_tracker(nullptr),
-    m_lineVP(nullptr),
-    m_baseFeat(baseFeat),
-    m_basePage(page),
-    m_lineFeat(nullptr),
-    m_qgParent(nullptr),
+    m_base(baseFeat),
+    m_page(page),
     m_createMode(true),
     m_trackerMode(QGTracker::None),
     m_saveContextPolicy(Qt::DefaultContextMenu),
@@ -159,15 +142,6 @@ TaskLeaderLine::TaskLeaderLine(TechDraw::DrawView* baseFeat,
 {
     //existence of basePage and baseFeat is checked in CmdTechDrawLeaderLine (CommandAnnotate.cpp)
 
-    Gui::Document* activeGui = Gui::Application::Instance->getDocument(m_basePage->getDocument());
-    Gui::ViewProvider* vp = activeGui->getViewProvider(m_basePage);
-    m_vpp = static_cast<ViewProviderPage*>(vp);
-
-    m_qgParent = nullptr;
-    if (m_baseFeat) {
-        m_qgParent = m_vpp->getQGSPage()->findQViewForDocObj(baseFeat);
-    }
-
     ui->setupUi(this);
 
     setUiPrimary();
@@ -179,8 +153,57 @@ TaskLeaderLine::TaskLeaderLine(TechDraw::DrawView* baseFeat,
     ui->pbCancelEdit->setEnabled(false);
 
     m_trackerMode = QGTracker::TrackerMode::Line;
-    if (m_vpp->getMDIViewPage())
-        m_saveContextPolicy = m_vpp->getMDIViewPage()->contextMenuPolicy();
+    if (auto window = getWindow()) {
+        m_saveContextPolicy = window->contextMenuPolicy();
+    }
+}
+
+TechDraw::DrawLeaderLine* TaskLeaderLine::getLine() const
+{
+    return dynamic_cast<TechDraw::DrawLeaderLine*>(m_line.getObject());
+}
+
+ViewProviderLeader* TaskLeaderLine::getLineView() const
+{
+    auto line = getLine();
+    return line ? dynamic_cast<ViewProviderLeader*>(QGIView::getViewProvider(line)) : nullptr;
+}
+
+TechDraw::DrawView* TaskLeaderLine::getBase() const
+{
+    return dynamic_cast<TechDraw::DrawView*>(m_base.getObject());
+}
+
+TechDraw::DrawPage* TaskLeaderLine::getPage() const
+{
+    return dynamic_cast<TechDraw::DrawPage*>(m_page.getObject());
+}
+
+ViewProviderPage* TaskLeaderLine::getPageView() const
+{
+    auto page = getPage();
+    return page ? dynamic_cast<ViewProviderPage*>(
+               Gui::Application::Instance->getViewProvider(page))
+                : nullptr;
+}
+
+QGSPage* TaskLeaderLine::getScene() const
+{
+    auto vpp = getPageView();
+    return vpp ? vpp->getQGSPage() : nullptr;
+}
+
+MDIViewPage* TaskLeaderLine::getWindow() const
+{
+    auto vpp = getPageView();
+    return vpp ? vpp->getMDIViewPage() : nullptr;
+}
+
+void TaskLeaderLine::restoreContextMenu()
+{
+    if (auto window = getWindow()) {
+        window->setContextMenuPolicy(m_saveContextPolicy);
+    }
 }
 
 bool TaskLeaderLine::holdsTransaction() const
@@ -190,19 +213,19 @@ bool TaskLeaderLine::holdsTransaction() const
 
 void TaskLeaderLine::saveState()
 {
-    if (m_lineFeat) {
-        m_savePoints = m_lineFeat->WayPoints.getValues();
-        m_saveX = m_lineFeat->X.getValue();
-        m_saveY = m_lineFeat->Y.getValue();
+    if (auto line = getLine()) {
+        m_savePoints = line->WayPoints.getValues();
+        m_saveX = line->X.getValue();
+        m_saveY = line->Y.getValue();
     }
 }
 
 void TaskLeaderLine::restoreState()
 {
-    if (m_lineFeat) {
-        m_lineFeat->WayPoints.setValues(m_savePoints);
-        m_lineFeat->X.setValue(m_saveX);
-        m_lineFeat->Y.setValue(m_saveY);
+    if (auto line = getLine()) {
+        line->WayPoints.setValues(m_savePoints);
+        line->X.setValue(m_saveX);
+        line->Y.setValue(m_saveY);
     }
 }
 
@@ -226,13 +249,13 @@ void TaskLeaderLine::setUiPrimary()
     enableVPUi(true);
     setWindowTitle(QObject::tr("New Leader Line"));
 
-    if (m_baseFeat) {
-        std::string baseName = m_baseFeat->getNameInDocument();
+    if (auto base = getBase()) {
+        std::string baseName = base->getNameInDocument();
         ui->tbBaseView->setText(Base::Tools::fromStdString(baseName));
     }
 
     ui->pbTracker->setText(tr("Pick points"));
-    if (m_vpp->getMDIViewPage()) {
+    if (getWindow()) {
         ui->pbTracker->setEnabled(true);
         ui->pbCancelEdit->setEnabled(true);
     } else {
@@ -269,19 +292,19 @@ void TaskLeaderLine::setUiEdit()
     enableVPUi(true);
     setWindowTitle(QObject::tr("Edit Leader Line"));
 
-    if (m_lineFeat) {
-        std::string baseName = m_lineFeat->LeaderParent.getValue()->getNameInDocument();
+    if (auto line = getLine()) {
+        std::string baseName = line->LeaderParent.getValue()->getNameInDocument();
         ui->tbBaseView->setText(Base::Tools::fromStdString(baseName));
 
         DrawGuiUtil::loadArrowBox(ui->cboxStartSym);
-        ui->cboxStartSym->setCurrentIndex(m_lineFeat->StartSymbol.getValue());
+        ui->cboxStartSym->setCurrentIndex(line->StartSymbol.getValue());
         connect(ui->cboxStartSym, qOverload<int>(&QComboBox::currentIndexChanged), this, &TaskLeaderLine::onStartSymbolChanged);
         DrawGuiUtil::loadArrowBox(ui->cboxEndSym);
-        ui->cboxEndSym->setCurrentIndex(m_lineFeat->EndSymbol.getValue());
+        ui->cboxEndSym->setCurrentIndex(line->EndSymbol.getValue());
         connect(ui->cboxEndSym, qOverload<int>(&QComboBox::currentIndexChanged), this, &TaskLeaderLine::onEndSymbolChanged);
 
         ui->pbTracker->setText(tr("Edit points"));
-        if (m_vpp->getMDIViewPage()) {
+        if (getWindow()) {
             ui->pbTracker->setEnabled(true);
             ui->pbCancelEdit->setEnabled(true);
         } else {
@@ -290,10 +313,10 @@ void TaskLeaderLine::setUiEdit()
         }
     }
 
-    if (m_lineVP) {
-        ui->cpLineColor->setColor(m_lineVP->Color.getValue().asValue<QColor>());
-        ui->dsbWeight->setValue(m_lineVP->LineWidth.getValue());
-        ui->cboxStyle->setCurrentIndex(m_lineVP->LineStyle.getValue());
+    if (auto vp = getLineView()) {
+        ui->cpLineColor->setColor(vp->Color.getValue().asValue<QColor>());
+        ui->dsbWeight->setValue(vp->LineWidth.getValue());
+        ui->cboxStyle->setCurrentIndex(vp->LineStyle.getValue());
     }
     connect(ui->cpLineColor, &ColorButton::changed, this, &TaskLeaderLine::onColorChanged);
     ui->dsbWeight->setMinimum(0);
@@ -303,41 +326,51 @@ void TaskLeaderLine::setUiEdit()
 
 void TaskLeaderLine::recomputeFeature()
 {
-    App::DocumentObject* objVP = m_lineVP->getObject();
-    assert(objVP);
-    objVP->getDocument()->recomputeFeature(objVP);
+    if (auto line = getLine()) {
+        line->getDocument()->recomputeFeature(line);
+    }
 }
 
 void TaskLeaderLine::onStartSymbolChanged()
 {
-    m_lineFeat->StartSymbol.setValue(ui->cboxStartSym->currentIndex());
-    recomputeFeature();
+    if (auto line = getLine()) {
+        line->StartSymbol.setValue(ui->cboxStartSym->currentIndex());
+        recomputeFeature();
+    }
 }
 
 void TaskLeaderLine::onEndSymbolChanged()
 {
-    m_lineFeat->EndSymbol.setValue(ui->cboxEndSym->currentIndex());
-    recomputeFeature();
+    if (auto line = getLine()) {
+        line->EndSymbol.setValue(ui->cboxEndSym->currentIndex());
+        recomputeFeature();
+    }
 }
 
 void TaskLeaderLine::onColorChanged()
 {
-    App::Color ac;
-    ac.setValue<QColor>(ui->cpLineColor->color());
-    m_lineVP->Color.setValue(ac);
-    recomputeFeature();
+    if (auto vp = getLineView()) {
+        App::Color ac;
+        ac.setValue<QColor>(ui->cpLineColor->color());
+        vp->Color.setValue(ac);
+        recomputeFeature();
+    }
 }
 
 void TaskLeaderLine::onLineWidthChanged()
 {
-    m_lineVP->LineWidth.setValue(ui->dsbWeight->rawValue());
-    recomputeFeature();
+    if (auto vp = getLineView()) {
+        vp->LineWidth.setValue(ui->dsbWeight->rawValue());
+        recomputeFeature();
+    }
 }
 
 void TaskLeaderLine::onLineStyleChanged()
 {
-    m_lineVP->LineStyle.setValue(ui->cboxStyle->currentIndex());
-    recomputeFeature();
+    if (auto vp = getLineView()) {
+        vp->LineStyle.setValue(ui->cboxStyle->currentIndex());
+        recomputeFeature();
+    }
 }
 
 
@@ -345,38 +378,40 @@ void TaskLeaderLine::onLineStyleChanged()
 void TaskLeaderLine::createLeaderFeature(std::vector<Base::Vector3d> converted)
 {
 //    Base::Console().Message("TTL::createLeaderFeature()\n");
+    auto page = getPage();
+    if (!page) {
+        return;
+    }
     const std::string objectName{"LeaderLine"};
-    std::string m_leaderName = m_basePage->getDocument()->getUniqueObjectName(objectName.c_str());
+    std::string m_leaderName = page->getDocument()->getUniqueObjectName(objectName.c_str());
     m_leaderType = "TechDraw::DrawLeaderLine";
 
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create Leader"));
-    Gui::cmdAppDocument(m_basePage,std::ostringstream() << "addObject('" << m_leaderType << "','" << m_leaderName << "')");
-    App::DocumentObject* obj = m_basePage->getDocument()->getObject(m_leaderName.c_str());
+    Gui::cmdAppDocument(page,std::ostringstream() << "addObject('" << m_leaderType << "','" << m_leaderName << "')");
+    App::DocumentObject* obj = page->getDocument()->getObject(m_leaderName.c_str());
     if (!obj) {
         THROWM(Base::RuntimeError, "TaskLeaderLine - new markup object not found")
     }
     Gui::cmdAppObjectArgs(obj, "translateLabel('DrawLeaderLine', 'LeaderLine', '%s')", m_leaderName, m_leaderName);
-    Gui::cmdAppObject(m_basePage, std::ostringstream() << "addView(" << Gui::Command::getObjectCmd(obj) << ")");
-    if (m_baseFeat) {
-        Gui::cmdAppObject(obj, std::ostringstream() << "LeaderParent = " << Gui::Command::getObjectCmd(m_baseFeat));
+    Gui::cmdAppObject(page, std::ostringstream() << "addView(" << Gui::Command::getObjectCmd(obj) << ")");
+    if (auto base = getBase()) {
+        Gui::cmdAppObject(obj, std::ostringstream() << "LeaderParent = " << Gui::Command::getObjectCmd(base));
     }
 
-    if (obj->isDerivedFrom(TechDraw::DrawLeaderLine::getClassTypeId())) {
-        m_lineFeat = static_cast<TechDraw::DrawLeaderLine*>(obj);
-        m_lineFeat->setPosition(Rez::appX(m_attachPoint.x), Rez::appX(- m_attachPoint.y), true);
+    if (auto line = dynamic_cast<TechDraw::DrawLeaderLine*>(obj)) {
+        m_line = line;
+        line->setPosition(Rez::appX(m_attachPoint.x), Rez::appX(- m_attachPoint.y), true);
         if (!converted.empty()) {
-            m_lineFeat->WayPoints.setValues(converted);
-            if (m_lineFeat->AutoHorizontal.getValue()) {
-                m_lineFeat->adjustLastSegment();
+            line->WayPoints.setValues(converted);
+            if (line->AutoHorizontal.getValue()) {
+                line->adjustLastSegment();
             }
         }
         commonFeatureUpdate();
     }
 
-    if (m_lineFeat) {
-        Gui::ViewProvider* vp = QGIView::getViewProvider(m_lineFeat);
-        auto leadVP = dynamic_cast<ViewProviderLeader*>(vp);
-        if (leadVP) {
+    if (getLine()) {
+        if (auto leadVP = getLineView()) {
             App::Color ac;
             ac.setValue<QColor>(ui->cpLineColor->color());
             leadVP->Color.setValue(ac);
@@ -389,56 +424,66 @@ void TaskLeaderLine::createLeaderFeature(std::vector<Base::Vector3d> converted)
     Gui::Command::commitCommand();
 
     //trigger claimChildren in tree
-    if (m_baseFeat) {
-        m_baseFeat->touch();
+    if (auto base = getBase()) {
+        base->touch();
     }
 
-    m_basePage->touch();
+    page->touch();
 
-    if (m_lineFeat) {
-        m_lineFeat->requestPaint();
+    if (auto line = getLine()) {
+        line->requestPaint();
     }
 }
 
 void TaskLeaderLine::updateLeaderFeature()
 {
 //    Base::Console().Message("TTL::updateLeaderFeature()\n");
+    auto line = getLine();
+    auto vp = getLineView();
+    if (!line || !vp) {
+        return;
+    }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Edit Leader"));
     //waypoints & x, y are updated by QGILeaderLine (for edits only!)
     commonFeatureUpdate();
     App::Color ac;
     ac.setValue<QColor>(ui->cpLineColor->color());
-    m_lineVP->Color.setValue(ac);
-    m_lineVP->LineWidth.setValue(ui->dsbWeight->rawValue());
-    m_lineVP->LineStyle.setValue(ui->cboxStyle->currentIndex());
+    vp->Color.setValue(ac);
+    vp->LineWidth.setValue(ui->dsbWeight->rawValue());
+    vp->LineStyle.setValue(ui->cboxStyle->currentIndex());
 
     Gui::Command::updateActive();
     Gui::Command::commitCommand();
 
-    if (m_baseFeat) {
-        m_baseFeat->requestPaint();
+    if (auto base = getBase()) {
+        base->requestPaint();
     }
-    m_lineFeat->requestPaint();
+    line->requestPaint();
 }
 
 void TaskLeaderLine::commonFeatureUpdate()
 {
     int start = ui->cboxStartSym->currentIndex();
     int end   = ui->cboxEndSym->currentIndex();
-    m_lineFeat->StartSymbol.setValue(start);
-    m_lineFeat->EndSymbol.setValue(end);
+    if (auto line = getLine()) {
+        line->StartSymbol.setValue(start);
+        line->EndSymbol.setValue(end);
+    }
 }
 
 void TaskLeaderLine::removeFeature()
 {
 //    Base::Console().Message("TTL::removeFeature()\n");
-    if (!m_lineFeat)
+    auto line = getLine();
+    if (!line)
         return;
     if (m_createMode) {
         try {
-            FCMD_OBJ_CMD(m_basePage,"removeView(" 
-                    << Gui::Command::getObjectCmd(m_lineFeat) << ")");
-            FCMD_OBJ_DOC_CMD(m_lineFeat,"removeObject('" << m_lineFeat->getNameInDocument() << "')");
+            if (auto page = getPage()) {
+                FCMD_OBJ_CMD(page,"removeView("
+                        << Gui::Command::getObjectCmd(line) << ")");
+            }
+            FCMD_OBJ_DOC_CMD(line,"removeObject('" << line->getNameInDocument() << "')");
         }
         catch (...) {
             Base::Console().Message("TTL::removeFeature - failed to delete feature\n");
@@ -458,7 +503,8 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
     Q_UNUSED(clicked);
 //    Base::Console().Message("TTL::onTrackerClicked() m_pbTrackerState: %d\n",
 //                            m_pbTrackerState);
-    if (!m_vpp->getMDIViewPage()) {
+    auto window = getWindow();
+    if (!window) {
         Base::Console().Message("TLL::onTrackerClicked - no Mdi, no Tracker!\n");
         return;
     }
@@ -492,8 +538,8 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
     //TRACKERPICK or TRACKEREDIT
     if (getCreateMode()) {
         m_inProgressLock = true;
-        m_saveContextPolicy = m_vpp->getMDIViewPage()->contextMenuPolicy();
-        m_vpp->getMDIViewPage()->setContextMenuPolicy(Qt::PreventContextMenu);
+        m_saveContextPolicy = window->contextMenuPolicy();
+        window->setContextMenuPolicy(Qt::PreventContextMenu);
         m_trackerMode = QGTracker::TrackerMode::Line;
         setEditCursor(Qt::CrossCursor);
         startTracker();
@@ -507,12 +553,16 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
         m_pbTrackerState = TRACKERSAVE;
         enableTaskButtons(false);
     } else {    //edit mode
-        m_trackerPoints = m_lineFeat->WayPoints.getValues();
+        auto line = getLine();
+        if (!line) {
+            return;
+        }
+        m_trackerPoints = line->WayPoints.getValues();
         if (!m_trackerPoints.empty()) {    //regular edit session
             m_inProgressLock = true;
-            m_saveContextPolicy = m_vpp->getMDIViewPage()->contextMenuPolicy();
-            m_vpp->getMDIViewPage()->setContextMenuPolicy(Qt::PreventContextMenu);
-            QGIView* qgiv = m_vpp->getQGSPage()->findQViewForDocObj(m_lineFeat);
+            m_saveContextPolicy = window->contextMenuPolicy();
+            window->setContextMenuPolicy(Qt::PreventContextMenu);
+            QGIView* qgiv = getScene()->findQViewForDocObj(line);
             QGILeaderLine* qgLead = dynamic_cast<QGILeaderLine*>(qgiv);
 
             if (!qgLead) {
@@ -535,8 +585,8 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
             }
         } else { // need to recreate leaderline
             m_inProgressLock = true;
-            m_saveContextPolicy = m_vpp->getMDIViewPage()->contextMenuPolicy();
-            m_vpp->getMDIViewPage()->setContextMenuPolicy(Qt::PreventContextMenu);
+            m_saveContextPolicy = window->contextMenuPolicy();
+            window->setContextMenuPolicy(Qt::PreventContextMenu);
             m_trackerMode = QGTracker::TrackerMode::Line;
             setEditCursor(Qt::CrossCursor);
             startTracker();
@@ -556,13 +606,13 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
 void TaskLeaderLine::startTracker()
 {
 //    Base::Console().Message("TTL::startTracker()\n");
-    if (!m_vpp->getQGSPage())
+    if (!getScene())
         return;
     if (m_trackerMode == QGTracker::TrackerMode::None)
         return;
 
     if (!m_tracker) {
-        m_tracker = new QGTracker(m_vpp->getQGSPage(), m_trackerMode);
+        m_tracker = new QGTracker(getScene(), m_trackerMode);
         QObject::connect(
             m_tracker, &QGTracker::drawingFinished,
             this     , &TaskLeaderLine::onTrackerFinished
@@ -587,9 +637,9 @@ void TaskLeaderLine::onTrackerFinished(std::vector<QPointF> pts, QGIView* qgPare
         return;
     }
 
-    if (m_qgParent) {
-        double scale = m_qgParent->getScale();
-        QPointF mapped = m_qgParent->mapFromScene(pts.front()) / scale;
+    if (QGIView* parent = findParentQGIV()) {
+        double scale = parent->getScale();
+        QPointF mapped = parent->mapFromScene(pts.front()) / scale;
         m_attachPoint = Base::Vector3d(mapped.x(), mapped.y(), 0.0);
         trackerPointsFromQPoints(pts);
     } else {
@@ -614,12 +664,9 @@ void TaskLeaderLine::onTrackerFinished(std::vector<QPointF> pts, QGIView* qgPare
 void TaskLeaderLine::removeTracker()
 {
 //    Base::Console().Message("TTL::removeTracker()\n");
-    if (!m_vpp->getQGSPage())
-        return;
     if (m_tracker && m_tracker->scene()) {
-        m_vpp->getQGSPage()->removeItem(m_tracker);
+        m_tracker->scene()->removeItem(m_tracker);
         delete m_tracker;
-        m_tracker = nullptr;
     }
 }
 
@@ -629,8 +676,8 @@ void TaskLeaderLine::onCancelEditClicked(bool clicked)
 //    Base::Console().Message("TTL::onCancelEditClicked() m_pbTrackerState: %d\n",
 //                            m_pbTrackerState);
     abandonEditSession();
-    if (m_lineFeat) {
-        m_lineFeat->requestPaint();
+    if (auto line = getLine()) {
+        line->requestPaint();
     }
 
     m_pbTrackerState = TRACKEREDIT;
@@ -644,10 +691,11 @@ void TaskLeaderLine::onCancelEditClicked(bool clicked)
 
 QGIView* TaskLeaderLine::findParentQGIV()
 {
-    if (!m_baseFeat)
+    auto base = getBase();
+    if (!base)
         return nullptr;
 
-    Gui::ViewProvider* gvp = QGIView::getViewProvider(m_baseFeat);
+    Gui::ViewProvider* gvp = QGIView::getViewProvider(base);
     ViewProviderDrawingView* vpdv = dynamic_cast<ViewProviderDrawingView*>(gvp);
     if (!vpdv)
         return nullptr;
@@ -657,11 +705,7 @@ QGIView* TaskLeaderLine::findParentQGIV()
 
 void TaskLeaderLine::setEditCursor(QCursor cursor)
 {
-    if (!m_vpp->getQGSPage()) {
-        return;
-    }
-    if (m_baseFeat) {
-        QGIView* qgivBase = m_vpp->getQGSPage()->findQViewForDocObj(m_baseFeat);
+    if (QGIView* qgivBase = findParentQGIV()) {
         qgivBase->setCursor(cursor);
     }
 }
@@ -751,9 +795,10 @@ bool TaskLeaderLine::accept()
         return true;
     }
 
-    Gui::Document* doc = Gui::Application::Instance->getDocument(m_basePage->getDocument());
-    if (!doc)
+    App::Document* doc = m_page.getDocument();
+    if (!doc || !Gui::Application::Instance->getDocument(doc)) {
         return false;
+    }
 
     if (!getCreateMode())  {
 //        removeTracker();
@@ -775,8 +820,7 @@ bool TaskLeaderLine::accept()
         Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
     }
 
-    if (m_vpp->getMDIViewPage())
-        m_vpp->getMDIViewPage()->setContextMenuPolicy(m_saveContextPolicy);
+    restoreContextMenu();
 
     return true;
 }
@@ -791,9 +835,10 @@ bool TaskLeaderLine::reject()
         return false;
     }
 
-    Gui::Document* doc = Gui::Application::Instance->getDocument(m_basePage->getDocument());
-    if (!doc)
+    App::Document* doc = m_page.getDocument();
+    if (!doc || !Gui::Application::Instance->getDocument(doc)) {
         return false;
+    }
 
     if (m_steps && m_steps->isOn()) {
         // Its own steps taken back -- the points, the symbols, the line --
@@ -801,16 +846,14 @@ bool TaskLeaderLine::reject()
         m_trackerMode = QGTracker::TrackerMode::None;
         removeTracker();
         m_steps->reject();
-        if (m_lineFeat) {
-            m_lineFeat->recomputeFeature();
+        if (auto line = getLine()) {
+            line->recomputeFeature();
         }
-        if (m_vpp->getMDIViewPage()) {
-            m_vpp->getMDIViewPage()->setContextMenuPolicy(m_saveContextPolicy);
-        }
+        restoreContextMenu();
         return false;
     }
 
-    if (getCreateMode() && m_lineFeat)  {
+    if (getCreateMode() && getLine())  {
         removeFeature();
     }
     else  {
@@ -824,9 +867,7 @@ bool TaskLeaderLine::reject()
     Gui::Command::doCommand(Gui::Command::Gui, "App.activeDocument().recompute()");
     Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
 
-    if (m_vpp->getMDIViewPage()) {
-        m_vpp->getMDIViewPage()->setContextMenuPolicy(m_saveContextPolicy);
-    }
+    restoreContextMenu();
 
     return false;
 }

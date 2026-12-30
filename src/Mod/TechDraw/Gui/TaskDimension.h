@@ -23,6 +23,7 @@
 #ifndef GUI_TASKVIEW_TASKDIMENSION_H
 #define GUI_TASKVIEW_TASKDIMENSION_H
 
+#include <App/DocumentObserver.h>
 #include <Gui/Selection.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
@@ -107,11 +108,15 @@ private:
     /// step for the press, `first` its first
     bool reattachSet(const std::vector<std::string>& subs, bool first);
     TechDraw::DrawViewDimension* getDim() const;
+    ViewProviderDimension* getDimView() const;
+    /// What the page shows of it drawn anew, if the page shows it
+    void redraw();
 
     std::map<int, TechDraw::DrawViewDimension::EditGuess> m_guesses;
     std::unique_ptr<Ui_TaskDimension> ui;
-    QGIViewDimension *m_parent;
-    ViewProviderDimension *m_dimensionVP;
+    /// The dimension, by its name: null once it is deleted, and what is
+    /// drawn of it asked of its page each time, never kept (register 1465)
+    App::DocumentObjectT m_dimension;
     Gui::EditSteps *m_steps;
     /// Reattach: the references walked, each put on the element picked
     ReattachPicker *m_picker = nullptr;

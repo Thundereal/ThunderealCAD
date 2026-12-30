@@ -34,6 +34,7 @@
 #include <Base/Console.h>
 
 #include <App/Document.h>
+#include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/Document.h>
@@ -287,8 +288,7 @@ ReattachPicker::SetVerdict checkSet(TechDraw::DrawViewDimension* dim,
 TaskDimension::TaskDimension(QGIViewDimension *parent, ViewProviderDimension *dimensionVP) :
     ui(new Ui_TaskDimension)
 {
-    m_parent = parent;
-    m_dimensionVP = dimensionVP;
+    m_dimension = dimensionVP->getObject();
     // Each change a step of its own with PerViewEdit on, so the edit may
     // run beside another view's (docs/HandsOnQueue.md entry 232)
     m_steps = new Gui::EditSteps(dimensionVP, this);
@@ -408,7 +408,7 @@ TaskDimension::TaskDimension(QGIViewDimension *parent, ViewProviderDimension *di
     showMessage();
 
     if (!m_steps->isOn()) {
-        Gui::Document* doc = m_dimensionVP->getDocument();
+        Gui::Document* doc = dimensionVP->getDocument();
         // the step the undo list shows for the whole edit
         doc->openCommand(QT_TRANSLATE_NOOP("Command", "Edit dimension"));
     }
@@ -419,9 +419,23 @@ TaskDimension::TaskDimension(QGIViewDimension *parent, ViewProviderDimension *di
 
 TechDraw::DrawViewDimension* TaskDimension::getDim() const
 {
-    return m_dimensionVP
-        ? dynamic_cast<TechDraw::DrawViewDimension*>(m_dimensionVP->getObject())
-        : nullptr;
+    return dynamic_cast<TechDraw::DrawViewDimension*>(m_dimension.getObject());
+}
+
+ViewProviderDimension* TaskDimension::getDimView() const
+{
+    auto dim = getDim();
+    return dim ? dynamic_cast<ViewProviderDimension*>(
+               Gui::Application::Instance->getViewProvider(dim))
+               : nullptr;
+}
+
+void TaskDimension::redraw()
+{
+    auto vp = getDimView();
+    if (auto item = vp ? vp->getQView() : nullptr) {
+        item->updateView(true);
+    }
 }
 
 void TaskDimension::takeGuesses()
@@ -455,9 +469,7 @@ void TaskDimension::showGuesses()
     }
     if (guess != dim->editGuess()) {
         dim->setEditGuess(guess);
-        if (m_parent) {
-            m_parent->updateView(true);
-        }
+        redraw();
     }
     fillReferences();
     showMessage();
@@ -469,9 +481,7 @@ void TaskDimension::dropGuesses()
     auto dim = getDim();
     if (dim && !dim->editGuess().empty()) {
         dim->setEditGuess({});
-        if (m_parent) {
-            m_parent->updateView(true);
-        }
+        redraw();
     }
 }
 
@@ -698,7 +708,9 @@ bool TaskDimension::reattachSet(const std::vector<std::string>& subs, bool first
         if (!inStep) {
             if (!first && m_pressTid && !active
                 && doc->getTransactionID(/*undo*/ true, 0) == m_pressTid) {
-                m_dimensionVP->getDocument()->undoOwnSteps({m_pressTid});
+                if (auto vp = getDimView()) {
+                    vp->getDocument()->undoOwnSteps({m_pressTid});
+                }
             }
             m_steps->close();
             m_steps->step();
@@ -749,10 +761,11 @@ bool TaskDimension::accept()
         m_steps->endEdit();
         return true;
     }
-    Gui::Document* doc = m_dimensionVP->getDocument();
     Gui::Command::updateActive();
     Gui::Command::commitCommand();
-    doc->resetEdit();
+    if (auto vp = getDimView()) {
+        vp->getDocument()->resetEdit();
+    }
 
     return true;
 }
@@ -767,14 +780,17 @@ bool TaskDimension::reject()
     // Its own steps taken back, and no other view's
     if (m_steps->reject()) {
         recomputeFeature();
-        m_parent->updateView(true);
+        redraw();
         return true;
     }
-    Gui::Document* doc = m_dimensionVP->getDocument();
-    doc->abortCommand();
-    recomputeFeature();
-    m_parent->updateView(true);
-    doc->resetEdit();
+    if (Gui::Document* doc = m_dimension.getDocument()
+            ? Gui::Application::Instance->getDocument(m_dimension.getDocument())
+            : nullptr) {
+        doc->abortCommand();
+        recomputeFeature();
+        redraw();
+        doc->resetEdit();
+    }
 
     return true;
 }
@@ -786,16 +802,22 @@ bool TaskDimension::holdsTransaction() const
 
 void TaskDimension::recomputeFeature()
 {
-    App::DocumentObject* objVP = m_dimensionVP->getObject();
-    assert(objVP);
-    objVP->getDocument()->recomputeFeature(objVP);
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    dim->getDocument()->recomputeFeature(dim);
     fillReferences();
     showMessage();
 }
 
 void TaskDimension::onTheoreticallyExactChanged()
 {
-    m_parent->getDimFeat()->TheoreticalExact.setValue(ui->cbTheoreticallyExact->isChecked());
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    dim->TheoreticalExact.setValue(ui->cbTheoreticallyExact->isChecked());
     // if TheoreticalExact disable tolerances and set them to zero
     if (ui->cbTheoreticallyExact->isChecked()) {
         ui->qsbOvertolerance->setValue(0.0);
@@ -823,7 +845,11 @@ void TaskDimension::onTheoreticallyExactChanged()
 
 void TaskDimension::onEqualToleranceChanged()
 {
-    m_parent->getDimFeat()->EqualTolerance.setValue(ui->cbEqualTolerance->isChecked());
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    dim->EqualTolerance.setValue(ui->cbEqualTolerance->isChecked());
     // if EqualTolerance set negated overtolerance for untertolerance
     // then also the OverTolerance must be positive
     if (ui->cbEqualTolerance->isChecked()) {
@@ -848,7 +874,11 @@ void TaskDimension::onEqualToleranceChanged()
 
 void TaskDimension::onOvertoleranceChanged()
 {
-    m_parent->getDimFeat()->OverTolerance.setValue(ui->qsbOvertolerance->value().getValue());
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    dim->OverTolerance.setValue(ui->qsbOvertolerance->value().getValue());
     // if EqualTolerance set negated overtolerance for untertolerance
     if (ui->cbEqualTolerance->isChecked()) {
         ui->qsbUndertolerance->setValue(-1.0 * ui->qsbOvertolerance->value().getValue());
@@ -859,27 +889,43 @@ void TaskDimension::onOvertoleranceChanged()
 
 void TaskDimension::onUndertoleranceChanged()
 {
-    m_parent->getDimFeat()->UnderTolerance.setValue(ui->qsbUndertolerance->value().getValue());
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    dim->UnderTolerance.setValue(ui->qsbUndertolerance->value().getValue());
     recomputeFeature();
 }
 
 void TaskDimension::onFormatSpecifierChanged()
 {
-    m_parent->getDimFeat()->FormatSpec.setValue(ui->leFormatSpecifier->text().toUtf8().constData());
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    dim->FormatSpec.setValue(ui->leFormatSpecifier->text().toUtf8().constData());
     recomputeFeature();
 }
 
 void TaskDimension::onArbitraryChanged()
 {
-    m_parent->getDimFeat()->Arbitrary.setValue(ui->cbArbitrary->isChecked());
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    dim->Arbitrary.setValue(ui->cbArbitrary->isChecked());
     recomputeFeature();
 }
 
 void TaskDimension::onFormatSpecifierOverToleranceChanged()
 {
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
 //    Base::Console().Message("TD::onFormatSpecifierOverToleranceChanged()\n");
     // if (m_blockToleranceLoop) { return; }
-    m_parent->getDimFeat()->FormatSpecOverTolerance.setValue(ui->leFormatSpecifierOverTolerance->text().toUtf8().constData());
+    dim->FormatSpecOverTolerance.setValue(ui->leFormatSpecifierOverTolerance->text().toUtf8().constData());
     if (ui->cbArbitraryTolerances->isChecked() ) {
         // Don't do anything else if tolerance is Arbitrary
         recomputeFeature();
@@ -889,15 +935,19 @@ void TaskDimension::onFormatSpecifierOverToleranceChanged()
     if (ui->cbEqualTolerance->isChecked()) {
         // the under tolerance has to match this one
         ui->leFormatSpecifierUnderTolerance->setText(ui->leFormatSpecifierOverTolerance->text());
-        m_parent->getDimFeat()->FormatSpecUnderTolerance.setValue(ui->leFormatSpecifierUnderTolerance->text().toUtf8().constData());
+        dim->FormatSpecUnderTolerance.setValue(ui->leFormatSpecifierUnderTolerance->text().toUtf8().constData());
     }
     recomputeFeature();
 }
 
 void TaskDimension::onFormatSpecifierUnderToleranceChanged()
 {
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
 //    Base::Console().Message("TD::onFormatSpecifierUnderToleranceChanged()\n");
-    m_parent->getDimFeat()->FormatSpecUnderTolerance.setValue(ui->leFormatSpecifierUnderTolerance->text().toUtf8().constData());
+    dim->FormatSpecUnderTolerance.setValue(ui->leFormatSpecifierUnderTolerance->text().toUtf8().constData());
     if (ui->cbArbitraryTolerances->isChecked() ) {
         // Don't do anything else if tolerance is Arbitrary
         recomputeFeature();
@@ -907,65 +957,101 @@ void TaskDimension::onFormatSpecifierUnderToleranceChanged()
         // if EqualTolerance is checked, then underTolerance is disabled, so this shouldn't happen!
         // the over tolerance has to match this one
         ui->leFormatSpecifierOverTolerance->setText(ui->leFormatSpecifierUnderTolerance->text());
-        m_parent->getDimFeat()->FormatSpecOverTolerance.setValue(ui->leFormatSpecifierOverTolerance->text().toUtf8().constData());
+        dim->FormatSpecOverTolerance.setValue(ui->leFormatSpecifierOverTolerance->text().toUtf8().constData());
     }
     recomputeFeature();
 }
 
 void TaskDimension::onArbitraryTolerancesChanged()
 {
-    m_parent->getDimFeat()->ArbitraryTolerances.setValue(ui->cbArbitraryTolerances->isChecked());
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    dim->ArbitraryTolerances.setValue(ui->cbArbitraryTolerances->isChecked());
     recomputeFeature();
 }
 
 void TaskDimension::onFlipArrowheadsChanged()
 {
-    m_dimensionVP->FlipArrowheads.setValue(ui->cbArrowheads->isChecked());
+    auto vp = getDimView();
+    if (!vp) {
+        return;
+    }
+    vp->FlipArrowheads.setValue(ui->cbArrowheads->isChecked());
     recomputeFeature();
 }
 
 void TaskDimension::onColorChanged()
 {
+    auto vp = getDimView();
+    if (!vp) {
+        return;
+    }
     App::Color ac;
     ac.setValue<QColor>(ui->dimensionColor->color());
-    m_dimensionVP->Color.setValue(ac);
+    vp->Color.setValue(ac);
     recomputeFeature();
 }
 
 void TaskDimension::onFontsizeChanged()
 {
-    m_dimensionVP->Fontsize.setValue(ui->qsbFontSize->value().getValue());
+    auto vp = getDimView();
+    if (!vp) {
+        return;
+    }
+    vp->Fontsize.setValue(ui->qsbFontSize->value().getValue());
     recomputeFeature();
 }
 
 void TaskDimension::onDrawingStyleChanged()
 {
-    m_dimensionVP->StandardAndStyle.setValue(ui->comboDrawingStyle->currentIndex());
+    auto vp = getDimView();
+    if (!vp) {
+        return;
+    }
+    vp->StandardAndStyle.setValue(ui->comboDrawingStyle->currentIndex());
     recomputeFeature();
 }
 
 void TaskDimension::onOverrideToggled()
 {
-    m_parent->getDimFeat()->AngleOverride.setValue(ui->rbOverride->isChecked());
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    dim->AngleOverride.setValue(ui->rbOverride->isChecked());
     recomputeFeature();
 
 }
 
 void TaskDimension::onDimAngleChanged()
 {
-    m_parent->getDimFeat()->LineAngle.setValue(ui->dsbDimAngle->value());
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    dim->LineAngle.setValue(ui->dsbDimAngle->value());
     recomputeFeature();
 }
 
 void TaskDimension::onExtAngleChanged()
 {
-    m_parent->getDimFeat()->ExtensionAngle.setValue(ui->dsbExtAngle->value());
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    dim->ExtensionAngle.setValue(ui->dsbExtAngle->value());
     recomputeFeature();
 }
 
 void TaskDimension::onDimUseDefaultClicked()
 {
-    pointPair points = m_parent->getDimFeat()->getLinearPoints();
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    pointPair points = dim->getLinearPoints();
     //duplicate coordinate conversion logic from QGIViewDimension
     Base::Vector2d first2(points.first().x, -points.first().y);
     Base::Vector2d second2(points.second().x, -points.second().y);
@@ -983,7 +1069,11 @@ void TaskDimension::onDimUseSelectionClicked()
 
 void TaskDimension::onExtUseDefaultClicked()
 {
-    pointPair points = m_parent->getDimFeat()->getLinearPoints();
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    pointPair points = dim->getLinearPoints();
     //duplicate coordinate conversion logic from QGIViewDimension
     Base::Vector2d first2(points.first().x, -points.first().y);
     Base::Vector2d second2(points.second().x, -points.second().y);

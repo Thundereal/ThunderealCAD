@@ -83,9 +83,6 @@ private Q_SLOTS:
 
 private:
     std::unique_ptr<Ui_TaskBalloon> ui;
-    QGIViewBalloon *m_parent;
-    ViewProviderBalloon* m_balloonVP;
-
     App::DocumentObjectT m_balloon;
     App::Document* m_appDocument;
     Gui::Document* m_guiDocument;

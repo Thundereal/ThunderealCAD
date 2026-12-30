@@ -72,6 +72,9 @@ public:
     virtual bool reject();
     /// The view and its page, by name
     std::vector<App::DocumentObjectT> standsOn() const;
+    bool standsOnView(const App::DocumentObject& obj) const;
+    /// Whether the line edited is not in its view any more
+    bool lineGone() const;
     virtual void setCreateMode(bool mode) { m_createMode = mode; }
     virtual bool getCreateMode() const { return m_createMode; }
     void updateTask();
@@ -108,7 +111,9 @@ private:
     std::vector<std::string> m_subNames;
     std::string m_edgeName;
     int m_geomIndex;
-    TechDraw::CenterLine* m_cl;
+    /// The line edited, by its tag: another record after an Undo, none when erased
+    TechDraw::CenterLine* line() const;
+    std::string m_tag;
     TechDraw::CenterLine orig_cl;
     int m_type;
     int m_mode;
@@ -168,6 +173,7 @@ protected:
 
 private:
     TaskCenterLine* widget;
+    fastsignals::scoped_connection lineChanged;
     Gui::TaskView::TaskBox* taskbox;
 
 };

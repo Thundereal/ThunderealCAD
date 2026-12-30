@@ -202,6 +202,7 @@ SET(TechDrawGui_SRCS
     TaskCustomizeFormat.h
     DrawGuiUtil.cpp
     DrawGuiUtil.h
+    EditLine.h
     Rez.cpp
     Rez.h
     SymbolChooser.ui

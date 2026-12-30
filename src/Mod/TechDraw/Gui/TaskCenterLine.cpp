@@ -22,6 +22,7 @@
 
 #include "PreCompiled.h"
 #include <App/Application.h>
+#include <App/Document.h>
 #ifndef _PreComp_
 # include <QBoxLayout>
 # include <QGroupBox>
@@ -36,6 +37,7 @@
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
+#include <Gui/Control.h>
 #include <Gui/Document.h>
 #include <Gui/ViewProvider.h>
 #include <Mod/TechDraw/App/Cosmetic.h>
@@ -46,6 +48,7 @@
 #include <Mod/TechDraw/App/Geometry.h>
 #include <Mod/TechDraw/App/LineGroup.h>
 
+#include "EditLine.h"
 #include "TaskCenterLine.h"
 #include "TaskReferenceList.h"
 #include "ui_TaskCenterLine.h"
@@ -82,43 +85,52 @@ TaskCenterLine::TaskCenterLine(TechDraw::DrawViewPart* partFeat,
     const TechDraw::BaseGeomPtrVector &geoms = partFeat->getEdgeGeometry();
     BaseGeomPtr bg = geoms.at(m_geomIndex);
     std::string tag = bg->getCosmeticTag();
-    m_cl = partFeat->getCenterLine(tag);
-    //existence of m_cl is checked in CommandAnnotate
-    m_type = m_cl->m_type;
-   m_mode = m_cl->m_mode;
+    m_tag = tag;
+    //existence of the line is checked in CommandAnnotate
+    m_type = line()->m_type;
+   m_mode = line()->m_mode;
 
     setUiEdit();
     // connect the dialog objects
     setUiConnect();
     // save the existing centerline to restore in case the user rejects the changes
-    orig_cl = *m_cl;
+    orig_cl = *line();
     addReferences();
     QTimer::singleShot(0, this, [this]() { takeByName(); });
 }
 
 void TaskCenterLine::addReferences()
 {
-    if (!m_cl || !m_partFeat) {
+    if (!line() || !m_partFeat) {
         return;
     }
     auto box = new QGroupBox(tr("References"), this);
     auto boxLayout = new QVBoxLayout(box);
-    TechDraw::CenterLine* cl = m_cl;
     App::HeldObject<TechDraw::DrawViewPart> dvp = m_partFeat;
     m_refs = new TaskReferenceList(
         dvp, QStringList {QStringLiteral("Face"), QStringLiteral("Edge"), QStringLiteral("Vertex")},
-        [cl]() { return cl->allReferences(); },
-        [cl, dvp](int index, const std::string& subName) {
+        [this]() {
+            auto cl = line();
+            return cl ? cl->allReferences() : decltype(cl->allReferences()) {};
+        },
+        [this, dvp](int index, const std::string& subName) {
+            auto cl = line();
             // a face's place is a face's, and so on (CenterLine::replaceReference())
-            if (!cl->replaceReference(dvp, index, subName)) {
+            if (!cl || !cl->replaceReference(dvp, index, subName)) {
                 return false;
             }
             dvp->recomputeFeature();
             return true;
         },
-        [cl]() { return cl->whyNameMoved(); },
+        [this]() {
+            auto cl = line();
+            return cl ? cl->whyNameMoved() : decltype(cl->whyNameMoved()) {};
+        },
         box);
-    m_refs->setMissing([cl, dvp]() { return cl->findMissing(dvp); });
+    m_refs->setMissing([this, dvp]() {
+        auto cl = line();
+        return cl ? cl->findMissing(dvp) : decltype(cl->findMissing(dvp)) {};
+    });
     boxLayout->addWidget(m_refs);
     if (auto vbox = qobject_cast<QBoxLayout*>(layout())) {
         vbox->insertWidget(0, box);
@@ -129,10 +141,10 @@ void TaskCenterLine::takeByName()
 {
     // guessed, not taken: nothing changes until OK writes it (register 449).
     // Not drawn on the guess yet (register 453): said so in the note
-    if (!m_cl || !m_partFeat || !m_refs) {
+    if (!line() || !m_partFeat || !m_refs) {
         return;
     }
-    std::vector<TechDraw::ReferenceNameMatch> guesses = m_cl->findByName(m_partFeat);
+    std::vector<TechDraw::ReferenceNameMatch> guesses = line()->findByName(m_partFeat);
     if (guesses.empty()) {
         return;
     }
@@ -158,7 +170,6 @@ TaskCenterLine::TaskCenterLine(TechDraw::DrawViewPart* partFeat,
     m_btnCancel(nullptr),
     m_subNames(subNames),
     m_geomIndex(0),
-    m_cl(nullptr),
     m_type(CenterLine::FACE),
     m_mode(CenterLine::VERTICAL),
     m_editMode(editMode)
@@ -277,16 +288,16 @@ void TaskCenterLine::setUiEdit()
         QString listItem = Base::Tools::fromStdString(m_edgeName);
         ui->lstSubList->addItem(listItem);
     }
-    ui->cpLineColor->setColor(m_cl->m_format.m_color.asValue<QColor>());
-    ui->dsbWeight->setValue(m_cl->m_format.m_weight);
+    ui->cpLineColor->setColor(line()->m_format.m_color.asValue<QColor>());
+    ui->dsbWeight->setValue(line()->m_format.m_weight);
 
     DrawGuiUtil::loadLineStyleChoices(ui->cboxStyle);
     // the line it is drawn in, not the pen style beside it, which another
     // panel or the page's menu leaves as it was
-    int lineNumber = m_cl->m_format.getLineNumber();
+    int lineNumber = line()->m_format.getLineNumber();
     if (lineNumber == LineFormat::InvalidLine) {
         // of a file from before lines had numbers: as it is drawn
-        lineNumber = LineGenerator::fromQtStyle((Qt::PenStyle)m_cl->m_format.m_style);
+        lineNumber = LineGenerator::fromQtStyle((Qt::PenStyle)line()->m_format.m_style);
     }
     if (ui->cboxStyle->count() >= lineNumber) {
         ui->cboxStyle->setCurrentIndex(lineNumber - 1);
@@ -295,20 +306,20 @@ void TaskCenterLine::setUiEdit()
     ui->rbVertical->setChecked(false);
     ui->rbHorizontal->setChecked(false);
     ui->rbAligned->setChecked(false);
-    if (m_cl->m_mode == CenterLine::VERTICAL)
+    if (line()->m_mode == CenterLine::VERTICAL)
         ui->rbVertical->setChecked(true);
-    else if (m_cl->m_mode == CenterLine::HORIZONTAL)
+    else if (line()->m_mode == CenterLine::HORIZONTAL)
         ui->rbHorizontal->setChecked(true);
-    else if (m_cl->m_mode == CenterLine::ALIGNED)
+    else if (line()->m_mode == CenterLine::ALIGNED)
         ui->rbAligned->setChecked(true);
 
     Base::Quantity qVal;
     qVal.setUnit(Base::Unit::Length);
-    qVal.setValue(m_cl->m_vShift);
+    qVal.setValue(line()->m_vShift);
     ui->qsbVertShift->setValue(qVal);
-    qVal.setValue(m_cl->m_hShift);
+    qVal.setValue(line()->m_hShift);
     ui->qsbHorizShift->setValue(qVal);
-    qVal.setValue(m_cl->m_extendBy);
+    qVal.setValue(line()->m_extendBy);
     ui->qsbExtend->setValue(qVal);
 
     Base::Quantity qAngle;
@@ -316,20 +327,20 @@ void TaskCenterLine::setUiEdit()
     ui->qsbRotate->setValue(qAngle);
     int precision = Base::UnitsApi::getDecimals();
     ui->qsbRotate->setDecimals(precision);
-    ui->qsbRotate->setValue(m_cl->m_rotate);
+    ui->qsbRotate->setValue(line()->m_rotate);
 }
 
 void TaskCenterLine::onOrientationChanged()
 {
-    if (!m_cl) {
+    if (!line()) {
         return;
     }
     if (ui->rbVertical->isChecked())
-        m_cl->m_mode = CenterLine::CLMODE::VERTICAL;
+        line()->m_mode = CenterLine::CLMODE::VERTICAL;
     else if (ui->rbHorizontal->isChecked())
-        m_cl->m_mode = CenterLine::CLMODE::HORIZONTAL;
+        line()->m_mode = CenterLine::CLMODE::HORIZONTAL;
     else if (ui->rbAligned->isChecked())
-        m_cl->m_mode = CenterLine::CLMODE::ALIGNED;
+        line()->m_mode = CenterLine::CLMODE::ALIGNED;
     // for centerlines between 2 lines we cannot just recompute
     // because the new orientation might lead to an invalid centerline
     if (m_type == CenterLine::EDGE)
@@ -340,73 +351,73 @@ void TaskCenterLine::onOrientationChanged()
 
 void TaskCenterLine::onShiftHorizChanged()
 {
-    if (!m_cl) {
+    if (!line()) {
         return;
     }
 
-    m_cl->m_hShift = ui->qsbHorizShift->rawValue();
+    line()->m_hShift = ui->qsbHorizShift->rawValue();
     m_partFeat->recomputeFeature();
 }
 
 void TaskCenterLine::onShiftVertChanged()
 {
-    if (!m_cl) {
+    if (!line()) {
         return;
     }
 
-    m_cl->m_vShift = ui->qsbVertShift->rawValue();
+    line()->m_vShift = ui->qsbVertShift->rawValue();
     m_partFeat->recomputeFeature();
 }
 
 void TaskCenterLine::onRotationChanged()
 {
-    if (!m_cl) {
+    if (!line()) {
         return;
     }
 
-    m_cl->m_rotate = ui->qsbRotate->rawValue();
+    line()->m_rotate = ui->qsbRotate->rawValue();
     m_partFeat->recomputeFeature();
 }
 
 void TaskCenterLine::onExtendChanged()
 {
-    if (!m_cl) {
+    if (!line()) {
         return;
     }
 
-    m_cl->m_extendBy = ui->qsbExtend->rawValue();
+    line()->m_extendBy = ui->qsbExtend->rawValue();
     m_partFeat->recomputeFeature();
 }
 
 void TaskCenterLine::onColorChanged()
 {
-    if (!m_cl) {
+    if (!line()) {
         return;
     }
 
     App::Color ac;
     ac.setValue<QColor>(ui->cpLineColor->color());
-    m_cl->m_format.m_color.setValue<QColor>(ui->cpLineColor->color());
+    line()->m_format.m_color.setValue<QColor>(ui->cpLineColor->color());
     m_partFeat->recomputeFeature();
 }
 
 void TaskCenterLine::onWeightChanged()
 {
-    if (!m_cl) {
+    if (!line()) {
         return;
     }
 
-    m_cl->m_format.m_weight = ui->dsbWeight->value().getValue();
+    line()->m_format.m_weight = ui->dsbWeight->value().getValue();
     m_partFeat->recomputeFeature();
 }
 
 void TaskCenterLine::onStyleChanged()
 {
-    if (!m_cl) {
+    if (!line()) {
         return;
     }
 
-    m_cl->m_format.setLineNumber(ui->cboxStyle->currentIndex() + 1);
+    line()->m_format.setLineNumber(ui->cboxStyle->currentIndex() + 1);
     m_partFeat->recomputeFeature();
 }
 
@@ -512,32 +523,32 @@ void TaskCenterLine::createCenterLine()
 
     // entering the edit mode
     m_editMode = true;
-    m_cl = cl;
+    m_tag = cl->getTagAsString();
 }
 
 void TaskCenterLine::updateOrientation()
 {
 //    Base::Console().Message("TCL::updateOrientation()\n");
-    if (!m_cl) {
+    if (!line()) {
         return;
     }
     // When the orientation was changed, it can be that the centerline becomes invalid
     // this can lead to a crash, see e.g.
     // https://forum.freecad.org/viewtopic.php?f=35&t=44255&start=20#p503220
     // The centerline creation can fail if m_type is edge and both selected edges are vertical or horizontal.
-    int orientation = m_cl->m_mode;
+    int orientation = line()->m_mode;
     if (m_type == CenterLine::EDGE) {
         // between lines
-        if (!m_edgeName.empty() && !m_cl->m_edges.empty()) {
+        if (!m_edgeName.empty() && !line()->m_edges.empty()) {
              // we have an existing centerline, not a freshly created one, and it is a centerline between edges
-            m_subNames = m_cl->m_edges;
+            m_subNames = line()->m_edges;
             orientation = checkPathologicalEdges(orientation);
         }
     } else if (m_type == CenterLine::VERTEX) {
         // between points
-        if (!m_edgeName.empty() && !m_cl->m_verts.empty()) {
+        if (!m_edgeName.empty() && !line()->m_verts.empty()) {
              // we have an existing centerline, not a freshly created one, and it is a centerline between points
-            m_subNames = m_cl->m_verts;
+            m_subNames = line()->m_verts;
             orientation = checkPathologicalVertices(orientation);
         }
     }
@@ -600,9 +611,51 @@ double TaskCenterLine::getExtendBy()
 
 //******************************************************************************
 
+TechDraw::CenterLine* TaskCenterLine::line() const
+{
+    TechDraw::DrawViewPart* view = m_partFeat;
+    return view ? view->getCenterLine(m_tag) : nullptr;
+}
+
+bool TaskCenterLine::standsOnView(const App::DocumentObject& obj) const
+{
+    return m_partFeat == &obj;
+}
+
+bool TaskCenterLine::lineGone() const
+{
+    // none yet while it is being made
+    return !m_tag.empty() && !line();
+}
+
 std::vector<App::DocumentObjectT> TaskCenterLine::standsOn() const
 {
     return {m_partFeat.name(), m_basePage.name()};
+}
+
+// What the panel changes of a centre line, taken from another
+static void takeValues(TechDraw::CenterLine& to, const TechDraw::CenterLine& from)
+{
+    to.m_format.m_color = from.m_format.m_color;
+    to.m_format.m_weight = from.m_format.m_weight;
+    to.m_format.setLineNumber(from.m_format.getLineNumber());
+    to.m_format.m_visible = from.m_format.m_visible;
+    to.m_mode = from.m_mode;
+    to.m_rotate = from.m_rotate;
+    to.m_vShift = from.m_vShift;
+    to.m_hShift = from.m_hShift;
+    to.m_extendBy = from.m_extendBy;
+    to.m_type = from.m_type;
+    // and its references: the panel takes them by name, or reattaches one
+    to.m_faces = from.m_faces;
+    to.m_edges = from.m_edges;
+    to.m_verts = from.m_verts;
+    to.m_faceNames = from.m_faceNames;
+    to.m_edgeNames = from.m_edgeNames;
+    to.m_vertNames = from.m_vertNames;
+    to.m_faceGeometry = from.m_faceGeometry;
+    to.m_edgeGeometry = from.m_edgeGeometry;
+    to.m_vertGeometry = from.m_vertGeometry;
 }
 
 bool TaskCenterLine::accept()
@@ -615,6 +668,19 @@ bool TaskCenterLine::accept()
     // a guess left is accepted, written into the centre line (register 449)
     if (m_refs) {
         m_refs->acceptGuesses();
+    }
+    if (auto cl = getCreateMode() ? nullptr : line()) {
+        // Changed where it stands so far, to be seen at once, which no undo step has: put back
+        // as it was, and all of it made in one step (register 1525)
+        std::unique_ptr<TechDraw::CenterLine> made(cl->clone());
+        takeValues(*cl, orig_cl);
+        Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Update CenterLine"));
+        // one OK, one undo step: never folded with the next (430)
+        App::GetApplication().markStepDiscrete();
+        editLine<TechDraw::CenterLine>(
+            m_partFeat->CenterLines, m_tag,
+            [&made](TechDraw::CenterLine* edited) { takeValues(*edited, *made); });
+        m_partFeat->recomputeFeature();
     }
     Gui::Command::updateActive();
     Gui::Command::commitCommand();
@@ -630,7 +696,10 @@ bool TaskCenterLine::reject()
     if (!doc)
         return false;
 
-    if (getCreateMode() && m_partFeat && m_basePage) {
+    if (lineGone()) {
+        // erased while the panel was open: nothing of it to take back (register 1525)
+    }
+    else if (getCreateMode() && m_partFeat && m_basePage) {
         // undo the centerline creation. Not with its page deleted: the last
         // step is that deletion then (register 1473)
         doc->undo(1);
@@ -639,29 +708,9 @@ bool TaskCenterLine::reject()
         // the step it holds, unless a deletion by hand has closed it
         Gui::Command::abortCommand();
     }
-    else if (!getCreateMode() && m_partFeat) {
+    else if (auto cl = getCreateMode() ? nullptr : line()) {
         // restore the initial centerline
-        m_cl->m_format.m_color = (&orig_cl)->m_format.m_color;
-        m_cl->m_format.m_weight = (&orig_cl)->m_format.m_weight;
-        m_cl->m_format.setLineNumber((&orig_cl)->m_format.getLineNumber());
-        m_cl->m_format.m_visible = (&orig_cl)->m_format.m_visible;
-        m_cl->m_mode = (&orig_cl)->m_mode;
-        m_cl->m_rotate = (&orig_cl)->m_rotate;
-        m_cl->m_vShift = (&orig_cl)->m_vShift;
-        m_cl->m_hShift = (&orig_cl)->m_hShift;
-        m_cl->m_extendBy = (&orig_cl)->m_extendBy;
-        m_cl->m_type = (&orig_cl)->m_type;
-        // and its references, as they were before the panel took any by name
-        // or reattached one
-        m_cl->m_faces = orig_cl.m_faces;
-        m_cl->m_edges = orig_cl.m_edges;
-        m_cl->m_verts = orig_cl.m_verts;
-        m_cl->m_faceNames = orig_cl.m_faceNames;
-        m_cl->m_edgeNames = orig_cl.m_edgeNames;
-        m_cl->m_vertNames = orig_cl.m_vertNames;
-        m_cl->m_faceGeometry = orig_cl.m_faceGeometry;
-        m_cl->m_edgeGeometry = orig_cl.m_edgeGeometry;
-        m_cl->m_vertGeometry = orig_cl.m_vertGeometry;
+        takeValues(*cl, orig_cl);
     }
 
     if (m_partFeat)
@@ -686,6 +735,13 @@ TaskDlgCenterLine::TaskDlgCenterLine(TechDraw::DrawViewPart* partFeat,
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
     closeWith([this]() { return widget->standsOn(); });
+    // and with its line, which is no object: erased, or undone away (register 1525)
+    lineChanged = partFeat->getDocument()->signalChangedObject.connect(
+        [this](const App::DocumentObject& obj, const App::Property&) {
+            if (widget->standsOnView(obj) && widget->lineGone()) {
+                Gui::Control().closeDialogLater(this);
+            }
+        });
     setAutoCloseOnTransactionChange(true);
 }
 
@@ -701,6 +757,13 @@ TaskDlgCenterLine::TaskDlgCenterLine(TechDraw::DrawViewPart* partFeat,
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
     closeWith([this]() { return widget->standsOn(); });
+    // and with its line, which is no object: erased, or undone away (register 1525)
+    lineChanged = partFeat->getDocument()->signalChangedObject.connect(
+        [this](const App::DocumentObject& obj, const App::Property&) {
+            if (widget->standsOnView(obj) && widget->lineGone()) {
+                Gui::Control().closeDialogLater(this);
+            }
+        });
     setAutoCloseOnTransactionChange(true);
 }
 

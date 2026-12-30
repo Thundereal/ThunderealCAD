@@ -66,6 +66,9 @@ public:
     virtual bool reject();
     /// The view, by name
     std::vector<App::DocumentObjectT> standsOn() const;
+    bool standsOnView(const App::DocumentObject& obj) const;
+    /// Whether the line edited is not in its view any more
+    bool lineGone() const;
     void updateTask();
 
 protected:
@@ -83,7 +86,8 @@ private:
     App::HeldObject<TechDraw::DrawViewPart> m_partFeat;
 
     std::string m_edgeName;
-    TechDraw::CosmeticEdge* m_ce;
+    /// The line edited, by its tag: another record after an Undo, none when erased
+    TechDraw::CosmeticEdge* line() const;
     TechDraw::CosmeticEdge* m_saveCE;
     std::vector<Base::Vector3d> m_points;
     std::vector<bool> m_is3d;
@@ -122,6 +126,7 @@ protected:
 
 private:
     TaskCosmeticLine* widget;
+    fastsignals::scoped_connection lineChanged;
 
     Gui::TaskView::TaskBox* taskbox;
 };

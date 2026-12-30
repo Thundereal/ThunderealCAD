@@ -22,6 +22,7 @@
 
 #include "PreCompiled.h"
 #include <App/Application.h>
+#include <App/Document.h>
 #ifndef _PreComp_
 # include <cmath>
 # include <BRepBuilderAPI_MakeEdge.hxx>
@@ -30,6 +31,7 @@
 #include <Base/Console.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
+#include <Gui/Control.h>
 #include <Gui/Selection.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
@@ -37,6 +39,7 @@
 #include <Mod/TechDraw/App/Geometry.h>
 
 #include "ui_TaskCosmeticCircle.h"
+#include "EditLine.h"
 #include "TaskCosmeticCircle.h"
 
 
@@ -51,17 +54,18 @@ TaskCosmeticCircle::TaskCosmeticCircle(TechDraw::DrawViewPart* partFeat,
     ui(new Ui_TaskCosmeticCircle),
     m_partFeat(partFeat),
     m_circleName(circleName),
-    m_ce(nullptr),
     m_saveCE(nullptr),
     m_createMode(false)
 {
     //existence of partFeat is checked in calling command
 
-    m_ce = m_partFeat->getCosmeticEdgeBySelection(m_circleName);
-    if (!m_ce) {
+    TechDraw::CosmeticEdge* edge = m_partFeat->getCosmeticEdgeBySelection(m_circleName);
+    if (!edge) {
         Base::Console().Error("TaskCosmeticCircle - bad parameters.  Can not proceed.\n");
         return;
     }
+
+    m_tag = edge->getTagAsString();
 
     ui->setupUi(this);
 
@@ -73,7 +77,6 @@ TaskCosmeticCircle::TaskCosmeticCircle(TechDraw::DrawViewPart* partFeat,
                                    Base::Vector3d center, bool is3d) :
     ui(new Ui_TaskCosmeticCircle),
     m_partFeat(partFeat),
-    m_ce(nullptr),
     m_saveCE(nullptr),
     m_center(center),
     m_createMode(true),
@@ -143,21 +146,25 @@ void TaskCosmeticCircle::setUiPrimary()
 
 void TaskCosmeticCircle::setUiEdit()
 {
+    const TechDraw::CosmeticEdge* edge = line();
+    if (!edge) {
+        return;
+    }
     setWindowTitle(QObject::tr("Edit Cosmetic Circle"));
 
     ui->rb2d1->setChecked(true);
     ui->rb3d1->setChecked(false);
 
-    Base::Vector3d p1 = DrawUtil::invertY(m_ce->permaStart);
+    Base::Vector3d p1 = DrawUtil::invertY(edge->permaStart);
     ui->qsbCenterX->setValue(p1.x);
     ui->qsbCenterY->setValue(p1.y);
     ui->qsbCenterZ->setValue(p1.z);
 
-    ui->qsbRadius->setValue(m_ce->permaRadius);
+    ui->qsbRadius->setValue(edge->permaRadius);
 
-    double angleDeg = m_ce->m_geometry->getStartAngle() * 180.0 / M_PI;
+    double angleDeg = edge->m_geometry->getStartAngle() * 180.0 / M_PI;
     ui->qsbStartAngle->setValue(angleDeg);
-    angleDeg = m_ce->m_geometry->getEndAngle() * 180.0 / M_PI;
+    angleDeg = edge->m_geometry->getEndAngle() * 180.0 / M_PI;
     ui->qsbEndAngle->setValue(angleDeg);
 }
 
@@ -187,10 +194,9 @@ void TaskCosmeticCircle::createCosmeticCircle(void)
     // note cEdges are inverted when added to the dvp geometry, so we need to
     // invert them here
     m_tag = m_partFeat->addCosmeticEdge(bg->inverted());
-    m_ce = m_partFeat->getCosmeticEdge(m_tag);
     // in the style, width and colour set in Select Line Attributes, as every tool
     // that adds a line, and as 26.3 (618)
-    m_ce->m_format = LineFormat::getCurrentLineFormat();
+    line()->m_format = LineFormat::getCurrentLineFormat();
 
     Gui::Command::commitCommand();
 }
@@ -203,25 +209,45 @@ void TaskCosmeticCircle::updateCosmeticCircle(void)
     double z = ui->qsbCenterZ->value().getValue();
     Base::Vector3d p0(x, y, z);
 
-    //replace the geometry
-    m_ce->permaRadius = ui->qsbRadius->value().getValue();
+    const double radius = ui->qsbRadius->value().getValue();
 
     TechDraw::BaseGeomPtr bg;
     if (ui->qsbStartAngle->value().getValue() == 0.0 &&
         ui->qsbEndAngle->value().getValue() == 0.0)  {
-        bg = std::make_shared<TechDraw::Circle> (p0, m_ce->permaRadius);
+        bg = std::make_shared<TechDraw::Circle> (p0, radius);
     } else {
         bg = std::make_shared<TechDraw::AOC>(p0, ui->qsbRadius->value().getValue(),
                                              ui->qsbStartAngle->value().getValue(),
                                              ui->qsbEndAngle->value().getValue());
     }
-    m_ce->m_geometry = bg->inverted();
     p0 = DU::invertY(p0);
-    m_ce->permaStart = p0;
-    m_ce->permaEnd = p0;
+    //replace the geometry
+    editLine<TechDraw::CosmeticEdge>(
+        m_partFeat->CosmeticEdges, m_tag, [&](TechDraw::CosmeticEdge* edge) {
+            edge->permaRadius = radius;
+            edge->m_geometry = bg->inverted();
+            edge->permaStart = p0;
+            edge->permaEnd = p0;
+        });
 }
 
 //******************************************************************************
+
+TechDraw::CosmeticEdge* TaskCosmeticCircle::line() const
+{
+    TechDraw::DrawViewPart* view = m_partFeat;
+    return view ? view->getCosmeticEdge(m_tag) : nullptr;
+}
+
+bool TaskCosmeticCircle::standsOnView(const App::DocumentObject& obj) const
+{
+    return m_partFeat == &obj;
+}
+
+bool TaskCosmeticCircle::lineGone() const
+{
+    return !m_createMode && !line();
+}
 
 std::vector<App::DocumentObjectT> TaskCosmeticCircle::standsOn() const
 {
@@ -235,9 +261,11 @@ bool TaskCosmeticCircle::accept()
         m_partFeat->add1CEToGE(m_tag);
         m_partFeat->refreshCEGeoms();
         m_partFeat->requestPaint();
-    } else {
+    } else if (line()) {
         //update mode
         Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Update CosmeticCircle"));
+        // one OK, one undo step: never folded with the next (430)
+        App::GetApplication().markStepDiscrete();
         updateCosmeticCircle();
         m_partFeat->refreshCEGeoms();
         m_partFeat->requestPaint();
@@ -280,6 +308,13 @@ TaskDlgCosmeticCircle::TaskDlgCosmeticCircle(TechDraw::DrawViewPart* partFeat,
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
     closeWith([this]() { return widget->standsOn(); });
+    // and with its line, which is no object: erased, or undone away (register 1525)
+    lineChanged = partFeat->getDocument()->signalChangedObject.connect(
+        [this](const App::DocumentObject& obj, const App::Property&) {
+            if (widget->standsOnView(obj) && widget->lineGone()) {
+                Gui::Control().closeDialogLater(this);
+            }
+        });
 }
 
 TaskDlgCosmeticCircle::~TaskDlgCosmeticCircle()

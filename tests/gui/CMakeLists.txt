@@ -4478,6 +4478,8 @@ fc_add_gui_test(GuiTdLeaderLineDrawnInItsPanel_tests_run td-leader-line-drawn-in
 # A panel's object deleted while it is open: it closes by itself (register 1473)
 fc_add_gui_test(GuiPanelClosesWithItsObjects_tests_run panel-closes-with-its-objects.py
                 --timeout 180)
+fc_add_gui_test(GuiTdPanelsCloseWithTheirObjects_tests_run
+                td-panels-close-with-their-objects.py --timeout 600)
 
 # A command's shortcut is set from the omni search (1234): a click on
 # it, on any row of a command, by the rules of Customize > Keyboard, whose

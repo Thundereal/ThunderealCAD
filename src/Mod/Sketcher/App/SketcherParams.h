@@ -700,8 +700,7 @@ public:
     //@{
     /// Accessor for parameter GridLineColor
     ///
-    /// Colour of the minor grid lines when the view's background is dark.
-    /// Applies at once.
+    /// Colour of the minor grid lines when the view's background is dark. Applies at once.
     static unsigned long getGridLineColor();
     static const unsigned long & defaultGridLineColor();
     static void removeGridLineColor();
@@ -713,8 +712,7 @@ public:
     //@{
     /// Accessor for parameter GridLineColorLight
     ///
-    /// Colour of the minor grid lines when the view's background is light.
-    /// Applies at once.
+    /// Colour of the minor grid lines when the view's background is light. Applies at once.
     static unsigned long getGridLineColorLight();
     static const unsigned long & defaultGridLineColorLight();
     static void removeGridLineColorLight();
@@ -726,8 +724,7 @@ public:
     //@{
     /// Accessor for parameter GridDivLineColor
     ///
-    /// Colour of the major grid lines when the view's background is dark.
-    /// Applies at once.
+    /// Colour of the major grid lines when the view's background is dark. Applies at once.
     static unsigned long getGridDivLineColor();
     static const unsigned long & defaultGridDivLineColor();
     static void removeGridDivLineColor();
@@ -739,8 +736,7 @@ public:
     //@{
     /// Accessor for parameter GridDivLineColorLight
     ///
-    /// Colour of the major grid lines when the view's background is light.
-    /// Applies at once.
+    /// Colour of the major grid lines when the view's background is light. Applies at once.
     static unsigned long getGridDivLineColorLight();
     static const unsigned long & defaultGridDivLineColorLight();
     static void removeGridDivLineColorLight();
@@ -765,8 +761,7 @@ public:
     //@{
     /// Accessor for parameter GridLookVersion
     ///
-    /// Written by the program, not to be changed: which defaults the stored
-    /// colours, transparency and line patterns of the grid go with.
+    /// Written by the program, not to be changed: which defaults the stored colours, transparency and line patterns of the grid go with.
     static long getGridLookVersion();
     static const long & defaultGridLookVersion();
     static void removeGridLookVersion();

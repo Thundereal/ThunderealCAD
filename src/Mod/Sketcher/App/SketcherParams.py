@@ -257,19 +257,19 @@ Params = [
         doc = "Width of the major grid lines in pixels. 1 to 99. Applies at once."),
     ParamHex('GridLineColor', 0x525252FF, subpath='General', proxy=ParamColor(),
         title = "Minor grid line colour",
-        doc = "Colour of the minor grid lines when the view's background is dark.\n"
+        doc = "Colour of the minor grid lines when the view's background is dark. "
               "Applies at once."),
     ParamHex('GridLineColorLight', 0xACACACFF, subpath='General', proxy=ParamColor(),
         title = "Minor grid line colour on a light background",
-        doc = "Colour of the minor grid lines when the view's background is light.\n"
+        doc = "Colour of the minor grid lines when the view's background is light. "
               "Applies at once."),
     ParamHex('GridDivLineColor', 0x525252FF, subpath='General', proxy=ParamColor(),
         title = "Major grid line colour",
-        doc = "Colour of the major grid lines when the view's background is dark.\n"
+        doc = "Colour of the major grid lines when the view's background is dark. "
               "Applies at once."),
     ParamHex('GridDivLineColorLight', 0xACACACFF, subpath='General', proxy=ParamColor(),
         title = "Major grid line colour on a light background",
-        doc = "Colour of the major grid lines when the view's background is light.\n"
+        doc = "Colour of the major grid lines when the view's background is light. "
               "Applies at once."),
     ParamInt('GridTransparency', 0, subpath='General',
         title = "Grid transparency",
@@ -277,7 +277,7 @@ Params = [
               "Applies at once."),
     ParamInt('GridLookVersion', 0, subpath='General',
         title = "Version of the grid's stored look",
-        doc = "Written by the program, not to be changed: which defaults the stored\n"
+        doc = "Written by the program, not to be changed: which defaults the stored "
               "colours, transparency and line patterns of the grid go with."),
     ParamInt('TopRenderGeometryId', 1, subpath='General',
         title = "Geometry drawn on top",

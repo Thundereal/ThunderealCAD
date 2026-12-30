@@ -1518,26 +1518,22 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
         .setDoc("Width of the major grid lines in pixels. 1 to 99. Applies at once."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridLineColor", "GridLineColor", App::ParamInfo::Hex, 0x525252FF)
         .setTitle("Minor grid line colour")
-        .setDoc("Colour of the minor grid lines when the view's background is dark.\n"
-"Applies at once.")
+        .setDoc("Colour of the minor grid lines when the view's background is dark. Applies at once.")
         .setProxy("Color")
         .setTransparency(true),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridLineColorLight", "GridLineColorLight", App::ParamInfo::Hex, 0xACACACFF)
         .setTitle("Minor grid line colour on a light background")
-        .setDoc("Colour of the minor grid lines when the view's background is light.\n"
-"Applies at once.")
+        .setDoc("Colour of the minor grid lines when the view's background is light. Applies at once.")
         .setProxy("Color")
         .setTransparency(true),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridDivLineColor", "GridDivLineColor", App::ParamInfo::Hex, 0x525252FF)
         .setTitle("Major grid line colour")
-        .setDoc("Colour of the major grid lines when the view's background is dark.\n"
-"Applies at once.")
+        .setDoc("Colour of the major grid lines when the view's background is dark. Applies at once.")
         .setProxy("Color")
         .setTransparency(true),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridDivLineColorLight", "GridDivLineColorLight", App::ParamInfo::Hex, 0xACACACFF)
         .setTitle("Major grid line colour on a light background")
-        .setDoc("Colour of the major grid lines when the view's background is light.\n"
-"Applies at once.")
+        .setDoc("Colour of the major grid lines when the view's background is light. Applies at once.")
         .setProxy("Color")
         .setTransparency(true),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridTransparency", "GridTransparency", App::ParamInfo::Int, 0)
@@ -1546,8 +1542,7 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
 "Applies at once."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridLookVersion", "GridLookVersion", App::ParamInfo::Int, 0)
         .setTitle("Version of the grid's stored look")
-        .setDoc("Written by the program, not to be changed: which defaults the stored\n"
-"colours, transparency and line patterns of the grid go with."),
+        .setDoc("Written by the program, not to be changed: which defaults the stored colours, transparency and line patterns of the grid go with."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "TopRenderGeometryId", "TopRenderGeometryId", App::ParamInfo::Int, 1)
         .setTitle("Geometry drawn on top")
         .setDoc("Which kind of geometry is drawn on top in sketch edit mode: 1\n"
@@ -3474,8 +3469,7 @@ void SketcherParams::removeGridDivLineWidth() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridLineColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Colour of the minor grid lines when the view's background is dark.\n"
-"Applies at once.");
+"Colour of the minor grid lines when the view's background is dark. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3503,8 +3497,7 @@ void SketcherParams::removeGridLineColor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridLineColorLight() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Colour of the minor grid lines when the view's background is light.\n"
-"Applies at once.");
+"Colour of the minor grid lines when the view's background is light. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3532,8 +3525,7 @@ void SketcherParams::removeGridLineColorLight() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridDivLineColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Colour of the major grid lines when the view's background is dark.\n"
-"Applies at once.");
+"Colour of the major grid lines when the view's background is dark. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3561,8 +3553,7 @@ void SketcherParams::removeGridDivLineColor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridDivLineColorLight() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Colour of the major grid lines when the view's background is light.\n"
-"Applies at once.");
+"Colour of the major grid lines when the view's background is light. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3619,8 +3610,7 @@ void SketcherParams::removeGridTransparency() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridLookVersion() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Written by the program, not to be changed: which defaults the stored\n"
-"colours, transparency and line patterns of the grid go with.");
+"Written by the program, not to be changed: which defaults the stored colours, transparency and line patterns of the grid go with.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

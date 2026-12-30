@@ -524,6 +524,8 @@ void TaskProjGroup::holdPrimaryText()
     const QMargins contents = field->contentsMargins();
     field->setMinimumWidth(text + 2 * frame + 4 + textMargins.left() + textMargins.right()
                            + contents.left() + contents.right());
+    // not the text it has now, as the fields of a task panel do (TaskTextFit::fit())
+    field->setProperty("keepOwnWidth", true);
 }
 
 QString TaskProjGroup::formatVector(Base::Vector3d vec)

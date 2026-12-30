@@ -6336,6 +6336,9 @@ fc_add_gui_test(GuiGroupListsItsMembersAfterRecompute_tests_run
 # ... and where the recompute is broken off or has a failed object in it (1517)
 fc_add_gui_test(GuiPartUnderItsAssemblyBrokenOff_tests_run
                 part-under-its-assembly-broken-off.py --timeout 180)
+# FEM's initial flow velocity and Show.TempoVis asked for wrong names (register 1511)
+fc_add_gui_test(GuiAskedByTheRightName_tests_run asked-by-the-right-name.py
+                --timeout 180)
 
 # The exploded view's "Align to...": the dragger goes to the element's point
 # under the pointer; each move raised a TypeError (register 1017)

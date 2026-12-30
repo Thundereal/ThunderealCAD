@@ -78,7 +78,7 @@ class VPMeshManipulate(view_base_femmeshelement.VPBaseFemMeshElement):
             # we need to pass the old refinement to the gmsh object we are in
             gmsh = find_parent_gmsh(self.Object)
             if not gmsh:
-                raise FreeCAD.FreeCADError("Manipulate object not within GMSH mesh object")
+                raise FreeCAD.Base.FreeCADError("Manipulate object not within GMSH mesh object")
 
             refinements = gmsh.MeshRefinementList
             refinements.append(self.Object.Refinement)

@@ -3230,6 +3230,9 @@ fc_add_gui_test(GuiTaskPanelClearUnderAFilledFrame_tests_run
 # BIM's column, beam and window tools open their panel, with its picture.
 fc_add_gui_test(GuiBimToolsOpenTheirPanel_tests_run bim-tools-open-their-panel.py
                 --timeout 120)
+# The panels of a space and of an equipment, which hold a text of the object (1530)
+fc_add_gui_test(GuiBimPanelsWithATextOpen_tests_run bim-panels-with-a-text-open.py
+                --timeout 180)
 # A Draft command ends when the document it works in closes.
 fc_add_gui_test(GuiDraftCommandEndsWithDocument_tests_run draft-command-ends-with-document.py
                 --timeout 180)

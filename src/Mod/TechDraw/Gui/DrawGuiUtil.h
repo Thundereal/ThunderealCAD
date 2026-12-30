@@ -29,6 +29,7 @@
 
 #include <Base/Tools2D.h>
 #include <Base/Vector3D.h>
+#include <Gui/ModelPick.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
 
@@ -103,6 +104,16 @@ class TechDrawGuiExport DrawGuiUtil {
     /// front view of a projection group, which always stays locked in it
     static bool canLock(const TechDraw::DrawView* view);
 
+    /** Ask for what a command needs of the model, clicked with nothing of that selected
+     * (Gui::ModelPick::start(), false likewise), for the page that is active now
+     */
+    static bool pickInModel(Gui::Command* cmd, std::vector<Gui::ModelPick::Step> steps);
+    /** The document whose selection a command works on, for getSelectionEx(): the active
+     * one, or all, "*", with what was picked for it in the model
+     */
+    static const char* selectionScope(const Gui::Command* cmd);
+    /// Whether a view can be made of it: a shape, a group or a link
+    static bool isDrawable(App::DocumentObject* obj);
     static bool isDraftObject(App::DocumentObject* obj);
     static bool isArchObject(App::DocumentObject* obj);
     static bool isArchSection(App::DocumentObject* obj);

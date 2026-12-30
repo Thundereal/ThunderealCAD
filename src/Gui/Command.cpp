@@ -63,6 +63,7 @@
 #include "Document.h"
 #include "Macro.h"
 #include "MainWindow.h"
+#include "ModelPick.h"
 #include "Selection.h"
 #include "View3DInventor.h"
 #include "View3DInventorViewer.h"
@@ -471,6 +472,9 @@ bool shortcutCarriesAlt(const Gui::Action *action)
 
 void Command::invoke(int i, TriggerSource trigger)
 {
+    if (trigger != TriggerNone && ModelPick::onTriggered(*this))
+        return;    // its button, to end the pick it had asked for
+
     if (trigger != TriggerNone)
         CmdHistoryAction::onInvokeCommand(getName());
 

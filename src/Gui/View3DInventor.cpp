@@ -1056,7 +1056,7 @@ void View3DInventor::setOverrideCursor(const QCursor& aCursor)
 
 void View3DInventor::restoreOverrideCursor()
 {
-    _viewer->getWidget()->setCursor(QCursor(Qt::ArrowCursor));
+    _viewer->getWidget()->setCursor(_viewer->idleCursor());
 }
 
 void View3DInventor::dump(const char* filename, bool onlyVisible)

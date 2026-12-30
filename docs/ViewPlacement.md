@@ -550,3 +550,29 @@ to come back. `Gui::ViewWorkbench` does it for any view that names a workbench o
    as the one to start with.
 5. On by default: TechDraw's General page, "Switch to TechDraw with a page"
    (`PageActivatesWorkbench`). Off, there is no small tool bar either.
+
+### 12.1 Picking for a command
+
+The user's addition: a tool that needs something of the model can be clicked with nothing
+selected. In place of its message box it asks for the pick (`Gui::ModelPick`): the button
+stays pressed, the 3D views show the tool's icon at a cross, the status bar says what to
+pick, and a selection gate lets only that be highlighted and picked.
+
+- A click on an object or a face, in a view or the tree, is the pick. With Ctrl it adds one
+  and Enter ends them. A command can ask for several things in turn, Broken View for the
+  object and then for the break; it asks for what is missing only.
+- Esc, the button once more, another command that works on the document, or a document
+  closed end it, with nothing made. A click beside everything, a drag, the wheel and a
+  command that only looks do not.
+- The workbench is held meanwhile, in every tab.
+- Then the command runs again as from a script, with what was selected before and what was
+  picked, in the document it was started in. The page that was active at the start is the
+  one meant; else the one on show beside the view; else it waits for a click on one.
+- A tool says whether it can work with another document's objects. A view and a projection
+  group can, by an external source; the gate lets nothing of another document through for
+  the rest, the break and the profile among them.
+- Run by a script the command has its message as before.
+
+Insert View, Broken View, Projection Group, the Draft and the Arch view use it, and Complex
+Section for its profile once a base view is picked. Section, Detail and Balloon want a pick
+on the page, not in the model, and are as they were.

@@ -49,6 +49,8 @@
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObject.h>
+#include <App/GroupExtension.h>
+#include <App/Link.h>
 #include <App/PropertyPythonObject.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
@@ -70,6 +72,7 @@
 #include <Gui/SceneControl.h>
 #include <Inventor/SbVec3f.h>
 
+#include <Mod/Part/App/PropertyTopoShape.h>
 #include <Mod/TechDraw/App/ArrowPropEnum.h>
 #include <Mod/TechDraw/App/LineNameEnum.h>
 #include <Mod/TechDraw/App/DrawPage.h>
@@ -253,6 +256,7 @@ public:
         disarm();
         hold = std::make_unique<Gui::ViewWorkbench::Hold>();
         command = cmd->getName();
+        ofPicks = Gui::ModelPick::isAnswering(cmd);
         for (auto obj : candidates) {
             pages.emplace(obj->getDocument()->getName(), obj->getNameInDocument());
         }
@@ -328,6 +332,12 @@ public:
         return dynamic_cast<TechDraw::DrawPage*>(obj);
     }
 
+    /// Whether `cmd` runs again with what was picked for it in the model
+    bool isOfPicks(const Gui::Command* cmd) const
+    {
+        return running && cmd && runName == cmd->getName() && runsPicks;
+    }
+
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
@@ -378,6 +388,7 @@ private:
         }
         std::string name = command;
         auto picked = selection;
+        runsPicks = ofPicks;
         disarm();
         if (openView) {
             // picked in the tree: its view, opened or brought to the front
@@ -450,6 +461,8 @@ private:
     std::vector<Picked> selection;
     QString hint;
     bool running = false;
+    /// The selection was picked in the model for the command that waits, and that runs
+    bool ofPicks = false, runsPicks = false;
     std::string runName, chosenDoc, chosenName;
     fastsignals::connection activated, closing;
     /// The workbench stays while the user goes to the page
@@ -510,6 +523,35 @@ void bookToPage(TechDraw::DrawPage* page)
 TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny, DrawGuiUtil::PageUse use);
 
 }  // namespace
+
+bool DrawGuiUtil::pickInModel(Gui::Command* cmd, std::vector<Gui::ModelPick::Step> steps)
+{
+    // The page worked on is the one meant, also from the view the pick is made in
+    std::vector<App::DocumentObject*> with;
+    TechDraw::DrawPage* page = activePage();
+    if (page && Gui::Selection().getObjectsOfType(TechDraw::DrawPage::getClassTypeId()).empty()) {
+        with.push_back(page);
+    }
+    return Gui::ModelPick::start(cmd, std::move(steps), with);
+}
+
+const char* DrawGuiUtil::selectionScope(const Gui::Command* cmd)
+{
+    return Gui::ModelPick::isAnswering(cmd) || PageWaiter::instance().isOfPicks(cmd) ? "*"
+                                                                                     : nullptr;
+}
+
+bool DrawGuiUtil::isDrawable(App::DocumentObject* obj)
+{
+    if (!obj || obj->isDerivedFrom(TechDraw::DrawPage::getClassTypeId())
+        || obj->isDerivedFrom(TechDraw::DrawView::getClassTypeId())) {
+        return false;
+    }
+    auto linked = obj->getLinkedObject(true);
+    return obj->hasExtension(App::LinkBaseExtension::getExtensionClassTypeId())
+        || obj->hasExtension(App::GroupExtension::getExtensionClassTypeId())
+        || (linked && dynamic_cast<Part::PropertyPartShape*>(linked->getPropertyByName("Shape")));
+}
 
 //! The page a command's result goes on, its step booked to it (bookToPage);
 //! null while the command waits for one (PageWaiter)

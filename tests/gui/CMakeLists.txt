@@ -3698,6 +3698,9 @@ fc_add_gui_test(GuiFolderFileChangedOutside_tests_run folder-file-changed-outsid
 # Save pressed while the document is computed cannot take that in, and says so
 fc_add_gui_test(GuiSaveInARecomputeIsRefused_tests_run save-in-a-recompute-is-refused.py
                 --timeout 180)
+# Files of the folder that cannot be read any more: asked whether to save without (1451)
+fc_add_gui_test(GuiSaveWithoutUnreadableFiles_tests_run save-without-unreadable-files.py
+                --timeout 180)
 
 # Part_CheckGeometry checks in a worker, by default, and here when the setting
 # says no; the panel lists the same either way.

@@ -637,8 +637,8 @@ class ifc_vp_buildingpart(ifc_vp_object, ArchBuildingPart.ViewProviderBuildingPa
         ArchBuildingPart.ViewProviderBuildingPart.attach(self, vobj)
 
 
-def overlay(icon1, icon2):
-    """Overlays icon2 onto icon1"""
+def overlay(icon1, icon2, right=False):
+    """Overlays icon2 onto icon1, on its left or on its right. icon1 may be what an overlay gave"""
 
     from PySide import QtCore, QtGui  # lazy loading
 
@@ -647,6 +647,9 @@ def overlay(icon1, icon2):
         baseicon = QtGui.QImage(
             baseicon.toImage().convertToFormat(QtGui.QImage.Format_ARGB32_Premultiplied)
         )
+    elif isinstance(icon1, str) and icon1.startswith("/* XPM"):
+        baseicon = QtGui.QImage.fromData(icon1.encode("latin1"), "XPM")
+        baseicon = baseicon.convertToFormat(QtGui.QImage.Format_ARGB32_Premultiplied)
     elif isinstance(icon1, str):
         baseicon = QtGui.QImage(icon1)
     if isinstance(icon2, str):
@@ -655,7 +658,7 @@ def overlay(icon1, icon2):
     overlay = overlay.scaled(width, width)
     painter = QtGui.QPainter()
     painter.begin(baseicon)
-    painter.drawImage(1, 1, overlay)
+    painter.drawImage(baseicon.width() - overlay.width() - 1 if right else 1, 1, overlay)
     painter.end()
     ba = QtCore.QByteArray()
     b = QtCore.QBuffer(ba)
@@ -686,7 +689,17 @@ def get_filepath(project):
 
 
 def get_icon(vp):
-    """Returns an icon for a view provider"""
+    """Returns an icon for a view provider, with a warning sign where the shape of the object
+    could not be read"""
+
+    icon = get_class_icon(vp)
+    if hasattr(vp, "Object") and getattr(vp.Object, "ShapeProblem", ""):
+        return overlay(icon, ":/icons/Warning.svg", right=True)
+    return icon
+
+
+def get_class_icon(vp):
+    """Returns an icon for the IFC class of a view provider's object"""
 
     from PySide import QtCore, QtGui  # lazy import
 

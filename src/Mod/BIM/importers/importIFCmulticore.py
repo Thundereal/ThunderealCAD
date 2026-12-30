@@ -147,6 +147,7 @@ def _insert(filename, docname=None, preferences=None):
             # 0.8 tells the two apart: guid is the IfcGloballyUniqueId string,
             # id is the STEP entity id that by_id wants
             ifcproduct = ifcfile.by_id(item.id if hasattr(item,"id") else item.guid)
+            importIFCHelper.noteUnread(ifcproduct, ifc_shells.get_problem(shape, ifcproduct))
             obj = createProduct(ifcproduct, shape)
             progressbar.next(True)
             # next() only pumps on its own 200ms bar-update throttle, which is
@@ -168,6 +169,15 @@ def _insert(filename, docname=None, preferences=None):
             + str(productscount)
             + " products\n"
         )
+
+    # the iterator passes over what it cannot read
+    if not aborted:
+        for ifcproduct in ifcfile.by_type("IfcProduct"):
+            wanted = ifcproduct.is_a() not in preferences["SKIP"]
+            wanted = wanted and not ifcproduct.is_a("IfcFeatureElementSubtraction")
+            if wanted and ifcproduct.id() not in objects:
+                problem = ifc_shells.get_problem(None, ifcproduct)
+                importIFCHelper.noteUnread(ifcproduct, problem, missing=True)
 
     # process 2D annotations
     annotations = [] if aborted else ifcfile.by_type("IfcAnnotation")

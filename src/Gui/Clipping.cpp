@@ -42,6 +42,8 @@
 # include <QScrollArea>
 #endif
 
+#include <memory>
+
 #include <Inventor/SmSwitchboard.h>
 #include <Inventor/nodekits/SoBaseKit.h>
 #include <QScrollBar>
@@ -173,7 +175,7 @@ public:
     CoinPtr<ClipDragger> draggerY;
     CoinPtr<ClipDragger> draggerZ;
     CoinPtr<ClipDragger> draggerCustom;
-    CoinPtr<SoPickStyle> pickStyle;
+    std::unique_ptr<HandlesOnlyPicked> handlesOnly;
     bool flipX{false};
     bool flipY{false};
     bool flipZ{false};
@@ -357,8 +359,7 @@ public:
         this->node = static_cast<SoGroup*>(viewer->getSceneGraph());
         auto camera = viewer->getSoRenderManager()->getCamera();
 
-        this->pickStyle = new SoPickStyle;
-        this->node->insertChild(this->pickStyle, 0);
+        this->handlesOnly = std::make_unique<HandlesOnlyPicked>(viewer);
 
         initClip(this->clipX, this->draggerX, ui.clipX, camera, 1, 0, 0);
         initClip(this->clipY, this->draggerY, ui.clipY, camera, 0, 1, 0);
@@ -405,7 +406,7 @@ public:
         if (!view)
             return;
         auxNode->removeChild(clipSwitch);
-        node->removeChild(pickStyle);
+        handlesOnly.reset();
         node->removeChild(clipX);
         node->removeChild(clipY);
         node->removeChild(clipZ);
@@ -430,10 +431,8 @@ public:
         sw[2] = show && clipZ->on.getValue();
         sw[3] = show && clipView->on.getValue();
         clipSwitch->enable.setValues(0, 4, sw);
-        if (sw[0] || sw[1] || sw[2] || sw[3])
-            pickStyle->style.setValue(SoPickStyle::UNPICKABLE);
-        else
-            pickStyle->style.setValue(SoPickStyle::SHAPE);
+        if (handlesOnly)
+            handlesOnly->set(sw[0] || sw[1] || sw[2] || sw[3]);
     }
 };
 

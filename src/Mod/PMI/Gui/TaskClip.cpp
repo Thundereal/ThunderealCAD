@@ -78,6 +78,7 @@
 #include <Mod/Part/App/PartFeature.h>
 
 #include "PanelWidth.h"
+#include "PMIGuiParams.h"
 #include "TaskClip.h"
 #include "ViewProviderView.h"
 
@@ -150,6 +151,12 @@ TaskClip::TaskClip(PMI::View* view, Gui::View3DInventor* mdi, QWidget* parent)
     _on->setObjectName(QStringLiteral("PMIClipOn"));
     _on->setToolTip(tr("Cut away what is in front of the plane while this PMI view is active"));
     all->addWidget(_on);
+    _show = new QCheckBox(tr("Show handle"), this);
+    _show->setObjectName(QStringLiteral("PMIClipShowHandle"));
+    _show->setToolTip(tr("The handle in the 3D view that moves and tilts the cut.\n"
+                         "While it shows, nothing else is picked there"));
+    _show->setChecked(PMIGuiParams::getShowClipHandle());
+    all->addWidget(_show);
 
     auto form = new QFormLayout();
     auto field = [this](const char* name, const Base::Unit& unit, const QString& tip) {
@@ -230,6 +237,11 @@ TaskClip::TaskClip(PMI::View* view, Gui::View3DInventor* mdi, QWidget* parent)
                    on);
         }
     });
+    connect(_show, &QCheckBox::toggled, this, [this](bool on) {
+        PMIGuiParams::setShowClipHandle(on);
+        say(QString());
+        refresh();
+    });
     connect(_position, qOverload<double>(&Gui::QuantitySpinBox::valueChanged), this,
             &TaskClip::setPosition);
     connect(_tiltUp, qOverload<double>(&Gui::QuantitySpinBox::valueChanged), this,
@@ -256,7 +268,8 @@ PMI::View* TaskClip::view() const
 
 void TaskClip::say(const QString& what)
 {
-    _hint->setText(what.isEmpty()
+    _hint->setText(what.isEmpty() && !_show->isChecked() ? QString()
+                   : what.isEmpty()
                        ? tr("Drag the blue arrow to move the cut, a ring to tilt it.")
                        : what);
 }
@@ -382,6 +395,7 @@ void TaskClip::setUpHandle()
         return;
     }
     auto viewer = _mdi->getViewer();
+    _picking = std::make_unique<Gui::HandlesOnlyPicked>(viewer);
     // The handle's own plane is in no 3D view: what cuts there is the PMI
     // view's, in each one it is active in
     _clip = new SoClipPlane;
@@ -407,6 +421,7 @@ void TaskClip::end()
         _mdi->getViewer()->getAuxSceneGraph()->removeChild(_handle);
     }
     _in = false;
+    _picking.reset();
     _handle = nullptr;
     _view = App::DocumentObjectT();
 }
@@ -417,7 +432,8 @@ void TaskClip::showHandle()
     if (!view || !_handle || !_mdi || _life.expired()) {
         return;
     }
-    const bool on = view->Clip.getValue();
+    const bool on = view->Clip.getValue() && _show->isChecked();
+    _picking->set(on);
     auto root = _mdi->getViewer()->getAuxSceneGraph();
     if (on != _in) {
         if (on) {
@@ -467,8 +483,36 @@ void TaskClip::showFields()
     _tiltSide->setValue(
         std::hypot(r.x, r.z) < 1e-9 ? 0.0 : plain(Base::toDegrees(std::atan2(r.x, r.z))));
     for (QWidget* w : std::initializer_list<QWidget*> {
-             _position, _tiltUp, _tiltSide, _flip, _face, _through, _over}) {
+             _show, _position, _tiltUp, _tiltSide, _flip, _face, _over}) {
         w->setEnabled(on);
+    }
+    showThrough();
+}
+
+/// Greyed, and why, where the handle is in the way of picking what it takes
+void TaskClip::showThrough()
+{
+    auto view = this->view();
+    if (!view) {
+        return;
+    }
+    const bool on = view->Clip.getValue();
+    const bool nothing = on && _show->isChecked() && !throughSelected(view);
+    _through->setEnabled(on && !nothing);
+    _through->setToolTip(
+        nothing ? tr("Nothing to cut through is selected. Switch off \"Show handle\" to pick\n"
+                     "a hole, a pin or a flat face")
+                : tr("Cut along the axis of the selected hole or pin, facing the reader as\n"
+                     "far as it can, or in the plane of the selected flat face"));
+}
+
+void TaskClip::onSelectionChanged(const Gui::SelectionChanges& what)
+{
+    if (what.Type == Gui::SelectionChanges::AddSelection
+        || what.Type == Gui::SelectionChanges::RmvSelection
+        || what.Type == Gui::SelectionChanges::SetSelection
+        || what.Type == Gui::SelectionChanges::ClrSelection) {
+        showThrough();
     }
 }
 

@@ -98,6 +98,7 @@ set(Part_tests
     parttests/LostFileReadersTest.py
     parttests/UnreadFileTest.py
     parttests/CountOfItemsTest.py
+    parttests/ClosedFacesTest.py
     parttests/LostListsTest.py
     parttests/ElementNameTest.py
     parttests/ElementTest.py

@@ -574,6 +574,8 @@ SET(Part_SRCS
     ImportStep.h
     Interface.cpp
     Interface.h
+    ClosedFaces.cpp
+    ClosedFaces.h
     OCCTFork.cpp
     OCCTFork.h
     PreCompiled.cpp

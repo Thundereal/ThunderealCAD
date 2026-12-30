@@ -76,6 +76,7 @@ from parttests.LostFileSaveTest import LostFileSaveTest
 from parttests.LostFileReadersTest import LostFileReadersTest
 from parttests.UnreadFileTest import UnreadFileTest
 from parttests.CountOfItemsTest import CountOfItemsTest
+from parttests.ClosedFacesTest import ClosedFacesTest
 from parttests.LostListsTest import LostListsTest
 
 #---------------------------------------------------------------------------

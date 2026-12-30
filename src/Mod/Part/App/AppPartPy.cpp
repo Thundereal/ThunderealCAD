@@ -91,6 +91,7 @@
 #include <Base/VectorPy.h>
 
 #include "BSplineSurfacePy.h"
+#include "ClosedFaces.h"
 #include "edgecluster.h"
 #include "FaceMaker.h"
 #include "GeometryCurvePy.h"
@@ -477,6 +478,13 @@ public:
         );
         add_varargs_method("makeShell",&Module::makeShell,
             "makeShell(list) -- Create a shell out of a list of faces."
+        );
+        add_varargs_method("solidOfClosedFaces",&Module::solidOfClosedFaces,
+            "solidOfClosedFaces(shape) -> Shape or None\n"
+            "The solid that the faces of a shape enclose, which share their edges, or a\n"
+            "compound of solids for faces of several apart from each other. The faces may be\n"
+            "turned either way. None where they do not close, or are no solids side by side.\n"
+            "Nothing is sewn or checked, so it is quick with very many faces."
         );
         add_keyword_method("makeWires",&Module::makeWires,
             "makeWires(shapes : Part.Shape | Sequence[Part.Shape],\n"
@@ -1647,6 +1655,19 @@ private:
             throw Py::Exception(PartExceptionOCCError, e.GetMessageString());
         }
 #endif
+    }
+    Py::Object solidOfClosedFaces(const Py::Tuple& args)
+    {
+        PyObject* obj {};
+        if (!PyArg_ParseTuple(args.ptr(), "O!", &(TopoShapePy::Type), &obj)) {
+            throw Py::Exception();
+        }
+        const TopoDS_Shape solid = Part::solidOfClosedFaces(
+            static_cast<TopoShapePy*>(obj)->getTopoShapePtr()->getShape());
+        if (solid.IsNull()) {
+            return Py::None();
+        }
+        return shape2pyshape(TopoShape(solid));
     }
     Py::Object makeSolid(const Py::Tuple& args)
     {

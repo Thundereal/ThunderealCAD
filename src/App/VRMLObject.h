@@ -95,7 +95,11 @@ public:
 
 protected:
     void onChanged(const App::Property*) override;
-    std::string getRelativePath(const std::string&, const std::string&) const;
+    /// The name of \a resource among the resources, below the object's own
+    /// name; its place under \a prefix where it lies there, else its bare name.
+    std::string getRelativePath(const std::string& prefix, const std::string& resource) const;
+    /// The names of the files in Urls, each one of its own
+    std::vector<std::string> resourceNames() const;
     std::string fixRelativePath(const std::string&, const std::string&) const;
     void makeDirectories(const std::string&, const std::string&);
     /// The resource's file in the transient directory, empty where it would

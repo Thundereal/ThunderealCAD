@@ -2211,15 +2211,17 @@ void ImportOCAF2::claimGroup(int group,
     // A claim composes with what the object carries, so the difference to
     // the placement it was reserved with is what has to be claimed.
     Base::Placement delta = placement * op.placement.inverse();
-    if (delta.isIdentity() && (label.empty() || label == op.label)) {
+    const bool renamed = !label.empty() && label != op.label;
+    if (delta.isIdentity() && !renamed) {
         return;
     }
+    // op is not to be used from here on: a new one may move them all
     int claim = newProgOp(ProgOp::Claim);
     auto& cop = myProgOps[claim];
     cop.target = group;
     cop.parent = -1;
     cop.placement = delta;
-    if (!label.empty() && label != op.label) {
+    if (renamed) {
         cop.label = label;
     }
 }

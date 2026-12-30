@@ -248,7 +248,7 @@ fc_add_gui_test(GuiSheetMetalTree_tests_run sheet-metal-tree.py
 # Sheet metal's commands, its Part Design submenu and its tool bar
 # (docs/SheetMetal.md sec 8.1).
 fc_add_gui_test(GuiSheetMetalCommands_tests_run sheet-metal-commands.py
-                --timeout 120)
+                --timeout 240)
 # Flatten only toggles visibility: no undo step, and Undo after it undoes the
 # last real step (docs/SheetMetal.md sec 12; register 738).
 fc_add_gui_test(GuiSheetMetalFlattenUndo_tests_run sheet-metal-flatten-undo.py

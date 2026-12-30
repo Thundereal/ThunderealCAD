@@ -6,7 +6,8 @@ know for a property set of the IFC file. Claims, for an empty project, one with 
 with storeys, saved as .FCStd and as .TStd:
   - it opens, with its objects;
   - a color of the wall set in the view, undone and done again is not in the IFC file;
-  - the box that adds an IFC property offers the property sets of the wall, not its looks.
+  - the box that adds an IFC property offers the property sets of the wall, not its looks;
+  - and no exception is in the report (register 1455).
 """
 import os
 import time
@@ -30,6 +31,14 @@ def note(msg):
 def check(name, cond, detail=""):
     note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
     return cond
+
+
+exceptions = []
+
+
+def hear(notifier, message, level):
+    if "Traceback" in message or "Failed to recompute" in message:
+        exceptions.append(message.strip()[-300:])
 
 
 def settle(seconds=0.6):
@@ -143,10 +152,12 @@ def main():
     except ImportError:
         note("SKIP no ifcopenshell")
     else:
+        FreeCAD.Console.AttachObserver(hear)
         try:
             for kind in ("Empty", "Wall", "Storeys"):
                 for ending in (".FCStd", ".TStd"):
                     model(kind, ending)
+            check("no exception in the report", not exceptions, exceptions[:2])
         except Exception:
             note("ABORT " + traceback.format_exc())
     note("DONE")

@@ -30,6 +30,7 @@
 #include <vector>
 
 #include <QPointer>
+#include <QTimer>
 #include <QWidget>
 
 #include <App/DocumentObserver.h>
@@ -126,6 +127,8 @@ private:
     /// The step of the drag that goes on, once it has moved the cut
     int _step = 0;
     bool _busy = false;
+    /// Many selected in one go are looked at once
+    QTimer _selected;
     Base::Placement _first;
     double _size = 0.0;
 

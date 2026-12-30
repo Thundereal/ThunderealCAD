@@ -2837,6 +2837,83 @@ class DocumentFileIncludeCases(unittest.TestCase):
         FreeCAD.closeDocument("FileIncludeTests")
 
 
+class VrmlResourcesWholeCases(unittest.TestCase):
+    """A texture of a VRML object goes to the transient directory at an
+    opening. With no room there a part of it was taken for the texture, and the
+    next save wrote that into the file (register 1223)."""
+
+    def setUp(self):
+        try:
+            import resource
+        except ImportError:
+            self.skipTest("no limit on the size of a file here")
+        self.dir = tempfile.mkdtemp(prefix="vrml-whole-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.path = os.path.join(self.dir, "vrml.FCStd")
+        self.bytes = b"".join(b"%08d" % (i * 7919 % 99999989) for i in range(50000))
+        texture = os.path.join(self.dir, "pic.png")
+        with open(texture, "wb") as f:
+            f.write(self.bytes)
+        scene = os.path.join(self.dir, "scene.wrl")
+        with open(scene, "w") as f:
+            f.write("#VRML V2.0 utf8\nShape { geometry Box { } }\n")
+        doc = FreeCAD.newDocument("VrmlWhole")
+        self.addCleanup(self.closeAll)
+        obj = doc.addObject("App::VRMLObject", "Scene")
+        obj.VrmlFile = scene
+        obj.Urls = [texture]
+        doc.saveAs(self.path)
+        self.closeAll()
+
+    def closeAll(self):
+        # (opened again it is named after the file)
+        for name in [n for n in FreeCAD.listDocuments() if n.lower().startswith("vrml")]:
+            FreeCAD.closeDocument(name)
+
+    @contextlib.contextmanager
+    def room(self, size):
+        import resource
+        import signal
+
+        handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (size, hard))
+        try:
+            yield
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+            signal.signal(signal.SIGXFSZ, handler)
+
+    def texture(self, path):
+        import zipfile
+
+        with zipfile.ZipFile(path) as z:
+            names = [n for n in z.namelist() if n.endswith("pic.png")]
+            self.assertEqual(len(names), 1, z.namelist())
+            return z.read(names[0])
+
+    def testATextureOpenedWithoutRoomIsSavedWhole(self):
+        self.assertEqual(self.texture(self.path), self.bytes)
+        with self.room(100000):
+            doc = FreeCAD.openDocument(self.path)
+        url = doc.Scene.Urls[0]
+        self.assertFalse(os.path.exists(url), "a part of it is there for the texture")
+        doc.save()
+        self.assertEqual(len(self.texture(self.path)), len(self.bytes))
+        self.assertEqual(self.texture(self.path), self.bytes)
+        self.closeAll()
+        doc = FreeCAD.openDocument(self.path)
+        with open(doc.Scene.Urls[0], "rb") as f:
+            self.assertEqual(f.read(), self.bytes)
+
+    def testATextureOpenedWithRoomIsAFile(self):
+        doc = FreeCAD.openDocument(self.path)
+        with open(doc.Scene.Urls[0], "rb") as f:
+            self.assertEqual(f.read(), self.bytes)
+        doc.save()
+        self.assertEqual(self.texture(self.path), self.bytes)
+
+
 class DocumentPropertyCases(unittest.TestCase):
     def setUp(self):
         self.Doc = FreeCAD.newDocument("PropertyTests")

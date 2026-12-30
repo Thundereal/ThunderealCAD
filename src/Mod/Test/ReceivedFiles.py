@@ -294,6 +294,82 @@ class VrmlStaysInItsFolder(ReceivedFilesCase):
         self.assertInside(doc)
         self.assertEqual([c for _, c in self.resources(doc)], contents)
 
+    def testTwoOfOneName(self):
+        """1434: from folders that are not the scene's, one of them with a name
+        that begins as that one's does; each keeps its own content"""
+        folder = self.path("scene", "deep", "er")
+        os.makedirs(folder)
+        scene = os.path.join(folder, "scene.wrl")
+        with open(scene, "w") as f:
+            f.write(SCENE % "wood.png")
+        doc = FreeCAD.newDocument("Vrml")
+        obj = doc.addObject("App::VRMLObject", "Scene")
+        obj.VrmlFile = scene
+        parts = [("other",), ("scene", "deep", "erx"), ("scene", "deep", "er"), ("third",)]
+        urls = []
+        for where in parts:
+            os.makedirs(self.path(*where), exist_ok=True)
+            urls.append(self.path(*where, "wood.png"))
+            with open(urls[-1], "wb") as f:
+                f.write(("content of " + where[-1]).encode())
+        obj.Urls = urls
+        names = list(obj.Resources)
+        self.assertEqual(len(set(names)), len(urls), names)
+        # the scene finds its own by this name
+        self.assertEqual(names[2], "Scene/wood.png")
+        for name in names:
+            self.assertTrue(name.startswith("Scene/"), names)
+        contents = ["content of " + where[-1] for where in parts]
+        path = self.path("two.FCStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        for again in ("once.FCStd", "twice.FCStd"):
+            doc = FreeCAD.openDocument(path)
+            self.assertInside(doc)
+            self.assertEqual([c for _, c in self.resources(doc)], contents)
+            path = self.path(again)
+            doc.saveAs(path)
+            FreeCAD.closeDocument(doc.Name)
+
+    @unittest.skipUnless(os.name == "nt", "a path has one form here")
+    def testAPathInAnotherForm(self):
+        """1434: / for \\, and letters in another case, are the same folder"""
+        folder = self.path("scene")
+        os.makedirs(os.path.join(folder, "sub"))
+        scene = os.path.join(folder, "scene.wrl")
+        with open(scene, "w") as f:
+            f.write(SCENE % "sub/wood.png")
+        picture = os.path.join(folder, "sub", "wood.png")
+        with open(picture, "wb") as f:
+            f.write(b"wood")
+        doc = FreeCAD.newDocument("Vrml")
+        obj = doc.addObject("App::VRMLObject", "Scene")
+        for given in (scene, scene.replace("\\", "/"), scene.upper()):
+            obj.VrmlFile = given
+            for url in (picture, picture.replace("\\", "/")):
+                obj.Urls = [url]
+                self.assertEqual(list(obj.Resources), ["Scene/sub/wood.png"])
+
+    def testOneNameTwiceInADocument(self):
+        """1434: the second is not written over the first. What it holds is not asked:
+        an archive's entry is found by its name, which gives the first one twice"""
+        source = self.saved("wood.png", "rock.png")
+
+        def alter(entry, data):
+            if entry == "Document.xml":
+                return data.replace(b"Scene/rock.png", b"Scene/wood.png")
+            return data
+
+        path = self.altered(
+            source, self.path("twice.FCStd"), alter, lambda e: e.replace("rock.png", "wood.png")
+        )
+        doc = FreeCAD.openDocument(path)
+        self.assertInside(doc)
+        self.assertEqual(list(doc.Scene.Resources), ["Scene/wood.png", "Scene/wood-2.png"])
+        (first, content), (second, _) = self.resources(doc)
+        self.assertNotEqual(first, second)
+        self.assertEqual(content, "content of wood.png")
+
     def testNamesThatLeadOut(self):
         """Nothing is written outside, under any of them"""
         source = self.saved("wood.png", "part.wrl")

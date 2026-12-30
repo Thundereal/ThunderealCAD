@@ -243,6 +243,7 @@ public:
         // does not read
         sheet += buttonTextRules(sheetText);
         sheet += panelTextRules(sheetText);
+        sheet += solverMessageRules();
         // ... but a popup is not over the view at all, whatever the sheet
         sheet += popupRules(sheetText);
         return sheet;
@@ -422,6 +423,44 @@ public:
                    " background-color: %3; }\n"
                    "QSint--ActionGroup QFrame[class=\"content\"] *:disabled { color: %2; }\n")
             .arg(text.name(), disabled.name(), field.name(), band.name());
+    }
+
+    /** The solver's message in an overlaid task panel, in its state's colour
+     * (register 1440). The theme's sheet gives it, but one colour for
+     * everything in the overlay's own sheet hid it: a widget's sheet goes
+     * before the program's, whatever the two rules are for. The panel's ground
+     * is the theme's, and so are the colours; where the theme names none, those
+     * of Light.yaml or Dark.yaml, whichever is for such a ground.
+     */
+    static QString solverMessageRules() {
+        struct Message
+        {
+            const char *state;
+            const char *name;
+            const char *onLight;
+            const char *onDark;
+        };
+        static const Message messages[] = {
+            {"conflicting_constraints", "SketcherConflictingConstraintsColor", "#9d0000", "#fc6c6c"},
+            {"malformed_constraints", "SketcherMalformedConstraintsColor", "#9d0000", "#fc6c6c"},
+            {"redundant_constraints", "SketcherRedundantConstraintsColor", "#ab4d00", "#ffa256"},
+            {"partially_redundant_constraints", "SketcherPartiallyRedundantConstraintsColor",
+             "#005991", "#77cbff"},
+            {"solver_failed", "SketcherSolverFailedColor", "#9d0000", "#ff9090"},
+            {"fully_constrained", "SketcherFullyConstrainedColor", "#278100", "#8cff5b"},
+        };
+        const QPalette palette = qApp ? qApp->palette() : QPalette();
+        const QColor panel = themeColour("DialogBackgroundColor", palette.color(QPalette::Window));
+        const bool dark = panel.lightness() < 128;
+        QString rules = QStringLiteral("\n");
+        for (const Message &message : messages) {
+            const QColor colour = themeColour(
+                message.name, QColor(QLatin1String(dark ? message.onDark : message.onLight)));
+            rules += QStringLiteral("QSint--ActionGroup QFrame[class=\"content\"]"
+                                    " Gui--StatefulLabel[state=\"%1\"] { color: %2; }\n")
+                         .arg(QLatin1String(message.state), colour.name());
+        }
+        return rules;
     }
 
     /** A popup of an overlaid panel, a frame of the class "popup" (register

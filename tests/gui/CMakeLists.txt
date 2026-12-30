@@ -2083,6 +2083,11 @@ fc_add_gui_test(GuiSketchSolverPanelSettings_tests_run
                 sketch-solver-panel-settings.py
                 --timeout 120)
 
+# The solver's message has its state's colour in Classic, Light and Dark.
+fc_add_gui_test(GuiSolverMessageColours_tests_run
+                solver-message-colours.py
+                --timeout 240)
+
 # View Selection fits a sketch's edit element; FitSketchOnEdit fits the sketch on entering edit.
 fc_add_gui_test(GuiSketchViewFitEdit_tests_run
                 sketch-view-fit-edit.py

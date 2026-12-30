@@ -1381,6 +1381,11 @@ void TaskView::placeContextualPanels(QSint::ActionPanel *to)
             box->insertWidget(at++, panel);
         else
             to->addWidget(panel);
+        // The page gives its boxes their look when a dialog comes and goes:
+        // one put in between stayed in QSint's own, white text on white in a
+        // dark look
+        if (auto group = qobject_cast<QSint::ActionGroup*>(panel))
+            group->setScheme(QSint::FreeCADPanelScheme::defaultScheme());
         if (!hidden)
             panel->show();
     }

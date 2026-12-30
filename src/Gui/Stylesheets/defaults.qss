@@ -29,3 +29,26 @@ QTabWidget#TransactionVersionTabs::pane {
     padding: 0px;
     right: 0px;
 }
+
+/* The solver's message, where a theme has no colours of its own for it: Classic has no other
+ * sheet than this one. An empty sketch and one that can still move are plain text -------------- */
+
+Gui--StatefulLabel[state="conflicting_constraints"],
+Gui--StatefulLabel[state="malformed_constraints"],
+Gui--StatefulLabel[state="solver_failed"] {
+    color: #9d0000;
+    font-weight: bold;
+}
+
+Gui--StatefulLabel[state="redundant_constraints"] {
+    color: #ab4d00;
+}
+
+Gui--StatefulLabel[state="partially_redundant_constraints"] {
+    color: #005991;
+}
+
+Gui--StatefulLabel[state="fully_constrained"] {
+    color: #278100;
+    font-weight: bold;
+}

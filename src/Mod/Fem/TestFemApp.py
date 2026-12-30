@@ -38,6 +38,7 @@ from femtest.app.test_material import TestMaterialUnits as FemTest06
 from femtest.app.test_mesh import TestMeshCommon as FemTest07
 from femtest.app.test_mesh import TestMeshEleTetra10 as FemTest08
 from femtest.app.test_mesh import TestMeshGroups as FemTest09
+from femtest.app.test_mesh_any_folder import TestMeshInAnyFolder as FemTestMeshInAnyFolder
 from femtest.app.test_result import TestResult as FemTest10
 from femtest.app.test_frd_to_vtk import TestFrdToVTK as FemTestFrdToVTK
 from femtest.app.test_ccxtools import TestCcxTools as FemTest11

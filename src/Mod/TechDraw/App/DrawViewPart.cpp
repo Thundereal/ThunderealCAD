@@ -681,7 +681,7 @@ void DrawViewPart::buildGeometryObject(const Part::TopoShape& shape, const gp_Ax
                 progress->setCanceled(true);
             };
         waitingForHlr(true);
-        startMaking(m_hlrWatcher, work, finished);
+        startMaking(*this, m_hlrWatcher, work, finished);
     }
 }
 
@@ -787,7 +787,7 @@ void DrawViewPart::onHlrFinished(GeometryObjectPtr geometryObject)
                 params.progress->setCanceled(true);
             };
         waitingForFaces(true);
-        startMaking(m_faceWatcher, work, finished);
+        startMaking(*this, m_faceWatcher, work, finished);
     }
     else {
         //no faces are coming, so the geometry is complete here
@@ -1010,11 +1010,24 @@ void DrawViewPart::abortMaking()
     makingSucceeded();
 }
 
+//! whether what a thread has made for this view is taken: not in no document,
+//! deleted since or its making undone. Brought back it has not the drawing of
+//! the state it is in: the undo leaves it to a recompute (resultInProperties)
+bool DrawViewPart::takesMaking()
+{
+    if (isAttachedToDocument()) {
+        return true;
+    }
+    abortMaking();
+    m_makingDropped = true;
+    return false;
+}
+
 bool DrawViewPart::resultInProperties() const
 {
     // while a projection runs, what is drawn and stored may be older than the
-    // state it is made from
-    return Preferences::storeProjectedGeometry() && !waitingForResult();
+    // state it is made from; it stays so where one was dropped
+    return Preferences::storeProjectedGeometry() && !waitingForResult() && !m_makingDropped;
 }
 
 //! An undo or a redo put back the projection of the state it leaves, in
@@ -1060,6 +1073,10 @@ void DrawViewPart::onUndoRedoFinished()
             refreshCLGeoms();
         }
         requestPaint();
+    }
+    if (isAttachedToDocument()) {
+        // touched by the undo, as resultInProperties() asked
+        m_makingDropped = false;
     }
     DrawView::onUndoRedoFinished();
 }

@@ -320,15 +320,19 @@ def parent():
                 asked(case, s)
 
     def low_window():
-        a = run("low", 1, "window=700,see=start,open,see=open")
-        if not a:
-            return
-        s = a["open"]
-        half = (s["height"] + s["centre"]) // 2
-        check("a low window: precondition, the panel asks for more than half", s["asks"] > half,
-              (s["asks"], half))
-        check("a low window: the view keeps half, or the panel has its least height",
-              s["height"] <= max(half, s["least"]) + 4, s)
+        # In the lower one less than half is left for the panel's least height, and it has
+        # no more than that: its compare row had asked for two lines before it had a width,
+        # and nobody took the second one's height back (register 1526)
+        for case, high in (("low", 700), ("lower", 560)):
+            a = run(case, 1, "window=%d,see=start,open,see=open" % high)
+            if not a:
+                return
+            s = a["open"]
+            half = (s["height"] + s["centre"]) // 2
+            check("a %s window: precondition, the panel asks for more than half" % case,
+                  s["asks"] > half, (s["asks"], half))
+            check("a %s window: the view keeps half, or the panel has its least height" % case,
+                  s["height"] <= max(half, s["least"]) + 4, s)
 
     def in_overlay():
         # overlaying all the docks opens the panel there

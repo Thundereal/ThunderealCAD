@@ -4,6 +4,9 @@
 
 #ifndef _PreComp_
 # include <cstdint>
+# include <map>
+# include <set>
+# include <utility>
 # include <vector>
 # include <Bnd_Box.hxx>
 # include <BRepBndLib.hxx>
@@ -29,12 +32,20 @@
 namespace
 {
 
-/// The two uses of an edge: by which face, and which way round
+/// The uses of an edge, the first two: by which face, and which way round
 struct EdgeUses
 {
     std::size_t face[2] {0, 0};
     bool forward[2] {false, false};
     int count {0};
+};
+
+/// A use after the first two
+struct FurtherUse
+{
+    std::size_t edge;
+    std::size_t face;
+    bool forward;
 };
 
 /// An edge as a face has it
@@ -101,6 +112,7 @@ TopoDS_Shape Part::solidOfClosedFaces(const TopoDS_Shape& shape)
     std::vector<TopoDS_Shape> faces;
     std::vector<EdgeUses> edges;
     std::vector<std::vector<FaceEdge>> edgesOf;
+    std::vector<FurtherUse> further;
     // An edge is the same one whichever way it is turned
     NCollection_DataMap<TopoDS_Shape, std::size_t, TopTools_ShapeMapHasher> numbers;
     for (TopExp_Explorer xf(shape, TopAbs_FACE); xf.More(); xf.Next()) {
@@ -123,12 +135,15 @@ TopoDS_Shape Part::solidOfClosedFaces(const TopoDS_Shape& shape)
                 edges.emplace_back();
             }
             EdgeUses& uses = edges[at];
-            if (uses.count == 2) {
-                return {};
+            const bool forward = way == TopAbs_FORWARD;
+            if (uses.count < 2) {
+                uses.face[uses.count] = number;
+                uses.forward[uses.count] = forward;
+                edgesOf[number].push_back({at, uses.count});
             }
-            uses.face[uses.count] = number;
-            uses.forward[uses.count] = way == TopAbs_FORWARD;
-            edgesOf[number].push_back({at, uses.count});
+            else {
+                further.push_back({at, number, forward});
+            }
             ++uses.count;
         }
     }
@@ -136,7 +151,7 @@ TopoDS_Shape Part::solidOfClosedFaces(const TopoDS_Shape& shape)
         return {};
     }
     for (const EdgeUses& uses : edges) {
-        if (uses.count != 2) {
+        if (uses.count % 2 != 0) {
             return {};
         }
     }
@@ -144,6 +159,7 @@ TopoDS_Shape Part::solidOfClosedFaces(const TopoDS_Shape& shape)
     // Two faces are to the same side where they use their edge in opposite ways
     enum : std::uint8_t { Unseen, Kept, Turned };
     std::vector<std::uint8_t> state(faces.size(), Unseen);
+    std::vector<std::size_t> solidOf(faces.size(), 0);
     std::vector<TopoDS_Shape> solids;
     std::vector<Bnd_Box> boxes;
     std::vector<std::size_t> group;
@@ -156,8 +172,12 @@ TopoDS_Shape Part::solidOfClosedFaces(const TopoDS_Shape& shape)
         state[first] = Kept;
         for (std::size_t next = 0; next < group.size(); ++next) {
             const std::size_t face = group[next];
+            solidOf[face] = solids.size();
             for (const FaceEdge& of : edgesOf[face]) {
                 const EdgeUses& uses = edges[of.edge];
+                if (uses.count != 2) {
+                    continue;
+                }
                 const std::size_t other = uses.face[1 - of.use];
                 const bool alike = uses.forward[0] == uses.forward[1];
                 const std::uint8_t wanted = alike == (state[face] == Kept) ? Turned : Kept;
@@ -181,6 +201,27 @@ TopoDS_Shape Part::solidOfClosedFaces(const TopoDS_Shape& shape)
             return {};
         }
         solids.push_back(solid);
+    }
+
+    // A solid may touch itself along an edge, which four faces of it have then: it is closed there
+    // where as many use the edge one way as the other
+    std::map<std::pair<std::size_t, std::size_t>, int> balance;
+    const auto weigh = [&](std::size_t edge, std::size_t face, bool forward) {
+        balance[{edge, solidOf[face]}] += forward == (state[face] == Kept) ? 1 : -1;
+    };
+    std::set<std::size_t> shared;
+    for (const FurtherUse& use : further) {
+        weigh(use.edge, use.face, use.forward);
+        if (shared.insert(use.edge).second) {
+            const EdgeUses& uses = edges[use.edge];
+            weigh(use.edge, uses.face[0], uses.forward[0]);
+            weigh(use.edge, uses.face[1], uses.forward[1]);
+        }
+    }
+    for (const auto& of : balance) {
+        if (of.second != 0) {
+            return {};
+        }
     }
     if (solids.size() == 1) {
         return solids.front();

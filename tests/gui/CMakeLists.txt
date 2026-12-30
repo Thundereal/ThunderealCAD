@@ -774,6 +774,11 @@ fc_add_gui_test(GuiTechDrawWorkbenchWithItsPage_tests_run techdraw-workbench-wit
 fc_add_gui_test(GuiTechDrawDraftViewNotOfThePage_tests_run techdraw-draft-view-not-of-the-page.py
                 --timeout 200)
 
+# A tool of the page that needs a pick in the model asks for it there, in place of a
+# message box.
+fc_add_gui_test(GuiTechDrawPickInTheModel_tests_run techdraw-pick-in-the-model.py
+                --timeout 280)
+
 # Broken View finds the sketch that marks the break, selected by an edge or in a part.
 fc_add_gui_test(GuiTechDrawBrokenViewFindsTheBreak_tests_run techdraw-broken-view-finds-the-break.py
                 --timeout 200)

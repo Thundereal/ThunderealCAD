@@ -29,6 +29,7 @@
 # include <QMessageBox>
 # include <QSplitter>
 # include <QScreen>
+# include <QStandardItemModel>
 # if QT_VERSION < QT_VERSION_CHECK(5, 14, 0)
 #   include <QDesktopWidget>
 # endif
@@ -1069,6 +1070,17 @@ void PrefComboBox::restorePreferences()
       m_DefaultIndex = m_Default.toInt();
     index = getWindowParameter()->GetInt(entryName(), m_DefaultIndex);
     break;
+  }
+  // An entry that is no longer to be had: it keeps its place, as the others are
+  // stored by theirs, but is not offered, and the default stands for it
+  const QVariant disabled = property("disabledIndex");
+  if (disabled.isValid()) {
+    if (auto items = qobject_cast<QStandardItemModel*>(model())) {
+      if (QStandardItem* item = items->item(disabled.toInt()))
+        item->setEnabled(false);
+    }
+    if (index == disabled.toInt())
+      index = m_DefaultIndex;
   }
   if (index >= 0 && index < count())
     setCurrentIndex(index);

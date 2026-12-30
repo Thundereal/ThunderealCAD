@@ -15,6 +15,8 @@ import ObjectsFem
 from femtools import solvertexts
 
 OTHER = "Of another program"
+# Greek and Chinese: no code page of Windows has both, and the files are UTF-8 (1456)
+FOREIGN = "\u0391\u03c4\u03c3\u03ac\u03bb\u03b9 \u94a2"
 
 
 class _Texts(unittest.TestCase):
@@ -54,6 +56,27 @@ class TestGmshTexts(_Texts):
         tools.write_geo()
         with open(os.path.join(self.dir, "shape2mesh.geo"), encoding="utf-8") as f:
             return f.read()
+
+    def testAFolderOfAnyName(self):
+        self.dir = os.path.join(self.dir, FOREIGN)
+        os.mkdir(self.dir)
+        self.addCleanup(shutil.rmtree, os.path.dirname(self.dir), True)
+        self.mesh.WorkingDirectory = self.dir
+        self.assertIn(FOREIGN, self.written())
+
+    def testGmshInAFolderOfAnyName(self):
+        from femmesh import gmshtools
+
+        try:
+            gmshtools.GmshTools(self.mesh).get_gmsh_command()
+        except gmshtools.GmshError:
+            self.skipTest("no Gmsh")
+        self.dir = os.path.join(self.dir, FOREIGN)
+        os.mkdir(self.dir)
+        self.addCleanup(shutil.rmtree, os.path.dirname(self.dir), True)
+        self.mesh.WorkingDirectory = self.dir
+        gmshtools.GmshTools(self.mesh).create_mesh()
+        self.assertGreater(self.mesh.FemMesh.NodeCount, 0)
 
     def refinement(self, make, *args):
         obj = make(self.doc, self.mesh, *args)
@@ -156,6 +179,7 @@ class TestGmshTexts(_Texts):
         for field, line in (
             ("von Mises Stress", "'von_Mises_Stress'"),
             ("Tresca's\nstress", "'Tresca_s_stress'"),
+            (FOREIGN, "'" + FOREIGN.replace(" ", "_") + "'"),
         ):
             with self.subTest(field):
                 grid, points, values = vtkUnstructuredGrid(), vtkPoints(), vtkDoubleArray()
@@ -178,13 +202,15 @@ class TestNetgenTexts(_Texts):
         import ast
         from femmesh import netgentools
 
-        self.dir = os.path.join(self.dir, 'it\'s "K\u00fcche"')
+        # a folder on Windows has no double quote in its name
+        name = "it's K\u00fcche" if os.name == "nt" else 'it\'s "K\u00fcche"'
+        self.dir = os.path.join(self.dir, f"{name} {FOREIGN}")
         os.mkdir(self.dir)
         self.addCleanup(shutil.rmtree, os.path.dirname(self.dir), True)
         mesh = ObjectsFem.makeMeshNetgen(self.doc, "Mesh")
         mesh.Shape = self.box
         mesh.WorkingDirectory = self.dir
-        value = "Tom's"
+        value = f"Tom's \"{FOREIGN}\""
         mesh.ZRefine = [value]
         netgentools.NetgenTools(mesh).prepare()
         with open(os.path.join(self.dir, "code.py"), encoding="utf-8") as f:
@@ -236,7 +262,8 @@ class TestElmerTexts(_Texts):
             return f.read()
 
     def testTheNameOfAMaterial(self):
-        for name in ("Steel, S235 (hot rolled)", "Stahl f\u00fcr K\u00fcche", "X5-CrNi 18/10"):
+        plain = "Steel, S235 (hot rolled)", "Stahl f\u00fcr K\u00fcche", "X5-CrNi 18/10", FOREIGN
+        for name in plain:
             with self.subTest(name):
                 self.set_name(name)
                 self.assertIn(f'Name = String "{name}"\n', self.written())
@@ -353,6 +380,21 @@ class TestElmerTexts(_Texts):
                 self.assertRefused(self.velocity, "VelocityXFormula")
 
 
+    def testTheScalarsOfAnyBytes(self):
+        """What the solver wrote is shown, whatever is in it"""
+        from femsolver.elmer import elmertools
+
+        self.solver.WorkingDirectory = self.dir
+        with open(os.path.join(self.dir, "case.sif"), "w", encoding="utf-8") as f:
+            f.write(f'! {FOREIGN}\n  Filename = "scalars.dat"\n')
+        with open(os.path.join(self.dir, "scalars.dat"), "wb") as f:
+            f.write(FOREIGN.encode("utf-8") + b" \xfc\x81 1.5\n")
+        text = types.SimpleNamespace(Text="")
+        elmertools.ElmerTools(self.solver)._collect_dat(text)
+        self.assertIn(FOREIGN, text.Text)
+        self.assertIn(" 1.5\n", text.Text)
+
+
 class _MeshedTexts(_Texts):
     """A tetrahedron with a hold and a force on it"""
 
@@ -418,14 +460,21 @@ class TestCalculixTexts(_MeshedTexts):
             for label, line in (
                 ("Links, f\u00fcr K\u00fcche (2)", "Links, f\u00fcr K\u00fcche (2)"),
                 ("Links\r\noben", "Links  oben"),
+                (FOREIGN, FOREIGN),
             ):
-                with self.subTest(obj.Name, label=label):
-                    obj.Label = label
-                    self.assertIn(f"\n** {line}\n", self.written())
+                for split in (False, True):
+                    with self.subTest(obj.Name, label=label, split=split):
+                        obj.Label = label
+                        self.solver.SplitInputWriter = split
+                        self.assertIn(f"\n** {line}\n", self.written())
 
     def testTheNameOfAMaterial(self):
         card = self.material.Material
-        for name, line in (("Steel, S235", "Steel, S235"), ("Steel\nS235", "Steel S235")):
+        for name, line in (
+            ("Steel, S235", "Steel, S235"),
+            ("Steel\nS235", "Steel S235"),
+            (FOREIGN, FOREIGN),
+        ):
             with self.subTest(name):
                 card["Name"] = name
                 self.material.Material = card
@@ -554,6 +603,57 @@ class TestZ88Texts(_MeshedTexts):
                 self.assertIn(f" {order} 0\n", self.written())
         setattr(self.solver, what, [OTHER])
         self.assertRefused(self.solver, what)
+
+
+class TestExportTexts(_MeshedTexts):
+    """The files a mesh is exported to"""
+
+    solver_type = "makeSolverMystran"
+
+    def testAGroupInPython(self):
+        """Python reads its files as UTF-8"""
+        import Fem
+        from feminout import importPyMesh
+
+        name = f"Tom's {FOREIGN}"
+        mesh = self.mesh.FemMesh.copy()
+        mesh.addGroupElements(mesh.addGroup(name, "Node"), [1, 2])
+        path = os.path.join(self.dir, "mesh.py")
+        importPyMesh.write(mesh, path)
+        with open(path, "rb") as f:
+            made = {}
+            exec(compile(f.read(), path, "exec"), made)
+        again = Fem.FemMesh()
+        made["create_nodes"](again)
+        made["create_elements"](again)
+        self.assertEqual([again.getGroupName(i) for i in again.Groups], [name])
+
+    def testAFolderForNastran(self):
+        """The name of the folder is in the Python file beside the mesh, and beside the input"""
+        from unittest import mock
+        from feminout import exportNastranMesh
+        from femsolver.mystran import writer
+
+        self.dir = os.path.join(self.dir, FOREIGN)
+        os.mkdir(self.dir)
+        self.addCleanup(shutil.rmtree, os.path.dirname(self.dir), True)
+        # what the exporter runs imports it as well
+        names = "pyNastran", "pyNastran.bdf", "pyNastran.bdf.bdf"
+        there = {name: mock.MagicMock() for name in names}
+        with (
+            mock.patch.dict("sys.modules", there),
+            mock.patch.object(exportNastranMesh, "BDF", _Model, create=True),
+            mock.patch.object(writer, "BDF", _Model, create=True),
+        ):
+            exportNastranMesh.write(self.mesh.FemMesh, os.path.join(self.dir, "mesh.bdf"))
+            text = self.files()
+            self.assertIn(FOREIGN, text)
+            compile(text, "mesh", "exec")
+            os.remove(os.path.join(self.dir, "mesh.py"))
+            self.writer(writer.FemInputWriterMystran).write_solver_input()
+            text = self.files()
+            self.assertIn(FOREIGN, text)
+            compile(text, "input", "exec")
 
 
 class _Model:

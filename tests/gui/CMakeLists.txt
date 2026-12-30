@@ -5545,6 +5545,10 @@ fc_add_gui_test(GuiBimLibraryLink_tests_run bim-library-link.py --timeout 240)
 # no data of the IFC file (register 1370)
 fc_add_gui_test(GuiBimIfcDocumentOpens_tests_run bim-ifc-document-opens.py --timeout 300)
 
+# An IFC file opened and imported with the settings as they come is drawn, and so is
+# a document from when its objects had triangles and no shape (register 1455)
+fc_add_gui_test(GuiBimIfcFileIsDrawn_tests_run bim-ifc-file-is-drawn.py --timeout 300)
+
 # A save that writes a model's IFC file too says which file, one elsewhere than
 # the document even with the question switched off (register 1351)
 fc_add_gui_test(GuiBimIfcSaveNamesTheFile_tests_run bim-ifc-save-names-the-file.py --timeout 240)

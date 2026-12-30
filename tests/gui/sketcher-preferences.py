@@ -23,6 +23,10 @@ Claims:
   - the Grid page's line pattern entries are painted in the theme's text
     colour (they were black, whatever the theme) and are upstream's seven
     (00228821d0, b4de78d3d7, ab9188a5dc, a00fe1e886).
+  - a line pattern chosen on the Grid page or the Appearance page is stored as
+    it is chosen, as the pages' other fields are (register 1503: at Apply or OK
+    alone, so the open sketch did not follow), under the entry and as the number
+    it was stored as before; one stored before is shown;
   - the Display page can turn off the helper lines a line tool draws for a
     parallel or perpendicular direction (upstream bfe1295b6b): the tools
     read the option, and nothing could set it.
@@ -269,6 +273,31 @@ def run():
               and all(e[1] > 0 and e[2] == [patterns["text"]] for e in patterns["entries"]),
               patterns)
 
+        # -- a line pattern is stored as it is chosen ----------------------
+        for page, group, names in ((1, "General", GRID_PATTERNS), (3, "View", LINE_PATTERNS)):
+            grp = FreeCAD.ParamGet(SKETCHER + "/" + group)
+            for name in names:
+                grp.RemInt(name)
+            usual = in_preferences(lambda d, n=names: {k: widget(d, v).currentData()
+                                                       for k, v in n.items()}, page=page)
+            for name in names:
+                grp.SetInt(name, 0x0F0F)
+            got = in_preferences(lambda d, g=grp, n=names: choose_patterns(d, g, n), page=page)
+            note("patterns of page %d: %s" % (page, got))
+            for name in names:
+                shown, chosen, stored = (got or {}).get(name, (None, None, None))
+                check("%s: the pattern stored is shown" % name, shown == 0x0F0F, shown)
+                check("%s: the one chosen is stored at once, before Apply" % name,
+                      chosen not in (None, 0x0F0F) and stored == chosen, (chosen, stored))
+                check("%s: and after OK" % name, grp.GetInt(name, 0) == chosen,
+                      (chosen, grp.GetInt(name, 0)))
+            in_preferences(reset_page, page=page)
+            # OK stores a default as any other value: it is the value that counts
+            now = {n: grp.GetInt(n, 0) if n in grp.GetInts() else (usual or {}).get(n)
+                   for n in names}
+            check("Reset page takes page %d's patterns back" % page,
+                  now == usual and 0x0F0F not in now.values(), (now, usual))
+
         # -- the appearance page: a line type and a width per kind ---------
         view = FreeCAD.ParamGet(SKETCHER + "/View")
         for name in ("ConstructionPattern", "ConstructionWidth"):
@@ -309,6 +338,25 @@ def run():
     except Exception:
         note("ABORT:\n" + traceback.format_exc())
     finish()
+
+
+GRID_PATTERNS = {"GridLinePattern": "gridLinePattern", "GridDivLinePattern": "gridDivLinePattern"}
+LINE_PATTERNS = {k + "Pattern": k + "Pattern" for k in (
+    "Edge", "Construction", "Internal", "External", "ExternalDefining", "Information",
+    "DimensionalConstraintLine", "AxisLine")}
+
+
+def choose_patterns(dialog, grp, names):
+    """{entry: (pattern shown, pattern chosen, pattern stored with the dialog still open)}"""
+    got = {}
+    for entry, name in names.items():
+        combo = widget(dialog, name)
+        shown = combo.currentData()
+        combo.setCurrentIndex((combo.currentIndex() + 1) % combo.count())
+        chosen = combo.currentData()
+        settle(0.4)
+        got[entry] = (shown, chosen, grp.GetInt(entry, 0))
+    return got
 
 
 def appearance(dialog):

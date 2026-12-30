@@ -501,17 +501,14 @@ void CmdTechDrawBrokenView::activated(int iMsg)
             }
             continue;
         }
-        // a sketch inside a body is returned as body + subelement, so we have to
-        // search through subnames to find it
-        auto subname = selObj.getSubNames().front();
-        if (subname.back() == '.') {
-            subname = subname.substr(0, subname.length() - 1);
-            auto objects = doc->getObjects();
-            for (auto& obj : objects) {
-                std::string objname{obj->getNameInDocument()};
-                if (subname == objname && DrawBrokenView::isBreakObject(*obj)) {
-                    breakObjects.push_back(obj);
-                }
+        // a sketch inside a body is returned as body + subelement, picked in a view with
+        // the edge of it that was clicked
+        for (auto& subname : selObj.getSubNames()) {
+            auto obj = temp->getSubObject(subname.c_str());
+            if (obj && DrawBrokenView::isBreakObject(*obj)
+                && std::find(breakObjects.begin(), breakObjects.end(), obj)
+                    == breakObjects.end()) {
+                breakObjects.push_back(obj);
             }
         }
     }

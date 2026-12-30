@@ -244,7 +244,11 @@ class TaskAssemblyInsertLink(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
                     if obj == self.assembly:
                         continue  # Skip current assembly
 
-                    if obj in self.assembly.InListRecursive:
+                    isGroup = obj.isDerivedFrom("App::DocumentObjectGroup")
+
+                    # A group is not inserted itself, and one that holds the
+                    # assembly may hold parts beside it
+                    if not isGroup and obj in self.assembly.InListRecursive:
                         continue  # Prevent dependency loop.
                         # For instance if asm1/asm2 with asm2 active, we don't want to have asm1 in the list
 
@@ -254,19 +258,8 @@ class TaskAssemblyInsertLink(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
                     if (
                         obj.isDerivedFrom("Part::Feature")
                         or obj.isDerivedFrom("App::Part")
-                        or obj.isDerivedFrom("App::DocumentObjectGroup")
+                        or isGroup
                     ):
-                        # Special handling for DocumentObjectGroup: only add if it contains relevant child objects
-                        if obj.isDerivedFrom("App::DocumentObjectGroup"):
-                            if not any(
-                                (
-                                    (not onlyParts and child.isDerivedFrom("Part::Feature"))
-                                    or child.isDerivedFrom("App::Part")
-                                )
-                                for child in obj.ViewObject.claimChildrenRecursive()
-                            ):
-                                continue  # Skip this object if no relevant children
-
                         if obj.isDerivedFrom("Part::Feature"):
                             if onlyParts:
                                 continue  # Ignore solids if we show only Parts
@@ -278,13 +271,14 @@ class TaskAssemblyInsertLink(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
                             0, obj.ViewObject.Icon if hasattr(obj, "ViewObject") else QtGui.QIcon()
                         )  # Use object's icon if available
 
-                        if not obj.isDerivedFrom("App::DocumentObjectGroup"):
+                        if not isGroup:
                             objItem.setData(0, QtCore.Qt.UserRole, obj)
 
-                        if obj.isDerivedFrom("App::Part") or obj.isDerivedFrom(
-                            "App::DocumentObjectGroup"
-                        ):
+                        if obj.isDerivedFrom("App::Part") or isGroup:
                             process_objects(obj.ViewObject.claimChildren(), objItem)
+
+                        if isGroup and objItem.childCount() == 0:
+                            item.removeChild(objItem)  # Nothing in it to insert
 
             guiDoc = Gui.getDocument(doc.Name)
             process_objects(guiDoc.TreeRootObjects, docItem)

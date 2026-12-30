@@ -6223,6 +6223,11 @@ set_property(TEST GuiOnTopSelectionAfterRegroup_tests_run APPEND PROPERTY ENVIRO
 fc_add_gui_test(GuiJointAxesFollowUndo_tests_run joint-axes-follow-undo.py
                 --timeout 300)
 
+# "Insert Component" in a document with groups, FEM's flow velocity panel: names
+# their scripts asked for and the program has not (register 1511)
+fc_add_gui_test(GuiPanelsKnowTheirNames_tests_run panels-know-their-names.py
+                --timeout 180)
+
 # The exploded view's "Align to...": the dragger goes to the element's point
 # under the pointer; each move raised a TypeError (register 1017)
 fc_add_gui_test(GuiAssemblyExplodedAlign_tests_run assembly-exploded-align.py

@@ -50,8 +50,8 @@ class Command;
  * last step the command is run again with what was selected before it and what was picked,
  * and without a trigger, as from a script: it does not ask twice.
  *
- * Esc, the button once more, another command that works on the document, or a document
- * closed end it with nothing done. Moving the view does not, nor a click beside
+ * Esc, the button once more, another command that works on the document, an edit that starts
+ * or a document closed end it with nothing done. Moving the view does not, nor a click beside
  * everything. The workbench stays meanwhile (ViewWorkbench::Hold), so the pick can be made
  * in the view of another tab.
  */

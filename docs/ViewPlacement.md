@@ -561,7 +561,8 @@ pick, and a selection gate lets only that be highlighted and picked.
 - A click on an object or a face, in a view or the tree, is the pick. With Ctrl it adds one
   and Enter ends them. A command can ask for several things in turn, Broken View for the
   object and then for the break; it asks for what is missing only.
-- Esc, the button once more, another command that works on the document, or a document
+- Esc, the button once more, another command that works on the document, an edit that
+  starts (before it does: its selection and its gate are its own) or a document
   closed end it, with nothing made. A click beside everything, a drag, the wheel and a
   command that only looks do not.
 - The workbench is held meanwhile, in every tab.

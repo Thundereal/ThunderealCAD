@@ -94,8 +94,11 @@ public:
     std::atomic<long> GridLineWidth;
     std::atomic<long> GridDivLineWidth;
     std::atomic<unsigned long> GridLineColor;
+    std::atomic<unsigned long> GridLineColorLight;
     std::atomic<unsigned long> GridDivLineColor;
+    std::atomic<unsigned long> GridDivLineColorLight;
     std::atomic<long> GridTransparency;
+    std::atomic<long> GridLookVersion;
     std::atomic<long> TopRenderGeometryId;
     std::atomic<long> MidRenderGeometryId;
     std::atomic<long> LowRenderGeometryId;
@@ -329,20 +332,26 @@ public:
         funcs["GridSizePixelThreshold"] = &SketcherParamsP::updateGridSizePixelThreshold;
         GridNumberSubdivision = this->subHandles[0]->GetInt("GridNumberSubdivision", 10);
         funcs["GridNumberSubdivision"] = &SketcherParamsP::updateGridNumberSubdivision;
-        GridLinePattern = this->subHandles[0]->GetInt("GridLinePattern", 65535);
+        GridLinePattern = this->subHandles[0]->GetInt("GridLinePattern", 43690);
         funcs["GridLinePattern"] = &SketcherParamsP::updateGridLinePattern;
-        GridDivLinePattern = this->subHandles[0]->GetInt("GridDivLinePattern", 65535);
+        GridDivLinePattern = this->subHandles[0]->GetInt("GridDivLinePattern", 61166);
         funcs["GridDivLinePattern"] = &SketcherParamsP::updateGridDivLinePattern;
         GridLineWidth = this->subHandles[0]->GetInt("GridLineWidth", 1);
         funcs["GridLineWidth"] = &SketcherParamsP::updateGridLineWidth;
         GridDivLineWidth = this->subHandles[0]->GetInt("GridDivLineWidth", 2);
         funcs["GridDivLineWidth"] = &SketcherParamsP::updateGridDivLineWidth;
-        GridLineColor = this->subHandles[0]->GetUnsigned("GridLineColor", 0xB2B2B2FF);
+        GridLineColor = this->subHandles[0]->GetUnsigned("GridLineColor", 0x525252FF);
         funcs["GridLineColor"] = &SketcherParamsP::updateGridLineColor;
-        GridDivLineColor = this->subHandles[0]->GetUnsigned("GridDivLineColor", 0xB2B2B2FF);
+        GridLineColorLight = this->subHandles[0]->GetUnsigned("GridLineColorLight", 0xACACACFF);
+        funcs["GridLineColorLight"] = &SketcherParamsP::updateGridLineColorLight;
+        GridDivLineColor = this->subHandles[0]->GetUnsigned("GridDivLineColor", 0x525252FF);
         funcs["GridDivLineColor"] = &SketcherParamsP::updateGridDivLineColor;
-        GridTransparency = this->subHandles[0]->GetInt("GridTransparency", 60);
+        GridDivLineColorLight = this->subHandles[0]->GetUnsigned("GridDivLineColorLight", 0xACACACFF);
+        funcs["GridDivLineColorLight"] = &SketcherParamsP::updateGridDivLineColorLight;
+        GridTransparency = this->subHandles[0]->GetInt("GridTransparency", 0);
         funcs["GridTransparency"] = &SketcherParamsP::updateGridTransparency;
+        GridLookVersion = this->subHandles[0]->GetInt("GridLookVersion", 0);
+        funcs["GridLookVersion"] = &SketcherParamsP::updateGridLookVersion;
         TopRenderGeometryId = this->subHandles[0]->GetInt("TopRenderGeometryId", 1);
         funcs["TopRenderGeometryId"] = &SketcherParamsP::updateTopRenderGeometryId;
         MidRenderGeometryId = this->subHandles[0]->GetInt("MidRenderGeometryId", 2);
@@ -769,11 +778,11 @@ public:
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateGridLinePattern(SketcherParamsP *self) {
-        self->GridLinePattern = self->subHandles[0]->GetInt("GridLinePattern", 65535);
+        self->GridLinePattern = self->subHandles[0]->GetInt("GridLinePattern", 43690);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateGridDivLinePattern(SketcherParamsP *self) {
-        self->GridDivLinePattern = self->subHandles[0]->GetInt("GridDivLinePattern", 65535);
+        self->GridDivLinePattern = self->subHandles[0]->GetInt("GridDivLinePattern", 61166);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateGridLineWidth(SketcherParamsP *self) {
@@ -785,15 +794,27 @@ public:
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateGridLineColor(SketcherParamsP *self) {
-        self->GridLineColor = self->subHandles[0]->GetUnsigned("GridLineColor", 0xB2B2B2FF);
+        self->GridLineColor = self->subHandles[0]->GetUnsigned("GridLineColor", 0x525252FF);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateGridLineColorLight(SketcherParamsP *self) {
+        self->GridLineColorLight = self->subHandles[0]->GetUnsigned("GridLineColorLight", 0xACACACFF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateGridDivLineColor(SketcherParamsP *self) {
-        self->GridDivLineColor = self->subHandles[0]->GetUnsigned("GridDivLineColor", 0xB2B2B2FF);
+        self->GridDivLineColor = self->subHandles[0]->GetUnsigned("GridDivLineColor", 0x525252FF);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateGridDivLineColorLight(SketcherParamsP *self) {
+        self->GridDivLineColorLight = self->subHandles[0]->GetUnsigned("GridDivLineColorLight", 0xACACACFF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateGridTransparency(SketcherParamsP *self) {
-        self->GridTransparency = self->subHandles[0]->GetInt("GridTransparency", 60);
+        self->GridTransparency = self->subHandles[0]->GetInt("GridTransparency", 0);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateGridLookVersion(SketcherParamsP *self) {
+        self->GridLookVersion = self->subHandles[0]->GetInt("GridLookVersion", 0);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateTopRenderGeometryId(SketcherParamsP *self) {
@@ -1481,11 +1502,11 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridNumberSubdivision", "GridNumberSubdivision", App::ParamInfo::Int, 10)
         .setTitle("Grid subdivisions")
         .setDoc("Number of grid cells between two major (division) lines, or 1 for no major lines. With automatic spacing any other value has no effect: the major lines are then at every 10, 100, 1000 and so on times the grid spacing. 1 to 10000. Applies at once."),
-    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridLinePattern", "GridLinePattern", App::ParamInfo::Int, 65535)
+    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridLinePattern", "GridLinePattern", App::ParamInfo::Int, 43690)
         .setTitle("Minor grid line pattern")
         .setDoc("Line pattern of the minor grid lines, as a 16 bit stipple mask.\n"
 "Applies at once."),
-    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridDivLinePattern", "GridDivLinePattern", App::ParamInfo::Int, 65535)
+    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridDivLinePattern", "GridDivLinePattern", App::ParamInfo::Int, 61166)
         .setTitle("Major grid line pattern")
         .setDoc("Line pattern of the major grid lines, as a 16 bit stipple mask.\n"
 "Applies at once."),
@@ -1495,20 +1516,38 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridDivLineWidth", "GridDivLineWidth", App::ParamInfo::Int, 2)
         .setTitle("Major grid line width")
         .setDoc("Width of the major grid lines in pixels. 1 to 99. Applies at once."),
-    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridLineColor", "GridLineColor", App::ParamInfo::Hex, 0xB2B2B2FF)
+    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridLineColor", "GridLineColor", App::ParamInfo::Hex, 0x525252FF)
         .setTitle("Minor grid line colour")
-        .setDoc("Colour of the minor grid lines. Applies at once.")
+        .setDoc("Colour of the minor grid lines when the view's background is dark.\n"
+"Applies at once.")
         .setProxy("Color")
         .setTransparency(true),
-    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridDivLineColor", "GridDivLineColor", App::ParamInfo::Hex, 0xB2B2B2FF)
+    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridLineColorLight", "GridLineColorLight", App::ParamInfo::Hex, 0xACACACFF)
+        .setTitle("Minor grid line colour on a light background")
+        .setDoc("Colour of the minor grid lines when the view's background is light.\n"
+"Applies at once.")
+        .setProxy("Color")
+        .setTransparency(true),
+    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridDivLineColor", "GridDivLineColor", App::ParamInfo::Hex, 0x525252FF)
         .setTitle("Major grid line colour")
-        .setDoc("Colour of the major grid lines. Applies at once.")
+        .setDoc("Colour of the major grid lines when the view's background is dark.\n"
+"Applies at once.")
         .setProxy("Color")
         .setTransparency(true),
-    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridTransparency", "GridTransparency", App::ParamInfo::Int, 60)
+    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridDivLineColorLight", "GridDivLineColorLight", App::ParamInfo::Hex, 0xACACACFF)
+        .setTitle("Major grid line colour on a light background")
+        .setDoc("Colour of the major grid lines when the view's background is light.\n"
+"Applies at once.")
+        .setProxy("Color")
+        .setTransparency(true),
+    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridTransparency", "GridTransparency", App::ParamInfo::Int, 0)
         .setTitle("Grid transparency")
         .setDoc("Transparency of the grid lines in percent, 0 is opaque. 0 to 100.\n"
 "Applies at once."),
+    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridLookVersion", "GridLookVersion", App::ParamInfo::Int, 0)
+        .setTitle("Version of the grid's stored look")
+        .setDoc("Written by the program, not to be changed: which defaults the stored\n"
+"colours, transparency and line patterns of the grid go with."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "TopRenderGeometryId", "TopRenderGeometryId", App::ParamInfo::Int, 1)
         .setTitle("Geometry drawn on top")
         .setDoc("Which kind of geometry is drawn on top in sketch edit mode: 1\n"
@@ -3332,7 +3371,7 @@ long SketcherParams::getGridLinePattern() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultGridLinePattern() {
-    const static long def = 65535;
+    const static long def = 43690;
     return def;
 }
 
@@ -3361,7 +3400,7 @@ long SketcherParams::getGridDivLinePattern() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultGridDivLinePattern() {
-    const static long def = 65535;
+    const static long def = 61166;
     return def;
 }
 
@@ -3435,7 +3474,8 @@ void SketcherParams::removeGridDivLineWidth() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridLineColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Colour of the minor grid lines. Applies at once.");
+"Colour of the minor grid lines when the view's background is dark.\n"
+"Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3445,7 +3485,7 @@ unsigned long SketcherParams::getGridLineColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultGridLineColor() {
-    const static unsigned long def = 0xB2B2B2FF;
+    const static unsigned long def = 0x525252FF;
     return def;
 }
 
@@ -3461,9 +3501,39 @@ void SketcherParams::removeGridLineColor() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const char *SketcherParams::docGridLineColorLight() {
+    return QT_TRANSLATE_NOOP("SketcherParams",
+"Colour of the minor grid lines when the view's background is light.\n"
+"Applies at once.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+unsigned long SketcherParams::getGridLineColorLight() {
+    return instance()->GridLineColorLight.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const unsigned long & SketcherParams::defaultGridLineColorLight() {
+    const static unsigned long def = 0xACACACFF;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void SketcherParams::setGridLineColorLight(const unsigned long &v) {
+    instance()->subHandles[0]->SetUnsigned("GridLineColorLight",v);
+    instance()->GridLineColorLight = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void SketcherParams::removeGridLineColorLight() {
+    instance()->subHandles[0]->RemoveUnsigned("GridLineColorLight");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridDivLineColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Colour of the major grid lines. Applies at once.");
+"Colour of the major grid lines when the view's background is dark.\n"
+"Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3473,7 +3543,7 @@ unsigned long SketcherParams::getGridDivLineColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultGridDivLineColor() {
-    const static unsigned long def = 0xB2B2B2FF;
+    const static unsigned long def = 0x525252FF;
     return def;
 }
 
@@ -3486,6 +3556,35 @@ void SketcherParams::setGridDivLineColor(const unsigned long &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridDivLineColor() {
     instance()->subHandles[0]->RemoveUnsigned("GridDivLineColor");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *SketcherParams::docGridDivLineColorLight() {
+    return QT_TRANSLATE_NOOP("SketcherParams",
+"Colour of the major grid lines when the view's background is light.\n"
+"Applies at once.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+unsigned long SketcherParams::getGridDivLineColorLight() {
+    return instance()->GridDivLineColorLight.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const unsigned long & SketcherParams::defaultGridDivLineColorLight() {
+    const static unsigned long def = 0xACACACFF;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void SketcherParams::setGridDivLineColorLight(const unsigned long &v) {
+    instance()->subHandles[0]->SetUnsigned("GridDivLineColorLight",v);
+    instance()->GridDivLineColorLight = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void SketcherParams::removeGridDivLineColorLight() {
+    instance()->subHandles[0]->RemoveUnsigned("GridDivLineColorLight");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3502,7 +3601,7 @@ long SketcherParams::getGridTransparency() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultGridTransparency() {
-    const static long def = 60;
+    const static long def = 0;
     return def;
 }
 
@@ -3515,6 +3614,35 @@ void SketcherParams::setGridTransparency(const long &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridTransparency() {
     instance()->subHandles[0]->RemoveInt("GridTransparency");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *SketcherParams::docGridLookVersion() {
+    return QT_TRANSLATE_NOOP("SketcherParams",
+"Written by the program, not to be changed: which defaults the stored\n"
+"colours, transparency and line patterns of the grid go with.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+long SketcherParams::getGridLookVersion() {
+    return instance()->GridLookVersion.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const long & SketcherParams::defaultGridLookVersion() {
+    const static long def = 0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void SketcherParams::setGridLookVersion(const long &v) {
+    instance()->subHandles[0]->SetInt("GridLookVersion",v);
+    instance()->GridLookVersion = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void SketcherParams::removeGridLookVersion() {
+    instance()->subHandles[0]->RemoveInt("GridLookVersion");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

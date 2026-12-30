@@ -241,11 +241,11 @@ Params = [
         doc = "Number of grid cells between two major (division) lines, or 1 for no major lines. "
               "With automatic spacing any other value has no effect: the major lines are then at "
               "every 10, 100, 1000 and so on times the grid spacing. 1 to 10000. Applies at once."),
-    ParamInt('GridLinePattern', 0xFFFF, subpath='General',
+    ParamInt('GridLinePattern', 0xAAAA, subpath='General',
         title = "Minor grid line pattern",
         doc = "Line pattern of the minor grid lines, as a 16 bit stipple mask.\n"
               "Applies at once."),
-    ParamInt('GridDivLinePattern', 0xFFFF, subpath='General',
+    ParamInt('GridDivLinePattern', 0xEEEE, subpath='General',
         title = "Major grid line pattern",
         doc = "Line pattern of the major grid lines, as a 16 bit stipple mask.\n"
               "Applies at once."),
@@ -255,16 +255,30 @@ Params = [
     ParamInt('GridDivLineWidth', 2, subpath='General',
         title = "Major grid line width",
         doc = "Width of the major grid lines in pixels. 1 to 99. Applies at once."),
-    ParamHex('GridLineColor', 0xB2B2B2FF, subpath='General', proxy=ParamColor(),
+    ParamHex('GridLineColor', 0x525252FF, subpath='General', proxy=ParamColor(),
         title = "Minor grid line colour",
-        doc = "Colour of the minor grid lines. Applies at once."),
-    ParamHex('GridDivLineColor', 0xB2B2B2FF, subpath='General', proxy=ParamColor(),
+        doc = "Colour of the minor grid lines when the view's background is dark.\n"
+              "Applies at once."),
+    ParamHex('GridLineColorLight', 0xACACACFF, subpath='General', proxy=ParamColor(),
+        title = "Minor grid line colour on a light background",
+        doc = "Colour of the minor grid lines when the view's background is light.\n"
+              "Applies at once."),
+    ParamHex('GridDivLineColor', 0x525252FF, subpath='General', proxy=ParamColor(),
         title = "Major grid line colour",
-        doc = "Colour of the major grid lines. Applies at once."),
-    ParamInt('GridTransparency', 60, subpath='General',
+        doc = "Colour of the major grid lines when the view's background is dark.\n"
+              "Applies at once."),
+    ParamHex('GridDivLineColorLight', 0xACACACFF, subpath='General', proxy=ParamColor(),
+        title = "Major grid line colour on a light background",
+        doc = "Colour of the major grid lines when the view's background is light.\n"
+              "Applies at once."),
+    ParamInt('GridTransparency', 0, subpath='General',
         title = "Grid transparency",
         doc = "Transparency of the grid lines in percent, 0 is opaque. 0 to 100.\n"
               "Applies at once."),
+    ParamInt('GridLookVersion', 0, subpath='General',
+        title = "Version of the grid's stored look",
+        doc = "Written by the program, not to be changed: which defaults the stored\n"
+              "colours, transparency and line patterns of the grid go with."),
     ParamInt('TopRenderGeometryId', 1, subpath='General',
         title = "Geometry drawn on top",
         doc = "Which kind of geometry is drawn on top in sketch edit mode: 1\n"

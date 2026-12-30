@@ -183,7 +183,7 @@ The grid spacing changes if it becomes smaller than the specified pixel size.</s
        <number>100</number>
       </property>
       <property name="value">
-       <number>60</number>
+       <number>0</number>
       </property>
       <property name="prefEntry" stdset="0">
        <cstring>GridTransparency</cstring>
@@ -269,7 +269,7 @@ The grid spacing changes if it becomes smaller than the specified pixel size.</s
          <item row="2" column="0">
           <widget class="QLabel" name="label_gridLineColor">
            <property name="text">
-            <string>Line color</string>
+            <string>Line color, dark background</string>
            </property>
            <property name="buddy">
             <cstring>gridLineColor</cstring>
@@ -284,18 +284,60 @@ The grid spacing changes if it becomes smaller than the specified pixel size.</s
              <verstretch>0</verstretch>
             </sizepolicy>
            </property>
+           <property name="toolTip">
+            <string>Color of the minor grid lines when the view's background is dark</string>
+           </property>
            <property name="text">
             <string/>
            </property>
            <property name="color">
             <color>
-             <red>178</red>
-             <green>178</green>
-             <blue>178</blue>
+             <red>82</red>
+             <green>82</green>
+             <blue>82</blue>
             </color>
            </property>
            <property name="prefEntry" stdset="0">
             <cstring>GridLineColor</cstring>
+           </property>
+           <property name="prefPath" stdset="0">
+            <cstring>Mod/Sketcher/General</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="0">
+          <widget class="QLabel" name="label_gridLineColorLight">
+           <property name="text">
+            <string>Line color, light background</string>
+           </property>
+           <property name="buddy">
+            <cstring>gridLineColorLight</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="1">
+          <widget class="Gui::PrefColorButton" name="gridLineColorLight">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="toolTip">
+            <string>Color of the minor grid lines when the view's background is light</string>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+           <property name="color">
+            <color>
+             <red>172</red>
+             <green>172</green>
+             <blue>172</blue>
+            </color>
+           </property>
+           <property name="prefEntry" stdset="0">
+            <cstring>GridLineColorLight</cstring>
            </property>
            <property name="prefPath" stdset="0">
             <cstring>Mod/Sketcher/General</cstring>
@@ -412,7 +454,7 @@ at every 10, 100, 1000 and so on times the grid spacing.</string>
          <item row="3" column="0">
           <widget class="QLabel" name="label_gridDivLineColor">
            <property name="text">
-            <string>Line color</string>
+            <string>Line color, dark background</string>
            </property>
            <property name="buddy">
             <cstring>gridDivLineColor</cstring>
@@ -427,18 +469,60 @@ at every 10, 100, 1000 and so on times the grid spacing.</string>
              <verstretch>0</verstretch>
             </sizepolicy>
            </property>
+           <property name="toolTip">
+            <string>Color of the major grid lines when the view's background is dark</string>
+           </property>
            <property name="text">
             <string/>
            </property>
            <property name="color">
             <color>
-             <red>178</red>
-             <green>178</green>
-             <blue>178</blue>
+             <red>82</red>
+             <green>82</green>
+             <blue>82</blue>
             </color>
            </property>
            <property name="prefEntry" stdset="0">
             <cstring>GridDivLineColor</cstring>
+           </property>
+           <property name="prefPath" stdset="0">
+            <cstring>Mod/Sketcher/General</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="4" column="0">
+          <widget class="QLabel" name="label_gridDivLineColorLight">
+           <property name="text">
+            <string>Line color, light background</string>
+           </property>
+           <property name="buddy">
+            <cstring>gridDivLineColorLight</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="4" column="1">
+          <widget class="Gui::PrefColorButton" name="gridDivLineColorLight">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="toolTip">
+            <string>Color of the major grid lines when the view's background is light</string>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+           <property name="color">
+            <color>
+             <red>172</red>
+             <green>172</green>
+             <blue>172</blue>
+            </color>
+           </property>
+           <property name="prefEntry" stdset="0">
+            <cstring>GridDivLineColorLight</cstring>
            </property>
            <property name="prefPath" stdset="0">
             <cstring>Mod/Sketcher/General</cstring>

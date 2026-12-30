@@ -180,7 +180,7 @@ from whatever transform is above it, as both grids already do. Fields:
 | `levelFactor` | step ratio between levels; 0 = steps of 1, 2 and 5 (section 4.2) | 0 | -- |
 | `minPixelSpacing` | finest step allowed on screen, px | `GridSizePixelThreshold` (15) | -- |
 | `halfExtent` | bounds in u, v; 0 = unbounded | 0 | `numlines/2 * spacing` |
-| `minorColor`, `majorColor` | RGBA, alpha = the transparency | `GridLineColor`/`GridDivLineColor` + `GridTransparency` | `gridColor`, alpha `0.8*(1-t)` / `0.2*(1-t)` |
+| `minorColor`, `majorColor` | RGBA, alpha = the transparency | `GridLineColor`/`GridDivLineColor`, on a light background `...Light`, + `GridTransparency` | `gridColor`, alpha `0.8*(1-t)` / `0.2*(1-t)` |
 | `minorWidth`, `majorWidth` | px | `GridLineWidth`/`GridDivLineWidth` | 1 / 1 |
 | `minorPattern`, `majorPattern` | 16-bit stipple | `GridLinePattern`/`GridDivLinePattern` | solid |
 | `axisColors` | colours of the u = 0 and v = 0 lines; alpha 0 = no axis lines | none | `setAxesColor()` result |

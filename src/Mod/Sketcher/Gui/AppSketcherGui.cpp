@@ -24,6 +24,7 @@
 
 #include <Inventor/SbVec2s.h>
 
+#include <App/Application.h>
 #include <App/Document.h>
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
@@ -33,6 +34,7 @@
 #include <Gui/Document.h>
 #include <Gui/Language/Translator.h>
 #include <Gui/WidgetFactory.h>
+#include <Mod/Sketcher/App/SketcherParams.h>
 
 #include "PropertyConstraintListItem.h"
 #include "PropertyVisualLayerList.h"
@@ -64,6 +66,52 @@ void loadSketcherResource()
     Q_INIT_RESOURCE(Sketcher_translation);
     Gui::Translator::instance()->refresh();
 }
+
+namespace
+{
+// The grid's default look changed on 2026-12-30 (register 1504): from one grey, 60%
+// transparent in solid lines, to an opaque colour for each background, dotted and
+// dashed. A page of the preferences stores what it shows, so the old defaults are
+// found stored where nobody chose them: they go, once. Where a colour or the
+// transparency is another, the user made the look: it stays whole, on both grounds.
+void keepOwnGridLook()
+{
+    ParameterGrp::handle grp = App::GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/Mod/Sketcher/General");
+    if (grp->GetInt("GridLookVersion", Sketcher::SketcherParams::defaultGridLookVersion()) > 0) {
+        return;
+    }
+    constexpr unsigned long oldColor = 0xB2B2B2FF;
+    constexpr long oldTransparency = 60;
+    constexpr long oldPattern = 0xFFFF;
+    const unsigned long minor = grp->GetUnsigned("GridLineColor", oldColor);
+    const unsigned long major = grp->GetUnsigned("GridDivLineColor", oldColor);
+    const long transparency = grp->GetInt("GridTransparency", oldTransparency);
+    const bool own = minor != oldColor || major != oldColor || transparency != oldTransparency;
+    if (own) {
+        grp->SetUnsigned("GridLineColor", minor);
+        grp->SetUnsigned("GridLineColorLight", minor);
+        grp->SetUnsigned("GridDivLineColor", major);
+        grp->SetUnsigned("GridDivLineColorLight", major);
+        grp->SetInt("GridTransparency", transparency);
+    }
+    else {
+        grp->RemoveUnsigned("GridLineColor");
+        grp->RemoveUnsigned("GridDivLineColor");
+        grp->RemoveInt("GridTransparency");
+    }
+    for (const char* entry : {"GridLinePattern", "GridDivLinePattern"}) {
+        const long pattern = grp->GetInt(entry, oldPattern);
+        if (own) {
+            grp->SetInt(entry, pattern);
+        }
+        else if (pattern == oldPattern) {
+            grp->RemoveInt(entry);
+        }
+    }
+    grp->SetInt("GridLookVersion", 1);
+}
+}  // namespace
 
 namespace SketcherGui
 {
@@ -275,6 +323,7 @@ PyMOD_INIT_FUNC(SketcherGui)
 
     // add resources and reloads the translators
     loadSketcherResource();
+    keepOwnGridLook();
 
     PyMOD_Return(sketcherGuiModule);
 }

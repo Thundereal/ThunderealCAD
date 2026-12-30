@@ -135,10 +135,11 @@ def mouse(w, typ, pos, button, buttons):
 def box_select(view, w, corner_a, corner_b):
     """Drag a window box (left to right) between two sketch points."""
     h = w.height()
+    ratio = w.devicePixelRatioF()  # the viewport's pixels are the screen's
 
     def px(x, y):
         p = view.getPointOnViewport(FreeCAD.Vector(x, y, 0))
-        return (p[0], h - 1 - p[1])
+        return (p[0] / ratio, h - 1 - p[1] / ratio)
 
     a, b = px(*corner_a), px(*corner_b)
     note("box drag on %s %dx%d from %s to %s" % (w.metaObject().className(), w.width(), h, a, b))

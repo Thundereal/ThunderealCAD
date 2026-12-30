@@ -15,7 +15,10 @@ thread lives (Base::SequencerManager::blockingCount).
 
 What is done: a file made by a headless FreeCADCmd holds "Nest", a compound
 the drain claims and a helper meshes for some seconds (as in
-drain-claim-quit.py). It is opened; once the claim is out:
+drain-claim-quit.py). How many holes take that long is the kernel's affair and
+the machine's, and is looked for: such files are opened, each with more holes
+than the one before it, until the drain of one is long enough. A last file with
+as many, no shape of it met before, is opened; once the claim is out:
   - text is typed into a line edit of a window of the test's own;
   - Delete is pressed with Nest selected and the tree focused: the key
     reaches Std_Delete, which the edit guard refuses for a loading
@@ -61,7 +64,9 @@ except ImportError:
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PATH = os.path.join(OUT, "input-reaches.FCStd")
-HOLES = int(os.environ.get("GT_HOLES", "3000"))
+HOLES = int(os.environ.get("GT_HOLES", "3000"))  # the first tried
+MOST_HOLES = 30000
+DRAIN = 4.0  # s that the drain is to take, the typing takes some 2
 PREMESH = "a shape pre-meshed at an open"
 VISUAL = re.compile(r"progressive load (\S+): (\d+) of (\d+) visuals")
 REFUSAL = re.compile(r"(Std_Delete.*|.*still loading.*)")
@@ -76,7 +81,7 @@ HOLES = %d
 
 def plate(index):
     side = int(math.ceil(math.sqrt(HOLES)))
-    pitch = 10.0 + 0.01 * index
+    pitch = 10.0 + 0.01 * index + 0.001 * %d
     size = pitch * (side + 1)
     wires = [Part.makePolygon([FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(size, 0, 0),
                                FreeCAD.Vector(size, size, 0), FreeCAD.Vector(0, size, 0),
@@ -411,6 +416,45 @@ def finish():
     QtCore.QTimer.singleShot(300, lambda: QtCore.QCoreApplication.exit(0))
 
 
+def make(number, holes):
+    """The file, by a headless program: number is of no shape's making twice"""
+    from freecad import hiddenprocess
+    script = os.path.join(OUT, "make_input_reaches.py")
+    with open(script, "w", encoding="utf-8") as f:
+        f.write(MAKER % (holes, number, PATH))
+    if os.path.exists(PATH):
+        os.remove(PATH)
+    cmd = FreeCAD.ConfigGet("ExeName") + "Cmd"
+    exe = os.path.join(FreeCAD.getHomePath(), "bin", cmd + ".exe")
+    if not os.path.exists(exe):
+        exe = os.path.join(FreeCAD.getHomePath(), "bin", cmd)
+    proc = hiddenprocess.run([exe, script], capture_output=True, text=True, timeout=300)
+    return check("the file %d was made headless" % number, os.path.exists(PATH),
+                 "rc %s %s" % (proc.returncode, proc.stderr[-500:]))
+
+
+def enough_holes():
+    """How many holes keep the drain busy for DRAIN seconds here; 0 where no file is made"""
+    holes = HOLES
+    for number in range(1, 7):
+        if not make(number, holes):
+            return 0
+        began = time.monotonic()
+        name = FreeCAD.openDocument(PATH).Name
+        while not state["drained"] and time.monotonic() - began < 60:
+            pump(0.02)
+        took = time.monotonic() - began
+        FreeCAD.closeDocument(name)
+        state["drained"] = False
+        note("INFO %d holes: drained after %.2f s" % (holes, took))
+        if took >= DRAIN or holes >= MOST_HOLES:
+            break
+        holes = min(int(holes * min(max(DRAIN / took, 1.3), 3.0)), MOST_HOLES)
+    for heard in ("said", "guard", "modals"):
+        del state[heard][:]
+    return holes
+
+
 def build():
     try:
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
@@ -424,17 +468,8 @@ def build():
         FreeCAD.setLogLevel("Part", "Log")
         FreeCAD.Console.AttachObserver(observe)
         QtCore.QTimer.singleShot(50, watchdog)
-        from freecad import hiddenprocess
-        script = os.path.join(OUT, "make_input_reaches.py")
-        with open(script, "w", encoding="utf-8") as f:
-            f.write(MAKER % (HOLES, PATH))
-        cmd = FreeCAD.ConfigGet("ExeName") + "Cmd"
-        exe = os.path.join(FreeCAD.getHomePath(), "bin", cmd + ".exe")
-        if not os.path.exists(exe):
-            exe = os.path.join(FreeCAD.getHomePath(), "bin", cmd)
-        proc = hiddenprocess.run([exe, script], capture_output=True, text=True, timeout=300)
-        if not check("the file was made headless", os.path.exists(PATH),
-                     "rc %s %s" % (proc.returncode, proc.stderr[-500:])):
+        holes = enough_holes()
+        if not holes or not make(0, holes):
             finish()
             return
         before = calls()

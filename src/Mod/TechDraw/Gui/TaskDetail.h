@@ -23,10 +23,15 @@
 #ifndef TECHDRAWGUI_TASKDETAIL_H
 #define TECHDRAWGUI_TASKDETAIL_H
 
+#include <QPointer>
+
+#include <App/DocumentObserver.h>
 #include <Base/Vector3D.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
+
+#include "QGIGhostHighlight.h"
 
 
 //TODO: make this a proper enum
@@ -56,7 +61,6 @@ class QGIView;
 class QGIPrimPath;
 class QGEPath;
 class QGIDetail;
-class QGIGhostHighlight;
 class ViewProviderPage;
 class Ui_TaskDetail;
 
@@ -75,6 +79,8 @@ public:
     /// in an edit where each is a step of its own (Gui::EditSteps,
     /// PerViewEdit)
     bool holdsTransaction() const;
+    /// The objects it cannot go on without
+    std::vector<App::DocumentObject*> standsOn() const;
     void updateTask();
     void saveButtons(QPushButton* btnOK,
                      QPushButton* btnCancel);
@@ -108,21 +114,26 @@ protected:
     void restoreDetailState();
     QPointF getAnchorScene();
 
-    TechDraw::DrawViewPart* getBaseFeat();
-    TechDraw::DrawViewDetail* getDetailFeat();
+    /// The view it is a detail of, the detail and their page: null once deleted
+    TechDraw::DrawViewPart* getBaseFeat() const;
+    TechDraw::DrawViewDetail* getDetailFeat() const;
+    TechDraw::DrawPage* getPage() const;
+    QGSPage* getScene() const;
+    /// The highlight that is dragged, on the page
+    void addGhost();
+    void hideGhost();
+    /// Closes the step the panel opened last, if that is still open
+    void endStep();
 
 private:
     std::unique_ptr<Ui_TaskDetail> ui;
     bool blockUpdate;
 
-    QGIGhostHighlight* m_ghost;
-
-    ViewProviderPage* m_vpp;
-    TechDraw::DrawViewDetail* m_detailFeat;
-    TechDraw::DrawViewPart* m_baseFeat;
-    TechDraw::DrawPage* m_basePage;
-    QGIView* m_qgParent;
-    std::string m_qgParentName;
+    // what goes with the page, or with an object: asked for each time
+    QPointer<QGIGhostHighlight> m_ghost;
+    App::DocumentObjectT m_base;
+    App::DocumentObjectT m_page;
+    App::DocumentObjectT m_detail;
 
     bool m_inProgressLock;
 
@@ -133,11 +144,6 @@ private:
     double m_saveRadius;
     bool m_saved;
     QPointF m_dragStart;
-
-    std::string    m_baseName;
-    std::string    m_pageName;
-    std::string    m_detailName;
-    App::Document* m_doc;
 
     bool m_mode;
     bool m_created;

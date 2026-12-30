@@ -111,7 +111,8 @@ def _ffmpegHas(codec):
                     ["-hide_banner", "-encoders"],
                     exe,
                     capture_output=True,
-                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     timeout=30,
                     check=False,
                 ).stdout
@@ -247,7 +248,7 @@ def _encodeFfmpeg(path, pattern, fps, codec, gif=False, bitRate=None):
         elif bitRate:
             cmd += ["-b:v", str(bitRate)]
     cmd.append(path)
-    done = _runFfmpeg(cmd, capture_output=True, text=True, check=False)
+    done = _runFfmpeg(cmd, capture_output=True, encoding="utf-8", errors="replace", check=False)
     if done.returncode != 0:
         raise RuntimeError("ffmpeg failed: " + (done.stderr.strip() or str(done.returncode)))
 

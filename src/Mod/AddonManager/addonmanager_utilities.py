@@ -414,8 +414,8 @@ def run_interruptable_subprocess(args) -> subprocess.CompletedProcess:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             creationflags=creation_flags,
-            text=True,
             encoding="utf-8",
+            errors="replace",  # it may answer in the system's old code page
         )
     except OSError as e:
         raise subprocess.CalledProcessError(-1, args, "", e.strerror)

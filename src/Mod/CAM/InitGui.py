@@ -228,7 +228,10 @@ class CAMWorkbench(Workbench):
         if Path.Preferences.advancedOCLFeaturesEnabled():
             try:
                 r = subprocess.run(
-                    ["camotics", "--version"], capture_output=True, text=True
+                    ["camotics", "--version"],
+                    capture_output=True,
+                    encoding="utf-8",
+                    errors="replace",
                 ).stderr.strip()
                 v = parse(r)
 

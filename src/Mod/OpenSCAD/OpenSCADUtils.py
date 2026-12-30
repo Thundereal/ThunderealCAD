@@ -98,7 +98,7 @@ def searchforopenscadexe():
                 stdout=subprocess.PIPE,stderr=subprocess.PIPE)
         stdout, stderr = p1.communicate(ascript)
         if p1.returncode == 0:
-            opathl = stdout.decode().split('\n')
+            opathl = stdout.decode('utf-8', 'replace').split('\n')
             if len(opathl) >= 1:
                 return opathl[0]+'Contents/MacOS/OpenSCAD'
         #test the default path
@@ -121,7 +121,8 @@ def getopenscadversion(osfilename=None):
             GetString('openscadexecutable')
     if osfilename and os.path.isfile(osfilename):
         with subprocess.Popen([osfilename, '-v'],\
-            stdout = subprocess.PIPE,stderr=subprocess.PIPE, universal_newlines=True) as p:
+            stdout = subprocess.PIPE,stderr=subprocess.PIPE,\
+            encoding='utf-8', errors='replace') as p:
             p.wait()
             stdout = p.stdout.read().strip()
             stderr = p.stderr.read().strip()
@@ -147,8 +148,8 @@ def callopenscad(inputfilename,outputfilename=None, outputext='csg', keepname=Fa
         kwargs.update({'stdout':subprocess.PIPE,'stderr':subprocess.PIPE})
         p = subprocess.Popen(*args, **kwargs)
         stdoutd, stderrd = p.communicate()
-        stdoutd = stdoutd.decode("utf8")
-        stderrd = stderrd.decode("utf8")
+        stdoutd = stdoutd.decode("utf8", "replace")
+        stderrd = stderrd.decode("utf8", "replace")
         if p.returncode != 0:
             raise OpenSCADError('%s %s\n' % (stdoutd.strip(),stderrd.strip()))
             #raise Exception,'stdout %s\n stderr%s' %(stdoutd,stderrd)
@@ -208,8 +209,8 @@ def call_openscad_with_pipes(input_filename, output_filename, output_extension, 
                              stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE)
         stdoutd,stderrd = p.communicate (input = openscad_data.encode('utf8'), timeout=15)
-        stdoutd = stdoutd.decode("utf8")
-        stderrd = stderrd.decode("utf8")
+        stdoutd = stdoutd.decode("utf8", "replace")
+        stderrd = stderrd.decode("utf8", "replace")
         if p.returncode != 0:
             raise OpenSCADError('%s %s\n' % (stdoutd.strip(),stderrd.strip()))
 

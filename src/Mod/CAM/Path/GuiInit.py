@@ -106,7 +106,7 @@ def Startup():
                 stderr=subprocess.PIPE,
             ).stderr.strip()
 
-            v = parse(r.decode("utf-8"))
+            v = parse(r.decode("utf-8", "replace"))
             if v >= Version("1.2.2"):
                 from Path.Main.Gui import Camotics
         except (FileNotFoundError, ModuleNotFoundError, InvalidVersion):

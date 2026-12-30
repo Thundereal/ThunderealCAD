@@ -638,7 +638,7 @@ class DeveloperMode:
                 capture_output=True,
                 check=True,
             )
-            FreeCAD.Console.PrintMessage(proc.stdout.decode())
+            FreeCAD.Console.PrintMessage(proc.stdout.decode("utf-8", "replace"))
             if proc.returncode != 0:
                 QMessageBox.critical(
                     self.dialog,

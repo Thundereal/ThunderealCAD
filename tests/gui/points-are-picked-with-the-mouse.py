@@ -7,7 +7,7 @@ pointer there and not two numbers: every move of the pointer raised a
 TypeError, and no point was taken. The events go to the window, so they take
 the way of the real ones:
 
-  - BIM's Wall: two clicks make a wall between them.
+  - BIM's Wall: two clicks make a wall between them; Structure, Window and Box.
   - Draft Edit: a wire's end is taken, moved and let go; the menu's place.
   - Draft's polar and circular array: the centre is the pointer's; Draft's point.
   - CAM's point picking, on a model and on a path.
@@ -135,6 +135,52 @@ def wall(doc):
         check("Wall: it is as long as they are apart", abs(length - 80) < 2, length)
 
 
+def onePoint(doc):
+    import Draft
+
+    show(V(50, 20, 0), 5000)
+    for command, kind in (("BIM_Column", "Structure"), ("Arch_Window", "Window")):
+        FreeCADGui.runCommand(command)
+        settle(0.5)
+        place = V(600, 400, 0)
+        click(place)
+        settle(1)
+        made = [o for o in doc.Objects if Draft.getType(o) == kind]
+        box = made[0].Shape.BoundBox if len(made) == 1 else None
+        check(kind + ": a click makes one, there",
+              box is not None and box.isValid() and box.XMin - 10 < 600 < box.XMax + 10
+              and box.YMin - 10 < 400 < box.YMax + 10, box or made)
+        if FreeCADGui.Control.activeDialog():
+            FreeCADGui.Control.closeDialog()
+
+
+def box(doc):
+    from bimcommands.BimBox import BIM_Box
+
+    show(V(50, 20, 0), 200)
+    tools = []
+    real = BIM_Box.PointCallback
+
+    def callback(self, point, snapinfo):  # the snapper counts its arguments
+        tools.append(self)
+        real(self, point, snapinfo)
+
+    BIM_Box.PointCallback = callback
+    try:
+        FreeCADGui.runCommand("BIM_Box")
+        settle()
+        click(V(10, 20, 0))
+        move(V(70, 20, 0))
+    finally:
+        BIM_Box.PointCallback = real
+    length = FreeCAD.Units.Quantity(tools[0].Length.text()).Value if tools else None
+    check("Box: a click takes its corner, the pointer its length",
+          len(tools) == 1 and near(tools[0].points[0], V(10, 20, 0)) and abs(length - 60) < 2,
+          length)
+    if tools:
+        tools[0]._finish()
+
+
 def draftEdit(doc):
     import Draft
 
@@ -211,8 +257,8 @@ def camPoint(doc):
         panel.getPoint(lambda p, o: got.append((p, o)))
         settle()
         move(V(20, -10, 0))
-        check("CAM, on a path %s: nothing under the pointer, no object" % onPath, panel.obj is None,
-              panel.obj)
+        check("CAM, on a path %s: nothing under the pointer, no object" % onPath,
+              panel.obj is None, panel.obj)
         click(point)
         check("CAM, on a path %s: a click gives the point and its object" % onPath,
               len(got) == 1 and got[0][1] == obj and near(got[0][0], point), got)
@@ -232,8 +278,7 @@ def behind(doc):
         view().graphicsView().setFocus()
         QtTest.QTest.keyClick(main.windowHandle(), QtCore.Qt.Key_Tab)
         settle(0.1)
-        found = main.statusBar().currentMessage() + " " + str(FreeCADGui.Selection.getPreselection())
-        names.append(getattr(FreeCADGui.Selection.getPreselection().Object, "Name", found))
+        names.append(getattr(FreeCADGui.Selection.getPreselection().Object, "Name", None))
     check("BIM: Tab goes on to what lies behind", {"Low", "High"} <= set(names), names)
 
 
@@ -243,6 +288,8 @@ def run():
         value = coin.SbVec2s(3, 4)
         note("INFO pivy's getValue(): %s; as a sequence: %s" % (value.getValue(), tuple(value)))
         step("Wall", "BIMWorkbench", wall)
+        step("Structure, Window", "BIMWorkbench", onePoint)
+        step("Box", "BIMWorkbench", box)
         step("Draft Edit", "DraftWorkbench", draftEdit)
         step("arrays", "DraftWorkbench", arrays)
         step("Draft's point", "DraftWorkbench", draftPoint)

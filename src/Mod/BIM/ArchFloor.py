@@ -430,7 +430,7 @@ class _ViewProviderFloor:
         clicks on the floor in the tree view.
 
         Add a menu choice to convert the floor to an Arch Building Part with
-        the ArchBuildingPart.convertFloors function.
+        the Arch.convertFloors function.
 
         Parameters
         ----------
@@ -457,10 +457,10 @@ class _ViewProviderFloor:
         """
 
         if hasattr(self, "Object"):
-            import ArchBuildingPart
+            import Arch
             from draftutils import todo
 
-            todo.ToDo.delay(ArchBuildingPart.convertFloors, self.Object)
+            todo.ToDo.delay(Arch.convertFloors, self.Object)
 
 
 if FreeCAD.GuiUp:

@@ -41,7 +41,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 import DraftVecUtils
 from draftgeoutils import circles as geo_circles
-from draftgeoutils import circles as geo_circles_incomplete
+from draftgeoutils import circles_incomplete as geo_circles_incomplete
 from draftgeoutils import geometry as geo_geometry
 from draftguitools import gui_base_original
 from draftguitools import gui_tool_utils
@@ -147,14 +147,12 @@ class Polygon(gui_base_original.Creator):
                     cir = geo_circles_incomplete.circleFrom2tan1pt(
                         self.tangents[0], self.tangents[1], self.point
                     )
-                    _c = geo_circles.findClosestCircle(self.point, cir)
-                    self.center = _c.Center
+                    self.setCenterOf(geo_circles.findClosestCircle(self.point, cir))
                 elif self.tangents and self.tanpoints:
                     cir = geo_circles_incomplete.circleFrom1tan2pt(
                         self.tangents[0], self.tanpoints[0], self.point
                     )
-                    _c = geo_circles.findClosestCircle(self.point, cir)
-                    self.center = _c.Center
+                    self.setCenterOf(geo_circles.findClosestCircle(self.point, cir))
                 if gui_tool_utils.hasMod(arg, gui_tool_utils.get_mod_alt_key()):
                     if not self.altdown:
                         self.altdown = True
@@ -168,18 +166,22 @@ class Polygon(gui_base_original.Creator):
                                 self.tangents[0], self.tangents[1], ed
                             )
                             cl = geo_circles.findClosestCircle(self.point, cir)
-                            self.center = cl.Center
-                            self.rad = cl.Radius
-                        else:
+                            if cl:
+                                self.setCenterOf(cl)
+                                self.rad = cl.Radius
+                        elif self.center:
                             self.rad = self.center.add(
                                 geo_geometry.findDistance(self.center, ed).sub(self.center)
                             ).Length
-                    else:
+                    elif self.center:
                         self.rad = DraftVecUtils.dist(self.point, self.center)
                 else:
                     if self.altdown:
                         self.altdown = False
-                    self.rad = DraftVecUtils.dist(self.point, self.center)
+                    if self.center:
+                        self.rad = DraftVecUtils.dist(self.point, self.center)
+                if not self.center:
+                    return  # no circle to these tangents yet
                 self.ui.setRadiusValue(self.rad, "Length")
 
             gui_tool_utils.redraw3DView()
@@ -220,8 +222,16 @@ class Polygon(gui_base_original.Creator):
                         if self.planetrack:
                             self.planetrack.set(self.point)
                     self.update_hints()
-                elif self.step == 1:  # choose radius
+                elif self.step == 1 and self.center:  # choose radius
                     self.drawPolygon()
+
+    def setCenterOf(self, circle):
+        """Take the center of a circle found to the tangents, if one was."""
+        if circle:
+            self.center = circle.Center
+            self.polygonTrack.origin = self.center
+            if self.point:
+                self.polygonTrack.update(self.point)
 
     def drawPolygon(self):
         """Draw the actual object."""
@@ -292,20 +302,19 @@ class Polygon(gui_base_original.Creator):
         if len(self.tangents) == 2:
             cir = geo_circles_incomplete.circleFrom2tan1rad(self.tangents[0], self.tangents[1], rad)
             if self.center:
-                _c = geo_circles.findClosestCircle(self.center, cir)
-                self.center = _c.Center
-            else:
-                self.center = cir[-1].Center
+                self.setCenterOf(geo_circles.findClosestCircle(self.center, cir))
+            elif cir:
+                self.setCenterOf(cir[-1])
         elif self.tangents and self.tanpoints:
             cir = geo_circles_incomplete.circleFrom1tan1pt1rad(
                 self.tangents[0], self.tanpoints[0], rad
             )
             if self.center:
-                _c = geo_circles.findClosestCircle(self.center, cir)
-                self.center = _c.Center
-            else:
-                self.center = cir[-1].Center
-        self.drawPolygon()
+                self.setCenterOf(geo_circles.findClosestCircle(self.center, cir))
+            elif cir:
+                self.setCenterOf(cir[-1])
+        if self.center:  # there may be no circle of this radius to the tangents
+            self.drawPolygon()
 
     def get_hints(self):
         if self.step == 0:

@@ -9,6 +9,12 @@ only by the user who came there: a script does not say so before the line runs.
     depth; a group with nothing of that is not, nor the joints of an assembly;
     one that holds the active assembly offers what is beside it. What is
     clicked in a group is inserted.
+    Its list's own menu shows what is hidden in the tree.
+  - Assembly's bill of materials is exported to the file that is given.
+  - BIM: a floor becomes a building part with what it held; a new layer goes to
+    the IFC project; a project template's settings are taken.
+  - Draft's circle and polygon to tangents: two edges and a radius, or a point;
+    a round edge, which most of these have no way for, ends nothing.
   - FEM's flow velocity panel: the formula of Z is switched as that of X and Y.
 """
 
@@ -18,7 +24,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -54,6 +60,10 @@ def step(name, fn):
     for name in list(FreeCAD.listDocuments()):
         FreeCAD.closeDocument(name)
     settle()
+
+
+def view():
+    return FreeCADGui.activeDocument().activeView()
 
 
 def listed(item):
@@ -130,6 +140,217 @@ def insertComponent():
     ASSEMBLY.RemBool("InsertShowOnlyParts")
 
 
+def insertMenu():
+    import CommandInsertLink
+
+    doc = FreeCAD.newDocument("Menu")
+    active = doc.addObject("Assembly::AssemblyObject", "Active")
+    doc.addObject("Part::Box", "Shown")
+    doc.addObject("Part::Box", "Hidden").ViewObject.ShowInTree = False
+    doc.recompute()
+    panel = CommandInsertLink.TaskAssemblyInsertLink(active, view())
+    tree = panel.form.partList
+    check("what is hidden in the tree is not listed", find(tree.topLevelItem(0), "Hidden") is None)
+    menus = []
+
+    def choose():
+        menu = QtWidgets.QApplication.activePopupWidget()
+        if menu:
+            menus.append([a.text() for a in menu.actions()])
+            menu.actions()[0].trigger()
+            menu.close()
+
+    QtCore.QTimer.singleShot(500, choose)
+    beside = QtCore.QPoint(5, 5000)
+    event = QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Mouse, beside, QtCore.QPoint(50, 50))
+    panel.eventFilter(tree, event)
+    check("the list's menu opens beside its items", len(menus) == 1, menus)
+    check("... and lists what is hidden", find(tree.topLevelItem(0), "Hidden") is not None)
+    panel.reject()
+
+
+def billOfMaterials():
+    import CommandCreateBom
+
+    doc = FreeCAD.newDocument("Bill")
+    active = doc.addObject("Assembly::AssemblyObject", "Active")
+    active.addObject(doc.addObject("Part::Box", "Plate"))
+    doc.recompute()
+    view().setActiveObject("part", active)
+    panel = CommandCreateBom.TaskAssemblyCreateBom()
+    sheets = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Spreadsheet")
+    sheets.SetString("ImportExportDelimiter", "|")
+    path, other = os.path.join(OUT, "bill.csv"), os.path.join(OUT, "bill.txt")
+    real, asked = QtWidgets.QFileDialog.getSaveFileName, []
+    for answer in ("", path, other):
+        QtWidgets.QFileDialog.getSaveFileName = lambda *a, **k: (
+            asked.append(a[2]),
+            (answer, ""),
+        )[1]
+        try:
+            panel.form.btnExport.click()
+        finally:
+            QtWidgets.QFileDialog.getSaveFileName = real
+        check("asked for the file", len(asked) == ("", path, other).index(answer) + 1, asked)
+        check("... and written if one is given",
+              [os.path.isfile(p) for p in (path, other)] == [bool(answer), answer == other])
+    sheets.RemString("ImportExportDelimiter")
+    for name, mark in ((path, ","), (other, "|")):
+        text = open(name, encoding="utf-8").read() if os.path.isfile(name) else ""
+        check("the file has the part, divided by " + mark, "Plate" in text and mark in text,
+              repr(text[:200]))
+    panel.reject()
+
+
+def floorToBuildingPart():
+    import ArchBuilding
+    import ArchFloor
+    import Draft
+
+    doc = FreeCAD.newDocument("House")
+    # the kinds that older documents hold; Arch.makeFloor makes building parts now
+    olds = ((ArchFloor.makeFloor, "Building Storey"), (ArchBuilding.makeBuilding, "Building"))
+    for make, kind in olds:
+        box = doc.addObject("Part::Box", "Box")
+        made = make([box])
+        made.Label = "My " + kind
+        doc.recompute()
+        old = made.Name
+        made.ViewObject.Proxy.convertToBuildingPart()
+        settle(1)
+        new = [o for o in box.InList if Draft.getType(o) == "BuildingPart"]
+        check(kind + ": a building part holds what it held", len(new) == 1, box.InList)
+        check(kind + ": it is of that type, under its label",
+              bool(new) and (new[0].IfcType, new[0].Label) == (kind, "My " + kind),
+              [(o.IfcType, o.Label) for o in new])
+        check(kind + ": the old one is gone", doc.getObject(old) is None)
+
+
+def ifcLayer():
+    from bimcommands import BimLayers
+    from nativeifc import ifc_tools
+
+    def add(name):
+        """A row for an IFC layer added in the dialog, and OK"""
+        dialog = BimLayers.BIM_Layers()
+        dialog.Activated()
+        dialog.addItem()
+        item = dialog.model.item(dialog.model.rowCount() - 1, 1)
+        item.setText(name)
+        item.setIcon(dialog.ifcicon)
+        dialog.dialog.buttonOK.click()
+        settle()
+        return [o for o in FreeCAD.ActiveDocument.Objects if o.Label == name]
+
+    doc = FreeCAD.newDocument("Layers")
+    check("without an IFC project no layer is made", add("Nowhere") == [])
+    project = ifc_tools.create_document_object(doc, silent=True)
+    doc.recompute()
+    made = add("Walls")
+    check("a new layer is made", len(made) == 1, made)
+    names = [e.Name for e in project.Proxy.ifcfile.by_type("IfcPresentationLayerAssignment")]
+    check("... in the IFC project", names == ["Walls"], names)
+
+
+def projectTemplate():
+    from bimcommands import BimProjectManager
+
+    path = os.path.join(OUT, "template.TStd")
+    template = FreeCAD.newDocument("Template")
+    template.Meta = {"unit": "5", "textsize": "7.5", "linewidth": "3"}
+    template.saveAs(path)
+    FreeCAD.closeDocument(template.Name)
+    FreeCAD.newDocument("Project")
+    units = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Units")
+    was = units.GetInt("UserSchema", 0)
+    FreeCADGui.activateWorkbench("BIMWorkbench")
+    settle(1)
+    bar = FreeCADGui.getMainWindow().statusBar().findChild(QtWidgets.QToolBar, "BIMStatusWidget")
+    manager = BimProjectManager.BIM_ProjectManager()
+    closed = []
+    manager.reject = lambda: closed.append(True)
+    real = QtWidgets.QFileDialog.getOpenFileName
+    QtWidgets.QFileDialog.getOpenFileName = lambda *a, **k: (path, "")
+    try:
+        manager.loadTemplate()
+    finally:
+        QtWidgets.QFileDialog.getOpenFileName = real
+        nudges = [a.text() for a in bar.nudge.menu().actions()]
+        FreeCAD.Units.setSchema(was)
+        units.SetInt("UserSchema", was)
+        FreeCADGui.activateWorkbench("AssemblyWorkbench")
+    draft = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+    lines = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
+    check("a template is loaded to its end", closed == [True])
+    check("... its text size and line width are set",
+          (draft.GetFloat("textheight"), lines.GetInt("DefaultShapeLineWidth")) == (7.5, 3))
+    check("... and the nudge is in its unit", '1"' in nudges, nudges)
+
+
+def tangents():
+    import Draft
+
+    doc = FreeCAD.newDocument("Tangents")
+    V = FreeCAD.Vector
+    across = Draft.make_line(V(0, 0, 0), V(100, 0, 0))
+    up = Draft.make_line(V(0, 0, 0), V(0, 100, 0))
+    slope = Draft.make_line(V(100, 0, 0), V(0, 100, 0))
+    ring = Draft.make_circle(10, placement=FreeCAD.Placement(V(50, 50, 0), FreeCAD.Rotation()))
+    doc.recompute()
+    view().viewTop()
+    FreeCADGui.SendMsgToActiveView("ViewFit")
+    settle()
+    edges = [o.Shape.Edges[0] for o in (across, up, slope, ring)]
+
+    def start(command, tangents, points=()):
+        FreeCADGui.runCommand(command)
+        settle()
+        tool = FreeCAD.activeDraftCommand
+        tool.tangents, tool.tanpoints, tool.step = list(tangents), list(points), 1
+        return tool
+
+    def made(before):
+        settle(1)
+        new = [o for o in doc.Objects if o.Name not in before]
+        return new[0] if len(new) == 1 else None
+
+    def move(tool, point):
+        x, y = view().getPointOnViewport(point)
+        tool.action({"Type": "SoLocation2Event", "Position": (int(x), int(y)), "ShiftDown": False,
+                     "CtrlDown": False, "AltDown": False, "Time": ""})
+
+    for command in ("Draft_Circle", "Draft_Polygon"):
+        before = [o.Name for o in doc.Objects]
+        start(command, edges[:2]).numericRadius(5)
+        new = made(before)
+        base = new.Placement.Base if new else None
+        check(command + ": to two lines and of a radius",
+              new is not None and abs(abs(base.x) - 5) + abs(abs(base.y) - 5) < 1e-6, base)
+        before = [o.Name for o in doc.Objects]
+        start(command, edges[:1], [V(30, 20, 0)]).numericRadius(15)
+        new = made(before)
+        base = new.Placement.Base if new else None
+        check(command + ": to a line and a point, of a radius",
+              new is not None and abs(abs(base.y) - 15) < 1e-6
+              and abs(base.distanceToPoint(V(30, 20, 0)) - 15) < 1e-6, base)
+        tool = start(command, edges[:2])
+        move(tool, V(30, 30, 0))
+        center = tool.center
+        check(command + ": to two lines, through the pointer",
+              center is not None and abs(abs(center.x) - abs(center.y)) < 1e-6
+              and abs(tool.rad - abs(center.x)) < 1, (center, tool.rad))
+        tool.finish()
+        settle()
+        before = [o.Name for o in doc.Objects]
+        tool = start(command, [edges[0], edges[3]])
+        move(tool, V(30, 30, 0))
+        tool.numericRadius(5)
+        check(command + ": to a line and a circle, which has no way: nothing is made",
+              made(before) is None and tool.center is None, tool.center)
+        tool.finish()
+        settle()
+
+
 def flowVelocity():
     import ObjectsFem
     from femtaskpanels import task_constraint_flowvelocity as flow
@@ -161,6 +382,12 @@ def run():
         FreeCADGui.activateWorkbench("AssemblyWorkbench")
         settle()
         step("Insert Component", insertComponent)
+        step("Insert Component's menu", insertMenu)
+        step("bill of materials", billOfMaterials)
+        step("floor to building part", floorToBuildingPart)
+        step("IFC layer", ifcLayer)
+        step("project template", projectTemplate)
+        step("tangents", tangents)
         step("flow velocity", flowVelocity)
     finally:
         note("DONE")

@@ -329,7 +329,37 @@ class TaskAssemblyCreateBom(QtCore.QObject):
 
     def export(self):
         self.bomObj.recompute()
-        self.bomObj.ViewObject.exportAsFile()
+        filename = QtWidgets.QFileDialog.getSaveFileName(
+            Gui.getMainWindow(),
+            translate("Assembly", "Export Bill of Materials"),
+            self.bomObj.Label + ".csv",
+            "CSV (*.csv *.CSV);;TSV (*.tsv *.TSV);;All (*)",
+        )[0]
+        if not filename:
+            return
+        chars = []
+        if not filename.lower().endswith((".csv", ".tsv")):
+            # as set in the preferences, like the Spreadsheet's own export
+            prefs = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Spreadsheet")
+            delimiter = prefs.GetString("ImportExportDelimiter", "tab")
+            names = {"tab": "\t", "\\t": "\t", "comma": ",", "semicolon": ";"}
+            chars = [
+                names.get(delimiter.lower(), delimiter),
+                prefs.GetString("ImportExportQuoteCharacter", '"'),
+                prefs.GetString("ImportExportEscapeCharacter", "\\"),
+            ]
+            if any(len(c) != 1 for c in chars):
+                App.Console.PrintError(
+                    translate(
+                        "Assembly", "The Spreadsheet preferences for export are not valid."
+                    )
+                    + "\n"
+                )
+                return
+        if not self.bomObj.exportFile(filename, *chars):
+            App.Console.PrintError(
+                translate("Assembly", "The file could not be written:") + " " + filename + "\n"
+            )
 
     def eventFilter(self, watched, event):
         if self.form is not None and watched == self.form.columnList:

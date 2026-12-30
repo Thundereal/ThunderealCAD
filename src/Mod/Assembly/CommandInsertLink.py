@@ -630,7 +630,7 @@ class TaskAssemblyInsertLink(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
                 menu = QtWidgets.QMenu()
 
                 # Add the checkbox action
-                showHiddenAction = QtWidgets.QAction("Show objects hidden in tree view", menu)
+                showHiddenAction = QtGui.QAction("Show objects hidden in tree view", menu)
                 showHiddenAction.setCheckable(True)
                 showHiddenAction.setChecked(self.showHidden)
 

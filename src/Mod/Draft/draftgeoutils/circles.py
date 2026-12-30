@@ -48,10 +48,14 @@ Part = lz.LazyLoader("Part", globals(), "Part")
 
 
 def findClosestCircle(point, circles):
-    """Return the circle with closest center to a given point."""
+    """Return the circle with closest center to a given point.
+
+    None if there is no circle; `circles` may be None too, as the functions
+    here and in circles_incomplete return it for what they cannot make.
+    """
     dist = 1000000
     closest = None
-    for c in circles:
+    for c in circles or []:
         if c.Center.sub(point).Length < dist:
             dist = c.Center.sub(point).Length
             closest = c

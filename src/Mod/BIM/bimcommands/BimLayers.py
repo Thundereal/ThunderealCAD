@@ -179,7 +179,7 @@ class BIM_Layers:
                     )
                     obj.ViewObject.HideChildren = True
                 else:
-                    from nativeifc import ifc_tools
+                    from nativeifc import ifc_layers, ifc_tools
                     import FreeCADGui
 
                     active = FreeCADGui.ActiveDocument.ActiveView.getActiveObject("NativeIFC")
@@ -209,7 +209,9 @@ class BIM_Layers:
                                 translate("BIM", "There is no IFC project in this document") + "\n"
                             )
                     if project:
-                        obj = ifc_tools.create_layer(self.model.item(row, 1).text(), project)
+                        obj = ifc_layers.create_layer(self.model.item(row, 1).text(), project)
+            if not obj:
+                continue  # no project to put it in, as said
             vobj = obj.ViewObject
 
             # visibility

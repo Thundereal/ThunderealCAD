@@ -703,7 +703,6 @@ class BIM_ProjectManager:
                 d = FreeCAD.openDocument(filename)
                 FreeCAD.ActiveDocument = d
                 values = d.Meta
-            bimunit = 0
             wp = WorkingPlane.get_working_plane()
             for key, attr in [
                 ("wpposition", "position"),
@@ -720,13 +719,10 @@ class BIM_ProjectManager:
                 )
                 if hasattr(FreeCAD.Units, "setSchema"):
                     FreeCAD.Units.setSchema(int(values["unit"]))
-                    bimunit = [0, 2, 3, 3, 1, 5, 0, 4][int(values["unit"])]
             if "textsize" in values:
                 FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft").SetFloat(
                     "textheight", float(values["textsize"])
                 )
-                if hasattr(FreeCADGui, "draftToolBar"):
-                    FreeCADGui.draftToolBar.fontsizeButton.setValue(float(values["textsize"]))
             if "textfont" in values:
                 FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft").SetString(
                     "textfont", values["textfont"]
@@ -757,8 +753,6 @@ class BIM_ProjectManager:
                 FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetInt(
                     "DefaultShapeLineWidth", int(values["linewidth"])
                 )
-                if hasattr(FreeCADGui, "draftToolBar"):
-                    FreeCADGui.draftToolBar.widthButton.setValue(int(values["linewidth"]))
             if "colFace" in values:
                 FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetUnsigned(
                     "DefaultShapeColor", int(values["colFace"])
@@ -776,27 +770,32 @@ class BIM_ProjectManager:
                     "constructioncolor", int(values["colConst"])
                 )
 
+            # the Draft toolbar's style button shows the values set above
+            if hasattr(FreeCADGui, "draftToolBar"):
+                FreeCADGui.draftToolBar.setStyleButton()
+
             # set the status bar widgets
             mw = FreeCADGui.getMainWindow()
             if mw:
                 st = mw.statusBar()
                 statuswidget = st.findChild(QtGui.QToolBar, "BIMStatusWidget")
                 if statuswidget:
-                    statuswidget.unitLabel.setText(statuswidget.unitsList[bimunit])
-                    # change the unit of the nudge button
+                    # change the unit of the nudge button, as BimSetup does
                     nudgeactions = statuswidget.nudge.menu().actions()
-                    if bimunit in [2, 3, 5, 7]:
+                    if int(values.get("unit", 0)) in [2, 3, 5, 7]:
                         nudgelabels = statuswidget.nudgeLabelsI
                     else:
                         nudgelabels = statuswidget.nudgeLabelsM
                     for i in range(len(nudgelabels)):
                         nudgeactions[i].setText(nudgelabels[i])
-                    if not "auto" in statuswidget.nudge.text().replace("&", "").lower():
-                        statuswidget.nudge.setText(
-                            FreeCAD.Units.Quantity(
-                                statuswidget.nudge.text().replace("&", "")
-                            ).UserString
-                        )
+                    try:
+                        text = FreeCAD.Units.Quantity(
+                            statuswidget.nudge.text().replace("&", "")
+                        ).UserString
+                    except Exception:
+                        pass  # auto mode, in whatever language
+                    else:
+                        statuswidget.nudge.setText(text)
 
             FreeCAD.Console.PrintMessage(
                 translate("BIM", "Template successfully loaded into the current document") + "\n"

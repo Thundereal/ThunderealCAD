@@ -428,8 +428,6 @@ class ArchGridTaskPanel:
         # grid
         self.table = QtGui.QTableWidget(self.form)
         layout.addWidget(self.table)
-        style = "QTableWidget { background-color: #ffffff; gridline-color: #000000; }"
-        self.table.setStyleSheet(style)
         self.table.horizontalHeader().setResizeMode(QtGui.QHeaderView.Stretch)
 
         # row/column buttons

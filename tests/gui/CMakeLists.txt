@@ -3172,6 +3172,10 @@ fc_add_gui_test(GuiTaskPanelOwner_tests_run task-panel-owner.py
 fc_add_gui_test(GuiDraftPanelOwner_tests_run draft-panel-owner.py
                 --timeout 180)
 
+# Between its boxes a task panel shows the look's ground, in Dark too.
+fc_add_gui_test(GuiTaskPanelGround_tests_run task-panel-ground.py
+                --timeout 120)
+
 # A view that is editing, or that owns a task dialog, selects into an
 # instance of its own (docs/TaskPanelPerView.md sec 12): what is picked
 # or gated there stays out of the other views, the tree and a global

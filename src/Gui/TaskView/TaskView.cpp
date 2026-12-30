@@ -109,6 +109,15 @@ bool inSight(const Gui::MDIView *view)
     return active && tabOf(active) == its;
 }
 
+/// Between its boxes a page shows the task view's ground. A scroll area has
+/// its widget paint one of its own, the palette's: light round the boxes of a
+/// dark look where the desktop is light.
+void onGroundOfTaskView(QScrollArea *area)
+{
+    area->viewport()->setAutoFillBackground(false);
+    area->widget()->setAutoFillBackground(false);
+}
+
 /// What a dialog is called where its page stands apart from the task
 /// view: the title of the first of its boxes that has one -- of those it
 /// shows, when it shows any. A sketch's first box is its tool's, hidden
@@ -395,6 +404,7 @@ TaskPage::TaskPage(QWidget *parent)
     panel->setScheme(QSint::FreeCADPanelScheme::defaultScheme());
     this->scrollarea->setWidget(panel);
     this->scrollarea->setWidgetResizable(true);
+    onGroundOfTaskView(scrollarea);
     this->scrollarea->setMinimumWidth(200);
     // The task view asks its dock for the room its page needs across
     // (TaskView::contentWidth(), registers 480 and 501); what does not fit
@@ -442,6 +452,7 @@ TaskView::TaskView(QWidget *parent)
     taskPanel->setScheme(QSint::FreeCADPanelScheme::defaultScheme());
     this->scrollarea->setWidget(taskPanel);
     this->scrollarea->setWidgetResizable(true);
+    onGroundOfTaskView(scrollarea);
     // this->scrollarea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     // Its own least width, as adjustMinimumSizeHint() sets it later: a fixed
     // 200 until then held the dock at 224 while the main window restored its

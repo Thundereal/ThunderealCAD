@@ -93,6 +93,13 @@ class CyclicObjectSelector:
         if not selectableObjects:
             return
 
+        # What is there, each once: a pick on the line two triangles share has a face twice.
+        # And not where on it, which every little move of the pointer changes: that began at
+        # the first again (register 1518)
+        selectableObjects = list(
+            dict.fromkeys((o["Object"], o["Component"]) for o in selectableObjects)
+        )
+
         if self.selectableObjects != selectableObjects:
             self.selectableObjects = selectableObjects
             self.objectIndex = 0
@@ -100,8 +107,7 @@ class CyclicObjectSelector:
             self.objectIndex += 1
         else:
             self.objectIndex = 0
-        object_name = self.selectableObjects[self.objectIndex]["Object"]
-        subelement_name = self.selectableObjects[self.objectIndex]["Component"]
+        object_name, subelement_name = self.selectableObjects[self.objectIndex]
         FreeCADGui.getMainWindow().showMessage(
             "Cycle preselected (TAB): {} - {}".format(object_name, subelement_name), 0
         )

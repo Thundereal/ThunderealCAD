@@ -1102,6 +1102,32 @@ bool meshAnswersAsk(const TopoDS_Shape &shape, double deflection, bool acceptFin
 
 namespace {
 
+/// Whether the triangulations in use were made for this angular deflection. The
+/// mesher writes what it was asked into each (Poly_TriangulationParameters),
+/// but judges a resident one by its linear deflection alone. \a unsaid is the
+/// answer for one that does not say.
+bool meshMadeForAngle(const TopoDS_Shape &shape, double angle, bool unsaid)
+{
+    for (TopExp_Explorer fx(shape, TopAbs_FACE); fx.More(); fx.Next()) {
+        TopLoc_Location loc;
+        const Handle(Poly_Triangulation) tria =
+            BRep_Tool::Triangulation(TopoDS::Face(fx.Current()), loc);
+        if (tria.IsNull())
+            continue;
+#if OCC_VERSION_HEX >= 0x070600
+        const Handle(Poly_TriangulationParameters) &made = tria->Parameters();
+        if (!made.IsNull() && made->HasAngle()) {
+            if (std::abs(made->Angle() - angle) > Precision::Angular())
+                return false;
+            continue;
+        }
+#endif
+        if (!unsaid)
+            return false;
+    }
+    return true;
+}
+
 /// True while the deferred-visual drain is the caller of updateVisual.
 /// The stand-in gate reads it (buildCoarseStandIn): a drain build of an
 /// oversized bare shape is the LiveImport situation in every way that
@@ -8911,9 +8937,9 @@ void ViewProviderPartExt::updateVisual()
         double exactDeflection = deflection;
         double exactAngle = AngDeflectionRads;
         float builtError = 0.0f;
-        // A new ANGLE on a shape built before: OCCT records a
-        // triangulation's linear deflection but not its angle, so the
-        // mesher keeps a resident mesh whose deflection still fits
+        // A new ANGLE on a shape built before: OCCT judges a resident
+        // triangulation by its linear deflection and not its angle, so the
+        // mesher keeps a mesh whose deflection still fits
         // whatever angle is asked, and an AngularDeflection edit (or
         // its preference, or OverrideTessellation) changed nothing on
         // screen. Clear the mesh, as upstream does before every mesh
@@ -8940,9 +8966,34 @@ void ViewProviderPartExt::updateVisual()
         // register at error 0. The rebind at the top of updateVisual
         // already started a different TShape over, so the claim is
         // about this shape or it is gone.
-        const bool exactResident = meshLadder.exactResident;
+        bool exactResident = meshLadder.exactResident;
         int coarseLvl = exactResident
             ? -1 : coarseTessellationLevel(pcObject ? pcObject->getDocument() : nullptr);
+        // An edit's shape that comes with its exact triangulation -- an undo
+        // gives back the very shape that was refined -- stands where it stood:
+        // the rebind forgot that, not the shape. Asked at the coarse level its
+        // finer mesh was refused, and the undo stayed pending for a new coarse
+        // one, then pale until the exact one was made again (register 1501).
+        // Not where the angle asked is another by now: that mesh would stay.
+        // Only the ACTIVE triangulation counts: a shape set back to its coarse
+        // rung for the budget is shown at that.
+        if (editClaim && !exactResident && coarseLvl >= 0
+                && meshAnswersAsk(cShape, exactDeflection, false)
+                && meshMadeForAngle(cShape, exactAngle, false)) {
+            exactResident = true;
+            meshLadder.exactResident = true;
+            // the ways back down, where the coarse rung is there to go to
+            meshLadder.exactCoarseError =
+                meshLevelFinerResident(cShape) ? 1.0f / float(8u << unsigned(coarseLvl)) : 0.0f;
+            coarseLvl = -1;
+        }
+        // Meshed exact up front, such a shape brings its mesh of the angle
+        // asked then, which the mesher would keep: cleared as above
+        else if (editClaim && coarseLvl < 0 && !(meshLadder.exactAng > 0.0)
+                && meshAnswersAsk(cShape, exactDeflection, false)
+                && !meshMadeForAngle(cShape, exactAngle, true)) {
+            BRepTools::Clean(cShape);
+        }
         // Full detail met the end of the memory before: coarse first, and
         // the ladder asks for the rest when it can be had
         if (coarseLvl < 0 && !exactResident

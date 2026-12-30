@@ -1428,6 +1428,13 @@ void CmdTechDrawDraftView::activated(int iMsg)
     Q_UNUSED(iMsg);
     std::vector<App::DocumentObject*> objects =
         getSelection().getObjectsOfType(App::DocumentObject::getClassTypeId());
+    // the page to put it on is no object to draw
+    objects.erase(std::remove_if(objects.begin(), objects.end(),
+                                 [](App::DocumentObject* obj) {
+                                     return obj->isDerivedFrom(
+                                         TechDraw::DrawPage::getClassTypeId());
+                                 }),
+                  objects.end());
 
     if (objects.empty()) {
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),

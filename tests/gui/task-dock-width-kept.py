@@ -19,8 +19,10 @@ Claims:
   - dragged narrower than the idle need: the overlay takes the dragged width
     and it is the one saved; docked again, and after a restart, docked and
     overlaid, still the dragged width;
-  - dragged wider while a sketch's edit holds the dock at its panel's need:
-    after the edit, overlaid, and after a restart, the dragged width.
+  - dragged wider while a task panel holds the dock at its need: after the
+    panel, overlaid, and after a restart, the dragged width. The panel is one
+    made here with a least width of its own: a sketch's asks for less than the
+    idle boxes since register 1116.
 
 Run through scripts/gui-test.cmd (Windows, hidden desktop) or
 scripts/gui-test.sh (xvfb).
@@ -102,15 +104,13 @@ def drag_edge(dx):
     settle(1.5)
 
 
-def sketch():
-    import Part
-    doc = FreeCAD.ActiveDocument
-    body = doc.addObject("PartDesign::Body", "Body")
-    sk = body.newObject("Sketcher::SketchObject", "Sketch")
-    sk.addGeometry(Part.Circle(FreeCAD.Vector(), FreeCAD.Vector(0, 0, 1), 5))
-    doc.recompute()
-    settle(1)
-    return sk
+class Panel:
+    """A task panel that asks for `width` px, whatever the texts of real ones take"""
+
+    def __init__(self, width):
+        self.form = QtWidgets.QWidget()
+        self.form.setWindowTitle("Made for this row")
+        self.form.setMinimumSize(width, 100)
 
 
 def session():
@@ -149,12 +149,11 @@ def session():
                 drag_edge(int(step[5:]) - combo_dock().width())
             elif step.startswith("widen="):
                 drag_edge(int(step[6:]))
-            elif step == "edit":
-                sk = FreeCAD.ActiveDocument.getObject("Sketch") or sketch()
-                FreeCADGui.ActiveDocument.setEdit(sk.Name)
+            elif step == "panel":
+                FreeCADGui.Control.showDialog(Panel(combo_dock().width() + 30))
                 settle(2.5)
             elif step == "end":
-                FreeCADGui.ActiveDocument.resetEdit()
+                FreeCADGui.Control.closeDialog()
                 settle(2.5)
             elif step.startswith("see="):
                 see(step[4:])
@@ -271,27 +270,27 @@ def parent():
             holds("dragged, restarted docked, then overlaid: the user's width", b, "over", True,
                   w)
 
-    def dragged_in_an_edit():
-        a = run("edit", 1, "edit,see=edit,widen=40,see=dragged,end,see=after,toggle,see=over,"
-                           "toggle")
+    def dragged_with_a_panel():
+        a = run("panel", 1, "panel,see=panel,widen=40,see=dragged,end,see=after,toggle,see=over,"
+                            "toggle")
         if not a:
             return
         w = a["dragged"]["width"]
-        check("dragged in an edit: the panel's need held the dock, and the drag widened it",
-              a["edit"]["width"] > a["start"]["width"] + 8 and w > a["edit"]["width"] + 20,
-              (a["start"]["width"], a["edit"]["width"], w))
-        holds("dragged in an edit: after it, the user's width", a, "after", False, w)
-        holds("dragged in an edit: the overlay takes the user's width", a, "over", True, w)
-        b = run("edit", 2, "toggle,see=over")
+        check("dragged with a panel: its need held the dock, and the drag widened it",
+              a["panel"]["width"] > a["start"]["width"] + 8 and w > a["panel"]["width"] + 20,
+              (a["start"]["width"], a["panel"]["width"], w))
+        holds("dragged with a panel: after it, the user's width", a, "after", False, w)
+        holds("dragged with a panel: the overlay takes the user's width", a, "over", True, w)
+        b = run("panel", 2, "toggle,see=over")
         if b:
-            holds("dragged in an edit, restarted: the user's width", b, "start", False, w)
-            holds("dragged in an edit, restarted, then overlaid: the user's width", b, "over",
+            holds("dragged with a panel, restarted: the user's width", b, "start", False, w)
+            holds("dragged with a panel, restarted, then overlaid: the user's width", b, "over",
                   True, w)
 
     try:
         never_dragged()
         dragged_idle()
-        dragged_in_an_edit()
+        dragged_with_a_panel()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

@@ -157,6 +157,10 @@ def session():
             elif step.startswith("window="):
                 mw().resize(mw().width(), int(step[7:]))
                 settle(1)
+            elif step == "drag=lower":
+                # halfway from the least height to the one it asks for, whatever they are
+                d = log_dock()
+                drag_bottom_to((d.sizeHint().height() + d.minimumSizeHint().height()) // 2)
             elif step.startswith("drag="):
                 drag_bottom_to(int(step[5:]))
             elif step.startswith("see="):
@@ -241,7 +245,7 @@ def parent():
               abs(s["height"] - want) <= 4, (s["height"], want, s["asks"], s["least"]))
 
     def new_profile():
-        a = run("new", 1, "see=start,open,see=open,drag=300,see=dragged,close,open,see=again")
+        a = run("new", 1, "see=start,open,see=open,drag=lower,see=dragged,close,open,see=again")
         if not a:
             return
         check("a new profile: precondition, closed at the start", not a["start"]["open"])

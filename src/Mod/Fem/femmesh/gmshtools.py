@@ -238,6 +238,8 @@ class GmshTools(ObjectTools):
         ]
 
         process = QProcess()
+        # by the files' names alone, as in compute()
+        process.setWorkingDirectory(self.obj.WorkingDirectory)
         for vtk_file in vtk_files:
 
             file_name = vtk_file.split(".")[0]
@@ -249,13 +251,7 @@ class GmshTools(ObjectTools):
 
             Console.PrintLog(f"Convert VTK file {vtk_file} \n")
 
-            command_list = [
-                os.path.join(self.obj.WorkingDirectory, vtk_file),
-                "-save",
-                os.path.join(self.obj.WorkingDirectory, file_name + ".msh"),
-            ]
-
-            process.start(self.gmsh_bin, command_list)
+            process.start(self.gmsh_bin, [vtk_file, "-save", file_name + ".msh"])
             process.waitForFinished()
 
             # append element data onto mesh file

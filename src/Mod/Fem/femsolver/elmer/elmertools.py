@@ -79,7 +79,10 @@ class ElmerTools(ObjectTools):
         p = QProcess()
         p.setProcessEnvironment(env)
         p.setWorkingDirectory(self.obj.WorkingDirectory)
-        grid_args = ["8", "2", mesh_file, "-out", self.obj.WorkingDirectory]
+        # By the names in that folder: ElmerGrid on Windows takes its arguments in the code page,
+        # and it cuts the name after -out at its last dot, unless a slash follows. A folder like
+        # C:\Users\first.last\... became another one, and "." became none (1456)
+        grid_args = ["8", "2", os.path.basename(mesh_file), "-out", "./"]
         p.start(grid_bin, grid_args)
         p.waitForFinished(-1)
         num_proc = self.fem_param.GetGroup("Elmer").GetInt("NumberOfTasks", 1)

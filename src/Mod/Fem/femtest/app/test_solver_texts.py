@@ -78,6 +78,31 @@ class TestGmshTexts(_Texts):
         gmshtools.GmshTools(self.mesh).create_mesh()
         self.assertGreater(self.mesh.FemMesh.NodeCount, 0)
 
+    def testAResultIsConvertedInAFolderOfAnyName(self):
+        """For an adaptive mesh: Gmsh makes the mesh of a result, and the field is put to it"""
+        from femmesh import gmshtools
+
+        tools = gmshtools.GmshTools(self.mesh)
+        try:
+            tools.get_gmsh_command()
+        except gmshtools.GmshError:
+            self.skipTest("no Gmsh")
+        self.dir = os.path.join(self.dir, FOREIGN)
+        os.mkdir(self.dir)
+        self.addCleanup(shutil.rmtree, os.path.dirname(self.dir), True)
+        self.mesh.WorkingDirectory = self.dir
+        with open(os.path.join(self.dir, "Result.vtk"), "w", encoding="ascii") as f:
+            f.write("# vtk DataFile Version 2.0\nA tetrahedron\nASCII\nDATASET UNSTRUCTURED_GRID\n")
+            f.write("POINTS 4 double\n0 0 0\n1 0 0\n0 1 0\n0 0 1\n")
+            f.write("CELLS 1 5\n4 0 1 2 3\nCELL_TYPES 1\n10\n")
+        with open(os.path.join(self.dir, "Result.elementdata"), "w", encoding="utf-8") as f:
+            f.write(f"$NodeData\n1\n'{FOREIGN}'\n")
+        tools.convert()
+        with open(os.path.join(self.dir, "Result.msh"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("$Nodes\n", text)
+        self.assertTrue(text.endswith(f"\n$NodeData\n1\n'{FOREIGN}'\n"), text[-200:])
+
     def refinement(self, make, *args):
         obj = make(self.doc, self.mesh, *args)
         self.doc.recompute()
@@ -393,6 +418,37 @@ class TestElmerTexts(_Texts):
         elmertools.ElmerTools(self.solver)._collect_dat(text)
         self.assertIn(FOREIGN, text.Text)
         self.assertIn(" 1.5\n", text.Text)
+
+
+    def testTheFolderForElmerGrid(self):
+        """It cuts the name after -out at its last dot, unless a slash follows: a user's name with
+        a dot, or the solver's label, left another folder"""
+        from unittest import mock
+        from femsolver.elmer import elmertools
+
+        started = []
+
+        class Process(elmertools.QProcess):
+            def start(self, program, arguments):
+                started.append((self.workingDirectory(), list(arguments)))
+
+            def waitForFinished(self, msecs):
+                return True
+
+        self.dir = os.path.join(self.dir, "first.last")
+        os.mkdir(self.dir)
+        self.addCleanup(shutil.rmtree, os.path.dirname(self.dir), True)
+        self.solver.WorkingDirectory = self.dir
+        tools = elmertools.ElmerTools(self.solver)
+        with (
+            mock.patch.object(elmertools, "QProcess", Process),
+            mock.patch.object(elmertools.settings, "get_binary", return_value="ElmerGrid"),
+        ):
+            tools.prepare()
+        self.assertTrue(os.path.isfile(os.path.join(self.dir, "mesh.unv")))
+        folder, arguments = started[0]
+        self.assertTrue(os.path.samefile(folder, self.dir))
+        self.assertEqual(arguments, ["8", "2", "mesh.unv", "-out", "./"])
 
 
 class _MeshedTexts(_Texts):

@@ -25,6 +25,7 @@
 
 #include <vector>
 #include <QWidget>
+#include <App/HeldObject.h>
 #include "TaskView/TaskDialog.h"
 #include "TaskView/TaskView.h"
 
@@ -54,13 +55,18 @@ public:
 
     bool accept();
 
+    /// The last of the objects, once the others are deleted: with it gone
+    /// there is nothing left to set
+    std::vector<App::DocumentObjectT> standsOn() const;
+
 private:
     void load();
     void apply(ViewProviderGeometryObject *vp);
     void browse(QLineEdit *edit);
 
 private:
-    std::vector<ViewProviderGeometryObject*> vps;
+    /// By name: one may be deleted while the panel is open
+    std::vector<App::HeldObject<App::DocumentObject>> objects;
 
     QCheckBox *waterCheck = nullptr;
     QDoubleSpinBox *waterDensitySpin = nullptr;

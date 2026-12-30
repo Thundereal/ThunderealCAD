@@ -4,6 +4,9 @@ As panel-closes-with-its-objects.py has it for the drawing's panels: opened by i
 then the object deleted, by the Delete command or by a script. Claimed for the projection on a
 surface (the object it makes), the attachment, and the two segmentations of a mesh. The panel
 closes by itself, no edit and no undo step is left open, and the object stays deleted.
+
+The panels of what is selected, Render settings and Transform, stay while one of the objects is
+there: with one of two deleted, OK is for the other. Render settings closes with its last one.
 """
 
 import os
@@ -116,7 +119,58 @@ def leave(doc):
     yield 200
 
 
+def of_two(command, gone, by_hand):
+    label = "%s of two objects, %s deleted %s" % (
+        command, " and ".join(gone), "by hand" if by_hand else "by a script")
+    Gui.activateWorkbench("PartWorkbench")
+    doc = App.newDocument("Closes")
+    doc.UndoMode = 1
+    doc.addObject("Part::Box", "First")
+    doc.addObject("Part::Box", "Second")
+    doc.recompute()
+    yield 500
+    Gui.Selection.clearSelection()
+    for name in ("First", "Second"):
+        Gui.Selection.addSelection(doc.Name, name)
+    QtCore.QTimer.singleShot(0, lambda: Gui.runCommand(command))
+    yield 1000
+    check(label + ": the panel is open", panel())
+    if command == "Std_RenderSettings":
+        water = [b for b in Gui.getMainWindow().findChildren(QtWidgets.QCheckBox)
+                 if b.isVisible() and b.text() == "Water body"]
+        check(label + ": there is a setting to make", len(water) == 1)
+        QtCore.QTimer.singleShot(0, water[0].click)
+        yield 300
+    for name in gone:
+        if by_hand:
+            Gui.Selection.clearSelection()
+            Gui.Selection.addSelection(doc.Name, name)
+            QtCore.QTimer.singleShot(0, lambda: Gui.runCommand("Std_Delete"))
+        else:
+            doc.removeObject(name)
+        yield 1000
+        check(label + ": %s is gone" % name, doc.getObject(name) is None)
+        # the undo step keeps what is deleted: without it a pointer kept is one to freed memory
+        doc.clearUndos()
+        yield 300
+    if len(gone) == 2 and command == "Std_RenderSettings":
+        closed(doc, label)
+    else:
+        check(label + ": the panel stays", panel())
+        check(label + ": OK is pressed", press(Box.Ok))
+        yield 700
+        closed(doc, label + ", after OK")
+    if len(gone) == 1 and command == "Std_RenderSettings":
+        check(label + ": the other one has the setting",
+              getattr(doc.Second.ViewObject, "Render_Water", False) is True)
+    yield from leave(doc)
+
+
 def steps():
+    for command in ("Std_RenderSettings", "Std_Transform"):
+        for gone in (("First",), ("First", "Second")):
+            for by_hand in (True, False):
+                yield from of_two(command, gone, by_hand)
     for case in PANELS:
         # what is selected while the attachment is open is taken as its reference
         for by_hand in (False,) if case[1] == "Part_EditAttachment" else (True, False):

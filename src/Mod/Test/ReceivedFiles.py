@@ -333,8 +333,15 @@ class VrmlStaysInItsFolder(ReceivedFilesCase):
 
     @unittest.skipUnless(os.name == "nt", "a path has one form here")
     def testAPathInAnotherForm(self):
-        """1434: / for \\, and letters in another case, are the same folder"""
-        folder = self.path("scene")
+        """1434: / for \\, and letters in another case, are the same folder; 1507:
+        letters of any alphabet"""
+        # The last one is three bytes in UTF-8, and two in the other case
+        for name in ("scene", "sc\u00e8ne \u0434", "sc\u1e9ene \u2c65"):
+            with self.subTest(name=ascii(name)):
+                self.pathInAnotherForm(name)
+
+    def pathInAnotherForm(self, name):
+        folder = self.path(name)
         os.makedirs(os.path.join(folder, "sub"))
         scene = os.path.join(folder, "scene.wrl")
         with open(scene, "w") as f:
@@ -349,6 +356,29 @@ class VrmlStaysInItsFolder(ReceivedFilesCase):
             for url in (picture, picture.replace("\\", "/")):
                 obj.Urls = [url]
                 self.assertEqual(list(obj.Resources), ["Scene/sub/wood.png"])
+        FreeCAD.closeDocument(doc.Name)
+
+    @unittest.skipUnless(os.name == "nt", "these are two files here")
+    def testTwoNamesOfOneFile(self):
+        """1507: names that differ by the case of a letter are one file"""
+        for name in ("w\u00f6od.png", "\u0434.png"):
+            with self.subTest(name=ascii(name)):
+                doc = FreeCAD.newDocument("Vrml")
+                obj = doc.addObject("App::VRMLObject", "Scene")
+                urls = []
+                for where, each in (("lower", name), ("upper", name.upper())):
+                    os.makedirs(self.path(where), exist_ok=True)
+                    urls.append(self.path(where, each))
+                    with open(urls[-1], "wb") as f:
+                        f.write(("content of " + where).encode())
+                obj.Urls = urls
+                path = self.path("two.FCStd")
+                doc.saveAs(path)
+                FreeCAD.closeDocument(doc.Name)
+                doc = FreeCAD.openDocument(path)
+                contents = [c for _, c in self.resources(doc)]
+                self.assertEqual(contents, ["content of lower", "content of upper"])
+                FreeCAD.closeDocument(doc.Name)
 
     def testOneNameTwiceInADocument(self):
         """1434: the second is not written over the first. What it holds is not asked:

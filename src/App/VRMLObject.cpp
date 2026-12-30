@@ -25,9 +25,9 @@
 
 #ifndef _PreComp_
 #include <algorithm>
-#include <cctype>
 #include <set>
 #include <boost/filesystem.hpp>
+#include <QString>
 #endif
 
 #include "VRMLObject.h"
@@ -151,19 +151,24 @@ std::string below(const std::string& folder, const std::string& path)
         return {};
     }
     root.erase(root.find_last_not_of('/') + 1);
+#ifdef _WIN32
+    // In letters of either case, of any alphabet: the other one of a letter
+    // may have more bytes or fewer, so each separator is asked
+    const QString wanted = QString::fromStdString(root);
+    for (auto at = file.find('/'); at != std::string::npos; at = file.find('/', at + 1)) {
+        const QString start = QString::fromUtf8(file.data(), static_cast<int>(at));
+        if (start.compare(wanted, Qt::CaseInsensitive) == 0) {
+            return file.substr(at);
+        }
+    }
+    return {};
+#else
     // "/a/b" holds nothing of "/a/bc"
     if (file.size() <= root.size() || file[root.size()] != '/') {
         return {};
     }
-    auto same = [](unsigned char a, unsigned char b) {
-#ifdef _WIN32
-        return std::tolower(a) == std::tolower(b);
-#else
-        return a == b;
+    return file.compare(0, root.size(), root) == 0 ? file.substr(root.size()) : std::string();
 #endif
-    };
-    return std::equal(root.begin(), root.end(), file.begin(), same) ? file.substr(root.size())
-                                                                    : std::string();
 }
 
 /// The file \a resource is stored in, as this system tells files apart
@@ -171,9 +176,7 @@ std::string fileOf(const std::string& resource)
 {
     std::string file = App::VRMLObject::storedName(resource);
 #if defined(_WIN32) || defined(__APPLE__)
-    std::transform(file.begin(), file.end(), file.begin(), [](unsigned char c) {
-        return static_cast<char>(std::tolower(c));
-    });
+    file = QString::fromStdString(file).toCaseFolded().toStdString();
 #endif
     return file;
 }

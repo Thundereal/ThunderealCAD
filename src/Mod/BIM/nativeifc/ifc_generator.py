@@ -446,9 +446,15 @@ def get_decomposed_elements(element, obj=None):
     """Returns a list of renderable elements form a base element"""
 
     result = []
+    seen = set()  # by number: to look for an element in a list of thousands takes its time
+
+    def add(found):
+        if found.id() not in seen:
+            seen.add(found.id())
+            result.append(found)
+
     if getattr(element, "Representation", None):
-        if element not in result:
-            result.append(element)
+        add(element)
     if not obj or not hasattr(obj, "Group"):
         child_ids = []
     else:
@@ -461,12 +467,10 @@ def get_decomposed_elements(element, obj=None):
         dec = ifcopenshell.util.element.get_decomposition(element)
     for child in dec:
         if child.id() not in child_ids:
-            if child not in result:
-                result.append(child)
+            add(child)
             # for el in get_decomposed_elements(child, obj):
             for el in ifcopenshell.util.element.get_decomposition(child):
-                if el not in result:
-                    result.append(el)
+                add(el)
     return result
 
 

@@ -235,7 +235,15 @@ class ActiveCommandEndsWithDocument:
         waiting = ToDo.commitlist
         after = list(ToDo.afteritinerary)
         try:
-            command.finish()
+            if hasattr(command, "finish"):
+                command.finish()
+            else:
+                # A tool of BIM has the Snapper ask for its points, and ends as
+                # Escape ends it: the Snapper tells it that there is none
+                bar = FreeCADGui.draftToolBar
+                cancel, bar.cancel = bar.cancel, None
+                if cancel:
+                    cancel()
         except Exception as err:
             FreeCAD.Console.PrintLog("Draft: ending a command: {}\n".format(err))
             FreeCAD.activeDraftCommand = None

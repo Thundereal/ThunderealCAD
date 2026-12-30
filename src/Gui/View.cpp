@@ -111,7 +111,9 @@ App::Document* BaseView::getAppDocument() const
 void BaseView::onChanged(const App::Property *prop)
 {
     if (_pcDocument) {
-        _pcDocument->setModified(true);
+        // As for the document's own properties (register 1291)
+        if (!prop->testStatus(App::Property::NoModify))
+            _pcDocument->setModified(true);
         _pcDocument->signalChangedView(*this, *prop);
     }
     Application::Instance->signalChangedView(*this, *prop);

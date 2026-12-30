@@ -4053,6 +4053,9 @@ fc_add_gui_test(GuiReportViewSettings_tests_run
                 report-view-settings.py
                 --timeout 180)
 
+# register 1486: the number of a Part measurement was drawn by the render engine and by Coin on top
+fc_add_gui_test(GuiPartMeasureDrawnOnce_tests_run part-measure-drawn-once.py)
+
 # Part's measurements follow their settings at once: the colours and the
 # font of the 3D dimensions are behind PartGui's PartParams, and a change
 # rebuilds the measurements on screen.

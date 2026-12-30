@@ -83,8 +83,6 @@ ON_WINDOWS = {
 } if sys.platform == "win32" else {}
 # and what a native control's rectangle, or a line of text, goes past an edge there
 PAST = 3 if ON_MAC else 1
-# squeezed by 3 px there: the lowest of its letters are cut
-SQUEEZED_ON_MAC = ("accuracyPerformanceLabel",) if ON_MAC else ()
 V = App.Vector
 LINE = "Select any number of 5- and 6-faced solids of the part"
 TITLE = "Attachment Offset (inactive - not attached):"
@@ -695,7 +693,6 @@ def squeezed():
              QtWidgets.QLabel, QtWidgets.QLineEdit)
     return [(cls(w), w.objectName(), w.height()) for w in dock().findChildren(QtWidgets.QWidget)
             if isinstance(w, kinds) and w.isVisible() and w.height() < w.fontMetrics().ascent()
-            and w.objectName() not in SQUEEZED_ON_MAC
             and (w.text() if hasattr(w, "text") else w.currentText())]
 
 

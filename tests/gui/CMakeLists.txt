@@ -6596,6 +6596,10 @@ fc_add_gui_test(GuiTxnPanelGoesToRows_tests_run txn-panel-goes-to-rows.py --time
 # the detail beside it, in the Classic, Light and Dark themes
 fc_add_gui_test(GuiTxnPanelHeadersLevel_tests_run txn-panel-headers-level.py --timeout 400)
 
+# register 1471: its compare row asks for the lines it has at its width, one docked wide, two
+# narrow, from one to the other in a session and floating
+fc_add_gui_test(GuiTxnPanelCompareRow_tests_run txn-panel-compare-row.py --timeout 420)
+
 # register 1426: docked beside another panel it is made as low as its lists allow, whatever the
 # length of its tabs, on a screen at 100 % and at 200 %
 fc_add_gui_test(GuiTxnPanelLow_tests_run txn-panel-low.py --timeout 300)

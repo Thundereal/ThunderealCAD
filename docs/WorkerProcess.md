@@ -8690,3 +8690,24 @@ The open draws what it drew before (sec 39 and the register's 1334 and 1337 rest
 Tests: `TestWorkerRecompute.testAViewsOwnSettingChangesItsDrawing`,
 `testASheetsViewIsDrawnAnew`, `testWhatAnOpenMadeAlreadyComesBack`,
 `testTheDrawingThatComesBackIsInTheRecomputesStep`.
+
+## 134. A file others read is replaced at once (register 1450, 2026-12-30)
+
+On a box under IT monitoring, saves of a document of 0.5 to 0.9 MB, one after the other,
+took 10 to 27 s each, and 2 of 28 were refused: "the new file is written, but cannot take
+its name". Asked of the files themselves
+(`NtQueryInformationFile(FileProcessIdsUsingFileInformation)`), the holder was the monitor
+each time and no process of ours. It reads a file just written for ten seconds and more,
+and a script with a save's file steps and nothing else meets the same: `.TStd`, `.FCStd`,
+`.zip` and `.dat` alike, with 5 s between two saves too, but not at 20 kB.
+
+The monitor opens with every sharing, deletion as well. `MoveFileExW()` refuses to replace
+a file anybody has open, shared or not, so the rename waited for the reader (sec 47) and
+gave up when that took longer than the budget. Windows has a rename that does what
+`rename()` does elsewhere: the readers keep the file they opened, the name is free at
+once (`FileRenameInfoEx` with POSIX semantics, Windows 10 1709, NTFS). Now
+`FileInfo::renameFile()` asks for that one where the ordinary one is refused and a file
+is to be replaced. A reader that shares no deletion is waited for as before, and a file
+that may not be written is not replaced.
+
+Tests: `FileRetryTest.aFileItsReadersShareIsReplacedAtOnce`, `aFileNotSharedIsNotReplaced`.

@@ -108,6 +108,10 @@ def manager(box):
     box.close()
     settle(2)
     check("closed after an addon was installed, it asks for a restart", len(asked) == 1, asked)
+    # On macOS the loop of the closed dialog ends with the next event of the system: the
+    # question's loop took the one that was to end it, and nobody is at the mouse here
+    QtCore.QTimer.singleShot(
+        1000, lambda: QtCore.QAbstractEventDispatcher.instance().interrupt())
 
 
 def answer():

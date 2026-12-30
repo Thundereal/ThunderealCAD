@@ -629,7 +629,9 @@ def main(mod=None, list_only=False):
         update_translation(i)
     print("no translations folder: " + ", ".join(without))
     print(
-        "\nIf updatets.py was run successfully, the next step is to run ./src/Tools/updatecrowdin.py"
+        "\nThe English .ts files are written. The next step is ./src/Tools/tsmerge.py,"
+        " which takes upstream's translations into the language files"
+        " (docs/TranslationRefresh.md)."
     )
     print("stderr output from lupdate can be found in tsupdate_stderr.log")
     print("stdout output from lupdate can be found in tsupdate_stdout.log")

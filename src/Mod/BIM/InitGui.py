@@ -751,13 +751,11 @@ class BIMWorkbench(Workbench):
         # add NativeIFC document observer
         ifc_observer.remove_observer()
 
-        # Ifc stuff
-        try:
+        # File > Save and its Ctrl+S are the program's own outside of BIM
+        if hasattr(FreeCADGui, "IFC_WBManipulator"):
             from nativeifc import ifc_status
 
-            ifc_status.toggle_lock(False)
-        except:
-            pass
+            ifc_status.set_menu(False)
 
         # remove manipulator
         if hasattr(Gui, "BIM_WBManipulator"):

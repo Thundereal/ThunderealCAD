@@ -13,7 +13,7 @@ only by the user who came there: a script does not say so before the line runs.
   - Assembly's bill of materials is exported to the file that is given.
   - BIM: a floor becomes a building part with what it held; a new layer goes to
     the IFC project; a project template's settings are taken.
-  - Draft's circle and polygon to tangents: two edges and a radius, or a point;
+  - Draft's circle, arc and polygon to tangents: two edges and a radius, or a point;
     a round edge, which most of these have no way for, ends nothing.
   - FEM's flow velocity panel: the formula of Z is switched as that of X and Y.
 """
@@ -314,20 +314,26 @@ def tangents():
         new = [o for o in doc.Objects if o.Name not in before]
         return new[0] if len(new) == 1 else None
 
+    def finishRadius(tool, radius):
+        tool.numericRadius(radius)
+        if tool.featureName == "Arc":  # goes on to its two angles
+            tool.numericRadius(10)
+            tool.numericRadius(80)
+
     def move(tool, point):
         x, y = view().getPointOnViewport(point)
         tool.action({"Type": "SoLocation2Event", "Position": (int(x), int(y)), "ShiftDown": False,
                      "CtrlDown": False, "AltDown": False, "Time": ""})
 
-    for command in ("Draft_Circle", "Draft_Polygon"):
+    for command in ("Draft_Circle", "Draft_Arc", "Draft_Polygon"):
         before = [o.Name for o in doc.Objects]
-        start(command, edges[:2]).numericRadius(5)
+        finishRadius(start(command, edges[:2]), 5)
         new = made(before)
         base = new.Placement.Base if new else None
         check(command + ": to two lines and of a radius",
               new is not None and abs(abs(base.x) - 5) + abs(abs(base.y) - 5) < 1e-6, base)
         before = [o.Name for o in doc.Objects]
-        start(command, edges[:1], [V(30, 20, 0)]).numericRadius(15)
+        finishRadius(start(command, edges[:1], [V(30, 20, 0)]), 15)
         new = made(before)
         base = new.Placement.Base if new else None
         check(command + ": to a line and a point, of a radius",

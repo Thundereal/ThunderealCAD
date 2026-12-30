@@ -94,6 +94,14 @@ def setStatusIcons(show=True):
                 statuswidget.show()
                 if hasattr(statuswidget, "propertybuttons"):
                     statuswidget.propertybuttons.show()
+                # a locked document has IFC's Save again, and the lock is as the
+                # document has it that is active now
+                button = getattr(statuswidget, "lock_button", None)
+                locked = "IfcFilePath" in getattr(FreeCAD.ActiveDocument, "PropertiesList", [])
+                if button and (locked or button.isChecked()):
+                    from nativeifc import ifc_status
+
+                    ifc_status.on_activate()
             else:
                 statuswidget = FreeCADGui.UiLoader().createWidget("Gui::ToolBar")
                 statuswidget.setObjectName("BIMStatusWidget")

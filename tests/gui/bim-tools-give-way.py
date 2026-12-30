@@ -11,6 +11,12 @@ Claims, for each such tool:
   - another workbench is entered, no box asks or tells anything, and nothing of
     the tool is left: no panel, no callback in the view, no preview.
 
+Covering picks the origin of its tiles from its own panel: what ends the active
+tool ends the picking, and leaves the panel open.
+
+And another workbench has the program's own File > Save, with its Ctrl+S, where
+BIM had IFC's for a locked document; back in BIM, the document has IFC's again.
+
 Usage: Thundereal bim-tools-give-way.py
 Env: GT_OUT (required), GT_RESULT (default GT_OUT/result.txt)
 """
@@ -21,7 +27,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
 
 OUT = os.environ["GT_OUT"]
@@ -38,6 +44,7 @@ TOOLS = (
     "Arch_CurtainWall",
     "Arch_Profile",
     "Arch_Truss",
+    "BIM_ImagePlane",
 )
 boxes = []
 
@@ -166,7 +173,84 @@ def toWorkbench(tool):
     end()
 
 
+def covering():
+    import ArchCoveringGui
+
+    FreeCADGui.activateWorkbench("BIMWorkbench")
+    doc = FreeCAD.newDocument("Tiles")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    view().viewTop()
+    FreeCADGui.SendMsgToActiveView("ViewFit")
+    settle()
+    height = box.Height.Value
+    top = next(i for i, f in enumerate(box.Shape.Faces, 1) if f.CenterOfMass.z > height - 1e-6)
+    panel = ArchCoveringGui.ArchCoveringTaskPanel(selection=[(box, ["Face%d" % top])])
+    FreeCADGui.Control.showDialog(panel)
+    settle()
+    panel.radio_custom.click()
+    from draftutils import gui_utils
+
+    left = []
+    for time_ in ("once", "again"):
+        panel.btn_pick.click()
+        settle()
+        tool = FreeCAD.activeDraftCommand
+        check("Covering picks the origin " + time_, tool is panel, tool)
+        gui_utils.finish_active_command()
+        settle()
+        check("Covering: the picking is ended, and its panel is open and whole",
+              FreeCAD.activeDraftCommand is None and not panel.btn_pick.isChecked()
+              and FreeCADGui.Control.activeDialog() and panel.geo_widget.isEnabled())
+        # the snapping's own marks, made with its first use in a view, stay
+        left.append(view().getSceneGraph().getNumChildren())
+    check("Covering: nothing of the picking is left in the view", left[0] == left[1], left)
+    FreeCADGui.Control.closeDialog()
+    end()
+
+
+def saveOfTheProgram():
+    main = FreeCADGui.getMainWindow()
+
+    def saves():
+        """What File has to save with, and the keys of the program's own"""
+        found = [a.objectName() for m in main.menuBar().actions()
+                 if m.menu() and m.menu().objectName() == "&File" for a in m.menu().actions()]
+        own = main.findChild(QtGui.QAction, "Std_Save")
+        return sorted(set(found) & {"Std_Save", "IFC_Save"}), own.shortcut().toString()
+
+    FreeCADGui.activateWorkbench("PartWorkbench")
+    settle(0.5)
+    plain = saves()
+    check("another workbench has the program's own Save", plain == (["Std_Save"], "Ctrl+S"), plain)
+    FreeCADGui.activateWorkbench("BIMWorkbench")
+    settle(1)
+    doc = FreeCAD.newDocument("Locked")
+    settle()
+    # as a document that is an IFC file has it
+    doc.addProperty("App::PropertyString", "IfcFilePath", "IFC", "")
+    from nativeifc import ifc_status
+
+    ifc_status.on_activate()
+    settle(0.5)
+    locked = saves()
+    check("BIM has IFC's Save for a locked document", locked == (["IFC_Save"], ""), locked)
+    FreeCADGui.activateWorkbench("PartWorkbench")
+    settle(1)
+    check("the other workbench then has the program's own again", saves() == plain, saves())
+    FreeCADGui.activateWorkbench("BIMWorkbench")
+    settle(1)
+    check("and back in BIM the document has IFC's", saves() == locked, saves())
+    FreeCADGui.activateWorkbench("PartWorkbench")
+    end()
+
+
 def run():
+    image = QtGui.QImage(40, 20, QtGui.QImage.Format_RGB32)
+    image.save(os.path.join(OUT, "image.png"))
+    # what Image plane asks for
+    QtGui.QFileDialog.getOpenFileName = staticmethod(
+        lambda *args, **kwargs: (os.path.join(OUT, "image.png"), ""))
     timer = QtCore.QTimer()
     timer.timeout.connect(closeBoxes)
     timer.start(500)
@@ -179,6 +263,13 @@ def run():
                     said = traceback.format_exc()[-700:].replace("\n", " / ")
                     note("FAIL %s | %s" % (tool, said))
                     end()
+        for way in (covering, saveOfTheProgram):
+            try:
+                way()
+            except Exception:
+                said = traceback.format_exc()[-700:].replace("\n", " / ")
+                note("FAIL %s | %s" % (way.__name__, said))
+                end()
     finally:
         note("DONE")
         os._exit(0)

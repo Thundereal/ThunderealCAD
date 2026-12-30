@@ -108,6 +108,7 @@ class BIM_ImagePlane:
 
         if not point:
             # cancelled
+            self.wp._restore()
             FreeCAD.activeDraftCommand = None
             FreeCADGui.Snapper.off()
             self.tracker.off()

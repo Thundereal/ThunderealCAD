@@ -4480,6 +4480,8 @@ fc_add_gui_test(GuiPanelClosesWithItsObjects_tests_run panel-closes-with-its-obj
                 --timeout 180)
 fc_add_gui_test(GuiTdPanelsCloseWithTheirObjects_tests_run
                 td-panels-close-with-their-objects.py --timeout 600)
+fc_add_gui_test(GuiTdLinePanelOutlivesItsLine_tests_run
+                td-line-panel-outlives-its-line.py --timeout 300)
 fc_add_gui_test(GuiPanelsCloseWithTheirObjects_tests_run panels-close-with-their-objects.py
                 --timeout 180)
 

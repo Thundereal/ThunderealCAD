@@ -9,7 +9,9 @@ drawn, with no error in the report:
   - with the triangles alone stored in the settings from before;
   - an annotation's line is drawn too;
   - without 3D representation nothing is drawn, as that says;
-  - a saved document whose objects were made with triangles alone has shapes after it is opened;
+  - a saved document whose objects were made with triangles alone has shapes after it is opened,
+    in whatever order the timers of the opening come, by one recompute and with the view fitted
+    after it; closed before they come, it leaves no error (register 1505);
   - the page of the preferences shows the same choice, and stores the numbers as before.
 """
 import os
@@ -166,24 +168,30 @@ def drawn_one(obj):
     return action.getLineCount()
 
 
-def saved_before(ending):
-    """A document as it was saved when its objects had triangles and no shape"""
+def as_before(strategy, ending):
+    """The path of a document as it was saved when its objects had triangles and no shape, and
+    the label of the object that is hidden in it"""
     from nativeifc import ifc_tools
 
+    doc = FreeCAD.newDocument("Before")
+    ifc_tools.create_document_object(doc, filename=PATH, silent=True, strategy=strategy)
+    hidden = strategy == 2 and doc.Objects[-1].Label
+    for obj in doc.Objects:
+        obj.ViewObject.Visibility = obj.Label != hidden
+        obj.ShapeMode = ["Shape", "Coin", "None"]
+        obj.ShapeMode = "Coin"
+        obj.Shape = Part.Shape()
+        obj.purgeTouched()
+    path = os.path.join(OUT, "before-%d%s" % (strategy, ending))
+    doc.saveAs(path)
+    FreeCAD.closeDocument(doc.Name)
+    heard.clear()
+    return path, hidden
+
+
+def saved_before(ending):
     for name, strategy in (("one object", 0), ("all children", 2)):
-        doc = FreeCAD.newDocument("Before")
-        ifc_tools.create_document_object(doc, filename=PATH, silent=True, strategy=strategy)
-        hidden = strategy == 2 and doc.Objects[-1].Label
-        for obj in doc.Objects:
-            obj.ViewObject.Visibility = obj.Label != hidden
-            obj.ShapeMode = ["Shape", "Coin", "None"]
-            obj.ShapeMode = "Coin"
-            obj.Shape = Part.Shape()
-            obj.purgeTouched()
-        path = os.path.join(OUT, "before-%d%s" % (strategy, ending))
-        doc.saveAs(path)
-        FreeCAD.closeDocument(doc.Name)
-        heard.clear()
+        path, hidden = as_before(strategy, ending)
         FreeCADGui.open(path)
         settle(2.0)
         doc = FreeCAD.ActiveDocument
@@ -200,6 +208,73 @@ def saved_before(ending):
                         for o in doc.Objects})
         check(what + ": its mode is the shape now", modes == [("Shape", 2)], modes)
         FreeCAD.closeDocument(doc.Name)
+
+
+class Recomputes:
+    """Counts the recomputes of documents"""
+
+    def __init__(self):
+        self.count = 0
+
+    def slotRecomputedDocument(self, doc):
+        self.count += 1
+
+
+def timers_in_any_order():
+    from nativeifc import ifc_objects, ifc_tools
+
+    defer, fit_all = ifc_tools.defer, ifc_objects.ifc_object.fit_all
+    waiting, fitted = [], []
+
+    def held(callback, delay=100):
+        waiting.append(callback)
+
+    def fit(self):
+        fitted.append(drawn(FreeCAD.ActiveDocument))
+        fit_all(self)
+
+    for name, strategy in (("one object", 0), ("all children", 2)):
+        what = "the timers come the wrong way round, %s" % name
+        path, _hidden = as_before(strategy, ".TStd")
+        ifc_tools.defer, ifc_objects.ifc_object.fit_all = held, fit
+        counter = Recomputes()
+        try:
+            FreeCADGui.open(path)
+            settle()
+            FreeCAD.addDocumentObserver(counter)
+            while waiting:
+                late = waiting[::-1]
+                del waiting[:]
+                for callback in late:
+                    callback()
+            settle()
+            doc = FreeCAD.ActiveDocument
+            for obj in doc.Objects:
+                obj.ViewObject.Visibility = True
+            settle()
+            draws(what, doc)
+            check(what + ": one recompute", counter.count == 1, counter.count)
+            check(what + ": the view fitted once, with the shapes in it",
+                  len(fitted) == 1 and fitted[0][0] > 0, fitted)
+            FreeCAD.closeDocument(doc.Name)
+            del waiting[:], fitted[:]
+
+            FreeCADGui.open(path)
+            FreeCAD.closeDocument(FreeCAD.ActiveDocument.Name)
+            again = FreeCAD.newDocument("Before")
+            failed = []
+            for callback in list(waiting):
+                try:
+                    callback()
+                except Exception as e:
+                    failed.append(repr(e))
+            del waiting[:]
+            check(what + ": closed before, no error", not failed and not heard, (failed, heard))
+            FreeCAD.closeDocument(again.Name)
+        finally:
+            ifc_tools.defer, ifc_objects.ifc_object.fit_all = defer, fit_all
+            FreeCAD.removeDocumentObserver(counter)
+            heard.clear()
 
 
 def preferences():
@@ -256,6 +331,7 @@ def main():
             annotations()
             saved_before(".FCStd")
             saved_before(".TStd")
+            timers_in_any_order()
             preferences()
         except Exception:
             note("ABORT " + traceback.format_exc().replace("\n", " | "))

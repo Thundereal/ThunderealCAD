@@ -25,6 +25,8 @@
 
 #ifndef _PreComp_
 #include <algorithm>
+#include <cctype>
+#include <set>
 #include <boost/filesystem.hpp>
 #endif
 
@@ -112,13 +114,7 @@ void VRMLObject::onChanged(const App::Property* prop)
         // saved Resources stand, and deriving them again from those paths
         // dropped every one to `<Obj>/` (Urls.setSize() makes empty ones)
         // or flattened its subdirectories.
-        Resources.setSize(Urls.getSize());
-        const std::vector<std::string>& urls = Urls.getValues();
-        int index=0;
-        for (std::vector<std::string>::const_iterator it = urls.begin(); it != urls.end(); ++it, ++index) {
-            std::string output = ownName(getRelativePath(this->vrmlPath, *it));
-            Resources.set1Value(index, output);
-        }
+        Resources.setValues(resourceNames());
     }
     GeoFeature::onChanged(prop);
 }
@@ -132,23 +128,114 @@ PyObject *VRMLObject::getPyObject()
     return Py::new_reference_to(PythonObject); 
 }
 
-std::string VRMLObject::getRelativePath(const std::string& prefix, const std::string& resource) const
+namespace
 {
-    std::string str;
-    std::string intname = this->getNameInDocument();
-    if (!prefix.empty()) {
-        if (resource.substr(0, prefix.size()) == prefix) {
-            std::string suffix = resource.substr(prefix.size());
-            str = intname + suffix;
+
+/// A file's path with one kind of separator. Elsewhere than on Windows a
+/// backslash is a letter of a name.
+std::string withSlashes(std::string path)
+{
+#ifdef _WIN32
+    std::replace(path.begin(), path.end(), '\\', '/');
+#endif
+    return path;
+}
+
+/// What follows \a folder in \a path, from the separator on; empty where the
+/// path does not lie below it as written
+std::string below(const std::string& folder, const std::string& path)
+{
+    std::string root = withSlashes(folder);
+    std::string file = withSlashes(path);
+    if (root.empty()) {
+        return {};
+    }
+    root.erase(root.find_last_not_of('/') + 1);
+    // "/a/b" holds nothing of "/a/bc"
+    if (file.size() <= root.size() || file[root.size()] != '/') {
+        return {};
+    }
+    auto same = [](unsigned char a, unsigned char b) {
+#ifdef _WIN32
+        return std::tolower(a) == std::tolower(b);
+#else
+        return a == b;
+#endif
+    };
+    return std::equal(root.begin(), root.end(), file.begin(), same) ? file.substr(root.size())
+                                                                    : std::string();
+}
+
+/// The file \a resource is stored in, as this system tells files apart
+std::string fileOf(const std::string& resource)
+{
+    std::string file = App::VRMLObject::storedName(resource);
+#if defined(_WIN32) || defined(__APPLE__)
+    std::transform(file.begin(), file.end(), file.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+#endif
+    return file;
+}
+
+/// \a resource, or with a number ("wood-2.png") where its file is one of
+/// \a used: then it is none of \a named either
+std::string withFileOfItsOwn(const std::string& resource,
+                             const std::set<std::string>& used,
+                             const std::set<std::string>& named)
+{
+    if (used.count(fileOf(resource)) == 0) {
+        return resource;
+    }
+    const std::size_t slash = resource.rfind('/');
+    const std::size_t start = slash == std::string::npos ? 0 : slash + 1;
+    std::size_t dot = resource.rfind('.');
+    if (dot == std::string::npos || dot <= start) {
+        dot = resource.size();
+    }
+    for (int number = 2;; ++number) {
+        const std::string other =
+            resource.substr(0, dot) + "-" + std::to_string(number) + resource.substr(dot);
+        const std::string file = fileOf(other);
+        if (used.count(file) == 0 && named.count(file) == 0) {
+            return other;
         }
     }
+}
 
-    if (str.empty()) {
-        Base::FileInfo fi(resource);
-        str = intname + "/" + fi.fileName();
+}  // namespace
+
+std::string VRMLObject::getRelativePath(const std::string& prefix, const std::string& resource) const
+{
+    const std::string intname = this->getNameInDocument();
+    const std::string suffix = below(prefix, resource);
+    if (!suffix.empty()) {
+        return intname + suffix;
     }
+    return intname + "/" + Base::FileInfo(resource).fileName();
+}
 
-    return str;
+std::vector<std::string> VRMLObject::resourceNames() const
+{
+    const std::vector<std::string>& urls = Urls.getValues();
+    std::vector<std::string> names;
+    std::set<std::string> named;
+    for (const auto& url : urls) {
+        names.push_back(ownName(getRelativePath(this->vrmlPath, url)));
+        named.insert(fileOf(names.back()));
+    }
+    // Two files of one name, from two folders, are two (register 1434). Those
+    // below the scene's folder choose first: the scene finds them by the name
+    std::set<std::string> used;
+    for (bool inside : {true, false}) {
+        for (std::size_t i = 0; i < urls.size(); ++i) {
+            if (!urls[i].empty() && below(this->vrmlPath, urls[i]).empty() != inside) {
+                names[i] = withFileOfItsOwn(names[i], used, named);
+                used.insert(fileOf(names[i]));
+            }
+        }
+    }
+    return names;
 }
 
 std::string VRMLObject::fixRelativePath(const std::string& name, const std::string& resource) const
@@ -324,12 +411,19 @@ void VRMLObject::RestoreDocFile(Base::Reader &reader)
         return entry.size() >= name.size()
             && entry.compare(entry.size() - name.size(), name.size(), name) == 0;
     };
-    for (int i = 0; i < Resources.getSize(); ++i) {
+    // Two may be of one name, in a document saved before each got its own
+    bool known = false;
+    for (int i = 0; i < Resources.getSize() && which < 0; ++i) {
         const std::string name = archiveName(Resources[i]);
         if (isEntry(name) || isEntry(Base::Writer::portableEntryName(name.c_str()))) {
-            which = i;
-            break;
+            known = true;
+            if (i >= Urls.getSize() || Urls[i].empty()) {
+                which = i;
+            }
         }
+    }
+    if (which < 0 && known) {
+        return;
     }
     if (which < 0) {
         which = this->index;
@@ -342,6 +436,20 @@ void VRMLObject::RestoreDocFile(Base::Reader &reader)
     std::string url = Resources[which];
     std::string intname = this->getNameInDocument();
     url = fixRelativePath(intname, ownName(url));
+    // Nor over the file of another, which two names are on a system that does
+    // not tell "Wood.png" from "wood.png"
+    std::set<std::string> used;
+    std::set<std::string> named;
+    for (int i = 0; i < Resources.getSize(); ++i) {
+        if (i != which) {
+            const std::string other = fileOf(fixRelativePath(intname, ownName(Resources[i])));
+            named.insert(other);
+            if (i < Urls.getSize() && !Urls[i].empty()) {
+                used.insert(other);
+            }
+        }
+    }
+    url = withFileOfItsOwn(url, used, named);
 
     // A texture goes under a neutral name (docs/HandsOnQueue.md entries
     // 206, 212): the close deletes it with the directory. The view provider

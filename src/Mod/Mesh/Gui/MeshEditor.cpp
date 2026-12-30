@@ -215,6 +215,18 @@ void MeshFaceAddition::startEditing(MeshGui::ViewProviderMesh* vp)
     viewer->addViewProvider(faceView);
     // faceView->mesh->startEditing();
     viewer->addEventCallback(SoEvent::getClassTypeId(), MeshFaceAddition::addFacetCallback, this);
+    deletedObject = App::GetApplication().signalDeletedObject.connect(
+        [this](const App::DocumentObject& obj) { slotDeletedObject(obj); });
+}
+
+void MeshFaceAddition::slotDeletedObject(const App::DocumentObject& obj)
+{
+    if (faceView->mesh && faceView->mesh->getObject() == &obj) {
+        // Followed no more from here: the mesh may be freed next (register 1521)
+        deletedObject.disconnect();
+        finishEditing();
+        faceView->mesh = nullptr;
+    }
 }
 
 void MeshFaceAddition::finishEditing()
@@ -236,6 +248,9 @@ void MeshFaceAddition::finishEditing()
 
 void MeshFaceAddition::addFace()
 {
+    if (!faceView->mesh) {
+        return;
+    }
     Mesh::Feature* mf = static_cast<Mesh::Feature*>(faceView->mesh->getObject());
     App::Document* doc = mf->getDocument();
     doc->openTransaction("Add triangle");

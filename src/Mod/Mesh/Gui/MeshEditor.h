@@ -106,12 +106,15 @@ private Q_SLOTS:
     void flipNormal();
 
 private:
+    /// The mesh is deleted: it ends, as by Finish
+    void slotDeletedObject(const App::DocumentObject& obj);
     bool addMarkerPoint();
     void showMarker(SoPickedPoint*);
     static void addFacetCallback(void* ud, SoEventCallback* n);
 
 private:
     ViewProviderFace* faceView;
+    fastsignals::scoped_connection deletedObject;
 };
 
 class MeshGuiExport MeshHoleFiller

@@ -1118,6 +1118,8 @@ void prepareProfileBased(PartDesign::Body *pcActiveBody, Gui::Command* cmd, cons
 
         Gui::Selection().clearSelection();
         pickDlg = new PartDesignGui::TaskDlgFeaturePick(sketches, status, accepter, sketch_worker, true);
+        // The feature is made in it as OK is pressed (register 1521)
+        pickDlg->closeWith(pcActiveBody);
         Gui::Control().showDialog(pickDlg);
     }
     else {
@@ -1326,7 +1328,7 @@ void CmdPartDesignRevolution::activated(int iMsg)
         return;
 
     Gui::Command* cmd = this;
-    auto worker = [cmd, &pcActiveBody](Part::Feature* sketch, App::DocumentObject *Feat) {
+    auto worker = [cmd, pcActiveBody](Part::Feature* sketch, App::DocumentObject *Feat) {
 
         auto pcRevolution = Base::freecad_dynamic_cast<PartDesign::Revolution>(Feat);
         if (!pcRevolution)
@@ -1383,7 +1385,7 @@ void CmdPartDesignGroove::activated(int iMsg)
         return;
 
     Gui::Command* cmd = this;
-    auto worker = [cmd, &pcActiveBody](Part::Feature* sketch, App::DocumentObject *Feat) {
+    auto worker = [cmd, pcActiveBody](Part::Feature* sketch, App::DocumentObject *Feat) {
 
         auto pcGroove = Base::freecad_dynamic_cast<PartDesign::Groove>(Feat);
         if (!pcGroove)
@@ -1641,7 +1643,7 @@ void CmdPartDesignAdditiveHelix::activated(int iMsg)
         return;
 
     Gui::Command* cmd = this;
-    auto worker = [cmd, &pcActiveBody](Part::Feature* sketch, App::DocumentObject *Feat) {
+    auto worker = [cmd, pcActiveBody](Part::Feature* sketch, App::DocumentObject *Feat) {
 
         if (!Feat)
             return;
@@ -1710,7 +1712,7 @@ void CmdPartDesignSubtractiveHelix::activated(int iMsg)
         return;
 
     Gui::Command* cmd = this;
-    auto worker = [cmd, &pcActiveBody](Part::Feature* sketch, App::DocumentObject *Feat) {
+    auto worker = [cmd, pcActiveBody](Part::Feature* sketch, App::DocumentObject *Feat) {
 
         if (!Feat)
             return;

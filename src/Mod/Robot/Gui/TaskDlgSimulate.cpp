@@ -48,6 +48,9 @@ TaskDlgSimulate::TaskDlgSimulate(Robot::RobotObject* pcRobotObject,
     Content.push_back(ctr);
     Content.push_back(trac);
     Content.push_back(msg);
+
+    closeWith(pcRobotObject);
+    closeWith(pcTrajectoryObject);
 }
 
 //==== calls from the TaskView ===============================================================

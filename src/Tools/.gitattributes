@@ -13,6 +13,5 @@ astylerc    export-ignore
 chm.css    export-ignore
 examplePy2wiki.py    export-ignore
 updateTranslations.py    export-ignore
-updatets.py    export-ignore
 wiki2chm.py    export-ignore
 WixFileTool.py    export-ignore

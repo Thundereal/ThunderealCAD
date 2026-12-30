@@ -334,14 +334,14 @@ def update_macro_installation_details(repo) -> None:
         return
 
 
-# Borrowed from Stack Overflow:
-# https://stackoverflow.com/questions/736043/checking-if-a-string-can-be-converted-to-float
 def short_date(seconds: float) -> str:
     """The day of a time in seconds since 1970, in the short form of the system's language"""
     day = QtCore.QDateTime.fromSecsSinceEpoch(int(seconds)).date()
     return QtCore.QLocale.system().toString(day, QtCore.QLocale.ShortFormat)
 
 
+# Borrowed from Stack Overflow:
+# https://stackoverflow.com/questions/736043/checking-if-a-string-can-be-converted-to-float
 def is_float(element: Any) -> bool:
     """Determine whether a given item can be converted to a floating-point number"""
     try:

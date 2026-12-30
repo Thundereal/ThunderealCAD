@@ -24,6 +24,9 @@
 #ifndef APP_VRMLOROBJECT_H
 #define APP_VRMLOROBJECT_H
 
+#include <map>
+#include <string>
+
 #include "GeoFeature.h"
 #include "PropertyFile.h"
 
@@ -105,6 +108,9 @@ private:
     /// Set while a restore fills Urls: Resources are the saved ones then,
     /// not to be derived again from the transient paths.
     bool restoringUrls{false};
+    /// What the document's file has of a resource the opening could not
+    /// write whole to the transient directory, by the resource (register 1223)
+    std::map<std::string, std::string> unread;
 };
 
 } //namespace App

@@ -33,6 +33,7 @@
 #include "DocumentObjectPy.h"
 #include "FileBlobManager.h"
 #include "PropertyFile.h"
+#include "UnreadAtOpening.h"
 #include <Base/Console.h>
 #include <Base/FileInfo.h>
 #include <Base/InnerName.h>
@@ -298,7 +299,14 @@ void VRMLObject::SaveDocFile (Base::Writer &writer) const
             fi.setFile(storedPath(Resources[this->index]));
         }
 
+        auto kept = this->index < Resources.getSize() ? unread.find(Resources[this->index])
+                                                      : unread.end();
         this->index++;
+        if (kept != unread.end() && !fi.exists()) {
+            writer.Stream().write(kept->second.data(),
+                                  static_cast<std::streamsize>(kept->second.size()));
+            return;
+        }
         Base::ifstream file(fi, std::ios::in | std::ios::binary);
         if (file) {
             Base::copyWhole(file, writer.Stream(), fi);
@@ -357,10 +365,15 @@ void VRMLObject::RestoreDocFile(Base::Reader &reader)
     restoringUrls = false;
     this->index++;
 
-    Base::ofstream out(fi, std::ios::out | std::ios::binary);
-    if (out) {
-        reader >> out.rdbuf();
-        out.close();
+    std::string kept;
+    if (stageWhole(reader, fi, kept)) {
+        unread.erase(url);
+    }
+    else {
+        // Not a part of it for the resource: that would be saved next
+        fi.deleteFile();
+        unread[url] = std::move(kept);
+        noteUnread(VrmlFile, "the file '" + Base::FileInfo(url).fileName() + "'");
     }
 
     // after restoring all inline files reload the VRML file

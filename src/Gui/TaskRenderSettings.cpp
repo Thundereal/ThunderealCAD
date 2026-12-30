@@ -74,6 +74,11 @@ void removeProp(ViewProviderGeometryObject *vp, const char *name)
     removeRenderProperty(vp, name);
 }
 
+ViewProviderGeometryObject *viewOf(App::DocumentObject *obj)
+{
+    return Base::freecad_dynamic_cast<ViewProviderGeometryObject>(
+        Application::Instance->getViewProvider(obj));
+}
 
 } // anonymous namespace
 
@@ -81,8 +86,10 @@ void removeProp(ViewProviderGeometryObject *vp, const char *name)
 
 RenderSettingsWidget::RenderSettingsWidget(
         std::vector<ViewProviderGeometryObject*> &&vps)
-    : vps(std::move(vps))
 {
+    for (auto vp : vps) {
+        objects.emplace_back(vp->getObject());
+    }
     setWindowTitle(tr("Render settings"));
 
     auto grid = new QGridLayout(this);
@@ -271,10 +278,10 @@ RenderSettingsWidget::RenderSettingsWidget(
     grid->addWidget(receiveShadowCheck, row, 0, 1, 3);
     ++row;
 
-    if (this->vps.size() > 1) {
+    if (objects.size() > 1) {
         auto note = new QLabel(
             tr("%1 objects selected; applying replaces the settings "
-               "of all of them.").arg(this->vps.size()), this);
+               "of all of them.").arg(objects.size()), this);
         note->setWordWrap(true);
         grid->addWidget(note, row, 0, 1, 3);
         ++row;
@@ -323,9 +330,11 @@ void RenderSettingsWidget::browse(QLineEdit *edit)
 void RenderSettingsWidget::load()
 {
     // Initialize from the first selected object's current properties.
-    if (vps.empty())
+    if (objects.empty())
         return;
-    auto vp = vps.front();
+    auto vp = viewOf(objects.front());
+    if (!vp)
+        return;
 
     if (auto prop = getProp<App::PropertyBool>(vp, "Render_Water")) {
         waterCheck->setChecked(prop->getValue());
@@ -774,15 +783,28 @@ void RenderSettingsWidget::apply(ViewProviderGeometryObject *vp)
 
 bool RenderSettingsWidget::accept()
 {
-    for (auto vp : vps) {
+    for (auto obj : App::thoseThere(objects)) {
         try {
-            apply(vp);
+            if (auto vp = viewOf(obj))
+                apply(vp);
         }
         catch (Base::Exception &e) {
             e.ReportException();
         }
     }
     return true;
+}
+
+std::vector<App::DocumentObjectT> RenderSettingsWidget::standsOn() const
+{
+    std::vector<App::DocumentObjectT> there;
+    for (auto obj : App::thoseThere(objects))
+        there.emplace_back(obj);
+    if (there.size() == 1)
+        return there;
+    if (there.empty() && !objects.empty())
+        return {objects.front().name()};
+    return {};
 }
 
 /* TRANSLATOR Gui::TaskRenderSettings */
@@ -794,6 +816,7 @@ TaskRenderSettings::TaskRenderSettings()
         QPixmap(), widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskRenderSettings::~TaskRenderSettings() = default;

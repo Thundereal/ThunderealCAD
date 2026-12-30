@@ -311,9 +311,9 @@ bool ViewProviderDatum::setEdit(int ModNum)
 
         // start the edit dialog
         if (datumDlg)
-            PartDesignGui::showTaskDialog(datumDlg);
+            Gui::Control().showDialog(datumDlg);
         else
-            PartDesignGui::showTaskDialog(new TaskDlgDatumParameters(this));
+            Gui::Control().showDialog(new TaskDlgDatumParameters(this));
 
         return true;
     }

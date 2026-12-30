@@ -276,7 +276,7 @@ void WidgetBlinker::remove(QWidget* widget)
     if (it != widgets.end()) {
         it->second.setText(it->second.text);
         // the width held while it blinked let go: its own, or the one
-        // fitTaskWidgets() gave it meanwhile
+        // TaskTextFit::fit() gave it meanwhile
         if (auto w = it->second.widget.data()) {
             w->setProperty(BlinksKey, QVariant());
             w->setProperty(TextsKey, QVariant());

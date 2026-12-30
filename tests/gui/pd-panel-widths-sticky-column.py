@@ -211,7 +211,7 @@ def widths_part(gdoc):
               c is not None and few is not None and 0 < few < c.minimumSizeHint().width()
               and few <= c.minimumWidth(), (few, widths(c)))
     r = visible(name="filletRadius")
-    # fitTaskWidgets() lowers a minimum to about ten letters and the arrows,
+    # TaskTextFit::fit() lowers a minimum to about ten letters and the arrows,
     # 80 here by the .ui; since register 953 the panel gives a number field its
     # whole value, "1.00 mm" and the arrows, 102 on Windows. Either way well
     # below Qt's own minimum (188 there, 171 on the Mac).
@@ -376,12 +376,12 @@ def other_panels(doc, gdoc, body, box):
             check("Pad's length box below Qt's 144", length is not None
                   and length.minimumWidth() < 144, widths(length))
             # The fit itself: the box has no minimum of its own, so a width
-            # here is fitTaskWidgets()'s -- recorded as fitMinWidth, below Qt's
+            # here is TaskTextFit::fit()'s -- recorded as fitMinWidth, below Qt's
             # minimum on every font -- or, since register 953, that of its
             # whole value where this takes more. Without the fit the minimum is
             # 0 and the claim above would still hold.
             fitted = length.property("fitMinWidth") if length is not None else None
-            check("Pad's length box has fitTaskWidgets()'s width, or its whole value's",
+            check("Pad's length box has TaskTextFit::fit()'s width, or its whole value's",
                   fitted is not None and 0 < int(fitted) and whole_value(length)
                   and length.minimumWidth() < length.minimumSizeHint().width(),
                   (fitted, widths(length)))

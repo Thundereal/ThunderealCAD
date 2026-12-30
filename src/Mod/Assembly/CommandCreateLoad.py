@@ -255,6 +255,10 @@ class TaskFramed(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
         self.form = QtWidgets.QWidget()
         self.form.setWindowTitle(self.title)
         layout = QtWidgets.QVBoxLayout(self.form)
+        margins = layout.contentsMargins()
+        margins.setLeft(4)
+        margins.setRight(4)
+        layout.setContentsMargins(margins)
 
         atBox = QtWidgets.QGroupBox(self.texts["at"])
         grid = QtWidgets.QGridLayout(atBox)
@@ -289,6 +293,11 @@ class TaskFramed(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
         layout.addWidget(atBox)
 
         itemBox, form = self.buildItem()
+        # three numbers stand side by side in it
+        margins = form.contentsMargins()
+        margins.setLeft(4)
+        margins.setRight(4)
+        form.setContentsMargins(margins)
 
         otherRow = QtWidgets.QHBoxLayout()
         self.otherLabel = QtWidgets.QLabel()
@@ -557,7 +566,9 @@ class TaskLoad(TaskFramed):
         self.profileEdit.textChanged.connect(self.onProfile)
         form.addRow(translate("Assembly", "Profile"), self.profileEdit)
 
-        dirRow = QtWidgets.QHBoxLayout()
+        # the button below: beside three numbers it held the panel wide
+        dirRow = QtWidgets.QGridLayout()
+        dirRow.setHorizontalSpacing(4)
         self.dirBoxes = []
         for axis in "xyz":
             box = QtWidgets.QDoubleSpinBox()
@@ -565,11 +576,11 @@ class TaskLoad(TaskFramed):
             box.setDecimals(4)
             box.setPrefix(axis + " ")
             box.valueChanged.connect(self.onDirection)
-            dirRow.addWidget(box)
+            dirRow.addWidget(box, 0, len(self.dirBoxes))
             self.dirBoxes.append(box)
         self.reverseButton = QtWidgets.QPushButton(translate("Assembly", "Reverse"))
         self.reverseButton.clicked.connect(self.onReverse)
-        dirRow.addWidget(self.reverseButton)
+        dirRow.addWidget(self.reverseButton, 1, 2)
         form.addRow(translate("Assembly", "Direction"), dirRow)
         self.axesCombo = QtWidgets.QComboBox()
         self.axesCombo.addItem(translate("Assembly", "The frame's, turning with the part"), "Frame")

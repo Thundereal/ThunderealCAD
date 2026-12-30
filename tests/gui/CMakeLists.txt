@@ -4868,6 +4868,18 @@ fc_add_gui_test(GuiFirstWindow_tests_run first-window.py
 # line kept the style of before, which is deleted then (register 1439)
 fc_add_gui_test(GuiLookAfterASketch_tests_run look-after-a-sketch.py
                 --timeout 240)
+# Every workbench's task panel can be made 280 px wide: a page not shown is not
+# counted, a number field takes its value, a long text ends in "..." or is
+# wrapped (register 1116)
+fc_add_gui_test(GuiTaskPanelFits280_tests_run task-panel-fits-280.py
+                --timeout 600)
+fc_add_gui_test(GuiTaskPanelFits280Light_tests_run task-panel-fits-280-light.py
+                --timeout 600)
+# and with each of its tabs and choices used, not only as it opens
+fc_add_gui_test(GuiTaskPanelChoices280_tests_run task-panel-choices-280.py
+                --timeout 480)
+fc_add_gui_test(GuiTaskPanelChoices280Light_tests_run task-panel-choices-280-light.py
+                --timeout 480)
 # A dialog's form is never squeezed below what its layout needs, whatever
 # minimum width its .ui gives it: the Welding Symbol form in the Classic look,
 # docked, docked wider by a drag, and in an overlay (register 854)

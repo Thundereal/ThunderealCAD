@@ -891,12 +891,36 @@ void TaskView::keepOwnWidth(int width)
     MainWindowParams::setTaskDockOwnWidth(width);
 }
 
+/** A dock whose least width grew for a moment is made wider where it stands,
+ * and the main window's layout, which knows of no change, leaves it past the
+ * window's edge (at the left, over the 3D view). Asked for the width it has
+ * given the dock it does nothing: asked for another one, and then for that.
+ */
+static void layOutAgain(QMainWindow *mw, QDockWidget *dock)
+{
+    int end = mw->contentsRect().right() + 1;
+    if (mw->dockWidgetArea(dock) == Qt::LeftDockWidgetArea) {
+        const QWidget *central = mw->centralWidget();
+        if (!central || !central->isVisible())
+            return;
+        end = central->x();
+    }
+    const int room = end - dock->x();
+    if (room <= 0 || dock->width() <= room)
+        return;
+    mw->resizeDocks({dock}, {room + 1}, Qt::Horizontal);
+    // two in a row are one change to the layout, and that is none
+    mw->layout()->activate();
+    mw->resizeDocks({dock}, {room}, Qt::Horizontal);
+}
+
 void TaskView::fitDock(int before)
 {
     QDockWidget *dock = dockToFit();
     auto mw = getMainWindow();
     if (!dock)
         return;
+    layOutAgain(mw, dock);
     // what a dialog's page needs, 0 with none shown: the idle need below is
     // not a page's, and a dock wider than the user's width is a widened one
     // only while a page is shown (register 713)
@@ -1738,6 +1762,15 @@ void TaskView::showDialog(TaskDialog *dlg)
     // otherwise.
     if (MDIView *view = info.owner.mdiView())
         info.inView = TaskPlacement::inView(view);
+    // Before it is shown: a width asked for a moment only is one the dock takes
+    // at once, past the edge of the window, whose layout does not know of it
+    // and leaves it there
+    for (QWidget *widget : info.contents) {
+        for (QWidget *child : widget->findChildren<QWidget*>())
+            child->ensurePolished();
+        TaskTextFit::fit(widget);
+    }
+    TaskTextFit::fitButtons(info.ActiveCtrl->buttonBox);
     taskInfos.push_back(std::move(info));
     // In the stack, or in its view (docs/TaskPanelPerView.md sec 5.2)
     placePage(taskInfos.back());
@@ -1753,6 +1786,22 @@ void TaskView::showDialog(TaskDialog *dlg)
     getMainWindow()->updateActions();
 
     Gui::LineEditStyle::setupChildren(page);
+    // and once shown, with what its opening added and the fonts it is shown in
+    // NOLINTNEXTLINE
+    QTimer::singleShot(0, page, [this, dlg]() {
+        // what is still in the page: a panel may have deleted one of its own
+        if (const TaskInfo *shown = infoOf(dlg)) {
+            // a style sheet gives them its own least width as they are shown
+            TaskTextFit::fitButtons(shown->ActiveCtrl->buttonBox);
+            const auto &contents = shown->contents;
+            for (QWidget *box : shown->page->panel->findChildren<QWidget*>()) {
+                if (std::find(contents.begin(), contents.end(), box) != contents.end())
+                    TaskTextFit::fit(box);
+            }
+            // a dock made wider by the widths before it is laid out by these
+            triggerMinimumSizeHint();
+        }
+    });
     triggerMinimumSizeHint();
 
     Q_EMIT taskUpdate();

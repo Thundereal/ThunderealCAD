@@ -989,6 +989,14 @@ void PartGui::goSetupResultUnorientableShapeFace(ResultEntry *entry)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
 
+/// "Settings" and "Results" turn to the page not shown: only the one there is a
+/// use for stands in the row, which four buttons made wider than a panel may be
+static void offer(QPushButton* button, bool useful)
+{
+    button->setEnabled(useful);
+    button->setVisible(useful);
+}
+
 TaskCheckGeometryDialog::TaskCheckGeometryDialog()
     : widget(nullptr), contentLabel(nullptr), okBtn(nullptr), settingsBtn(nullptr), resultsBtn(nullptr)
 {
@@ -1164,7 +1172,8 @@ TaskCheckGeometryDialog::TaskCheckGeometryDialog()
 
 bool TaskCheckGeometryDialog::accept()
 {
-    settingsBtn->setEnabled(true);
+    offer(settingsBtn, true);
+    offer(resultsBtn, false);
     settingsBox->hide();
     shapeContentBox->show();
     taskbox->show();
@@ -1200,19 +1209,19 @@ void TaskCheckGeometryDialog::onClicked(QAbstractButton *btn)
      */
 
     if(btn == okBtn){
-        settingsBtn->setEnabled(true);
+        offer(settingsBtn, true);
     } else if (btn == settingsBtn){
-        settingsBtn->setEnabled(false);
+        offer(settingsBtn, false);
         taskbox->hide();
         shapeContentBox->hide();
         settingsBox->show();
-        resultsBtn->setEnabled(true);
+        offer(resultsBtn, true);
     } else if (btn == resultsBtn){
-        settingsBtn->setEnabled(true);
+        offer(settingsBtn, true);
         taskbox->show();
         shapeContentBox->show();
         settingsBox->hide();
-        resultsBtn->setEnabled(false);
+        offer(resultsBtn, false);
     }
 }
 
@@ -1224,9 +1233,9 @@ void TaskCheckGeometryDialog::modifyStandardButtons(QDialogButtonBox* box)
     ParameterGrp::handle group = App::GetApplication().GetUserParameter().
     GetGroup("BaseApp")->GetGroup("Preferences")->GetGroup("Mod")->GetGroup("Part")->GetGroup("CheckGeometry");
     if(!PartParams::getCheckGeometryAutoRun())
-        settingsBtn->setEnabled(false);
+        offer(settingsBtn, false);
     resultsBtn = box->addButton(tr("Results"),QDialogButtonBox::ActionRole);
-    resultsBtn->setEnabled(false);
+    offer(resultsBtn, false);
     connect(box, &QDialogButtonBox::clicked, this, &TaskCheckGeometryDialog::onClicked);
 }
 

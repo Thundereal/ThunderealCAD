@@ -336,6 +336,8 @@ NetworkPanel::NetworkPanel(ViewProviderNetwork* vp, Surface::Network* obj)
                 &obj->LastGuideContinuity,
                 &obj->LastGuideWeight,
                 &obj->LastGuideSupport}}}};
+    // a side's name stands above its fields: beside them it was cut to "Fir...",
+    // which the first profile and the first guide have both
     for (int i = 0; i < 4; ++i) {
         auto& side = sides[i];
         const QString name = QLatin1String(names[i]);
@@ -345,29 +347,29 @@ NetworkPanel::NetworkPanel(ViewProviderNetwork* vp, Surface::Network* obj)
         side.continuity->addItems(
             {QStringLiteral("G0"), QStringLiteral("G1"), QStringLiteral("G2")});
         side.continuity->setToolTip(tr("G0 position, G1 tangent, G2 curvature"));
-        cgrid->addWidget(side.continuity, 2 * i, 1);
+        cgrid->addWidget(side.continuity, 2 * i + 1, 0);
         side.weight = new QDoubleSpinBox(conditions);
         side.weight->setObjectName(name + QLatin1String("Weight"));
         side.weight->setRange(Surface::WeightRange.LowerBound, Surface::WeightRange.UpperBound);
         side.weight->setSingleStep(Surface::WeightRange.StepSize);
         side.weight->setDecimals(2);
         side.weight->setToolTip(tr("How far the neighbour's direction carries into the surface"));
-        cgrid->addWidget(side.weight, 2 * i, 2);
+        cgrid->addWidget(side.weight, 2 * i + 1, 1);
         side.pick = new QToolButton(conditions);
         side.pick->setObjectName(name + QLatin1String("Support"));
         side.pick->setText(tr("Face"));
         side.pick->setCheckable(true);
         side.pick->setToolTip(tr("Pick the face to meet; without one, the face the curve is an "
                                  "edge of"));
-        cgrid->addWidget(side.pick, 2 * i, 3);
+        cgrid->addWidget(side.pick, 2 * i + 1, 2);
         auto clear = new QToolButton(conditions);
         clear->setObjectName(name + QLatin1String("SupportClear"));
         clear->setText(QStringLiteral("x"));
         clear->setToolTip(tr("Meet the face the curve is an edge of"));
-        cgrid->addWidget(clear, 2 * i, 4);
+        cgrid->addWidget(clear, 2 * i + 1, 3);
         side.support = new QLabel(conditions);
         side.support->setObjectName(name + QLatin1String("SupportLabel"));
-        cgrid->addWidget(side.support, 2 * i + 1, 1, 1, 4);
+        cgrid->addWidget(side.support, 2 * i, 1, 1, 3);
 
         connect(side.continuity,
                 qOverload<int>(&QComboBox::currentIndexChanged),
@@ -407,7 +409,7 @@ NetworkPanel::NetworkPanel(ViewProviderNetwork* vp, Surface::Network* obj)
     auto all = new QPushButton(tr("Apply to all"), conditions);
     all->setObjectName(QStringLiteral("buttonApplyAll"));
     all->setToolTip(tr("Give every side the first profile's continuity and weight"));
-    cgrid->addWidget(all, 8, 0, 1, 5);
+    cgrid->addWidget(all, 8, 0, 1, 4);
     connect(all, &QPushButton::clicked, this, &NetworkPanel::applyToAll);
     layout->addWidget(conditions);
 

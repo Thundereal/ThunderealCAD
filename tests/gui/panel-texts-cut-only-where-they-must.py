@@ -55,8 +55,15 @@ def asked_anew():
     """The page's least width with every layout and every box asked again"""
     for lay in page().findChildren(QtWidgets.QLayout):
         lay.invalidate()
-    for box in page().findChildren(QtWidgets.QWidget):
+    boxes = page().findChildren(QtWidgets.QWidget)
+    for box in boxes:
         box.updateGeometry()
+    # a box with a least width of its own, a titled one since register 1116, is
+    # held at what its texts take now: at what they would take, the inner first
+    for box in reversed(boxes):
+        floor = box.property("taskFormFloor")
+        if floor is not None and box.layout() and box.property("taskPageNotShown") is None:
+            box.setMinimumWidth(max(int(floor), box.layout().totalMinimumSize().width()))
     page().updateGeometry()
     return page().minimumSizeHint().width()
 

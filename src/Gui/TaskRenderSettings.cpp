@@ -93,6 +93,8 @@ RenderSettingsWidget::RenderSettingsWidget(
         grid->addWidget(check, row, 0);
         return check;
     };
+    // One field to a line but for a pair of numbers: two that shared the
+    // columns lay on one another
     auto addSpin = [&](int col, double min, double max, double step,
                        int colspan = 1) {
         auto spin = new QDoubleSpinBox(this);
@@ -119,7 +121,8 @@ RenderSettingsWidget::RenderSettingsWidget(
     glassIORSpin->setPrefix(tr("IOR "));
     glassIORSpin->setValue(1.5);
     glassIORSpin->setToolTip(tr("Index of refraction"));
-    glassDensitySpin = addSpin(2, 0.0, 1.0e6, 0.01, 2);
+    ++row;
+    glassDensitySpin = addSpin(1, 0.0, 1.0e6, 0.01, 2);
     glassDensitySpin->setSpecialValueText(tr("auto density"));
     glassDensitySpin->setToolTip(
         tr("Absorption density in inverse model units; 0 = automatic "
@@ -138,7 +141,8 @@ RenderSettingsWidget::RenderSettingsWidget(
     cloudDensitySpin->setToolTip(
         tr("Cloud extinction density in inverse model units; 0 = "
            "automatic (from the body size)"));
-    cloudDetailSpin = addSpin(2, 0.0, 1.0e6, 0.01, 2);
+    ++row;
+    cloudDetailSpin = addSpin(1, 0.0, 1.0e6, 0.01, 2);
     cloudDetailSpin->setSpecialValueText(tr("auto detail"));
     cloudDetailSpin->setToolTip(
         tr("Noise detail scale in inverse model units; 0 = automatic"));
@@ -155,7 +159,8 @@ RenderSettingsWidget::RenderSettingsWidget(
     fireIntensitySpin->setSpecialValueText(tr("auto intensity"));
     fireIntensitySpin->setToolTip(
         tr("Flame brightness multiplier; 0 = default (1)"));
-    fireDetailSpin = addSpin(2, 0.0, 1.0e6, 0.01, 2);
+    ++row;
+    fireDetailSpin = addSpin(1, 0.0, 1.0e6, 0.01, 2);
     fireDetailSpin->setSpecialValueText(tr("auto detail"));
     fireDetailSpin->setToolTip(
         tr("Noise detail scale in inverse model units; 0 = automatic"));
@@ -172,7 +177,8 @@ RenderSettingsWidget::RenderSettingsWidget(
     fountainDensitySpin->setSpecialValueText(tr("auto density"));
     fountainDensitySpin->setToolTip(
         tr("Spray density in inverse model units; 0 = automatic"));
-    fountainDetailSpin = addSpin(2, 0.0, 1.0e6, 0.01, 2);
+    ++row;
+    fountainDetailSpin = addSpin(1, 0.0, 1.0e6, 0.01, 2);
     fountainDetailSpin->setSpecialValueText(tr("auto detail"));
     fountainDetailSpin->setToolTip(
         tr("Noise detail scale in inverse model units; 0 = automatic"));
@@ -191,7 +197,8 @@ RenderSettingsWidget::RenderSettingsWidget(
     lightIntensitySpin->setToolTip(
         tr("Emission strength (bloom halo and point-light brightness); "
            "0 = 1"));
-    lightRangeSpin = addSpin(2, 0.0, 1.0e6, 1.0, 1);
+    ++row;
+    lightRangeSpin = addSpin(1, 0.0, 1.0e6, 1.0, 2);
     lightRangeSpin->setSpecialValueText(tr("auto range"));
     lightRangeSpin->setToolTip(
         tr("Point-light range in model units; 0 = automatic from the "

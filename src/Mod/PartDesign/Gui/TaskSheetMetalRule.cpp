@@ -111,6 +111,10 @@ TaskSheetMetalRule::TaskSheetMetalRule(ViewProviderSheetMetalRule* vp)
     proxy = new QWidget(this);
     proxy->setObjectName(QStringLiteral("TaskSheetMetalRule"));
     auto layout = new QVBoxLayout(proxy);
+    QMargins margins = layout->contentsMargins();
+    margins.setLeft(3);
+    margins.setRight(3);
+    layout->setContentsMargins(margins);
 
     layout->addWidget(new QLabel(tr("Card"), proxy));
     cards = new MatGui::MaterialTreeWidget(proxy);

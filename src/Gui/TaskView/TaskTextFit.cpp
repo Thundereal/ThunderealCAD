@@ -24,12 +24,18 @@
 
 #ifndef _PreComp_
 # include <QAbstractButton>
+# include <QAbstractItemView>
 # include <QAbstractScrollArea>
 # include <QAbstractSpinBox>
 # include <QCheckBox>
 # include <QComboBox>
 # include <QCoreApplication>
+# include <QDialogButtonBox>
 # include <QElapsedTimer>
+# include <QBoxLayout>
+# include <QFormLayout>
+# include <QGridLayout>
+# include <QGroupBox>
 # include <QHelpEvent>
 # include <QImage>
 # include <QLabel>
@@ -40,24 +46,30 @@
 # include <QRadioButton>
 # include <QScrollArea>
 # include <QScrollBar>
+# include <QStackedWidget>
 # include <QStyleOptionButton>
 # include <QStyleOptionComboBox>
 # include <QStyleOptionFrame>
+# include <QStyleOptionGroupBox>
 # include <QStyleOptionSpinBox>
 # include <QStylePainter>
 # include <QTimer>
 # include <QToolTip>
 #endif
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <set>
 
 #include <Base/Console.h>
 #include <Base/Tools.h>
 #include <Gui/ElideCheckBox.h>
 #include <Gui/ElideLabel.h>
+#include <Gui/InputField.h>
 #include <Gui/WidgetBlinker.h>
+#include <Gui/Widgets.h>
 
 #include "TaskTextFit.h"
 
@@ -68,12 +80,33 @@ using namespace Gui::TaskView;
 namespace
 {
 
-/// fitTaskWidgets()'s few letters
+/// fit()'s few letters
 constexpr const char* FewKey = "fitMinWidth";
 /// The least width a number field has from here, that of its value
 constexpr const char* NumberKey = "taskNumberWidth";
 /// What lostByStyle() found for a button, until its look changes
 constexpr const char* LostKey = "taskTextLost";
+/// A page of a stack that is not the one shown: its own policy and least width
+constexpr const char* PageKey = "taskPageNotShown";
+/// The least width the fields of a form have in common (evenFields())
+constexpr const char* FieldsKey = "taskFieldsWidth";
+/// A box whose title is not its least width any more
+constexpr const char* TitleKey = "taskTitleGivesWay";
+/// A form's own least width, below what its layout needs (raiseFormFloors())
+constexpr const char* FloorKey = "taskFormFloor";
+/// A scroll area in a panel that is as wide as the form in it asks
+constexpr const char* AreaKey = "taskAreaAsForm";
+/// The gap between a form's names and its fields (gapToNames())
+constexpr const char* GapKey = "taskFormGap";
+/// Set in a .ui: the names in this box are chosen by, none of them has dots
+constexpr const char* WholeKey = "keepWholeTexts";
+/// On a box of a panel that was fitted, and on all that was in it then
+constexpr const char* FittedKey = "taskFitted";
+constexpr const char* SeenKey = "taskSeen";
+/// On a widget with a form that wraps its long rows
+constexpr const char* WrapsKey = "taskFormWraps";
+/// The least height such a widget had of its own, where it is given one here
+constexpr const char* OwnHeightKey = "taskOwnHeight";
 /// ElideLabel keeps this much free on either side of its text
 constexpr int ElideLabelPadding = 4;
 /// A room in which no text is whole
@@ -97,6 +130,15 @@ QString labelText(const QLabel* label)
         return {};
     }
     return label->buddy() ? plainText(label->text()) : label->text();
+}
+
+/// A label with a short name is whole at every width: "Along x" and "Along y"
+/// were both "Alo...", and "16 DoF" was "1..."
+bool isShortName(const QLabel* label)
+{
+    constexpr int shortName = 8;
+    const int letters = int(labelText(label).size());
+    return letters > 0 && letters <= shortName;
 }
 
 /// How a button draws itself: its option, and the style's names for its parts
@@ -139,6 +181,38 @@ bool drawnAs(const QWidget* widget, Drawn& drawn)
         return true;
     }
     return ownOption<QPushButton>(widget, drawn.opt);
+}
+
+/// How a box of other widgets draws itself
+QStyleOptionGroupBox boxOption(const QGroupBox* box)
+{
+    // protected, as a button's
+    struct Open: QGroupBox
+    {
+        static auto get()
+        {
+            return &Open::initStyleOption;
+        }
+    };
+    QStyleOptionGroupBox opt;
+    (box->*Open::get())(&opt);
+    return opt;
+}
+
+/// How a choice draws itself
+QStyleOptionComboBox choiceOption(const QComboBox* box)
+{
+    // protected, as a button's
+    struct Open: QComboBox
+    {
+        static auto get()
+        {
+            return &Open::initStyleOption;
+        }
+    };
+    QStyleOptionComboBox opt;
+    (box->*Open::get())(&opt);
+    return opt;
 }
 
 int iconRoom(const QStyleOptionButton& opt)
@@ -242,10 +316,45 @@ QLineEdit* editOf(const QAbstractSpinBox* box)
     return box->findChild<QLineEdit*>(QString(), Qt::FindDirectChildrenOnly);
 }
 
-/** What a number field needs beside its value: the frame and the arrows, the
- * line edit's own margins, the cursor, and what stands in the edit at its
- * right end (the mark of an expression, ExpressionBinding).
+/** What a line edit needs beside its text: its frame and margins, the cursor,
+ * and what stands in it at an end (the mark of an expression,
+ * ExpressionBinding, a button that clears it).
  */
+int aroundText(const QLineEdit* edit)
+{
+    constexpr int wide = 1000;
+    QStyleOptionFrame frame;
+    frame.initFrom(edit);
+    frame.rect = QRect(0, 0, wide, std::max(edit->height(), 1));
+    frame.lineWidth = edit->hasFrame()
+        ? edit->style()->pixelMetric(QStyle::PM_DefaultFrameWidth, &frame, edit)
+        : 0;
+    frame.midLineWidth = 0;
+    frame.state |= QStyle::State_Sunken;
+    const int inEdit =
+        edit->style()->subElementRect(QStyle::SE_LineEditContents, &frame, edit).width();
+    const QMargins margins = edit->textMargins();
+    // QLineEdit keeps 2 px free on either side of its text, and room for the
+    // cursor behind it
+    constexpr int own = 2 * 2;
+    int around = (wide - inEdit) + margins.left() + margins.right() + own
+        + std::max(edit->style()->pixelMetric(QStyle::PM_TextCursorWidth, &frame, edit), 1) + 1;
+    if (qobject_cast<const Gui::InputField*>(edit)) {
+        // Its own style sheet pads the text by its mark: that is in what the
+        // style said above, and twice it took 26 px from the names beside it
+        return around;
+    }
+    for (auto mark : edit->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly)) {
+        const bool stands = qobject_cast<QLabel*>(mark) || qobject_cast<QAbstractButton*>(mark);
+        if (stands && mark->isVisibleTo(edit)) {
+            around += mark->width();
+        }
+    }
+    return around;
+}
+
+/// What a number field needs beside its value: the frame and the arrows, and
+/// what its line edit needs
 int aroundNumber(const QAbstractSpinBox* box, const QLineEdit* edit)
 {
     // Asked at a width of its own, as a button's: the field may be narrower
@@ -263,28 +372,7 @@ int aroundNumber(const QAbstractSpinBox* box, const QLineEdit* edit)
     const QStyle* style = box->style();
     const int inBox =
         style->subControlRect(QStyle::CC_SpinBox, &opt, QStyle::SC_SpinBoxEditField, box).width();
-    QStyleOptionFrame frame;
-    frame.initFrom(edit);
-    frame.rect = QRect(0, 0, wide, std::max(edit->height(), 1));
-    frame.lineWidth = edit->hasFrame()
-        ? edit->style()->pixelMetric(QStyle::PM_DefaultFrameWidth, &frame, edit)
-        : 0;
-    frame.midLineWidth = 0;
-    frame.state |= QStyle::State_Sunken;
-    const int inEdit =
-        edit->style()->subElementRect(QStyle::SE_LineEditContents, &frame, edit).width();
-    const QMargins margins = edit->textMargins();
-    // QLineEdit keeps 2 px free on either side of its text, and room for the
-    // cursor behind it
-    constexpr int own = 2 * 2;
-    int around = (wide - inBox) + (wide - inEdit) + margins.left() + margins.right() + own
-        + std::max(edit->style()->pixelMetric(QStyle::PM_TextCursorWidth, &frame, edit), 1) + 1;
-    for (auto mark : edit->findChildren<QLabel*>(QString(), Qt::FindDirectChildrenOnly)) {
-        if (mark->isVisibleTo(edit)) {
-            around += mark->width();
-        }
-    }
-    return around;
+    return (wide - inBox) + aroundText(edit);
 }
 
 /** The width a combo box needs to show `text` px of text: as its size hint has
@@ -329,6 +417,15 @@ void layOutNow(QWidget* panel)
     }
 }
 
+/// The width of a text whose widget puts the "..." itself: it goes by the whole
+/// advance, a part of a pixel more than what is seen, and "Include in depth" had
+/// them with all the room it was given (register 1116)
+double ownCutWidth(const QWidget* widget, const QString& text)
+{
+    return std::max(textWidth(widget, text),
+                    std::ceil(QFontMetricsF(widget->font()).horizontalAdvance(text)));
+}
+
 Room textRoom(const QWidget* widget)
 {
     const QFontMetrics fm(widget->font());
@@ -340,6 +437,7 @@ Room textRoom(const QWidget* widget)
         int has = label->contentsRect().width() - 2 * label->margin();
         if (qobject_cast<const Gui::ElideLabel*>(widget)) {
             has -= 2 * ElideLabelPadding;
+            return {has, ownCutWidth(widget, text)};
         }
         return {has, textWidth(widget, text)};
     }
@@ -355,13 +453,46 @@ Room textRoom(const QWidget* widget)
         return {box->width() - aroundNumber(box, edit),
                 QFontMetricsF(edit->font()).horizontalAdvance(edit->text())};
     }
+    if (auto edit = qobject_cast<const QLineEdit*>(widget)) {
+        if (edit->displayText().isEmpty()) {
+            return {};
+        }
+        return {edit->width() - aroundText(edit),
+                QFontMetricsF(edit->font()).horizontalAdvance(edit->displayText())};
+    }
     Drawn drawn;
     if (!drawnAs(widget, drawn) || drawn.opt.text.isEmpty()) {
         return {};
     }
     const QRect contents = widget->style()->subElementRect(drawn.contents, &drawn.opt, widget);
+    const QString text = plainText(drawn.opt.text);
     return {contents.width() - iconRoom(drawn.opt) - lostByStyle(widget, drawn),
-            textWidth(widget, plainText(drawn.opt.text))};
+            qobject_cast<const Gui::ElideCheckBox*>(widget) ? ownCutWidth(widget, text)
+                                                       : textWidth(widget, text)};
+}
+
+/// The room a box of other widgets has for its title, and the title's width
+Room titleRoom(const QGroupBox* box)
+{
+    const QString title = plainText(box->title());
+    if (title.isEmpty()) {
+        return {};
+    }
+    const QStyleOptionGroupBox opt = boxOption(box);
+    const QStyle* style = box->style();
+    const auto place = [&](QStyle::SubControl part) {
+        const QRect rect = style->subControlRect(QStyle::CC_GroupBox, &opt, part, box);
+        return QStyle::visualRect(opt.direction, opt.rect, rect);
+    };
+    int mark = 0;
+    int left = std::max(place(QStyle::SC_GroupBoxLabel).left(), 0);
+    if (box->isCheckable()) {
+        const int before = std::max(place(QStyle::SC_GroupBoxCheckBox).left(), 0);
+        mark = std::max(left - before, 0);
+        left = before;
+    }
+    // as much free after it as there is before
+    return {box->width() - mark - 2 * left, textWidth(box, title)};
 }
 
 /// `text` with "..." for the end of it, whole in `room`. QFontMetrics counts in
@@ -394,6 +525,10 @@ int wholeTextWidth(const QWidget* widget, double more = 0)
     if (qobject_cast<const QAbstractSpinBox*>(widget) || qobject_cast<const QComboBox*>(widget)) {
         return takes + widget->width() - room.has;
     }
+    if (auto edit = qobject_cast<const QLineEdit*>(widget)) {
+        // a text may be of any length: no more than it would like anyway
+        return std::min(takes + widget->width() - room.has, edit->sizeHint().width());
+    }
     Drawn drawn;
     if (!drawnAs(widget, drawn)) {
         // Not Qt's own hint, as for a button below
@@ -408,7 +543,477 @@ int wholeTextWidth(const QWidget* widget, double more = 0)
         - widget->style()->subElementRect(drawn.contents, &drawn.opt, widget).width();
 }
 
+/// A stack asks for the width of the page it shows, not for the widest one's.
+/// A page's least width of its own is asked for whatever its policy is
+void countShownPage(QStackedWidget* stack)
+{
+    for (int i = 0; i < stack->count(); ++i) {
+        QWidget* page = stack->widget(i);
+        const QVariant own = page->property(PageKey);
+        const bool shown = i == stack->currentIndex();
+        if (own.isValid() != shown) {
+            continue;
+        }
+        QSizePolicy policy = page->sizePolicy();
+        if (shown) {
+            const QPoint kept = own.toPoint();
+            policy.setHorizontalPolicy(static_cast<QSizePolicy::Policy>(kept.x()));
+            page->setMinimumWidth(kept.y());
+            page->setProperty(PageKey, QVariant());
+        }
+        else {
+            // a page may be made to count for nothing by the panel's own code
+            // while it is not shown (the primitives')
+            const auto was = policy.horizontalPolicy() == QSizePolicy::Ignored
+                ? QSizePolicy::Preferred
+                : policy.horizontalPolicy();
+            page->setProperty(PageKey, QPoint(was, page->minimumWidth()));
+            policy.setHorizontalPolicy(QSizePolicy::Ignored);
+            page->setMinimumWidth(0);
+        }
+        page->setSizePolicy(policy);
+    }
+}
+
+/** Qt lets no box be narrower than its title, which held whole panels ("Attachment
+ * Offset (inactive - not attached):"). A few letters now; what is in the box is
+ * counted by raiseFormFloors(), which is why a box in a scroll area of the
+ * panel's own, where that does not look, is left as it is
+ */
+void freeTitle(QGroupBox* box, const QWidget* root)
+{
+    if (box->title().isEmpty() || !box->layout() || box->minimumWidth() > 0
+        || box->property(TitleKey).isValid()) {
+        return;
+    }
+    for (auto p = box->parentWidget(); p && p != root; p = p->parentWidget()) {
+        if (qobject_cast<QAbstractScrollArea*>(p)) {
+            return;
+        }
+    }
+    box->setProperty(TitleKey, true);
+    box->setMinimumWidth(QFontMetrics(box->font()).averageCharWidth() * 10);
+}
+
+/// What a scroll area takes to show the form in it without scrolling across
+int leastOfArea(const QScrollArea* area)
+{
+    return area->widget()->minimumSizeHint().width() + 2 * area->frameWidth()
+        + area->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, area);
+}
+
+/// A text wider than this holds a panel by itself: about thirty letters
+int longText(const QWidget* w)
+{
+    return QFontMetrics(w->font()).averageCharWidth() * 30;
+}
+
+/// Whether a text has the whole width of its layout for itself, or could have:
+/// a second line of it stands beside nothing
+bool aloneInRow(const QLabel* label)
+{
+    const QWidget* parent = label->parentWidget();
+    if (!parent) {
+        return false;
+    }
+    QList<QLayout*> layouts = parent->findChildren<QLayout*>();
+    if (parent->layout() && !layouts.contains(parent->layout())) {
+        layouts.prepend(parent->layout());
+    }
+    for (auto layout : layouts) {
+        const int index = layout->indexOf(label);
+        if (index < 0) {
+            continue;
+        }
+        if (auto grid = qobject_cast<QGridLayout*>(layout)) {
+            int row = 0;
+            int column = 0;
+            int rows = 0;
+            int columns = 0;
+            grid->getItemPosition(index, &row, &column, &rows, &columns);
+            return columns == grid->columnCount();
+        }
+        if (auto form = qobject_cast<QFormLayout*>(layout)) {
+            int row = 0;
+            QFormLayout::ItemRole role = QFormLayout::LabelRole;
+            form->getItemPosition(index, &row, &role);
+            return role == QFormLayout::SpanningRole;
+        }
+        auto box = qobject_cast<QBoxLayout*>(layout);
+        return box
+            && (box->direction() == QBoxLayout::TopToBottom
+                || box->direction() == QBoxLayout::BottomToTop);
+    }
+    return false;
+}
+
+/** The gap between the names and the fields of a form that wraps its long rows,
+ * made a part of each name. Qt leaves the gap out where it judges whether both
+ * have room in a row, and the field was pushed past the edge by up to as much.
+ */
+void gapToNames(QFormLayout* form)
+{
+    if (!form->property(GapKey).isValid()) {
+        form->setProperty(GapKey, std::max(form->horizontalSpacing(), 0));
+        form->setHorizontalSpacing(0);
+    }
+    const int gap = form->property(GapKey).toInt();
+    for (int row = 0; row < form->rowCount(); ++row) {
+        const QLayoutItem* item = form->itemAt(row, QFormLayout::LabelRole);
+        QWidget* name = item ? item->widget() : nullptr;
+        if (!name || name->property(GapKey).isValid()) {
+            continue;
+        }
+        name->setProperty(GapKey, gap);
+        const bool own = name->minimumWidth() > 0;
+        if (qobject_cast<QLabel*>(name)) {
+            QMargins margins = name->contentsMargins();
+            if (name->isRightToLeft()) {
+                margins.setLeft(margins.left() + gap);
+            }
+            else {
+                margins.setRight(margins.right() + gap);
+            }
+            name->setContentsMargins(margins);
+        }
+        else if (!own) {
+            name->setMinimumWidth(name->minimumSizeHint().width() + gap);
+        }
+        if (own) {
+            name->setMinimumWidth(name->minimumWidth() + gap);
+        }
+    }
+}
+
+/// Whether it shows a value to be read whole, a number with its unit, or a
+/// choice: what least width its form gives it is a floor, not enough for it
+bool holdsNumber(const QWidget* w)
+{
+    return qobject_cast<const QAbstractSpinBox*>(w) || qobject_cast<const Gui::InputField*>(w);
+}
+
+/// What a choice has to show at least: its texts, each to its third letter
+int fewOfChoice(const QComboBox* box)
+{
+    constexpr int looked = 50;
+    const QFontMetrics fm(box->font());
+    int few = box->count() > 0 ? 0 : fm.averageCharWidth() * 6;
+    for (int i = 0; i < std::min(box->count(), looked); ++i) {
+        const QString text = box->itemText(i);
+        few = std::max(few,
+                       std::min(fm.horizontalAdvance(text),
+                                fm.horizontalAdvance(text.left(3) + QStringLiteral("..."))));
+    }
+    if (box->isEditable()) {
+        // eight letters of what may be typed, or as many as the panel's own code
+        // says it takes, and not under five: a datum is "A", its modifier "M"
+        const int own = box->minimumContentsLength();
+        few = std::max(few, fm.averageCharWidth() * (own > 0 ? std::clamp(own, 5, 8) : 8));
+    }
+    return widthOfChoice(box, few);
+}
+
+/// The few letters of a widget with a text, or a value; 0 for any other
+int fewLetters(QWidget* w)
+{
+    const QFontMetrics fm(w->font());
+    // about six letters of a text, eight of a value
+    const int letters = fm.averageCharWidth() * 6;
+    auto textWidth = [&](const QString& text) {
+        QString plain = text;
+        plain.remove(QLatin1Char('&'));
+        return std::min(fm.horizontalAdvance(plain), letters);
+    };
+    if (auto button = qobject_cast<QCheckBox*>(w)) {
+        QStyleOptionButton opt;
+        opt.initFrom(button);
+        return button->style()->pixelMetric(QStyle::PM_IndicatorWidth, &opt, button)
+            + button->style()->pixelMetric(QStyle::PM_CheckBoxLabelSpacing, &opt, button)
+            + textWidth(button->text());
+    }
+    if (auto button = qobject_cast<QRadioButton*>(w)) {
+        QStyleOptionButton opt;
+        opt.initFrom(button);
+        return button->style()->pixelMetric(QStyle::PM_ExclusiveIndicatorWidth, &opt, button)
+            + button->style()->pixelMetric(QStyle::PM_RadioButtonLabelSpacing, &opt, button)
+            + textWidth(button->text());
+    }
+    if (auto button = qobject_cast<QAbstractButton*>(w)) {
+        if (button->text().isEmpty()) {
+            // The icon and a frame: a look with wide margins for a button's
+            // text put them round an icon as well, and four in a row held the
+            // panel (TechDraw's section: 88 px each in Light and Dark). A
+            // button that is a colour: as much of it as a few letters
+            if (qobject_cast<Gui::ColorButton*>(w)) {
+                return letters;
+            }
+            return qobject_cast<QPushButton*>(w) && !button->icon().isNull()
+                ? button->iconSize().width() + fm.averageCharWidth()
+                : 0;
+        }
+        // a push or tool button: its text (or icon) and a little room. No dots
+        // for a text of three letters: what it takes, with the look's margins
+        if (qobject_cast<QPushButton*>(w) && plainText(button->text()).size() <= 3) {
+            return wholeTextWidth(w);
+        }
+        int want = textWidth(button->text()) + fm.height();
+        if (!button->icon().isNull()) {
+            want += button->iconSize().width() + fm.averageCharWidth();
+        }
+        return want;
+    }
+    if (qobject_cast<QAbstractSpinBox*>(w)) {
+        // eight letters of value, the arrows and the frame
+        return fm.averageCharWidth() * 8 + fm.height() + 2 * fm.averageCharWidth();
+    }
+    if (auto box = qobject_cast<QComboBox*>(w)) {
+        return fewOfChoice(box);
+    }
+    if (qobject_cast<QLineEdit*>(w)) {
+        return w->minimumSizeHint().width();
+    }
+    auto label = qobject_cast<QLabel*>(w);
+    if (!label || label->wordWrap() || label->text().isEmpty() || label->minimumWidth() > 0) {
+        return 0;
+    }
+    const bool plain = !labelText(label).isEmpty();
+    if ((!plain || aloneInRow(label)) && label->minimumSizeHint().width() > longText(label)) {
+        // an explanation goes on in a second line, none of it lost
+        label->setWordWrap(true);
+        return 0;
+    }
+    if (isShortName(label)) {
+        return label->minimumSizeHint().width();
+    }
+    return !plain ? 0 : textWidth(label->text());
+}
+
+/** What a widget's layout needs, with the names of its forms. A form that wraps
+ * its long rows leaves a name with a line to itself out of its least width: it
+ * ran past the edge ("Number of segments per edge" of a Netgen mesh).
+ */
+int leastOfLayout(QLayout* layout)
+{
+    int least = layout->totalMinimumSize().width();
+    const int around = layout->contentsMargins().left() + layout->contentsMargins().right();
+    QList<QFormLayout*> forms = layout->findChildren<QFormLayout*>();
+    if (auto own = qobject_cast<QFormLayout*>(layout)) {
+        forms.append(own);
+    }
+    for (auto form : forms) {
+        if (form->rowWrapPolicy() != QFormLayout::WrapLongRows) {
+            continue;
+        }
+        const int more = form == layout
+            ? around
+            : around + form->contentsMargins().left() + form->contentsMargins().right();
+        for (int row = 0; row < form->rowCount(); ++row) {
+            const QLayoutItem* name = form->itemAt(row, QFormLayout::LabelRole);
+            if (name && name->widget() && !name->isEmpty()) {
+                least = std::max(least, name->minimumSize().width() + more);
+            }
+        }
+    }
+    return least;
+}
+
+/// The widgets in one, each before those in it, less what is in the pages of a
+/// stack that are not shown: they count for nothing (countShownPage()), and a
+/// panel with a page for each kind of primitive has eight times what is seen
+void collectShown(QWidget* root, std::vector<QWidget*>& found)
+{
+    for (auto child : root->children()) {
+        if (!child->isWidgetType()) {
+            continue;
+        }
+        auto widget = static_cast<QWidget*>(child);
+        found.push_back(widget);
+        if (!widget->property(PageKey).isValid()) {
+            collectShown(widget, found);
+        }
+    }
+}
+
+/// An item view's editors are sized by its cells, a spin box's line edit and a
+/// combo box's list by their owner
+bool sizedByOwner(const QWidget* widget, const QWidget* root)
+{
+    for (auto p = widget->parentWidget(); p && p != root; p = p->parentWidget()) {
+        if (qobject_cast<const QAbstractItemView*>(p) || qobject_cast<const QAbstractSpinBox*>(p)
+            || qobject_cast<const QComboBox*>(p)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace
+
+void TaskTextFit::fitAdded()
+{
+    std::set<QWidget*> boxes;
+    for (auto w : panel->findChildren<QWidget*>()) {
+        if (w->property(SeenKey).isValid()) {
+            continue;
+        }
+        QWidget* box = w->parentWidget();
+        while (box && box != panel && !box->property(FittedKey).isValid()) {
+            box = box->parentWidget();
+        }
+        if (!box || box == panel) {
+            continue;
+        }
+        if (sizedByOwner(w, box)) {
+            w->setProperty(SeenKey, true);
+            continue;
+        }
+        w->ensurePolished();
+        boxes.insert(box);
+    }
+    for (auto box : boxes) {
+        fit(box);
+    }
+}
+
+void TaskTextFit::fit(QWidget* root)
+{
+    if (!root) {
+        return;
+    }
+    // A form's names stand in a column as wide as the longest of them, whatever
+    // least width they have: with less room the fields were pushed past the
+    // edge, although the form said it fits. In a row that has none for both the
+    // field goes below its name. That is judged by the least width of the name,
+    // which so stays its whole one: with the line to itself it has the room
+    // -- as long as a panel of 280 px has that room
+    constexpr int widestName = 250;
+    std::set<const QWidget*> names;
+    for (auto form : root->findChildren<QFormLayout*>()) {
+        if (form->rowWrapPolicy() == QFormLayout::DontWrapRows) {
+            form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+        }
+        if (form->rowWrapPolicy() == QFormLayout::WrapLongRows) {
+            gapToNames(form);
+        }
+        for (int row = 0; row < form->rowCount(); ++row) {
+            const QLayoutItem* name = form->itemAt(row, QFormLayout::LabelRole);
+            if (name && name->widget() && form->itemAt(row, QFormLayout::FieldRole)
+                && name->widget()->minimumSizeHint().width() <= widestName) {
+                names.insert(name->widget());
+            }
+        }
+    }
+    root->setProperty(FittedKey, true);
+    for (auto w : root->findChildren<QWidget*>()) {
+        const bool inside = sizedByOwner(w, root);
+        w->setProperty(SeenKey, true);
+        // a widget that keeps its own width: a reference row's buttons, the
+        // row's table alone giving way (register 771)
+        if (inside || names.count(w) || w->property("keepOwnWidth").toBool()) {
+            continue;
+        }
+
+        if (auto stack = qobject_cast<QStackedWidget*>(w)) {
+            countShownPage(stack);
+            constexpr const char* watchedKey = "taskPagesWatched";
+            if (!stack->property(watchedKey).isValid()) {
+                stack->setProperty(watchedKey, true);
+                connect(stack, &QStackedWidget::currentChanged, stack, [stack]() {
+                    countShownPage(stack);
+                });
+            }
+        }
+
+        if (auto box = qobject_cast<QGroupBox*>(w)) {
+            freeTitle(box, root);
+        }
+
+        // A container that will not go below its preferred width holds the
+        // whole panel however narrow its widgets can go: its policy made
+        // one that can shrink, growing as it did (Hole's form: Minimum in
+        // its .ui, 368 px of its 260 px minimum)
+        if (w->layout() && w->minimumWidth() == 0) {
+            QSizePolicy policy = w->sizePolicy();
+            switch (policy.horizontalPolicy()) {
+                case QSizePolicy::Minimum:
+                    policy.setHorizontalPolicy(QSizePolicy::Preferred);
+                    break;
+                case QSizePolicy::MinimumExpanding:
+                    policy.setHorizontalPolicy(QSizePolicy::Expanding);
+                    break;
+                case QSizePolicy::Fixed:
+                    policy.setHorizontalPolicy(QSizePolicy::Maximum);
+                    break;
+                case QSizePolicy::Ignored:
+                    // a form that asks for nothing is cut by the panel; a page
+                    // of a stack is made so while it is not shown
+                    if (!qobject_cast<QStackedWidget*>(w->parentWidget())) {
+                        policy.setHorizontalPolicy(QSizePolicy::Preferred);
+                    }
+                    break;
+                default:
+                    break;
+            }
+            if (policy != w->sizePolicy()) {
+                w->setSizePolicy(policy);
+            }
+        }
+
+        // One its parent's code places itself, by widths of its own
+        // (PMI's name with a button beside it), and one held below its text
+        // by a maximum: a minimum above either would push it over the next
+        // -- unless a look's own least width is above the maximum: then it is
+        // what holds the button (86 px each for the robot's "|<" and "<")
+        if (!w->parentWidget()->layout()
+            || (w->maximumWidth() < w->minimumSizeHint().width()
+                && w->minimumWidth() <= w->maximumWidth())) {
+            continue;
+        }
+        // never wider than Qt would have it
+        const bool choice = qobject_cast<QComboBox*>(w);
+        const int want =
+            choice ? fewLetters(w) : std::min(fewLetters(w), w->minimumSizeHint().width());
+        // a least width set here before is judged anew: the font may have changed
+        const QVariant before = w->property(FewKey);
+        const bool own = before.isValid() && before.toInt() == w->minimumWidth();
+        if (want <= 0
+            || (!own && w->minimumWidth() > 0 && w->minimumWidth() <= want && !choice
+                && !holdsNumber(w))) {
+            continue;
+        }
+        w->setMinimumWidth(want);
+        // for a blinking button to come back to (TaskFeatureParameters)
+        w->setProperty(FewKey, want);
+    }
+    // A form in a scroll area of its own is one more to be seen across without
+    // scrolling, unless it is far wider than a panel may be. A little over, in a
+    // look with wide margins, the panel is that much wider and nothing is cut
+    constexpr int widest = 344;
+    for (auto area : root->findChildren<QScrollArea*>()) {
+        const QWidget* form = area->widget();
+        if (form && form->layout() && area->widgetResizable() && area->minimumWidth() == 0
+            && leastOfArea(area) <= widest) {
+            area->setProperty(AreaKey, true);
+        }
+    }
+    // what was set above is not in the layouts yet, those in a layout least of all
+    for (auto layout : root->findChildren<QLayout*>()) {
+        layout->invalidate();
+    }
+    raiseFormFloors(root);
+}
+
+void TaskTextFit::fitButtons(QDialogButtonBox* box)
+{
+    for (auto button : box->buttons()) {
+        button->ensurePolished();
+        const int whole = wholeTextWidth(button);
+        if (whole > 0
+            && whole < std::max(button->minimumSizeHint().width(), button->minimumWidth())) {
+            button->setMinimumWidth(whole);
+        }
+    }
+}
 
 TaskTextFit::TaskTextFit(QWidget* panel, QScrollArea* area)
     : QObject(area)
@@ -436,19 +1041,31 @@ TaskTextFit::TaskTextFit(QWidget* panel, QScrollArea* area)
 bool TaskTextFit::raiseFormFloors(QWidget* panel)
 {
     bool moved = false;
-    constexpr const char *floorKey = "taskFormFloor";
-    const QList<QWidget*> all = panel->findChildren<QWidget*>();
-    // findChildren() lists a widget before its own children
+    std::vector<QWidget*> all;
+    collectShown(panel, all);
     for (auto it = all.crbegin(); it != all.crend(); ++it) {
         QWidget *w = *it;
-        QLayout *l = w->layout();
-        if (!l)
+        if (w->property(AreaKey).isValid()) {
+            auto area = static_cast<QScrollArea*>(w);
+            const int least = area->widget() ? leastOfArea(area) : 0;
+            if (least != area->minimumWidth()) {
+                area->setMinimumWidth(least);
+                moved = true;
+            }
             continue;
-        QVariant floor = w->property(floorKey);
+        }
+        QLayout *l = w->layout();
+        // a page not shown counts for nothing (countShownPage())
+        if (!l || w->property(PageKey).isValid())
+            continue;
+        QVariant floor = w->property(FloorKey);
         if (!floor.isValid()) {
             // a widget with a layout and no minimum of its own has 0 here:
-            // its least width is its layout's already
-            if (w->minimumWidth() <= 0)
+            // its least width is its layout's already, unless its code says
+            // less (TechDraw's field of a vector: 200 px of 280, and the field
+            // stood over its name)
+            if (w->minimumWidth() <= 0
+                && w->minimumSizeHint().width() >= leastOfLayout(l))
                 continue;
             bool scrolled = false;
             for (QWidget *p = w->parentWidget(); p && p != panel; p = p->parentWidget()) {
@@ -460,9 +1077,9 @@ bool TaskTextFit::raiseFormFloors(QWidget* panel)
             if (scrolled)
                 continue;
             floor = w->minimumWidth();
-            w->setProperty(floorKey, floor);
+            w->setProperty(FloorKey, floor);
         }
-        const int least = std::max(floor.toInt(), l->totalMinimumSize().width());
+        const int least = std::max(floor.toInt(), leastOfLayout(l));
         if (least != w->minimumWidth()) {
             w->setMinimumWidth(least);
             moved = true;
@@ -476,14 +1093,25 @@ void TaskTextFit::refresh() const
     // updateGeometry() tells the outermost layout of a parent only; the rows
     // inside it kept what their widgets asked before, until the next layout
     // pass, and the panel read the same least width with either set of widths
-    for (auto layout : panel->findChildren<QLayout*>()) {
-        layout->invalidate();
+    std::vector<QWidget*> shown {panel};
+    collectShown(panel, shown);
+    for (auto widget : shown) {
+        if (auto layout = widget->layout()) {
+            layout->invalidate();
+            for (auto inner : layout->findChildren<QLayout*>()) {
+                inner->invalidate();
+            }
+        }
     }
     // And every widget above a text, each once: not the layouts' own alone. A
     // splitter has none, and what it asked was kept in the layout it stands
     // in: a pattern's panel had its whole width for its least one
     std::set<QWidget*> told;
+    const std::set<QWidget*> counted(shown.begin(), shown.end());
     for (const Text& text : texts) {
+        if (!counted.count(text.widget)) {
+            continue;
+        }
         for (QWidget* w = text.widget; w && told.insert(w).second && w != panel;
              w = w->parentWidget()) {
             w->updateGeometry();
@@ -510,6 +1138,69 @@ int TaskTextFit::stepOf(int room) const
         }
     }
     return step;
+}
+
+// The names side by side in a panel are what the user chooses by: "Displacement
+// X", "Y" and "Z" were all "Dis...". Each has the letters it takes to be another
+// one than its neighbours
+void TaskTextFit::tellApart(std::vector<Text>& found)
+{
+    struct Name
+    {
+        Text* text;
+        QString whole;
+        QString cut;
+        int around;
+    };
+    std::map<const QWidget*, std::vector<Name>> boxes;
+    for (Text& text : found) {
+        QWidget* w = text.widget;
+        auto label = qobject_cast<QLabel*>(w);
+        auto button = qobject_cast<QAbstractButton*>(w);
+        if ((!label && !button) || text.few >= text.whole
+            || w->property(WidgetBlinker::BlinksKey).toBool()) {
+            continue;
+        }
+        const int takes = static_cast<int>(std::ceil(textRoom(w).takes - Room::Slack));
+        Name name {&text, label ? labelText(label) : plainText(button->text()), {},
+                   text.whole - takes};
+        name.cut = shortened(w, name.whole, text.few - name.around, 0);
+        boxes[w->parentWidget()].push_back(name);
+    }
+    for (auto& [box, names] : boxes) {
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            for (std::size_t j = i + 1; j < names.size(); ++j) {
+                Name& a = names[i];
+                Name& b = names[j];
+                if (a.whole == b.whole) {
+                    continue;
+                }
+                bool more = true;
+                while (more && a.cut == b.cut) {
+                    more = false;
+                    for (Name* name : {&a, &b}) {
+                        if (name->text->few < name->text->whole) {
+                            const int few = ++name->text->few;
+                            name->cut = few == name->text->whole
+                                ? name->whole
+                                : shortened(name->text->widget, name->whole, few - name->around, 0);
+                            more = true;
+                        }
+                    }
+                }
+            }
+        }
+        for (const Name& name : names) {
+            QWidget* w = name.text->widget;
+            const int few = w->property(FewKey).toInt();
+            if (few != name.text->few) {
+                if (w->minimumWidth() == few) {
+                    w->setMinimumWidth(name.text->few);
+                }
+                w->setProperty(FewKey, name.text->few);
+            }
+        }
+    }
 }
 
 void TaskTextFit::measure()
@@ -575,6 +1266,106 @@ void TaskTextFit::measure()
     need();
     high = std::max(high, panel->minimumSizeHint().height());
     given = stepOf(wholeNow);
+    measureForms();
+}
+
+void TaskTextFit::measureForms()
+{
+    // Every name beside its field, and the text of the field whole: what the
+    // page is opened at. Narrower, a form asks for less and wraps rows
+    std::vector<QFormLayout*> wrapped;
+    for (auto form : panel->findChildren<QFormLayout*>()) {
+        if (form->rowWrapPolicy() == QFormLayout::WrapLongRows) {
+            form->setRowWrapPolicy(QFormLayout::DontWrapRows);
+            wrapped.push_back(form);
+        }
+    }
+    std::vector<std::pair<QWidget*, int>> had;
+    for (const Text& text : texts) {
+        if (text.widget && text.wish > text.widget->minimumWidth()) {
+            had.emplace_back(text.widget, text.widget->minimumWidth());
+            text.widget->setMinimumWidth(text.wish);
+        }
+    }
+    // and the titles of its boxes
+    std::vector<std::pair<QWidget*, QVariant>> floors;
+    for (auto box : panel->findChildren<QGroupBox*>()) {
+        if (box->property(TitleKey).isValid() && box->isVisibleTo(panel)) {
+            const Room room = titleRoom(box);
+            floors.emplace_back(box, box->property(FloorKey));
+            box->setProperty(FloorKey,
+                             static_cast<int>(std::ceil(room.takes)) + box->width() - room.has);
+        }
+    }
+    wholeNow = std::max(wholeNow, need());
+    for (const auto& [box, floor] : floors) {
+        box->setProperty(FloorKey, floor);
+    }
+    for (const auto& [widget, width] : had) {
+        widget->setMinimumWidth(width);
+    }
+    for (auto form : wrapped) {
+        form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    }
+    need();
+}
+
+/** One least width for all the fields of a form that wraps its long rows. Qt
+ * judges row by row whether a name and its field stand side by side, and then
+ * has all such fields begin behind the widest of these names: one with a short
+ * name and a wide field was pushed past the form's edge by another's name. With
+ * the same width asked by each, a row is side by side only where all of them
+ * have the room.
+ */
+void TaskTextFit::evenFields(std::vector<Text>& found)
+{
+    std::map<const QWidget*, Text*> textOf;
+    for (Text& text : found) {
+        textOf[text.widget] = &text;
+    }
+    for (auto form : panel->findChildren<QFormLayout*>()) {
+        if (form->rowWrapPolicy() != QFormLayout::WrapLongRows) {
+            continue;
+        }
+        // a row may be added at any time
+        gapToNames(form);
+        if (auto holder = form->parentWidget()) {
+            holder->setProperty(WrapsKey, true);
+            watch(holder);
+            heighten(holder);
+        }
+        const auto each = [&](const auto& use) {
+            for (int row = 0; row < form->rowCount(); ++row) {
+                const QLayoutItem* name = form->itemAt(row, QFormLayout::LabelRole);
+                const QLayoutItem* field = form->itemAt(row, QFormLayout::FieldRole);
+                if (name && field && field->widget()) {
+                    auto it = textOf.find(field->widget());
+                    use(field->widget(), it == textOf.end() ? nullptr : it->second);
+                }
+            }
+        };
+        int width = form->property(FieldsKey).toInt();
+        each([&](QWidget* field, const Text* text) {
+            if (!field->isHidden()) {
+                width = std::max(width,
+                                 text ? text->few : QWidgetItem(field).minimumSize().width());
+            }
+        });
+        form->setProperty(FieldsKey, width);
+        each([&](QWidget* field, Text* text) {
+            if (field->maximumWidth() < width
+                || field->sizePolicy().horizontalPolicy() == QSizePolicy::Fixed) {
+                return;
+            }
+            if (text) {
+                text->wish = text->whole;
+                text->few = text->whole = width;
+            }
+            if (field->minimumWidth() < width || (text && field->minimumWidth() != width)) {
+                field->setMinimumWidth(width);
+            }
+        });
+    }
 }
 
 void TaskTextFit::give(int room)
@@ -671,6 +1462,32 @@ std::vector<int> TaskTextFit::state() const
     return res;
 }
 
+/** Gives a widget with a form that wraps the height its layout needs at the
+ * width it has. A splitter asks what stands in it for one least height,
+ * whatever the width, and so does a page with a fixed size policy: made narrow,
+ * the rows of a pattern's directions were squeezed to a few pixels. Where all
+ * above it ask by the width, it has that height and is left alone.
+ */
+void TaskTextFit::heighten(QWidget* holder)
+{
+    const QLayout* layout = holder->layout();
+    if (!layout || !holder->isVisible()) {
+        return;
+    }
+    const int needs =
+        layout->hasHeightForWidth() ? layout->minimumHeightForWidth(holder->width()) : 0;
+    if (!holder->property(OwnHeightKey).isValid()) {
+        if (holder->height() >= needs || holder->maximumHeight() < needs) {
+            return;
+        }
+        holder->setProperty(OwnHeightKey, holder->minimumHeight());
+    }
+    const int high = std::max(needs, holder->property(OwnHeightKey).toInt());
+    if (holder->minimumHeight() != high) {
+        holder->setMinimumHeight(high);
+    }
+}
+
 void TaskTextFit::watch(QWidget* widget)
 {
     constexpr const char* watchedKey = "taskTextWatched";
@@ -698,15 +1515,32 @@ void TaskTextFit::watchNumber(QAbstractSpinBox* box)
     });
 }
 
-void TaskTextFit::showHead(const QAbstractSpinBox* box)
+void TaskTextFit::watchEdit(QLineEdit* edit)
+{
+    constexpr const char* watchedKey = "taskEditWatched";
+    if (edit->property(watchedKey).isValid()) {
+        return;
+    }
+    edit->setProperty(watchedKey, true);
+    // as a number's
+    connect(edit, &QLineEdit::editingFinished, timer, qOverload<>(&QTimer::start));
+    connect(edit, &QLineEdit::textChanged, timer, [this, edit]() {
+        if (!edit->hasFocus()) {
+            timer->start();
+        }
+    });
+}
+
+void TaskTextFit::showHead(const QWidget* field)
 {
     // A line edit narrower than its text shows the end the cursor is at, the
     // last one: ".04 mm" of 44.04, which reads as a value (register 953)
-    QLineEdit* edit = editOf(box);
+    auto box = qobject_cast<const QAbstractSpinBox*>(field);
+    auto edit = box ? editOf(box) : const_cast<QLineEdit*>(qobject_cast<const QLineEdit*>(field));
     if (!edit || edit->hasFocus() || edit->cursorPosition() == 0) {
         return;
     }
-    const Room room = textRoom(box);
+    const Room room = textRoom(field);
     if (!room.fits()) {
         edit->setCursorPosition(0);
     }
@@ -718,17 +1552,41 @@ void TaskTextFit::check()
         return;
     }
     Base::StateLocker guard(busy);
+    fitAdded();
     std::vector<Text> found;
     for (auto w : panel->findChildren<QWidget*>()) {
         const QVariant few = w->property(FewKey);
         if (!few.isValid()) {
             continue;
         }
+        auto edit = qobject_cast<QLineEdit*>(w);
+        if (edit) {
+            watchEdit(edit);
+            showHead(edit);
+        }
         const int whole = wholeTextWidth(w);
         if (whole <= 0) {
             continue;
         }
         Text text {w, few.toInt(), std::max(whole, few.toInt())};
+        // A style sheet gives a button its own least width as it is first shown,
+        // on another tab long after fit(): 88 px for "Add"
+        if (qobject_cast<QPushButton*>(w) && w->testAttribute(Qt::WA_StyleSheet) && w->isVisible()
+            && !w->property(WidgetBlinker::BlinksKey).toBool() && w->minimumWidth() > text.whole
+            && w->minimumWidth() == w->minimumSizeHint().width()) {
+            w->setMinimumWidth(text.few);
+        }
+        // The text may have come after fit()
+        auto label = qobject_cast<QLabel*>(w);
+        constexpr int widestWhole = 250;
+        if ((label && isShortName(label))
+            || (text.whole <= widestWhole && w->parentWidget()->property(WholeKey).toBool())) {
+            text.few = text.whole;
+            if (few.toInt() != text.few && w->minimumWidth() == few.toInt()) {
+                w->setMinimumWidth(text.few);
+                w->setProperty(FewKey, text.few);
+            }
+        }
         if (w->property(WidgetBlinker::BlinksKey).toBool()) {
             // Of the two texts it blinks between while it waits for a pick the
             // longer one: measured by the one it shows, the whole panel was
@@ -750,7 +1608,7 @@ void TaskTextFit::check()
                 }
             }
         }
-        if (auto box = qobject_cast<QAbstractSpinBox*>(w)) {
+        if (holdsNumber(w)) {
             // A number has no short form: the panel's least width counts it
             // whole, and the names beside it give way first (register 953).
             // It does not shrink again, or a value dragged across 9.99 moved
@@ -782,8 +1640,10 @@ void TaskTextFit::check()
                 w->setProperty(NumberKey, width);
             }
             text.few = text.whole = width;
-            watchNumber(box);
-            showHead(box);
+            if (auto box = qobject_cast<QAbstractSpinBox*>(w)) {
+                watchNumber(box);
+                showHead(box);
+            }
         }
         else if (auto box = qobject_cast<QComboBox*>(w)) {
             connect(box, &QComboBox::currentTextChanged, timer, qOverload<>(&QTimer::start),
@@ -794,8 +1654,9 @@ void TaskTextFit::check()
                 continue;
             }
             text.from = old.from;
-            // its text changed while it had the old one's width
-            if (old.whole != text.whole && w->minimumWidth() == old.whole) {
+            // its text changed while it had the old one's width; a form's field
+            // has the width of all of them
+            if (old.wish == 0 && old.whole != text.whole && w->minimumWidth() == old.whole) {
                 w->setMinimumWidth(text.whole);
             }
         }
@@ -803,6 +1664,13 @@ void TaskTextFit::check()
         watch(w);
         for (QWidget* p = w->parentWidget(); p && p != panel; p = p->parentWidget()) {
             watch(p);
+        }
+    }
+    evenFields(found);
+    tellApart(found);
+    for (auto box : panel->findChildren<QGroupBox*>()) {
+        if (box->property(TitleKey).isValid()) {
+            watch(box);
         }
     }
     texts = std::move(found);
@@ -850,11 +1718,20 @@ bool TaskTextFit::eventFilter(QObject* watched, QEvent* event)
                 timer->start();
             }
             break;
+        case QEvent::Show:
+            if (watched->property(WrapsKey).isValid()) {
+                heighten(static_cast<QWidget*>(watched));
+            }
+            break;
         case QEvent::Resize:
+            if (watched->property(WrapsKey).isValid()) {
+                heighten(static_cast<QWidget*>(watched));
+            }
             if (area && watched == area->viewport() && !busy) {
                 giveForRoom();
             }
-            else if (qobject_cast<QAbstractSpinBox*>(watched) && !busy) {
+            else if ((qobject_cast<QAbstractSpinBox*>(watched) || qobject_cast<QLineEdit*>(watched))
+                     && !busy) {
                 timer->start();  // its edit has the new size after this event
             }
             break;
@@ -894,14 +1771,39 @@ bool TaskTextFit::eventFilter(QObject* watched, QEvent* event)
 
 bool TaskTextFit::paintCut(QWidget* widget)
 {
+    if (widget->property(TitleKey).isValid()) {
+        auto box = static_cast<QGroupBox*>(widget);
+        const Room room = titleRoom(box);
+        if (room.fits()) {
+            return false;
+        }
+        QStyleOptionGroupBox opt = boxOption(box);
+        opt.text = shortened(box, opt.text, room.has, Qt::TextShowMnemonic);
+        QStylePainter(box).drawComplexControl(QStyle::CC_GroupBox, opt);
+        return true;
+    }
     if (!widget->property(FewKey).isValid() || qobject_cast<ElideCheckBox*>(widget)
         || qobject_cast<ElideLabel*>(widget) || qobject_cast<QAbstractSpinBox*>(widget)
-        || qobject_cast<QComboBox*>(widget)) {
+        || qobject_cast<QLineEdit*>(widget)) {
         return false;  // the first two do it themselves; a number: showHead()
     }
     const Room room = textRoom(widget);
     if (room.fits()) {
         return false;
+    }
+    if (auto choice = qobject_cast<QComboBox*>(widget)) {
+        // Qt ends a choice's text wherever its room does, within a letter; one
+        // that can be typed in is a line edit
+        if (choice->isEditable()) {
+            return false;
+        }
+        QStyleOptionComboBox opt = choiceOption(choice);
+        opt.currentText = shortened(choice, opt.currentText, room.has, 0);
+        QStylePainter painter(choice);
+        painter.setPen(choice->palette().color(QPalette::Text));
+        painter.drawComplexControl(QStyle::CC_ComboBox, opt);
+        painter.drawControl(QStyle::CE_ComboBoxLabel, opt);
+        return true;
     }
     if (auto label = qobject_cast<QLabel*>(widget)) {
         if (label->frameShape() != QFrame::NoFrame) {
@@ -932,6 +1834,9 @@ bool TaskTextFit::paintCut(QWidget* widget)
 
 bool TaskTextFit::showsCut(const QWidget* widget)
 {
+    if (widget && widget->property(TitleKey).isValid()) {
+        return !titleRoom(static_cast<const QGroupBox*>(widget)).fits();
+    }
     if (!widget || !widget->property(FewKey).isValid()) {
         return false;
     }
@@ -947,9 +1852,22 @@ bool TaskTextFit::showWholeTip(QWidget* widget, QHelpEvent* event)
     auto label = qobject_cast<QLabel*>(widget);
     auto number = qobject_cast<QAbstractSpinBox*>(widget);
     auto choice = qobject_cast<QComboBox*>(widget);
-    const QString whole = label ? labelText(label)
+    auto edit = qobject_cast<QLineEdit*>(widget);
+    auto box = qobject_cast<QGroupBox*>(widget);
+    if (box) {
+        // over the title only: what is in the box has tool tips of its own
+        const QStyleOptionGroupBox opt = boxOption(box);
+        const QRect title =
+            box->style()->subControlRect(QStyle::CC_GroupBox, &opt, QStyle::SC_GroupBoxLabel, box);
+        if (event->pos().y() > title.bottom()) {
+            return false;
+        }
+    }
+    const QString whole = box  ? plainText(box->title())
+        : label                ? labelText(label)
         : number                ? number->text()
         : choice                ? choice->currentText()
+        : edit                  ? edit->displayText()
                                 : plainText(static_cast<QAbstractButton*>(widget)->text());
     QString tip = widget->toolTip();
     if (tip.isEmpty()) {

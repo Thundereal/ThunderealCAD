@@ -581,7 +581,7 @@ private:
             Gui::Selection().clearSelection();
 
             // Show dialog and let user pick plane
-            PartDesignGui::showTaskDialog(new PartDesignGui::TaskDlgFeaturePick(planes, status, acceptFunction,
+            Gui::Control().showDialog(new PartDesignGui::TaskDlgFeaturePick(planes, status, acceptFunction,
                                                                                 processFunction, true, rejectFunction));
         }
     }

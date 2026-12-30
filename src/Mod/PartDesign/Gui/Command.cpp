@@ -749,7 +749,7 @@ void CmdPartDesignNewSketch::activated(int iMsg)
                                                  QStringLiteral("Sketcher_Sketch"),
                                                  QObject::tr("Sketch attachment"));
         task->editAfterClose();
-        PartDesignGui::showTaskDialog(task);
+        Gui::Control().showDialog(task);
     }
 }
 
@@ -1118,7 +1118,7 @@ void prepareProfileBased(PartDesign::Body *pcActiveBody, Gui::Command* cmd, cons
 
         Gui::Selection().clearSelection();
         pickDlg = new PartDesignGui::TaskDlgFeaturePick(sketches, status, accepter, sketch_worker, true);
-        PartDesignGui::showTaskDialog(pickDlg);
+        Gui::Control().showDialog(pickDlg);
     }
     else {
         sketch_worker({*firstFreeSketch});

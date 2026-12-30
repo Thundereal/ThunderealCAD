@@ -25,7 +25,7 @@ namespace Gui
  * A button, a label or a line edit's placeholder, or the item a combo box
  * shows (a pattern's "Select reference..."). A button keeps the width of the
  * wider text while it blinks, a combo box the width it grew to, so the panel
- * does not jump with the texts, and is given back its own (or the one PartDesign's fitTaskWidgets()
+ * does not jump with the texts, and is given back its own (or the one TaskTextFit::fit()
  * set meanwhile, property "fitMinWidth") once it stops. A combo box follows
  * the item it shows -- a Path pattern's, refilled after each pick, shows the
  * path taken so far -- and does not blink while its list is open.

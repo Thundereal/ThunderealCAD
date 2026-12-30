@@ -200,8 +200,9 @@ TrimPanel::TrimPanel(ViewProviderTrim* vp, Surface::Trim* obj)
         row->addWidget(b);
     }
     grid->addLayout(row, 2, 0, 1, 2);
+    // a line of its own: beside three numbers there is no room for the name
+    grid->addWidget(new QLabel(tr("Direction"), cut), 3, 0, 1, 2);
     auto dirRow = new QHBoxLayout;
-    dirRow->addWidget(new QLabel(tr("Direction"), cut));
     const char* axes[3] = {"directionX", "directionY", "directionZ"};
     for (int i = 0; i < 3; ++i) {
         direction[i] = new QDoubleSpinBox(cut);
@@ -212,10 +213,10 @@ TrimPanel::TrimPanel(ViewProviderTrim* vp, Surface::Trim* obj)
                                     "the faces' normals"));
         dirRow->addWidget(direction[i]);
     }
-    grid->addLayout(dirRow, 3, 0, 1, 2);
+    grid->addLayout(dirRow, 4, 0, 1, 2);
     mutual = new QCheckBox(tr("Cut the tools' surfaces too"), cut);
     mutual->setObjectName(QStringLiteral("checkMutual"));
-    grid->addWidget(mutual, 4, 0, 1, 2);
+    grid->addWidget(mutual, 5, 0, 1, 2);
     layout->addWidget(cut);
 
     auto sides = new QGroupBox(tr("Kept"), this);

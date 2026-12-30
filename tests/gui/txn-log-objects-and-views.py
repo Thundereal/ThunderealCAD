@@ -45,9 +45,9 @@ Claims:
      and counts the rest (the user: the tip had no limit and ran past the screen);
   8. the Name's tooltip says the step in words (the user: "make it use human readable
      words to describe the operations"), not its script: the taller plate's
-     "Taller plate -- your step", "Changed Plate (Box): Height 10 mm -> 20 mm" and "and
-     the recompute of" its shape; the first step "Made Plate (Box), Shaft (Cylinder)";
-     the recolour "Display of Plate (Box): Line Width 2 -> 4".
+     name alone -- whose step it was and in which view stand below it --
+     "Changed Plate (Box): Height 10 mm -> 20 mm" and "and the recompute of" its shape;
+     the first step "Made Plate (Box), Shaft (Cylinder)"; the recolour "Display of Plate (Box): Line Width 2 -> 4".
 """
 import os
 import re
@@ -500,8 +500,14 @@ def run():
         rows.scrollToTop()
         t = tip("Taller plate")
         note("INFO the taller plate's tip: %s" % t.replace("\n", " / "))
-        check("8. the taller plate's tip: its name and kind in words",
-              "Taller plate -- your step" in t, t)
+        # the user: whose step and in which view are in the text below already
+        check("8. the taller plate's tip: its first line is its name alone",
+              t.splitlines()[:1] == ["Taller plate"], t)
+        for name in ("In the 3D view", "In the page"):
+            t = tip(name)
+            check("8. a step made in a view, '%s': its first line is its name alone" % name,
+                  t.splitlines()[:1] == [name], t)
+        t = tip("Taller plate")
         check("8. what it changed, before and after",
               "Changed Plate (Box): Height 10 mm -> 20 mm" in t, t)
         check("8. and its recompute in one line", "and the recompute of" in t, t)

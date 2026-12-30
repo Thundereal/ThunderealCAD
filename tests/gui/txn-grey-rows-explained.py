@@ -188,7 +188,7 @@ def run():
         step = panel.last("user")
         name = panel.tip(step, "Name")
         check("3. a step's Name has its summary as before",
-              name.startswith("Thicker -- your step") and "record" not in name, name)
+              name.startswith("Thicker Changed Plate") and "record" not in name, name)
         check("3. ... and its Kind none", panel.tip(step, "Kind") == "")
 
         boxes_ = [b for b in panel.log.findChildren(QtWidgets.QCheckBox)

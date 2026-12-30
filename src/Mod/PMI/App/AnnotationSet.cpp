@@ -147,7 +147,7 @@ void AnnotationSet::onChanged(const App::Property* prop)
         for (auto obj : _callouts) {
             left = left || !now.count(obj);
         }
-        if (left) {
+        if (left && !Callout::placesPutBack(getDocument())) {
             for (auto obj : Group.getValues()) {
                 auto callout = freecad_cast<Callout*>(obj);
                 if (callout && callout->AutoPlace.getValue() && !callout->isTouched()) {

@@ -249,6 +249,12 @@ public:
     /// as it needs
     static std::u32string number(double value, int decimals = -1);
 
+    /// Whether an undo, a redo or a cancel is putting \a doc back into a
+    /// state its history has, and with it the place of each callout: nothing
+    /// is to be placed again for what it writes (register 1489). Without the
+    /// history a recompute made after the step is not taken back
+    static bool placesPutBack(const App::Document* doc);
+
 protected:
     /// Placed anew by what a user did, no recompute: Automatic chosen, put on
     /// another element

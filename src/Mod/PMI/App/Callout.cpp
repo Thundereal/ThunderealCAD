@@ -1098,10 +1098,15 @@ int Callout::autoSlot(const gp_Ax3& mine, double h) const
     return slot;
 }
 
+bool Callout::placesPutBack(const App::Document* doc)
+{
+    return doc && doc->isPerformingTransaction() && doc->getTransactionLog();
+}
+
 void Callout::touchLaterSlots() const
 {
     auto set = getSet();
-    if (!set) {
+    if (!set || placesPutBack(getDocument())) {
         return;
     }
     bool after = false;

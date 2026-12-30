@@ -766,7 +766,7 @@ MenuItem* StdWorkbench::setupMenuBar() const
     // standard views, the main window's bars one at the end
     // (docs/HandsOnQueue.md entry 101)
     *view << "Std_ViewCreate" <<"Std_OrthographicCamera" << "Std_PerspectiveCamera" << "Std_MainFullscreen" << "Separator"
-          << stdviews << "Std_SplitView" << "Std_FreezeViews" << "Std_DrawStyle" << "Std_DisplayStyle" << "Std_SelOptions"
+          << stdviews << "Std_ViewDirection" << "Std_SplitView" << "Std_FreezeViews" << "Std_DrawStyle" << "Std_DisplayStyle" << "Std_SelOptions"
           << "Separator" << view3d << zoom
           << "Std_ViewDockUndockFullscreen" << "Std_AxisCross" << "Std_ToggleClipPlane" << "Std_ClipPlaneDragger"
           << "Std_TextureMapping"

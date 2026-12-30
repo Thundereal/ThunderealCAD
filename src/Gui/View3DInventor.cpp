@@ -424,6 +424,7 @@ void View3DInventor::print(QPrinter* printer)
 
     QRect rect = printer->pageLayout().paintRectPixels(printer->resolution());
     QImage img;
+    const View3DInventorViewer::NoRotationCenter noMark(_viewer);
     _viewer->imageFromFramebuffer(rect.width(), rect.height(), 8, QColor(255,255,255), img);
     p.drawImage(0,0,img);
     p.end();

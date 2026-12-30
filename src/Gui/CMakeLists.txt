@@ -557,6 +557,7 @@ SET(Dialog_CPP_SRCS
     TaskDlgRelocation.cpp
     DlgCheckableMessageBox.cpp
     TaskCSysDragger.cpp
+    TaskViewDirection.cpp
     DlgUndoRedo.cpp
     InputVector.cpp
     Placement.cpp
@@ -606,6 +607,7 @@ SET(Dialog_HPP_SRCS
     DlgExpressionInput.h
     TaskDlgRelocation.h
     TaskCSysDragger.h
+    TaskViewDirection.h
     DlgUndoRedo.h
     InputVector.h
     Placement.h

@@ -211,6 +211,9 @@ public:
     /// Bound box from the CasCade shape
     Base::BoundBox3d getBoundBox(void)const override;
     bool getCenterOfGravity(Base::Vector3d& center) const override;
+    /// The center of an arc, the middle of a round face's axis -- the center of
+    /// gravity lies beside them -- and of anything else the center of gravity
+    bool getTurningCenter(Base::Vector3d& center) const override;
     bool getRotation(Base::Rotation& rot) const override;
     static void convertTogpTrsf(const Base::Matrix4D& mtrx, gp_Trsf& trsf);
     static void convertToMatrix(const gp_Trsf& trsf, Base::Matrix4D& mtrx);

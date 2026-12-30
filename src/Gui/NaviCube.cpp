@@ -2762,6 +2762,7 @@ void NaviCubeShared::handleMenu(QWidget *parent) {
         "Std_ViewIsometric",
         "Std_ViewDimetric",
         "Std_ViewTrimetric",
+        "Std_ViewDirection",
         0,
         "Std_ViewFitAll",
     };

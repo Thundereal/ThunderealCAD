@@ -179,4 +179,9 @@ bool ComplexGeoData::getCenterOfGravity(Base::Vector3d& unused) const
     return false;
 }
 
+bool ComplexGeoData::getTurningCenter(Base::Vector3d& center) const
+{
+    return getCenterOfGravity(center);
+}
+
 // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)

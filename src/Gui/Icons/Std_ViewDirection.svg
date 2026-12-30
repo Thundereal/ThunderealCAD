@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64" version="1.1">
+  <defs>
+    <linearGradient id="left" x1="14" y1="26" x2="30" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#729fcf"/>
+      <stop offset="1" stop-color="#3465a4"/>
+    </linearGradient>
+    <linearGradient id="right" x1="50" y1="26" x2="34" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3465a4"/>
+      <stop offset="1" stop-color="#204a87"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#0b1521" stroke-width="2" stroke-linejoin="round">
+    <path fill="#a9c6e8" d="M32 17 48 25 32 33 16 25z"/>
+    <path fill="url(#left)" d="M16 25 32 33V51L16 43z"/>
+    <path fill="url(#right)" d="M48 25 32 33V51L48 43z"/>
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#302b00" stroke-width="8" d="M7 40C5 52 18 60 33 60c11 0 20-4 23-10"/>
+    <path stroke="#edd400" stroke-width="4" d="M7 40C5 52 18 60 33 60c11 0 20-4 23-10"/>
+  </g>
+  <path fill="#edd400" stroke="#302b00" stroke-width="2" stroke-linejoin="round" d="M59 37 63 52 48 49z"/>
+</svg>

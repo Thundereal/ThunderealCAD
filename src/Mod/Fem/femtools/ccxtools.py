@@ -443,18 +443,17 @@ class FemToolsCcx(QtCore.QRunnable, QtCore.QObject):
             )
 
         ccx_stdout = None
-        ccx_stderr = None
         try:
-            p = subprocess.Popen(
-                [self.ccx_binary],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                shell=False,
-                startupinfo=femutils.startProgramInfo(""),
-            )
-            ccx_stdout, ccx_stderr = p.communicate()
-            if ccx_binary_sig in str(ccx_stdout):
+            ccx_stdout, ret_code = femutils.ask_ccx(self.ccx_binary)
+            if ccx_binary_sig in ccx_stdout:
                 self.ccx_binary_present = True
+            elif not ccx_stdout and ret_code == 201:
+                # it ends as ccx does: whether it is, the run shows
+                self.ccx_binary_present = True
+                FreeCAD.Console.PrintWarning(
+                    f"CalculiX '{self.ccx_binary}' gave no answer when asked how it is used, "
+                    "it is run all the same.\n"
+                )
             else:
                 error_message = self.tr("FEM: wrong ccx binary")
                 if FreeCAD.GuiUp:
@@ -542,18 +541,8 @@ class FemToolsCcx(QtCore.QRunnable, QtCore.QObject):
         import re
         from platform import system
 
-        ccx_stdout = None
-        ccx_stderr = None
         # Now extract the version number
-        p = subprocess.Popen(
-            [self.ccx_binary, "-v"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            shell=False,
-            startupinfo=femutils.startProgramInfo(""),
-        )
-        ccx_stdout, ccx_stderr = p.communicate()
-        ccx_stdout = ccx_stdout.decode()
+        ccx_stdout, _ = femutils.ask_ccx(self.ccx_binary, "-v")
         m = re.search(r"(\d+).(\d+)", ccx_stdout)
         if m is None:
             return (float("nan"), float("nan"))

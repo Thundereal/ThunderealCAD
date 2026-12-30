@@ -16618,6 +16618,158 @@ class FolderSaveCases(unittest.TestCase):
         doc = self.track(FreeCAD.openDocument(to))
         self.assertEqual(self.content(doc), b"one")
 
+    def away(self, path):
+        """The folder is gone for good; what this gives brings it back"""
+        os.rename(path, path + "Away")
+
+        def back():
+            if os.path.isdir(path):
+                shutil.rmtree(path)
+            os.rename(path + "Away", path)
+
+        return back
+
+    def testAFolderGoneForGoodIsNoDeadEnd(self):
+        # Refused, and with a word everything else is saved, in every form, with
+        # the history; what is missing is named there, and still the document's
+        heard = []
+
+        made_anew = []
+
+        def listen(_notifier, message, level):
+            if str(level) == "Warning" and "not in what is saved" in message:
+                heard.append(message)
+            if str(level) == "Warning" and "was made anew at" in message:
+                made_anew.append(message)
+
+        for where in ("here", "folder", "TStd", "FCStd", "saveAs"):
+            for older in (False, True):
+                with self.subTest(where=where, older=older):
+                    name = "Gone%s%d" % (where, older)
+                    doc, path = self.withFile(name)
+                    if older:
+                        # The first content is a state of the history alone
+                        self.setFile(doc, b"two")
+                        doc.save()
+                        FreeCAD.closeDocument(doc.Name)
+                        doc = self.track(FreeCAD.openDocument(path))
+                        doc.UndoMode = 1
+                    self.edit(doc, "more", lambda d: setattr(
+                        d.addObject("App::FeatureTest", "More"), "String", "mine"))
+                    back = self.away(path)
+                    to = os.path.join(self.dir, name + "To")
+                    if where == "here":
+                        to, save = path, doc.save
+                    elif where == "folder":
+                        os.makedirs(to)
+                        save = functools.partial(doc.saveCopy, to)
+                    elif where == "saveAs":
+                        to += ".TStd"
+                        save = functools.partial(doc.saveAs, to)
+                    else:
+                        to += "." + where
+                        save = functools.partial(doc.saveCopy, to)
+                    with self.assertRaisesRegex(Exception, "Not saved.*cannot be read now") as ctx:
+                        save()
+                    self.assertIn("(F)", str(ctx.exception))
+                    self.assertNotIn("transient", str(ctx.exception))
+                    # An FCStd has no history to be without
+                    said = older and where != "FCStd"
+                    self.assertEqual("older states" in str(ctx.exception), said, ctx.exception)
+                    del heard[:], made_anew[:]
+                    FreeCAD.Console.AttachObserver(listen)
+                    try:
+                        save(leaveOutUnread=True)
+                    finally:
+                        FreeCAD.Console.DetachObserver(listen)
+                    self.assertEqual(len(heard), 1 + said, heard)
+                    # The place of a drive that dropped is a folder on some systems
+                    self.assertEqual(len(made_anew), int(where == "here"), made_anew)
+                    if where == "here":
+                        self.assertIn(os.path.basename(path), made_anew[0])
+                    self.assertTrue(doc.F.File)
+                    # The word is good for one save
+                    if where in ("folder", "TStd", "FCStd"):
+                        with self.assertRaisesRegex(Exception, "cannot be read now"):
+                            save()
+                    # Beside the open one, which has the name
+                    made = to
+                    if where == "here":
+                        self.assertTrue(os.path.isfile(os.path.join(path, "Document.xml")))
+                        made = shutil.copytree(path, to + "Made")
+                    elif where == "saveAs":
+                        made = shutil.copy(to, os.path.join(self.dir, name + "Made.TStd"))
+                    new = self.track(FreeCAD.openDocument(made))
+                    self.assertEqual(new.More.String, "mine")
+                    self.assertFalse(new.F.File)
+                    self.assertIn("missing", new.F.getStatusString())
+                    FreeCAD.closeDocument(new.Name)
+                    # The folder is there again: a later save has it all
+                    if where != "here":
+                        back()
+                        content = b"two" if older else b"one"
+                        self.assertEqual(self.content(doc), content)
+                        save()
+                        FreeCAD.closeDocument(doc.Name)
+                        doc = self.track(FreeCAD.openDocument(to))
+                        self.assertEqual(self.content(doc), content)
+                    FreeCAD.closeDocument(doc.Name)
+
+    def testAStateLeftOutIsRefusedByName(self):
+        # An older state whose file went missing with the folder: the rest of it is
+        # put back, and what is not is named, as for any file a history lacks
+        heard = []
+
+        def listen(_notifier, message, _level):
+            if "was not taken back" in message:
+                heard.append(message)
+
+        doc, path = self.withFile("States")
+        first = max(v["num"] for v in doc.getTransactionVersions())
+        self.setFile(doc, b"two")
+        doc.save()
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        self.away(path)
+        to = os.path.join(self.dir, "States.TStd")
+        doc.saveCopy(to, leaveOutUnread=True)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(to))
+        FreeCAD.Console.AttachObserver(listen)
+        try:
+            doc.restoreTransactionVersion(first)
+        finally:
+            FreeCAD.Console.DetachObserver(listen)
+        self.assertEqual(len(heard), 1, heard)
+        self.assertIn("F, File", heard[0])
+        self.assertFalse(doc.F.File)
+
+    def testAPlaceThatIsGoneIsNotAsked(self):
+        # The folder's own place, a stick say: nothing can be written there, which
+        # is what is said. A file stands there now, in which no folder can be made
+        doc, path = self.withFile("Stick")
+        inner = os.path.join(self.dir, "Drive", "Inner")
+        os.makedirs(inner)
+        doc.saveAs(inner)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(inner))
+        doc.F.Label = "Other"
+        drive = os.path.dirname(inner)
+        os.rename(drive, drive + "Away")
+        with open(drive, "wb") as f:
+            f.write(b"no folder")
+        for leaveOut in (False, True):
+            began = time.monotonic()
+            with self.assertRaisesRegex(Exception, "Not saved.*is not there") as ctx:
+                doc.save(leaveOutUnread=leaveOut)
+            self.assertNotIn("cannot be read now", str(ctx.exception))
+            # Nor waited for: no other program is saving it
+            self.assertLess(time.monotonic() - began, 10)
+        os.remove(drive)
+        os.rename(drive + "Away", drive)
+        doc.save()
+        self.assertEqual(self.content(doc), b"one")
+
     def testValuesInMemoryNeedNoFolder(self):
         # A shape, a text and a card are here, whatever becomes of their files:
         # a folder out of reach, or one file another program has, stops no save

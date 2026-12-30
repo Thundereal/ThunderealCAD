@@ -6264,6 +6264,9 @@ fc_add_gui_test(GuiPanelsKnowTheirNames_tests_run panels-know-their-names.py
 fc_add_gui_test(GuiPointsArePickedWithTheMouse_tests_run points-are-picked-with-the-mouse.py
                 --timeout 180)
 
+# The Addon Manager opens, lists an addon and shows its page (register 1527)
+fc_add_gui_test(GuiAddonManagerOpens_tests_run addon-manager-opens.py --timeout 120)
+
 # BIM's Wall, Window, Column and others, waiting for a point, end when Line or
 # another workbench is started (register 1519)
 fc_add_gui_test(GuiBimToolsGiveWay_tests_run bim-tools-give-way.py --timeout 300)

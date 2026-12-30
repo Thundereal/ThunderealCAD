@@ -21,6 +21,7 @@
 # *                                                                         *
 # ***************************************************************************
 
+import datetime
 import unittest
 import os
 import sys
@@ -35,6 +36,7 @@ from addonmanager_utilities import (
     get_assigned_string_literal,
     get_macro_version_from_file,
     run_interruptable_subprocess,
+    short_date,
 )
 
 
@@ -51,6 +53,13 @@ class TestUtilities(unittest.TestCase):
             show = ["cmd", "/c", "type"] if sys.platform == "win32" else ["cat"]
             done = run_interruptable_subprocess(show + [path])
         self.assertEqual(done.stdout, "K\ufffdche\n")
+
+    def test_the_day_of_a_file(self):
+        """The day a file was changed is told, its time may have a fraction (1527)"""
+        day = datetime.datetime(2026, 11, 23, 12, 30, 15, 500000)
+        text = short_date(day.timestamp())
+        for part in ("23", "11", "26"):
+            self.assertIn(part, text)
 
     def setUp(self):
         self.test_dir = os.path.join(

@@ -167,11 +167,7 @@ class PackageDetails(QtWidgets.QWidget):
             date = ""
             installed_version_string = "<h3>"
             if repo.updated_timestamp:
-                date = (
-                    QtCore.QDateTime.fromTime_t(repo.updated_timestamp)
-                    .date()
-                    .toString(QtCore.Qt.SystemLocaleShortDate)
-                )
+                date = utils.short_date(repo.updated_timestamp)
             if version and date:
                 installed_version_string += (
                     translate("AddonsInstaller", "Version {version} installed on {date}").format(

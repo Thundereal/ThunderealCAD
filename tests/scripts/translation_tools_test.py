@@ -30,7 +30,10 @@ What is checked (docs/TranslationRefresh.md tells what the tools are for):
   - qApp->translate( is respelled within its line, and nothing else is;
   - a text that would leave the .ts while a translate call still asks for it is told apart
     from one that left the code and from one of a generated file;
-  - a tool that crashes, fails or hangs stops the run.
+  - a tool that crashes, fails or hangs stops the run;
+  - the file a build makes of a cog template is made in the copy, named as the CMakeLists.txt
+    names it, and nothing in the tree; a template that fails or gives nothing stops the run.
+    With cogapp (else skipped, and said so): its text is in the copy lupdate reads.
   With lupdate of Qt 6 on PATH (else these rows are skipped, and say so): the vanish check
   stops a real run and leaves the .ts as it was; the same run with the respelling keeps the
   text; and the own mark comes through lupdate, lconvert and lrelease. With lrelease on
@@ -822,6 +825,7 @@ def test_updatets(top):
     )
 
     here = os.getcwd()
+    cog = list(updatets.COG)
     saved = dict(updatets.EXCLUDED_FILES)
     os.chdir(tree)
     try:
@@ -874,6 +878,74 @@ def test_updatets(top):
             isinstance(result, SystemExit) and "was not back after 1 s" in str(result),
             str(result),
         )
+
+        # cog: a stand-in that says what it was given, so these run everywhere
+        write(
+            os.path.join(module, "CMakeLists.txt"),
+            "generate_from_cog(TinyParams.cog.cpp TinyParams.inl ${TinyParams_DEPS})\n",
+        )
+        stand_in = (
+            "import sys; name = sys.argv[-1]; out = sys.argv[-2];"
+            "open(out, 'wb').write(('// made of ' + name + chr(10)).encode())"
+        )
+        copy = os.path.join(top, "copy")
+
+        def copied(code):
+            shutil.rmtree(copy, ignore_errors=True)
+            updatets.COG[:] = [sys.executable, "-c", code] if code else cog
+            result, said = quiet(updatets.make_copy, entry, taken, copy)
+            made = os.path.join(copy, "TinyParams.inl")
+            return result, said, read(made).decode() if os.path.isfile(made) else None
+
+        tree_before = snapshot(module)
+        result, said, made = copied(stand_in)
+        row(
+            "updatets: what cog makes of a template is in the copy only, named as CMake names it",
+            not isinstance(result, SystemExit)
+            and result[0] == taken + ["./TinyParams.inl"]
+            and made == "// made of TinyParams.cog.cpp\n"
+            and not os.path.exists(os.path.join(copy, "TinyParams.inl.made"))
+            and "TinyParams.inl is made of TinyParams.cog.cpp" in said
+            and snapshot(module) == tree_before,
+            repr((result, made)) + said,
+        )
+        result, said, made = copied("import sys; sys.exit('no such module')")
+        row(
+            "updatets: a template cog fails on stops the run and says which",
+            isinstance(result, SystemExit)
+            and "making TinyParams.inl of TinyParams.cog.cpp" in str(result)
+            and "no such module" in str(result),
+            str(result),
+        )
+        result, said, made = copied("import sys; open(sys.argv[-2], 'w')")
+        row(
+            "updatets: a template cog makes nothing of stops the run",
+            isinstance(result, SystemExit)
+            and "cog made nothing of TinyParams.cog.cpp" in str(result),
+            str(result),
+        )
+        name = "updatets: with cogapp, the text a template makes is in the copy"
+        p = subprocess.run([sys.executable, "-c", "import cogapp"], capture_output=True)
+        if p.returncode:
+            skip(name, "no cogapp for this python")
+        else:
+            template = os.path.join(module, "TinyParams.cog.cpp")
+            plain = read(template).decode()
+            write(
+                template,
+                "/*[[[cog\n"
+                "import cog\n"
+                "cog.outl('return QT_TRANSLATE_NOOP(\"Tiny\", \"Made %s\");' % 'by cog')\n"
+                "]]]*/\n//[[[end]]]\n",
+            )
+            result, said, made = copied("")
+            row(
+                name,
+                made is not None and 'QT_TRANSLATE_NOOP("Tiny", "Made by cog")' in made,
+                str(result) + repr(made),
+            )
+            write(template, plain)
+        updatets.COG[:] = [sys.executable, "-c", stand_in]
 
         lupdate = shutil.which("lupdate6") or shutil.which("lupdate")
         version = ""
@@ -943,6 +1015,7 @@ def test_updatets(top):
         )
     finally:
         os.chdir(here)
+        updatets.COG[:] = cog
         updatets.EXCLUDED_FILES.clear()
         updatets.EXCLUDED_FILES.update(saved)
 

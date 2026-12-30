@@ -181,7 +181,6 @@ public:
 
 private:
     Sketcher::SketchObject* sketch;
-    Sketcher::Constraint* Constr;
     int ConstrNbr;
     bool success;
     /// What the value box opened on: OK on it untyped changes nothing

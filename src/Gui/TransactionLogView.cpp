@@ -925,7 +925,9 @@ private:
  * last, and those it is in are asked anew when their number changes: a dock,
  * the main window and a window's own least size ask for no height by a width,
  * and two lines at any width were 30 px the panel kept for nothing (register
- * 1471). Two before it has a width.
+ * 1471). One before it has a width: a dock takes the least height as it
+ * opens, gives way where that grows, and keeps what it has where it shrinks
+ * (register 1526).
  */
 class TwoPartRow: public QLayout
 {
@@ -1045,7 +1047,7 @@ private:
     }
 
     QList<QLayoutItem*> _items;
-    bool _asOne {false};   ///< one line at the width it was given last
+    bool _asOne {true};   ///< one line at the width it was given last
 };
 
 /// The panes' splitter: its least size along is one pane's, the largest's,

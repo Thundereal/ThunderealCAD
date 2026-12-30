@@ -2427,6 +2427,13 @@ def _plan(pv):
     return plan
 
 
+def drawnWhole(views):
+    """Those of \a views drawn whole though their PMI view is cut open: its cut is
+    tilted against its camera, and a section looks along its cut (register 1481)"""
+    return [v for v in views if getattr(v, "PMIView", None) is not None
+            and (_plan(v.PMIView) or {}).get("askew")]
+
+
 # A section's symbols, those easily misread left out
 LETTERS = "ABCDEFGHJKLMNPRSTUVWXYZ"
 
@@ -2588,7 +2595,8 @@ def pageFromViews(pviews, page=None, annotate=True):
             App.Console.PrintWarning("Page from PMI views: %s shows no part; left out\n"
                                      % pv.Label)
             continue
-        if plan.get("askew"):
+        # The command tells it with what else there is to tell
+        if plan.get("askew") and annotate:
             App.Console.PrintWarning(
                 "Page from PMI views: %s is clipped askew to its camera, which a "
                 "section cannot show; drawn whole\n" % pv.Label)

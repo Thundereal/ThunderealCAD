@@ -2972,13 +2972,20 @@ handle" takes it away, to pick faces and annotations; it is remembered
 (`PMIGuiParams::ShowClipHandle`). "Through Selected" is grey while the handle shows and nothing it
 takes is selected, and says why.
 
+**A tilted cut**, one that does not face the reader from either side, has no section on a drawing
+page: TechDraw's looks square at its cut. The page shows such a view whole (`TechDrawPMI._plan()`,
+`PARALLEL`). The user, 2026-12-30: it stays allowed, with a clear notice. The panel has a line for
+it while the cut is tilted, in the hint's place, which is as high as the longer of the two, so
+nothing jumps in a drag; Page From PMI Views and Sync PMI Views name such views once for all, and
+again only when the cut or the view has changed (registers 1481, 1494).
+
 **The recompute** is the document's, inside each step, as with any command (register 1478). The view
 was recomputed alone, which leaves it touched by design.
 
 **Where it shows.** The handle is in the 3D view the edit was started in. Every 3D view that has
 this PMI view active is cut as it moves. A browser's is not cut, and has no such entry.
 
-Test: `tests/gui/pmi-clip-on-screen.py`.
+Tests: `tests/gui/pmi-clip-on-screen.py`, `tests/gui/pmi-techdraw-tilted-cut.py`.
 
 ### 10.47 An annotation dragged where a link shows it (register 1315, 2026-12-28)
 

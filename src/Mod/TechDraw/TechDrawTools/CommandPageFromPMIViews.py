@@ -44,6 +44,7 @@ class _Step:
         """\a title: the name as the user reads it, for what there is to tell"""
         self.name, self.title = name, title
         self.results = []
+        self.whole = []  # the PMI views to tell of as drawn whole: _whole()
         self.id = 0
         self.resume()
 
@@ -59,6 +60,31 @@ class _Step:
         if self._open():
             App.closeActiveTransaction()
         self.id = 0
+
+
+# The cut and the camera each view drawn whole was told of with last
+_told = {}
+
+
+def _whole(views):
+    """The names of the PMI views that \a views draw whole though they are cut
+    open, those not told of yet as they are now (register 1481)"""
+    import TechDrawPMI
+
+    news = []
+    # not one that a sync has put another in the place of
+    views = [v for v in views if _alive(v) and v.isAttachedToDocument()]
+    tilted = TechDrawPMI.drawnWhole(views)
+    for view in views:
+        key = (view.Document.Name, view.Name)
+        if view not in tilted:
+            _told.pop(key, None)
+            continue
+        cut = (str(view.PMIView.ClipPlane), str(view.PMIView.Camera))
+        if _told.get(key) != cut:
+            _told[key] = cut
+            news.append(view.PMIView.Label)
+    return news
 
 
 def _annotate(step, views, left, turned=None):
@@ -87,9 +113,10 @@ def _annotate(step, views, left, turned=None):
         # A sync tells of what it left out and nothing else, each time, but
         # holds the user up with a box only for what is new
         results = [(v, got) for v, got in results if got is not None and got.left]
-        tell(step.title, results, box=any(got.news for _v, got in results))
+        tell(step.title, results, whole=step.whole,
+             box=bool(step.whole) or any(got.news for _v, got in results))
         return
-    tell(step.title, results, box=True)
+    tell(step.title, results, box=True, whole=step.whole)
 
 
 def _alive(view):
@@ -233,6 +260,7 @@ class CommandPageFromPMIViews:
             Gui.getMainWindow().statusBar().showMessage(translate(
                 "TechDraw_PageFromPMIViews",
                 "No room left on the page, put beside it: {}").format(", ".join(beside)), 10000)
+        step.whole = _whole(views)
         _annotate(step, views, WAIT_MS)
 
 
@@ -308,8 +336,10 @@ class CommandSyncPMIViews:
         except Exception:
             step.done()
             raise
+        step.whole = _whole(list(dict.fromkeys(views + list(synced))))
         if not synced:
             step.done()
+            tell(step.title, [], box=True, whole=step.whole)
         if not synced and not left:
             App.Console.PrintMessage("Sync PMI views: %s already as their PMI views are\n"
                                      % ", ".join(v.Label for v in views))

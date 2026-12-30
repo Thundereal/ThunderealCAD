@@ -9,6 +9,10 @@ docs/ViewPlacement.md, "Picking for a command". Claims:
   - Ctrl and click takes several, Enter ends them;
   - Broken View asks for the object and then for the break, and only for what is missing;
   - what the tool cannot take is not picked;
+  - an edit that starts ends it, with nothing made; a double click on a sketch in the tree,
+    whose first click is the pick, makes one view and opens the sketch, and leaves neither
+    the tool's cursor nor what it lets through behind; one in the 3D view, which opens no
+    edit, makes one view as well;
   - Esc, the button once more, another tool, the document closed end it, with nothing made;
     a click beside everything, the wheel and a standard view do not;
   - the page worked on is the one it goes on, and the workbench stays while it is picked for;
@@ -339,6 +343,114 @@ def ends():
     check("the document closed ends it", not action("TechDraw_View").isChecked())
 
 
+def double_click_at(doc, point):
+    view, widget = viewport(doc)
+    x, y = view.getPointOnViewport(FreeCAD.Vector(*point))
+    at = QtCore.QPoint(round(x), round(widget.height() - 1 - y))
+    left, none = QtCore.Qt.LeftButton, QtCore.Qt.NoButton
+    mouse(widget, QtCore.QEvent.MouseMove, at, none, none)
+    settle(0.3)
+    for kind, held in ((QtCore.QEvent.MouseButtonPress, left),
+                       (QtCore.QEvent.MouseButtonRelease, none),
+                       (QtCore.QEvent.MouseButtonDblClick, left),
+                       (QtCore.QEvent.MouseButtonRelease, none)):
+        mouse(widget, kind, at, left, held)
+        # As fast as a hand is, the program at work in between
+        settle(0.06)
+    settle(1.2)
+
+
+def double_click_in_the_tree(name):
+    tree = next(t for t in MW.findChildren(QtWidgets.QTreeWidget)
+                if t.metaObject().className() == "Gui::TreeWidget" and t.isVisible())
+    item = tree.findItems(name, QtCore.Qt.MatchExactly | QtCore.Qt.MatchRecursive)[0]
+    tree.scrollToItem(item)
+    settle(0.2)
+    at, port = tree.visualItemRect(item).center(), tree.viewport()
+    left, none = QtCore.Qt.LeftButton, QtCore.Qt.NoButton
+    for kind, held in ((QtCore.QEvent.MouseButtonPress, left),
+                       (QtCore.QEvent.MouseButtonRelease, none),
+                       (QtCore.QEvent.MouseButtonDblClick, left),
+                       (QtCore.QEvent.MouseButtonRelease, none)):
+        mouse(port, kind, at, left, held)
+        settle(0.06)
+    settle(1.2)
+
+
+def edits():
+    """An edit that starts while a tool waits for its pick"""
+    for way in ("a script", "a double click in the tree", "a double click in the 3D view"):
+        for command, steps in (("TechDraw_View", 1), ("TechDraw_BrokenView", 2)):
+            doc = fresh("Edits")
+            sketch = doc.addObject("Sketcher::SketchObject", "Lines")
+            sketch.Placement.Base = FreeCAD.Vector(0, 0, 20)
+            for a, b in (((0, 0), (30, 0)), ((30, 0), (30, 20)), ((30, 20), (0, 20)),
+                         ((0, 20), (0, 0))):
+                sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(*a, 0),
+                                                    FreeCAD.Vector(*b, 0)), False)
+            plain = doc.addObject("App::FeaturePython", "Plain")
+            doc.recompute()
+            gdoc = FreeCADGui.getDocument(doc.Name)
+            views(doc, "Gui::View3DInventor")[0].viewTop()
+            views(doc, "Gui::View3DInventor")[0].fitAll()
+            settle(0.8)
+            arrow = cursor_shape(doc)
+            FreeCADGui.Selection.clearSelection()
+            undo = doc.UndoCount
+            trigger(command)
+            what = "%s, %s: " % (command[9:], way)
+            check(what + "it waits for the pick", action(command).isChecked()
+                  and cursor_shape(doc) == QtCore.Qt.BitmapCursor)
+            if way == "a script":
+                gdoc.setEdit("Lines")
+                settle(1.0)
+            elif "view" in way:
+                double_click_at(doc, (15, 0, 20))
+            else:
+                double_click_in_the_tree("Lines")
+            # The first of the two clicks is the whole pick, or the first half of it
+            most = 0 if way == "a script" or steps > 1 else 1
+            if "3D view" in way:
+                check(what + "%d made, and no edit" % most, len(on(doc)) == most
+                      and doc.UndoCount - undo <= most and gdoc.getInEdit() is None,
+                      (on(doc), doc.UndoNames, gdoc.getInEdit()))
+                if steps > 1:
+                    check(what + "the break is still asked for", "marks the break" in status(),
+                          status())
+                    key(QtCore.Qt.Key_Escape)
+                check(what + "the tool waits no longer, the plain cursor is there",
+                      not action(command).isChecked() and cursor_shape(doc) == arrow,
+                      cursor_shape(doc))
+                close(doc)
+                continue
+            inside = gdoc.getInEdit()
+            check(what + "the sketch is in edit", inside and inside.Object == sketch, inside)
+            check(what + "the tool waits no longer", not action(command).isChecked()
+                  and "Esc cancels" not in status(), status())
+            check(what + "%d made" % most, len(on(doc)) == most
+                  and doc.UndoCount - undo <= most, (on(doc), doc.UndoNames))
+            settle(0.5)
+            check(what + "the tool's cursor is gone",
+                  viewport(doc)[1].cursor().pixmap().size() != QtCore.QSize(40, 40)
+                  or viewport(doc)[1].cursor().shape() == arrow, cursor_shape(doc))
+            FreeCADGui.Selection.addSelection(doc.Name, "Lines", "Edge1")
+            settle(0.6)
+            check(what + "a line picked in the edit is picked, and makes nothing",
+                  len(on(doc)) == most, on(doc))
+            gdoc.resetEdit()
+            settle(0.8)
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Selection.addSelection(doc.Name, "Plain")
+            settle(0.6)
+            check(what + "after it, what the tool did not take can be selected",
+                  [s.Object for s in FreeCADGui.Selection.getSelectionEx()] == [plain]
+                  and len(on(doc)) == most, on(doc))
+            check(what + "and the plain cursor is there", cursor_shape(doc) == arrow,
+                  cursor_shape(doc))
+            FreeCADGui.Selection.clearSelection()
+            close(doc)
+
+
 def pages_and_workbench():
     doc = fresh("Pages", ("P1", "P2", "P3"), "Tab")
     front(doc, "P2")
@@ -445,8 +557,8 @@ def run():
         for name in (DRAW, PART):
             FreeCADGui.activateWorkbench(name)
         settle()
-        for part in (picked_in_the_view, several, broken, others, ends, pages_and_workbench,
-                     two_documents, profile, as_before):
+        for part in (picked_in_the_view, several, broken, others, ends, edits,
+                     pages_and_workbench, two_documents, profile, as_before):
             part()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

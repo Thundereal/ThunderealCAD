@@ -23,6 +23,7 @@
 
 import FreeCAD, os, sys, unittest, tempfile
 import contextlib
+import functools
 import shutil
 import subprocess
 
@@ -50,6 +51,7 @@ def tearDownModule():
 import hashlib
 import math
 import re
+import time
 
 # ---------------------------------------------------------------------------
 # define the functions to test the FreeCAD Document code
@@ -16444,6 +16446,199 @@ class FolderSaveCases(unittest.TestCase):
             return
         if QtCore.QCoreApplication.instance():
             QtCore.QCoreApplication.processEvents()
+
+    def testACancelledRecomputeLeavesItDue(self):
+        # A command's recompute takes the edit in, in no step, and what it computed
+        # goes with the step: results of another input, which are due again
+        import Part
+
+        for what in ("result", "input"):
+            for how in ("cancelled", "undone", "undone after a save"):
+                with self.subTest(what=what, how=how):
+                    name = "Due%s%d" % (what, len(how))
+                    path = os.path.join(self.dir, name)
+                    os.makedirs(path)
+                    doc = self.track(FreeCAD.newDocument(name))
+                    doc.addObject("Part::Feature", "One").Shape = Part.makeBox(10, 10, 10)
+                    doc.addObject("Part::Box", "Two").Placement.Base = FreeCAD.Vector(5, 5, 5)
+                    doc.addObject("Part::Cut", "Cut").Base = doc.One
+                    doc.Cut.Tool = doc.Two
+                    doc.recompute()
+                    doc.saveAs(path)
+                    FreeCAD.closeDocument(doc.Name)
+                    doc = self.track(FreeCAD.openDocument(path))
+                    doc.UndoMode = 1
+                    names = doc.Cut.Shape.ElementMapSize
+                    self.assertAlmostEqual(doc.Cut.Shape.Volume, 875)
+                    other = os.path.join(self.dir, "other.brp")
+                    Part.makeBox(20, 10, 10).exportBrep(other)
+                    changed = "Cut.Shape." if what == "result" else "One.Shape."
+                    (one,) = [n for n in self.blobFiles(path) if n.startswith(changed)]
+                    doc.openTransaction("Command")
+                    doc.addObject("App::FeatureTest", "New")
+                    with open(other, "rb") as f:
+                        self.outside(os.path.join(path, "blobs", one), f.read())
+                    # Met by a save of a copy, which looks at each file
+                    doc.saveCopy(tempfile.mkdtemp(dir=self.dir))
+                    doc.recompute()
+                    right = 875 if what == "result" else 1000
+                    if what == "input":
+                        # Another box, and the same corner of it cut
+                        right = doc.One.Shape.cut(doc.Two.Shape).Volume
+                    self.assertAlmostEqual(doc.Cut.Shape.Volume, right)
+                    if how == "cancelled":
+                        doc.abortTransaction()
+                    else:
+                        doc.commitTransaction()
+                        if how == "undone after a save":
+                            doc.save()
+                        doc.undo()
+                    self.assertIsNone(doc.getObject("New"))
+                    if what == "input":
+                        self.assertAlmostEqual(doc.One.Shape.Volume, 2000)
+                    if abs(doc.Cut.Shape.Volume - right) > 1e-6 or (
+                            doc.Cut.Shape.ElementMapSize == 0):
+                        self.assertIn("Touched", doc.Cut.State)
+                    doc.recompute()
+                    self.assertAlmostEqual(doc.Cut.Shape.Volume, right)
+                    if what == "result":
+                        self.assertEqual(doc.Cut.Shape.ElementMapSize, names)
+                    self.assertNotIn("Touched", doc.Cut.State)
+                    if how == "undone after a save" and doc.RedoCount:
+                        doc.redo()
+                        doc.recompute()
+                        self.assertAlmostEqual(doc.Cut.Shape.Volume, right)
+                    FreeCAD.closeDocument(doc.Name)
+
+    def held(self, path, half=False):
+        """The file is there, and nobody can read it until what this gives is called;
+        `half`: its first half can be read (Windows, which alone has such locks)"""
+        if half:
+            import msvcrt
+
+            other = open(path, "r+b")
+            size = os.path.getsize(path)
+            other.seek(size // 2)
+            msvcrt.locking(other.fileno(), msvcrt.LK_NBLCK, size - size // 2)
+
+            def close():
+                other.seek(size // 2)
+                msvcrt.locking(other.fileno(), msvcrt.LK_UNLCK, size - size // 2)
+                other.close()
+
+        elif sys.platform == "win32":
+            import ctypes
+            from ctypes import wintypes
+
+            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel.CreateFileW.restype = wintypes.HANDLE
+            kernel.CreateFileW.argtypes = [
+                wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+            kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+            handle = kernel.CreateFileW(path, 0x80000000, 0, None, 3, 0x80, None)
+            self.assertNotIn(handle, (None, wintypes.HANDLE(-1).value), ctypes.get_last_error())
+            close = functools.partial(kernel.CloseHandle, handle)
+        else:
+            mode = os.stat(path).st_mode
+            os.chmod(path, 0)
+            close = functools.partial(os.chmod, path, mode)
+        try:
+            with open(path, "rb") as f:
+                f.read()
+        except OSError:
+            return close
+        close()
+        self.skipTest("this user reads any file, whatever its permissions")
+
+    def testAFileThatCannotBeReadNowIsNotGone(self):
+        # Another program has it, a virus scanner or git, for a moment. Nobody
+        # knows then what is in it: the value keeps it
+        one = b"one" * 70000
+        ways = ("whole", "newer") + (("half",) if sys.platform == "win32" else ())
+        for way in ways:
+            for where in ("nowhere", "here", "there", "archive"):
+                with self.subTest(way=way, where=where):
+                    name = "Held" + way + where
+                    doc, path = self.withFile(name, one)
+                    at = self.blob(path, ".src")
+                    if way == "newer":
+                        # Another time, and the same content: to be looked at
+                        os.utime(at, (time.time() - 100, time.time() - 100))
+                    doc.F.Label = "Other"
+                    to = path
+                    if where == "there":
+                        to = os.path.join(self.dir, name + "There")
+                        os.makedirs(to)
+                    elif where == "archive":
+                        to = os.path.join(self.dir, name + ".TStd")
+                    failed = None
+                    close = self.held(at, way == "half")
+                    try:
+                        self.assertEqual(os.path.basename(doc.F.File), os.path.basename(at))
+                        if where == "here":
+                            doc.save()
+                        elif where != "nowhere":
+                            try:
+                                doc.saveCopy(to)
+                            except Exception as e:
+                                failed = str(e)
+                            # Without the file it is no copy
+                            self.assertIsNotNone(failed)
+                            self.assertIn(os.path.basename(at), failed)
+                            self.assertNotIn("was changed", failed)
+                        self.assertTrue(doc.F.File)
+                    finally:
+                        close()
+                    self.assertEqual(self.content(doc), one)
+                    if to == path:
+                        doc.save()
+                    else:
+                        doc.saveCopy(to)
+                    FreeCAD.closeDocument(doc.Name)
+                    doc = self.track(FreeCAD.openDocument(to))
+                    self.assertEqual(self.content(doc), one)
+                    self.assertEqual(doc.F.Label, "Other")
+                    FreeCAD.closeDocument(doc.Name)
+
+    @unittest.skipUnless(sys.platform == "win32", "no program keeps others from reading here")
+    def testAShortHoldIsNotNoticed(self):
+        # A scanner's tenth of a second
+        import threading
+
+        doc, path = self.withFile("Short")
+        to = os.path.join(self.dir, "Short.TStd")
+        timer = threading.Timer(0.1, self.held(self.blob(path, ".src")))
+        timer.start()
+        try:
+            doc.saveCopy(to)
+        finally:
+            timer.join()
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(to))
+        self.assertEqual(self.content(doc), b"one")
+
+    def testAFolderOutOfReachIsNotEmpty(self):
+        # A drive that dropped has no file any more, and none was taken away
+        doc, path = self.withFile("Reach")
+        aside = os.path.join(self.dir, "aside")
+        os.makedirs(aside)
+        for name in ("blobs", "Document.xml"):
+            os.rename(os.path.join(path, name), os.path.join(aside, name))
+        to = os.path.join(self.dir, "Reach.TStd")
+        try:
+            self.assertTrue(doc.F.File)
+            with self.assertRaisesRegex(Exception, "cannot be read now"):
+                doc.saveCopy(to)
+            self.assertTrue(doc.F.File)
+        finally:
+            for name in ("blobs", "Document.xml"):
+                os.rename(os.path.join(aside, name), os.path.join(path, name))
+        self.assertEqual(self.content(doc), b"one")
+        doc.saveCopy(to)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(to))
+        self.assertEqual(self.content(doc), b"one")
 
     def testTheNamesOfAWholeFolderFromElsewhere(self):
         # As git does it for a merge or another branch: Document.xml, the index

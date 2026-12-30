@@ -6971,6 +6971,17 @@ fc_add_gui_test(GuiOnViewHandlesSizedPerFrame_tests_run
                 on-view-handles-sized-per-frame.py
                 --timeout 400)
 
+# What has a constant size on the screen has it on every frame of a zoom, in
+# each cell of a split view by its own camera (register 1474)
+fc_add_gui_test(GuiAutoZoomSizedPerFrame_tests_run
+                autozoom-sized-per-frame.py
+                --timeout 400)
+fc_add_gui_test(GuiAutoZoomSizedPerFrameCanvas_tests_run
+                autozoom-sized-per-frame.py
+                --timeout 400)
+set_property(TEST GuiAutoZoomSizedPerFrameCanvas_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_CANVAS=1")
+
 # An on-view edit's gizmo handles are drawn when Coin draws them: a Pad's, a
 # Fillet's, a Revolution's, with Coin alone (Legacy) and with the platform's
 # backend, which drew them all along (register 550)

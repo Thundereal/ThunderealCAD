@@ -64,6 +64,39 @@ def settle(seconds=0.2):
         time.sleep(0.005)
 
 
+def until(what, seconds=10):
+    """Wait till it is so, however slow the machine; what it is in the end. One that came late, or
+    not at all, is said, with what the panel is hidden by"""
+    start = time.monotonic()
+    while True:
+        value = what()
+        if value or time.monotonic() - start > seconds:
+            break
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.005)
+    took = time.monotonic() - start
+    if took > 0.5:
+        note("%s after %.1f s | %s" % ("late," if value else "NOT", took, hidden_by()))
+    return value
+
+
+def hidden_by():
+    """Each panel of an annotation there is, and on its way up what is not shown"""
+    said = []
+    for w in Gui.getMainWindow().findChildren(QtWidgets.QWidget, "PMITaskCallout"):
+        way, at = [], w
+        while at is not None:
+            if at.isHidden() or not at.isVisible() or not at.updatesEnabled():
+                way.append("%s '%s' hidden=%s visible=%s" % (
+                    at.metaObject().className(), at.objectName(), at.isHidden(), at.isVisible()))
+            at = at.parentWidget()
+        said.append((w.property("annotation"), way))
+    edit = Gui.ActiveDocument.getInEdit() if Gui.ActiveDocument else None
+    return "panels %s, in edit %s, pointer %s, focus %s" % (
+        said, edit and edit.Object.Name, QtGui.QCursor.pos(),
+        QtWidgets.QApplication.focusWidget())
+
+
 def face_at(shape, point):
     for i, face in enumerate(shape.Faces):
         if face.isInside(point, 1e-6, True):
@@ -198,7 +231,17 @@ def shows(obj):
 
 
 def upper():
-    return field(QtWidgets.QDoubleSpinBox, "upper")
+    return until(lambda: field(QtWidgets.QDoubleSpinBox, "upper"))
+
+
+def comes(obj):
+    """Whether the panel goes to this annotation"""
+    return until(lambda: shows(obj))
+
+
+def marks(*labels):
+    """Whether the tree comes to mark these"""
+    return until(lambda: marked() == sorted(labels))
 
 
 def moved(a, b):
@@ -353,10 +396,10 @@ def run():
         check("with no panel up a click opens none", panel() is None)
         double_click_object(width)
         ended = Resets.count
-        check("the tree marks the one in edit", marked() == ["Width"], marked())
+        check("the tree marks the one in edit", marks("Width"), marked())
         click_line(deep)
-        check("the mark goes with the panel", marked() == ["Depth"], marked())
-        check("one selected in the tree is the panel's", shows(deep) and selected() == ["Depth"],
+        check("the mark goes with the panel", marks("Depth"), marked())
+        check("one selected in the tree is the panel's", comes(deep) and selected() == ["Depth"],
               (panel() is not None and panel().property("annotation"), selected()))
         check("the edit goes on", Resets.count == ended, Resets.count - ended)
         box_ = upper()
@@ -365,18 +408,18 @@ def run():
         QtTest.QTest.keyClicks(box_, "0.2")
         click_line(text)
         check("the next: a value typed and not confirmed is taken",
-              shows(text) and near(deep.Upper.Value, 0.2), deep.Upper)
+              comes(text) and near(deep.Upper.Value, 0.2), deep.Upper)
         click_line(width, Qt.ControlModifier)
-        check("two selected: the panel stays", shows(text) and len(selected()) == 2, selected())
-        check("and the mark with it", marked() == ["Note"], marked())
+        check("two selected: the panel stays", comes(text) and len(selected()) == 2, selected())
+        check("and the mark with it", marks("Note"), marked())
         click_line(box)
-        check("something else selected: it stays", shows(text), selected())
+        check("something else selected: it stays", comes(text), selected())
         click_line(deep, double=True)
         check("a double click on one is the same, and the edit goes on",
-              shows(deep) and Resets.count == ended and near(upper().value(), 0.2),
+              comes(deep) and Resets.count == ended and near(upper().value(), 0.2),
               (panel() is not None and panel().property("annotation"), Resets.count - ended))
         double_click_object(deep)
-        check("on the one it shows already too", shows(deep) and Resets.count == ended,
+        check("on the one it shows already too", comes(deep) and Resets.count == ended,
               Resets.count - ended)
         check("those only looked at are no undo step", doc.UndoCount == 1, doc.UndoNames)
 
@@ -385,7 +428,7 @@ def run():
         pick.click()
         pump(10)
         click_line(width)
-        check("while a pick waits it stays", shows(deep) and pick.isChecked())
+        check("while a pick waits it stays", comes(deep) and pick.isChecked())
         pick.click()
         pump(10)
         Gui.Selection.clearSelection()
@@ -397,12 +440,12 @@ def run():
         at = spot(text)
         check("another annotation is lit under the pointer", at is not None)
         tap(at, modifier=Qt.ControlModifier)
-        check("a click with Ctrl selects one: the panel is its", shows(text), selected())
+        check("a click with Ctrl selects one: the panel is its", comes(text), selected())
         click_line(deep)
         at = spot(text)
         tap(at)
         check("a click on one: the panel is its, and it stands where it stood",
-              shows(text) and not moved(text.Plane, was["Note"]),
+              comes(text) and not moved(text.Plane, was["Note"]),
               panel() is not None and panel().property("annotation"))
         at = strokes(width)
         for p in at:
@@ -410,7 +453,7 @@ def run():
             tap(p, by=far - 3)
             if shows(width):
                 break
-        check("the one the edit began on is taken as well", shows(width),
+        check("the one the edit began on is taken as well", comes(width),
               panel() is not None and panel().property("annotation"))
         check("a press that shook a little moves nothing", not moved(width.Plane, was["Width"]),
               (width.Plane.Base, was["Width"].Base))
@@ -418,14 +461,14 @@ def run():
         at = spot(text)
         drag(at, QtCore.QPoint(30, 20))
         check("another pressed and dragged: the panel is its, and it moves",
-              shows(text) and moved(text.Plane, was["Note"]),
+              comes(text) and moved(text.Plane, was["Note"]),
               (text.Plane.Base, was["Note"].Base))
         check("the one before did not", not moved(width.Plane, was["Width"]))
-        check("the tree marks the one taken in the view", marked() == ["Note"], marked())
+        check("the tree marks the one taken in the view", marks("Note"), marked())
         check("the edit never ended", Resets.count == ended, Resets.count - ended)
         press(QtWidgets.QDialogButtonBox.Ok)
         settle(0.3)
-        check("OK: the tree marks none", marked() == [], marked())
+        check("OK: the tree marks none", marks(), marked())
         check("OK: the drag is one undo step", doc.UndoCount == steps + 1, doc.UndoNames)
         Gui.runCommand("Std_Undo")
         settle(0.2)
@@ -443,7 +486,7 @@ def run():
         upper().setValue(0.4)
         press(QtWidgets.QDialogButtonBox.Cancel)
         settle(0.3)
-        check("Cancel: the tree marks none", marked() == [], marked())
+        check("Cancel: the tree marks none", marks(), marked())
         check("Cancel takes back everything since it opened",
               near(width.Upper.Value, 0.0) and near(deep.Upper.Value, 0.2)
               and doc.UndoCount == 0, (width.Upper, deep.Upper, doc.UndoNames))
@@ -461,12 +504,12 @@ def run():
         settle(0.4)
         new = [o for o in doc.Objects if o not in had]
         check("a new one is the panel's, and the tree marks it",
-              len(new) == 1 and shows(new[0]) and marked() == [new[0].Label],
+              len(new) == 1 and comes(new[0]) and marks(new[0].Label),
               ([o.Name for o in new], marked()))
         press(QtWidgets.QDialogButtonBox.Cancel)
         settle(0.3)
         check("cancelled, the tree marks none, and the lines look as before",
-              marked() == [] and fonts == {n: line_of(n).font(0).toString() for n in fonts},
+              marks() and fonts == {n: line_of(n).font(0).toString() for n in fonts},
               (marked(), fonts))
 
         # ---- how a drag begins ----

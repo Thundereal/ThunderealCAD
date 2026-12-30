@@ -273,7 +273,8 @@ class Snapper:
         if isinstance(screenpos, list):
             screenpos = tuple(screenpos)
         elif isinstance(screenpos, coin.SbVec2s):
-            screenpos = tuple(screenpos.getValue())
+            # not getValue(): the pivy that SWIG 4.5 makes gives a bare pointer there
+            screenpos = tuple(screenpos)
         elif not isinstance(screenpos, tuple):
             _wrn("Snap needs valid screen position (list, tuple or sbvec2s)")
             self.running = False

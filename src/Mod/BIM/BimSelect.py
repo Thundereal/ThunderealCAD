@@ -60,7 +60,7 @@ class CyclicObjectSelector:
         if event.getState() != coin.SoMouseButtonEvent.DOWN or not self.selectableObjects:
             return
 
-        pos = event.getPosition().getValue()
+        pos = tuple(event.getPosition())
         element_list = FreeCADGui.ActiveDocument.ActiveView.getObjectsInfo(
             (int(pos[0]), int(pos[1]))
         )
@@ -85,7 +85,7 @@ class CyclicObjectSelector:
         if not event.isKeyPressEvent(event, event.TAB):
             return
 
-        pos = event.getPosition().getValue()
+        pos = tuple(event.getPosition())
         selectableObjects = FreeCADGui.ActiveDocument.ActiveView.getObjectsInfo(
             (int(pos[0]), int(pos[1]))
         )

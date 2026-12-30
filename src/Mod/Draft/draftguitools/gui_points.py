@@ -92,7 +92,7 @@ class Point(gui_base_original.Creator):
         if not self.ui.mouse:
             return
         event = event_cb.getEvent()
-        mousepos = event.getPosition().getValue()
+        mousepos = tuple(event.getPosition())
         ctrl = event.wasCtrlDown()
         self.point = Gui.Snapper.snap(mousepos, active=ctrl)
         if self.ui:

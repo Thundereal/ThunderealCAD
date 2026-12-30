@@ -1507,7 +1507,10 @@ squares, which does not arise for the small sets markers are used on.
 from `SoAutoZoomTranslation`) is replayed per frame with its scale
 substituted. Plain entries take `scaleFactor * autozoomScale`, Coin's
 fraction of the view: `autozoomScale` is `H/50`, H the view height in
-world units (`translateAutoZoomScale` on the desktop; the browser
+world units (`autoZoomScaleOf()`, `AutoZoomScale.h`, on the desktop, by the
+matrices of the view, the cell or the capture being drawn, since register 1474:
+the Coin traversal, which runs after the frame, told it before, so on a zoom
+such features were drawn at the scale of the frame before; the browser
 computes the same from its orbit camera, `0.04 * d * tan(fovY/2)`).
 An entry that sets `pixelscale` is sized in screen pixels instead,
 against the view that draws it and at its own depth: a billboard

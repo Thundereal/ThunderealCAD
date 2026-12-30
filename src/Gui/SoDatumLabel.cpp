@@ -1450,7 +1450,7 @@ bool SoDatumLabel::updateImageSize(SoState * state, int & srcw, int & srch)
     // Calibrate the companion autozoom so the glyph quad (emitted in native
     // pixels) renders one screen pixel per glyph pixel, as the GL path draws
     // it. The backend applies scaleFactor * getWorldToScreenScale(0, 0.1) /
-    // (5 * aspect) (RendererBridge::translateAutoZoomScale), and the 0.1 there
+    // (5 * aspect) (Renderer/AutoZoomScale.h), and the 0.1 there
     // is a tenth of the view WIDTH, so one screen pixel -- width / vpWidth --
     // takes scaleFactor = 50 / vpHeight. This used to read 7.5 / vpHeight,
     // fitted by eye while the capture traversal still saw Coin's 100 px default

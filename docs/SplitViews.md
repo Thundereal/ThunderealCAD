@@ -497,7 +497,9 @@ Design:
 - Known approximations, deliberate: groundCam (shadow-ground sizing),
   relightForCamera and setAutoZoomScale follow the ACTIVE sub-view
   only -- they are feed-level, and per-sub-view values would thrash
-  the shared shadowMapHash every pass. The GPU occlusion-query path
+  the shared shadowMapHash every pass. (On the desktop each cell has its
+  own autozoom scale since register 1474; the hash has it only where such
+  a draw casts a shadow.) The GPU occlusion-query path
   carries cross-frame verdicts per camera and is disabled for n > 1;
   the software masked cull (the WebGL2 tier's path) is stateless per
   pass and unaffected.

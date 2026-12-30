@@ -3461,18 +3461,4 @@ RendererBridge::translateGpuMemoryBudget(App::PropertyContainer *)
     return mb > 0 ? size_t(mb) << 20 : 0;
 }
 
-float
-RendererBridge::translateAutoZoomScale(SoState * state)
-{
-  // SoAutoZoomTranslation::getScaleFactor with a node scaleFactor of 1;
-  // each autozoom entry multiplies its own scaleFactor in the backend.
-  const SbViewVolume & vv = SoViewVolumeElement::get(state);
-  if (vv.getWidth() == 0.0f || vv.getHeight() == 0.0f)
-    return 1.0f;
-  float aspectRatio =
-      SoViewportRegionElement::get(state).getViewportAspectRatio();
-  return vv.getWorldToScreenScale(SbVec3f(0.f, 0.f, 0.f), 0.1f)
-      / (5.0f * aspectRatio);
-}
-
 // vim: noai:ts=2:sw=2

@@ -62,7 +62,7 @@ produced by a change to the graph, and drawing merely happens to be what current
 light, hidden-line — into the backend on every frame. Most read from `externalview` (a
 `View3DInventor *`, for its view properties) or from global parameters; only three read
 `action->getState()`: `translateHiddenLineConfig`, `translateLightConfig` and
-`translateAutoZoomScale`.
+`translateAutoZoomScale` (gone since register 1474: the backend takes that scale from the matrices).
 
 **(d) The camera, and the window size.** The snapshot carries `viewMatrix`, `projMatrix`,
 `width`, `height` and `clearColor` (`BGFXRenderer.cpp:8462-8467`). Viewers navigate with

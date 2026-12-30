@@ -3025,8 +3025,6 @@ SoFCRenderer::pushExternalConfigs(SoState * state, bool viewport)
             PRIVATE(this)->externalview),
         RendererBridge::translateElementTakeInKB(
             PRIVATE(this)->externalview));
-    PRIVATE(this)->external->setAutoZoomScale(
-        RendererBridge::translateAutoZoomScale(state));
   }
 }
 

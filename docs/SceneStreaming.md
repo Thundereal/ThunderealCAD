@@ -1089,7 +1089,9 @@ One camera-derived republish path does exist and is worth remembering:
 `setAutoZoomScale` marks the scene dirty when the scale changes *and* the feed
 holds autozoom draws, so zooming (not orbiting) can republish the whole draw
 table for a screen-space size the viewer discards. Worth decoupling from the
-publish gate if it ever shows up in practice.
+publish gate if it ever shows up in practice. (Decoupled 2026-12-30, register
+1474: the desktop takes the scale from the camera it draws with and marks
+nothing.)
 
 ### 2a — material dedup (v29)
 

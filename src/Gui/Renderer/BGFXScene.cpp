@@ -20,6 +20,7 @@
  *                                                                          *
  ****************************************************************************/
 
+#include "AutoZoomScale.h"
 #include "BGFXRendererP.h"
 
 void BGFXRenderer::Private::makeSnapshot(Render::SceneSnapshot &snap,
@@ -471,6 +472,10 @@ bool BGFXRenderer::Private::publishNoDraw(const QColor &col,
 {
     if (_deinit)
         return false;
+
+    autozoomScale = Render::autoZoomScaleOf(
+            reinterpret_cast<const float *>(viewMatrix),
+            reinterpret_cast<const float *>(projMatrix));
 
     // Same accounting render() does, and for the same reason: the
     // pending data is consumed by this publish, so needsRedraw()

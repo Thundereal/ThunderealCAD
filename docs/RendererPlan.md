@@ -312,7 +312,8 @@ The engine-agnostic core; everything later depends on it.
    v-flipped. *Autozoom done (2026-07)*: `Material::autozoom` mirrors
    the cache's SoAutoZoomTranslation list; the Gui side feeds the exact
    Coin world-to-screen scale per frame
-   (`Renderer::setAutoZoomScale`, one frame late like the rest), and
+   (`Renderer::setAutoZoomScale`, one frame late like the rest; by the
+   frame's own camera since register 1474, `AutoZoomScale.h`), and
    the backend rebuilds those draws' model matrices every frame by
    replaying GL's `setupMatrix` (scale substitution recovers rotation by
    row normalization — no shear). App::Placement axis crosses verified

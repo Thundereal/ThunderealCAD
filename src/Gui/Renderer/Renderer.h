@@ -597,8 +597,8 @@ struct Material {
     /// matrix is rebuilt every frame by replaying these entries like the
     /// GL renderer's setupMatrix — accumulate each entry's matrix (or
     /// reset to it), then substitute the accumulated scale with
-    /// scaleFactor times the per-frame world-to-screen scale fed through
-    /// Renderer::setAutoZoomScale() (a scaleFactor of 0 keeps scale 1) —
+    /// scaleFactor times the world-to-screen scale of the view that draws
+    /// it (AutoZoomScale.h; a scaleFactor of 0 keeps scale 1) --
     /// and DrawCall::model multiplies in last. Matrices are GL-layout
     /// like DrawCall::model.
     struct AutoZoomEntry {
@@ -1608,11 +1608,12 @@ public:
     /// for the standalone/WASM viewer's local (client-side) selection.
     virtual void setSelConfig(const PreselHighlightConfig &config)
     { (void)config; }
-    /// Per-frame world-to-screen scale at the world origin consumed by
+    /// World-to-screen scale at the world origin consumed by
     /// Material::autozoom draws (Coin: SoAutoZoomTranslation's
-    /// getWorldToScreenScale((0,0,0), 0.1) / (5 * viewport aspect)).
-    /// Resolved from the traversal state each render like the
-    /// hidden-line config, so it applies one frame late too.
+    /// getWorldToScreenScale((0,0,0), 0.1) / (5 * viewport aspect)), for a
+    /// host whose camera is not the matrices it hands to render(): the
+    /// browser viewer. The desktop's render() takes it from those, for each
+    /// view its own (AutoZoomScale.h).
     virtual void setAutoZoomScale(float scale) { (void)scale; }
     /// The focal distance of the camera the next frame is drawn with: where
     /// a screen anchor at a pixel stands (Material::AutoZoomEntry::anchor,

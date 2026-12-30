@@ -8889,8 +8889,8 @@ public:
     // Set with it: the abandoned init's queued bgfx commands still
     // need one frame to execute (see the frame path's bail).
     bool shaderFailedDrain = false;
-    // Per-frame world-to-screen scale consumed by autozoom draws
-    // (Renderer::setAutoZoomScale).
+    // World-to-screen scale consumed by autozoom draws, of the view being
+    // drawn (AutoZoomScale.h).
     float autozoomScale = 1.0f;
     // Current frame's view/projection matrices (GL-layout), for billboard
     // autozoom draws (SoTextImage): the screen-aligned basis is read from the

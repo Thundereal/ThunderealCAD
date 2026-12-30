@@ -19,6 +19,18 @@ target_include_directories(ClipConvention_tests_run PRIVATE
 target_link_libraries(ClipConvention_tests_run gtest_main)
 add_test(NAME ClipConvention_tests_run COMMAND ClipConvention_tests_run)
 
+# The scale of what has a constant size on the screen, from a view's
+# matrices, against Coin's (register 1474). Header only: links Coin alone.
+add_executable(AutoZoomScale_tests_run
+               ${CMAKE_CURRENT_SOURCE_DIR}/AutoZoomScale.cpp)
+target_include_directories(AutoZoomScale_tests_run PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_BINARY_DIR}/src
+    ${COIN3D_INCLUDE_DIRS})
+target_link_libraries(AutoZoomScale_tests_run gtest_main ${COIN3D_LIBRARIES})
+add_test(NAME AutoZoomScale_tests_run COMMAND AutoZoomScale_tests_run)
+
 # The name of a glGetError() code. The table the renderer's check used was
 # one entry short for half the codes, and logging such an error read past
 # it. Header only, no GL: links neither the renderer nor Gui.

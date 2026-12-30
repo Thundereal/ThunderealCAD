@@ -16618,6 +16618,43 @@ class FolderSaveCases(unittest.TestCase):
         doc = self.track(FreeCAD.openDocument(to))
         self.assertEqual(self.content(doc), b"one")
 
+    def testValuesInMemoryNeedNoFolder(self):
+        # A shape, a text and a card are here, whatever becomes of their files:
+        # a folder out of reach, or one file another program has, stops no save
+        for how in ("away", "held"):
+            for where in ("there", "archive"):
+                with self.subTest(how=how, where=where):
+                    name = "Memory" + how + where
+                    doc, path = self.values(name)
+                    had = self.told(doc)
+                    # The card's object has a shape as well, an empty one
+                    self.assertTrue(doc.M.Shape.isNull())
+                    to = os.path.join(self.dir, name + "To")
+                    if where == "archive":
+                        to += ".TStd"
+                    else:
+                        os.makedirs(to)
+                    back = []
+                    if how == "away":
+                        aside = os.path.join(self.dir, name + "Aside")
+                        os.makedirs(aside)
+                        for one in ("blobs", "Document.xml"):
+                            os.rename(os.path.join(path, one), os.path.join(aside, one))
+                    else:
+                        for one in self.blobFiles(path):
+                            back.append(self.held(os.path.join(path, "blobs", one)))
+                    try:
+                        doc.saveCopy(to)
+                        self.assertEqual(self.told(doc), had)
+                    finally:
+                        for close in back:
+                            close()
+                    FreeCAD.closeDocument(doc.Name)
+                    self.assertWhole(to)
+                    doc = self.track(FreeCAD.openDocument(to))
+                    self.assertEqual(self.told(doc), had)
+                    FreeCAD.closeDocument(doc.Name)
+
     def testAFolderOutOfReachIsNotEmpty(self):
         # A drive that dropped has no file any more, and none was taken away
         doc, path = self.withFile("Reach")

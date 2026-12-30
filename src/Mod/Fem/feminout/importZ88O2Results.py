@@ -128,7 +128,7 @@ def read_z88_disp(z88_disp_input):
     mode_results = {}
     results = []
 
-    z88_disp_file = pyopen(z88_disp_input, "r")
+    z88_disp_file = pyopen(z88_disp_input, "r", encoding="utf-8", errors="replace")
 
     for no, line in enumerate(z88_disp_file):
         lno = no + 1

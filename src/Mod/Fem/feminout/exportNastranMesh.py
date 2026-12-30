@@ -86,13 +86,13 @@ def write(fem_mesh, filename):
 
     # pynas file
     basefilename = filename[: len(filename) - 4]  # TODO basename is more failsafe
-    pynasf = open(basefilename + ".py", "w")
+    pynasf = open(basefilename + ".py", "w", encoding="utf-8")
     pynasf.write("# written by %s\n\n\n" % FreeCAD.ConfigGet("ExeName"))
     pynasf.write("from pyNastran.bdf.bdf import BDF\n")
     pynasf.write("model = BDF()\n\n\n")
     pynasf.write(mesh_pynas_code)
 
-    pynasf.write("model.write_bdf('{}', enddata=True)\n".format(basefilename + "_pyNas.bdf"))
+    pynasf.write("model.write_bdf({!r}, enddata=True)\n".format(basefilename + "_pyNas.bdf"))
     pynasf.close()
 
     # execute pyNastran code to add grid to the model

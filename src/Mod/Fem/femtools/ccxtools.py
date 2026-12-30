@@ -808,7 +808,7 @@ class FemToolsCcx(QtCore.QRunnable, QtCore.QObject):
         if os.path.isfile(dat_result_file):
             mode_frequencies = importCcxDatResults.import_dat(dat_result_file, self.analysis)
 
-            dat_file = open(dat_result_file)
+            dat_file = open(dat_result_file, encoding="utf-8", errors="replace")
             dat_content = dat_file.read()
             dat_file.close()
         else:

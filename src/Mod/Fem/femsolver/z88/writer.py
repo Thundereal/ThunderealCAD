@@ -85,7 +85,7 @@ class FemInputWriterZ88(writerbase.FemInputWriter):
     # ********************************************************************************************
     def write_z88_constraints(self):
         constraints_file_path = os.path.join(self.solver_obj.WorkingDirectory, "z88i2.txt")
-        self.z88i2 = open(constraints_file_path, "w")
+        self.z88i2 = open(constraints_file_path, "w", encoding="utf-8")
         self.z88i2_rows = []
 
         # displacement constraints
@@ -108,7 +108,7 @@ class FemInputWriterZ88(writerbase.FemInputWriter):
     # ********************************************************************************************
     def write_z88_face_loads(self):
         face_load_file_path = os.path.join(self.solver_obj.WorkingDirectory, "z88i5.txt")
-        self.z88i5 = open(face_load_file_path, "w")
+        self.z88i5 = open(face_load_file_path, "w", encoding="utf-8")
         self.z88i5_rows = []
 
         # pressure constraints
@@ -141,7 +141,7 @@ class FemInputWriterZ88(writerbase.FemInputWriter):
     # ********************************************************************************************
     def write_z88_materials(self):
         material_file_path = os.path.join(self.solver_obj.WorkingDirectory, "z88mat.txt")
-        self.z88mat = open(material_file_path, "w")
+        self.z88mat = open(material_file_path, "w", encoding="utf-8")
         self.z88mat_rows = []
 
         # material constraints
@@ -156,7 +156,7 @@ class FemInputWriterZ88(writerbase.FemInputWriter):
     # ********************************************************************************************
     def write_z88_elements_properties(self):
         element_properties_file_path = os.path.join(self.solver_obj.WorkingDirectory, "z88elp.txt")
-        self.z88elp = open(element_properties_file_path, "w")
+        self.z88elp = open(element_properties_file_path, "w", encoding="utf-8")
         self.z88elp_rows = []
 
         # elements parameters
@@ -179,7 +179,7 @@ class FemInputWriterZ88(writerbase.FemInputWriter):
         integration_properties_file_path = os.path.join(
             self.solver_obj.WorkingDirectory, "z88int.txt"
         )
-        self.z88int = open(integration_properties_file_path, "w")
+        self.z88int = open(integration_properties_file_path, "w", encoding="utf-8")
         self.z88int_rows = []
         el_types = np.unique(self.elements["type"])
 
@@ -246,7 +246,7 @@ class FemInputWriterZ88(writerbase.FemInputWriter):
         )
 
         solver_parameter_file_path = os.path.join(self.solver_obj.WorkingDirectory, "z88man.txt")
-        self.z88man = open(solver_parameter_file_path, "w")
+        self.z88man = open(solver_parameter_file_path, "w", encoding="utf-8")
         self.z88man.write(z88_man_template)
         self.z88man.close()
 
@@ -260,7 +260,7 @@ class FemInputWriterZ88(writerbase.FemInputWriter):
         )
 
         solver_parameter_file_path = os.path.join(self.solver_obj.WorkingDirectory, "z88.dyn")
-        self.z88dyn = open(solver_parameter_file_path, "w")
+        self.z88dyn = open(solver_parameter_file_path, "w", encoding="utf-8")
         self.z88dyn.write(z88_dyn_template)
         self.z88dyn.close()
 
@@ -346,7 +346,8 @@ class FemInputWriterZ88(writerbase.FemInputWriter):
 
         self.element_id_map = dict(zip(self.elements["index"], range(e_count)))
 
-        self.z88i1 = open(os.path.join(self.solver_obj.WorkingDirectory, "z88i1.txt"), "w")
+        structure_file_path = os.path.join(self.solver_obj.WorkingDirectory, "z88i1.txt")
+        self.z88i1 = open(structure_file_path, "w", encoding="utf-8")
 
         dim = 3 if self.solver_obj.ModelSpace == "3D" else 2
         self.z88i1.writelines(

@@ -322,14 +322,14 @@ def read_frd_result(frd_input):
     inout_nodes_file = frd_input.rsplit(".", 1)[0] + "_inout_nodes.txt"
     if os.path.exists(inout_nodes_file):
         Console.PrintMessage(f"Read special 1DFlow nodes data form: {inout_nodes_file}\n")
-        f = pyopen(inout_nodes_file, "r")
+        f = pyopen(inout_nodes_file, "r", encoding="utf-8")
         lines = f.readlines()
         for line in lines:
             a = line.split(",")
             inout_nodes.append(a)
         f.close()
         Console.PrintMessage(f"{inout_nodes}\n")
-    frd_file = pyopen(frd_input, "r")
+    frd_file = pyopen(frd_input, "r", encoding="utf-8", errors="replace")
     nodes = {}
     elements_hexa8 = {}
     elements_penta6 = {}

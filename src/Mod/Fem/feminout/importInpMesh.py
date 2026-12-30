@@ -98,7 +98,7 @@ def read_inp(file_name):
     nodes = {}
     model_definition = True
 
-    f = pyopen(file_name, "r")
+    f = pyopen(file_name, "r", encoding="utf-8", errors="replace")
     line = "\n"
     include = ""
     f_include = None
@@ -121,11 +121,11 @@ def read_inp(file_name):
                 include = line[start:].strip().strip('"')
                 include_path = os.path.normpath(include)
                 if os.path.isfile(include_path) is True:
-                    f_include = pyopen(include_path, "r")
+                    f_include = pyopen(include_path, "r", encoding="utf-8", errors="replace")
                 else:
                     path_start = os.path.split(file_name)[0]
                     include_full_path = os.path.join(path_start, include_path)
-                    f_include = pyopen(include_full_path, "r")
+                    f_include = pyopen(include_full_path, "r", encoding="utf-8", errors="replace")
                 continue
             read_node = False
             elm_category = []

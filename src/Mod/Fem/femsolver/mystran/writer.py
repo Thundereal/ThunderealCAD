@@ -82,7 +82,7 @@ class FemInputWriterMystran(writerbase.FemInputWriter):
 
         model = BDF()
 
-        pynasf = open(self.pynasinput_file, "w")
+        pynasf = open(self.pynasinput_file, "w", encoding="utf-8")
 
         # comment and model init
         pynasf.write("# written by %s\n\n" % FreeCAD.ConfigGet("ExeName"))

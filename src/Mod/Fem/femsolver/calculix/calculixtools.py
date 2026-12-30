@@ -232,7 +232,8 @@ class CalculiXTools(ObjectTools):
             self.obj.Results = tmp
 
         # (there: not missing, above)
-        with open(os.path.join(self.obj.WorkingDirectory, self.input_deck + ".dat"), "r") as file:
+        dat_file = os.path.join(self.obj.WorkingDirectory, self.input_deck + ".dat")
+        with open(dat_file, "r", encoding="utf-8", errors="replace") as file:
             dat.Text = file.read()
 
     def _load_vtk_results(self):
@@ -439,5 +440,5 @@ class CalculiXTools(ObjectTools):
         ccx_bin = settings.get_binary("Calculix")
         p.start(ccx_bin, ["-v"])
         p.waitForFinished()
-        info = p.readAll().data().decode()
+        info = p.readAll().data().decode("utf-8", "replace")
         return info

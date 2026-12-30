@@ -128,7 +128,7 @@ def read(fileString):
 
     raw_mesh_data = {}
     if fileExtension.lower() == ".meshjson" or fileExtension.lower() == ".json":
-        fp = pyopen(fileString, "rt")
+        fp = pyopen(fileString, "rt", encoding="utf-8")
         raw_mesh_data = json.load(fp)
         fp.close()
     elif (
@@ -137,7 +137,7 @@ def read(fileString):
         or fileExtension.lower() == ".yaml"
         or fileExtension.lower() == ".yml"
     ) and has_yaml:
-        fp = pyopen(fileString, "rt")
+        fp = pyopen(fileString, "rt", encoding="utf-8")
         raw_mesh_data = yaml.load(fp, Loader=yaml.SafeLoader)
         fp.close()
     else:
@@ -175,7 +175,7 @@ def write(fileString, fem_mesh):
     if fileString != "":
         fileName, fileExtension = os.path.splitext(fileString)
         if fileExtension.lower() == ".json" or fileExtension.lower() == ".meshjson":
-            fp = pyopen(fileString, "wt")
+            fp = pyopen(fileString, "wt", encoding="utf-8")
             json.dump(mesh_data, fp, indent=4)
             fp.close()
         elif (
@@ -184,6 +184,6 @@ def write(fileString, fem_mesh):
             or fileExtension.lower() == ".yaml"
             or fileExtension.lower() == ".yml"
         ) and has_yaml:
-            fp = pyopen(fileString, "wt")
+            fp = pyopen(fileString, "wt", encoding="utf-8")
             yaml.safe_dump(mesh_data, fp)
             fp.close()

@@ -2076,7 +2076,7 @@ def get_three_non_colinear_nodes(nodes_coords):
 
 # ************************************************************************************************
 def use_correct_fluidinout_ele_def(FluidInletoutlet_ele, fileName, fluid_inout_nodes_file):
-    f = open(fileName)
+    f = open(fileName, encoding="utf-8")
     cnt = 0
     line = f.readline()
 
@@ -2099,13 +2099,13 @@ def use_correct_fluidinout_ele_def(FluidInletoutlet_ele, fileName, fluid_inout_n
     f.close()
 
     # re-define elements for INLET and OUTLET
-    f = open(fileName, "r+")
+    f = open(fileName, "r+", encoding="utf-8")
     lines = f.readlines()
     f.seek(0)
     cnt = 0
     elem_counter = 0
     FreeCAD.Console.PrintMessage(f"1DFlow inout nodes file: {fluid_inout_nodes_file}\n")
-    inout_nodes_file = open(fluid_inout_nodes_file, "w")
+    inout_nodes_file = open(fluid_inout_nodes_file, "w", encoding="utf-8")
     for line in lines:
         new_line = ""
         for i in range(len(FluidInletoutlet_ele)):

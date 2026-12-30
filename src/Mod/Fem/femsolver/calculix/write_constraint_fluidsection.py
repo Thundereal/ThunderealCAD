@@ -169,7 +169,7 @@ def write_constraints_fluidsection(f, ccxwriter):
     f.write("\n***********************************************************\n")
     f.write("** FluidSection constraints\n")
     if os.path.exists(ccxwriter.fluid_inout_nodes_file):
-        inout_nodes_file = open(ccxwriter.fluid_inout_nodes_file)
+        inout_nodes_file = open(ccxwriter.fluid_inout_nodes_file, encoding="utf-8")
         lines = inout_nodes_file.readlines()
         inout_nodes_file.close()
     else:

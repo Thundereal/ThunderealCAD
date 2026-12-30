@@ -77,7 +77,7 @@ def export(objectslist, filename):
     femnodes_mesh = obj.FemMesh.Nodes
     femelement_table = meshtools.get_femelement_table(obj.FemMesh)
     z88_element_type = get_z88_element_type(obj.FemMesh, femelement_table)
-    f = pyopen(filename, "w")
+    f = pyopen(filename, "w", encoding="utf-8")
     write_z88_mesh_to_file(femnodes_mesh, femelement_table, z88_element_type, f)
     f.close()
 
@@ -151,7 +151,7 @@ def read_z88_mesh(z88_mesh_input):
     # elem = -1
     z88_element_type = 0
 
-    z88_mesh_file = pyopen(z88_mesh_input, "r")
+    z88_mesh_file = pyopen(z88_mesh_input, "r", encoding="utf-8", errors="replace")
     mesh_info = z88_mesh_file.readline().strip().split()
 
     nodes_dimension = int(mesh_info[0])
@@ -400,7 +400,7 @@ def write(fem_mesh, filename):
     femnodes_mesh = fem_mesh.Nodes
     femelement_table = meshtools.get_femelement_table(fem_mesh)
     z88_element_type = get_z88_element_type(fem_mesh, femelement_table)
-    f = pyopen(filename, "w")
+    f = pyopen(filename, "w", encoding="utf-8")
     write_z88_mesh_to_file(femnodes_mesh, femelement_table, z88_element_type, f)
     f.close()
 

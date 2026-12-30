@@ -1116,7 +1116,6 @@ class MeshSetsGetter:
         matgeoset["mat_obj_name"] = mat_obj.Name
         matgeoset["ccx_mat_name"] = mat_obj.Material["Name"]
         self.mat_geo_sets.append(matgeoset)
-        print(self.mat_geo_sets)
 
     def get_mat_geo_sets_multiple_mat_solid(self):
         for mat_data in self.member.mats_linear:

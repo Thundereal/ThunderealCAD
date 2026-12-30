@@ -229,13 +229,13 @@ class _BaseLogTaskPanel(base_femtaskpanel._BaseTaskPanel, ABC):
 
     def write_output(self):
         self.write_log(
-            self.tool.process.readAllStandardOutput().data().decode("utf-8"),
+            self.tool.process.readAllStandardOutput().data().decode("utf-8", "replace"),
             QtGui.QColor(getOutputWinColor("Logging")),
         )
 
     def write_error(self):
         self.write_log(
-            self.tool.process.readAllStandardError().data().decode("utf-8"),
+            self.tool.process.readAllStandardError().data().decode("utf-8", "replace"),
             QtGui.QColor(getOutputWinColor("Error")),
         )
 

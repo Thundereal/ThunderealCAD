@@ -34,7 +34,7 @@ from vtkmodules.vtkCommonCore import vtkPoints
 
 
 def load_mesh(path_o0):
-    file_o0 = open(path_o0, "r")
+    file_o0 = open(path_o0, "r", encoding="utf-8", errors="replace")
     struct_data = None
     grid = vtkUnstructuredGrid()
     # search structure data
@@ -111,7 +111,7 @@ def read_nodal_result(path, grid):
         return None
 
     n_nodes = grid_pts.GetNumberOfPoints()
-    file = open(path, "r")
+    file = open(path, "r", encoding="utf-8", errors="replace")
     # read values
     data = file.readlines()
     data = np.loadtxt(data[-n_nodes:])

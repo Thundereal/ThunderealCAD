@@ -24,6 +24,7 @@
 #ifndef GUI_ReferenceSelection_H
 #define GUI_ReferenceSelection_H
 
+#include <App/HeldObject.h>
 #include <Gui/SelectionFilter.h>
 #include <Mod/PartDesign/Gui/EnumFlags.h>
 
@@ -47,7 +48,8 @@ public:
     }
 
 private:
-    const App::DocumentObject* support;
+    // not the one in edit, so it may be deleted meanwhile (register 1521)
+    App::HeldObject<App::DocumentObject> support;
     AllowSelectionFlags type;
 
 public:

@@ -63,6 +63,9 @@ public:
     ~ReferenceEntry() = default;
 
     App::DocumentObject* getObject() const;
+    /// Whether \a obj is the very object kept, for which getObject() may answer
+    /// with the tip of its body. Asks nothing of it: it may be on its way out
+    bool holds(const App::DocumentObject& obj) const { return m_object == &obj; }
     void setObject(App::DocumentObject* docObj) { m_object = docObj; }
     std::string getSubName(bool longForm = false) const;
     void setSubName(std::string subName) { m_subName = subName; }

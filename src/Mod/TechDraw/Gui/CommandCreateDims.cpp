@@ -209,6 +209,8 @@ public:
             viewPage->setDimensionsPickable(false);
         }
         Gui::Selection().setSelectionStyle(Gui::SelectionSingleton::SelectionStyle::GreedySelection);
+        deletedObject = App::GetApplication().signalDeletedObject.connect(
+            [this](const App::DocumentObject& obj) { slotDeletedObject(obj); });
         handleInitialSelection();
         updateHint();
     }
@@ -218,6 +220,7 @@ public:
         // ended: it hears of no selection from here (register 577) -- it is
         // deleted later, and its page may be gone by then
         detachSelection();
+        deletedObject.disconnect();
         Gui::Selection().setSelectionStyle(Gui::SelectionSingleton::SelectionStyle::NormalSelection);
         abortOwn();
         dims.clear();
@@ -474,6 +477,9 @@ private:
     bool blockRemoveSel = false;
     Base::Vector3d areaLeaderPoint;
     bool hasAreaLeaderPoint = false;
+    fastsignals::scoped_connection deletedObject;
+    //! what the end of the tool waits on, gone with it
+    QObject ending;
     //! whether this tool's transaction is open, and its id
     bool open = false;
     int tid = 0;
@@ -529,6 +535,29 @@ private:
         }
         open = false;
         tid = 0;
+    }
+
+    //! The view it works on or an object picked is deleted: nothing of them
+    //! is followed from here, they may be freed next, and the tool ends as by
+    //! Esc once the event that deleted them is over (register 1521)
+    void slotDeletedObject(const App::DocumentObject& obj)
+    {
+        std::erase_if(dims, [&obj](const DrawViewDimension* dim) { return dim == &obj; });
+        const bool wasPicked = std::ranges::any_of(picked, [&obj](const ReferenceEntry& ref) {
+            return ref.holds(obj);
+        });
+        if (partFeat != &obj && !wasPicked) {
+            return;
+        }
+        clearRefVectors();
+        initialSelection.clear();
+        initialSelection3d.clear();
+        modes.clear();
+        mode = 0;
+        distanceRefs.clear();
+        partFeat = nullptr;
+        dims.clear();
+        QTimer::singleShot(0, &ending, [this]() { quit(); });
     }
 
     //! nothing picked, nothing previewed, nothing open

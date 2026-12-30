@@ -334,11 +334,8 @@ PaperAttributes PagePrinter::getPaperAttributes(TechDraw::DrawPage* pageObject)
     if (!pageObject) {
         return result;
     }
-    auto pageTemplate(dynamic_cast<TechDraw::DrawTemplate*>(pageObject->Template.getValue()));
-    if (pageTemplate) {
-        result.pagewidth = pageTemplate->Width.getValue();
-        result.pageheight = pageTemplate->Height.getValue();
-    }
+    result.pagewidth = pageObject->getPageWidth();
+    result.pageheight = pageObject->getPageHeight();
     result.paperSize = QPageSize::id(QSizeF(result.pagewidth, result.pageheight), QPageSize::Millimeter,
                                 QPageSize::FuzzyOrientationMatch);
     if (result.pagewidth > result.pageheight) {
@@ -656,11 +653,8 @@ void PagePrinter::renderPage(ViewProviderPage* vpp, QPainter& painter, QRectF& s
 void PagePrinter::setPageLayout(QPageLayout& pageLayout, TechDraw::DrawPage* dPage, double& width,
                                 double& height)
 {
-    auto pageTemplate(dynamic_cast<TechDraw::DrawTemplate*>(dPage->Template.getValue()));
-    if (pageTemplate) {
-        width = pageTemplate->Width.getValue();
-        height = pageTemplate->Height.getValue();
-    }
+    width = dPage->getPageWidth();
+    height = dPage->getPageHeight();
     //Qt's page size determination assumes Portrait orientation. To get the right paper size
     //we need to ask in the proper form.
     QPageSize::PageSizeId paperSizeID =

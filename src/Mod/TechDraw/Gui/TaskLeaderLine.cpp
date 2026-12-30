@@ -387,37 +387,44 @@ void TaskLeaderLine::createLeaderFeature(std::vector<Base::Vector3d> converted)
     m_leaderType = "TechDraw::DrawLeaderLine";
 
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create Leader"));
-    Gui::cmdAppDocument(page,std::ostringstream() << "addObject('" << m_leaderType << "','" << m_leaderName << "')");
-    App::DocumentObject* obj = page->getDocument()->getObject(m_leaderName.c_str());
-    if (!obj) {
-        THROWM(Base::RuntimeError, "TaskLeaderLine - new markup object not found")
-    }
-    Gui::cmdAppObjectArgs(obj, "translateLabel('DrawLeaderLine', 'LeaderLine', '%s')", m_leaderName, m_leaderName);
-    Gui::cmdAppObject(page, std::ostringstream() << "addView(" << Gui::Command::getObjectCmd(obj) << ")");
-    if (auto base = getBase()) {
-        Gui::cmdAppObject(obj, std::ostringstream() << "LeaderParent = " << Gui::Command::getObjectCmd(base));
-    }
+    try {
+        Gui::cmdAppDocument(page,std::ostringstream() << "addObject('" << m_leaderType << "','" << m_leaderName << "')");
+        App::DocumentObject* obj = page->getDocument()->getObject(m_leaderName.c_str());
+        if (!obj) {
+            THROWM(Base::RuntimeError, "TaskLeaderLine - new markup object not found")
+        }
+        Gui::cmdAppObjectArgs(obj, "translateLabel('DrawLeaderLine', 'LeaderLine', '%s')", m_leaderName, m_leaderName);
+        Gui::cmdAppObject(page, std::ostringstream() << "addView(" << Gui::Command::getObjectCmd(obj) << ")");
+        if (auto base = getBase()) {
+            Gui::cmdAppObject(obj, std::ostringstream() << "LeaderParent = " << Gui::Command::getObjectCmd(base));
+        }
 
-    if (auto line = dynamic_cast<TechDraw::DrawLeaderLine*>(obj)) {
-        m_line = line;
-        line->setPosition(Rez::appX(m_attachPoint.x), Rez::appX(- m_attachPoint.y), true);
-        if (!converted.empty()) {
-            line->WayPoints.setValues(converted);
-            if (line->AutoHorizontal.getValue()) {
-                line->adjustLastSegment();
+        if (auto line = dynamic_cast<TechDraw::DrawLeaderLine*>(obj)) {
+            m_line = line;
+            line->setPosition(Rez::appX(m_attachPoint.x), Rez::appX(- m_attachPoint.y), true);
+            if (!converted.empty()) {
+                line->WayPoints.setValues(converted);
+                if (line->AutoHorizontal.getValue()) {
+                    line->adjustLastSegment();
+                }
+            }
+            commonFeatureUpdate();
+        }
+
+        if (getLine()) {
+            if (auto leadVP = getLineView()) {
+                App::Color ac;
+                ac.setValue<QColor>(ui->cpLineColor->color());
+                leadVP->Color.setValue(ac);
+                leadVP->LineWidth.setValue(ui->dsbWeight->rawValue());
+                leadVP->LineStyle.setValue(ui->cboxStyle->currentIndex());
             }
         }
-        commonFeatureUpdate();
     }
-
-    if (getLine()) {
-        if (auto leadVP = getLineView()) {
-            App::Color ac;
-            ac.setValue<QColor>(ui->cpLineColor->color());
-            leadVP->Color.setValue(ac);
-            leadVP->LineWidth.setValue(ui->dsbWeight->rawValue());
-            leadVP->LineStyle.setValue(ui->cboxStyle->currentIndex());
-        }
+    catch (...) {
+        // no half-made line, and no step left open for what comes next (register 1470)
+        Gui::Command::abortCommand();
+        throw;
     }
 
     Gui::Command::updateActive();

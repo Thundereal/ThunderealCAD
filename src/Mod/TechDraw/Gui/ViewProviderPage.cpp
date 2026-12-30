@@ -206,6 +206,9 @@ void ViewProviderPage::updateData(const App::Property* prop)
                 // not (register 1303)
                 m_graphicsScene->attachTemplate(templ);
             }
+            else if (!templ) {
+                m_graphicsScene->removeTemplate();
+            }
             else {
                 m_graphicsScene->updateTemplate();
             }
@@ -371,6 +374,11 @@ bool ViewProviderPage::showMDIViewPage()
         m_graphicsScene->updateTemplate(true);
         m_graphicsScene->redrawAllViews();
         m_graphicsScene->fixOrphans(true);
+        if (!getDrawPage()->hasValidTemplate() && !m_saidNoTemplate) {
+            m_saidNoTemplate = true;
+            Base::Console().Warning("%s has no template with a size, and is shown as A3 landscape\n",
+                                    getDrawPage()->Label.getValue());
+        }
     }
     else {
         m_graphicsScene->redrawAllViews();

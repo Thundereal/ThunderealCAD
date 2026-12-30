@@ -272,14 +272,28 @@ def behind(doc):
     doc.recompute()
     show(V(5, 5, 0), 40)
     main = FreeCADGui.getMainWindow()
-    names = []
-    for press in range(3):
-        move(V(5, 5, 0))
-        view().graphicsView().setFocus()
-        QtTest.QTest.keyClick(main.windowHandle(), QtCore.Qt.Key_Tab)
-        settle(0.1)
-        names.append(getattr(FreeCADGui.Selection.getPreselection().Object, "Name", None))
-    check("BIM: Tab goes on to what lies behind", {"Low", "High"} <= set(names), names)
+
+    def tab(places):
+        """What Tab goes on to, pressed at one place after the other"""
+        seen = []
+        for place in places:
+            move(place)
+            view().graphicsView().setFocus()
+            QtTest.QTest.keyClick(main.windowHandle(), QtCore.Qt.Key_Tab)
+            settle(0.1)
+            now = FreeCADGui.Selection.getPreselection()
+            seen.append((getattr(now.Object, "Name", None), *now.SubElementNames))
+        return seen
+
+    # The upper box's two faces, then the lower one's: the middle of a face is on
+    # the line its two triangles share, where a pick has it twice (register 1518)
+    wanted = ["High", "High", "Low", "Low", "High"]
+    seen = tab([V(5, 5, 0)] * 5)
+    check("BIM: Tab goes on to what lies behind", [n[0] for n in seen] == wanted
+          and len(set(seen)) == 4, seen)
+    seen = tab([V(2 + 0.1 * i, 7, 0) for i in range(5)])
+    check("BIM: and goes on though the pointer moves a little over the same things",
+          len(set(seen[:4])) == 4 and seen[4] == seen[0], seen)
 
 
 def run():

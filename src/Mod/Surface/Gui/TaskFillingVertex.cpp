@@ -32,6 +32,7 @@
 #include <Gui/Command.h>
 #include <Gui/Document.h>
 #include <Gui/SelectionObject.h>
+#include <Gui/Tools.h>
 #include <Gui/Widgets.h>
 #include <Mod/Part/Gui/ViewProvider.h>
 
@@ -134,9 +135,10 @@ FillingVertexPanel::FillingVertexPanel(ViewProviderFilling* vp, Surface::Filling
 
     // Create context menu
     QAction* action = new QAction(tr("Remove"), this);
-    action->setShortcut(QStringLiteral("Del"));
+    action->setShortcut(Gui::QtTools::deleteKeySequence());
     action->setShortcutContext(Qt::WidgetShortcut);
     ui->listFreeVertex->addAction(action);
+    Gui::QtTools::deleteKeyTriggers(ui->listFreeVertex, action);
     connect(action, &QAction::triggered, this, &FillingVertexPanel::onDeleteVertex);
     ui->listFreeVertex->setContextMenuPolicy(Qt::ActionsContextMenu);
 }

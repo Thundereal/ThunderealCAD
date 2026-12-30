@@ -137,6 +137,7 @@ void TaskShapeBinder::setupContextMenu()
     remove->setShortcutVisibleInContextMenu(true);
 #endif
     ui->listWidgetReferences->addAction(remove);
+    Gui::QtTools::deleteKeyTriggers(ui->listWidgetReferences, remove);
     connect(remove, &QAction::triggered, this, &TaskShapeBinder::deleteItem);
     ui->listWidgetReferences->setContextMenuPolicy(Qt::ActionsContextMenu);
 }

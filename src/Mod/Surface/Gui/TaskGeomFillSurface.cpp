@@ -40,6 +40,7 @@
 #include <Gui/Control.h>
 #include <Gui/Document.h>
 #include <Gui/SelectionObject.h>
+#include <Gui/Tools.h>
 #include <Gui/Widgets.h>
 #include <Mod/Part/Gui/ViewProvider.h>
 
@@ -224,8 +225,9 @@ GeomFillSurface::GeomFillSurface(ViewProviderGeomFillSurface* vp, Surface::GeomF
 
     // Create context menu
     QAction* remove = new QAction(tr("Remove"), this);
-    remove->setShortcut(QStringLiteral("Del"));
+    remove->setShortcut(Gui::QtTools::deleteKeySequence());
     ui->listWidget->addAction(remove);
+    Gui::QtTools::deleteKeyTriggers(ui->listWidget, remove);
     connect(remove, &QAction::triggered, this, &GeomFillSurface::onDeleteEdge);
 
     QAction* orientation = new QAction(tr("Flip orientation"), this);

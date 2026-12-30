@@ -29,6 +29,8 @@
 #include <QWidget>
 #include <FCGlobal.h>
 
+class QAction;
+
 namespace Gui {
 
 /*!
@@ -77,6 +79,13 @@ public:
      * Delete is the caller's to look at.
      */
     static bool isDeleteKey(const QKeyEvent* ke);
+    /*!
+     * Lets the key that deletes trigger \a action while \a list has the keyboard,
+     * and no longer elsewhere, where the key is the program's Delete's. By its
+     * shortcut alone it does not where that one is to be had too: with an object
+     * selected Qt takes the key for ambiguous, and neither has it.
+     */
+    static void deleteKeyTriggers(QWidget* list, QAction* action);
 };
 
 class ChildrenSignalBlocker

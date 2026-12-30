@@ -247,6 +247,7 @@ NetworkPanel::NetworkPanel(ViewProviderNetwork* vp, Surface::Network* obj)
         auto del = new QAction(tr("Remove"), list);
         del->setShortcut(Gui::QtTools::deleteKeySequence());
         list->addAction(del);
+        Gui::QtTools::deleteKeyTriggers(list, del);
         connect(del, &QAction::triggered, this, [this, list] {
             lastList = list;
             removeCurrent();

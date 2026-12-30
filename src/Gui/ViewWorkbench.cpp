@@ -54,6 +54,9 @@ namespace
 /// ("Remember active workbench by tab", MainWindow::activateWorkbench())
 constexpr const char* KeptKey = "ownWB";
 
+/// A view the workbench has gone by before
+constexpr const char* KnownKey = "ViewWorkbenchKnown";
+
 QString activeName()
 {
     auto wb = WorkbenchManager::instance()->active();
@@ -75,10 +78,12 @@ public:
     {
         timer.setSingleShot(true);
         connect(&timer, &QTimer::timeout, this, [this]() { follow(); });
-        activated = Application::Instance->signalActivateView.connect([this](const MDIView*) {
+        activated = Application::Instance->signalActivateView.connect([this](const MDIView* view) {
             // Given back by Qt with a window that came forward: only once the user works
-            // in it (eventFilter())
-            waitsForInput = givenBack;
+            // in it (eventFilter()). Not a view that is new: on macOS a window of its own
+            // is brought forward by the system as it opens, and its first focus looks the
+            // same
+            waitsForInput = givenBack && view && view->property(KnownKey).toBool();
             if (!waitsForInput) {
                 look(0);
             }
@@ -99,6 +104,14 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
         switch (event->type()) {
+            case QEvent::Hide:
+                // The view the workbench is of goes, once another has been activated for
+                // it: there is nothing to come back to
+                if (waitsForInput && !event->spontaneous() && watched == last.data()) {
+                    waitsForInput = false;
+                    look(0);
+                }
+                break;
             case QEvent::FocusIn:
                 // The view takes it from there in the same turn (ViewArea::onFocusChanged())
                 if (static_cast<QFocusEvent*>(event)->reason() == Qt::ActiveWindowFocusReason) {
@@ -182,6 +195,9 @@ private:
             }
         }
         last = view;
+        if (view) {
+            view->setProperty(KnownKey, true);
+        }
         wasInside = inside;
         if (target != now && isThere(target)) {
             change(target, inside);

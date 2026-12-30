@@ -42,6 +42,8 @@
 # include <gp_Dir.hxx>
 #endif
 
+#include <algorithm>
+#include <memory>
 #include <set>
 
 #include <App/Application.h>
@@ -63,6 +65,7 @@
 #include <Gui/Selection.h>
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
+#include <Gui/ViewWorkbench.h>
 #include <Gui/PrefWidgets.h>
 #include <Gui/SceneControl.h>
 #include <Inventor/SbVec3f.h>
@@ -248,6 +251,7 @@ public:
             return;
         }
         disarm();
+        hold = std::make_unique<Gui::ViewWorkbench::Hold>();
         command = cmd->getName();
         for (auto obj : candidates) {
             pages.emplace(obj->getDocument()->getName(), obj->getNameInDocument());
@@ -307,6 +311,7 @@ public:
         detachSelection();
         activated.disconnect();
         closing.disconnect();
+        hold.reset();
         if (Gui::getMainWindow()) {
             Gui::getMainWindow()->showMessage(QString());
         }
@@ -447,6 +452,8 @@ private:
     bool running = false;
     std::string runName, chosenDoc, chosenName;
     fastsignals::connection activated, closing;
+    /// The workbench stays while the user goes to the page
+    std::unique_ptr<Gui::ViewWorkbench::Hold> hold;
 };
 
 /// The page of the active view, a split view's active cell's too
@@ -458,6 +465,28 @@ TechDraw::DrawPage* activePage()
         return nullptr;
     }
     return mvp->getViewProviderPage()->getDrawPage();
+}
+
+/// The one of `pages` on show beside the active view, in its tab: the one meant by a
+/// command run there. Null where none is, or more than one
+TechDraw::DrawPage* pageBeside(const std::vector<App::DocumentObject*>& pages)
+{
+    Gui::MDIView* view = Gui::getMainWindow()->activeWindow();
+    TechDraw::DrawPage* beside = nullptr;
+    for (auto shown : Gui::ViewWorkbench::shownBeside(view ? view->activeSubView() : nullptr)) {
+        auto mvp = dynamic_cast<MDIViewPage*>(shown);
+        auto vpp = mvp ? mvp->getViewProviderPage() : nullptr;
+        TechDraw::DrawPage* page = vpp ? vpp->getDrawPage() : nullptr;
+        if (!page || page == beside
+            || std::find(pages.begin(), pages.end(), page) == pages.end()) {
+            continue;
+        }
+        if (beside) {
+            return nullptr;
+        }
+        beside = page;
+    }
+    return beside;
 }
 
 //! The page a command's result goes on books the command's step: that
@@ -526,6 +555,9 @@ TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny, DrawGuiUtil::PageUs
             if (auto page = activePage()) {
                 return page;
             }
+            if (auto page = pageBeside(foundPageObjects)) {
+                return page;
+            }
             PageWaiter::instance().arm(cmd, foundPageObjects, use);
             return nullptr;
         }
@@ -550,6 +582,9 @@ TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny, DrawGuiUtil::PageUs
         else if (docPages.size() > 1) {
             //multiple pages in document, use active page if there is one
             if (auto page = activePage()) {
+                return page;
+            }
+            if (auto page = pageBeside(docPages)) {
                 return page;
             }
             // none of pages in document is active: wait for one

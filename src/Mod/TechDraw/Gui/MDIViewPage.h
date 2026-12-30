@@ -69,6 +69,9 @@ public:
 
     void addChildrenToPage();
 
+    /// TechDraw's, unless the user wants the workbench left alone (PageActivatesWorkbench)
+    QString ownWorkbench() const override;
+
     /// Observer message from the Tree Selection mechanism
     void onSelectionChanged(const Gui::SelectionChanges& msg) override;
 

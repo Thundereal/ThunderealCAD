@@ -24,6 +24,7 @@
 
 #include <list>
 #include <map>
+#include <memory>
 #include <vector>
 
 #include <QCursor>
@@ -31,6 +32,8 @@
 #include <QString>
 
 #include <FCGlobal.h>
+
+#include "ViewWorkbench.h"
 
 class QWidget;
 
@@ -52,6 +55,9 @@ struct InputHint;
  */
 class GuiExport ToolHandler
 {
+    /// While the tool runs the workbench stays, whatever views it goes through
+    std::unique_ptr<ViewWorkbench::Hold> hold;
+
 public:
     ToolHandler() = default;
     virtual ~ToolHandler() = default;

@@ -1002,6 +1002,28 @@ view before it snaps, as a fraction of the other view's size:
           </item>
          </layout>
         </item>
+        <item row="4" column="0">
+         <widget class="Gui::PrefCheckBox" name="cbPageActivatesWorkbench">
+          <property name="toolTip">
+           <string>Working on a drawing page brings up the TechDraw workbench, and any
+other view brings back the workbench used there before, also side by
+side in one tab. Nothing changes during an edit, with a task panel
+open or while a tool runs. Off, the workbench stays as you set it.</string>
+          </property>
+          <property name="text">
+           <string>Switch to TechDraw with a page</string>
+          </property>
+          <property name="checked">
+           <bool>true</bool>
+          </property>
+          <property name="prefEntry" stdset="0">
+           <cstring>PageActivatesWorkbench</cstring>
+          </property>
+          <property name="prefPath" stdset="0">
+           <cstring>Mod/TechDraw/General</cstring>
+          </property>
+         </widget>
+        </item>
        </layout>
       </item>
      </layout>

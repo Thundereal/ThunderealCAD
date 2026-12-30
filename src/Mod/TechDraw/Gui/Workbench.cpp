@@ -30,8 +30,12 @@
 #include <Mod/TechDraw/App/TechDrawParams.h>
 
 #include "Workbench.h"
+#include "MDIViewPage.h"
+#include <Gui/Application.h>
 #include <Gui/MenuManager.h>
 #include <Gui/ToolBarManager.h>
+#include <Gui/View3DInventor.h>
+#include <Gui/ViewWorkbench.h>
 
 
 using namespace TechDrawGui;
@@ -543,4 +547,27 @@ Gui::ToolBarItem* Workbench::setupCommandBars() const
     *anno << "TechDraw_HoleShaftFit";
 
     return root;
+}
+
+void Workbench::addToolsBesidePage(Gui::ToolBarItem& bar)
+{
+    bar << "TechDraw_View";
+    bar << "TechDraw_BrokenView";
+    bar << "TechDraw_ProjectionGroup";
+    bar << "TechDraw_ActiveView";
+    bar << "TechDraw_Dimension";
+}
+
+bool Workbench::isBesidePage(Gui::MDIView* view)
+{
+    if (!TechDraw::TechDrawParams::getPageActivatesWorkbench()
+        || !qobject_cast<Gui::View3DInventor*>(view) || Gui::Application::Instance->editDocument()) {
+        return false;
+    }
+    for (auto shown : Gui::ViewWorkbench::shownBeside(view)) {
+        if (qobject_cast<MDIViewPage*>(shown)) {
+            return true;
+        }
+    }
+    return false;
 }

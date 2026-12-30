@@ -128,6 +128,12 @@ Params = [
               "marks easier to hit but may cover what lies next to them. Range 1 "
               "to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which "
               "was a width on the paper: a stored Mark Fuzz is converted once."),
+    ParamBool('PageActivatesWorkbench', True, subpath='General',
+        title = "Switch to TechDraw with a page",
+        doc = "Working on a drawing page brings up the TechDraw workbench, and any\n"
+              "other view brings back the workbench used there before, also side by\n"
+              "side in one tab. Nothing changes during an edit, with a task panel\n"
+              "open or while a tool runs. Off, the workbench stays as you set it."),
     ParamBool('PickByKind', True, subpath='General',
         title = "Pick By Kind",
         doc = "When several things lie under the pointer on a page, highlights and picks a "

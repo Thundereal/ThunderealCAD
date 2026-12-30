@@ -39,6 +39,7 @@ class DocumentObject;
 
 namespace Gui
 {
+class MDIView;
 class ToolBarItem;
 
 /** Tool bars a workbench keeps out of sight until something asks for them:
@@ -52,7 +53,8 @@ class ToolBarItem;
  * already, and they are offered while
  * - the active view has an object under the context's active-object key (a
  *   group or a solid made active by a double-click), or
- * - an object the context applies to is in edit in that view's document.
+ * - an object the context applies to is in edit in that view's document, or
+ * - the active view is one it is for (Spec::beside).
  * Leaving the edit takes them away again, unless the key still holds; and so
  * does the user (dismiss()), until something new asks for them.
  */
@@ -65,6 +67,9 @@ public:
         std::string name;
         /// The workbenches that take its tool bars, e.g. "PartDesignWorkbench"
         std::vector<std::string> workbenches;
+        /// Taken by every workbench instead, but for these: tools of one workbench that
+        /// are of use beside any other. No workbench shows a toggle for such a context
+        std::vector<std::string> allBut;
         /// Its tool bars: a name each, and what fills it with commands
         std::vector<std::pair<std::string, std::function<void(ToolBarItem&)>>> toolbars;
         /// The view's active-object key that holds it on, e.g. "pdsurface"
@@ -79,6 +84,9 @@ public:
         std::string overlay;
         /// Whether an object in edit is one it is for
         std::function<bool(const App::DocumentObject*)> applies;
+        /// Whether it is for the view that is active, by what is on show beside it say
+        /// (ViewWorkbench::shownBeside()): offered for as long as that holds
+        std::function<bool(MDIView*)> beside;
         /// The text and icon of its toggle (commandName()), e.g. "Sheet Metal";
         /// the name when empty
         std::string menuText;

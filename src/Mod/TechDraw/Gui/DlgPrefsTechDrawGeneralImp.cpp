@@ -77,6 +77,7 @@ void DlgPrefsTechDrawGeneralImp::saveSettings()
 
     ui->cbMultiSelection->onSave();
     ui->cbHideScrollBars->onSave();
+    ui->cbPageActivatesWorkbench->onSave();
     ui->cb_SnapViews->onSave();
     ui->psb_SnapFactor->onSave();
 }
@@ -122,6 +123,9 @@ void DlgPrefsTechDrawGeneralImp::loadSettings()
 
     ui->cbHideScrollBars->setChecked(TechDraw::TechDrawParams::defaultHidePageScrollBars());
     ui->cbHideScrollBars->onRestore();
+    ui->cbPageActivatesWorkbench->setChecked(
+        TechDraw::TechDrawParams::defaultPageActivatesWorkbench());
+    ui->cbPageActivatesWorkbench->onRestore();
     ui->cb_SnapViews->setChecked(TechDraw::TechDrawParams::defaultSnapViews());
     ui->cb_SnapViews->onRestore();
     ui->psb_SnapFactor->setValue(TechDraw::TechDrawParams::defaultSnapLimitFactor());

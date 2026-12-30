@@ -339,14 +339,17 @@ def tangents():
         check(command + ": to a line and a point, of a radius",
               new is not None and abs(abs(base.y) - 15) < 1e-6
               and abs(base.distanceToPoint(V(30, 20, 0)) - 15) < 1e-6, base)
-        tool = start(command, edges[:2])
-        move(tool, V(30, 30, 0))
-        center = tool.center
-        check(command + ": to two lines, through the pointer",
-              center is not None and abs(abs(center.x) - abs(center.y)) < 1e-6
-              and abs(tool.rad - abs(center.x)) < 1, (center, tool.rad))
-        tool.finish()
-        settle()
+        for where, at in (("on their bisector", V(30, 30, 0)), ("beside it", V(30, 24, 0)),
+                          ("in the quarter beside theirs", V(-30, 24, 0))):
+            tool = start(command, edges[:2])
+            move(tool, at)
+            center = tool.center
+            check(command + ": to two lines, through the pointer " + where,
+                  center is not None and abs(abs(center.x) - abs(center.y)) < 1e-6
+                  and abs(tool.rad - abs(center.x)) < 1 and center.x * at.x > 0,
+                  (center, tool.rad))
+            tool.finish()
+            settle()
         before = [o.Name for o in doc.Objects]
         tool = start(command, [edges[0], edges[3]])
         move(tool, V(30, 30, 0))

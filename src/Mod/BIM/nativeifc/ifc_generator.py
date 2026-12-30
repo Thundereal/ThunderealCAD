@@ -563,13 +563,11 @@ def set_representation(vobj, node):
     # Part features
     faces = switch.getChild(num_modes - 3)
     edges = switch.getChild(num_modes - 2)
-    fset = None
-    if faces.getNumChildren() >= 7:
-        fset = faces.getChild(6)  # SoBrepFaceSet
+    # by what they are, not by their place in the group, which is not always the same
+    fset = find_node(faces, coin.SoIndexedFaceSet)  # SoBrepFaceSet
     eset = None
     if edges.getNumChildren() >= 1:
-        if edges.getChild(0).getNumChildren() >= 4:
-            eset = edges.getChild(0).getChild(3)  # SoBrepEdgeSet
+        eset = find_node(edges.getChild(0), coin.SoIndexedLineSet)  # SoBrepEdgeSet
     # reset faces and edges
     if fset:
         fset.coordIndex.deleteValues(0)

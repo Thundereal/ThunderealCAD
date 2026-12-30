@@ -67,25 +67,28 @@
         <item row="2" column="1">
          <widget class="Gui::PrefComboBox" name="comboBox_2">
           <property name="toolTip">
-           <string>The type of object created at import. Coin only is much faster, but does not provide the full shape information. Convert between the two anytime by right-clicking the object tree</string>
+           <string>What the objects of an IFC file show in the 3D view. Without 3D representation a file opens faster; the shape of an object can be loaded later by right-clicking it in the tree</string>
           </property>
           <property name="currentIndex">
-           <number>1</number>
+           <number>0</number>
           </property>
           <property name="prefEntry" stdset="0">
            <cstring>ShapeMode</cstring>
+          </property>
+          <property name="disabledIndex" stdset="0">
+           <number>1</number>
           </property>
           <property name="prefPath" stdset="0">
            <cstring>Mod/NativeIFC</cstring>
           </property>
           <item>
            <property name="text">
-            <string>Load full shape (slower)</string>
+            <string>Load full shape (default)</string>
            </property>
           </item>
           <item>
            <property name="text">
-            <string>Load 3D representation only, no shape (default)</string>
+            <string>Load 3D representation only (no longer available)</string>
            </property>
           </item>
           <item>

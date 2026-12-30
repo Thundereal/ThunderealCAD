@@ -47,8 +47,11 @@ class ifc_vp_object:
 
     def onChanged(self, vobj, prop):
         if prop == "Visibility":
-            for child in vobj.Object.Group:
-                child.ViewObject.Visibility = vobj.Visibility
+            if not vobj.Object.Document.Restoring:
+                # (a document that opens has the children's own, and may have no view of them yet)
+                for child in vobj.Object.Group:
+                    if child.ViewObject:
+                        child.ViewObject.Visibility = vobj.Visibility
             return True
         elif prop == "LineColor" and vobj.Object.ShapeMode == "Coin":
             lc = vobj.LineColor
@@ -122,10 +125,6 @@ class ifc_vp_object:
         action_shape = QtGui.QAction(icon, t, menu)
         action_shape.triggered.connect(self.switchShape)
         actions.append(action_shape)
-        if vobj.Object.ShapeMode == "None":
-            action_coin = QtGui.QAction(icon, translate("BIM", "Load Representation"), menu)
-            action_coin.triggered.connect(self.switchCoin)
-            actions.append(action_coin)
         if element and ifc_tools.has_representation(element):
             action_geom = QtGui.QAction(icon, translate("BIM", "Add Geometry Properties"), menu)
             action_geom.triggered.connect(self.addGeometryProperties)
@@ -227,10 +226,10 @@ class ifc_vp_object:
         return children
 
     def switchShape(self):
-        """Switch this object between shape and coin"""
+        """Switch this object between shape and no representation"""
 
         if self.Object.ShapeMode == "Shape":
-            self.Object.ShapeMode = "Coin"
+            self.Object.ShapeMode = "None"
             import Part  # lazy loading
 
             self.Object.Shape = Part.Shape()
@@ -239,22 +238,6 @@ class ifc_vp_object:
         self.Object.Document.recompute()
         self.Object.ViewObject.DiffuseColor = self.Object.ViewObject.DiffuseColor
         self.Object.ViewObject.signalChangeIcon()
-
-    def switchCoin(self):
-        """Switch this object between coin and no representation"""
-
-        changed = []
-        if self.Object.ShapeMode == "None":
-            self.Object.ShapeMode = "Coin"
-            changed.append(self.Object.ViewObject)
-        # reveal children
-        for child in self.Object.OutListRecursive:
-            if getattr(child, "ShapeMode", 0) == 2:
-                child.ShapeMode = 1
-                changed.append(child.ViewObject)
-        self.Object.Document.recompute()
-        for vobj in changed:
-            vobj.DiffuseColor = vobj.DiffuseColor
 
     def addGeometryProperties(self):
         """Adds geometry properties to this object"""

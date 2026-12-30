@@ -68,9 +68,20 @@ from . import ifc_psets
 SCALE = 1000.0  # IfcOpenShell works in meters, FreeCAD works in mm
 SHORT = False  # If True, only Step ID attribute is created
 ROUND = 8  # rounding value for placements
-DEFAULT_SHAPEMODE = "Coin"  # Can be Shape, Coin or None
+SHAPEMODES = ["Shape", "None"]  # possible shape modes for all IFC objects
+DEFAULT_SHAPEMODE = "Shape"
 PARAMS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/NativeIFC")
 PRESERVED_BUILDINGPART_PROPERTIES = {"Height", "LevelOffset"}
+
+
+def get_shapemode(shapemode):
+    """The number of a shape mode given by its number or name: 0, the full shape, or 2, none.
+
+    There was a third, 1 or "Coin": the triangles laid into the nodes of a view provider without
+    a shape. An object's own update empties those, so nothing was drawn (register 1455). It is
+    the full shape now, in the settings and the documents that have it too."""
+
+    return 2 if shapemode in (2, "None") else 0
 
 
 def create_document(document, filename=None, shapemode=0, strategy=0, silent=False):
@@ -79,7 +90,7 @@ def create_document(document, filename=None, shapemode=0, strategy=0, silent=Fal
 
     filename:  If not given, a blank IFC document is created
     shapemode: 0 = full shape
-               1 = coin only
+               1 = full shape too, see get_shapemode()
                2 = no representation
     strategy:  0 = only root object
                1 = only building structure
@@ -97,7 +108,7 @@ def create_document_object(document, filename=None, shapemode=0, strategy=0, sil
 
     filename:  If not given, a blank IFC document is created
     shapemode: 0 = full shape
-               1 = coin only
+               1 = full shape too, see get_shapemode()
                2 = no representation
     strategy:  0 = only root object
                1 = only building structure
@@ -126,7 +137,7 @@ def convert_document(document, filename=None, shapemode=0, strategy=0, silent=Fa
 
     filename:  If not given, a blank IFC document is created
     shapemode: 0 = full shape
-               1 = coin only
+               1 = full shape too, see get_shapemode()
                2 = no representation
     strategy:  0 = only root object
                1 = only bbuilding structure
@@ -326,7 +337,7 @@ def create_children(
         # do not create if a child with same stepid already exists
         if element.id() not in [getattr(c, "StepId", 0) for c in get_parent_objects(parent)]:
             doc = getattr(parent, "Document", parent)
-            mode = getattr(parent, "ShapeMode", "Coin")
+            mode = getattr(parent, "ShapeMode", DEFAULT_SHAPEMODE)
             child = create_object(element, doc, ifcfile, mode)
             subresult.append(child)
             if isinstance(parent, FreeCAD.DocumentObject):
@@ -625,15 +636,8 @@ def add_properties(obj, ifcfile=None, ifcentity=None, links=False, shapemode=0, 
         obj.addProperty("App::PropertyLinkList", "Group", "Base", locked=True)
     if "ShapeMode" not in obj.PropertiesList:
         obj.addProperty("App::PropertyEnumeration", "ShapeMode", "Base", locked=True)
-        shapemodes = [
-            "Shape",
-            "Coin",
-            "None",
-        ]  # possible shape modes for all IFC objects
-        if isinstance(shapemode, int):
-            shapemode = shapemodes[shapemode]
-        obj.ShapeMode = shapemodes
-        obj.ShapeMode = shapemode
+        obj.ShapeMode = SHAPEMODES
+        obj.ShapeMode = "None" if get_shapemode(shapemode) == 2 else "Shape"
         if not obj.isDerivedFrom("Part::Feature"):
             obj.setPropertyStatus("ShapeMode", "Hidden")
     if ifcentity.is_a("IfcProduct"):

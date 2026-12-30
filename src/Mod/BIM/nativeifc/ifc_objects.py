@@ -124,20 +124,38 @@ class ifc_object:
         from . import ifc_tools  # lazy import
 
         self.rebuild_classlist(obj)
+        unshaped = self.leave_coin(obj)
         if hasattr(obj, "IfcFilePath"):
-            # once we have loaded the project, recalculate child coin nodes
+            # once we have loaded the project, make the shapes that are not in the document
             from PySide import QtCore  # lazy loading
 
-            if obj.OutListRecursive:
-                for child in obj.OutListRecursive:
-                    if getattr(child, "ShapeMode", None) == "Coin":
-                        child.Proxy.cached = True
-                        child.touch()
-            else:
-                obj.Proxy.cached = True
+            children = obj.OutListRecursive
+            for child in children:
+                proxy = getattr(child, "Proxy", None)
+                if isinstance(proxy, ifc_object) and proxy.leave_coin(child):
+                    ifc_tools.defer(child.touch)
+            if unshaped or not children:
+                self.cached = True
                 ifc_tools.defer(obj.touch)
             ifc_tools.defer(obj.Document.recompute)
             QtCore.QTimer.singleShot(100, self.fit_all)
+
+    def leave_coin(self, obj):
+        """Gives an object of the shape mode Coin the mode Shape. True for one that was so: it
+        has no shape in the document, see ifc_tools.get_shapemode()"""
+
+        from . import ifc_tools  # lazy import
+
+        if getattr(obj, "ShapeMode", None) == "Coin":
+            obj.ShapeMode = ifc_tools.SHAPEMODES
+            obj.ShapeMode = "Shape"
+            self.cached = True
+            self.was_coin = True
+            if not isinstance(ifc_tools.get_project(obj), FreeCAD.DocumentObject):
+                # The document is the project, no object of it sees to this one
+                ifc_tools.defer(obj.touch)
+                ifc_tools.defer(obj.Document.recompute)
+        return getattr(self, "was_coin", False)
 
     def assign_classification(self, obj):
         """

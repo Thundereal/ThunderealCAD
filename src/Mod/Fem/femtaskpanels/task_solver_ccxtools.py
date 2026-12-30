@@ -195,7 +195,7 @@ class _TaskPanel:
 
         # https://forum.freecad.org/viewtopic.php?f=18&t=39195
         # convert QByteArray to a binary string an decode it to "utf-8"
-        out = out.data().decode()  # "utf-8" can be omitted
+        out = out.data().decode("utf-8", "replace")
         out = os.linesep.join([s for s in out.splitlines() if s])
         out = out.replace("\n", "<br>")
         # print(out)

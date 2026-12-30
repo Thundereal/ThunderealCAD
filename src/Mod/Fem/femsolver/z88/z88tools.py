@@ -288,7 +288,7 @@ class Z88Tools(ObjectTools):
 
         sp_dict = np.load(path_section_print, allow_pickle=True).item()
         path_print = os.path.join(self.obj.WorkingDirectory, self.print_file)
-        data_file = open(path_print, "w")
+        data_file = open(path_print, "w", encoding="utf-8")
 
         pd = grid.GetPointData()
         if pd.HasArray("Nodal Force"):
@@ -324,7 +324,7 @@ class Z88Tools(ObjectTools):
             if f.lower() == target_file:
                 section_header = "#" * 80 + "\n" + "Output file: " + f + "\n\n"
                 data_file = os.path.join(self.obj.WorkingDirectory, f)
-                with open(data_file, "r") as file:
+                with open(data_file, "r", encoding="utf-8", errors="replace") as file:
                     obj.Text = obj.Text + section_header + file.read() + "\n"
                 break
 

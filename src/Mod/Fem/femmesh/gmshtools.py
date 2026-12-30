@@ -259,9 +259,12 @@ class GmshTools(ObjectTools):
             process.waitForFinished()
 
             # append element data onto mesh file
-            with open(os.path.join(self.obj.WorkingDirectory, element_file_name), "r") as element_f:
+            element_file = os.path.join(self.obj.WorkingDirectory, element_file_name)
+            with open(element_file, "r", encoding="utf-8") as element_f:
                 with open(
-                    os.path.join(self.obj.WorkingDirectory, file_name + ".msh"), "a+"
+                    os.path.join(self.obj.WorkingDirectory, file_name + ".msh"),
+                    "a+",
+                    encoding="utf-8",
                 ) as msh_f:
                     msh_f.write(element_f.read())
                     msh_f.flush()
@@ -280,8 +283,11 @@ class GmshTools(ObjectTools):
         log_level = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Fem/Gmsh").GetString(
             "LogVerbosity", "3"
         )
-        command_list = ["-v", log_level, "-", self.model_file]
-        self.process.start(self.gmsh_bin, command_list)
+        # In the file's folder and by its name alone: Gmsh on Windows takes its arguments in the
+        # code page, and a folder whose name that has no letters for was not found (1456)
+        folder, name = os.path.split(self.model_file)
+        self.process.setWorkingDirectory(folder)
+        self.process.start(self.gmsh_bin, ["-v", log_level, "-", name])
         return self.process
 
     def update_properties(self):
@@ -1625,7 +1631,7 @@ class GmshTools(ObjectTools):
 
     def write_geo(self):
         temp_dir = os.path.dirname(self.model_file)
-        geo = open(self.model_file, "w")
+        geo = open(self.model_file, "w", encoding="utf-8")
         geo.write(
             "// geo file for meshing with Gmsh meshing software created by %s\n"
             % FreeCAD.ConfigGet("ExeName")
@@ -1820,18 +1826,21 @@ class GmshTools(ObjectTools):
         geo.close()
 
     def run_gmsh_with_geo(self):
-        command_list = [self.gmsh_bin, "-", self.model_file]
+        # as in compute()
+        folder, name = os.path.split(self.model_file)
+        command_list = [self.gmsh_bin, "-", name]
         # print(command_list)
         try:
             p = subprocess.Popen(
                 command_list,
+                cwd=folder or None,
                 shell=False,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 startupinfo=femutils.startProgramInfo("hide"),
             )
             output, error = p.communicate()
-            error = error.decode("utf-8")
+            error = error.decode("utf-8", "replace")
             # stdout is still cut at some point
             # but the warnings are in stderr and thus printed :-)
             # print(output)
@@ -1982,7 +1991,8 @@ class GmshPreviewTools(GmshTools):
 
         # read and extract node data
         dir = os.path.dirname(self.temp_file_geometry)
-        with open(os.path.join(dir, "preview_data.msh")) as file:
+        preview = os.path.join(dir, "preview_data.msh")
+        with open(preview, encoding="utf-8", errors="replace") as file:
 
             # get the node data
             lines = [line.rstrip() for line in file]
@@ -2017,7 +2027,7 @@ class GmshPreviewTools(GmshTools):
         # size fields
 
         temp_dir = os.path.dirname(self.model_file)
-        geo = open(self.model_file, "w")
+        geo = open(self.model_file, "w", encoding="utf-8")
 
         # first create other models that may be required for adaptive meshing
         self.write_result_data(geo)

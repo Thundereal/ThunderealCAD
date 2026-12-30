@@ -154,7 +154,7 @@ class ElmerTools(ObjectTools):
         """
         try:
             path = os.path.join(self.obj.WorkingDirectory, writer._SIF_NAME)
-            with open(path, "r", errors="replace") as file:
+            with open(path, "r", encoding="utf-8", errors="replace") as file:
                 case = file.read()
         except OSError:
             return []
@@ -278,10 +278,10 @@ class ElmerTools(ObjectTools):
                 f_names = f + ".names"
                 if f_names in files:
                     names_file = os.path.join(dat_dir, f_names)
-                    with open(names_file, "r") as file:
+                    with open(names_file, "r", encoding="utf-8", errors="replace") as file:
                         dat_text += file.read() + "\n"
                 dat_file = os.path.join(dat_dir, f)
-                with open(dat_file, "r") as file:
+                with open(dat_file, "r", encoding="utf-8", errors="replace") as file:
                     dat_text += file.read() + "\n\n"
         # collect possible .dat from working directory
         files = os.listdir(self.obj.WorkingDirectory)
@@ -289,7 +289,7 @@ class ElmerTools(ObjectTools):
             if f in own:
                 dat_file = os.path.join(self.obj.WorkingDirectory, f)
                 dat_text += f + "\n\n"
-                with open(dat_file, "r") as file:
+                with open(dat_file, "r", encoding="utf-8", errors="replace") as file:
                     dat_text += file.read() + "\n\n"
         dat.Text = dat_text
 
@@ -314,7 +314,7 @@ class ElmerTools(ObjectTools):
         elmer_bin = settings.get_binary("ElmerSolver")
         p.start(elmer_bin, ["-v"])
         p.waitForFinished()
-        info = p.readAll().data().decode()
+        info = p.readAll().data().decode("utf-8", "replace")
         reg_exp = re.compile(r"Version:\s*(?P<version>.*)$", re.M)
         m = reg_exp.search(info)
         ver = "Version: {}".format(m.group("version") if m else "")

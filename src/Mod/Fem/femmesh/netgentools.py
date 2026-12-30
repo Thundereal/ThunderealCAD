@@ -107,7 +107,7 @@ class NetgenTools(ObjectTools):
             "zrefine_direction": tuple(self.obj.ZRefineDirection),
         }
 
-        with open(self.model_file, "w") as file:
+        with open(self.model_file, "w", encoding="utf-8") as file:
             file.write(
                 self.code.format(
                     kwds=self.mesh_params,
@@ -430,6 +430,6 @@ except:
         p = QProcess()
         p.start(NetgenTools._get_python_exe(), ["-E", "-c", script])
         p.waitForFinished()
-        info = p.readAll().data().decode()
+        info = p.readAll().data().decode("utf-8", "replace")
 
         return info

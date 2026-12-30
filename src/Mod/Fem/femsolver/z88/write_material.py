@@ -50,7 +50,7 @@ class WriterMaterial(WriterList):
     def get_param(self, obj):
         file_name = f"{obj.Name}.txt"
         mat_path = os.path.join(self.writer.solver_obj.WorkingDirectory, file_name)
-        mat_file = open(mat_path, "w")
+        mat_file = open(mat_path, "w", encoding="utf-8")
 
         mat = obj.Material
         ym = FreeCAD.Units.Quantity(mat["YoungsModulus"]).getValueAs("MPa")

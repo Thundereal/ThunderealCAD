@@ -130,7 +130,7 @@ def run_fem_solver(solver, working_dir=None, blocking=False):
             return
         # Redirect process error to report view
         print_error = lambda: App.Console.PrintError(
-            tool.process.readAllStandardError().data().decode("utf-8")
+            tool.process.readAllStandardError().data().decode("utf-8", "replace")
         )
         tool.process.readyReadStandardError.connect(print_error)
         watch = _RunWatch(solver, tool, blocking)

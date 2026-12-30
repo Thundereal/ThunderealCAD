@@ -47,7 +47,7 @@ def exportMeshToTetGenPoly(meshToExport, filePath, beVerbose=1):
     if beVerbose == 1:
         Console.PrintMessage("\nExport of mesh to TetGen file ...")
     allVertices, allFacets = meshToExport.Topology
-    f = open(filePath, "w")
+    f = open(filePath, "w", encoding="utf-8")
     f.write("# This file was generated from FreeCAD geometry\n")
     f.write("# Part 1 - node list\n")
     f.write(

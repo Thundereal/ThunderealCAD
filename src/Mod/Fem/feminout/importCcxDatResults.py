@@ -67,7 +67,7 @@ def import_dat(filename, Analysis=None):
 # read a calculix result file and extract the data
 def readResult(dat_input):
     Console.PrintMessage(f"Read ccx results from dat file: {dat_input}\n")
-    dat_file = pyopen(dat_input, "r")
+    dat_file = pyopen(dat_input, "r", encoding="utf-8", errors="replace")
     eigenvalue_output_section_found = False
     mode_reading = False
     results = []

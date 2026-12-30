@@ -94,7 +94,9 @@ def append_to_element_file(objname, data, field, folder_path):
         return ",".join(map(str, tuple))
 
     # add all fields to a single object elementdata file
-    with open(path.join(folder_path, f"{objname}.elementdata"), "a") as f:
+    with open(
+        path.join(folder_path, f"{objname}.elementdata"), "a", encoding="utf-8"
+    ) as f:
 
         pd = data.GetPointData()
         array = pd.GetAbstractArray(field)

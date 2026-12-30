@@ -2386,9 +2386,10 @@ public:
      */
     bool moveAlongLogQuietly(int64_t fromHead, int64_t toSeq, TransactionLog* through);
     bool isMovingAlongLog() const;
-    /** Another copy's rows or state are being written into this document
+    /** Rows or a state are being written into this document: another copy's
      * (a fork's import, a linked set: docs/TransactionLogJournal.md sec 30.13,
-     * 37.10): what they make, they say, and nothing is to be made on the
+     * 37.10), a version's or a branch's (a restore, a merge: sec 39.21).
+     * What they make, they say, and nothing is to be made on the
      * side -- an origin's lazy features, made when a value of theirs is
      * read for. Unlike isReplaying(), the rows are recorded.
      */

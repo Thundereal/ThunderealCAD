@@ -275,6 +275,22 @@ def at_every_width(name, least):
     return narrow()
 
 
+def short_pages():
+    """The pages of tabs with less room than they ask for: the row of tabs and the frame
+    around the page were not all counted"""
+    out = []
+    for tabs in dock().findChildren(QtWidgets.QTabWidget):
+        page = tabs.currentWidget()
+        if page is None or not page.isVisible() or cls(tabs.window()) != "Gui::MainWindow":
+            continue
+        asks = page.minimumSizeHint()
+        if page.width() < asks.width() or page.height() < asks.height():
+            out.append("%s: %d, %d of %d, %d" % (
+                tabs.tabToolTip(tabs.currentIndex()) or tabs.tabText(tabs.currentIndex()),
+                page.width(), page.height(), asks.width(), asks.height()))
+    return out
+
+
 def picture(name):
     dock().grab().save(os.path.join(OUT, name + ".png"))
 
@@ -882,6 +898,7 @@ def turned_panel(name, scene, command, uses):
             check(told + "nothing past the edge, squeezed or on another",
                   not beyond() and not squeezed() and not covered(),
                   (beyond()[:4], squeezed()[:4], covered()[:4]))
+            check(told + "the page has the room it asks for", not short_pages(), short_pages())
     finally:
         if Gui.Control.activeDialog():
             Gui.Control.closeDialog()

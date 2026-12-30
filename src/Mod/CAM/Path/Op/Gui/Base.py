@@ -1916,9 +1916,19 @@ class IconTabWidget(QtGui.QTabWidget):
             # with the others counted while there is room for them the panel could not
             # be made narrow enough for them to go.
             tabBarSize.setWidth(self._leastTabBarWidth(tabBarSize.width()))
-        height = pageSize.height() + tabBarSize.height()
-        width = max(pageSize.width(), tabBarSize.width())
+        around = self._aroundPage()
+        height = pageSize.height() + around.height()
+        width = max(pageSize.width() + around.width(), tabBarSize.width())
         return QtCore.QSize(width, height)
+
+    def _aroundPage(self):
+        """What the row of tabs and the frame take beside the page, as the style lays them
+        out: the row alone counted, a page was a few pixels short both ways"""
+        option = QtWidgets.QStyleOptionTabWidgetFrame()
+        self.initStyleOption(option)
+        option.rect = QtCore.QRect(0, 0, 1000, 1000)
+        page = self.style().subElementRect(QtWidgets.QStyle.SE_TabWidgetTabContents, option, self)
+        return option.rect.size() - page.size()
 
     def _leastTabBarWidth(self, width):
         tabbar = self.tabBar()
@@ -1936,7 +1946,8 @@ class IconTabWidget(QtGui.QTabWidget):
         current = self.currentWidget()
         if current is None or not current.hasHeightForWidth():
             return super(IconTabWidget, self).heightForWidth(width)
-        return current.heightForWidth(width) + self.tabBar().sizeHint().height()
+        around = self._aroundPage()
+        return current.heightForWidth(width - around.width()) + around.height()
 
     def _resizeToCurrentPage(self, _index):
         self.updateGeometry()

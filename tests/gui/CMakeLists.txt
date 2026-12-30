@@ -2967,6 +2967,8 @@ fc_add_gui_test(GuiSketchDatumBoxShowsLabelDigits_tests_run
                 --timeout 240)
 fc_add_gui_test(GuiSketchDatumDialogReferenceBox_tests_run
                 sketch-datum-dialog-reference-box.py --timeout 60)
+fc_add_gui_test(GuiSketchConstraintListFollows_tests_run
+                sketch-constraint-list-follows.py --timeout 90)
 
 # The same from a served client: a dimensional command is on the browser's
 # list, its value box travels in the "onview" push and is typed into with

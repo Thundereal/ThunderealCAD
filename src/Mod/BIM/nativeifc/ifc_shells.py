@@ -70,8 +70,9 @@ def get_problem(shape, product):
         return translate("BIM", "a part of its shape could not be read")
     if len(parts) == len(items):
         for part, item in zip(parts, items):
-            closed = is_any(item, ("IfcManifoldSolidBrep",)) or getattr(item, "Closed", None)
-            if closed and is_loose(part):
+            solid = is_any(item, ("IfcSolidModel", "IfcBooleanResult", "IfcCsgPrimitive3D"))
+            solid = solid or getattr(item, "Closed", None)
+            if solid and is_loose(part) and part.countElement("Face"):
                 return translate("BIM", "a solid of it does not close and is read as faces")
     return ""
 

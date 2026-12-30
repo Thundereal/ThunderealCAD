@@ -26936,6 +26936,10 @@ the bytes are there:
   read with the open is empty until the document is opened again; so is one put off, after
   a save that went without it. An object whose own restore could not read its value is in
   error with that, but only for as long: it goes into no file, and ends with the reading.
+  What is asked for again is the entry the archive's list had, by size and checksum: a file
+  saved there since can have another one of that name. Only a writer that writes such
+  bytes asks for them (`Writer::writesUnread()`): not the log's, on its thread, whose values
+  get them back from the live one, nor the crash recovery's.
 - A damaged image of a look keeps its bytes as a shape does (`FileBlobManager::
   noteUnread()`): the save had dropped them, and kept the name alone.
 

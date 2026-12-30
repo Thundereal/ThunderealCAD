@@ -11004,8 +11004,7 @@ void Document::flushDeferredFiles()
             auto obj = d->objectMap[key.first];
             if (auto prop = obj->getPropertyByName(key.second.c_str())) {
                 prop->setRestorePending(false);
-                Base::XMLReader::fileUnreadable(
-                    {name, prop}, Base::ZipFileReader::laterEntry(d->archiveReader->getFileName(), name));
+                Base::XMLReader::fileUnreadable({name, prop}, d->archiveReader->laterEntry(name));
                 tellLost(obj);
             }
         }

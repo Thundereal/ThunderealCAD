@@ -111,6 +111,7 @@ public:
      */
     bool shouldWrite(const std::string&, const Base::Persistence *) const override;
     void writeFiles() override;
+    bool writesUnread() const override { return false; }
 
 private:
     AutoSaveProperty& saver;

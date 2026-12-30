@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 
@@ -63,13 +64,11 @@ struct BaseExport StoredEntry
      * entry it is given.
      */
     void setLater(std::function<Fetched(StoredEntry&)> how);
-    /// Whether the bytes are here, asked for again where they were not
+    /// Whether the bytes are here, asked for again where they were not. From any thread:
+    /// what is here once this said so changes no more
     bool fetch() const;
     /// Whether they are still to be read, after a fetch()
-    bool isRefused() const
-    {
-        return static_cast<bool>(later);
-    }
+    bool isRefused() const;
     /// Whether any entry there is has bytes that are still to be read
     static bool anyLater();
 
@@ -87,6 +86,8 @@ struct BaseExport StoredEntry
     }
 
 private:
+    /// Taken again by fetch(), which drops the function at its end
+    mutable std::recursive_mutex mutex;
     std::function<Fetched(StoredEntry&)> later;
     bool gone {false};
 };

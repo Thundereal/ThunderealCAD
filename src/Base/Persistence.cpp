@@ -42,12 +42,21 @@ std::atomic<int> laterEntries {0};
 
 void Base::StoredEntry::setLater(std::function<Fetched(StoredEntry&)> how)
 {
+    std::lock_guard<std::recursive_mutex> guard(mutex);
     laterEntries += (how ? 1 : 0) - (later ? 1 : 0);
     later = std::move(how);
 }
 
+bool Base::StoredEntry::isRefused() const
+{
+    std::lock_guard<std::recursive_mutex> guard(mutex);
+    return static_cast<bool>(later);
+}
+
 bool Base::StoredEntry::fetch() const
 {
+    // No lock but the entry's own is taken in here
+    std::lock_guard<std::recursive_mutex> guard(mutex);
     if (!later) {
         return !gone;
     }

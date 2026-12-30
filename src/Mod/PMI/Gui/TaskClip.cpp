@@ -497,8 +497,9 @@ void TaskClip::write(const Base::Placement& plane, bool on)
         Gui::Command::doCommand(Gui::Command::Doc, "%s.Clip = %s", name.c_str(),
                                 on ? "True" : "False");
     }
-    // Itself alone: nothing of the model goes by where it is cut
-    view->recomputeFeature();
+    // Of the step, as any command's: the view was left touched (register 1478)
+    Gui::Command::doCommand(Gui::Command::Doc, "%s.recompute()",
+                            App::DocumentT(view->getDocument()).getDocumentPython().c_str());
 }
 
 void TaskClip::change(const char* name, const Base::Placement& plane, bool on)

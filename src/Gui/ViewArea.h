@@ -601,6 +601,7 @@ public:
     bool containsViewProvider(const ViewProvider*) const override;
     void print() override;
     void printPdf() override;
+    void exportPdf(const QString& filename) override;
     void printPreview() override;
     void print(QPrinter*) override;
     QStringList undoActions() const override;

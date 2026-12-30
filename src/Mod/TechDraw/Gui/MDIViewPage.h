@@ -91,6 +91,7 @@ public:
     void print() override;
     void print(QPrinter* printer) override;
     void printPdf() override;
+    void exportPdf(const QString& filename) override;
     void printPdf(std::string file);
     void printPreview() override;
     static void printAllPages();

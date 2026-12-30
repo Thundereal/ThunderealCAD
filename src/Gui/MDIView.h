@@ -132,8 +132,12 @@ public Q_SLOTS:
 public:
     /** Print content of view */
     virtual void print();
-    /** Print to PDF file */
+    /** Print to PDF file, which the user is asked for */
     virtual void printPdf();
+    /** The view as a PDF in \a filename: nobody is asked anything, and what goes
+     * wrong is thrown. A file that is there is replaced once the new one is whole
+     */
+    virtual void exportPdf(const QString& filename);
     /** Show a preview dialog */
     virtual void printPreview();
     /// Whether a file asked for by the user can be written; a box with the
@@ -144,6 +148,14 @@ public:
     void savePrinterSettings(QPrinter* printer);
     /** Restore the printer configuration */
     void restorePrinterSettings(QPrinter* printer);
+
+protected:
+    /// The view as a PDF, for printPdf() and exportPdf(): by print(QPrinter*) on a page
+    /// upright, or as the view has it
+    virtual void writePdf(const QString& filename);
+    void printToPdf(const QString& filename, bool landscape);
+
+public:
     //@}
 
     /** @name Undo/Redo actions */

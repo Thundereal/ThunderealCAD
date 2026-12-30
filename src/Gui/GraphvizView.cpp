@@ -54,6 +54,8 @@
 #include "GraphvizProgram.h"
 #include <QCoreApplication>
 #include <Base/ChildProcess.h>
+#include <Base/Exception.h>
+#include <Base/FileInfo.h>
 
 
 using namespace Gui;
@@ -553,14 +555,27 @@ void GraphvizView::printPdf()
     QString selectedFilter;
     QString fn = Gui::FileDialog::getSaveFileName(this, tr("Export graph"), QString(), filter.join(QStringLiteral(";;")), &selectedFilter);
     if (!fn.isEmpty() && canWriteFile(this, fn)) {
-        QByteArray buffer = exportGraph(selectedFilter);
-        if (buffer.isEmpty())
-            return;
-        QFile file(fn);
-        if (!file.open(QFile::WriteOnly) || file.write(buffer) != buffer.size() || !file.flush()) {
-            QMessageBox::critical(this, tr("Export failed"),
-                                  fn + QStringLiteral("\n") + file.errorString());
+        try {
+            exportPdf(fn);
         }
+        catch (const Base::Exception& e) {
+            e.ReportException();
+            QMessageBox::critical(this, tr("Export failed"), QString::fromUtf8(e.what()));
+        }
+    }
+}
+
+void GraphvizView::writePdf(const QString& filename)
+{
+    // Graphviz' own, not a print of what is drawn: its text stays text
+    const QByteArray buffer = exportGraph(QStringLiteral("pdf"));
+    if (buffer.isEmpty()) {
+        THROWM(Base::RuntimeError, "Graphviz made no PDF of the graph");
+    }
+    QFile file(filename);
+    if (!file.open(QFile::WriteOnly) || file.write(buffer) != buffer.size() || !file.flush()) {
+        THROWM(Base::FileException, file.errorString().toUtf8().constData(),
+               Base::FileInfo(filename.toStdString()));
     }
 }
 

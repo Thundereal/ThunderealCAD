@@ -48,6 +48,7 @@
 #include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <Base/Console.h>
+#include <Base/Exception.h>
 #include <Base/Interpreter.h>
 #include <Base/Stream.h>
 #include <Base/Tools.h>
@@ -400,6 +401,15 @@ void MDIViewPage::printPdf()
             PagePrinter::sayItFailed(e);
         }
     }
+}
+
+void MDIViewPage::exportPdf(const QString& filename)
+{
+    if (!m_pagePrinter) {
+        THROWM(Base::RuntimeError, "This page cannot be saved as a PDF");
+    }
+    Gui::WaitCursor wc;
+    m_pagePrinter->printPdf(filename.toStdString());
 }
 
 void MDIViewPage::print()

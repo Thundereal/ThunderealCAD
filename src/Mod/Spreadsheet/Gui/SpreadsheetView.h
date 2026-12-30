@@ -79,6 +79,7 @@ public:
     //@{
     void print() override;
     void printPdf() override;
+    void writePdf(const QString& filename) override;
     void printPreview() override;
     void print(QPrinter*) override;
     //@}

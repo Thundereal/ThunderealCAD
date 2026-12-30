@@ -16,6 +16,7 @@ SET(Test_SRCS
     ArchiveNote.py
     OwnFileNames.py
     UserTextFiles.py
+    DxfNames.py
     SceneNodeNames.py
     CrashRecovery.py
     PreviewObjects.py

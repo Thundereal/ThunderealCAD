@@ -180,7 +180,8 @@ const App::FileBlobHandle& PropertyMaterial::ensureBlob() const
 
     const std::string& hash = contentHash();
     auto& manager = blobManager();
-    if (auto existing = manager.find(hash); existing && existing->holds()) {
+    if (auto existing = manager.find(hash);
+        existing && existing->holds() && !existing->isRefused()) {
         // This content is already stored -- another object assigned the same
         // card, or this document was opened from a file holding it. Nothing to
         // write. Not where another program changed that file: the bytes below
@@ -579,6 +580,9 @@ void PropertyMaterial::assignRestoredBlob(const App::FileBlobHandle& blob)
 
 void PropertyMaterial::takeOutsideEdits(App::FileBlobManager& manager)
 {
+    if (_blob && _card && !_unresolved && _blob->isRefused()) {
+        _blob.reset();    // the card is here: written again
+    }
     if (_blob && !_blob->holds()) {
         const App::FileBlobHandle now = manager.nowInPlace(_blob);
         if (now == _blob) {

@@ -3155,8 +3155,13 @@ void FileBlobManager::dropChanged(const std::string& own)
 
 FileBlobHandle FileBlobManager::whole(FileBlobHandle blob, const std::string& bytes)
 {
-    if (blob && blob->inPlace() && !blob->holds()) {
-        noteChangedFile(blob);
+    // Also where its file cannot be read now: the bytes are here, and a save needs
+    // no file for them
+    const bool refused = blob && blob->isRefused();
+    if (blob && blob->inPlace() && (refused || !blob->holds())) {
+        if (!refused) {
+            noteChangedFile(blob);
+        }
         // One thread puts it back
         std::lock_guard<std::mutex> once(_materializeMutex);
         if (blob->inPlace()) {

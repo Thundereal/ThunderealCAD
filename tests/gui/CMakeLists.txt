@@ -6193,6 +6193,9 @@ fc_add_gui_test(GuiNamesInAFile_tests_run
 fc_add_gui_test(GuiCamToolFromAFile_tests_run
                 cam-tool-from-a-file.py
                 --timeout 180)
+# An operation's panel opens with the job selected; one that fails leaves nothing (1531).
+fc_add_gui_test(GuiCamPanelThatFails_tests_run cam-panel-that-fails.py
+                --timeout 300)
 
 # A label goes whole into the commands that make an object of it (register
 # 1354).

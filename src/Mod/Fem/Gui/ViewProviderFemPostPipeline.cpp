@@ -82,6 +82,9 @@ void ViewProviderFemPostPipeline::updateFunctionSize()
 
     if (obj->Data.getValue() && obj->Data.getValue()->IsA("vtkDataSet")) {
         vtkBoundingBox box = obj->getBoundingBox();
+        if (!box.IsValid()) {  // nothing in the grid
+            return;
+        }
 
         vp->SizeX.setValue(box.GetLength(0) * 1.2);
         vp->SizeY.setValue(box.GetLength(1) * 1.2);

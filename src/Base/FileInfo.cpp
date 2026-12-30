@@ -866,6 +866,55 @@ bool attempt(const char* what, const std::string& path, const std::wstring& wide
     return false;
 }
 
+#if defined(FC_OS_WIN32)
+/** The file `from` takes the name of the file `to`, which others have open and
+ * let be deleted: they keep what they opened, and the name is free at once.
+ * MoveFileExW() refuses that for as long as they read, ten seconds and more
+ * under a file monitor (docs/WorkerProcess.md sec 134). Windows 10 1709 on a
+ * local NTFS disk; false elsewhere, and where one shares no deletion or the
+ * file may not be written
+ */
+bool replaceShared(const std::wstring& from, const std::wstring& to)
+{
+    const DWORD attributes = ::GetFileAttributesW(to.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES
+        || (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY)) != 0) {
+        return false;
+    }
+    std::vector<wchar_t> full(::GetFullPathNameW(to.c_str(), 0, nullptr, nullptr) + 1);
+    const DWORD length =
+        ::GetFullPathNameW(to.c_str(), static_cast<DWORD>(full.size()), full.data(), nullptr);
+    if (length == 0 || length >= full.size()) {
+        return false;
+    }
+    HANDLE file = ::CreateFileW(from.c_str(),
+                                DELETE | SYNCHRONIZE,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                nullptr,
+                                OPEN_EXISTING,
+                                FILE_FLAG_OPEN_REPARSE_POINT,
+                                nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    // By number: the headers name them only for a newer _WIN32_WINNT
+    constexpr DWORD replaceIfExists = 1;  // FILE_RENAME_FLAG_REPLACE_IF_EXISTS
+    constexpr DWORD posixSemantics = 2;   // FILE_RENAME_FLAG_POSIX_SEMANTICS
+    constexpr auto renameInfoEx = static_cast<FILE_INFO_BY_HANDLE_CLASS>(22);
+    const std::size_t size = sizeof(FILE_RENAME_INFO) + length * sizeof(wchar_t);
+    std::vector<std::uint64_t> buffer(size / sizeof(std::uint64_t) + 1);
+    auto info = reinterpret_cast<FILE_RENAME_INFO*>(buffer.data());
+    const DWORD flags = replaceIfExists | posixSemantics;
+    std::memcpy(info, &flags, sizeof(flags));  // in place of ReplaceIfExists
+    info->FileNameLength = static_cast<DWORD>(length * sizeof(wchar_t));
+    std::memcpy(info->FileName, full.data(), length * sizeof(wchar_t));
+    const bool done =
+        ::SetFileInformationByHandle(file, renameInfoEx, info, static_cast<DWORD>(size)) != 0;
+    ::CloseHandle(file);
+    return done;
+}
+#endif
+
 }  // namespace
 
 FileInfo::RetryStats FileInfo::retryStats()
@@ -931,10 +980,16 @@ bool FileInfo::renameFile(const char* NewName)
     // _wrename() refuses it (errno 13), and what was renamed over a file
     // -- a store written whole beside itself -- was never updated
     res = attempt("rename", FileName, oldname, directory, [&]() -> NativeError {
-        return ::MoveFileExW(oldname.c_str(), newname.c_str(),
-                             MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED)
-            ? 0
-            : ::GetLastError();
+        if (::MoveFileExW(oldname.c_str(), newname.c_str(),
+                          MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED)) {
+            return 0;
+        }
+        const NativeError error = ::GetLastError();
+        if (!directory && (error == ERROR_ACCESS_DENIED || error == ERROR_SHARING_VIOLATION)
+            && replaceShared(oldname, newname)) {
+            return 0;
+        }
+        return error;
     });
 #elif defined(FC_OS_LINUX) || defined(FC_OS_CYGWIN) || defined(FC_OS_MACOSX) || defined(FC_OS_BSD)
     res = attempt("rename", FileName, std::wstring(), directory, [&]() -> NativeError {

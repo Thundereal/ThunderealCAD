@@ -31,6 +31,11 @@
 
 #include <FCGlobal.h>
 
+namespace Base
+{
+struct LostDocFile;
+}
+
 namespace App
 {
 
@@ -254,6 +259,17 @@ public:
      * must write back what the file said rather than what the stand-in is.
      */
     virtual bool blobUnavailable() { return false; }
+
+    /** The document has no content of this hash for the property, or none that
+     * can be read, nothing stands in for it, and that is final.
+     *
+     * Asked for by its hash, it is the whole value of most: they are without
+     * it as one is whose own entry is gone (Base::Persistence::docFileNotThere()).
+     * One that only NAMES such files among other things has all the rest still,
+     * and the names with it: it overrides this, and its own entry stays the
+     * business of docFileNotThere() alone.
+     */
+    virtual void blobNotThere(const Base::LostDocFile& file);
 
     /** Extension the content should be stored under, without the dot.
      *

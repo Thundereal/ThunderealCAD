@@ -599,6 +599,9 @@ public:
     void holdStoredBlobs() { requestTextureBlobs(); }
     /// Take a restored blob into whichever slots name its hash
     void assignRestoredBlob(const FileBlobHandle &blob) override;
+    /// An image or a MaterialX file the looks name: they are what they were, and
+    /// name it still. The save says that it is without it (namesLostContent())
+    void blobNotThere(const Base::LostDocFile &file) override { (void)file; }
     /// The texture content has no schema 4 spelling: the maps themselves ride
     /// a companion element, the bytes behind them live in the store and
     /// nowhere else. A save with no store keeps the hashes and drops the

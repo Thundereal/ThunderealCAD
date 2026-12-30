@@ -2818,15 +2818,14 @@ std::string nameOfReferrer(BlobReferrerProperty* referrer)
     return owner + "." + name;
 }
 
-/// The document has no file of this hash, or none that can be read, and that is
-/// final (register 1304, 1343)
-void tellNotThere(BlobReferrerProperty* referrer, const Base::LostDocFile& file)
+}  // namespace
+
+void BlobReferrerProperty::blobNotThere(const Base::LostDocFile& file)
 {
-    if (auto prop = dynamic_cast<Property*>(referrer)) {
+    if (auto prop = dynamic_cast<Property*>(this)) {
         prop->docFileNotThere(file);
     }
 }
-}  // namespace
 
 Base::LostDocFile FileBlobManager::lostFile(const std::string& hash) const
 {
@@ -2953,7 +2952,7 @@ void FileBlobManager::addPendingReferrer(const std::string& hash, BlobReferrerPr
         FC_WARN("Included file " << hash << " requested after the restore closed");
         _unserved[hash].push_back(nameOfReferrer(prop));
         guard.unlock();
-        tellNotThere(prop, lostFile(hash));
+        prop->blobNotThere(lostFile(hash));
         return;
     }
     _pending.emplace_back(hash, prop);
@@ -3048,7 +3047,7 @@ void FileBlobManager::dispatchPending()
                 ++counts.second;
             }
             else if (!dynamic_cast<PropertyHistory*>(entry.second)) {
-                tellNotThere(entry.second, lostFile(entry.first));
+                entry.second->blobNotThere(lostFile(entry.first));
                 // Not the property that is the file's history, which a copy is
                 // without: nothing is made from it. By its type, whatever its
                 // name or size

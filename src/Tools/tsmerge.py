@@ -47,6 +47,12 @@ entry goes behind the one that precedes it in the English file.
 Every file written was first checked: it parses as XML, has no text twice
 and none that the English file lacks.
 
+With --create-missing a language file is made where upstream has one and
+the tree has none, for the languages the program offers: those that
+src/Gui/Language has a file for. A file that the program would not load is
+dead weight, so where the module's .qrc lists its .qm files by name, the
+new file's .qm is made and listed there as well, in the same run.
+
 Some modules keep compiled .qm files in the tree, beside their .ts files.
 For those the .qm of every language file this run changes is made again
 with Qt's lrelease, into the same place and name (--qm-all: all of them).
@@ -477,6 +483,56 @@ def languages_in(folder, name):
     return found
 
 
+def qm_entry(name):
+    """Matches a line of a .qrc that lists a .qm of the module by name:
+    indentation, folder in front of the file name, language code."""
+    return re.compile(
+        r"^([ \t]*)<file>((?:[^<]*/)?)" + re.escape(name) + r"_([A-Za-z-]+)\.qm</file>[ \t]*$"
+    )
+
+
+def qrc_listing(folder, name):
+    """The .qrc files that list the module's .qm files by name, as
+    {path: text}. They lie in the folder above the translations folder. A
+    module whose .qm are made when FreeCAD is built has a .qrc there too,
+    but that one names no .qm: the build writes a list of its own."""
+
+    above = os.path.dirname(folder)
+    entry = qm_entry(name)
+    found = {}
+    for f in sorted(os.listdir(above)):
+        if not f.endswith(".qrc"):
+            continue
+        path = os.path.join(above, f)
+        with open(path, "rb") as h:
+            text = h.read().decode("utf-8")
+        if any(entry.match(line) for line in text.splitlines()):
+            found[path] = text
+    return found
+
+
+def qrc_with(text, name, lang):
+    """The text of a .qrc with <name>_<lang>.qm listed, behind the last .qm of
+    the module it lists and written as that one is (indentation, folder,
+    line ending). None when it is listed already."""
+
+    entry = qm_entry(name)
+    lines = text.splitlines(keepends=True)
+    last = None
+    for i, line in enumerate(lines):
+        m = entry.match(line.rstrip("\r\n"))
+        if m:
+            if m.group(3) == lang:
+                return None
+            last = (i, m)
+    i, m = last
+    ending = lines[i][len(lines[i].rstrip("\r\n")) :] or "\n"
+    new = f"{m.group(1)}<file>{m.group(2)}{name}_{lang}.qm</file>{ending}"
+    if not lines[i].endswith(("\r", "\n")):
+        lines[i] += ending
+    return "".join(lines[: i + 1] + [new] + lines[i + 1 :])
+
+
 def find_lrelease():
     """Qt's lrelease, under the name Qt gives it or the one beside another Qt."""
     return shutil.which("lrelease6") or shutil.which("lrelease")
@@ -587,9 +643,10 @@ def main(argv=None):
         "--create-missing",
         action="store_true",
         help="make a language file where upstream has one and this tree has none, for the"
-        " languages the tree's Gui has a file for. Without it such files are only named."
-        " A module that lists its files by name (a .qrc with .qm files) will not load a"
-        " new file until it is listed there",
+        " languages the program offers (those src/Gui/Language has a file for) and only"
+        " where upstream's file has a translation to take. Where the module's .qrc lists"
+        " its .qm files by name, the new file's .qm is made and listed there too. Without"
+        " the option such files are only named",
     )
     parser.add_argument(
         "--qm-all",
@@ -658,6 +715,8 @@ def main(argv=None):
     pending = []  # (path from the top, bytes): written when every file has merged
     qm_jobs = []  # (path of the .qm from the top, bytes of its .ts)
     qm_made = []  # (path of the .qm from the top, its bytes)
+    qrc_out = []  # (path of a .qrc from the top, its bytes with the new entries)
+    made = []  # (path of a language file made, the .qrc files it was listed in)
     try:
         for entry in chosen:
             name = entry["tsname"]
@@ -681,6 +740,8 @@ def main(argv=None):
                 for f in os.listdir(folder)
                 if f.startswith(name + "_") and f.endswith(".qm")
             }
+            qrcs = qrc_listing(folder, name)
+            qrcs_before = dict(qrcs)
             their_code = {}  # this tree's code -> upstream's file
             for code, fname in theirs_have.items():
                 for mine, aliases in LANGUAGE_ALIASES.items():
@@ -719,7 +780,11 @@ def main(argv=None):
                 except MergeError as e:
                     raise MergeError(f"{rel}: {e}")
                 changed = res != ours_bytes
-                c["file_new"] = int(ours_bytes is None)
+                is_new = ours_bytes is None
+                if is_new and c["finished_out"] == 0:
+                    notes.append(f"{rel}: not made, upstream's file has no translation to take")
+                    continue
+                c["file_new"] = int(is_new)
                 c["file_changed"] = int(changed)
                 per_file.append((rel, c))
                 total.update(c)
@@ -727,11 +792,26 @@ def main(argv=None):
                     lists[key].extend((rel, e) for e in found[key])
                 if changed:
                     pending.append((rel, res))
-                if qm_have and (changed or args.qm_all):
-                    if lang in qm_have:
+                if (qm_have or qrcs) and (changed or args.qm_all):
+                    if lang in qm_have or is_new:
                         qm_jobs.append((rel[:-3] + ".qm", res))
                     else:
                         notes.append(f"{rel}: has no .qm beside it; none is made")
+                if is_new:
+                    # a made file is dead weight unless the module loads it: where
+                    # a .qrc lists the .qm files by name, the new one is listed
+                    listed_in = []
+                    for path in qrcs:
+                        text = qrc_with(qrcs[path], name, lang)
+                        if text is not None:
+                            qrcs[path] = text
+                            listed_in.append(os.path.relpath(path, tree).replace(os.sep, "/"))
+                    made.append((rel, listed_in))
+            for path, text in qrcs.items():
+                if text != qrcs_before[path]:
+                    qrc_out.append(
+                        (os.path.relpath(path, tree).replace(os.sep, "/"), text.encode("utf-8"))
+                    )
         # The .qm files kept in the tree are made again from the merged .ts, so
         # that the step cannot be forgotten; before anything is written, so that
         # an lrelease that fails leaves the tree whole.
@@ -755,13 +835,18 @@ def main(argv=None):
     if not args.dry_run:
         # the .qm files first: a run cut short between the two is mended by the
         # next one, which finds the .ts files still to change
-        for rel, data in qm_made + pending:
+        for rel, data in qm_made + qrc_out + pending:
             path = os.path.join(args.out or tree, rel)
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "wb") as f:
                 f.write(data)
     head += notes
-    head.append(f".qm files made again: {len(qm_made)}")
+    for rel, listed_in in made:
+        head.append(
+            f"made: {rel}, "
+            + ("listed in " + ", ".join(listed_in) if listed_in else "no .qrc lists .qm by name")
+        )
+    head.append(f".qm files made: {len(qm_made)}")
     head.append("total: " + " ".join(f"{k}={v}" for k, v in sorted(total.items())))
     write_report(args.report, head, per_file, lists)
 
@@ -780,7 +865,11 @@ def main(argv=None):
         f" {total['own_dropped']}"
     )
     print(f"    entries dropped, their text gone: {total['dropped_gone']}")
-    print(f"    .qm files kept in the tree made again: {len(qm_made)}")
+    print(f"    .qm files kept in the tree made: {len(qm_made)}")
+    print(
+        f"    language files made: {len(made)}, of them listed in a .qrc:"
+        f" {sum(1 for rel, listed_in in made if listed_in)}"
+    )
     print(f"The lists are in {args.report}")
     return 0
 

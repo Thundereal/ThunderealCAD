@@ -4483,6 +4483,9 @@ fc_add_gui_test(GuiTdPanelsCloseWithTheirObjects_tests_run
 fc_add_gui_test(GuiPanelsCloseWithTheirObjects_tests_run panels-close-with-their-objects.py
                 --timeout 180)
 
+# A drawing page without a template is A3 landscape (register 1470)
+fc_add_gui_test(GuiTdPageWithoutTemplate_tests_run td-page-without-template.py --timeout 120)
+
 # Render settings' OK is an undo step of its own (register 1513)
 fc_add_gui_test(GuiRenderSettingsUndoStep_tests_run render-settings-undo-step.py --timeout 90)
 

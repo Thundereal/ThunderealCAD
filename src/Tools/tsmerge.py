@@ -416,7 +416,7 @@ def write_report(path, head, per_file, lists):
         ("own_kept", "OWN: marked fork-own and kept, upstream has another translation"),
         ("own_gone", "OWN and gone: marked fork-own, dropped because its text left the code"),
     ]
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         for line in head:
             f.write("# " + line + "\n")
         f.write("#\n# == what was done, per file ==\n")
@@ -439,6 +439,24 @@ def write_report(path, head, per_file, lists):
                 if "upstream" in e:
                     row.append(" | ".join(e["upstream"]))
                 f.write("\t".join(one_line(x) for x in row) + "\n")
+
+
+def commit_of(folder):
+    """The commit a folder is checked out at, for the report; words when git
+    is not there or the folder is not the top of a checkout."""
+    try:
+        p = subprocess.run(
+            ["git", "-C", folder, "rev-parse", "--show-toplevel", "HEAD"],
+            capture_output=True,
+        )
+    except OSError:
+        return "commit not known (no git)"
+    lines = p.stdout.decode("utf-8", "replace").split()
+    if p.returncode != 0 or len(lines) != 2:
+        return "not a git checkout"
+    if os.path.realpath(lines[0]) != os.path.realpath(folder):
+        return "not the top of a git checkout"
+    return lines[1]
 
 
 def languages_in(folder, name):
@@ -580,11 +598,9 @@ def main(argv=None):
         gui_folder = os.path.join(tree, gui[0]["workingdir"], gui[0]["tsdir"])
         gui_langs = set(languages_in(gui_folder, "FreeCAD"))
 
-    p = subprocess.run(["git", "-C", upstream, "rev-parse", "HEAD"], capture_output=True, text=True)
-    commit = p.stdout.strip() if p.returncode == 0 else "not a git checkout"
     head = [
         "tsmerge report",
-        f"upstream: {upstream} at {commit}",
+        f"upstream: {upstream} at {commit_of(upstream)}",
         "options: " + (" ".join(a for a in (argv if argv is not None else sys.argv[1:]))),
     ]
     per_file = []

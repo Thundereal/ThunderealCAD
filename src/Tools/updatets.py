@@ -280,7 +280,14 @@ def run_tool(command, cwd, what):
     not back in time, killed by a signal (a crash), or a status that is not 0."""
 
     try:
-        p = subprocess.run(command, cwd=cwd, capture_output=True, timeout=TIMEOUT, encoding="utf-8")
+        p = subprocess.run(
+            command,
+            cwd=cwd,
+            capture_output=True,
+            timeout=TIMEOUT,
+            encoding="utf-8",
+            errors="replace",
+        )
     except subprocess.TimeoutExpired:
         fail(f"{what}: {os.path.basename(command[0])} was not back after {TIMEOUT} s (--timeout)")
     if p.returncode != 0:

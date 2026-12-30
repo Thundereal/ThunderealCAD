@@ -146,6 +146,7 @@
 #include "View3DInventor.h"
 #include "View3DInventorViewer.h"
 #include "ViewArea.h"
+#include "ViewWorkbench.h"
 #include <App/SaveTrigger.h>
 #include "DlgObjectSelection.h"
 #include "Tools.h"
@@ -1511,9 +1512,12 @@ void MainWindow::activateWorkbench(const QString& name)
     bool saveWB = hGrp->GetBool("SaveWBbyTab", Gui::ViewParams::defaultSaveWBbyTab());
     QMdiSubWindow* subWin = d->mdiArea->activeSubWindow();
     if (subWin && saveWB) {
-        QString currWb = subWin->property("ownWB").toString();
-        if (currWb.isEmpty() || currWb != name) {
-            subWin->setProperty("ownWB", name);
+        // A view of its own workbench keeps its own, beside the tab's (ViewWorkbench)
+        MDIView* view = activeWindow();
+        QObject* place = view && !view->ownWorkbench().isEmpty() ? static_cast<QObject*>(view)
+                                                                 : subWin;
+        if (place->property("ownWB").toString() != name) {
+            place->setProperty("ownWB", name);
         }
     }
     // emit this signal
@@ -1978,6 +1982,7 @@ void MainWindow::dropActiveWindow(MDIView* view, Document* own, Document* leavin
         // picked here once the close has run its course: a view of the
         // same document first, then the latest activated.
         d->activeView = nullptr;
+        ViewWorkbench::later();
         QPointer<MDIView> closing(view);
         // By name: a document can be gone by then
         auto nameOf = [](const Document* doc) {
@@ -2039,18 +2044,6 @@ void MainWindow::onWindowActivated(QMdiSubWindow* w)
     {
         d->activeView = view;
         Application::Instance->viewActivated(view);
-    }
-
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/View");
-    bool saveWB = hGrp->GetBool("SaveWBbyTab", Gui::ViewParams::defaultSaveWBbyTab());
-    if (saveWB) {
-        QString currWb = w->property("ownWB").toString();
-        if (! currWb.isEmpty()) {
-            this->activateWorkbench(currWb);
-        }
-        else {
-            w->setProperty("ownWB", QString::fromStdString(WorkbenchManager::instance()->active()->name()));
-        }
     }
 
     // Even if windowActivated() signal is emitted mdi doesn't need to be a top-level window.
@@ -2708,6 +2701,8 @@ void MainWindow::showEvent(QShowEvent* e)
 {
     std::clog << "Show main window" << std::endl;
     CustomTitleBarWindow::showEvent(e);
+    ViewWorkbench::start();
+    ViewWorkbench::later();
 }
 
 void MainWindow::hideEvent(QHideEvent* e)

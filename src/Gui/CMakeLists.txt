@@ -1375,6 +1375,7 @@ SET(Widget_CPP_SRCS
     InputHintWidget.cpp
     EscapeEndsEditNotice.cpp
     EditEnd.cpp
+    ViewWorkbench.cpp
     OpenEdits.cpp
     WidgetBlinker.cpp
     MainWindow.cpp
@@ -1406,6 +1407,7 @@ SET(Widget_HPP_SRCS
     InputHintWidget.h
     EscapeEndsEditNotice.h
     EditEnd.h
+    ViewWorkbench.h
     OpenEdits.h
     WidgetBlinker.h
     MainWindow.h

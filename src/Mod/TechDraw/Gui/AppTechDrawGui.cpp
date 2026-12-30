@@ -31,6 +31,7 @@
 #include <Base/PyObjectBase.h>
 #include <Gui/Application.h>
 #include <Gui/Language/Translator.h>
+#include <Gui/ToolContext.h>
 #include <Gui/WidgetFactory.h>
 
 #include "DlgPrefsTechDrawAdvancedImp.h"
@@ -182,6 +183,18 @@ PyMOD_INIT_FUNC(TechDrawGui)
     new Gui::PrefPageProducer<TechDrawGui::DlgPrefsTechDrawColorsImp>(QT_TRANSLATE_NOOP("QObject", "TechDraw"));    //Colors
     new Gui::PrefPageProducer<TechDrawGui::DlgPrefsTechDrawHLRImp>(QT_TRANSLATE_NOOP("QObject", "TechDraw"));       //HLR
     new Gui::PrefPageProducer<TechDrawGui::DlgPrefsTechDrawAdvancedImp>(QT_TRANSLATE_NOOP("QObject", "TechDraw"));  //Advanced
+
+    // The page's tools beside the model: the workbench goes with the active view
+    // (Gui::ViewWorkbench), and in the 3D view next to a page these are still wanted
+    Gui::ToolContext::Spec besidePage;
+    besidePage.name = "BesidePage";
+    besidePage.allBut = {"TechDrawWorkbench"};
+    besidePage.toolbars = {{QT_TRANSLATE_NOOP("Workbench", "Drawing Page Tools"),
+                            &TechDrawGui::Workbench::addToolsBesidePage}};
+    besidePage.beside = &TechDrawGui::Workbench::isBesidePage;
+    besidePage.menuText = "Drawing Page Tools";
+    besidePage.icon = "TechDrawWorkbench";
+    Gui::ToolContext::add(std::move(besidePage));
 
     // add resources and reloads the translators
     loadTechDrawResource();

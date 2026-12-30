@@ -99,6 +99,12 @@ public:
      */
     virtual MDIView *activeSubView() { return this; }
 
+    /** The workbench made for this view, "TechDrawWorkbench" for a drawing page:
+     * activated with it, and the one before with any other view
+     * (Gui::ViewWorkbench). Empty for a view that is worked on with any.
+     */
+    virtual QString ownWorkbench() const { return {}; }
+
     /** Whether nobody is looking at this view -- hidden, minimized, or
      * behind a maximized sibling in the tabbed MDI area. Render engines
      * use this to release per-view GPU targets.

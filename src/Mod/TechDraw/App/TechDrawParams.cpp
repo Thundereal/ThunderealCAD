@@ -62,6 +62,7 @@ public:
     std::atomic<long> KbScroll;
     std::atomic<bool> KeepPagesUpToDate;
     std::atomic<double> MarkPickRadius;
+    std::atomic<bool> PageActivatesWorkbench;
     std::atomic<bool> PickByKind;
     std::atomic<bool> NewFaceFinder;
     std::atomic<bool> PageRendererVg;
@@ -262,6 +263,8 @@ public:
         funcs["KeepPagesUpToDate"] = &TechDrawParamsP::updateKeepPagesUpToDate;
         MarkPickRadius = this->subHandles[0]->GetFloat("MarkPickRadius", 5.0);
         funcs["MarkPickRadius"] = &TechDrawParamsP::updateMarkPickRadius;
+        PageActivatesWorkbench = this->subHandles[0]->GetBool("PageActivatesWorkbench", true);
+        funcs["PageActivatesWorkbench"] = &TechDrawParamsP::updatePageActivatesWorkbench;
         PickByKind = this->subHandles[0]->GetBool("PickByKind", true);
         funcs["PickByKind"] = &TechDrawParamsP::updatePickByKind;
         NewFaceFinder = this->subHandles[0]->GetBool("NewFaceFinder", false);
@@ -605,6 +608,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateMarkPickRadius(TechDrawParamsP *self) {
         self->MarkPickRadius = self->subHandles[0]->GetFloat("MarkPickRadius", 5.0);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updatePageActivatesWorkbench(TechDrawParamsP *self) {
+        self->PageActivatesWorkbench = self->subHandles[0]->GetBool("PageActivatesWorkbench", true);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePickByKind(TechDrawParamsP *self) {
@@ -1239,6 +1246,12 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "MarkPickRadius", "MarkPickRadius", App::ParamInfo::Float, 5.0)
         .setTitle("Center mark pick radius (px)")
         .setDoc("How far from a centre mark's cross, in screen pixels, the pointer still highlights and picks it. The same at any zoom. Larger makes marks easier to hit but may cover what lies next to them. Range 1 to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which was a width on the paper: a stored Mark Fuzz is converted once."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageActivatesWorkbench", "PageActivatesWorkbench", App::ParamInfo::Bool, true)
+        .setTitle("Switch to TechDraw with a page")
+        .setDoc("Working on a drawing page brings up the TechDraw workbench, and any\n"
+"other view brings back the workbench used there before, also side by\n"
+"side in one tab. Nothing changes during an edit, with a task panel\n"
+"open or while a tool runs. Off, the workbench stays as you set it."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PickByKind", "PickByKind", App::ParamInfo::Bool, true)
         .setTitle("Pick By Kind")
         .setDoc("When several things lie under the pointer on a page, highlights and picks a point first (vertex, cosmetic vertex or centre mark), then an edge, then a leader line or arrow, then a label (dimension text, balloon or annotation), then a face; the nearest of one kind. A label over an edge is then grabbed beside the edge, not on it. Turn off to pick what is drawn on top. Applies at once."),
@@ -2292,6 +2305,37 @@ void TechDrawParams::setMarkPickRadius(const double &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeMarkPickRadius() {
     instance()->subHandles[0]->RemoveFloat("MarkPickRadius");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docPageActivatesWorkbench() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"Working on a drawing page brings up the TechDraw workbench, and any\n"
+"other view brings back the workbench used there before, also side by\n"
+"side in one tab. Nothing changes during an edit, with a task panel\n"
+"open or while a tool runs. Off, the workbench stays as you set it.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool TechDrawParams::getPageActivatesWorkbench() {
+    return instance()->PageActivatesWorkbench.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & TechDrawParams::defaultPageActivatesWorkbench() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setPageActivatesWorkbench(const bool &v) {
+    instance()->subHandles[0]->SetBool("PageActivatesWorkbench",v);
+    instance()->PageActivatesWorkbench = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removePageActivatesWorkbench() {
+    instance()->subHandles[0]->RemoveBool("PageActivatesWorkbench");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

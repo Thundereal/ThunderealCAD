@@ -28,6 +28,10 @@
 
 #include <Gui/Workbench.h>
 
+namespace Gui {
+class MDIView;
+}
+
 namespace TechDrawGui {
 
 /**
@@ -40,6 +44,11 @@ class TechDrawGuiExport Workbench : public Gui::StdWorkbench
 public:
     Workbench();
     ~Workbench() override;
+
+    /// The tools of a page that work on the model, for the 3D view beside it
+    static void addToolsBesidePage(Gui::ToolBarItem& bar);
+    /// Whether \a view is a 3D view with a page on show in the same tab, and nothing in edit
+    static bool isBesidePage(Gui::MDIView* view);
 
 protected:
     Gui::MenuItem* setupMenuBar() const override;

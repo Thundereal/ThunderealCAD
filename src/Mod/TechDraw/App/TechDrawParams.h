@@ -285,6 +285,21 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter PageActivatesWorkbench
+    ///
+    /// Working on a drawing page brings up the TechDraw workbench, and any
+    /// other view brings back the workbench used there before, also side by
+    /// side in one tab. Nothing changes during an edit, with a task panel
+    /// open or while a tool runs. Off, the workbench stays as you set it.
+    static bool getPageActivatesWorkbench();
+    static const bool & defaultPageActivatesWorkbench();
+    static void removePageActivatesWorkbench();
+    static void setPageActivatesWorkbench(const bool &v);
+    static const char *docPageActivatesWorkbench();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter PickByKind
     ///
     /// When several things lie under the pointer on a page, highlights and picks a point first (vertex, cosmetic vertex or centre mark), then an edge, then a leader line or arrow, then a label (dimension text, balloon or annotation), then a face; the nearest of one kind. A label over an edge is then grabbed beside the edge, not on it. Turn off to pick what is drawn on top. Applies at once.

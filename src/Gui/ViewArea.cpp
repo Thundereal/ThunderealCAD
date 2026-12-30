@@ -55,6 +55,7 @@
 
 #include "ViewArea.h"
 #include "ViewAreaCanvas.h"
+#include "ViewWorkbench.h"
 
 #include "Application.h"
 #include "Command.h"
@@ -2737,6 +2738,8 @@ void ViewArea::syncCanvas()
 {
     if (_closing)
         return;
+    // Another cell, one less or one maximized: what is beside the active view is another
+    ViewWorkbench::later();
     if (!ViewAreaCanvas::wanted()) {
         // Turned off (or the render engine went away): give every cell
         // back its own widget composition and drop the shared backend.

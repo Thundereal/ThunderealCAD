@@ -84,6 +84,9 @@ struct Registry
     /// The contexts whose tool bars the user took away while something asked
     /// for them: hidden until something new asks (ToolContext::asks())
     std::set<std::string> dismissed;
+    /// The contexts that came once the active workbench had been set up: it has none of
+    /// their tool bars yet
+    std::set<std::string> late;
     bool scheduled = false;
     std::shared_ptr<Manipulator> manipulator;
     std::vector<fastsignals::scoped_connection> connections;
@@ -103,6 +106,10 @@ std::string activeWorkbench()
 
 bool inWorkbench(const ToolContext::Spec& spec, const std::string& wb)
 {
+    if (!spec.allBut.empty()) {
+        return !wb.empty() && wb != "NoneWorkbench"
+            && std::find(spec.allBut.begin(), spec.allBut.end(), wb) == spec.allBut.end();
+    }
     return std::find(spec.workbenches.begin(), spec.workbenches.end(), wb)
         != spec.workbenches.end();
 }
@@ -128,7 +135,7 @@ void Manipulator::modifyToolBars(ToolBarItem* root)
                 fill(*item);
             }
         }
-        if (toggles) {
+        if (toggles && spec.allBut.empty()) {
             if (first && !toggles->getItems().isEmpty()) {
                 *toggles << "Separator";
             }
@@ -149,7 +156,7 @@ void Manipulator::modifyMenuBar(MenuItem* root)
     }
     MenuItem* submenu = nullptr;
     for (const auto& spec : reg.specs) {
-        if (!inWorkbench(spec, wb)) {
+        if (!inWorkbench(spec, wb) || !spec.allBut.empty()) {
             continue;
         }
         if (!submenu) {
@@ -190,6 +197,9 @@ bool asked(const ToolContext::Spec& spec)
         && view->getActiveObject<App::DocumentObject*>(spec.activeKey.c_str())) {
         return true;
     }
+    if (spec.beside && spec.beside(view)) {
+        return true;
+    }
     auto front = view->getAppDocument();
     if (spec.applies && front) {
         for (const auto& [docName, objName] : registry().editing) {
@@ -219,6 +229,7 @@ void connect()
     // A workbench sets its tool bars up afresh, the unavailable ones hidden
     reg.connections.push_back(app.signalActivateWorkbench.connect([](const char*) {
         registry().offered.clear();
+        registry().late.clear();
         ToolContext::refresh();
     }));
     reg.connections.push_back(app.signalActivateView.connect([](const MDIView*) {
@@ -395,6 +406,9 @@ void ToolContext::add(Spec spec)
         *it = std::move(spec);
     }
     else {
+        if (inWorkbench(spec, activeWorkbench())) {
+            registry().late.insert(spec.name);
+        }
         specs.push_back(std::move(spec));
     }
 }
@@ -440,6 +454,16 @@ void ToolContext::refresh()
         const bool want = inWorkbench(spec, wb) && asked(spec);
         if (want == isOffered(spec.name)) {
             continue;
+        }
+        if (want && reg.late.count(spec.name)) {
+            // Its module was loaded after the workbench had been set up
+            reg.late.clear();
+            reg.offered.clear();
+            if (auto active = WorkbenchManager::instance()->active()) {
+                active->activate();
+                refreshLater();
+                return;
+            }
         }
         if (want) {
             reg.offered.insert(spec.name);

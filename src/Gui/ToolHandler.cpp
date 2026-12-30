@@ -57,6 +57,8 @@ bool ToolHandler::activate()
         return false;
     }
 
+    hold = std::make_unique<ViewWorkbench::Hold>();
+
     // Save the cursor at the time the tool is activated. A view with no
     // widget has none, and that is not a reason to refuse the tool -- the
     // cursor is chrome, and the DOM layer's (docs/ThinClient.md sec 8.7).
@@ -78,6 +80,7 @@ void ToolHandler::deactivate()
     this->postDeactivated();
 
     unsetCursor();
+    hold.reset();
 
     Gui::getMainWindow()->hideHints();
 }

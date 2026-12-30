@@ -71,6 +71,7 @@
 #include <Mod/TechDraw/App/DrawViewSection.h>
 #include <Mod/TechDraw/App/DrawTile.h>
 #include <Mod/TechDraw/App/Preferences.h>
+#include <Mod/TechDraw/App/TechDrawParams.h>
 
 #include "DrawGuiUtil.h"
 #include "MDIViewPage.h"
@@ -145,6 +146,13 @@ MDIViewPage::MDIViewPage(ViewProviderPage* pageVp, Gui::Document* doc, QWidget* 
 
     m_pagePrinter = new PagePrinter(m_vpPage);
     m_pagePrinter->setOwner(this);
+}
+
+QString MDIViewPage::ownWorkbench() const
+{
+    return TechDraw::TechDrawParams::getPageActivatesWorkbench()
+        ? QStringLiteral("TechDrawWorkbench")
+        : QString();
 }
 
 MDIViewPage::~MDIViewPage()

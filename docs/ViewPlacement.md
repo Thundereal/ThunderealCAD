@@ -525,3 +525,28 @@ invalidated wrapper once a new widget lands on a freed address, which
 makes `findChildren` raise from the inside where no per-item filter can
 help: ask a view where it lives by walking its own ancestors instead of
 scanning the widget tree.
+
+## 12. The workbench of a view (2026-12-30, register 1477)
+
+The user asked for TechDraw's workbench to come with a drawing page and for the one before
+to come back. `Gui::ViewWorkbench` does it for any view that names a workbench of its own
+(`MDIView::ownWorkbench()`; a page's is `TechDrawWorkbench`):
+
+1. The workbench follows the ACTIVE VIEW, not the tab, since a page opens beside the model
+   in one tab by default. A page brings TechDraw; any other view -- 3D, a spreadsheet, the
+   start page -- brings back the one last used outside a page. Two places are remembered,
+   not one for each view. With "Remember active workbench by tab" a tab, and a view with a
+   workbench of its own, each keep the one left in them; it is the same piece of code.
+2. The 3D view beside a page has the page's tools that work on the model in a small tool
+   bar, in every workbench but TechDraw: a tool context with `Spec::allBut` and
+   `Spec::beside` (docs/SheetMetal.md sec 8 for contexts). With several pages in the
+   document, a tool run there works on the one on show beside it; with two on show it waits
+   for a click.
+3. Nothing changes during an edit, with a task panel or a menu open, a button down or a tool
+   running (`ViewWorkbench::Hold`, held by every `Gui::ToolHandler`). Once that is over it
+   goes by the view active then. A sketch's own way back comes first.
+4. The focus Qt gives back to a view, as a window comes forward, is no choice of the user's:
+   it counts once they work in that view. A change to a view's own workbench is not stored
+   as the one to start with.
+5. On by default: TechDraw's General page, "Switch to TechDraw with a page"
+   (`PageActivatesWorkbench`). Off, there is no small tool bar either.

@@ -248,6 +248,13 @@ public:
         return !selectionEmpty();
     }
 
+    void dropPreview() override
+    {
+        if (!dims.empty()) {
+            clearAndRestart();
+        }
+    }
+
     //! the next dimension the picks make (TechDraw_NextToolMode, M)
     void iterateToolMode() override
     {

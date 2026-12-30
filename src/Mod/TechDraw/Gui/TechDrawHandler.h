@@ -82,6 +82,10 @@ public:
      * which adds the one every tool has: Exit.
      */
     virtual void fillMenu(QMenu* menu, const QPoint& viewportPos);
+    //! Something is about to be deleted by a command: a preview made in a step
+    //! of the tool's goes with its step, which that command would keep
+    virtual void dropPreview()
+    {}
 
     TechDraw::DrawPage* getPage() const;
     /** Whether the tool's page is the active window: what a tool picks is

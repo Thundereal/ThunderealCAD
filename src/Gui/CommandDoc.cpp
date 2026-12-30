@@ -1692,7 +1692,17 @@ void StdCmdDelete::activated(int iMsg)
             }
         }
         // The edits are asked first: one that keeps an undo step open ends it
-        // itself, with what belongs to it, before the deletion's begins
+        // itself, with what belongs to it, before the deletion's begins. So
+        // does a view whose tool shows a preview (register 1521)
+        std::set<App::Document*> of;
+        for (auto &sel : selected) {
+            if (sel.getObject())
+                of.insert(sel.getObject()->getDocument());
+        }
+        for (auto doc : of) {
+            if (auto guiDoc = Application::Instance->getDocument(doc))
+                guiDoc->sendMsgToViews("BeforeDelete");
+        }
         openCommand(QT_TRANSLATE_NOOP("Command", "Delete"));
         if (getGuiApplication()->sendHasMsgToFocusView(getName())) {
             commitCommand();

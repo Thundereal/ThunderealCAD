@@ -50,6 +50,9 @@ import FreeCADGui
 import Part
 from PySide import QtCore, QtWidgets
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import console_lines  # the log lines, which are not in what the program prints
+
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 HOLES = int(os.environ.get("GT_HOLES", "0"))  # 0: looked for
@@ -59,7 +62,6 @@ FLOOR = 512
 MOST_HOLES = 6000
 DEVIATION = 0.02
 ANGLE = 2.0
-LOG = os.path.join(OUT, "FreeCAD.log" if sys.platform == "win32" else "run.log")
 ENDED = re.compile(r"meshing (.*) of (\d+) faces to (\S+) mm and (\S+) rad: the helper was ended "
                    r"at (\d+) MB.*?, (\d+) MB to be had")
 SAID = "Not enough free memory to draw some shapes in full detail"
@@ -219,9 +221,8 @@ def going():
 def endings():
     """The endings for the memory the log tells of: (what for, faces, mm, rad, the
     helper's MB, the MB there were)"""
-    with open(LOG, encoding="utf-8", errors="replace") as f:
-        return [(m[1], int(m[2]), float(m[3]), float(m[4]), int(m[5]), int(m[6]))
-                for m in ENDED.finditer(f.read())]
+    return [(m[1], int(m[2]), float(m[3]), float(m[4]), int(m[5]), int(m[6]))
+            for m in ENDED.finditer(console_lines.text())]
 
 
 def holesTooMany():

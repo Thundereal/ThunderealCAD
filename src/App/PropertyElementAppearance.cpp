@@ -37,6 +37,7 @@
 #include "DocumentObject.h"
 #include "ElementAppearancePy.h"
 #include "ElementNamingUtils.h"
+#include "FileBlobManager.h"
 #include "GeoFeature.h"
 #include "MaterialPy.h"
 #include "PropertyElementAppearance.h"
@@ -1817,6 +1818,10 @@ void PropertyElementAppearance::Paste(const Property &from)
         _pendingSubs.reset();
         for (int slot = 0; slot < SlotCount; ++slot) {
             assign(slot, other->listAt(slot));
+            if (_held[slot] && _held[slot]->list.getList().changedOutside()) {
+                _held[slot]->list.heldList().letGoOfOlder(
+                    FileBlobManager::managerFor(getContainer()), getContainer());
+            }
         }
         _own = other->_own;
         // The link is to the object the property is on, whichever that is

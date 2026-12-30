@@ -684,7 +684,9 @@ public:
      * once the event loop turns after one was met. Nothing where all are as
      * they were.
      */
-    void takeOutsideEdits();
+    void takeOutsideEdits() { takeOutsideEdits(false); }
+    /// For a save, which has them also while a step is open: in no step then
+    void takeOutsideEdits(bool saving);
     /// The same for every open document, once the event loop turns
     static void postOutsideEdits();
     /** The history of the file this document is (docs/TransactionLogJournal.md
@@ -2318,6 +2320,8 @@ public:
     /// returns true if the document is in an Transaction phase, e.g. currently performing a redo/undo or rollback,
     /// or replaying transaction log rows (a branch switch, a crash recovery)
     bool isPerformingTransaction() const;
+    /// Whether that is a step being cancelled, and not one undone or redone
+    bool isRollingBack() const;
     /// Set LibraryPaths as bookkeeping: no transaction, no remap
     /// (docs/LibraryPaths.md 3.2, Q3).
     void setLibraryPathsQuietly(std::map<std::string, std::string>&& map);

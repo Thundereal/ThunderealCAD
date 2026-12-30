@@ -3223,8 +3223,9 @@ bool WorkerPool::Private::exportBlobs(TransactionLogCore& core, int64_t num)
             return false;
         }
         if (!blob->inPack() && !blob->inArchive() && !blob->inPlace()) {
-            // A file of its own, not one of the document's folder: the same file under a second name, which
-            // stays whatever the store does with its own
+            // A file of its own, not one of the document's folder: the same
+            // file under a second name, which stays whatever the store does
+            // with its own
             std::error_code ec;
             std::filesystem::create_hard_link(blob->path(), target, ec);
             if (!ec) {

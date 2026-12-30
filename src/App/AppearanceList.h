@@ -41,6 +41,7 @@ namespace App
 /// this one and nothing else that would declare it -- a friend declaration
 /// inside AppearanceList is not enough to name the type at namespace scope.
 class PropertyAppearanceList;
+class PropertyContainer;
 
 /// A texture palette's own bytes plus the hashes its records hold. Shared
 /// with PropertySurfaceTextureList, which stores the same pair.
@@ -459,6 +460,11 @@ public:
      * is gone is held no more; its name stays.
      */
     void takeOutsideEdits(FileBlobManager &manager);
+    /** After an undo put this back: an image of it that another program changed
+     * since is an older one, and no longer to be had. It is held no more, and
+     * its name stays (FileBlobManager::putBackOf(), which says so).
+     */
+    void letGoOfOlder(FileBlobManager &manager, const PropertyContainer *container);
     /// Take a restored blob into whichever slots name its hash. Idempotent.
     void assignRestoredBlob(const FileBlobHandle &blob);
     /// Whether content is held for every hash the palette names, which is

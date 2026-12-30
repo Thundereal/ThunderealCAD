@@ -84,6 +84,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 #include <algorithm>
 #include <filesystem>
 #include <limits>
+#include <optional>
 #include <random>
 #include <regex>
 #include <unordered_map>
@@ -3150,6 +3151,11 @@ void Document::_addOrRemoveProperty(TransactionalObject* obj, Property *prop, bo
     }
     if (d->activeUndoTransaction && !d->rollback)
         d->activeUndoTransaction->addOrRemoveProperty(obj, prop, add);
+}
+
+bool Document::isRollingBack() const
+{
+    return d->rollback;
 }
 
 bool Document::isPerformingTransaction() const
@@ -9511,7 +9517,7 @@ bool Document::saveToFile(const char* filename) const
 
     const_cast<Document*>(this)->flushDeferredFiles();
     // What another program changed in the folder is what is saved (sec 38.24)
-    const_cast<Document*>(this)->takeOutsideEdits();
+    const_cast<Document*>(this)->takeOutsideEdits(true);
 
     // The file is written where the last of its links leads, so that every one of
     // them is a link after it: one that led to a second link made that one a file,
@@ -10026,6 +10032,7 @@ void Document::save(Base::Writer &writer, bool archive) const {
         getFileBlobManager().blobFormat() == FileBlobManager::BlobFormat::Entries,
         archive ? nullptr : dynamic_cast<Base::FileWriter*>(&writer));
     collectFileBlobs();
+    getFileBlobManager().checkTaken();
     const double tCollect = phaseSplit();
 
     if (archive && writer.getSchemaVersion() >= 5) {
@@ -22464,7 +22471,7 @@ void Document::postOutsideEdits()
         Qt::QueuedConnection);
 }
 
-void Document::takeOutsideEdits()
+void Document::takeOutsideEdits(bool saving)
 {
     // docs/TransactionLogJournal.md sec 38.24
     if (!d->history || testStatus(VersionDoc) || testStatus(FrozenVersion)) {
@@ -22472,11 +22479,23 @@ void Document::takeOutsideEdits()
     }
     auto& manager = getFileBlobManager();
     // Not in the middle of something: the next save does it, or the next look
-    // at the file
-    if (testStatus(Restoring) || testStatus(Recomputing) || isPerformingTransaction()
-        || d->activeUndoTransaction || d->committing || d->checkingOut) {
+    // at the file. A save made there is refused if it would need it
+    const bool busy = testStatus(Restoring) || testStatus(Recomputing) || isPerformingTransaction()
+        || d->committing || d->checkingOut;
+    if (saving) {
+        manager.setPassedOver(busy);
+    }
+    // A command's recompute has its step open: that takes them as a save does
+    const bool inStep = saving || manager.recomputeFollows();
+    if (busy || (d->activeUndoTransaction && !inStep)) {
         manager.lookAgain();
         return;
+    }
+    // A step that is open is somebody's, a panel's: this is in none, and is
+    // there still when that is cancelled or undone
+    std::optional<Base::FlagToggler<>> quiet;
+    if (d->activeUndoTransaction) {
+        quiet.emplace(d->bookkeeping, false);
     }
     if (manager.takenAtOpen()) {
         // By a property that could not say so, as it was being read in
@@ -23052,6 +23071,23 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
         signalSkipRecompute(*this,objs);
         return 0;
     }
+    // An object whose shape was read from a file that another program changed is
+    // due for it (docs/TransactionLogJournal.md sec 38.24). Marked here, on the main
+    // thread and with none being computed, not where the shape is read
+    if (auto& manager = getFileBlobManager(); manager.isPassDue()) {
+        struct Follows
+        {
+            FileBlobManager& manager;
+            explicit Follows(FileBlobManager& manager)
+                : manager(manager)
+            {
+                manager.setRecomputeFollows(true);
+            }
+            ~Follows() { manager.setRecomputeFollows(false); }
+        } follows(manager);
+        takeOutsideEdits();
+    }
+
     // What crashed a worker before, tried again: a worker first, so that a
     // crash again is not this process's (docs/WorkerProcess.md sec 37)
     RecomputeHook::handOver(*this, objs);

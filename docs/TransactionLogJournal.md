@@ -26784,9 +26784,40 @@ overrule):
 - A link put in the file's place that leads out of the folder is not followed: the
   document has the file no more, as at an open (register 1359).
 
-A shape taken from outside while the document is open keeps the names of its elements
-where it has as many faces, edges and vertices as before; else it has none until its
-object is recomputed. Not looked at: two programs on one network folder.
+What a reading by a second pair of eyes added (2026-12-30), each with a test that was
+red before:
+
+- **A value in memory is written again under its own hash**: the store found the blob of
+  that content alive and handed it back, though its file no longer held it. The bytes at
+  hand are put back into it (`FileBlobManager::whole()`), and whoever holds the blob has
+  its content again. A folder's save does not take the index's word for a file that was
+  met changed.
+- **A save with a step open takes the edit too**, in no step: the panel cancelled later
+  leaves it. **A rollback** is no undo: what a cancelled step had before it is the present
+  value (`Document::isRollingBack()`).
+- **A save made in the middle of something** -- by a macro from `execute()`, or from an
+  observer of a recompute, an undo or a commit -- cannot have the document take an edit in.
+  Where a present value's file was changed it is refused with nothing written, and says to
+  save again after that (`FileBlobManager::checkTaken()`): such a save lost the value. So is
+  one the user asks for while a worker computes.
+- An undone text or look does not take the document's own newer file for its older one: a
+  look keeps its colors and the name of its image, which is said to be not to be had.
+- **The names of a shape's elements** go by their numbers. They are kept where the shape
+  hangs together as it did -- the edges of each face, the vertices of each edge, in order
+  (`hangTogetherAlike()`) -- and not by equal counts. Where that is not so, or what they
+  are of is not at hand, as in a document changed while it was closed, the shape has none,
+  its object is due for a recompute, and the report view says that one brings them back.
+  A recompute marks it itself as it starts, also a command's with its step open, and what
+  has its names by the next pass is not spoken of.
+  Where Document.xml, the index and the files come from the other side together, which is
+  what git does for a branch or an ordinary merge, no file is changed in this sense and
+  every name is kept.
+- **The other program's file is not taken away** by a save that has no use for its name: it
+  stays in the folder, is out of the index, and is spoken of once. Where the name is needed
+  for other content, a line says that the save replaced it. Older content that is gone is
+  no longer in the index.
+
+Not looked at: two programs on one network folder.
 
 Tests: `Document.FolderSaveCases` (`testAFileChangedOutsideIsInTheArchive`,
 `testAFileChangedOutsideIsTheValueItIsNow`,
@@ -26797,7 +26828,17 @@ Tests: `Document.FolderSaveCases` (`testAFileChangedOutsideIsInTheArchive`,
 `testAFileTakenAwayDoesNotKeepTheDocumentFromBeingSaved`,
 `testAShapeAndATextChangedOutside`,
 `testAWorkersCopyIsNoSecondNameOfTheFoldersFile`,
-`testWhatWasChangedOutsideIsSaidOnce`), `tests/gui/folder-file-changed-outside.py`.
+`testWhatWasChangedOutsideIsSaidOnce`, `testAValueInMemoryIsWrittenAgain`,
+`testTheOldFileSetAgainIsThatFile`, `testASaveWithAStepOpenHasWhatIsThereNow`,
+`testACancelGivesThePresentFile`, `testASaveInTheMiddleOfSomethingLosesNothing`,
+`testNamesHadAgainAreNotSpokenOf`, `testACommandsRecomputeBringsTheNames`,
+`testATextUndoneIsTheTextItWas`,
+`testAnUndoneLookDoesNotTakeAnotherImage`,
+`testALookWhoseImageWasTakenOutOfTheFolder`, `testTheNamesOfAShapeFromOutside`,
+`testARecomputeBringsTheNamesBack`, `testTheNamesOfAWholeFolderFromElsewhere`,
+`testAShapeThatSharesOneChangedOutside`,
+`testWhatAnotherProgramWroteIsNotTakenAway`),
+`tests/gui/save-in-a-recompute-is-refused.py`, `tests/gui/folder-file-changed-outside.py`.
 
 ## 39. Audit of the whole implementation (2026-10-27)
 

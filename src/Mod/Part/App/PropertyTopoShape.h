@@ -341,6 +341,11 @@ private:
      * the XML, so nothing on the reading side has to know about any of it.
      */
     mutable TopLoc_Location _blobMotion;
+    /// It was read from a file another program changed, and has no names of its
+    /// elements for that: its object is to be recomputed, and the next pass says
+    /// so (takeOutsideEdits()), unless it has another shape by then
+    bool _namesGone = false;
+    void giveUpNames(const App::FileBlobManager& manager);
     /** The shape's congruence invariants (CongruenceIndex::find), and the
      * shape they were taken of: kept from one save to the next while the
      * shape is the same, which is most of what a save of unchanged shapes

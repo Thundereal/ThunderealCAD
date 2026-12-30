@@ -1016,8 +1016,56 @@ void PropertyPartShape::assignRestoredBlob(const App::FileBlobHandle& blob)
     _PendingManager = nullptr;
 }
 
+namespace
+{
+/** Whether two shapes hang together alike: for each face the numbers of its edges
+ * in their order, for each edge those of its vertices. As many of each is too
+ * little: numbered in another order, a name would go to another element, and
+ * nothing guesses there.
+ */
+bool hangTogetherAlike(const TopoDS_Shape& a, const TopoDS_Shape& b)
+{
+    TopTools_IndexedMapOfShape of[2][3];
+    const TopAbs_ShapeEnum types[] = {TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX};
+    for (int k = 0; k < 3; ++k) {
+        TopExp::MapShapes(a, types[k], of[0][k]);
+        TopExp::MapShapes(b, types[k], of[1][k]);
+        if (of[0][k].Extent() != of[1][k].Extent())
+            return false;
+    }
+    const auto below = [&](int side, int kind, int i) {
+        std::vector<int> numbers;
+        for (TopExp_Explorer it(of[side][kind](i), types[kind + 1]); it.More(); it.Next())
+            numbers.push_back(of[side][kind + 1].FindIndex(it.Current()));
+        return numbers;
+    };
+    for (int kind = 0; kind < 2; ++kind) {
+        for (int i = 1; i <= of[0][kind].Extent(); ++i) {
+            if (below(0, kind, i) != below(1, kind, i))
+                return false;
+        }
+    }
+    return true;
+}
+}  // namespace
+
+void PropertyPartShape::giveUpNames(const App::FileBlobManager& manager)
+{
+    _namesGone = manager.recomputeFollows();
+    if (auto owner = Base::freecad_dynamic_cast<App::DocumentObject>(getContainer())) {
+        owner->enforceRecompute();
+        if (_namesGone)
+            return;
+        FC_WARN(owner->Label.getValue() << ": its shape was changed by another program, and has no "
+                "names for its faces and edges now. An object that is computed gets them again by "
+                "a recompute");
+    }
+}
+
 void PropertyPartShape::takeOutsideEdits(App::FileBlobManager& manager)
 {
+    if (_namesGone)
+        giveUpNames(manager);
     if (_RestorePending || !_blob || _blob->holds())
         return;
     const TopLoc_Location motion = _blobMotion;
@@ -1032,21 +1080,22 @@ void PropertyPartShape::takeOutsideEdits(App::FileBlobManager& manager)
     }
     const std::string plan = parsed->plan;
     TopoShape shape(parsed->root.Moved(motion));
-    // The names of its elements go by their numbers: kept where there are as
-    // many of each
+    // The names of its elements go by their numbers: kept where it hangs
+    // together as it did, else it has none until its object is recomputed
     TopoShape had = _Shape;
-    bool alike = true;
-    for (auto type : {TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX})
-        alike = alike && had.countSubShapes(type) == shape.countSubShapes(type);
+    const bool alike = hangTogetherAlike(had.getShape(), shape.getShape());
     if (alike) {
         shape.Tag = had.Tag;
         shape.Hasher = had.Hasher;
         shape.resetElementMap(had.resetElementMap());
     }
+    const bool named = had.getElementMapSize() != 0;
     setValue(shape);
     _blob = now;
     _blobPlan = plan;
     _blobMotion = motion;
+    if (named && !alike)
+        giveUpNames(manager);
 }
 
 void PropertyPartShape::docFileNotThere(const Base::LostDocFile &file)
@@ -1109,12 +1158,23 @@ void PropertyPartShape::serveFromBlob()
 
     FC_TRACE(getFullName() << " parsing " << blob->hash());
     const ParsedShape* parsed = parseBlob(blobManager(), blob);
-    if (!parsed && !blob->holds()) {
+    bool another = false;
+    // Asked after it was read, which looks at the file; not so where the shape
+    // was at hand from before
+    if (!blob->holds()) {
         // Changed by another program since the folder was saved, by a merge for
-        // one: the shape is what is there now
+        // one: the shape is what is there now. Its names are kept as those of a
+        // shape changed while it is open are; where the one they are of is not to
+        // be had, to compare the two, it has none until it is recomputed
+        const TopoDS_Shape had = parsed ? parsed->root : TopoDS_Shape();
         if (App::FileBlobHandle now = blobManager().nowInPlace(blob, true)) {
-            blob = now;
-            parsed = parseBlob(blobManager(), blob);
+            const ParsedShape* found = parseBlob(blobManager(), now);
+            // One that is no shape does not take the place of one at hand
+            if (had.IsNull() || (found && !found->root.IsNull())) {
+                blob = now;
+                parsed = found;
+                another = had.IsNull() || !hangTogetherAlike(had, found->root);
+            }
         }
     }
     const TopoDS_Shape geometry = parsed ? parsed->root : TopoDS_Shape();
@@ -1149,8 +1209,10 @@ void PropertyPartShape::serveFromBlob()
 
         TopoShape shape(locatedForRestore(geometry));
         shape.Hasher = hasher;
-        shape.resetElementMap(elementMap);
+        if (!another)
+            shape.resetElementMap(elementMap);
         setValue(shape);
+        _namesGone = another && elementMap;
         _Ver = ver;
         _VerChecked = checked;
     }
@@ -1405,6 +1467,7 @@ void PropertyPartShape::setValue(const TopoShape& sh)
     // An unserved parked entry is dead: the value it would bring is
     // being overwritten. Never serve it after this.
     cancelRestorePending();
+    _namesGone = false;
     dropBlob(sh.getShape());
     // Made on copies of frozen inputs (ThawInputs, sec 27.82): what the
     // algorithm did not change goes back to the values' own.
@@ -1440,6 +1503,7 @@ void PropertyPartShape::setValue(const TopoDS_Shape& sh, bool resetElementMap)
     // setValue(const TopoShape&).
     aboutToSetValue();
     cancelRestorePending();
+    _namesGone = false;
     dropBlob(sh);
     const TopoDS_Shape shared = ThawInputs::shareBack(sh);
     makeImmutable(shared);

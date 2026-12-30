@@ -66,6 +66,7 @@
 #include <Base/Reader.h>
 #include <Base/Stream.h>
 #include <Base/TimeInfo.h>
+#include <Base/Utf8FileNames.h>
 #include <Base/Writer.h>
 #include <Mod/Mesh/App/Core/Iterator.h>
 
@@ -2336,8 +2337,17 @@ namespace
 /// file (register 1222).
 void exportUNV(SMESH_Mesh& mesh, const Base::FileInfo& fi)
 {
+    // SMESH does not say so where it cannot open the file
+    if (Base::ofstream made(fi, std::ios::out | std::ios::binary); !made) {
+        THROWM(Base::FileException, "The file of the mesh cannot be opened for writing", fi);
+    }
+
     bool whole = true;
     try {
+        // SMESH opens it by the code page of the C locale on Windows: with an
+        // umlaut in the name of the temporary folder, as in a user's name
+        // there, no document with a mesh was saved (register 1458)
+        Base::Utf8FileNames names;
         mesh.ExportUNV(fi.filePath().c_str());
     }
     catch (const std::exception& e) {
@@ -2374,6 +2384,13 @@ void exportUNV(SMESH_Mesh& mesh, const Base::FileInfo& fi)
         boost::system::error_code error;
         boost::filesystem::resize_file(Base::FileInfo::stringToPath(fi.filePath()), size, error);
         whole = whole && !error;
+    }
+    if (!whole && size == 0) {
+        THROWM(
+            Base::FileException,
+            "Nothing of the mesh is written, its file cannot be opened or the disk is full",
+            fi
+        );
     }
     if (!whole) {
         THROWM(Base::FileException, "The mesh is not written whole, the disk may be full", fi);

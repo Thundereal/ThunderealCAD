@@ -25,6 +25,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
+from freecad import hiddenprocess
 from PySide import QtCore, QtWidgets
 
 OUT = os.environ.get("IMPORT_STEP_OUT") or os.environ["GT_OUT"]
@@ -311,7 +312,7 @@ def recovered():
     env["IMPORT_STEP_OUT"] = OUT
     program = QtCore.QCoreApplication.applicationFilePath()
     quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    run = subprocess.Popen([program, os.path.abspath(__file__)], env=env, **quiet)
+    run = hiddenprocess.Popen([program, os.path.abspath(__file__)], env=env, **quiet)
     end = time.monotonic() + 200
     while run.poll() is None and time.monotonic() < end:
         pump(0.2)

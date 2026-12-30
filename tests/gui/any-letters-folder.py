@@ -19,6 +19,7 @@ import time
 import traceback
 
 import FreeCAD
+from freecad import hiddenprocess
 from PySide import QtCore, QtGui
 
 OUT = os.environ["GT_OUT"]
@@ -87,7 +88,7 @@ def start(root, document, crashes=False):
     if crashes:
         env["PROBE_CRASHES"] = "1"
     program = QtCore.QCoreApplication.applicationFilePath()
-    run = subprocess.Popen(
+    run = hiddenprocess.Popen(
         [program, document],
         env=env,
         stdin=subprocess.DEVNULL,

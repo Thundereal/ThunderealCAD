@@ -25,6 +25,7 @@ detailed. just get the description part from transaction panel is enough" (1463)
  11. at the right edge of the screen, at the left one, and where the list leaves no room at either
      side, the tooltip is whole on the screen and over neither the list nor an edit's own (1397);
  12. in a document opened at a version a step made there has its own tooltip;
+ 15. a tooltip's words are translated: they are looked up where lupdate files them (1472);
  13. with the rows of a step trimmed away no list tells of it by another row.
 Pictures step.png and edit.png, the list and its tooltip, go to notes.
 """
@@ -422,6 +423,30 @@ def at_a_version(doc):
     front(doc)
 
 
+class OtherWords(QtCore.QTranslator):
+    """One text of the tooltips in another language, in the context lupdate files it under"""
+
+    def translate(self, context, text, _disambiguation=None, _n=-1):
+        if context == "Gui::TransactionRowTips" and text == "Changed %1: %2":
+            return "Zmieniono %1: %2"
+        return None
+
+    def isEmpty(self):
+        return False
+
+
+def translated(doc):
+    words = OtherWords()
+    QtCore.QCoreApplication.installTranslator(words)
+    pump(300)
+    step(doc, "Spoken", lambda: setattr(doc.Box, "Height", 17))
+    found = tips()
+    check("15. a tooltip's words are translated", found and has("Zmieniono Plate", found[0][1]),
+          found)
+    QtCore.QCoreApplication.removeTranslator(words)
+    pump(300)
+
+
 def trimmed():
     doc = FreeCAD.newDocument("Trimmed")
     doc.UndoMode = 1
@@ -484,6 +509,7 @@ def run():
         many(doc)
         at_the_edges(doc)
         at_a_version(doc)
+        translated(doc)
         trimmed()
         no_log()
     except Exception:

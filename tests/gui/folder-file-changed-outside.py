@@ -8,7 +8,9 @@ where they are, and git, or an editor, may write into them. Claims, in the windo
     document is marked as changed and the view shows it;
   - Std_Save writes what is there, and the document opens with it again;
   - Std_Undo of an older picture whose file is another one now leaves none, Std_Redo
-    brings the present one again.
+    brings the present one again;
+  - a shape read from such a file while a command's step is open has the names of its
+    faces by the first recompute after it, though the event loop turned in between.
 """
 import os
 import shutil
@@ -49,6 +51,39 @@ def picture(folder, name, color):
     image.fill(QtGui.QColor(*color))
     image.save(path)
     return path
+
+
+def names_after_a_step(top):
+    import Part
+
+    folder = os.path.join(top, "Names")
+    os.makedirs(folder)
+    doc = FreeCAD.newDocument("Names")
+    doc.addObject("Part::Box", "One")
+    doc.addObject("Part::Box", "Two").Placement.Base = FreeCAD.Vector(5, 5, 5)
+    doc.addObject("Part::Cut", "Cut").Base = doc.One
+    doc.Cut.Tool = doc.Two
+    doc.recompute()
+    doc.saveAs(folder)
+    had = doc.Cut.Shape.ElementMap
+    FreeCAD.closeDocument(doc.Name)
+    pump(0.5)
+    blobs = os.path.join(folder, "blobs")
+    (one,) = [n for n in os.listdir(blobs) if n.startswith("Cut.Shape.")]
+    Part.makeBox(5, 5, 5).exportBrep(os.path.join(top, "other.brp"))
+    shutil.copyfile(os.path.join(top, "other.brp"), os.path.join(blobs, one))
+    doc = FreeCAD.openDocument(folder)
+    doc.UndoMode = 1
+    doc.openTransaction("Command")
+    doc.One.Label = "Renamed"
+    check("a shape changed outside, read with a step open: no names",
+          had and doc.Cut.Shape.ElementMapSize == 0, doc.Cut.Shape.ElementMapSize)
+    pump(1.0)
+    doc.commitTransaction()
+    doc.recompute()
+    check("... the first recompute after the step brings them", doc.Cut.Shape.ElementMap == had,
+          (doc.Cut.Shape.ElementMapSize, len(had)))
+    FreeCAD.closeDocument(doc.Name)
 
 
 def color(path):
@@ -149,6 +184,8 @@ def run():
         FreeCADGui.runCommand("Std_Redo")
         pump(0.5)
         check("redone: the present one again", color(doc.Plane.ImageFile) == (0, 0, 200))
+        FreeCAD.closeDocument(doc.Name)
+        names_after_a_step(top)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

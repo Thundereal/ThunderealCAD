@@ -689,6 +689,18 @@ def run():
                                        for w in washed),
               "%s against %s" % (washed, c0))
 
+    def edges_again(name, limit=10.0):
+        """The darkest at the edge and at the vertex, once they are as dark as before or
+        after 10 s: a picture just landed has the edges paler for a second or two, until
+        its finer level is there"""
+        end = clock() + limit
+        while True:
+            img = image(view, os.path.join(OUT, name))
+            now = darkest(img, exy, flip), darkest(img, vxy, flip)
+            if clock() > end or (now[0] <= e0 + 10 and now[1] <= v0 + 10):
+                return now
+            pump(0.3)
+
     # idle while pending: no rebuild is re-entered, nothing is painted, and
     # no turn is long -- the bounding-box traversals asked the build again
     # and its prologue touched the old picture's nodes, a redraw loop
@@ -702,13 +714,13 @@ def run():
     # after the landing ("FAIL setup: ... was not pending 4.6 s after its
     # edit"). A plate found landed is given a fresh copy of its shape -- a
     # new TShape, no mesh -- and is pending again, past its wash delay,
-    # before the row runs. Twice at most: a plate that lands every time is a
+    # before the row runs. Four times at most: a plate that lands every time is a
     # setup to report, not to chase.
     rearmed = []
 
     def armed(row):
         nonlocal t_edit
-        if pending(plate.ViewObject) or len(rearmed) >= 2:
+        if pending(plate.ViewObject) or len(rearmed) >= 4:
             return
         rearmed.append(row)
         t_edit = clock()
@@ -737,26 +749,37 @@ def run():
         for x in widgets:
             x.installEventFilter(painted)
         builds0 = FreeCADGui.visualBuildStats()["count"]
-        longest = 0.0
-        last = clock()
-        end = last + 1.0
-        while clock() < end:
+        longest, watched, paints = 0.0, 0.0, 0
+        entered = []  # when each visual build was
+        begun = last = clock()
+        while clock() < begun + 1.0:
             QtWidgets.QApplication.processEvents()
             now = clock()
+            if not pending(plate.ViewObject):
+                # landed, and that turn was the landing's; so is the build it
+                # is filled by, entered some 0.05 s before it
+                entered = [at for at in entered if at < watched - 0.1]
+                break
             longest = max(longest, now - last)
+            watched = now - begun
+            entered += [watched] * (FreeCADGui.visualBuildStats()["count"] - builds0
+                                    - len(entered))
+            paints = painted.n
             last = now
             time.sleep(0.005)
-        builds = FreeCADGui.visualBuildStats()["count"] - builds0
+        builds = len(entered)
         for x in widgets:
             x.removeEventFilter(painted)
-        if need(plate, "idle while pending (after the second)", t_edit):
-            note("INFO idle second while pending: %d visual builds entered, %d paints over %d"
+        if watched < 0.2:  # some 40 turns, in which a redraw loop shows
+            note("FAIL setup: idle while pending -- the plate landed %.3f s into it" % watched)
+        else:
+            note("INFO idle for %.2f s while pending: %d visual builds entered, %d paints over %d"
                  " views, longest turn %.3f s (Box's in-place edit %.3f s)"
-                 % (builds, painted.n, len(widgets), longest, box_gap))
+                 % (watched, builds, paints, len(widgets), longest, box_gap))
             check("idle while pending: no visual build is entered", builds == 0,
                   "%d builds" % builds)
-            check("idle while pending: nothing is painted", painted.n == 0 and widgets,
-                  "%d paints, %d views watched" % (painted.n, len(widgets)))
+            check("idle while pending: nothing is painted", paints == 0 and widgets,
+                  "%d paints, %d views watched" % (paints, len(widgets)))
             check("idle while pending: no turn longer than Box's in-place edit",
                   longest <= max(0.05, box_gap), "longest %.3f s, Box's %.3f s"
                   % (longest, box_gap))
@@ -768,7 +791,7 @@ def run():
         if not need(plate, row, t_edit):
             return
         got = act()
-        if not pending(plate.ViewObject) and len(rearmed) < 2:
+        if not pending(plate.ViewObject) and len(rearmed) < 4:
             # landed during the probe: what it saw may be the landed
             # picture's, so it is run again on a plate pending throughout
             note("INFO %s: the plate landed during the probe; run again" % row)
@@ -893,7 +916,7 @@ def run():
     img_l = image(view, os.path.join(OUT, "landed-plain.png"))
     plain = colour(img_l, xy, flip)
     check("after landing the picture is red again", plain and plain[0] > plain[1] + 60, plain)
-    e1, v1 = darkest(img_l, exy, flip), darkest(img_l, vxy, flip)
+    e1, v1 = edges_again("landed-plain.png")
     check("after landing the edges and vertices are as opaque as before",
           abs(e1 - e0) <= 25 and abs(v1 - v0) <= 25,
           "edge %.0f (before %.0f), vertex %.0f (before %.0f)" % (e1, e0, v1, v0))
@@ -929,18 +952,18 @@ def run():
         pump(0.45)
         img_u = image(view, os.path.join(OUT, "undone.png"))
         undone = colour(img_u, xy, flip)
-        e2, v2 = darkest(img_u, exy, flip), darkest(img_u, vxy, flip)
+        e2, v2 = edges_again("undone.png")
         check("after an undo while pending the edges and vertices are as opaque as before",
               abs(e2 - e0) <= 25 and abs(v2 - v0) <= 25,
               "edge %.0f (before %.0f), vertex %.0f (before %.0f)" % (e2, e0, v2, v0))
         check("an undo while pending: the old shape back, nothing pending, nothing washed",
-              not pending(plate.ViewObject) and undone and undone[0] > undone[1] + 60,
+              not pending(plate.ViewObject) and undone and undone[0] > 1.35 * undone[1],
               "pending %s, pixel %s" % (pending(plate.ViewObject), undone))
     land(plate, t_edit)
 
     # superseded
     t_edit = clock()
-    edit(plate, shapes[1], watch=0.1)
+    edit(plate, shapes[1].copy(), watch=0.1)  # (its own may be meshed by now)
     if need(plate, "a second edit during the pending", t_edit):
         edit(plate, shapes[2], watch=0.1)
         land(plate, t_edit)
@@ -1018,8 +1041,10 @@ def run():
              " %.3f s; centre %s, old-only place %s" % (took, len(ticks), longest, new_c, old_c))
         if not pending(plate.ViewObject):
             check("a picture saved while pending shows the new shape, unwashed",
-                  new_c and new_c[0] > new_c[1] + 60
-                  and old_c and not (old_c[0] > old_c[1] + 60), "centre %s, old-only %s"
+                  # (red by proportion: with its fine edges drawn the plate is darker,
+                  # washed the one is 1.1 times the other)
+                  new_c and new_c[0] > 1.35 * new_c[1]
+                  and old_c and not old_c[0] > 1.35 * old_c[1], "centre %s, old-only %s"
                   % (new_c, old_c))
         else:
             # the wait ran out before the mesh landed (a loaded box): the

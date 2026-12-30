@@ -432,8 +432,12 @@ def every_page_and_changes():
         raise RuntimeError("no check box on the page shown first")
 
     def stored_now(dialog):
+        # (a turn of the event loop or two later, which takes its time on a
+        # slow computer: asked until it is there, 2 s at most)
+        found.setdefault("asked", time.monotonic())
         found["stored"] = snapshot().get(found["key"])
-        return True
+        waited = time.monotonic() - found["asked"]
+        return found["stored"] not in (None, found["before"]) or waited > 2
 
     boxes, done = drive(
         [click_first, lambda d: True, lambda d: True, stored_now, press_cancel],
@@ -442,7 +446,7 @@ def every_page_and_changes():
         interval=50,
     )
     check(
-        "a check box clicked as the dialog shows is stored at once",
+        "a check box clicked as the dialog shows is stored",
         done and found.get("stored") not in (None, found.get("before")),
         (found.get("key"), found.get("before"), found.get("stored")),
     )

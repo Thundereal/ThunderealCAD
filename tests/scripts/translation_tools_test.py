@@ -35,6 +35,7 @@ import contextlib
 import io
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -55,6 +56,8 @@ ROWS = 0
 def row(name, ok, detail=""):
     global ROWS
     ROWS += 1
+    # what a failing row tells may hold any script; the console may not
+    detail = detail.encode("ascii", "backslashreplace").decode("ascii")
     print(("ok    " if ok else "FAIL  ") + name + ("" if ok or not detail else "\n      " + detail))
     if not ok:
         FAILED.append(name)
@@ -364,7 +367,7 @@ def test_tsmerge(top):
         "tsmerge: the file is the old one with the expected edits, byte for byte",
         result == expected(),
     )
-    lines = read(report).decode("utf-8").split("\n")
+    lines = read(report).decode("utf-8").splitlines()
 
     def listed(title, *fields):
         start = [i for i, x in enumerate(lines) if x.startswith("# == " + title)]
@@ -593,15 +596,16 @@ def test_updatets(top):
             isinstance(result, SystemExit) and "ended with status 3" in str(result),
             str(result),
         )
-        if os.name == "posix":
-            result, said = tool("import os, signal; os.kill(os.getpid(), signal.SIGKILL)")
-            row(
-                "updatets: a tool killed by a signal stops the run",
-                isinstance(result, SystemExit) and "killed by signal 9" in str(result),
-                str(result),
-            )
-        else:
-            skip("updatets: a tool killed by a signal stops the run", "no signals here")
+        # A tool that is killed. Where the system has signals the status is the
+        # signal's number, negative; on Windows it is the number itself.
+        result, said = tool("import os, signal; os.kill(os.getpid(), signal.SIGTERM)")
+        killed = "killed by signal %d" % signal.SIGTERM
+        row(
+            "updatets: a tool that is killed stops the run",
+            isinstance(result, SystemExit)
+            and (killed in str(result) or "ended with status" in str(result)),
+            str(result),
+        )
         limit = updatets.TIMEOUT
         updatets.TIMEOUT = 1
         result, said = tool("import time; time.sleep(30)")
@@ -615,7 +619,8 @@ def test_updatets(top):
         lupdate = shutil.which("lupdate6") or shutil.which("lupdate")
         version = ""
         if lupdate:
-            version = subprocess.run([lupdate, "-version"], capture_output=True, text=True).stdout
+            p = subprocess.run([lupdate, "-version"], capture_output=True)
+            version = p.stdout.decode("ascii", "replace")
         if " 6." not in version:
             for name in (
                 "updatets: with lupdate, the vanish check stops the run and the .ts stays",
@@ -669,7 +674,7 @@ def test_updatets(top):
             steps.append([lrelease, german, "-qm", german[:-3] + ".qm"])
         fine = True
         for step in steps:
-            p = subprocess.run(step, cwd=module, capture_output=True, text=True)
+            p = subprocess.run(step, cwd=module, capture_output=True)
             fine = fine and p.returncode == 0 and mark in read(german).decode("utf-8")
         own = [(m.source, m.forms, m.finished) for m in tslib.TsFile(german).live() if m.own]
         row(

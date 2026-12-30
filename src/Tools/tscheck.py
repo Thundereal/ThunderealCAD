@@ -214,6 +214,9 @@ def main(argv=None):
         help="print the translations marked as the fork's own instead, and check nothing",
     )
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        # translations are in every script; the list is UTF-8 whatever the console is
+        sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     hard = soft = own = 0
     for path in args.files:
         ts = TsFile(path)

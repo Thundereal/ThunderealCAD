@@ -54,12 +54,6 @@ constexpr int TxnView = TransactionListModel::ColView;
 /// The owners a summary has a line for; the rest are counted
 constexpr std::size_t SummaryOwners = 8;
 
-//! the panel's own translation context: its texts are translated there
-QString tr(const char* text)
-{
-    return QCoreApplication::translate("Gui::DockWnd::TransactionLogView", text);
-}
-
 /// An object's internal name from an op: a view provider's op names it
 /// "?Name.ViewObject"
 QString internalName(const std::string& cname)
@@ -508,9 +502,10 @@ QStringList TransactionRowTips::summary(int64_t seq) const
     const QString view = _rows.cellText(seq, TxnView);
     const QString title = _rows.cellText(seq, TxnName);
     what = what.isEmpty() ? title : QStringLiteral("%1 -- %2").arg(title, what);
-    if (view == tr("3D view"))
+    // as LogText::viewLabel() says them
+    if (view == QObject::tr("3D view"))
         what += tr(", in the 3D view");
-    else if (!view.isEmpty() && view != tr("every view"))
+    else if (!view.isEmpty() && view != QObject::tr("every view"))
         what += tr(", in %1").arg(view);
     QStringList lines {what};
     try {

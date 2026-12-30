@@ -19,6 +19,7 @@
 #include <map>
 #include <string>
 
+#include <QCoreApplication>
 #include <QString>
 #include <QStringList>
 
@@ -81,6 +82,9 @@ QString loggedName(App::Document* doc, App::TransactionLog* log, long cid,
  */
 class GuiExport TransactionRowTips
 {
+    // of this name lupdate files the texts tr() is given in its functions
+    Q_DECLARE_TR_FUNCTIONS(Gui::TransactionRowTips)
+
 public:
     /// \a doc gives the document at each call, null for none
     TransactionRowTips(std::function<App::Document*()> doc, const TransactionListModel& rows)

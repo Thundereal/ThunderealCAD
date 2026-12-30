@@ -29,11 +29,14 @@
 #include <cerrno>
 #include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <numeric>
 #include <system_error>
 #include <sstream>
+#include <thread>
 #include <tuple>
 #include <utility>
 
@@ -847,23 +850,126 @@ DiskStamp settled(const DiskStamp& stamp)
 }
 }  // namespace
 
+namespace
+{
+enum class FileLook
+{
+    Read,
+    Gone,
+    Refused
+};
+
+/** Whether the file of a document's folder, <folder>/blobs/<name>, is not there.
+ * Told by the system, with the folder itself still there: on a drive that dropped
+ * no file is, and none was taken away.
+ */
+bool isGone(const std::string& path)
+{
+    namespace fs = std::filesystem;
+    const fs::path file(std::u8string(path.begin(), path.end()));
+    std::error_code ec;
+    if (fs::status(file, ec).type() != fs::file_type::not_found) {
+        return false;
+    }
+    return fs::exists(file.parent_path().parent_path() / "Document.xml", ec);
+}
+
+/** Waits a moment for a file another program has (docs/WorkerProcess.md sec 47):
+ * false once it was waited long enough. The time is one for all files, not one
+ * each: a folder has thousands.
+ */
+class HoldWait
+{
+public:
+    bool again()
+    {
+#ifdef _WIN32
+        using namespace std::chrono;
+        static std::mutex mutex;
+        static steady_clock::time_point since;
+        static double spent = 0;
+        {
+            std::lock_guard<std::mutex> guard(mutex);
+            const auto now = steady_clock::now();
+            if (now - since > seconds(10)) {
+                since = now;
+                spent = 0;
+            }
+            if (spent + _next > std::min(2.0, Base::FileInfo::retryStats().budget)) {
+                return false;
+            }
+            spent += _next;
+        }
+        std::this_thread::sleep_for(duration<double>(_next));
+        _next = std::min(_next * 2, 0.1);
+        return true;
+#else
+        // No program keeps another from reading there; what refuses it lasts
+        return false;
+#endif
+    }
+
+private:
+    double _next = 0.002;
+};
+
+/// The content of a file that others may have open, by its hash
+FileLook lookAtFile(const std::string& path, std::string& hash)
+{
+    HoldWait wait;
+    while (true) {
+        hash = FileBlobManager::hashFile(path.c_str());
+        if (!hash.empty()) {
+            return FileLook::Read;
+        }
+        if (isGone(path)) {
+            return FileLook::Gone;
+        }
+        if (!wait.again()) {
+            return FileLook::Refused;
+        }
+    }
+}
+}  // namespace
+
 bool FileBlob::holds() const
 {
     if (!inPlace()) {
         return true;
     }
     std::lock_guard<std::mutex> guard(_look);
+    _refused = false;
     const DiskStamp now = DiskStamp::of(_path);
-    if (!now.valid()) {
-        // Copied in meanwhile (FileBlobManager::copyIn()), or gone
-        _seen = DiskStamp();
-        return !inPlace();
+    if (now.valid() && _seen.valid() && now.sameAs(_seen)) {
+        return _held || !inPlace();
     }
-    if (!_seen.valid() || !now.sameAs(_seen)) {
-        _held = FileBlobManager::hashFile(_path.c_str()) == _hash;
-        _seen = settled(now);
+    // Remembered below where it was read, and not else
+    _seen = DiskStamp();
+    std::string hash;
+    switch (lookAtFile(_path, hash)) {
+        case FileLook::Read:
+            _held = hash == _hash;
+            if (now.valid()) {
+                _seen = settled(now);
+            }
+            return _held || !inPlace();
+        case FileLook::Gone:
+            // or copied in meanwhile (FileBlobManager::copyIn())
+            return !inPlace();
+        case FileLook::Refused:
+            break;
     }
-    return _held || !inPlace();
+    _refused = inPlace();
+    return true;
+}
+
+bool FileBlob::isRefused() const
+{
+    if (!holds()) {
+        return false;
+    }
+    std::lock_guard<std::mutex> guard(_look);
+    return _refused;
 }
 
 bool FileBlob::inArchive() const
@@ -942,19 +1048,37 @@ bool FileBlob::read(std::string& bytes) const
         return _owner && _owner->readPacked(*this, bytes);
     }
     const bool shared = inPlace();
-    const DiskStamp before = shared ? DiskStamp::of(_path) : DiskStamp();
-    Base::ifstream from(Base::FileInfo(_path), std::ios::in | std::ios::binary);
-    if (!from) {
-        if (shared && _owner) {
-            _owner->changedOutside();
+    DiskStamp before;
+    HoldWait wait;
+    while (true) {
+        before = shared ? DiskStamp::of(_path) : DiskStamp();
+        Base::ifstream from(Base::FileInfo(_path), std::ios::in | std::ios::binary);
+        if (from) {
+            bytes.clear();
+            bytes.reserve(static_cast<std::size_t>(_size));
+            std::vector<char> chunk(64u * 1024u);
+            while (from.read(chunk.data(), static_cast<std::streamsize>(chunk.size()))
+                   || from.gcount() > 0) {
+                bytes.append(chunk.data(), static_cast<std::size_t>(from.gcount()));
+            }
+            // Half a file is none: refused on the way, not another content
+            if (!shared
+                || (!from.bad()
+                    && (bytes.size() == static_cast<std::size_t>(before.size)
+                        || !DiskStamp::of(_path).sameAs(before)))) {
+                break;
+            }
         }
-        return false;
-    }
-    bytes.reserve(static_cast<std::size_t>(_size));
-    std::vector<char> chunk(64u * 1024u);
-    while (from.read(chunk.data(), static_cast<std::streamsize>(chunk.size()))
-           || from.gcount() > 0) {
-        bytes.append(chunk.data(), static_cast<std::size_t>(from.gcount()));
+        else if (!shared) {
+            return false;
+        }
+        if (isGone(_path) || !wait.again()) {
+            bytes.clear();
+            if (_owner) {
+                _owner->changedOutside();
+            }
+            return false;
+        }
     }
     // Another program's file, for all that is known: what was read says what it
     // is, which no look before or after does
@@ -1769,7 +1893,14 @@ std::vector<std::string> FileBlobManager::pruned(const std::string& dir,
             if (Base::FileInfo(dir + name).exists()) {
                 // Not what the index says: another program wrote it, and it is
                 // somebody's work (sec 38.24)
-                if (name == entry.first && hashFile((dir + name).c_str()) != entry.second.hash) {
+                std::string is;
+                if (name == entry.first
+                    && lookAtFile(FileHistory::canonicalPath(dir) + "/" + name, is)
+                        != FileLook::Read) {
+                    FC_LOG("left in the folder, as it cannot be read now: " << name);
+                    continue;
+                }
+                if (name == entry.first && is != entry.second.hash) {
                     const std::string path = FileHistory::canonicalPath(dir) + "/" + name;
                     const std::string text = "'" + (archivePrefix() + name)
                         + "' was changed by another program, and is no file of the document any "
@@ -1973,6 +2104,15 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
     if (fileWriter) {
         leaving.insert(leaving.end(), dropping.begin(), dropping.end());
         copyInNames(dir, leaving);
+        // Or it would go with this save
+        const std::string own = FileHistory::canonicalPath(dir) + "/";
+        const std::set<std::string> names(leaving.begin(), leaving.end());
+        for (const auto& blob : collected()) {
+            if (blob->inPlace() && blob->_path.compare(0, own.size(), own) == 0
+                && names.count(blob->_path.substr(own.size())) && blob->isRefused()) {
+                THROWM(Base::FileSystemError, "Not saved: " + refusedText(*blob))
+            }
+        }
     }
 
     // A file left while another process reads the folder stays in the index
@@ -2054,6 +2194,13 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
             continue;
         }
         Base::ifstream from(Base::FileInfo(entry.blob->path()), std::ios::in | std::ios::binary);
+        for (HoldWait wait; !from && entry.blob->inPlace() && wait.again();) {
+            from.clear();
+            from.open(Base::FileInfo(entry.blob->path()), std::ios::in | std::ios::binary);
+        }
+        if (!from && entry.blob->inPlace()) {
+            THROWM(Base::FileSystemError, "Not saved: " + refusedText(*entry.blob))
+        }
         if (!from) {
             std::stringstream str;
             str << "FileBlobManager::writeBlobs(): file '" << entry.blob->path()
@@ -2829,6 +2976,13 @@ std::string FileBlobManager::changedText(const FileBlob& blob, bool advice)
     return text;
 }
 
+std::string FileBlobManager::refusedText(const FileBlob& blob)
+{
+    return "'" + (archivePrefix() + Base::FileInfo(blob._path).fileName())
+        + "' cannot be read now: another program may have it open, or the folder is not to be "
+          "reached. Try again once it can be read";
+}
+
 namespace
 {
 /// Whether <folder>/blobs/<name> lies in that folder still: a link in its
@@ -2847,9 +3001,16 @@ FileBlobHandle FileBlobManager::nowInPlace(const FileBlobHandle& blob, bool quie
         return blob;
     }
     const std::string path = blob->_path;
-    noteChangedFile(blob);
     FileBlobHandle now;
-    const std::string hash = isInItsFolder(path) ? hashFile(path.c_str()) : std::string();
+    std::string hash;
+    if (isInItsFolder(path) && lookAtFile(path, hash) == FileLook::Refused) {
+        // Changed, and nobody can say to what: taken at the next need
+        std::lock_guard<std::mutex> guard(_mutex);
+        _refusedPaths.insert(path);
+        return blob;
+    }
+    noteChangedFile(blob);
+    _took = true;
     if (!hash.empty()) {
         now = adoptInPlace(path, hash, static_cast<uint64_t>(Base::FileInfo(path).size()));
     }
@@ -2910,7 +3071,17 @@ void FileBlobManager::changedOutside()
 void FileBlobManager::visit(BlobReferrerProperty& referrer, const DocumentObject* object)
 {
     if (_taking) {
+        _took = false;
         referrer.takeOutsideEdits(*this);
+        if (_took.exchange(false)) {
+            const auto prop = dynamic_cast<const Property*>(&referrer);
+            const auto owner = prop
+                ? Base::freecad_dynamic_cast<const DocumentObject>(prop->getContainer())
+                : nullptr;
+            if (owner && owner->getDocument()) {
+                owner->getDocument()->noteTakenOutside(*owner);
+            }
+        }
     }
     else {
         referrer.collectBlobs(*this, object);
@@ -2925,7 +3096,12 @@ bool FileBlobManager::takenAtOpen()
 
 void FileBlobManager::checkTaken()
 {
-    if (!_passedOver) {
+    std::set<std::string> refused;
+    {
+        std::lock_guard<std::mutex> guard(_mutex);
+        refused.swap(_refusedPaths);
+    }
+    if (!_passedOver && refused.empty()) {
         return;
     }
     for (const auto& blob : collected()) {
@@ -2939,6 +3115,13 @@ void FileBlobManager::checkTaken()
                 continue;
             }
         }
+        if (refused.count(blob->_path)) {
+            changedOutside();
+            THROWM(Base::FileSystemError, "Not saved: " + refusedText(*blob))
+        }
+        if (!_passedOver) {
+            continue;
+        }
         changedOutside();
         THROWM(Base::RuntimeError,
                "Not saved: " + changedText(*blob, false)
@@ -2950,12 +3133,19 @@ void FileBlobManager::checkTaken()
 void FileBlobManager::dropChanged(const std::string& own)
 {
     for (const auto& blob : collected()) {
-        if (!blob->inPlace() || blob->holds()) {
+        if (!blob->inPlace()) {
+            continue;
+        }
+        const bool here = !own.empty() && blob->_path.compare(0, own.size(), own) == 0;
+        if (blob->holds()) {
+            // One of this folder stays where it is
+            if (!here && blob->isRefused()) {
+                THROWM(Base::FileSystemError, "Not saved: " + refusedText(*blob))
+            }
             continue;
         }
         // The present values took what is there now, or the save was refused
         // (checkTaken()): this is an older one, that the history names
-        const bool here = !own.empty() && blob->_path.compare(0, own.size(), own) == 0;
         if (!here || sayOnce("gone " + blob->_path + " " + blob->hash())) {
             FC_WARN(changedText(*blob, false) << ": what it was is not in what is saved");
         }

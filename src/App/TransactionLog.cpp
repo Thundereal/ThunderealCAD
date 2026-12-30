@@ -4335,10 +4335,12 @@ void TransactionLogCore::checkFilesOf(int64_t num, const std::string& what)
             continue;
         const auto it = _blobs.find(hash);
         const FileBlobHandle blob = it != _blobs.end() ? it->second : liveBlob(hash);
-        if (!blob || blob->holds())
+        const bool refused = blob && blob->isRefused();
+        if (!blob || (!refused && blob->holds()))
             continue;
         if (++count == 1)
-            text = FileBlobManager::changedText(*blob, true);
+            text = refused ? FileBlobManager::refusedText(*blob)
+                           : FileBlobManager::changedText(*blob, true);
     }
     if (!count)
         return;

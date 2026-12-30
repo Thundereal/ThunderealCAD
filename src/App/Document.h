@@ -687,6 +687,11 @@ public:
     void takeOutsideEdits() { takeOutsideEdits(false); }
     /// For a save, which has them also while a step is open: in no step then
     void takeOutsideEdits(bool saving);
+    /** A value of `obj` was taken from a file another program changed, which no
+     * undo takes back: a result of before that, put back by one, is due for a
+     * recompute.
+     */
+    void noteTakenOutside(const DocumentObject& obj);
     /// The same for every open document, once the event loop turns
     static void postOutsideEdits();
     /** The history of the file this document is (docs/TransactionLogJournal.md

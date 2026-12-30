@@ -581,6 +581,9 @@ void PropertyMaterial::takeOutsideEdits(App::FileBlobManager& manager)
 {
     if (_blob && !_blob->holds()) {
         const App::FileBlobHandle now = manager.nowInPlace(_blob);
+        if (now == _blob) {
+            return;    // not to be read now
+        }
         const auto card = now ? MaterialCards::load(now->hash(),
                                                     QString::fromUtf8(now->path().c_str()),
                                                     _uuid,
@@ -610,6 +613,9 @@ void PropertyMaterial::takeOutsideEdits(App::FileBlobManager& manager)
             continue;
         }
         if (auto now = manager.nowInPlace(blob)) {
+            if (now == blob) {
+                return;    // not to be read now
+            }
             std::replace(hashes.begin(), hashes.end(), blob->hash(), now->hash());
             held.push_back(std::move(now));
         }

@@ -26817,6 +26817,20 @@ red before:
   for other content, a line says that the save replaced it. Older content that is gone is
   no longer in the index.
 
+- **A result put back is not of an input that is not.** The edit is in no step, so a step
+  undone puts back what was made of the older input. Those objects are left due for a
+  recompute (`Document::noteTakenOutside()`, `addResultsOlderThanOutside()`); a redo of the
+  step that was made with the new input marks nothing.
+- **A file that is there and cannot be read now is neither.** Another program has it open
+  for a moment, which on Windows a virus scanner or git does; the disk fails; or the folder
+  is on a drive that dropped. Taken for changed, its value was emptied, and a copy or an
+  archive was written without it and without a word. The value keeps its file now, nothing
+  is remembered, and it is asked again at the next need (`FileBlob::isRefused()`). A file is
+  gone where the system says that it is not there and the folder's Document.xml is. A short
+  hold is waited out as in docs/WorkerProcess.md sec 47, for two seconds at most in ten,
+  whatever the number of files. A save that needs the bytes stops and names the file. What
+  was read of a file counts if it was read to its end.
+
 Not looked at: two programs on one network folder.
 
 Tests: `Document.FolderSaveCases` (`testAFileChangedOutsideIsInTheArchive`,
@@ -26836,7 +26850,9 @@ Tests: `Document.FolderSaveCases` (`testAFileChangedOutsideIsInTheArchive`,
 `testAnUndoneLookDoesNotTakeAnotherImage`,
 `testALookWhoseImageWasTakenOutOfTheFolder`, `testTheNamesOfAShapeFromOutside`,
 `testARecomputeBringsTheNamesBack`, `testTheNamesOfAWholeFolderFromElsewhere`,
-`testAShapeThatSharesOneChangedOutside`,
+`testAShapeThatSharesOneChangedOutside`, `testACancelledRecomputeLeavesItDue`,
+`testAFileThatCannotBeReadNowIsNotGone`, `testAShortHoldIsNotNoticed`,
+`testAFolderOutOfReachIsNotEmpty`,
 `testWhatAnotherProgramWroteIsNotTakenAway`),
 `tests/gui/save-in-a-recompute-is-refused.py`, `tests/gui/folder-file-changed-outside.py`.
 

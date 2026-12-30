@@ -73,6 +73,7 @@ PyObject *ViewProviderPartExtPy::getLevelJobStats(PyObject *args) const
     dict.setItem("refused", Py::Long(static_cast<long>(stats.refused)));
     dict.setItem("adopted", Py::Long(static_cast<long>(stats.adopted)));
     dict.setItem("landed", Py::Long(static_cast<long>(stats.landed)));
+    dict.setItem("waiting", Py::Long(static_cast<long>(stats.waiting)));
     return Py::new_reference_to(dict);
 }
 

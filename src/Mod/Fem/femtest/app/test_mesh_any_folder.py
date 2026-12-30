@@ -50,6 +50,23 @@ class TestMeshInAnyFolder(unittest.TestCase):
         self.assertIn("cannot be opened for writing", str(said.exception))
         self.assertIn("none/mesh.unv", str(said.exception).replace("\\", "/"))
 
+    def testMedIsWrittenOrRefused(self):
+        """A mesh library without MED writes no file, and reads none, without a word (1459)"""
+        path = os.path.join(self.dir, "mesh.med")
+        old = b"of another program"
+        with open(path, "wb") as f:
+            f.write(old)
+        try:
+            mesh().write(path)
+        except Exception as e:
+            self.assertIn("without support for MED", str(e))
+            with self.assertRaisesRegex(Exception, "without support for MED"):
+                Fem.read(path)
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), old)
+        else:
+            self.assertEqual(Fem.read(path).NodeCount, 4)
+
     def testSavedWithItsDocument(self):
         """The mesh goes by a file in the temporary folder"""
         for ext in ("FCStd", "TStd"):

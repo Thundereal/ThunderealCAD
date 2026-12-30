@@ -208,8 +208,8 @@ def generate_shape(ifcfile, elements, cached=False):
                                 1.0 - sstyle[i * 4 + 3],
                             )
                         )
-                if len(colors) < len(shape.Faces):
-                    for i in range(len(shape.Faces) - len(colors)):
+                if len(scolors) < len(shape.Faces):
+                    for i in range(len(shape.Faces) - len(scolors)):
                         scolors.append((sstyle[0], sstyle[1], sstyle[2], 1.0 - sstyle[3]))
             else:
                 color = (sstyle[0], sstyle[1], sstyle[2], 1.0 - sstyle[3])

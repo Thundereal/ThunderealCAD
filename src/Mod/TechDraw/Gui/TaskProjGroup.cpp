@@ -136,13 +136,13 @@ TaskProjGroup::TaskProjGroup(TechDraw::DrawProjGroup* featView, bool mode) :
     if (!m_page) {
         THROWM(Base::RuntimeError, "TaskProjGroup - Parent page not found")
     }
-    Gui::Document* activeGui = Gui::Application::Instance->getDocument(m_page->getDocument());
-    Gui::ViewProvider* vp = activeGui->getViewProvider(m_page);
-    ViewProviderPage* dvp = static_cast<ViewProviderPage*>(vp);
-    m_mdi = dvp->getMDIViewPage();
-
     setUiPrimary();
     saveGroupState();
+}
+
+std::vector<App::DocumentObjectT> TaskProjGroup::standsOn() const
+{
+    return {multiView.name(), m_page.name()};
 }
 
 void TaskProjGroup::saveGroupState()
@@ -151,7 +151,6 @@ void TaskProjGroup::saveGroupState()
     if (!multiView)
         return;
 
-    m_saveSource   = multiView->Source.getValues();
     m_saveProjType = multiView->ProjectionType.getValueAsString();
     m_saveScaleType = multiView->ScaleType.getValueAsString();
     m_saveScale = multiView->Scale.getValue();
@@ -586,7 +585,9 @@ bool TaskProjGroup::holdsTransaction() const
 
 bool TaskProjGroup::reject()
 {
-    Gui::Document* doc = Gui::Application::Instance->getDocument(multiView->getDocument());
+    // By name: the group may be the object deleted (register 1473)
+    Gui::Document* doc = Gui::Application::Instance->getDocument(
+        multiView.name().getDocumentName().c_str());
     if (!doc)
         return false;
 
@@ -630,15 +631,13 @@ bool TaskProjGroup::reject()
 //TODO: Do we really need to hang on to the TaskDlgProjGroup in this class? IR
 TaskDlgProjGroup::TaskDlgProjGroup(TechDraw::DrawProjGroup* featView, bool mode)
     : TaskDialog()
-    , viewProvider(nullptr)
-    , multiView(featView)
 {
-    //viewProvider = dynamic_cast<const ViewProviderProjGroup *>(featView);
     widget  = new TaskProjGroup(featView, mode);
     taskbox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_ProjectionGroup"),
                                          widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgProjGroup::~TaskDlgProjGroup()

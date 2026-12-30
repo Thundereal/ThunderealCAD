@@ -24,6 +24,7 @@
 #ifndef GUI_TASKVIEW_TASKHATCH_H
 #define GUI_TASKVIEW_TASKHATCH_H
 
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -60,6 +61,8 @@ public:
 
     virtual bool accept();
     virtual bool reject();
+    /// The view hatched, and the hatch once there is one, by name
+    std::vector<App::DocumentObjectT> standsOn() const;
 
 protected Q_SLOTS:
     void onFileChanged();
@@ -85,9 +88,10 @@ protected:
 
 private:
     std::unique_ptr<Ui_TaskHatch> ui;
-    TechDraw::DrawHatch* m_hatch;
-    TechDrawGui::ViewProviderHatch* m_vp;
-    TechDraw::DrawViewPart* m_dvp;
+    App::HeldObject<TechDraw::DrawHatch> m_hatch;
+    App::HeldObject<TechDraw::DrawViewPart> m_dvp;
+    /// The hatch's; throws with the hatch gone
+    TechDrawGui::ViewProviderHatch* hatchView() const;
     std::vector<std::string> m_subs;
     std::string m_file;
     double m_scale;

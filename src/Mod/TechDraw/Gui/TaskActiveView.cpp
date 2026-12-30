@@ -54,7 +54,7 @@ using namespace TechDrawGui;
 
 //ctor for creation
 TaskActiveView::TaskActiveView(TechDraw::DrawPage* pageFeat)
-    : ui(new Ui_TaskActiveView), m_pageFeat(pageFeat), m_imageFeat(nullptr), m_btnOK(nullptr),
+    : ui(new Ui_TaskActiveView), m_pageFeat(pageFeat), m_btnOK(nullptr),
       m_btnCancel(nullptr)
 {
     ui->setupUi(this);
@@ -243,6 +243,11 @@ void TaskActiveView::enableTaskButtons(bool b)
 
 //******************************************************************************
 
+std::vector<App::DocumentObjectT> TaskActiveView::standsOn() const
+{
+    return {m_pageFeat.name()};
+}
+
 bool TaskActiveView::accept()
 {
     //    Base::Console().Message("TAV::accept()\n");
@@ -278,6 +283,7 @@ TaskDlgActiveView::TaskDlgActiveView(TechDraw::DrawPage* page) : TaskDialog()
                                          widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgActiveView::~TaskDlgActiveView() {}

@@ -24,6 +24,7 @@
 #ifndef GUI_TASKVIEW_TASKDIALOG_H
 #define GUI_TASKVIEW_TASKDIALOG_H
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -170,6 +171,11 @@ public:
      * that deleted it is over closes nothing.
      */
     void closeWith(const App::DocumentObject* obj);
+    /** The same for a panel whose objects change while it is open: made with
+     * its first change, or picked anew. \a held tells them as they are kept
+     * now (App::HeldObject::name()), one without a name for none.
+     */
+    void closeWith(std::function<std::vector<App::DocumentObjectT>()> held);
     /// Whether \a obj is one named to closeWith()
     bool standsOn(const App::DocumentObject& obj) const;
     /// Whether one of the objects named to closeWith() is not there
@@ -301,6 +307,9 @@ private:
     bool editLike {false};
     /// What closeWith() was given
     std::vector<App::DocumentObjectT> objects;
+    std::function<std::vector<App::DocumentObjectT>()> heldObjects;
+    /// All of them, each with a name
+    std::vector<App::DocumentObjectT> objectsStoodOn() const;
     /// The last selection gate there was as it was closed
     std::optional<unsigned long> lastGate;
 

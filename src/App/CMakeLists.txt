@@ -797,6 +797,7 @@ SET(Document_HPP_SRCS
     ElementAppearanceMerge.h
     LinkAppearance.h
     DocumentObserver.h
+    HeldObject.h
     ViewObjectRequest.h
     DocumentObserverPython.h
     Expression.h

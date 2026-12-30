@@ -24,6 +24,7 @@
 #define TECHDRAWGUI_TASKCOSMETICLINE_H
 
 #include <Base/Vector3D.h>
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -63,6 +64,8 @@ public:
 
     virtual bool accept();
     virtual bool reject();
+    /// The view, by name
+    std::vector<App::DocumentObjectT> standsOn() const;
     void updateTask();
 
 protected:
@@ -77,7 +80,7 @@ protected:
 private:
     std::unique_ptr<Ui_TaskCosmeticLine> ui;
 
-    TechDraw::DrawViewPart* m_partFeat;
+    App::HeldObject<TechDraw::DrawViewPart> m_partFeat;
 
     std::string m_edgeName;
     TechDraw::CosmeticEdge* m_ce;

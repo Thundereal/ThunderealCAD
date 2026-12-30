@@ -26,6 +26,7 @@
 #include <QString>
 
 #include <Base/Vector3D.h>
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -67,6 +68,9 @@ public:
 
     virtual bool accept();
     virtual bool reject();
+    /// The page, the base view if there is one, the profile, and the section
+    /// once there is one, by name
+    std::vector<App::DocumentObjectT> standsOn() const;
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -114,13 +118,12 @@ private:
     QString sourcesToString();
     std::unique_ptr<Ui_TaskComplexSection> ui;
 
-    TechDraw::DrawPage* m_page;
-    App::Document* m_doc;
-    TechDraw::DrawViewPart* m_baseView;
-    TechDraw::DrawComplexSection* m_section;
-    std::vector<App::DocumentObject*> m_shapes;
-    std::vector<App::DocumentObject*> m_xShapes;
-    App::DocumentObject* m_profileObject;
+    App::HeldObject<TechDraw::DrawPage> m_page;
+    App::HeldObject<TechDraw::DrawViewPart> m_baseView;
+    App::HeldObject<TechDraw::DrawComplexSection> m_section;
+    std::vector<App::HeldObject<>> m_shapes;
+    std::vector<App::HeldObject<>> m_xShapes;
+    App::HeldObject<> m_profileObject;
     std::vector<std::string> m_profileSubs;
     std::string m_dirName;
     std::string m_sectionName;

@@ -73,22 +73,12 @@ ViewProviderGeomHatch::~ViewProviderGeomHatch()
 bool ViewProviderGeomHatch::setEdit(int ModNum)
 {
     Q_UNUSED(ModNum);
-    Gui::TaskView::TaskDialog *dlg = Gui::Control().activeDialog();
-    TaskDlgGeomHatch *projDlg = qobject_cast<TaskDlgGeomHatch *>(dlg);
-    if (projDlg && (projDlg->getViewProvider() != this))
-        projDlg = nullptr; // somebody left task panel open
-
     // clear the selection (convenience)
     Gui::Selection().clearSelection();
 
     // start the edit dialog
-    if (projDlg) {
-        projDlg->setCreateMode(false);
-        ViewProviderDrawingView::showEditDialog(projDlg, this);
-    } else {
-        ViewProviderDrawingView::showEditDialog(new TaskDlgGeomHatch(getViewObject(), this, false),
-                                                this);
-    }
+    ViewProviderDrawingView::showEditDialog(new TaskDlgGeomHatch(getViewObject(), this, false),
+                                            this);
 
     return true;
 }

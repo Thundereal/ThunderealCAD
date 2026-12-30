@@ -23,6 +23,7 @@
 #ifndef GUI_TASKVIEW_TASKGEOMHATCH_H
 #define GUI_TASKVIEW_TASKGEOMHATCH_H
 
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -60,6 +61,8 @@ public:
 
     virtual bool accept();
     virtual bool reject();
+    /// The view hatched and the hatch, by name
+    std::vector<App::DocumentObjectT> standsOn() const;
     void setCreateMode(bool mode) { m_createMode = mode;}
     bool getCreateMode() const { return m_createMode; }
 
@@ -75,9 +78,10 @@ protected Q_SLOTS:
 
 private:
     std::unique_ptr<Ui_TaskGeomHatch> ui;
-    TechDraw::DrawGeomHatch* m_hatch;
-    TechDrawGui::ViewProviderGeomHatch* m_Vp;
-    App::DocumentObject* m_source;
+    App::HeldObject<TechDraw::DrawGeomHatch> m_hatch;
+    App::HeldObject<TechDraw::DrawView> m_source;
+    /// The hatch's; throws with the hatch gone
+    TechDrawGui::ViewProviderGeomHatch* hatchView() const;
     std::string m_file;
     std::string m_name;
     double m_scale;
@@ -128,7 +132,6 @@ class TaskDlgGeomHatch : public Gui::TaskView::TaskDialog
 public:
     TaskDlgGeomHatch(TechDraw::DrawGeomHatch* inHatch, TechDrawGui::ViewProviderGeomHatch* inVp, bool mode);
     ~TaskDlgGeomHatch() override;
-    const ViewProviderGeomHatch * getViewProvider() const { return viewProvider; }
 
     /// is called the TaskView when the dialog is opened
     void open() override;
@@ -145,7 +148,6 @@ public:
     void update();
 
 private:
-    const ViewProviderGeomHatch *viewProvider;
     TaskGeomHatch * widget;
     Gui::TaskView::TaskBox* taskbox;
 };

@@ -24,6 +24,7 @@
 #define TECHDRAWGUI_TASKRICHANNO_H
 
 #include <Base/Vector3D.h>
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -62,6 +63,8 @@ public:
 
     virtual bool accept();
     virtual bool reject();
+    /// The page, the view it belongs to if there is one, and the note once it is made, by name
+    std::vector<App::DocumentObjectT> standsOn() const;
     virtual void setCreateMode(bool mode) { m_createMode = mode; }
     virtual bool getCreateMode() { return m_createMode; }
     void updateTask();
@@ -96,12 +99,11 @@ protected Q_SLOTS:
 private:
     std::unique_ptr<Ui_TaskRichAnno> ui;
 
-    ViewProviderPage* m_vpp;
-    ViewProviderRichAnno* m_annoVP;
-    TechDraw::DrawView* m_baseFeat;
-    TechDraw::DrawPage* m_basePage;
-    TechDraw::DrawRichAnno* m_annoFeat;
-    QGIView* m_qgParent;
+    /// The note's, null with no note
+    ViewProviderRichAnno* annoView() const;
+    App::HeldObject<TechDraw::DrawView> m_baseFeat;
+    App::HeldObject<TechDraw::DrawPage> m_basePage;
+    App::HeldObject<TechDraw::DrawRichAnno> m_annoFeat;
     std::string m_qgParentName;
 
     Base::Vector3d m_attachPoint;

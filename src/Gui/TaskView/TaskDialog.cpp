@@ -145,15 +145,35 @@ void TaskDialog::closeWith(const App::DocumentObject* obj)
     }
 }
 
+void TaskDialog::closeWith(std::function<std::vector<App::DocumentObjectT>()> held)
+{
+    heldObjects = std::move(held);
+}
+
+std::vector<App::DocumentObjectT> TaskDialog::objectsStoodOn() const
+{
+    auto all = objects;
+    if (heldObjects) {
+        auto held = heldObjects();
+        all.insert(all.end(), held.begin(), held.end());
+    }
+    all.erase(std::remove_if(all.begin(), all.end(),
+                             [](const auto& object) { return object.getObjectName().empty(); }),
+              all.end());
+    return all;
+}
+
 bool TaskDialog::standsOn(const App::DocumentObject& obj) const
 {
-    return !objects.empty()
-        && std::find(objects.begin(), objects.end(), App::DocumentObjectT(&obj)) != objects.end();
+    const auto all = objectsStoodOn();
+    return !all.empty()
+        && std::find(all.begin(), all.end(), App::DocumentObjectT(&obj)) != all.end();
 }
 
 bool TaskDialog::lacksObject() const
 {
-    return std::any_of(objects.begin(), objects.end(), [](const App::DocumentObjectT& object) {
+    const auto all = objectsStoodOn();
+    return std::any_of(all.begin(), all.end(), [](const App::DocumentObjectT& object) {
         return !object.getObject();
     });
 }

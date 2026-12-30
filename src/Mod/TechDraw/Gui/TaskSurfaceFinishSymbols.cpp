@@ -316,6 +316,11 @@ void TaskSurfaceFinishSymbols::onASME()
     proxyRA->hide();
 }
 
+std::vector<App::DocumentObjectT> TaskSurfaceFinishSymbols::standsOn() const
+{
+    return {selectedView.name()};
+}
+
 bool TaskSurfaceFinishSymbols::accept()
 // Slot: dialog finished using OK
 {
@@ -348,6 +353,7 @@ TaskDlgSurfaceFinishSymbols::TaskDlgSurfaceFinishSymbols(TechDraw::DrawViewPart*
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgSurfaceFinishSymbols::~TaskDlgSurfaceFinishSymbols()

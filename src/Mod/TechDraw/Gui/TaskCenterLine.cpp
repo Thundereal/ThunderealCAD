@@ -104,7 +104,7 @@ void TaskCenterLine::addReferences()
     auto box = new QGroupBox(tr("References"), this);
     auto boxLayout = new QVBoxLayout(box);
     TechDraw::CenterLine* cl = m_cl;
-    TechDraw::DrawViewPart* dvp = m_partFeat;
+    App::HeldObject<TechDraw::DrawViewPart> dvp = m_partFeat;
     m_refs = new TaskReferenceList(
         dvp, QStringList {QStringLiteral("Face"), QStringLiteral("Edge"), QStringLiteral("Vertex")},
         [cl]() { return cl->allReferences(); },
@@ -600,9 +600,15 @@ double TaskCenterLine::getExtendBy()
 
 //******************************************************************************
 
+std::vector<App::DocumentObjectT> TaskCenterLine::standsOn() const
+{
+    return {m_partFeat.name(), m_basePage.name()};
+}
+
 bool TaskCenterLine::accept()
 {
-    Gui::Document* doc = Gui::Application::Instance->getDocument(m_basePage->getDocument());
+    Gui::Document* doc = Gui::Application::Instance->getDocument(
+        m_basePage.name().getDocumentName().c_str());
     if (!doc)
         return false;
 
@@ -619,13 +625,19 @@ bool TaskCenterLine::accept()
 
 bool TaskCenterLine::reject()
 {
-    Gui::Document* doc = Gui::Application::Instance->getDocument(m_basePage->getDocument());
+    Gui::Document* doc = Gui::Application::Instance->getDocument(
+        m_basePage.name().getDocumentName().c_str());
     if (!doc)
         return false;
 
-    if (getCreateMode() && m_partFeat)  {
-        // undo the centerline creation
+    if (getCreateMode() && m_partFeat && m_basePage) {
+        // undo the centerline creation. Not with its page deleted: the last
+        // step is that deletion then (register 1473)
         doc->undo(1);
+    }
+    else if (getCreateMode()) {
+        // the step it holds, unless a deletion by hand has closed it
+        Gui::Command::abortCommand();
     }
     else if (!getCreateMode() && m_partFeat) {
         // restore the initial centerline
@@ -673,6 +685,7 @@ TaskDlgCenterLine::TaskDlgCenterLine(TechDraw::DrawViewPart* partFeat,
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
     setAutoCloseOnTransactionChange(true);
 }
 
@@ -687,6 +700,7 @@ TaskDlgCenterLine::TaskDlgCenterLine(TechDraw::DrawViewPart* partFeat,
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
     setAutoCloseOnTransactionChange(true);
 }
 

@@ -58,11 +58,6 @@ using namespace TechDrawGui;
 //ctor for edit
 TaskRichAnno::TaskRichAnno(TechDrawGui::ViewProviderRichAnno* annoVP) :
     ui(new Ui_TaskRichAnno),
-    m_annoVP(annoVP),
-    m_baseFeat(nullptr),
-    m_basePage(nullptr),
-    m_annoFeat(nullptr),
-    m_qgParent(nullptr),
     m_createMode(false),
     m_inProgressLock(false),
     m_btnOK(nullptr),
@@ -72,7 +67,7 @@ TaskRichAnno::TaskRichAnno(TechDrawGui::ViewProviderRichAnno* annoVP) :
 {
     //existence of annoVP is guaranteed by caller being ViewProviderRichAnno.setEdit
 
-    m_annoFeat = m_annoVP->getFeature();
+    m_annoFeat = annoVP->getFeature();
 
     m_basePage = m_annoFeat->findParentPage();
     // port of upstream 139a91d6f9: fail the edit, not leave a half-built panel
@@ -88,14 +83,6 @@ TaskRichAnno::TaskRichAnno(TechDrawGui::ViewProviderRichAnno* annoVP) :
         }
     }
 
-    Gui::Document* activeGui = Gui::Application::Instance->getDocument(m_basePage->getDocument());
-    Gui::ViewProvider* vp = activeGui->getViewProvider(m_basePage);
-    m_vpp = static_cast<ViewProviderPage*>(vp);
-
-    m_qgParent = nullptr;
-    if (m_baseFeat) {
-        m_qgParent = m_vpp->getQGSPage()->findQViewForDocObj(m_baseFeat);
-    }
 
     ui->setupUi(this);
 
@@ -114,11 +101,8 @@ TaskRichAnno::TaskRichAnno(TechDrawGui::ViewProviderRichAnno* annoVP) :
 TaskRichAnno::TaskRichAnno(TechDraw::DrawView* baseFeat,
                            TechDraw::DrawPage* page) :
     ui(new Ui_TaskRichAnno),
-    m_annoVP(nullptr),
     m_baseFeat(baseFeat),
     m_basePage(page),
-    m_annoFeat(nullptr),
-    m_qgParent(nullptr),
     m_createMode(true),
     m_inProgressLock(false),
     m_btnOK(nullptr),
@@ -127,14 +111,6 @@ TaskRichAnno::TaskRichAnno(TechDraw::DrawView* baseFeat,
     m_rte(nullptr)
 {
     //existence of baseFeat and page guaranteed by CmdTechDrawRichTextAnnotation (CommandAnnotate.cpp)
-    Gui::Document* activeGui = Gui::Application::Instance->getDocument(m_basePage->getDocument());
-    Gui::ViewProvider* vp = activeGui->getViewProvider(m_basePage);
-    m_vpp = static_cast<ViewProviderPage*>(vp);
-
-    m_qgParent = nullptr;
-    if (m_vpp->getQGSPage()) {
-        m_qgParent = m_vpp->getQGSPage()->findQViewForDocObj(baseFeat);
-    }
 
     ui->setupUi(this);
     m_title = QObject::tr("Rich text creator");
@@ -216,10 +192,10 @@ void TaskRichAnno::setUiEdit()
         ui->cbShowFrame->setChecked(m_annoFeat->ShowFrame.getValue());
     }
 
-    if (m_annoVP) {
-        ui->cpFrameColor->setColor(m_annoVP->LineColor.getValue().asValue<QColor>());
-        ui->dsbWidth->setValue(m_annoVP->LineWidth.getValue());
-        ui->cFrameStyle->setCurrentIndex(m_annoVP->LineStyle.getValue());
+    if (auto annoVP = annoView()) {
+        ui->cpFrameColor->setColor(annoVP->LineColor.getValue().asValue<QColor>());
+        ui->dsbWidth->setValue(annoVP->LineWidth.getValue());
+        ui->cFrameStyle->setCurrentIndex(annoVP->LineStyle.getValue());
     }
 }
 
@@ -344,9 +320,11 @@ void TaskRichAnno::updateAnnoFeature()
     commonFeatureUpdate();
     App::Color ac;
     ac.setValue<QColor>(ui->cpFrameColor->color());
-    m_annoVP->LineColor.setValue(ac);
-    m_annoVP->LineWidth.setValue(ui->dsbWidth->rawValue());
-    m_annoVP->LineStyle.setValue(ui->cFrameStyle->currentIndex());
+    if (auto annoVP = annoView()) {
+        annoVP->LineColor.setValue(ac);
+        annoVP->LineWidth.setValue(ui->dsbWidth->rawValue());
+        annoVP->LineStyle.setValue(ui->cFrameStyle->currentIndex());
+    }
 
     Gui::Command::commitCommand();
     Gui::Command::updateActive();
@@ -369,7 +347,9 @@ void TaskRichAnno::removeFeature()
     if (m_createMode) {
         try {
             // this doesn't remove the QGMText item??
-            Gui::cmdAppObject(m_basePage, std::ostringstream() << "removeView(" << Gui::Command::getObjectCmd(m_annoFeat) << ")");
+            if (m_basePage) {
+                Gui::cmdAppObject(m_basePage, std::ostringstream() << "removeView(" << Gui::Command::getObjectCmd(m_annoFeat) << ")");
+            }
             Gui::cmdAppDocument(m_annoFeat, std::ostringstream() << "removeObject('" << m_annoFeat->getNameInDocument() << "')");
         }
         catch (...) {
@@ -403,7 +383,7 @@ QPointF TaskRichAnno::calcTextStartPos(double scale)
     std::vector<Base::Vector3d> points;
     if (m_baseFeat) {
         if (m_baseFeat->isDerivedFrom(TechDraw::DrawLeaderLine::getClassTypeId())) {
-            TechDraw::DrawLeaderLine* dll = static_cast<TechDraw::DrawLeaderLine*>(m_baseFeat);
+            TechDraw::DrawLeaderLine* dll = static_cast<TechDraw::DrawLeaderLine*>(m_baseFeat.get());
             points = dll->WayPoints.getValues();
         } else {
 //            Base::Console().Message("TRA::calcTextPos - m_baseFeat is not Leader\n");
@@ -451,6 +431,17 @@ void TaskRichAnno::enableTaskButtons(bool enable)
 
 //******************************************************************************
 
+ViewProviderRichAnno* TaskRichAnno::annoView() const
+{
+    return dynamic_cast<ViewProviderRichAnno*>(
+        Gui::Application::Instance->getViewProvider(m_annoFeat));
+}
+
+std::vector<App::DocumentObjectT> TaskRichAnno::standsOn() const
+{
+    return {m_basePage.name(), m_baseFeat.name(), m_annoFeat.name()};
+}
+
 bool TaskRichAnno::accept()
 {
 //    Base::Console().Message("TRA::accept()\n");
@@ -486,14 +477,12 @@ bool TaskRichAnno::reject()
         return false;
     }
 
-    if (m_basePage) {
-        Gui::Document* doc = Gui::Application::Instance->getDocument(m_basePage->getDocument());
-        if (!doc) {
-            return false;
-        }
-        if (getCreateMode() && m_annoFeat)  {
-            removeFeature();
-        }
+    // Its document, not its page, which may be what was deleted (register 1473)
+    if (!m_basePage.name().getDocument()) {
+        return false;
+    }
+    if (getCreateMode() && m_annoFeat) {
+        removeFeature();
     }
 
     //make sure any dangling objects are cleaned up
@@ -513,6 +502,7 @@ TaskDlgRichAnno::TaskDlgRichAnno(TechDraw::DrawView* baseFeat,
                                               widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgRichAnno::TaskDlgRichAnno(TechDrawGui::ViewProviderRichAnno* annoVP)
@@ -523,6 +513,7 @@ TaskDlgRichAnno::TaskDlgRichAnno(TechDrawGui::ViewProviderRichAnno* annoVP)
                                          widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgRichAnno::~TaskDlgRichAnno()

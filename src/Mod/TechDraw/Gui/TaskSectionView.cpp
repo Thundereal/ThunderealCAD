@@ -52,6 +52,7 @@
 
 // clang-format off
 #include "ui_TaskSectionView.h"
+#include "DrawGuiUtil.h"
 #include "TaskSectionView.h"
 // clang-format on
 
@@ -64,9 +65,7 @@ using namespace TechDrawGui;
 TaskSectionView::TaskSectionView(TechDraw::DrawViewPart* base) :
     ui(new Ui_TaskSectionView),
     m_base(base),
-    m_section(nullptr),
     m_dirName(""),
-    m_doc(nullptr),
     m_createMode(true),
     m_applyDeferred(0),
     m_directionIsSet(false),
@@ -76,7 +75,6 @@ TaskSectionView::TaskSectionView(TechDraw::DrawViewPart* base) :
     //existence of base is guaranteed by CmdTechDrawSectionView (Command.cpp)
 
     m_sectionName = std::string();
-    m_doc = m_base->getDocument();
 
     m_saveBaseName = m_base->getNameInDocument();
     // a view on no page: fail the edit, not dereference its page (port of
@@ -85,6 +83,7 @@ TaskSectionView::TaskSectionView(TechDraw::DrawViewPart* base) :
     if (!parentPage) {
         THROWM(Base::RuntimeError, "TaskSectionView - Parent page not found")
     }
+    m_page = parentPage;
     m_savePageName = parentPage->getNameInDocument();
 
     ui->setupUi(this);
@@ -99,9 +98,7 @@ TaskSectionView::TaskSectionView(TechDraw::DrawViewPart* base) :
 //ctor for edit
 TaskSectionView::TaskSectionView(TechDraw::DrawViewSection* section) :
     ui(new Ui_TaskSectionView),
-    m_base(nullptr),
     m_section(section),
-    m_doc(nullptr),
     m_createMode(false),
     m_applyDeferred(0),
     m_directionIsSet(true),
@@ -114,7 +111,6 @@ TaskSectionView::TaskSectionView(TechDraw::DrawViewSection* section) :
     // run beside another view's (docs/HandsOnQueue.md entry 232)
     m_steps = new Gui::EditSteps(m_section, this);
 
-    m_doc = m_section->getDocument();
     m_sectionName = m_section->getNameInDocument();
     App::DocumentObject* newObj = m_section->BaseView.getValue();
     m_base = dynamic_cast<TechDraw::DrawViewPart*>(newObj);
@@ -129,6 +125,7 @@ TaskSectionView::TaskSectionView(TechDraw::DrawViewSection* section) :
     if (!parentPage) {
         THROWM(Base::RuntimeError, "TaskSectionView - Parent page not found")
     }
+    m_page = parentPage;
     m_savePageName = parentPage->getNameInDocument();
 
     ui->setupUi(this);
@@ -144,6 +141,16 @@ TaskSectionView::TaskSectionView(TechDraw::DrawViewSection* section) :
     init();
     conn = m_section->signalChanged.connect(boost::bind(&TaskSectionView::setUiEdit, this),
                                             fastsignals::advanced_tag {});
+}
+
+App::Document* TaskSectionView::document() const
+{
+    return m_base.name().getDocument();
+}
+
+std::vector<App::DocumentObjectT> TaskSectionView::standsOn() const
+{
+    return {m_base.name(), m_page.name(), m_section.name()};
 }
 
 void TaskSectionView::init()
@@ -676,26 +683,12 @@ void TaskSectionView::failNoObject(void)
 
 bool TaskSectionView::isBaseValid()
 {
-    if (!m_base)
-        return false;
-
-    App::DocumentObject* baseObj = m_doc->getObject(m_saveBaseName.c_str());
-    if (!baseObj)
-        return false;
-
-    return true;
+    return m_base.get();
 }
 
 bool TaskSectionView::isSectionValid()
 {
-    if (!m_section)
-        return false;
-
-    App::DocumentObject* sectionObj = m_doc->getObject(m_sectionName.c_str());
-    if (!sectionObj)
-        return false;
-
-    return true;
+    return m_section.get();
 }
 
 //get required rotation from input angle in [0, 360]
@@ -806,8 +799,16 @@ bool TaskSectionView::reject()
         if (m_transactionID == tid) {
             App::GetApplication().closeActiveTransaction(/*abort*/true);
         }
-        else if (m_doc) {
-            m_doc->undo(m_transactionID);
+        else if (App::Document* doc = document()) {
+            // Down to its own step, when nothing it stands on is gone. Is
+            // something deleted since, that is a step of the user's above it,
+            // and stays: only the section goes then (register 1473)
+            if (m_base && m_page && (m_section || m_section.name().getObjectName().empty())) {
+                doc->undo(m_transactionID);
+            }
+            else if (m_createMode) {
+                DrawGuiUtil::removeMade(m_section, QT_TRANSLATE_NOOP("Command", "Create Section View"));
+            }
         }
     }
     Gui::Command::updateActive();
@@ -831,6 +832,7 @@ TaskDlgSectionView::TaskDlgSectionView(TechDraw::DrawViewPart* base) : TaskDialo
                                    widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgSectionView::TaskDlgSectionView(TechDraw::DrawViewSection* section) : TaskDialog()
@@ -842,6 +844,7 @@ TaskDlgSectionView::TaskDlgSectionView(TechDraw::DrawViewSection* section) : Tas
 
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 TaskDlgSectionView::~TaskDlgSectionView() {}
 

@@ -44,6 +44,7 @@
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
 
+#include "DrawGuiUtil.h"
 #include "TaskHatch.h"
 #include "TaskReferenceList.h"
 #include "ui_TaskHatch.h"
@@ -57,8 +58,6 @@ using namespace TechDrawGui;
 //ctor for creation
 TaskHatch::TaskHatch(TechDraw::DrawViewPart* inDvp, std::vector<std::string> subs) :
     ui(new Ui_TaskHatch),
-    m_hatch(nullptr),
-    m_vp(nullptr),
     m_dvp(inDvp),
     m_subs(subs)
 {
@@ -76,11 +75,10 @@ TaskHatch::TaskHatch(TechDraw::DrawViewPart* inDvp, std::vector<std::string> sub
 //ctor for edit
 TaskHatch::TaskHatch(TechDrawGui::ViewProviderHatch* inVp) :
     ui(new Ui_TaskHatch),
-    m_vp(inVp)
+    m_hatch(inVp->getViewObject())
 {
 //    Base::Console().Message("TH::TH() - edit\n");
     ui->setupUi(this);
-    m_hatch = m_vp->getViewObject();
     App::DocumentObject* obj = m_hatch->Source.getValue();
     m_dvp = static_cast<TechDraw::DrawViewPart*>(obj);
 
@@ -93,12 +91,27 @@ TaskHatch::TaskHatch(TechDrawGui::ViewProviderHatch* inVp) :
     connectChanges();
     // Each change a step of its own, or the edit one held to OK, as the
     // other TechDraw edits take them; Cancel takes them back (register 396)
-    m_steps = new Gui::EditSteps(m_vp, this);
+    m_steps = new Gui::EditSteps(inVp, this);
     if (!m_steps->isOn()) {
-        m_vp->getDocument()->openCommand(QT_TRANSLATE_NOOP("Command", "Edit hatch"));
+        hatchView()->getDocument()->openCommand(QT_TRANSLATE_NOOP("Command", "Edit hatch"));
     }
     addReferences();
     QTimer::singleShot(0, this, [this]() { takeByName(); });
+}
+
+std::vector<App::DocumentObjectT> TaskHatch::standsOn() const
+{
+    return {m_dvp.name(), m_hatch.name()};
+}
+
+TechDrawGui::ViewProviderHatch* TaskHatch::hatchView() const
+{
+    auto vp = dynamic_cast<TechDrawGui::ViewProviderHatch*>(
+        Gui::Application::Instance->getViewProvider(m_hatch));
+    if (!vp) {
+        THROWM(Base::RuntimeError, "The hatch is deleted: " + m_hatch.name().getObjectName())
+    }
+    return vp;
 }
 
 void TaskHatch::connectChanges()
@@ -115,8 +128,9 @@ void TaskHatch::addReferences()
 {
     auto box = new QGroupBox(tr("Faces"), this);
     auto boxLayout = new QVBoxLayout(box);
-    TechDraw::DrawHatch* hatch = m_hatch;
-    TechDraw::DrawViewPart* dvp = m_dvp;
+    // copies, by name as the panel's
+    App::HeldObject<TechDraw::DrawHatch> hatch = m_hatch;
+    App::HeldObject<TechDraw::DrawViewPart> dvp = m_dvp;
     m_refs = new TaskReferenceList(
         dvp, QStringList {QStringLiteral("Face")},
         [hatch]() { return hatch->Source.getSubValues(); },
@@ -242,10 +256,10 @@ void TaskHatch::setUiEdit()
 void TaskHatch::saveHatchState()
 {
     m_saveFile = m_hatch->HatchPattern.getValue();
-    m_saveScale = m_vp->HatchScale.getValue();
-    m_saveColor = m_vp->HatchColor.getValue();
-    m_saveRotation = m_vp->HatchRotation.getValue();
-    m_saveOffset = m_vp->HatchOffset.getValue();
+    m_saveScale = hatchView()->HatchScale.getValue();
+    m_saveColor = hatchView()->HatchColor.getValue();
+    m_saveRotation = hatchView()->HatchRotation.getValue();
+    m_saveOffset = hatchView()->HatchOffset.getValue();
 }
 
 void TaskHatch::onFileChanged()
@@ -326,16 +340,15 @@ void TaskHatch::createHatch()
                        Base::Tools::pythonLiteral(ui->fcFile->fileName()).c_str());
 
     //view provider properties
-    Gui::ViewProvider* vp = Gui::Application::Instance->getDocument(doc)->getViewProvider(m_hatch);
-    m_vp = dynamic_cast<TechDrawGui::ViewProviderHatch*>(vp);
-    if (m_vp) {
+    if (auto vp = dynamic_cast<TechDrawGui::ViewProviderHatch*>(
+            Gui::Application::Instance->getViewProvider(m_hatch))) {
         App::Color ac;
         ac.setValue<QColor>(ui->ccColor->color());
-        m_vp->HatchColor.setValue(ac);
-        m_vp->HatchScale.setValue(ui->sbScale->value().getValue());
-        m_vp->HatchRotation.setValue(ui->dsbRotation->value());
+        vp->HatchColor.setValue(ac);
+        vp->HatchScale.setValue(ui->sbScale->value().getValue());
+        vp->HatchRotation.setValue(ui->dsbRotation->value());
         Base::Vector3d offset(ui->dsbOffsetX->value(), ui->dsbOffsetY->value(), 0.0);
-        m_vp->HatchOffset.setValue(offset);
+        vp->HatchOffset.setValue(offset);
     } else {
         Base::Console().Error("TaskHatch - Hatch has no ViewProvider\n");
     }
@@ -356,11 +369,11 @@ void TaskHatch::updateHatch()
 
     App::Color ac;
     ac.setValue<QColor>(ui->ccColor->color());
-    m_vp->HatchColor.setValue(ac);
-    m_vp->HatchScale.setValue(ui->sbScale->value().getValue());
-    m_vp->HatchRotation.setValue(ui->dsbRotation->value());
+    hatchView()->HatchColor.setValue(ac);
+    hatchView()->HatchScale.setValue(ui->sbScale->value().getValue());
+    hatchView()->HatchRotation.setValue(ui->dsbRotation->value());
     Base::Vector3d offset(ui->dsbOffsetX->value(), ui->dsbOffsetY->value(), 0.0);
-    m_vp->HatchOffset.setValue(offset);
+    hatchView()->HatchOffset.setValue(offset);
     Command::updateActive();
 }
 
@@ -386,7 +399,7 @@ bool TaskHatch::accept()
         }
         return true;
     }
-    Gui::Document* doc = m_vp->getDocument();
+    Gui::Document* doc = hatchView()->getDocument();
     Command::updateActive();
     Command::commitCommand();
     doc->resetEdit();
@@ -401,6 +414,7 @@ bool TaskHatch::reject()
     if (!m_steps) {
         // a creation: aborted, the hatch it made gone with it
         Gui::Command::abortCommand();
+        DrawGuiUtil::removeMade(m_hatch, QT_TRANSLATE_NOOP("Command", "Create Hatch"));
         if (m_dvp) {
             m_dvp->getDocument()->recompute();
         }
@@ -412,9 +426,12 @@ bool TaskHatch::reject()
     // undone, the hatch is not repainted by itself
     dropGuesses();
     if (!m_steps->reject()) {
-        Gui::Document* doc = m_vp->getDocument();
-        doc->abortCommand();
-        doc->resetEdit();
+        // By name: the hatch may be what was deleted (register 1473)
+        if (Gui::Document* doc = Gui::Application::Instance->getDocument(
+                m_hatch.name().getDocumentName().c_str())) {
+            doc->abortCommand();
+            doc->resetEdit();
+        }
     }
     Command::updateActive();
     if (m_dvp) {
@@ -439,6 +456,7 @@ TaskDlgHatch::TaskDlgHatch(TechDraw::DrawViewPart* inDvp, std::vector<std::strin
                                          widget->windowTitle(), true, 0);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgHatch::TaskDlgHatch(TechDrawGui::ViewProviderHatch* inVp) :
@@ -449,6 +467,7 @@ TaskDlgHatch::TaskDlgHatch(TechDrawGui::ViewProviderHatch* inVp) :
                                          widget->windowTitle(), true, 0);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgHatch::~TaskDlgHatch()

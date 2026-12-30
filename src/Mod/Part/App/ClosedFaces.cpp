@@ -87,7 +87,7 @@ TopoDS_Solid outwardSolid(const TopoDS_Shell& shell)
     builder.MakeSolid(solid);
     double volume {};
     const bool known = flatVolume(shell, volume) && volume != 0.0;
-    builder.Add(solid, known && volume < 0.0 ? shell.Reversed() : shell);
+    builder.Add(solid, known && volume < 0.0 ? shell.Reversed() : TopoDS_Shape(shell));
     if (!known && !BRepLib::OrientClosedSolid(solid)) {
         return {};
     }

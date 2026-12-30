@@ -72,6 +72,10 @@ protected:
     void scheduleBuildExport() const;
     /// Run this group's pending buildExport(), if any.
     void flushBuildExport() const;
+    /// Run every pending buildExport().
+    static void flushPendingExports();
+    /// Keep the buildExport() asked for during a recompute until it is over.
+    void buildExportAfterRecompute() const;
 
     virtual bool shouldCheckExport(App::DocumentObject *) const;
     /// Add to the objects buildExport() leaves to the group's children what

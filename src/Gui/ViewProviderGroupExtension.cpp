@@ -29,6 +29,7 @@
 # include <QTimer>
 #endif
 
+#include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <App/GroupExtension.h>
@@ -63,6 +64,18 @@ std::set<const Gui::ViewProviderGroupExtension*> &pendingExports()
     return pending;
 }
 bool exportFlushQueued = false;
+
+void queueExportFlush(void (*flush)())
+{
+    if (exportFlushQueued)
+        return;
+    exportFlushQueued = true;
+    // Zero timer: everything touching a group in the current turn is
+    // collapsed into a single rebuild. Readers going through
+    // extensionClaimChildren() flush earlier than this and never see a
+    // stale list.
+    QTimer::singleShot(0, flush);
+}
 }
 
 ViewProviderGroupExtension::~ViewProviderGroupExtension()
@@ -73,20 +86,26 @@ ViewProviderGroupExtension::~ViewProviderGroupExtension()
 void ViewProviderGroupExtension::scheduleBuildExport() const
 {
     pendingExports().insert(this);
-    if (exportFlushQueued)
-        return;
-    exportFlushQueued = true;
-    // Zero timer: everything touching this group in the current turn is
-    // collapsed into a single rebuild. Readers going through
-    // extensionClaimChildren() flush earlier than this and never see a
-    // stale list.
-    QTimer::singleShot(0, []() {
-        exportFlushQueued = false;
-        auto pending = std::move(pendingExports());
-        pendingExports().clear();
-        for (auto ext : pending)
-            ext->buildExport();
-    });
+    queueExportFlush(&ViewProviderGroupExtension::flushPendingExports);
+}
+
+void ViewProviderGroupExtension::flushPendingExports()
+{
+    exportFlushQueued = false;
+    auto pending = std::move(pendingExports());
+    pendingExports().clear();
+    for (auto ext : pending)
+        ext->buildExport();
+}
+
+void ViewProviderGroupExtension::buildExportAfterRecompute() const
+{
+    pendingExports().insert(this);
+    static auto connection = App::GetApplication().signalRecomputed.connect(
+        [](const App::Document&) {
+            if (!pendingExports().empty())
+                queueExportFlush(&ViewProviderGroupExtension::flushPendingExports);
+        });
 }
 
 void ViewProviderGroupExtension::flushBuildExport() const
@@ -252,8 +271,14 @@ void ViewProviderGroupExtension::buildExport() const {
         return;
     }
 
-    if(obj->testStatus(App::PendingRecompute) && !obj->isRecomputing())
+    if(obj->testStatus(App::PendingRecompute) && !obj->isRecomputing()) {
+        // Asked for within a recompute: by its progress, that lets the event
+        // loop run, or by a reader of the children. Dropped here, the group
+        // kept its old list, and what was new in it stood beside it in the
+        // tree until the group changed again (register 1511)
+        buildExportAfterRecompute();
         return;
+    }
 
     auto model = group->Group.getValues ();
     std::set<App::DocumentObject*> outSet; //< set of objects not to claim (childrens of childrens)

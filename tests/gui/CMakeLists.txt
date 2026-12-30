@@ -6264,6 +6264,11 @@ fc_add_gui_test(GuiPanelsKnowTheirNames_tests_run panels-know-their-names.py
 fc_add_gui_test(GuiPointsArePickedWithTheMouse_tests_run points-are-picked-with-the-mouse.py
                 --timeout 180)
 
+# A group lists its new member, though it was asked while the recompute ran
+# (register 1511)
+fc_add_gui_test(GuiGroupListsItsMembersAfterRecompute_tests_run
+                group-lists-its-members-after-recompute.py --timeout 180)
+
 # The exploded view's "Align to...": the dragger goes to the element's point
 # under the pointer; each move raised a TypeError (register 1017)
 fc_add_gui_test(GuiAssemblyExplodedAlign_tests_run assembly-exploded-align.py

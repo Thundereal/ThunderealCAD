@@ -28,6 +28,10 @@
 # include <QMessageBox>
 #endif
 
+#include <algorithm>
+
+#include <App/DocumentObject.h>
+#include <App/DocumentObserver.h>
 #include <Gui/MainWindow.h>
 #include <Gui/Selection/Selection.h>
 
@@ -132,6 +136,26 @@ bool TaskDialog::tryClose()
     // meant for rejecting, he can always manually undo.
     Gui::Control().closeDialog();
     return true;
+}
+
+void TaskDialog::closeWith(const App::DocumentObject* obj)
+{
+    if (obj && !standsOn(*obj)) {
+        objects.emplace_back(obj);
+    }
+}
+
+bool TaskDialog::standsOn(const App::DocumentObject& obj) const
+{
+    return !objects.empty()
+        && std::find(objects.begin(), objects.end(), App::DocumentObjectT(&obj)) != objects.end();
+}
+
+bool TaskDialog::lacksObject() const
+{
+    return std::any_of(objects.begin(), objects.end(), [](const App::DocumentObjectT& object) {
+        return !object.getObject();
+    });
 }
 
 //==== calls from the TaskView ===============================================================

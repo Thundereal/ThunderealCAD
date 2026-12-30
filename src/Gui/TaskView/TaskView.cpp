@@ -520,6 +520,8 @@ TaskView::TaskView(QWidget *parent)
             if (gdoc)
                 slotDeleteDocument(*gdoc);
         }, fastsignals::at_front);
+    connectApplicationDeletedObject = App::GetApplication().signalDeletedObject.connect(
+        [this](const App::DocumentObject &obj) { slotDeletedObject(obj); });
 
     this->timer = new QTimer(this);
     this->timer->setSingleShot(true);
@@ -541,6 +543,7 @@ TaskView::~TaskView()
     connectApplicationResetEdit.disconnect();
     connectApplicationChangedView.disconnect();
     connectGuiDeleteDocument.disconnect();
+    connectApplicationDeletedObject.disconnect();
     Gui::SelectionRoom().Detach(this);
 
     // The pages in the views come back first: they go with this task
@@ -1110,7 +1113,8 @@ void TaskView::slotActivateView(const Gui::MDIView *view)
 
 void TaskView::closeLost(TaskDialog *dlg)
 {
-    // Its answer may throw, and this is reached from the destructor of the
+    // Its answer may throw: an object it asks for may be the one deleted
+    // (closeWithoutObject()). And this is reached from the destructor of the
     // view that owned it -- a served client's mirror, when the client drops
     // -- where an exception is std::terminate, for every client the process
     // serves. Said, and the dialog closed all the same.
@@ -1124,10 +1128,10 @@ void TaskView::closeLost(TaskDialog *dlg)
         e.reportException();
     }
     catch (std::exception &e) {
-        Base::Console().Error("Closing a task dialog its view left: %s\n", e.what());
+        Base::Console().Error("Closing a task dialog whose view or object is gone: %s\n", e.what());
     }
     catch (...) {
-        Base::Console().Error("Closing a task dialog its view left: unknown exception\n");
+        Base::Console().Error("Closing a task dialog whose view or object is gone: unknown exception\n");
     }
     // Whatever it answered: there is nobody left to answer it
     if (infoOf(dlg))
@@ -1145,6 +1149,38 @@ void TaskView::closeOrphans()
     for (TaskDialog *dlg : lost) {
         if (infoOf(dlg))
             closeLost(dlg);
+    }
+}
+
+void TaskView::slotDeletedObject(const App::DocumentObject &obj)
+{
+    // Not from here: this is in the middle of the deletion, and an object
+    // may be made anew under its name in the same event
+    for (const TaskInfo &info : taskInfos) {
+        if (info.ActiveDialog && info.ActiveDialog->standsOn(obj)) {
+            // NOLINTNEXTLINE
+            QTimer::singleShot(0, this, &TaskView::closeWithoutObject);
+            break;
+        }
+    }
+}
+
+void TaskView::closeWithoutObject()
+{
+    // By the dialogs' own pointers: removing one takes its entry out
+    std::vector<TaskDialog*> lost;
+    for (const TaskInfo &info : taskInfos) {
+        if (info.ActiveDialog && info.ActiveDialog->lacksObject())
+            lost.push_back(info.ActiveDialog);
+    }
+    for (TaskDialog *dlg : lost) {
+        if (!infoOf(dlg))
+            continue;
+        // As its own view, which need not be the active one
+        std::optional<ViewerScope> scope;
+        if (ViewerContext *context = dlg->owner().context())
+            scope.emplace(context);
+        closeLost(dlg);
     }
 }
 

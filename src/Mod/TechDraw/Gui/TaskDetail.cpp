@@ -59,43 +59,27 @@ static constexpr int EDITMODE(1);
 TaskDetail::TaskDetail(TechDraw::DrawViewPart* baseFeat):
     ui(new Ui_TaskDetail),
     blockUpdate(false),
-    m_ghost(nullptr),
-    m_detailFeat(nullptr),
-    m_baseFeat(baseFeat),
-    m_basePage(nullptr),
-    m_qgParent(nullptr),
     m_inProgressLock(false),
     m_btnOK(nullptr),
     m_btnCancel(nullptr),
     m_saveAnchor(Base::Vector3d(0.0, 0.0, 0.0)),
     m_saveRadius(0.0),
     m_saved(false),
-    m_baseName(std::string()),
-    m_pageName(std::string()),
-    m_detailName(std::string()),
-    m_doc(nullptr),
     m_mode(CREATEMODE),
     m_created(false)
 {
     //existence of baseFeat checked in CmdTechDrawDetailView (Command.cpp)
 
-    m_basePage = m_baseFeat->findParentPage();
+    m_base = baseFeat;
+    m_page = baseFeat->findParentPage();
     //it is possible that the basePage could be unparented and have no corresponding Page
     // a half-built panel was left behind; fail the edit instead (port of
     // upstream 1d42cfba60)
-    if (!m_basePage) {
+    if (!getPage()) {
         THROWM(Base::RuntimeError, "TaskDetail - Parent page not found")
     }
 
-    m_baseName = m_baseFeat->getNameInDocument();
-    m_doc      = m_baseFeat->getDocument();
-    m_pageName = m_basePage->getNameInDocument();
-
     ui->setupUi(this);
-
-    Gui::Document* activeGui = Gui::Application::Instance->getDocument(m_doc);
-    Gui::ViewProvider* vp = activeGui->getViewProvider(m_basePage);
-    m_vpp = static_cast<ViewProviderPage*>(vp);
 
     createDetail();
     setUiFromFeat();
@@ -119,69 +103,46 @@ TaskDetail::TaskDetail(TechDraw::DrawViewPart* baseFeat):
     connect(ui->leReference, &QLineEdit::editingFinished,
             this, &TaskDetail::onReferenceEdit);
 
-    m_ghost = new QGIGhostHighlight();
-    m_vpp->getQGSPage()->addItem(m_ghost);
-    m_ghost->hide();
-    connect(m_ghost, &QGIGhostHighlight::positionChange,
-            this, &TaskDetail::onHighlightMoved);
+    addGhost();
 }
 
 //edit constructor
 TaskDetail::TaskDetail(TechDraw::DrawViewDetail* detailFeat):
     ui(new Ui_TaskDetail),
     blockUpdate(false),
-    m_ghost(nullptr),
-    m_detailFeat(detailFeat),
-    m_baseFeat(nullptr),
-    m_basePage(nullptr),
-    m_qgParent(nullptr),
     m_inProgressLock(false),
     m_btnOK(nullptr),
     m_btnCancel(nullptr),
     m_saveAnchor(Base::Vector3d(0.0, 0.0, 0.0)),
     m_saveRadius(0.0),
     m_saved(false),
-    m_baseName(std::string()),
-    m_pageName(std::string()),
-    m_detailName(std::string()),
-    m_doc(nullptr),
     m_mode(EDITMODE),
     m_created(false)
 {
-    if (!m_detailFeat)  {
+    if (!detailFeat)  {
         //should be caught in CMD caller (port of upstream 1d42cfba60)
         THROWM(Base::RuntimeError, "TaskDetail - bad parameters.  Can not proceed")
     }
 
     // Each change a step of its own with PerViewEdit on, so the edit may
     // run beside another view's (docs/HandsOnQueue.md entry 232)
-    m_steps = new Gui::EditSteps(m_detailFeat, this);
+    m_steps = new Gui::EditSteps(detailFeat, this);
 
-    m_doc = m_detailFeat->getDocument();
-    m_detailName = m_detailFeat->getNameInDocument();
-
-    m_basePage = m_detailFeat->findParentPage();
+    m_detail = detailFeat;
+    m_page = detailFeat->findParentPage();
     // the page is used below: fail the edit without one (port of upstream
     // 1d42cfba60)
-    if (!m_basePage) {
+    if (!getPage()) {
         THROWM(Base::RuntimeError, "TaskDetail - Parent page not found")
     }
-    m_pageName = m_basePage->getNameInDocument();
 
-    App::DocumentObject* baseObj = m_detailFeat->BaseView.getValue();
-    m_baseFeat = dynamic_cast<TechDraw::DrawViewPart*>(baseObj);
-    if (m_baseFeat) {
-        m_baseName = m_baseFeat->getNameInDocument();
-    } else {
+    m_base = detailFeat->BaseView.getValue();
+    if (!getBaseFeat()) {
         Base::Console().Error("TaskDetail - no BaseView.  Can not proceed.\n");
         return;
     }
 
     ui->setupUi(this);
-
-    Gui::Document* activeGui = Gui::Application::Instance->getDocument(m_basePage->getDocument());
-    Gui::ViewProvider* vp = activeGui->getViewProvider(m_basePage);
-    m_vpp = static_cast<ViewProviderPage*>(vp);
 
     saveDetailState();
     setUiFromFeat();
@@ -205,11 +166,7 @@ TaskDetail::TaskDetail(TechDraw::DrawViewDetail* detailFeat):
     connect(ui->leReference, &QLineEdit::editingFinished,
             this, &TaskDetail::onReferenceEdit);
 
-    m_ghost = new QGIGhostHighlight();
-    m_vpp->getQGSPage()->addItem(m_ghost);
-    m_ghost->hide();
-    connect(m_ghost, &QGIGhostHighlight::positionChange,
-            this, &TaskDetail::onHighlightMoved);
+    addGhost();
 }
 
 void TaskDetail::updateTask()
@@ -231,6 +188,9 @@ void TaskDetail::saveDetailState()
 {
 //    Base::Console().Message("TD::saveDetailState()\n");
     TechDraw::DrawViewDetail* dvd = getDetailFeat();
+    if (!dvd) {
+        return;
+    }
     m_saveAnchor = dvd->AnchorPoint.getValue();
     m_saveRadius  = dvd->Radius.getValue();
     m_saved = true;
@@ -240,6 +200,9 @@ void TaskDetail::restoreDetailState()
 {
 //    Base::Console().Message("TD::restoreDetailState()\n");
     TechDraw::DrawViewDetail* dvd = getDetailFeat();
+    if (!dvd) {
+        return;
+    }
     dvd->AnchorPoint.setValue(m_saveAnchor);
     dvd->Radius.setValue(m_saveRadius);
 }
@@ -249,14 +212,17 @@ void TaskDetail::restoreDetailState()
 void TaskDetail::setUiFromFeat()
 {
 //    Base::Console().Message("TD::setUIFromFeat()\n");
-    if (m_baseFeat) {
-        std::string baseName = getBaseFeat()->getNameInDocument();
+    if (auto base = getBaseFeat()) {
+        std::string baseName = base->getNameInDocument();
         ui->leBaseView->setText(Base::Tools::fromStdString(baseName));
     }
 
     Base::Vector3d anchor;
 
     TechDraw::DrawViewDetail* detailFeat = getDetailFeat();
+    if (!detailFeat) {
+        return;
+    }
     QString detailDisplay = QString::fromUtf8(detailFeat->getNameInDocument()) +
                             QString::fromUtf8(" / ") +
                             QString::fromUtf8(detailFeat->Label.getValue());
@@ -324,16 +290,19 @@ void TaskDetail::onRadiusEdit()
 void TaskDetail::onScaleTypeEdit()
 {
     TechDraw::DrawViewDetail* detailFeat = getDetailFeat();
+    if (!detailFeat) {
+        return;
+    }
 
      if (ui->cbScaleType->currentIndex() == 0) {
          // page scale
          ui->qsbScale->setEnabled(false);
          detailFeat->ScaleType.setValue(0.0);
          // set the page scale if there is a valid page
-         if (m_basePage) {
+         if (auto page = getPage()) {
              // set the page scale
-             detailFeat->Scale.setValue(m_basePage->Scale.getValue());
-             ui->qsbScale->setValue(m_basePage->Scale.getValue());
+             detailFeat->Scale.setValue(page->Scale.getValue());
+             ui->qsbScale->setValue(page->Scale.getValue());
          }
          // finally update the view
          updateDetail();
@@ -380,8 +349,13 @@ void TaskDetail::editByHighlight()
         return;
     }
 
-    double scale = getBaseFeat()->getScale();
-    m_vpp->getQGSPage()->clearSelection();
+    auto base = getBaseFeat();
+    auto scene = getScene();
+    if (!base || !scene || !getDetailFeat()) {
+        return;
+    }
+    double scale = base->getScale();
+    scene->clearSelection();
     m_ghost->setSelected(true);
     m_ghost->setRadius(ui->qsbRadius->rawValue() * scale);
     m_ghost->setPos(getAnchorScene());
@@ -396,11 +370,15 @@ void TaskDetail::onHighlightMoved(QPointF dragEnd)
 //                            DrawUtil::formatVector(dragEnd).c_str(), m_ghost);
     ui->pbDragger->setEnabled(true);
 
-    double scale = getBaseFeat()->getScale();
-    double x = Rez::guiX(getBaseFeat()->X.getValue());
-    double y = Rez::guiX(getBaseFeat()->Y.getValue());
-
     DrawViewPart* dvp = getBaseFeat();
+    if (!dvp) {
+        hideGhost();
+        return;
+    }
+    double scale = dvp->getScale();
+    double x = Rez::guiX(dvp->X.getValue());
+    double y = Rez::guiX(dvp->Y.getValue());
+
     DrawProjGroupItem* dpgi = dynamic_cast<DrawProjGroupItem*>(dvp);
     if (dpgi) {
         DrawProjGroup* dpg = dpgi->getPGroup();
@@ -420,8 +398,10 @@ void TaskDetail::onHighlightMoved(QPointF dragEnd)
     updateUi(newAnchorPos);
     updateDetail();
     enableInputFields(true);
-    m_ghost->setSelected(false);
-    m_ghost->hide();
+    if (m_ghost) {
+        m_ghost->setSelected(false);
+    }
+    hideGhost();
 }
 
 void TaskDetail::saveButtons(QPushButton* btnOK,
@@ -445,30 +425,30 @@ void TaskDetail::createDetail()
     App::GetApplication().getActiveTransaction(&m_transactionID);
 
     const std::string objectName{"Detail"};
-    m_detailName = m_doc->getUniqueObjectName(objectName.c_str());
-    std::string generatedSuffix {m_detailName.substr(objectName.length())};
+    App::Document* doc = getBaseFeat()->getDocument();
+    const std::string detailName = doc->getUniqueObjectName(objectName.c_str());
 
-    Gui::cmdAppDocumentArgs(m_doc, "addObject('TechDraw::DrawViewDetail', '%s')", m_detailName);
-    App::DocumentObject *docObj = m_doc->getObject(m_detailName.c_str());
-    Gui::cmdAppObjectArgs(docObj, "translateLabel('DrawViewDetail', 'Detail', '%s')", m_detailName);
+    Gui::cmdAppDocumentArgs(doc, "addObject('TechDraw::DrawViewDetail', '%s')", detailName);
+    App::DocumentObject *docObj = doc->getObject(detailName.c_str());
+    Gui::cmdAppObjectArgs(docObj, "translateLabel('DrawViewDetail', 'Detail', '%s')", detailName);
 
     TechDraw::DrawViewDetail* dvd = dynamic_cast<TechDraw::DrawViewDetail *>(docObj);
     if (!dvd) {
         THROWM(Base::TypeError, "TaskDetail - new detail view not found\n")
     }
-    m_detailFeat = dvd;
+    m_detail = dvd;
     dvd->Source.setValues(getBaseFeat()->Source.getValues());
 
-    Gui::cmdAppObjectArgs(m_detailFeat, "BaseView = %s",
-                Command::getObjectCmd(m_baseFeat));
-    Gui::cmdAppObjectArgs(m_detailFeat, "Direction = %s.Direction",
-                Command::getObjectCmd(m_baseFeat));
-    Gui::cmdAppObjectArgs(m_detailFeat, "XDirection = %s.XDirection",
-                Command::getObjectCmd(m_baseFeat));
-    Gui::cmdAppObjectArgs(m_detailFeat, "Scale = %s.Scale",
-                Command::getObjectCmd(m_baseFeat));
-    Gui::cmdAppObjectArgs(m_basePage, "addView(%s)",
-                Command::getObjectCmd(m_detailFeat));
+    Gui::cmdAppObjectArgs(dvd, "BaseView = %s",
+                Command::getObjectCmd(getBaseFeat()));
+    Gui::cmdAppObjectArgs(dvd, "Direction = %s.Direction",
+                Command::getObjectCmd(getBaseFeat()));
+    Gui::cmdAppObjectArgs(dvd, "XDirection = %s.XDirection",
+                Command::getObjectCmd(getBaseFeat()));
+    Gui::cmdAppObjectArgs(dvd, "Scale = %s.Scale",
+                Command::getObjectCmd(getBaseFeat()));
+    Gui::cmdAppObjectArgs(getPage(), "addView(%s)",
+                Command::getObjectCmd(dvd));
 
     Gui::Command::updateActive();
     Gui::Command::commitCommand();
@@ -480,13 +460,16 @@ void TaskDetail::createDetail()
 void TaskDetail::updateDetail()
 {
 //    Base::Console().Message("TD::updateDetail()\n");
+    TechDraw::DrawViewDetail* detailFeat = getDetailFeat();
+    if (!detailFeat) {
+        return;
+    }
     try {
         Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Update Detail"));
         App::GetApplication().getActiveTransaction(&m_transactionID);
         double x = ui->qsbX->rawValue();
         double y = ui->qsbY->rawValue();
         Base::Vector3d temp(x, y, 0.0);
-        TechDraw::DrawViewDetail* detailFeat = getDetailFeat();
         detailFeat->AnchorPoint.setValue(temp);
         double scale = ui->qsbScale->rawValue();
         detailFeat->Scale.setValue(scale);
@@ -497,7 +480,9 @@ void TaskDetail::updateDetail()
         detailFeat->Reference.setValue(ref);
 
         detailFeat->recomputeFeature();
-        getBaseFeat()->requestPaint();
+        if (auto base = getBaseFeat()) {
+            base->requestPaint();
+        }
         Gui::Command::updateActive();
         Gui::Command::commitCommand();
     }
@@ -515,6 +500,9 @@ QPointF TaskDetail::getAnchorScene()
     DrawViewPart* dvp = getBaseFeat();
     DrawProjGroupItem* dpgi = dynamic_cast<DrawProjGroupItem*>(dvp);
     DrawViewDetail* dvd = getDetailFeat();
+    if (!dvp || !dvd) {
+        return QPointF(0.0, 0.0);
+    }
     Base::Vector3d anchorPos = dvd->AnchorPoint.getValue();
     anchorPos.y = -anchorPos.y;
     Base::Vector3d basePos;
@@ -547,43 +535,65 @@ QPointF TaskDetail::getAnchorScene()
     return QPointF(netPos.x, netPos.y);
 }
 
-// protects against stale pointers
-DrawViewPart* TaskDetail::getBaseFeat()
+DrawViewPart* TaskDetail::getBaseFeat() const
 {
-//    Base::Console().Message("TD::getBaseFeat()\n");
-
-    if (m_doc) {
-        App::DocumentObject* baseObj = m_doc->getObject(m_baseName.c_str());
-        if (baseObj) {
-            return static_cast<DrawViewPart*>(baseObj);
-        }
-    }
-
-    std::string msg = "TaskDetail - base feature " +
-                        m_baseName +
-                        " not found \n";
-    THROWM(Base::TypeError, msg)
-    return nullptr;
+    return freecad_cast<DrawViewPart*>(m_base.getObject());
 }
 
-// protects against stale pointers
-DrawViewDetail* TaskDetail::getDetailFeat()
+DrawViewDetail* TaskDetail::getDetailFeat() const
 {
-//    Base::Console().Message("TD::getDetailFeat()\n");
+    return freecad_cast<DrawViewDetail*>(m_detail.getObject());
+}
 
-    if (m_baseFeat) {
-        App::DocumentObject* detailObj = m_baseFeat->getDocument()->getObject(m_detailName.c_str());
-        if (detailObj) {
-            return static_cast<DrawViewDetail*>(detailObj);
+DrawPage* TaskDetail::getPage() const
+{
+    return freecad_cast<DrawPage*>(m_page.getObject());
+}
+
+QGSPage* TaskDetail::getScene() const
+{
+    auto vpp = freecad_cast<ViewProviderPage*>(
+        Gui::Application::Instance->getViewProvider(getPage()));
+    return vpp ? vpp->getQGSPage() : nullptr;
+}
+
+std::vector<App::DocumentObject*> TaskDetail::standsOn() const
+{
+    return {getBaseFeat(), getPage(), getDetailFeat()};
+}
+
+void TaskDetail::addGhost()
+{
+    auto scene = getScene();
+    if (!scene) {
+        return;
+    }
+    m_ghost = new QGIGhostHighlight();
+    scene->addItem(m_ghost);
+    m_ghost->hide();
+    connect(m_ghost, &QGIGhostHighlight::positionChange,
+            this, &TaskDetail::onHighlightMoved);
+}
+
+void TaskDetail::hideGhost()
+{
+    if (m_ghost) {
+        m_ghost->hide();
+    }
+}
+
+// The panel's step, closed by the panel: shown edit-like, its commit left
+// the step open, and what came after OK went into it -- no step of its
+// own, and an Undo of it took the detail away (register 676, as 668)
+void TaskDetail::endStep()
+{
+    if (m_transactionID) {
+        int tid = 0;
+        App::GetApplication().getActiveTransaction(&tid);
+        if (tid == m_transactionID) {
+            App::GetApplication().closeActiveTransaction(false, m_transactionID);
         }
     }
-
-    std::string msg = "TaskDetail - detail feature " +
-                        m_detailName +
-                        " not found \n";
-//        throw Base::TypeError("TaskDetail - detail feature not found\n");
-    THROWM(Base::TypeError, msg)
-    return nullptr;
 }
 
 //******************************************************************************
@@ -592,13 +602,17 @@ bool TaskDetail::accept()
 {
 //    Base::Console().Message("TD::accept()\n");
 
-    Gui::Document* doc = Gui::Application::Instance->getDocument(m_basePage->getDocument());
+    Gui::Document* doc = Gui::Application::Instance->getDocument(m_page.getDocumentName().c_str());
     if (!doc)
         return false;
 
-    m_ghost->hide();
-    getDetailFeat()->requestPaint();
-    getBaseFeat()->requestPaint();
+    hideGhost();
+    if (auto detail = getDetailFeat()) {
+        detail->requestPaint();
+    }
+    if (auto base = getBaseFeat()) {
+        base->requestPaint();
+    }
     if (m_steps && m_steps->isOn()) {
         // This edit, of the several there may be
         m_steps->close();
@@ -606,16 +620,7 @@ bool TaskDetail::accept()
         return true;
     }
     Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
-    // The panel's step, closed by the panel: shown edit-like, its commit left
-    // the step open, and what came after OK went into it -- no step of its
-    // own, and an Undo of it took the detail away (register 676, as 668)
-    if (m_transactionID) {
-        int tid = 0;
-        App::GetApplication().getActiveTransaction(&tid);
-        if (tid == m_transactionID) {
-            App::GetApplication().closeActiveTransaction(false, m_transactionID);
-        }
-    }
+    endStep();
 
     return true;
 }
@@ -628,11 +633,11 @@ bool TaskDetail::holdsTransaction() const
 bool TaskDetail::reject()
 {
 //    Base::Console().Message("TD::reject()\n");
-    Gui::Document* doc = Gui::Application::Instance->getDocument(m_basePage->getDocument());
+    Gui::Document* doc = Gui::Application::Instance->getDocument(m_page.getDocumentName().c_str());
     if (!doc)
         return false;
 
-    m_ghost->hide();
+    hideGhost();
     if (m_steps && m_steps->isOn()) {
         // Its own steps taken back, and no other view's
         m_steps->reject();
@@ -645,14 +650,17 @@ bool TaskDetail::reject()
         return false;
     }
     if (m_mode == CREATEMODE) {
-        if (m_created) {
+        if (auto detail = getDetailFeat(); detail && m_created) {
             Gui::Command::doCommand(Gui::Command::Gui, "App.activeDocument().removeObject('%s')",
-                                    m_detailName.c_str());
+                                    detail->getNameInDocument());
         }
-    } else {
+        endStep();
+    } else if (auto detail = getDetailFeat()) {
         restoreDetailState();
-        getDetailFeat()->recomputeFeature();
-        getBaseFeat()->requestPaint();
+        detail->recomputeFeature();
+        if (auto base = getBaseFeat()) {
+            base->requestPaint();
+        }
     }
 
     Gui::Command::doCommand(Gui::Command::Gui, "App.activeDocument().recompute()");
@@ -670,6 +678,9 @@ TaskDlgDetail::TaskDlgDetail(TechDraw::DrawViewPart* baseFeat)
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    for (auto obj : widget->standsOn()) {
+        closeWith(obj);
+    }
 }
 
 TaskDlgDetail::TaskDlgDetail(TechDraw::DrawViewDetail* detailFeat)
@@ -680,6 +691,9 @@ TaskDlgDetail::TaskDlgDetail(TechDraw::DrawViewDetail* detailFeat)
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    for (auto obj : widget->standsOn()) {
+        closeWith(obj);
+    }
 }
 
 TaskDlgDetail::~TaskDlgDetail()

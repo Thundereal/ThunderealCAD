@@ -39,6 +39,11 @@ namespace App {
 
 }
 
+namespace App {
+class DocumentObject;
+class DocumentObjectT;
+}
+
 namespace Gui {
 class ControlSingleton;
 class MDIView;
@@ -152,6 +157,23 @@ public:
         return autoCloseClosedView;
     }
     //@}
+
+    /** Close when \a obj is deleted: name every object the dialog stands on.
+     *
+     * What it was opened for, and what it has made as it opened. An object in
+     * edit is not deleted until its edit ends, but a panel that makes
+     * something is no edit, and Delete is offered while it is open. With one
+     * of its objects gone the dialog is rejected, as it is with its view
+     * gone, and closed whatever it answers.
+     *
+     * The objects are held by name. One that is back by the time the event
+     * that deleted it is over closes nothing.
+     */
+    void closeWith(const App::DocumentObject* obj);
+    /// Whether \a obj is one named to closeWith()
+    bool standsOn(const App::DocumentObject& obj) const;
+    /// Whether one of the objects named to closeWith() is not there
+    bool lacksObject() const;
 
     const std::string& getDocumentName() const
     { return documentName; }
@@ -277,6 +299,8 @@ private:
     bool autoCloseDeletedDocument {false};
     bool autoCloseClosedView {false};
     bool editLike {false};
+    /// What closeWith() was given
+    std::vector<App::DocumentObjectT> objects;
     /// The last selection gate there was as it was closed
     std::optional<unsigned long> lastGate;
 

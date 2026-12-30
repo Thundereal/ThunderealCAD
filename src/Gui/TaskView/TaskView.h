@@ -396,6 +396,8 @@ private:
     friend class TaskPanelHost;
     /// Remove a dialog whose view is gone, telling or rejecting it
     void closeLost(TaskDialog *dlg);
+    /// Closes the dialogs that miss an object they stand on (TaskDialog::closeWith)
+    void closeWithoutObject();
     /// The same for every dialog whose view died without a word
     void closeOrphans();
     /// The panel of the page that is shown
@@ -446,6 +448,7 @@ protected:
     /// A view's property changed: its panel's place, side or size
     void slotChangedView(const Gui::BaseView&, const App::Property&);
     void slotDeleteDocument(const Gui::Document&);
+    void slotDeletedObject(const App::DocumentObject&);
 
     std::vector<TaskWatcher*> ActiveWatcher;
 
@@ -529,6 +532,7 @@ protected:
     Connection connectApplicationResetEdit;
     Connection connectApplicationChangedView;
     Connection connectGuiDeleteDocument;
+    Connection connectApplicationDeletedObject;
 };
 
 } //namespace TaskView

@@ -292,6 +292,7 @@ SectionsPanel::SectionsPanel(ViewProviderSections* vp, Surface::Sections* obj)
     QAction* action = new QAction(tr("Remove"), this);
     action->setShortcut(Gui::QtTools::deleteKeySequence());
     ui->listSections->addAction(action);
+    Gui::QtTools::deleteKeyTriggers(ui->listSections, action);
     connect(action, &QAction::triggered, this, &SectionsPanel::onDeleteEdge);
     ui->listSections->setContextMenuPolicy(Qt::ActionsContextMenu);
 

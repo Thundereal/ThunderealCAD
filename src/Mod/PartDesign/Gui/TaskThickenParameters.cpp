@@ -93,6 +93,7 @@ TaskThickenParameters::TaskThickenParameters(ViewProvider* vp, QWidget* parent)
     remove->setObjectName(QStringLiteral("actionRemove"));
     remove->setShortcut(Gui::QtTools::deleteKeySequence());
     list->addAction(remove);
+    Gui::QtTools::deleteKeyTriggers(list, remove);
     list->setContextMenuPolicy(Qt::ActionsContextMenu);
     connect(remove, &QAction::triggered, this, &TaskThickenParameters::removeCurrent);
     grid->addWidget(list, 0, 0, 1, 2);

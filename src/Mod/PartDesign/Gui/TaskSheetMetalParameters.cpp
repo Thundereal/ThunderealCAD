@@ -197,6 +197,7 @@ TaskSheetMetalParameters::TaskSheetMetalParameters(
         auto remove = new QAction(tr("Remove"), entry.list);
         remove->setShortcut(Gui::QtTools::deleteKeySequence());
         entry.list->addAction(remove);
+        Gui::QtTools::deleteKeyTriggers(entry.list, remove);
         entry.list->setContextMenuPolicy(Qt::ActionsContextMenu);
         connect(remove, &QAction::triggered, this, [this, index] {
             removeCurrent(index);

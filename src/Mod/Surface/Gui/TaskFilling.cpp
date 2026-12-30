@@ -42,6 +42,7 @@
 #include <Gui/Control.h>
 #include <Gui/Document.h>
 #include <Gui/SelectionObject.h>
+#include <Gui/Tools.h>
 #include <Gui/Widgets.h>
 #include <Mod/Part/Gui/ViewProvider.h>
 
@@ -293,9 +294,10 @@ FillingPanel::FillingPanel(ViewProviderFilling* vp, Surface::Filling* obj)
 
     // Create context menu
     QAction* action = new QAction(tr("Remove"), this);
-    action->setShortcut(QStringLiteral("Del"));
+    action->setShortcut(Gui::QtTools::deleteKeySequence());
     action->setShortcutContext(Qt::WidgetShortcut);
     ui->listBoundary->addAction(action);
+    Gui::QtTools::deleteKeyTriggers(ui->listBoundary, action);
     connect(action, &QAction::triggered, this, &FillingPanel::onDeleteEdge);
     ui->listBoundary->setContextMenuPolicy(Qt::ActionsContextMenu);
 

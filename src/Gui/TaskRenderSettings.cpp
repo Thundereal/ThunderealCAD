@@ -42,6 +42,7 @@
 #include "Application.h"
 #include "FileDialog.h"
 #include "Selection.h"
+#include "Command.h"
 #include "ViewProviderGeometryObject.h"
 
 using namespace Gui;
@@ -783,6 +784,9 @@ void RenderSettingsWidget::apply(ViewProviderGeometryObject *vp)
 
 bool RenderSettingsWidget::accept()
 {
+    // One step of its own, for objects of several documents too: without it
+    // the settings went into the step before, and were undone with that
+    Command::openCommand(QT_TRANSLATE_NOOP("Command", "Render settings"));
     for (auto obj : App::thoseThere(objects)) {
         try {
             if (auto vp = viewOf(obj))
@@ -792,6 +796,7 @@ bool RenderSettingsWidget::accept()
             e.ReportException();
         }
     }
+    Command::commitCommand();
     return true;
 }
 

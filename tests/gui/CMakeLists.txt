@@ -5247,6 +5247,9 @@ fc_add_gui_test(GuiFemWorkbench_tests_run
 fc_add_gui_test(GuiFemPostQuietAndWarpField_tests_run
                 fem-post-quiet-and-warp-field.py
                 --timeout 180)
+# A filter function for a result without data is made with its own defaults (1532).
+fc_add_gui_test(GuiFemFunctionWithoutData_tests_run fem-function-without-data.py
+                --timeout 180)
 
 # The GUI-only unit test modules (FreeCAD.__unit_test__ in a GUI start; the
 # console run, FreeCADCmd -t, never sees them), one test per module through

@@ -36,7 +36,7 @@ import FreeCAD as App
 import DraftVecUtils
 
 from draftgeoutils.general import geomType, edg, vec, NORM, v1
-from draftgeoutils.geometry import mirror, findDistance
+from draftgeoutils.geometry import findDistance
 from draftgeoutils.edges import findMidpoint
 from draftgeoutils.intersections import findIntersection, angleBisection
 
@@ -103,8 +103,7 @@ def circlefrom1Line2Points(edge, p1, p2):
     """
     p1_p2 = edg(p1, p2)
     if not p1_p2:
-        # the two points coincide, which happens through
-        # circlefrom2Lines1Point when the point sits on the bisector
+        # the two points coincide
         return None
 
     s = findIntersection(edge, p1_p2, True, True)
@@ -147,13 +146,63 @@ def circlefrom1Line2Points(edge, p1, p2):
 
 
 def circlefrom2Lines1Point(edge1, edge2, point):
-    """Return a list of circles from two edges and one point."""
-    bis = angleBisection(edge1, edge2)
-    if not bis:
-        return None
+    """Return a list of circles from two edges and one point.
 
-    mirrPoint = mirror(point, bis)
-    return circlefrom1Line2Points(edge1, point, mirrPoint)
+    The circles touch both lines and pass through the point. Their centers are
+    on the bisector of the angle that the point is in, whichever way the edges
+    run. Return None if there is no such circle.
+    """
+    dir1 = vec(edge1).normalize()
+    dir2 = vec(edge2).normalize()
+    centers = []
+
+    if dir1.cross(dir2).Length < 1e-7:  # parallel lines
+        start = edge1.Vertexes[0].Point
+        across = edge2.Vertexes[0].Point.sub(start)
+        across = across.sub(App.Vector(dir1).multiply(across.dot(dir1)))
+        radius = across.Length / 2
+        middle = start.add(across.multiply(0.5))
+        along = point.sub(middle)
+        foot = middle.add(App.Vector(dir1).multiply(along.dot(dir1)))
+        offset = _root(radius**2 - point.sub(foot).Length ** 2, radius**2)
+        if radius < 1e-7 or offset is None:
+            return None
+        for step in (offset, -offset) if offset else (0.0,):
+            centers.append((foot.add(App.Vector(dir1).multiply(step)), radius))
+
+    else:
+        crossing = findIntersection(edge1, edge2, True, True)
+        if not crossing:
+            return None
+        crossing = crossing[0]
+        to_point = point.sub(crossing)
+        if to_point.Length < 1e-7:
+            return None
+        # Two crossing lines have two bisectors, and only on that of the angle
+        # the point is in are there centers; on both if the point is on a line.
+        # A center at the distance t from the crossing has the radius t * sine,
+        # and that is its distance from the point too.
+        for bisector in (dir1.add(dir2), dir1.sub(dir2)):
+            bisector.normalize()
+            sine = bisector.cross(dir1).Length
+            cosine2 = 1 - sine**2
+            along = to_point.dot(bisector)
+            root = _root(along**2 - to_point.Length**2 * cosine2, to_point.Length**2)
+            if root is None:
+                continue
+            for step in (root, -root) if root else (0.0,):
+                t = (along + step) / cosine2
+                center = crossing.add(App.Vector(bisector).multiply(t))
+                centers.append((center, abs(t) * sine))
+
+    return [Part.Circle(center, NORM, radius) for center, radius in centers] or None
+
+
+def _root(square, scale):
+    """Return the square root, 0 if it is that within the rounding, None if there is none."""
+    if abs(square) < 1e-14 * scale:
+        return 0.0
+    return math.sqrt(square) if square > 0 else None
 
 
 def circleFrom2LinesRadius(edge1, edge2, radius):

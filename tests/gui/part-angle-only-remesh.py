@@ -18,7 +18,12 @@ Claims, each against a fresh object built at the same values:
   - an angle-only edit on a displayed object meshes as the fresh one does;
   - editing back meshes as the original again;
   - an edit made while the object is hidden is applied when it is shown;
-  - a change of the MeshAngularDeflection preference reaches the mesh.
+  - a change of the MeshAngularDeflection preference reaches the mesh;
+  - a shape that comes back after the angle was changed is drawn at the new
+    angle, with coarse-first tessellation off and on: it brings a mesh of its
+    own, made at the old one (register 1501). By an undo where the preference
+    OverrideTessellation gives the angle -- an undo takes a change of the
+    object's own back as well -- and by a script that puts the old shape back.
 
 Scored against the tree before the fix: the first, third and fourth fail
 (the edited object keeps its 28.65 deg mesh), the second passes.
@@ -29,6 +34,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
+import Part
 from PySide import QtCore
 
 OUT = os.environ["GT_OUT"]
@@ -74,11 +80,48 @@ def cylinder(doc, name, angle=None):
     return obj
 
 
+def back(doc, name, by_undo, fine, coarse):
+    """An object given another shape, the angle changed while that shows, and the
+    first shape back: its triangles as first drawn, at rest and then, and how
+    wide it is"""
+    obj = doc.addObject("Part::Feature", name)
+    first = Part.makeCylinder(10, 1)
+    obj.Shape = first
+    at_once = tris(obj)
+    until(lambda: tris(obj) == coarse)
+    before = tris(obj)
+    kept = obj.Shape
+    doc.openTransaction("another shape")
+    obj.Shape = Part.makeCylinder(12, 1)
+    doc.commitTransaction()
+    wait(0.5)
+    if by_undo:
+        PART.SetFloat("MeshAngularDeflection", 5.0)
+        wait(1)
+        doc.undo()
+    else:
+        obj.ViewObject.AngularDeflection = 5.0
+        wait(1)
+        obj.Shape = kept
+    until(lambda: tris(obj) == fine)
+    return at_once, before, tris(obj), obj.Shape.BoundBox.XLength
+
+
+def until(done, longest=10):
+    """Wait for \a done, a moment longer, and no more than \a longest seconds"""
+    end = time.perf_counter() + longest
+    while time.perf_counter() < end and not done():
+        wait(0.1)
+    wait(1)
+
+
 def run():
     doc = FreeCAD.newDocument("AngleOnly")
     default = PART.GetFloat("MeshAngularDeflection", 28.65)
     fine = cylinder(doc, "Fine", 5.0)
     coarse = cylinder(doc, "Coarse")
+    # Kept: a change of the preference reaches the references as well
+    n_fine, n_coarse = tris(fine), tris(coarse)
     check("the two references differ", tris(fine) > tris(coarse),
           "5 deg %d, %s deg %d" % (tris(fine), default, tris(coarse)))
 
@@ -111,7 +154,35 @@ def run():
     finally:
         PART.SetFloat("MeshAngularDeflection", default)
         wait(1)
+
     FreeCAD.closeDocument(doc.Name)
+    try:
+        for level, told in ((-1, "off"), (2, "on")):
+            # A view keeps the level it was made with: a document for each
+            RENDER.SetInt("CoarseTessellation", level)
+            doc = FreeCAD.newDocument("Back")
+            doc.UndoMode = 1
+            wait(1)
+            for by_undo in (True, False):
+                how = "%s, coarse-first %s" % ("by an undo" if by_undo else "by a script", told)
+                PART.SetBool("OverrideTessellation", by_undo)
+                wait(0.5)
+                at_once, before, after, wide = back(doc, "Back%d" % by_undo, by_undo,
+                                                    n_fine, n_coarse)
+                PART.SetFloat("MeshAngularDeflection", default)
+                wait(0.5)
+                check("the first shape is back, meshed at rest as asked then: " + how,
+                      abs(wide - 20) < 0.1 and before == n_coarse,
+                      "%.1f wide, %d at rest, fresh %d" % (wide, before, n_coarse))
+                check("it was drawn coarse first, or not: " + how,
+                      (at_once < before) == (level >= 0), "%d, then %d" % (at_once, before))
+                check("it is drawn at the angle asked now: " + how, after == n_fine,
+                      "%d, fresh %d" % (after, n_fine))
+            FreeCAD.closeDocument(doc.Name)
+    finally:
+        PART.SetFloat("MeshAngularDeflection", default)
+        PART.RemBool("OverrideTessellation")
+        RENDER.SetInt("CoarseTessellation", -1)
     wait(0.5)
 
 

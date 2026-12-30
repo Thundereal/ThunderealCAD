@@ -4475,6 +4475,10 @@ fc_add_gui_test(GuiTdPanelOutlivesItsItem_tests_run td-panel-outlives-its-item.p
 fc_add_gui_test(GuiTdLeaderLineDrawnInItsPanel_tests_run td-leader-line-drawn-in-its-panel.py
                 --timeout 120)
 
+# A panel's object deleted while it is open: it closes by itself (register 1473)
+fc_add_gui_test(GuiPanelClosesWithItsObjects_tests_run panel-closes-with-its-objects.py
+                --timeout 180)
+
 # A command's shortcut is set from the omni search (1234): a click on
 # it, on any row of a command, by the rules of Customize > Keyboard, whose
 # page shares the code and is held to what it did. "/key " finds by it. A field that takes a shortcut takes the keys, whatever command

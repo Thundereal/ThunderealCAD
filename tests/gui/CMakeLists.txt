@@ -3175,6 +3175,9 @@ fc_add_gui_test(GuiDraftPanelOwner_tests_run draft-panel-owner.py
 # Between its boxes a task panel shows the look's ground, in Dark too.
 fc_add_gui_test(GuiTaskPanelGround_tests_run task-panel-ground.py
                 --timeout 120)
+# BIM's column, beam and window tools open their panel, with its picture.
+fc_add_gui_test(GuiBimToolsOpenTheirPanel_tests_run bim-tools-open-their-panel.py
+                --timeout 120)
 # A Draft command ends when the document it works in closes.
 fc_add_gui_test(GuiDraftCommandEndsWithDocument_tests_run draft-command-ends-with-document.py
                 --timeout 180)

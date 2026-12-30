@@ -47,6 +47,8 @@ PMIP.SetInt("TextHeightDivisor", 13)   # 3.5 on the part here (1393)
 VIEW.SetBool("UseSpinningAnimations", False)
 VIEW.SetBool("ShowNaviCube", False)
 Qt = QtCore.Qt
+# the key a Mac's keyboard calls delete is Backspace, and the program's Delete goes by it
+DELETE = Qt.Key_Backspace if sys.platform == "darwin" else Qt.Key_Delete
 V = App.Vector
 state = {"done": False}
 reported = []
@@ -238,7 +240,7 @@ def tap(at, by=0, modifier=Qt.NoModifier):
 def key_delete():
     """The Delete key where the keyboard is"""
     w = QtWidgets.QApplication.focusWidget() or Gui.getMainWindow()
-    QtTest.QTest.keyClick(w, Qt.Key_Delete)
+    QtTest.QTest.keyClick(w, DELETE)
     settle(0.6)
 
 

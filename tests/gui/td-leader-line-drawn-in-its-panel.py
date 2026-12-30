@@ -85,7 +85,9 @@ def steps():
     port = [v for v in views if v.isVisible() and v.width() > 300][0].viewport()
     for dx, dy in ((0, 0), (40, -40), (90, -40)):
         at = port.rect().center() + QtCore.QPoint(dx, dy)
-        QTest.mouseMove(port, at)
+        # to the window's handle: the desktop's own pointer never moves
+        top = port.window()
+        QTest.mouseMove(top.windowHandle(), top.mapFromGlobal(port.mapToGlobal(at)))
         yield 100
         QTest.mouseClick(port, Qt.LeftButton, Qt.NoModifier, at)
         # no double click of two

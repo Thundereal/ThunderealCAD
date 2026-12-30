@@ -88,9 +88,12 @@ def spot(point):
 
 
 def hover(point):
+    # to the window's handle: the desktop's own pointer never moves
     port, p = spot(point)
+    top = port.window()
     for k in (6, 3, 0):
-        QtTest.QTest.mouseMove(port, p + QtCore.QPoint(k, k))
+        place = top.mapFromGlobal(port.mapToGlobal(p + QtCore.QPoint(k, k)))
+        QtTest.QTest.mouseMove(top.windowHandle(), place)
 
 
 def click(point):

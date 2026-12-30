@@ -198,7 +198,8 @@ def dragger_at(gview, x, y):
 
 def grab(gview, at, direction, kind):
     """A pixel of the handle's part `kind`, the nearest to the ray from `at` along
-    `direction` as it shows: (x, y), y up"""
+    `direction` as it shows: (x, y), y up. Not on the part's rim: the mouse goes by
+    whole points, and one is two pixels on some screens"""
     x0, y0 = gview.getPointOnViewport(at)
     x1, y1 = gview.getPointOnViewport(at + direction * 10)
     n = math.hypot(x1 - x0, y1 - y0)
@@ -208,7 +209,8 @@ def grab(gview, at, direction, kind):
         for a in range(-6, 7):
             x, y = x0 + r * ux - a * uy, y0 + r * uy + a * ux
             x, y = int(round(x)), int(round(y))
-            if dragger_at(gview, x, y) == kind:
+            if all(dragger_at(gview, x + i, y + j) == kind
+                   for i, j in ((0, 0), (-2, 0), (2, 0), (0, -2), (0, 2))):
                 best.append((abs(a), -r, x, y))
     return min(best)[2:] if best else None
 
@@ -219,18 +221,22 @@ def mouse(gview, points):
     if hasattr(w, "viewport"):
         w = w.viewport()
     ratio, high = w.devicePixelRatioF(), gview.getSize()[1]
-    at = [QtCore.QPoint(int(round(x / ratio)), int(round((high - 1 - y) / ratio)))
+    # to the window's handle: the desktop's own pointer never moves
+    top = w.window()
+    window = top.windowHandle()
+    at = [top.mapFromGlobal(w.mapToGlobal(
+        QtCore.QPoint(int(round(x / ratio)), int(round((high - 1 - y) / ratio)))))
           for x, y in points]
-    QtTest.QTest.mouseMove(w, at[0] + QtCore.QPoint(2, 0))
+    QtTest.QTest.mouseMove(window, at[0] + QtCore.QPoint(2, 0))
     settle(0.1)
-    QtTest.QTest.mouseMove(w, at[0])
+    QtTest.QTest.mouseMove(window, at[0])
     settle(0.1)
-    QtTest.QTest.mousePress(w, Qt.LeftButton, Qt.NoModifier, at[0])
+    QtTest.QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, at[0])
     settle(0.1)
     for p in at[1:]:
-        QtTest.QTest.mouseMove(w, p)
+        QtTest.QTest.mouseMove(window, p)
         settle(0.08)
-    QtTest.QTest.mouseRelease(w, Qt.LeftButton, Qt.NoModifier, at[-1])
+    QtTest.QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, at[-1])
     settle(0.3)
 
 

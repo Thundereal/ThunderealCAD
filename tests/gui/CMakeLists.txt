@@ -744,6 +744,10 @@ fc_add_gui_test(GuiDressUpHandleSelectsEdge_tests_run dressup-handle-selects-edg
 fc_add_gui_test(GuiOverlayPanelGroupBoxSeeThrough_tests_run overlay-panel-groupbox-see-through.py
                 --timeout 200)
 
+# register 1493: a view deleted while a thread makes its drawing, a section's cut above all, and the
+# other ways one leaves its document meanwhile; it ended the program. Undone it is drawn again
+fc_add_gui_test(GuiTdViewDeletedWhileMade_tests_run td-view-deleted-while-made.py --timeout 420)
+
 # Entry 216: a projection group with Auto Distribution lays its views out,
 # and follows its X/Y spacing, without a toggle (its views project in
 # threads: the GUI's event loop).

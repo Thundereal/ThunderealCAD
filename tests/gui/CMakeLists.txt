@@ -5798,6 +5798,11 @@ fc_add_gui_test(GuiTitleBarKeepsItsRoom_tests_run title-bar-keeps-its-room.py
 set_property(TEST GuiTitleBarKeepsItsRoom_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/title-bar-custom.user.cfg")
 
+# The window program in a folder with an umlaut, a Greek and a Chinese letter:
+# a document opened as a double click does it, a crash's log, a font (1460)
+fc_add_gui_test(GuiAnyLettersFolder_tests_run any-letters-folder.py
+                --timeout 420)
+
 # GT_ADDONS, both launchers: the folder is linked as the Mod folder of the
 # run's own home, and the addon in it (tests/gui/addons-fixture) loads.
 fc_add_gui_test(GuiTestAddonsLinked_tests_run gui-test-addons-linked.py

@@ -210,3 +210,41 @@ from draftguitools.gui_snaps import ShowSnapBar
 
 # a global place to look for active draft Command
 FreeCAD.activeDraftCommand = None
+
+
+class ActiveCommandEndsWithDocument:
+    """Ends the running Draft command when the document it works in closes.
+
+    It went on without its document: its panel stayed, the next click or the
+    next command had an error, and what it was to make would have gone into
+    whichever document was active then.
+    """
+
+    def slotDeletedDocument(self, gui_doc):
+        command = FreeCAD.activeDraftCommand
+        document = getattr(command, "doc", None)
+        try:
+            if command is None or document is None or document != gui_doc.Document:
+                return
+        except ReferenceError:
+            pass  # its document went without a word
+        from draftutils.todo import ToDo
+
+        # As cancelled: nothing of it is to be made any more
+        command.node = []
+        waiting = ToDo.commitlist
+        after = list(ToDo.afteritinerary)
+        try:
+            command.finish()
+        except Exception as err:
+            FreeCAD.Console.PrintLog("Draft: ending a command: {}\n".format(err))
+            FreeCAD.activeDraftCommand = None
+        # nor is anything to be taken out of a document that is gone
+        ToDo.itinerary = [
+            task for task in ToDo.itinerary if getattr(task[0], "__self__", None) != document
+        ]
+        ToDo.commitlist = waiting
+        ToDo.afteritinerary = after
+
+
+FreeCADGui.addDocumentObserver(ActiveCommandEndsWithDocument())

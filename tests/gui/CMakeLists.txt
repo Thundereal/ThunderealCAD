@@ -3175,6 +3175,9 @@ fc_add_gui_test(GuiDraftPanelOwner_tests_run draft-panel-owner.py
 # Between its boxes a task panel shows the look's ground, in Dark too.
 fc_add_gui_test(GuiTaskPanelGround_tests_run task-panel-ground.py
                 --timeout 120)
+# A Draft command ends when the document it works in closes.
+fc_add_gui_test(GuiDraftCommandEndsWithDocument_tests_run draft-command-ends-with-document.py
+                --timeout 180)
 
 # A view that is editing, or that owns a task dialog, selects into an
 # instance of its own (docs/TaskPanelPerView.md sec 12): what is picked

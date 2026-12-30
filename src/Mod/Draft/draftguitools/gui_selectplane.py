@@ -96,6 +96,7 @@ class Draft_SelectPlane:
         if hasattr(Gui, "Snapper"):
             Gui.Snapper.setTrackers()
             self.grid = Gui.Snapper.grid
+        self.doc = App.ActiveDocument
         self.doc_name = App.ActiveDocument.Name if App.ActiveDocument is not None else None
         self.offset = 0
         self.center = params.get_param("CenterPlaneOnView")

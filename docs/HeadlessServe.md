@@ -95,6 +95,11 @@ Plus the overlays — axis cross, navigation cube — which are viewer furniture
 `setExternalOverlay()`. A headless source has no business producing them; the viewer draws its
 own. **The navigation cube is the exception, since 2026-09-30** -- see sec 3.5.
 
+A Part measurement is of that kind too: it stands in the 3D view it was made in and in no
+document, so the browser shows it where the view itself is streamed (`FC_BGFX_SERVE_SCENE`)
+and not in a document served by `Gui.serveDocument` (register 1486,
+`tests/gui/serve-measure-browser.py`).
+
 ## 3. The shape of the fix
 
 Introduce `Gui::SceneServeSource`: a document-scoped, view-less publisher. One per served

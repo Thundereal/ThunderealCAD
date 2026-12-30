@@ -23,6 +23,8 @@
 
 import unittest
 import os
+import sys
+import tempfile
 import FreeCAD
 
 from Addon import Addon
@@ -32,12 +34,23 @@ from addonmanager_utilities import (
     get_readme_url,
     get_assigned_string_literal,
     get_macro_version_from_file,
+    run_interruptable_subprocess,
 )
 
 
 class TestUtilities(unittest.TestCase):
 
     MODULE = "test_utilities"  # file name without extension
+
+    def test_an_answer_in_a_code_page(self):
+        """A program may answer in the system's old code page: that is no reason to stop"""
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "answer.txt")
+            with open(path, "wb") as f:
+                f.write(b"K\xfcche\n")
+            show = ["cmd", "/c", "type"] if sys.platform == "win32" else ["cat"]
+            done = run_interruptable_subprocess(show + [path])
+        self.assertEqual(done.stdout, "K\ufffdche\n")
 
     def setUp(self):
         self.test_dir = os.path.join(

@@ -120,6 +120,10 @@ private:
   void set_xyz_dir_spinbox(QDoubleSpinBox* icurrentSpinBox);
   void transform_shape_to_global_position(TopoDS_Shape& ioShape, Part::Feature* iPart);
 
+public:
+  /// What the panel makes, null once it is deleted
+  const App::DocumentObject* projection() const { return m_projectionObject; }
+
 private:
   /** Checks if the given document is about to be closed */
   void slotDeletedDocument(const App::Document& Doc) override;

@@ -1455,6 +1455,7 @@ TaskDlgAttacher::TaskDlgAttacher(Gui::ViewProviderDocumentObject *ViewProvider,
 {
     assert(ViewProvider);
     setDocumentName(ViewProvider->getDocument()->getDocument()->getName());
+    closeWith(ViewProvider->getObject());
 
     if(createBox) {
         parameter  = new TaskAttacher(ViewProvider, nullptr, picture, title.isEmpty() ? tr("Attachment") : title);

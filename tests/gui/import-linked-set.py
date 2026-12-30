@@ -221,6 +221,7 @@ def merged():
         FreeCAD.setActiveDocument(doc.Name)
         FreeCADGui.ActiveDocument = FreeCADGui.getDocument(doc.Name)
         FreeCADGui.runCommand("Std_Undo")
+        STATE["patience"] = 100
         QtCore.QTimer.singleShot(300, undone)
     except Exception:
         note("ABORT merged:\n" + traceback.format_exc())
@@ -230,10 +231,15 @@ def merged():
 def undone():
     try:
         doc = FreeCAD.getDocument(STATE["doc"])
+        back = STATE["box"].Length.Value == 10 and doc.getObject("L2") is None
+        STATE["patience"] -= 1
+        if not back and STATE["patience"] > 0:
+            QtCore.QTimer.singleShot(200, undone)
+            return
         check(
             "one undo step takes the set back",
-            STATE["box"].Length.Value == 10 and doc.getObject("L2") is None,
-            (STATE["box"].Length.Value, doc.getObject("L2")),
+            back,
+            (STATE["box"].Length.Value, doc.getObject("L2"), doc.UndoNames, doc.RedoNames),
         )
     except Exception:
         note("ABORT undone:\n" + traceback.format_exc())

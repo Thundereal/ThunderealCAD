@@ -1633,7 +1633,7 @@ void StdCmdSelectDependents::activated(int iMsg)
                 continue;
             }
             auto it = std::upper_bound(objs.begin(), objs.end(), obj);
-            if (*(it - 1) == obj)
+            if (it != objs.begin() && *(it - 1) == obj)
                 continue;
             objs.insert(it, obj);
         }
@@ -1680,7 +1680,7 @@ void StdCmdSelectDependentsRecursive::activated(int iMsg)
             continue;
         }
         auto it = std::upper_bound(objs.begin(), objs.end(), obj);
-        if (*(it - 1) == obj)
+        if (it != objs.begin() && *(it - 1) == obj)
             continue;
         objs.insert(it, obj);
     }

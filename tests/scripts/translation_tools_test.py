@@ -15,6 +15,14 @@ What is checked (docs/TranslationRefresh.md tells what the tools are for):
     expected lines changed, with LF and with CRLF line endings;
   - a second run changes nothing, and --add-untranslated puts in every text;
   - an upstream file that is not XML stops the run with status 1 and nothing written.
+  - --create-missing makes a language file upstream has and the tree lacks, only for a
+    language the program offers (one src/Gui/Language has a file for) and only where there
+    is a translation to take; the made file is listed in the module's .qrc where that lists
+    .qm files by name, written as its neighbours are, and not in a .qrc that names none;
+  - a module that keeps .qm files in the tree gets the .qm of each changed or made file
+    written beside the kept ones, a module that keeps none gets none; without lrelease, or
+    with an lrelease that fails, the run ends with status 1 and nothing is written. These
+    rows use a stand-in for lrelease, so they run everywhere.
   tscheck.py
   - each kind of fault is found, and sound translations are not flagged.
   updatets.py
@@ -25,7 +33,8 @@ What is checked (docs/TranslationRefresh.md tells what the tools are for):
   - a tool that crashes, fails or hangs stops the run.
   With lupdate of Qt 6 on PATH (else these rows are skipped, and say so): the vanish check
   stops a real run and leaves the .ts as it was; the same run with the respelling keeps the
-  text; and the own mark comes through lupdate, lconvert and lrelease.
+  text; and the own mark comes through lupdate, lconvert and lrelease. With lrelease on
+  PATH: the .qm written beside a kept one is a real one, and a broken .ts fails the step.
 
 Run it as: python3 tests/scripts/translation_tools_test.py
 Exit 0 when every row passes.
@@ -436,6 +445,256 @@ def test_tsmerge(top):
     )
 
 
+# ---- made files, .qrc lists and kept .qm files --------------------------------------------
+
+QM_MAGIC = b"\x3c\xb8\x64\x18"  # how a .qm file made by lrelease begins
+
+KEPT_QRC = """<RCC>
+    <qresource>
+        <file>icons/Kept.svg</file>
+        <file>translations/Kept_de.qm</file>
+        <file>ui/kept.ui</file>
+    </qresource>
+</RCC>
+"""
+
+BUILT_QRC = """<RCC>
+    <qresource>
+        <file>icons/Built.svg</file>
+    </qresource>
+</RCC>
+"""
+
+
+def english_ts(sources):
+    messages = "".join(
+        "    <message>\n"
+        '        <location filename="../../x.cpp" line="%d"/>\n'
+        "        <source>%s</source>\n"
+        '        <translation type="unfinished"></translation>\n'
+        "    </message>\n" % (i + 1, source)
+        for i, source in enumerate(sources)
+    )
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE TS>\n'
+        '<TS version="2.1" sourcelanguage="en">\n<context>\n    <name>Ctx</name>\n'
+        + messages
+        + "</context>\n</TS>\n"
+    )
+
+
+def language_ts(lang, pairs):
+    """pairs: (source, translation or None for an unfinished entry)."""
+    messages = "".join(
+        "    <message>\n      <source>%s</source>\n      %s\n    </message>\n"
+        % (
+            source,
+            (
+                '<translation type="unfinished"></translation>'
+                if translation is None
+                else "<translation>%s</translation>" % translation
+            ),
+        )
+        for source, translation in pairs
+    )
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE TS>\n'
+        '<TS version="2.1" language="%s" sourcelanguage="en">\n  <context>\n    <name>Ctx</name>\n'
+        % lang
+        + messages
+        + "  </context>\n</TS>\n"
+    )
+
+
+def make_qm_trees(top):
+    """A tree whose program offers de, fr and it; a module that keeps .qm files and lists
+    them in its .qrc; a module whose .qm are made by the build. Upstream has fr and it for
+    both, and da, which the program does not offer; its Italian is not translated."""
+
+    tree = os.path.join(top, "qtree")
+    upstream = os.path.join(top, "qupstream")
+    for folder in (tree, upstream):
+        shutil.rmtree(folder, ignore_errors=True)
+    gui = os.path.join(tree, "src", "Gui", "Language")
+    write(os.path.join(gui, "FreeCAD.ts"), english_ts(["Window"]))
+    for lang in ("de", "fr", "it"):
+        write(os.path.join(gui, "FreeCAD_%s.ts" % lang), language_ts(lang, [("Window", "W")]))
+    kept = os.path.join(tree, "src", "Mod", "Kept", "Resources")
+    built = os.path.join(tree, "src", "Mod", "Built", "Gui", "Resources")
+    sources = ["Open file", "Close"]
+    for name, folder in (("Kept", kept), ("Built", built)):
+        there = os.path.join(folder, "translations")
+        write(os.path.join(there, name + ".ts"), english_ts(sources))
+        write(os.path.join(there, name + "_de.ts"), language_ts("de", [("Close", "Zu")]))
+        theirs = os.path.join(upstream, os.path.relpath(there, tree))
+        write(os.path.join(theirs, name + "_de.ts"), language_ts("de", [("Close", "Schluss")]))
+        write(os.path.join(theirs, name + "_fr.ts"), language_ts("fr", [("Close", "Fermer")]))
+        write(os.path.join(theirs, name + "_da.ts"), language_ts("da", [("Close", "Luk")]))
+        write(os.path.join(theirs, name + "_it.ts"), language_ts("it", [("Close", None)]))
+    write(os.path.join(kept, "Kept.qrc"), KEPT_QRC)
+    write(os.path.join(built, "Built.qrc"), BUILT_QRC)
+    with open(os.path.join(kept, "translations", "Kept_de.qm"), "wb") as f:
+        f.write(b"the old qm")
+    return tree, upstream, os.path.join(kept, "translations"), os.path.join(built, "translations")
+
+
+def stand_in_qm(lrelease, ts_bytes, filename):
+    """In place of tsmerge.make_qm where lrelease may be absent: tells what it was given."""
+    return b"qm of " + filename.encode("ascii") + b" " + str(len(ts_bytes)).encode("ascii")
+
+
+def snapshot(folder):
+    """{path from folder: bytes} of every file under it."""
+    found = {}
+    for root, dirs, files in os.walk(folder):
+        for f in files:
+            path = os.path.join(root, f)
+            found[os.path.relpath(path, folder).replace(os.sep, "/")] = read(path)
+    return found
+
+
+def test_made_and_qm(top):
+    report = os.path.join(top, "report2.txt")
+    real_find, real_make = tsmerge.find_lrelease, tsmerge.make_qm
+    try:
+        tsmerge.find_lrelease = lambda: "stand-in"
+        tsmerge.make_qm = stand_in_qm
+
+        tree, upstream, kept, built = make_qm_trees(top)
+        status, said = merge(tree, upstream, report)
+        de = read(os.path.join(kept, "Kept_de.ts"))
+        row(
+            "tsmerge: without --create-missing no file is made, the lacking ones are named",
+            status == 0
+            and sorted(os.listdir(kept)) == ["Kept.ts", "Kept_de.qm", "Kept_de.ts"]
+            and sorted(os.listdir(built)) == ["Built.ts", "Built_de.ts"]
+            and "Kept: upstream has languages this tree has no file for: da, fr, it" in said,
+            said,
+        )
+        row(
+            "tsmerge: the .qm of a changed file is written beside the kept one",
+            b"Schluss" in de
+            and read(os.path.join(kept, "Kept_de.qm")) == stand_in_qm(None, de, "Kept_de.ts"),
+        )
+
+        tree, upstream, kept, built = make_qm_trees(top)
+        status, said = merge(tree, upstream, report, "--create-missing")
+        names = sorted(os.listdir(kept)) + sorted(os.listdir(built))
+        row(
+            "tsmerge: --create-missing makes the file of an offered language, with its .qm"
+            " where the module keeps them",
+            status == 0
+            and sorted(os.listdir(kept))
+            == ["Kept.ts", "Kept_de.qm", "Kept_de.ts", "Kept_fr.qm", "Kept_fr.ts"]
+            and sorted(os.listdir(built)) == ["Built.ts", "Built_de.ts", "Built_fr.ts"],
+            repr(names) + said,
+        )
+        row(
+            "tsmerge: no file is made for a language the program does not offer",
+            not [n for n in names if "_da." in n] and "file for: da" in said,
+            repr(names) + said,
+        )
+        row(
+            "tsmerge: no file is made where upstream has no translation to take",
+            not [n for n in names if "_it." in n] and "Kept_it.ts: not made" in said,
+            repr(names) + said,
+        )
+        made = read(os.path.join(kept, "Kept_fr.ts")).decode("utf-8")
+        row(
+            "tsmerge: the made file has the language, the translated text and no other",
+            'language="fr"' in made
+            and "<translation>Fermer</translation>" in made
+            and "Open file" not in made
+            and read(os.path.join(kept, "Kept_fr.qm"))
+            == stand_in_qm(None, made.encode("utf-8"), "Kept_fr.ts"),
+            made,
+        )
+        wanted_qrc = KEPT_QRC.replace(
+            "        <file>translations/Kept_de.qm</file>\n",
+            "        <file>translations/Kept_de.qm</file>\n"
+            "        <file>translations/Kept_fr.qm</file>\n",
+        )
+        kept_qrc = os.path.join(os.path.dirname(kept), "Kept.qrc")
+        built_qrc = os.path.join(os.path.dirname(built), "Built.qrc")
+        row(
+            "tsmerge: the made file is listed in the .qrc that lists .qm files by name",
+            read(kept_qrc).decode("utf-8") == wanted_qrc
+            and "src/Mod/Kept/Resources/Kept.qrc" in read(report).decode("utf-8"),
+            read(kept_qrc).decode("utf-8"),
+        )
+        row(
+            "tsmerge: a .qrc that names no .qm is left alone",
+            read(built_qrc).decode("utf-8") == BUILT_QRC,
+        )
+        before = snapshot(tree)
+        status, said = merge(tree, upstream, report, "--create-missing")
+        row(
+            "tsmerge: a second run with --create-missing changes nothing",
+            status == 0 and snapshot(tree) == before and "0 changed" in said,
+            said,
+        )
+        crlf = KEPT_QRC.replace("\n", "\r\n")
+        row(
+            "tsmerge: a .qrc with CRLF line endings gets its new line with CRLF",
+            tsmerge.qrc_with(crlf, "Kept", "fr") == wanted_qrc.replace("\n", "\r\n")
+            and tsmerge.qrc_with(wanted_qrc, "Kept", "fr") is None,
+        )
+
+        tree, upstream, kept, built = make_qm_trees(top)
+        before = snapshot(tree)
+        tsmerge.find_lrelease = lambda: None
+        status, said = merge(tree, upstream, report, "--create-missing")
+        row(
+            "tsmerge: without lrelease the run stops and nothing is written",
+            status == 1 and "lrelease" in said and snapshot(tree) == before,
+            said,
+        )
+
+        def failing(lrelease, ts_bytes, filename):
+            raise tsmerge.MergeError("lrelease failed on " + filename)
+
+        tsmerge.find_lrelease = lambda: "stand-in"
+        tsmerge.make_qm = failing
+        status, said = merge(tree, upstream, report, "--create-missing")
+        row(
+            "tsmerge: an lrelease that fails stops the run and nothing is written",
+            status == 1 and "lrelease failed on Kept_" in said and snapshot(tree) == before,
+            said,
+        )
+    finally:
+        tsmerge.find_lrelease, tsmerge.make_qm = real_find, real_make
+
+    lrelease = tsmerge.find_lrelease()
+    if not lrelease:
+        for name in (
+            "tsmerge: with lrelease, a real .qm is written beside the kept one",
+            "tsmerge: with lrelease, a broken .ts fails the step",
+        ):
+            skip(name, "no lrelease on PATH")
+        return
+    tree, upstream, kept, built = make_qm_trees(top)
+    status, said = merge(tree, upstream, report, "--create-missing")
+    row(
+        "tsmerge: with lrelease, a real .qm is written beside the kept one",
+        status == 0
+        and read(os.path.join(kept, "Kept_de.qm")).startswith(QM_MAGIC)
+        and read(os.path.join(kept, "Kept_fr.qm")).startswith(QM_MAGIC)
+        and not [n for n in os.listdir(built) if n.endswith(".qm")],
+        said,
+    )
+    broken = language_ts("de", [("Close", "Zu")]).replace("</context>", "").encode("utf-8")
+    try:
+        tsmerge.make_qm(lrelease, broken, "Kept_de.ts")
+        told = ""
+    except tsmerge.MergeError as e:
+        told = str(e)
+    row(
+        "tsmerge: with lrelease, a broken .ts fails the step",
+        "lrelease failed on Kept_de.ts" in told,
+        told,
+    )
+
+
 def test_tscheck():
     check = tscheck.check
     cases = [
@@ -691,6 +950,7 @@ def test_updatets(top):
 def main():
     with tempfile.TemporaryDirectory(prefix="translation-tools-test-") as top:
         test_tsmerge(top)
+        test_made_and_qm(top)
         test_tscheck()
         test_updatets(top)
     print("%d rows, %d failed" % (ROWS, len(FAILED)))

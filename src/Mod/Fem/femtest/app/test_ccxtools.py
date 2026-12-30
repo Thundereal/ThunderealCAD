@@ -26,8 +26,10 @@ __title__ = "CcxTools FEM unit tests"
 __author__ = "Bernd Hahnebach"
 __url__ = "https://www.freecad.org"
 
+import subprocess
 import unittest
 from os.path import join
+from unittest import mock
 
 import FreeCAD
 
@@ -136,6 +138,73 @@ class TestCcxTools(unittest.TestCase):
         self.document.recompute()
         mesh = [o for o in self.document.Analysis.Group if o.isDerivedFrom("Fem::FemMeshObject")]
         return solver, mesh[0]
+
+    def _ask_a_stand_in(self, *answers):
+        """Whether what gives `answers`, one a start, is taken for ccx, how often it was started
+        and what was told"""
+        import ObjectsFem
+
+        said = []
+        starts = []
+
+        class Popen:
+            def __init__(self, args, **kwargs):
+                starts.append(args)
+                self.args = args
+                self.answer, self.returncode = answers[min(len(starts), len(answers)) - 1]
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                pass
+
+            def communicate(self, *args, **kwargs):
+                return self.answer, b""
+
+            def poll(self):
+                return self.returncode
+
+        analysis = ObjectsFem.makeAnalysis(self.document, "Asked")
+        solver = ObjectsFem.makeSolverCalculiXCcxTools(self.document, "AskedSolver")
+        analysis.addObject(solver)
+        fea = ccxtools.FemToolsCcx(analysis, solver)
+        console = mock.Mock(wraps=FreeCAD.Console)
+        console.PrintError = said.append
+        console.PrintWarning = said.append
+        with (
+            mock.patch.object(subprocess, "Popen", Popen),
+            mock.patch.object(ccxtools.shutil, "which", lambda name: name),
+            mock.patch.object(FreeCAD, "Console", console),
+        ):
+            fea.setup_ccx("ccx")
+            count = len(starts)
+            version = fea.get_ccx_version()
+        return fea.ccx_binary_present, count, "".join(said), version
+
+    def test_ccx_that_loses_its_answer_is_asked_again(self):
+        """ccx 2.24 for Windows ends in one of ten starts before it has written its few lines"""
+        lost = (b"", 201)
+        usage = (b"Usage: CalculiX.exe -i jobname\n", 201)
+        self.assertEqual(self._ask_a_stand_in(usage)[:3], (True, 1, ""))
+        self.assertEqual(self._ask_a_stand_in(lost, lost, usage)[:3], (True, 3, ""))
+        version = self._ask_a_stand_in(usage, usage, lost, (b"\nThis is Version 2.24\n\n", 201))[3]
+        self.assertEqual(version, (2, 24))
+
+    def test_ccx_that_never_answers_is_run_all_the_same(self):
+        present, count, said, version = self._ask_a_stand_in((b"", 201))
+        self.assertTrue(present)
+        self.assertEqual(count, 5)
+        self.assertIn("gave no answer", said)
+        self.assertNotIn("wrong ccx binary", said)
+
+    def test_another_program_than_ccx_is_refused_at_once(self):
+        for answer in ((b"Usage: other\n", 201), (b"Usage: other\n", 0), (b"", 0), (b"", 1)):
+            with self.subTest(answer):
+                present, count, said, version = self._ask_a_stand_in(answer)
+                self.assertFalse(present)
+                self.assertEqual(count, 1)
+                self.assertIn("wrong ccx binary", said)
 
     def test_solver_deck_path_past_127_characters(self):
         """The CalculiX solver runs in a working folder deep enough that its

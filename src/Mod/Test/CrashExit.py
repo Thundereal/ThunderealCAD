@@ -58,7 +58,8 @@ class CrashExit(unittest.TestCase):
         self.exe = consoleExe()
         if not self.exe:
             self.skipTest("no FreeCADCmd beside this build")
-        self.root = tempfile.mkdtemp(prefix="crashexit-")
+        # in a folder as a user of that name has it: its log was not opened (register 1460)
+        self.root = tempfile.mkdtemp(prefix="crashexit-M\u00fcller-\u0394\u94a2-")
         self.addCleanup(shutil.rmtree, self.root, True)
 
     def crash(self, how, hang=False):

@@ -157,6 +157,36 @@ class UserPathCases(unittest.TestCase):
         with open(out) as f:
             return json.load(f)
 
+    def testNamesOfAnyLettersOnTheCommandLine(self):
+        """Files, options and code with letters of one code page, and such as no code page of
+        Windows has together (register 1460)"""
+        for name in ("M\u00fcller", "\u0394\u94a2"):
+            with self.subTest(ascii(name)):
+                folder = os.path.join(self.root, name)
+                os.mkdir(folder)
+                out = os.path.join(folder, "said.json")
+                script = os.path.join(folder, name + ".py")
+                with open(script, "w", encoding="utf-8") as f:
+                    f.write("import json, sys\njson.dump(%r, open(%r, 'w'))\n" % (name, out))
+                user = os.path.join(folder, "user.cfg")
+                done = subprocess.run(
+                    [self.exe, "-u", user, "-s", os.path.join(folder, "system.cfg"), script],
+                    env=self.env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    timeout=300,
+                )
+                said = (done.stdout + done.stderr).decode("utf-8", "replace")
+                self.assertTrue(os.path.isfile(out), said[-2000:])
+                with open(out) as f:
+                    self.assertEqual(json.load(f), name)
+                self.assertTrue(os.path.isfile(user), said[-2000:])
+
+                out = os.path.join(folder, "code.json")
+                self.start("import json; json.dump('%s', open(%r, 'w'))" % (name, out))
+                with open(out) as f:
+                    self.assertEqual(json.load(f), name)
+
     def testAHomeNotMadeYetIsMadeAndHoldsTheSettings(self):
         home = os.path.join(self.root, "not", "made", "yet")
         self.assertFalse(os.path.exists(home))

@@ -32,6 +32,7 @@
 #include <QPixmap>
 #include <QStyledItemDelegate>
 #include <QToolBar>
+#include <algorithm>
 #include <array>
 #endif
 
@@ -40,6 +41,7 @@
 #include <Base/Interpreter.h>
 #include <Gui/Command.h>
 #include <Gui/MainWindow.h>
+#include <Gui/PrefWidgets.h>
 #include <Gui/Workbench.h>
 #include <Gui/WorkbenchManager.h>
 
@@ -122,6 +124,21 @@ constexpr auto PenStyles = std::to_array<PenStyle>({
 });
 
 constexpr QSize LineIconSize(80, 12);
+
+// Fills a list with the line patterns, to be stored by the pattern's number and
+// not by its place in the list: the preference's type is the type of prefType.
+// The current item is what stands for an entry not set, or set to a pattern
+// that is not in the list. To be called before the list's onRestore().
+void setupLinePatterns(Gui::PrefComboBox* box, int defaultPattern, QAbstractItemDelegate* delegate)
+{
+    box->setIconSize(LineIconSize);
+    box->setItemDelegate(delegate);
+    box->setProperty("prefType", QVariant(0));
+    for (auto style : PenStyles) {
+        box->addItem(QString(), QVariant(static_cast<int>(style.pattern)));
+    }
+    box->setCurrentIndex(std::max(0, box->findData(QVariant(defaultPattern))));
+}
 }  // namespace
 
 /* TRANSLATOR SketcherGui::SketcherSettings */
@@ -418,14 +435,12 @@ SketcherSettingsGrid::SketcherSettingsGrid(QWidget* parent)
     // The entries get their icons in event(): painted in the theme's text
     // colour, which is not known before the style has reached the page
     const auto lineStyleDelegate = new QStyledItemDelegate(this);
-    ui->gridLinePattern->setIconSize(LineIconSize);
-    ui->gridLinePattern->setItemDelegate(lineStyleDelegate);
-    ui->gridDivLinePattern->setIconSize(LineIconSize);
-    ui->gridDivLinePattern->setItemDelegate(lineStyleDelegate);
-    for (auto style : PenStyles) {
-        ui->gridLinePattern->addItem(QString(), QVariant(style.pattern));
-        ui->gridDivLinePattern->addItem(QString(), QVariant(style.pattern));
-    }
+    setupLinePatterns(ui->gridLinePattern,
+                      static_cast<int>(Sketcher::SketcherParams::defaultGridLinePattern()),
+                      lineStyleDelegate);
+    setupLinePatterns(ui->gridDivLinePattern,
+                      static_cast<int>(Sketcher::SketcherParams::defaultGridDivLinePattern()),
+                      lineStyleDelegate);
 }
 
 SketcherSettingsGrid::~SketcherSettingsGrid()
@@ -464,16 +479,8 @@ void SketcherSettingsGrid::saveSettings()
     ui->gridLineWidth->onSave();
     ui->gridDivLineWidth->onSave();
     ui->gridNumberSubdivision->onSave();
-
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/Mod/Sketcher/General");
-    QVariant data = ui->gridLinePattern->itemData(ui->gridLinePattern->currentIndex());
-    int pattern = data.toInt();
-    hGrp->SetInt("GridLinePattern", pattern);
-
-    data = ui->gridDivLinePattern->itemData(ui->gridDivLinePattern->currentIndex());
-    pattern = data.toInt();
-    hGrp->SetInt("GridDivLinePattern", pattern);
+    ui->gridLinePattern->onSave();
+    ui->gridDivLinePattern->onSave();
 }
 
 void SketcherSettingsGrid::loadSettings()
@@ -488,21 +495,8 @@ void SketcherSettingsGrid::loadSettings()
     ui->gridLineWidth->onRestore();
     ui->gridDivLineWidth->onRestore();
     ui->gridNumberSubdivision->onRestore();
-
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/Mod/Sketcher/General");
-    int pattern = hGrp->GetInt("GridLinePattern", Sketcher::SketcherParams::defaultGridLinePattern());
-    int index = ui->gridLinePattern->findData(QVariant(pattern));
-    if (index < 0) {
-        index = 1;
-    }
-    ui->gridLinePattern->setCurrentIndex(index);
-    pattern = hGrp->GetInt("GridDivLinePattern", Sketcher::SketcherParams::defaultGridDivLinePattern());
-    index = ui->gridDivLinePattern->findData(QVariant(pattern));
-    if (index < 0) {
-        index = 0;
-    }
-    ui->gridDivLinePattern->setCurrentIndex(index);
+    ui->gridLinePattern->onRestore();
+    ui->gridDivLinePattern->onRestore();
 }
 
 /**
@@ -777,32 +771,27 @@ void SketcherSettingsDisplay::onBtnTVApplyClicked(bool)
 
 namespace
 {
-// A line type combo box of the appearance page: its preference in
-// Mod/Sketcher/View and the pattern drawn when that is not set
+// A line type combo box of the appearance page and the pattern drawn when its
+// preference is not set
 struct LinePatternBox
 {
-    QComboBox* box;
-    const char* entry;
+    Gui::PrefComboBox* box;
     int defaultPattern;
 };
 
 std::array<LinePatternBox, 8> linePatternBoxes(Ui_SketcherSettingsAppearance* ui)
 {
     return {{
-        {ui->EdgePattern, "EdgePattern", 0b1111111111111111},
-        {ui->ConstructionPattern, "ConstructionPattern", 0b1111110011111100},
-        {ui->InternalPattern, "InternalPattern", 0b1111110011111100},
-        {ui->ExternalPattern, "ExternalPattern", 0b1111110011111100},
-        {ui->ExternalDefiningPattern, "ExternalDefiningPattern", 0b1111111111111111},
-        {ui->InformationPattern, "InformationPattern", 0b1111110011111100},
-        {ui->DimensionalConstraintLinePattern,
-         "DimensionalConstraintLinePattern",
-         0b1111111111111111},
-        {ui->AxisLinePattern, "AxisLinePattern", 0b1111111111111111},
+        {ui->EdgePattern, 0b1111111111111111},
+        {ui->ConstructionPattern, 0b1111110011111100},
+        {ui->InternalPattern, 0b1111110011111100},
+        {ui->ExternalPattern, 0b1111110011111100},
+        {ui->ExternalDefiningPattern, 0b1111111111111111},
+        {ui->InformationPattern, 0b1111110011111100},
+        {ui->DimensionalConstraintLinePattern, 0b1111111111111111},
+        {ui->AxisLinePattern, 0b1111111111111111},
     }};
 }
-
-const char* const SketcherViewGroup = "User parameter:BaseApp/Preferences/Mod/Sketcher/View";
 }  // namespace
 
 SketcherSettingsAppearance::SketcherSettingsAppearance(QWidget* parent)
@@ -814,11 +803,7 @@ SketcherSettingsAppearance::SketcherSettingsAppearance(QWidget* parent)
     // The entries get their icons in event(), as the grid page's do
     const auto lineStyleDelegate = new QStyledItemDelegate(this);
     for (const auto& line : linePatternBoxes(ui.get())) {
-        line.box->setIconSize(LineIconSize);
-        line.box->setItemDelegate(lineStyleDelegate);
-        for (auto style : PenStyles) {
-            line.box->addItem(QString(), QVariant(style.pattern));
-        }
+        setupLinePatterns(line.box, line.defaultPattern, lineStyleDelegate);
     }
 }
 
@@ -903,9 +888,8 @@ void SketcherSettingsAppearance::saveSettings()
     ui->DimensionalConstraintLineWidth->onSave();
     ui->AxisLineWidth->onSave();
 
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(SketcherViewGroup);
     for (const auto& line : linePatternBoxes(ui.get())) {
-        hGrp->SetInt(line.entry, line.box->itemData(line.box->currentIndex()).toInt());
+        line.box->onSave();
     }
 }
 
@@ -963,21 +947,9 @@ void SketcherSettingsAppearance::loadSettings()
     ui->DimensionalConstraintLineWidth->onRestore();
     ui->AxisLineWidth->onRestore();
 
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(SketcherViewGroup);
     for (const auto& line : linePatternBoxes(ui.get())) {
-        int index = line.box->findData(QVariant(int(hGrp->GetInt(line.entry, line.defaultPattern))));
-        line.box->setCurrentIndex(index < 0 ? 0 : index);
+        line.box->onRestore();
     }
-}
-
-void SketcherSettingsAppearance::resetSettingsToDefaults()
-{
-    // the line types are stored by hand, so the base class does not know them
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(SketcherViewGroup);
-    for (const auto& line : linePatternBoxes(ui.get())) {
-        hGrp->RemoveInt(line.entry);
-    }
-    PreferencePage::resetSettingsToDefaults();
 }
 
 /**

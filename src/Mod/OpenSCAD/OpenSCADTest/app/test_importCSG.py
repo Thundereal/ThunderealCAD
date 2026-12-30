@@ -22,6 +22,8 @@
 import unittest
 import FreeCAD
 import OpenSCAD
+import Part
+import exportCSG
 import importCSG
 import tempfile
 import os
@@ -72,6 +74,93 @@ class TestImportCSG(unittest.TestCase):
         self.assertTrue (difference is not None)
 
         FreeCAD.closeDocument("CSG")
+
+    def test_exported_shapes_come_back(self):
+        """What is exported has its size and place when it is read again (1511)"""
+        V = FreeCAD.Vector
+
+        def primitive(kind, **props):
+            def make(doc):
+                obj = doc.addObject(kind, "Shape")
+                for name, value in props.items():
+                    setattr(obj, name, value)
+                return obj
+            return make
+
+        def boolean(kind):
+            def make(doc):
+                a, b = (doc.addObject("Part::Box", "Box") for i in range(2))
+                b.Placement.Base = V(5, 5, 5)
+                obj = doc.addObject(kind, "Shape")
+                if "Multi" in kind:
+                    obj.Shapes = [a, b]
+                else:
+                    obj.Base, obj.Tool = a, b
+                return obj
+            return make
+
+        def extrusion(doc):
+            base = doc.addObject("Part::RegularPolygon", "Base")
+            obj = doc.addObject("Part::Extrusion", "Shape")
+            obj.Base, obj.DirMode, obj.Dir, obj.Solid = base, "Custom", V(0, 0, 7), True
+            return obj
+
+        def feature(doc):
+            obj = doc.addObject("Part::Feature", "Shape")
+            obj.Shape = Part.makeWedge(0, 0, 0, 2, 2, 10, 6, 10, 8, 8)
+            return obj
+
+        shapes = {
+            "sphere": primitive("Part::Sphere", Radius=5),
+            "box": primitive("Part::Box", Length=5),
+            "cylinder": primitive("Part::Cylinder", Radius=5),
+            "cone": primitive("Part::Cone", Radius1=5, Radius2=2),
+            "torus": primitive("Part::Torus", Radius1=9, Radius2=2),
+            "prism": primitive("Part::Prism", Circumradius=5, Height=8),
+            "polygon": primitive("Part::RegularPolygon", Circumradius=5),
+            "extrusion": extrusion,
+            "feature": feature,
+        }
+        for kind in ("Cut", "Fuse", "Common", "MultiFuse", "MultiCommon"):
+            shapes[kind] = boolean("Part::" + kind)
+        turned = FreeCAD.Placement(V(3, 4, 5), FreeCAD.Rotation(V(0, 0, 1), 30))
+        for name, make in shapes.items():
+            for place in (FreeCAD.Placement(), turned):
+                with self.subTest(shape=name, moved=place is turned):
+                    doc = FreeCAD.newDocument("Exported")
+                    back = None
+                    try:
+                        obj = make(doc)
+                        obj.Placement = place
+                        doc.recompute()
+                        path = join(self.temp_dir.name, "exported_%s.csg" % name)
+                        exportCSG.export([obj], path)
+                        back = importCSG.open(path)
+                        back.recompute()
+                        # the reader leaves a circle beside what it made of it
+                        read = [o.Shape for o in back.Objects if not o.InList]
+                        self.assertTrue(read)
+                        was, now = obj.Shape, max(read, key=lambda shape: shape.Volume)
+                        # a polygon is wires here and a face there
+                        self.assertAlmostEqual(was.Volume, now.Volume, 2)
+                        for corner in ("XMin", "XMax", "YMin", "YMax", "ZMin", "ZMax"):
+                            self.assertAlmostEqual(
+                                getattr(was.BoundBox, corner), getattr(now.BoundBox, corner), 2
+                            )
+                    finally:
+                        FreeCAD.closeDocument(doc.Name)
+                        if back:
+                            FreeCAD.closeDocument(back.Name)
+
+    def test_faces_one_in_another(self):
+        """A small face in a large one makes a hole in it (1511)"""
+        import OpenSCAD2Dgeom
+
+        large = Part.Face(Part.makePolygon([(0, 0, 0), (9, 0, 0), (9, 9, 0), (0, 9, 0), (0, 0, 0)]))
+        small = Part.Face(Part.makePolygon([(3, 3, 0), (6, 3, 0), (6, 6, 0), (3, 6, 0), (3, 3, 0)]))
+        self.assertTrue(OpenSCAD2Dgeom.Overlappingfaces.dofacesoverlapboundbox(large, small))
+        face = OpenSCAD2Dgeom.Overlappingfaces([small, large]).makeshape()
+        self.assertAlmostEqual(face.Area, 72)
 
     def utility_create_scad(self, scadCode, name):
         filename = self.temp_dir.name + os.path.sep + name + ".scad"

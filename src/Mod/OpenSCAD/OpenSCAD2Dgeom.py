@@ -43,7 +43,7 @@ class Overlappingfaces():
 
     @staticmethod
     def dofacesoverlapboundbox(bigface,smallface):
-        return bigface.BoundBox.isIntersection(smallface.BoundBox)
+        return bigface.BoundBox.intersect(smallface.BoundBox)
 
     @staticmethod
     def dofacesoverlapallverts(bigface,smallface):

@@ -84,7 +84,8 @@ def mesh2polyhedron(mesh):
     trianglestr = ','.join(['[%d,%d,%d]' % tuple(tri) for tri in mesh.Topology[1]])
     #avoid deprecation warning by changing triangles to faces
     #return 'polyhedron ( points = [%s], triangles = [%s]);' % (pointstr, trianglestr)
-    return 'polyhedron ( points = [%s], faces = [%s]);' % (pointstr, trianglestr)
+    # importCSG reads a polyhedron with its convexity only
+    return 'polyhedron ( points = [%s], faces = [%s], %s);' % (pointstr, trianglestr, convexity)
 
 
 def vector2d(v):
@@ -110,8 +111,9 @@ def process_object(csg,ob):
 
     if ob.TypeId == "Part::Sphere":
         print("Sphere Radius : "+str(ob.Radius))
-        check_multmatrix(csg, ob, 0, 0, 0)
-        csg.write("sphere($fn = 0, "+fafs+", r = "+str(ob.Radius)+");\n")
+        mm = check_multmatrix(csg, ob, 0, 0, 0)
+        csg.write("sphere($fn = 0, "+fafs+", r = "+str(ob.Radius.Value)+");\n")
+        if mm == 1 : csg.write("}\n")
 
     elif ob.TypeId == "Part::Box":
         print("cube : ("+ str(ob.Length)+","+str(ob.Width)+","+str(ob.Height)+")")
@@ -139,9 +141,9 @@ def process_object(csg,ob):
         print(ob.Radius2)
         if ob.Angle3 == 360.00:
             mm = check_multmatrix(csg, ob, 0, 0, 0)
-            csg.write("rotate_extrude("+convexity+", $fn = 0, "+fafs+")\n")
-            csg.write("multmatrix([[1, 0, 0, "+str(ob.Radius1)+"], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]])\n")
-            csg.write("circle($fn = 0, "+fafs+", r = "+str(ob.Radius2)+");\n")
+            csg.write("rotate_extrude("+convexity+", $fn = 0, "+fafs+"){\n")
+            csg.write("multmatrix([[1, 0, 0, "+str(ob.Radius1.Value)+"], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]){\n")
+            csg.write("circle($fn = 0, "+fafs+", r = "+str(ob.Radius2.Value)+");\n}\n}\n")
             if mm == 1 : csg.write("}\n")
         else: # Cannot convert to rotate extrude so best effort is polyhedron
             csg.write('%s\n' % shape2polyhedron(ob.Shape))
@@ -150,7 +152,7 @@ def process_object(csg,ob):
         import math
         f = str(ob.Polygon)
 #        r = str(ob.Length/2.0/math.sin(math.pi/ob.Polygon))
-        r = str(ob.Circumradius) # length seems to be the outer radius
+        r = str(ob.Circumradius.Value) # length seems to be the outer radius
         h = str(ob.Height.Value)
         mm = check_multmatrix(csg, ob, 0, 0, -float(h)/2)
         csg.write("cylinder($fn = "+f+", "+fafs+", h = "+h+", r1 = "+r+\
@@ -158,97 +160,59 @@ def process_object(csg,ob):
         if mm == 1: csg.write("}\n")
 
     elif ob.TypeId == "Part::RegularPolygon":
-        mm = check_multmatrix(csg, ob, 0, 0, -float(h)/2)
-        csg.write("circle($fn = "+str(ob.NumberOfSides)+", "+fafs+", r = "+str(ob.Radius)+");\n")
+        mm = check_multmatrix(csg, ob, 0, 0, 0)
+        csg.write("circle($fn = "+str(ob.Polygon)+", "+fafs+", r = "+str(ob.Circumradius.Value)+");\n")
         if mm == 1: csg.write("}\n")
-
-    elif ob.TypeId == "Part::Extrusion":
-        print("Extrusion")
-        print(ob.Base)
-        print(ob.Base.Name)
-        if ob.Base.isDerivedFrom('Part::Part2DObjectPython') and \
-            hasattr(ob.Base,'Proxy') and hasattr(ob.Base.Proxy, 'TypeId'):
-            ptype = ob.Base.Proxy.TypeId
-            if ptype == "Polygon":
-                f = str(ob.Base.FacesNumber)
-                r = str(ob.Base.Radius)
-                h = str(ob.Dir[2])
-                print("Faces : " + f)
-                print("Radius : " + r)
-                print("Height : " + h)
-                mm = check_multmatrix(csg,ob,0,0,-float(h)/2)
-                csg.write("cylinder($fn = "+f+", "+fafs+", h = "+h+", r1 = "+r+\
-                          ", r2 = "+r+", center = "+center(mm)+");\n")
-                if mm == 1: csg.write("}\n")
-
-            elif ptype == "Circle":
-                r = str(ob.Base.Radius)
-                h = str(ob.Dir[2])
-                print("Radius : " + r)
-                print("Height : " + h)
-                mm = check_multmatrix(csg,ob,0,0,-float(h)/2)
-                csg.write("cylinder($fn = 0, "+fafs+", h = "+h+", r1 = "+r+\
-                          ", r2 = "+r+", center = "+center(mm)+");\n")
-                if mm == 1: csg.write("}\n")
-
-            elif ptype == "Wire":
-                print("Wire extrusion")
-                print(ob.Base)
-                mm = check_multmatrix(csg, ob, 0, 0, 0)
-                csg.write("linear_extrude(height = "+str(ob.Dir[2])+", center = "+center(mm)+", "+convexity+", twist = 0, slices = 2, $fn = 0, "+fafs+")\n{\n")
-                csg.write(vertexs2polygon(ob.Base.Shape.Vertexes))
-                if mm == 1: csg.write("}\n")
-
-        elif ob.Base.isDerivedFrom('Part::Plane'):
-            mm = check_multmatrix(csg,ob,0,0,0)
-            csg.write("linear_extrude(height = "+str(ob.Dir[2])+", center = true, "+convexity+", twist = 0, slices = 2, $fn = 0, "+fafs+")\n{\n")
-            csg.write("square (size = ["+str(ob.Base.Length.Value)+", "+str(ob.Base.Width.Value)+"], center = "+center(mm)+");\n}\n")
-            if mm == 1: csg.write("}\n")
-        elif ob.Base.Name.startswith('this_is_a_bad_idea'):
-            pass
-        else:
-            pass # There should be a fallback solution
 
     elif ob.TypeId == "Part::Cut":
         print("Cut")
+        mm = check_multmatrix(csg, ob, 0, 0, 0)
         csg.write("difference() {\n")
         process_object(csg,ob.Base)
         process_object(csg,ob.Tool)
         csg.write("}\n")
+        if mm == 1 : csg.write("}\n")
 
     elif ob.TypeId == "Part::Fuse":
         print("union")
+        mm = check_multmatrix(csg, ob, 0, 0, 0)
         csg.write("union() {\n")
         process_object(csg,ob.Base)
         process_object(csg,ob.Tool)
         csg.write("}\n")
+        if mm == 1 : csg.write("}\n")
 
     elif ob.TypeId == "Part::Common":
         print("intersection")
+        mm = check_multmatrix(csg, ob, 0, 0, 0)
         csg.write("intersection() {\n")
         process_object(csg,ob.Base)
         process_object(csg,ob.Tool)
         csg.write("}\n")
+        if mm == 1 : csg.write("}\n")
 
     elif ob.TypeId == "Part::MultiFuse":
         print("Multi Fuse / union")
+        mm = check_multmatrix(csg, ob, 0, 0, 0)
         csg.write("union() {\n")
         for subobj in ob.Shapes:
             process_object(csg,subobj)
         csg.write("}\n")
+        if mm == 1 : csg.write("}\n")
 
     elif ob.TypeId == "Part::MultiCommon":
         print("Multi Common / intersection")
+        mm = check_multmatrix(csg, ob, 0, 0, 0)
         csg.write("intersection() {\n")
         for subobj in ob.Shapes:
             process_object(csg,subobj)
         csg.write("}\n")
+        if mm == 1 : csg.write("}\n")
 
     elif ob.isDerivedFrom('Part::Feature'):
         print("Part::Feature")
-        mm = check_multmatrix(csg,ob,0,0,0)
+        # the shape is where its placement has it
         csg.write('%s\n' % shape2polyhedron(ob.Shape))
-        if mm == 1 : csg.write("}\n")
 
 def export(exportList, filename):
     "called when FreeCAD exports a file"

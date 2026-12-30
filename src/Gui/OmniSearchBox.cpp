@@ -164,6 +164,27 @@ public:
         return QRect(left, itemRect.top(), itemRect.right() - left + 1, itemRect.height());
     }
 
+#ifdef Q_OS_MACOS
+    /// The style paints its arrow black there, whatever colour the row's text is
+    static constexpr bool paintsOwnArrow = true;
+#else
+    static constexpr bool paintsOwnArrow = false;
+#endif
+
+    static void paintArrow(QPainter *painter, const QRect &rect, const QColor &color)
+    {
+        const QPointF middle = QRectF(rect).center();
+        const qreal half = rect.height() / 4.0;
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(color);
+        painter->drawPolygon(QPolygonF({middle + QPointF(-half / 2, -half),
+                                        middle + QPointF(half / 2, 0),
+                                        middle + QPointF(-half / 2, half)}));
+        painter->restore();
+    }
+
     static QRect arrowRect(const QRect &itemRect)
     {
         return QRect(itemRect.right() - Margin - ArrowSize,
@@ -365,7 +386,11 @@ public:
         r.setLeft(r.left() + IconSize + Margin * 2);
 
         bool group = isGroup(index);
-        if (group) {
+        if (group && paintsOwnArrow) {
+            paintArrow(painter, arrowRect(opt.rect), textColor);
+            r.setRight(arrowRect(opt.rect).left() - Margin);
+        }
+        else if (group) {
             QStyleOption arrow;
             arrow.rect = arrowRect(opt.rect);
             arrow.palette = opt.palette;

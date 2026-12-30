@@ -920,6 +920,12 @@ private:
  * stretches (the status) takes what is left and asks for nothing. Its
  * height follows its width (heightForWidth); its least width is the wider
  * part's least, so it never makes the panel wider than the two stacked do.
+ *
+ * Its least height is that of the lines it has at the width it was given
+ * last, and those it is in are asked anew when their number changes: a dock,
+ * the main window and a window's own least size ask for no height by a width,
+ * and two lines at any width were 30 px the panel kept for nothing (register
+ * 1471). Two before it has a width.
  */
 class TwoPartRow: public QLayout
 {
@@ -977,13 +983,20 @@ public:
             return _items.isEmpty() ? QSize() : _items[0]->minimumSize();
         const QSize a = _items[0]->minimumSize();
         const QSize b = _items[1]->minimumSize();
+        const int ha = _items[0]->sizeHint().height();
+        const int hb = _items[1]->sizeHint().height();
         return {std::max(a.width(), b.width()),
-                _items[0]->sizeHint().height() + gap() + _items[1]->sizeHint().height()};
+                _asOne ? std::max(ha, hb) : ha + gap() + hb};
     }
     void setGeometry(const QRect& rect) override
     {
         QLayout::setGeometry(rect);
         arrange(rect, true);
+        const bool one = oneLine(rect.width());
+        if (one != _asOne) {
+            _asOne = one;
+            update();   // its least height is another: those it is in are told
+        }
     }
 
     /// Whether the two go on one line at \a width
@@ -1032,6 +1045,7 @@ private:
     }
 
     QList<QLayoutItem*> _items;
+    bool _asOne {false};   ///< one line at the width it was given last
 };
 
 /// The panes' splitter: its least size along is one pane's, the largest's,

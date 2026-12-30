@@ -149,6 +149,7 @@ void Gui::SoFCDB::init()
     SoGLWidgetElement               ::initClass();
     SoFCColorBarBase                ::initClass();
     SoFCEditingRoot                 ::initClass();
+    SoFCOverlayRoot                 ::initClass();
     SoFCColorBar                    ::initClass();
     SoFCColorLegend                 ::initClass();
     SoFCColorGradient               ::initClass();

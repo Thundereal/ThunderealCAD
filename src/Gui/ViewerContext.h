@@ -127,6 +127,34 @@ protected:
     ~SoFCEditingRoot() override = default;
 };
 
+/** A root beside a viewer's scene that the viewer feeds to the external
+ * backend as an overlay of its own.
+ *
+ * As SoFCEditingRoot, it stands out of the viewer's GL pass while the backend
+ * draws what is under it, but by itself: it is one viewer's. Without it the
+ * number of a Part measurement was drawn twice, by the backend and by Coin's
+ * SoText2 on top (register 1486).
+ */
+class GuiExport SoFCOverlayRoot : public SoSeparator
+{
+    using inherited = SoSeparator;
+    SO_NODE_HEADER(SoFCOverlayRoot);
+
+public:
+    static void initClass();
+    SoFCOverlayRoot();
+
+    bool suppressGLRender = false;
+
+    void GLRender(SoGLRenderAction* action) override;
+    void GLRenderBelowPath(SoGLRenderAction* action) override;
+    void GLRenderInPath(SoGLRenderAction* action) override;
+    void GLRenderOffPath(SoGLRenderAction* action) override;
+
+protected:
+    ~SoFCOverlayRoot() override = default;
+};
+
 /** The one editing root of an edit session (docs/ThinClient.md 8.11).
  *
  * A separator whose first child is always the editing transform, and the

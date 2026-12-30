@@ -1236,6 +1236,8 @@ private:
     QImage glImage;
     bool shading;
     SoSwitch *dimensionRoot;
+    /// What dimensionRoot hangs under in the aux graph
+    SoFCOverlayRoot *dimensionHolder = nullptr;
     /// On-view parameters' dimensions, in the aux graph beside dimensionRoot
     SoSeparator *onViewRoot = nullptr;
 

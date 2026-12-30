@@ -103,6 +103,42 @@ void SoFCEditingRoot::GLRenderOffPath(SoGLRenderAction* action)
         inherited::GLRenderOffPath(action);
 }
 
+SO_NODE_SOURCE(SoFCOverlayRoot)
+
+void SoFCOverlayRoot::initClass()
+{
+    SO_NODE_INIT_CLASS(SoFCOverlayRoot, SoSeparator, "Separator");
+}
+
+SoFCOverlayRoot::SoFCOverlayRoot()
+{
+    SO_NODE_CONSTRUCTOR(SoFCOverlayRoot);
+}
+
+void SoFCOverlayRoot::GLRender(SoGLRenderAction* action)
+{
+    if (!suppressGLRender)
+        inherited::GLRender(action);
+}
+
+void SoFCOverlayRoot::GLRenderBelowPath(SoGLRenderAction* action)
+{
+    if (!suppressGLRender)
+        inherited::GLRenderBelowPath(action);
+}
+
+void SoFCOverlayRoot::GLRenderInPath(SoGLRenderAction* action)
+{
+    if (!suppressGLRender)
+        inherited::GLRenderInPath(action);
+}
+
+void SoFCOverlayRoot::GLRenderOffPath(SoGLRenderAction* action)
+{
+    if (!suppressGLRender)
+        inherited::GLRenderOffPath(action);
+}
+
 EditingRoot::EditingRoot(Gui::Document* document)
     : doc(document)
 {

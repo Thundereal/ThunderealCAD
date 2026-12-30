@@ -760,6 +760,8 @@ struct View3DInventorViewer::Private
     bool editingBackendFed = false;
     // The same for the on-view labels' overlay
     bool onViewBackendFed = false;
+    // The same for the measurements' overlay
+    bool dimensionBackendFed = false;
     // fps overlay state: the string renderScene() wants displayed (empty
     // when the readout is off) and the nodes/values last fed.
     std::string fpsText;
@@ -1523,9 +1525,11 @@ void View3DInventorViewer::Private::updateOverlayCaptures(SoGLRenderAction *glra
         Render::OverlayAnchor dimAnchor;
         dimAnchor.sceneCamera = true;
         feedOverlay(dimensionCapture, OverlayDimensions, dimAnchor);
+        dimensionBackendFed = true;
     }
     else {
         dropCapture(dimensionCapture, OverlayDimensions);
+        dimensionBackendFed = false;
     }
 
     // On-view parameters' labels, as the dimensions
@@ -1980,7 +1984,11 @@ void View3DInventorViewer::init()
     // To not get effect shadow drawing, add this in upper hierarchy.
     //
     // selectionRoot->addChild(dimensionRoot);
-    inventorSelection->getAuxRoot()->addChild(dimensionRoot);
+    dimensionHolder = new SoFCOverlayRoot;
+    dimensionHolder->setName("DimensionHolder");
+    dimensionHolder->renderCaching = SoSeparator::OFF;
+    dimensionHolder->addChild(dimensionRoot);
+    inventorSelection->getAuxRoot()->addChild(dimensionHolder);
     dimensionRoot->addChild(new SoSwitch()); //first one will be for the 3d dimensions.
     dimensionRoot->addChild(new SoSwitch()); //second one for the delta dimensions.
 
@@ -5370,8 +5378,10 @@ void View3DInventorViewer::renderToFramebuffer(QtGLFramebufferObject* fbo)
         || (externalRendered && _pimpl->onViewBackendFed);
     SoFCRenderCacheManager::SuppressImageGLRender =
         SoDatumLabel::SuppressGLRender;
+    dimensionHolder->suppressGLRender = externalRendered && _pimpl->dimensionBackendFed;
     gl.apply(this->getSoRenderManager()->getSceneGraph());
     renderDelayedAnnotations(&gl);
+    dimensionHolder->suppressGLRender = false;
     SoDatumLabel::SuppressGLRender = false;
     SoFCRenderCacheManager::SuppressImageGLRender = false;
     SoFCEditingRoot::SuppressGLRender = false;
@@ -8348,13 +8358,15 @@ void View3DInventorViewer::renderScene()
     // When the backend already draws the editing overlay (datums, constraint
     // icons), suppress the raw-GL datum and screen-space image draws during
     // this Coin pass so they are not doubled.
-    // The on-view labels' overlay likewise.
+    // The on-view labels' overlay likewise, and the measurements'.
     SoFCEditingRoot::SuppressGLRender =
         externalRendered && _pimpl->editingBackendFed && !parallelgl;
     SoDatumLabel::SuppressGLRender = SoFCEditingRoot::SuppressGLRender
         || (externalRendered && _pimpl->onViewBackendFed && !parallelgl);
     SoFCRenderCacheManager::SuppressImageGLRender =
         SoDatumLabel::SuppressGLRender;
+    dimensionHolder->suppressGLRender =
+        externalRendered && _pimpl->dimensionBackendFed && !parallelgl;
     // * The sharp one. At render-cache mode 3 the geometry has already
     // gone to the backend above, so this traversal should be compositing
     // overlays and nothing else. If it is a large share of the frame it
@@ -8390,6 +8402,7 @@ void View3DInventorViewer::renderScene()
     SoDatumLabel::SuppressGLRender = false;
     SoFCRenderCacheManager::SuppressImageGLRender = false;
     SoFCEditingRoot::SuppressGLRender = false;
+    dimensionHolder->suppressGLRender = false;
     if (glbra) {
         glbra->checkRootNode(nullptr);
     }

@@ -392,7 +392,8 @@ private:
     // the partial result, as does a failing op; there is no undo of a
     // progressive import.
     static App::DocumentObject* applyProgressive(Import::ImportOCAF2& ocaf,
-                                                 App::Document* pcDoc)
+                                                 App::Document* pcDoc,
+                                                 const std::string& file)
     {
         Base::StateLocker nestGuard(importBusy);
         Base::SequencerLauncher seq("Creating objects...", ocaf.opCount());
@@ -414,14 +415,19 @@ private:
                     if (!ocaf.applyNextOp()) {
                         break;
                     }
-                    seq.next(true);  // throws Base::AbortException on Escape
-                } while (!docPtr.expired() && timer.elapsed() < 50
+                    try {
+                        seq.next(true);  // throws Base::AbortException on Escape
+                    }
+                    catch (Base::AbortException&) {
+                        canceled = true;
+                    }
+                } while (!canceled && !docPtr.expired() && timer.elapsed() < 50
                          && ocaf.opsApplied() < ocaf.opCount());
+                if (canceled) {
+                    break;
+                }
                 QCoreApplication::processEvents();
             }
-        }
-        catch (Base::AbortException&) {
-            canceled = true;
         }
         catch (Base::Exception& e) {
             error = e.what();
@@ -447,6 +453,8 @@ private:
                 "STEP import failed after %zu of %zu objects, partial result "
                 "kept: %s\n",
                 ocaf.opsApplied(), ocaf.opCount(), error.c_str());
+            Gui::Application::tellReadInPart(QString::fromUtf8(file.c_str()),
+                                             QString::fromUtf8(error.c_str()));
         }
         return ret;
     }
@@ -528,6 +536,11 @@ private:
             if (!pcDoc) {
                 pcDoc = App::GetApplication().newDocument();
             }
+
+            // Whichever command asked for the import, what it writes into its
+            // document is no edit to refuse; a command the user starts while it
+            // runs raises a guard of its own (1483)
+            App::Document::UserEditSuspend loading;
 
             Handle(XCAFApp_Application) hApp = XCAFApp_Application::GetApplication();
             Handle(TDocStd_Document) hDoc;
@@ -628,7 +641,7 @@ private:
                 // Progressive path: objects appear as they are created,
                 // tessellated inline (coarse-first under the bgfx level
                 // machinery), so no deferral pass is needed.
-                ret = applyProgressive(ocaf, pcDoc);
+                ret = applyProgressive(ocaf, pcDoc, Utf8Name);
             }
             else {
             // Defer per-object tessellation while objects are being created;

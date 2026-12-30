@@ -302,6 +302,14 @@ public:
      */
     static bool isLoadHeld();
 
+    /** Say that only a part of a file came in, by a box that nothing waits for.
+     *
+     * For an import that stopped by itself, with some of its objects in the
+     * document: a line in the report is not seen, and the document looks
+     * whole. Not for one the user has cancelled.
+     */
+    static void tellReadInPart(const QString& file, const QString& why);
+
     /** Re-decide whether a progressive load owns the GUI, and say so.
      *
      * A load freezes the mouse exactly as a long operation does: the

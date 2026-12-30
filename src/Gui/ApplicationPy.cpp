@@ -1461,6 +1461,9 @@ namespace {
 // them on -- they are RAII objects standing in for a scope Python cannot hold.
 std::unique_ptr<Gui::LiveViewInteraction> liveImportNavigable;
 std::unique_ptr<Gui::WaitCursorRestorer> liveImportCursor;
+// What the import writes is not refused as an edit of the command that asked
+// for it; a command started while it pumps raises a guard of its own (1483)
+std::unique_ptr<App::Document::UserEditSuspend> liveImportEdits;
 // When the loop was last given a turn. Invalid until an import turns the
 // live view on, which is also the only state in which anything pumps.
 QElapsedTimer liveImportPumpClock;
@@ -1483,6 +1486,7 @@ static PyObject* sSetLiveImport(PyObject * /*self*/, PyObject *args)
     if (!appDoc) {
         // Called from a finally block, where the document may already be gone.
         // Give the guards back anyway; there is no status left to clear.
+        liveImportEdits.reset();
         liveImportNavigable.reset();
         liveImportCursor.reset();
         Py_Return;
@@ -1495,10 +1499,12 @@ static PyObject* sSetLiveImport(PyObject * /*self*/, PyObject *args)
             liveImportCursor = std::make_unique<Gui::WaitCursorRestorer>();
             liveImportNavigable = std::make_unique<Gui::LiveViewInteraction>();
             liveImportPumpClock.start();
+            liveImportEdits = std::make_unique<App::Document::UserEditSuspend>();
         }
         appDoc->setStatus(App::Document::LiveImport, true);
     }
     else {
+        liveImportEdits.reset();
         liveImportNavigable.reset();
         liveImportCursor.reset();
         appDoc->setStatus(App::Document::LiveImport, false);

@@ -1238,6 +1238,10 @@ void Application::open(const char* FileName, const char* Module)
                         Command::App, "FreeCAD.openDocument(%s)", unicodepath.c_str());
             }
             else {
+                // The import fills its document in, whichever command asked
+                // for it: its own writes are no edit to refuse (1483)
+                App::Document::UserEditSuspend loading;
+
                 // issue module loading
                 Command::doCommand(Command::App, "import %s", Module);
 
@@ -1298,6 +1302,14 @@ void Application::open(const char* FileName, const char* Module)
                                       QString::fromUtf8(e.getMessage().c_str()));
                 wc.setWaitCursor();
             }
+            else if (!dynamic_cast<const Base::AbortException*>(&e)
+                     && std::any_of(d->documents.begin(), d->documents.end(),
+                                    [&told](const auto& v) {
+                return !told.count(v.first) && v.first->countObjects() > 0;
+            })) {
+                tellReadInPart(QString::fromUtf8(File.filePath().c_str()),
+                               QString::fromUtf8(e.getMessage().c_str()));
+            }
         }
     }
     else {
@@ -1322,6 +1334,9 @@ void Application::importFrom(const char* FileName, const char* DocName, const ch
     string unicodepath = Base::Tools::pythonLiteral(File.filePath());
 
     if (Module) {
+        // How many objects the document had, for an import that stops midway
+        std::string into;
+        int had = 0;
         try {
             // issue module loading
             Command::doCommand(Command::App, "import %s", Module);
@@ -1347,7 +1362,12 @@ void Application::importFrom(const char* FileName, const char* DocName, const ch
                         doc->openCommand(QT_TRANSLATE_NOOP("Command", "Import"));
                 }
 
+                // As in open(): what the import writes is not refused (1483)
+                App::Document::UserEditSuspend loading;
+
                 std::string dname = appDoc->getName();
+                into = dname;
+                had = appDoc->countObjects();
                 std::set<long> ids;
                 for (auto obj : appDoc->getObjects())
                     ids.insert(obj->getID());
@@ -1429,6 +1449,11 @@ void Application::importFrom(const char* FileName, const char* DocName, const ch
         catch (const Base::PyException& e){
             // Usually thrown if the file is invalid somehow
             e.ReportException();
+            App::Document* doc = App::GetApplication().getDocument(into.c_str());
+            if (doc && doc->countObjects() > had) {
+                tellReadInPart(QString::fromUtf8(File.filePath().c_str()),
+                               QString::fromUtf8(e.getMessage().c_str()));
+            }
         }
     }
     else {
@@ -1437,6 +1462,19 @@ void Application::importFrom(const char* FileName, const char* DocName, const ch
             QObject::tr("Cannot open unknown filetype: %1").arg(QString::fromUtf8(te.c_str())));
         wc.setWaitCursor();
     }
+}
+
+void Application::tellReadInPart(const QString& file, const QString& why)
+{
+    auto box = new QMessageBox(QMessageBox::Critical, QObject::tr("Only a part of the file came in"),
+                               QObject::tr("'%1' was not read to its end. What came in until then is "
+                                           "in the document, the rest is missing.")
+                                   .arg(file),
+                               QMessageBox::Ok, getMainWindow());
+    box->setInformativeText(why);
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    // shown, not waited for: a script or a macro may have asked for the import
+    box->open();
 }
 
 void Application::exportTo(const char* FileName, const char* DocName, const char* Module)

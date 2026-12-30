@@ -56,6 +56,7 @@ from femtest.app.test_solver_texts import TestCalculixTexts as FemTestCalculixTe
 from femtest.app.test_solver_texts import TestZ88Texts as FemTestZ88Texts
 from femtest.app.test_solver_texts import TestMystranTexts as FemTestMystranTexts
 from femtest.app.test_solver_texts import TestNetgenTexts as FemTestNetgenTexts
+from femtest.app.test_solver_texts import TestExportTexts as FemTestExportTexts
 
 # dummy usage to get flake8 and lgtm quiet
 False if FemTest01.__name__ else True

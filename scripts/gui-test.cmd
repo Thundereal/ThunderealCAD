@@ -185,9 +185,12 @@ if defined FC_RUNNER set RUNCALL=call "%FC_RUNNER%"
 rem The test's temporary folder is set in launch.cmd itself: the powershell
 rem below runs with one of its own (%OUT%\pstmp), and the test must not
 rem inherit that.
-> "%OUT%\launch.cmd" echo @set "TEMP=%OUT%\tmp"
->> "%OUT%\launch.cmd" echo @set "TMP=%OUT%\tmp"
->> "%OUT%\launch.cmd" echo @%RUNCALL% "%FC_EXE%" --user-cfg "%OUT%\home\user.cfg" --system-cfg "%OUT%\home\system.cfg" --log-file "%OUT%\FreeCAD.log" "%~dp0gui-test-guard.py" ^> "%OUT%\run.log" 2^>^&1
+rem %OUT% itself is not written into it but asked for as its own folder: the cmd
+rem that reads it takes it in another code page than this one writes, and a
+rem folder with other letters than ASCII was not found (register 1460).
+> "%OUT%\launch.cmd" echo @set "TEMP=%%~dp0tmp"
+>> "%OUT%\launch.cmd" echo @set "TMP=%%~dp0tmp"
+>> "%OUT%\launch.cmd" echo @%RUNCALL% "%FC_EXE%" --user-cfg "%%~dp0home\user.cfg" --system-cfg "%%~dp0home\system.cfg" --log-file "%%~dp0FreeCAD.log" "%~dp0gui-test-guard.py" ^> "%%~dp0run.log" 2^>^&1
 echo gui-test: %~nx1 on the %GT_DESKTOP% desktop, %GT_TIMEOUT% s, in %OUT%
 rem Every mode through run-on-hidden-desktop.ps1: it runs the test in a job
 rem object, and what the test started -- a browser driver's node, its Chrome --
@@ -198,14 +201,20 @@ rem PowerShell 5.1 with a temporary folder of its own, %OUT%\pstmp, which the
 rem guard does not count: what it leaves there -- csc's Add-Type log, the
 rem __PSScriptPolicyTest_*.psm1 probe, which sometimes survive their deletion
 rem on these boxes -- is the launcher's, not the test's (dwin, 2026-12-19).
-if exist "%OUT%\pstmp" rmdir /s /q "%OUT%\pstmp"
-mkdir "%OUT%\pstmp"
+rem Not there where %OUT% has other letters than ASCII -- a token left by these
+rem delimiters: csc writes nothing into such a folder, and no test ran (1460).
+set "PSTMP=%OUT%\pstmp"
+set "LETTERS="
+for /f "delims=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789:\/.,;_-+=~#$@!'`()[]{}&^ " %%c in ("%OUT%") do set "LETTERS=%%c"
+if defined LETTERS set "PSTMP=%GT_HOST_TEMP%\gui-test-ps-%RANDOM%-%RANDOM%"
+if exist "%PSTMP%" rmdir /s /q "%PSTMP%"
+mkdir "%PSTMP%"
 setlocal
-set "TEMP=%OUT%\pstmp"
-set "TMP=%OUT%\pstmp"
+set "TEMP=%PSTMP%"
+set "TMP=%PSTMP%"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run-on-hidden-desktop.ps1" "%OUT%\launch.cmd" -Desktop %GT_ON%
 endlocal & set "PSRC=%errorlevel%"
-rmdir /s /q "%OUT%\pstmp" 2> nul
+rmdir /s /q "%PSTMP%" 2> nul
 :ran
 set "RC=%PSRC%"
 rem the redirect goes first: "EXIT 0>>" would redirect handle 0
@@ -259,17 +268,18 @@ if defined NEUTRAL rmdir /s /q "%NEUTRAL%"
 
 if not exist "%GT_RESULT%" goto :no_result
 type "%GT_RESULT%"
-findstr /b /c:"FAIL" /c:"ABORT" "%GT_RESULT%" > nul && goto :failed
-findstr /b /c:"DONE" "%GT_RESULT%" > nul || goto :no_done
+rem By <, as cmd opens a file of any name and findstr does not
+findstr /b /c:"FAIL" /c:"ABORT" < "%GT_RESULT%" > nul && goto :failed
+findstr /b /c:"DONE" < "%GT_RESULT%" > nul || goto :no_done
 if not "%RC%"=="0" echo gui-test: the process exited %RC% after DONE
 rem DONE and no claim, neither a PASS nor a SKIP line: a test that threw
 rem before its first claim and still wrote DONE judged nothing (register
 rem 409); NOTE and INFO lines are not claims
-findstr /b /c:"PASS" /c:"SKIP" "%GT_RESULT%" > nul || goto :no_claim
+findstr /b /c:"PASS" /c:"SKIP" < "%GT_RESULT%" > nul || goto :no_claim
 rem A skip: SKIP lines and nothing else (no PASS; a FAIL went to :failed
 rem above). Exit 77, as gui-test.sh, which ctest counts as skipped
-findstr /b /c:"SKIP" "%GT_RESULT%" > nul || goto :passed
-findstr /b /c:"PASS" "%GT_RESULT%" > nul && goto :passed
+findstr /b /c:"SKIP" < "%GT_RESULT%" > nul || goto :passed
+findstr /b /c:"PASS" < "%GT_RESULT%" > nul && goto :passed
 echo gui-test: SKIP, see %GT_RESULT%
 exit /b 77
 :passed

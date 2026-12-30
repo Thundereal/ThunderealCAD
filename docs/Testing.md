@@ -1007,7 +1007,9 @@ run only once the three platforms have run it with an empty list).
   `<out>\pstmp`, which the guard does not count: PowerShell 5.1's own files
   there (csc's Add-Type log, the `__PSScriptPolicyTest_*` probe) sometimes
   survive their deletion, and were counted as the test's; `launch.cmd` sets
-  the test's `<out>\tmp` itself.
+  the test's `<out>\tmp` itself. Where `<out>` has letters outside ASCII
+  that folder is beside the caller's own temporary folder, as csc writes
+  nothing into such a one; the tests themselves run there as anywhere.
 
 Run it against temporary folders of the run's own -- TMPDIR (TEMP on
 Windows) and FREECAD_USER_TEMP pointed at an empty folder -- since what the

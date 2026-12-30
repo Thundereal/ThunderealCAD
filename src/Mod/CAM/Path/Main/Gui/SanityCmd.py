@@ -91,7 +91,7 @@ class CommandCAMSanity:
             Path.Log.error("Sanity check failed. No report generated.")
             return
 
-        with open(file_location, "w") as fp:
+        with open(file_location, "w", encoding="utf-8") as fp:
             fp.write(html)
 
         FreeCAD.Console.PrintMessage("Sanity check report written to: {}\n".format(file_location))

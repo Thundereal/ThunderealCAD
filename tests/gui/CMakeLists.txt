@@ -6187,6 +6187,11 @@ fc_add_gui_test(GuiCamToolFromAFile_tests_run
                 cam-tool-from-a-file.py
                 --timeout 180)
 
+# The report of a CAM job has its pictures, and leaves the view as it was (1512).
+fc_add_gui_test(GuiCamReportPictures_tests_run
+                cam-report-pictures.py
+                --timeout 180)
+
 # A label goes whole into the commands that make an object of it (register
 # 1354).
 fc_add_gui_test(GuiLabelsWholeInCommands_tests_run

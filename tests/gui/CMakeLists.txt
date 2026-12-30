@@ -5826,6 +5826,15 @@ fc_add_gui_test(GuiAnyLettersFolder_tests_run any-letters-folder.py
 fc_add_gui_test(GuiImportIsAStep_tests_run import-is-a-step.py
                 --timeout 600)
 
+# A file of another program comes in whole by File > Open, File > Import, a
+# recent file, a drop and a workbench's command, as it does by Python; a click
+# meanwhile takes nothing along (1483). File > Open and Import of a DXF, with
+# its dialog and without (1480)
+fc_add_gui_test(GuiOpenAndImportWhole_tests_run open-and-import-whole.py
+                --timeout 600)
+fc_add_gui_test(GuiDxfInTheWindow_tests_run dxf-in-the-window.py
+                --timeout 300)
+
 # GT_ADDONS, both launchers: the folder is linked as the Mod folder of the
 # run's own home, and the addon in it (tests/gui/addons-fixture) loads.
 fc_add_gui_test(GuiTestAddonsLinked_tests_run gui-test-addons-linked.py

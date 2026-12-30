@@ -26828,8 +26828,9 @@ red before:
   is remembered, and it is asked again at the next need (`FileBlob::isRefused()`). A file is
   gone where the system says that it is not there and the folder's Document.xml is. A short
   hold is waited out as in docs/WorkerProcess.md sec 47, for two seconds at most in ten,
-  whatever the number of files. A save that needs the bytes stops and names the file. What
-  was read of a file counts if it was read to its end.
+  whatever the number of files. A save that needs the bytes stops and names the file, but
+  for a shape, a text or a card that is in memory: those are written again and need no file.
+  What was read of a file counts if it was read to its end.
 
 Not looked at: two programs on one network folder.
 
@@ -26851,7 +26852,7 @@ Tests: `Document.FolderSaveCases` (`testAFileChangedOutsideIsInTheArchive`,
 `testALookWhoseImageWasTakenOutOfTheFolder`, `testTheNamesOfAShapeFromOutside`,
 `testARecomputeBringsTheNamesBack`, `testTheNamesOfAWholeFolderFromElsewhere`,
 `testAShapeThatSharesOneChangedOutside`, `testACancelledRecomputeLeavesItDue`,
-`testAFileThatCannotBeReadNowIsNotGone`, `testAShortHoldIsNotNoticed`,
+`testAFileThatCannotBeReadNowIsNotGone`, `testAShortHoldIsNotNoticed`, `testValuesInMemoryNeedNoFolder`,
 `testAFolderOutOfReachIsNotEmpty`,
 `testWhatAnotherProgramWroteIsNotTakenAway`),
 `tests/gui/save-in-a-recompute-is-refused.py`, `tests/gui/folder-file-changed-outside.py`.

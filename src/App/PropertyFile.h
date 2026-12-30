@@ -310,6 +310,8 @@ protected:
     /// The file the current text is stored in, once something has asked for
     /// one. Null means the text has no stored form yet, not that it is empty.
     mutable FileBlobHandle _blob;
+    /// The text is in the file alone, which could not be read as it was asked for
+    bool _unread {false};
     /// Manager this property is queued with, waiting for its content.
     FileBlobManager *_pendingManager {nullptr};
     /// Stored without the dot, the form the store and the referrer both want.

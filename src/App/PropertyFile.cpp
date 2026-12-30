@@ -853,6 +853,7 @@ void PropertyStringIncluded::setValue(const char* sString)
     // form until something asks for one, and keeping the old handle here
     // would save the previous text under the new value's name.
     _blob.reset();
+    _unread = false;
     PropertyString::setValue(sString);
 }
 
@@ -860,7 +861,7 @@ const FileBlobHandle &PropertyStringIncluded::ensureBlob() const
 {
     auto &manager = blobManager();
     // Content still in the archive copy has no file, so no path to go stale.
-    if (_blob && !_blob->inArchive() && !Base::FileInfo(_blob->path()).exists()) {
+    if (_blob && !_unread && !_blob->inArchive() && !Base::FileInfo(_blob->path()).exists()) {
         // Saving under a new name gives the document a new transient
         // directory, so the stored path is stale. The directory is renamed
         // with its contents, so the file is still where relocatedPath() says.
@@ -911,6 +912,13 @@ void PropertyStringIncluded::collectBlobs(FileBlobManager& manager,
 
 void PropertyStringIncluded::takeOutsideEdits(FileBlobManager& manager)
 {
+    if (_blob && _unread && _blob->read(_cValue)) {
+        _unread = false;
+        return;
+    }
+    if (_blob && !_unread && _blob->isRefused()) {
+        _blob.reset();    // the text is here: written again
+    }
     if (!_blob || _blob->holds()) {
         return;
     }
@@ -926,6 +934,7 @@ void PropertyStringIncluded::takeOutsideEdits(FileBlobManager& manager)
     }
     aboutToSetValue();
     _cValue = std::move(text);
+    _unread = false;
     _blob = now;
     hasSetValue();
 }
@@ -938,6 +947,7 @@ void PropertyStringIncluded::assignRestoredBlob(const FileBlobHandle& blob)
     _pendingManager = nullptr;
     _blob = blob;
     _cValue.clear();
+    _unread = false;
     if (!blob) {
         return;
     }
@@ -945,6 +955,7 @@ void PropertyStringIncluded::assignRestoredBlob(const FileBlobHandle& blob)
                         std::ios::in | std::ios::binary);
     if (!from) {
         FC_ERR("cannot read " << getFullName() << " back from " << blob->path());
+        _unread = true;
         return;
     }
     std::ostringstream str;
@@ -983,6 +994,7 @@ void PropertyStringIncluded::docFileNotThere(const Base::LostDocFile &file)
 {
     _blob.reset();
     _cValue.clear();
+    _unread = false;
     _pendingManager = nullptr;
     setLostDocFile(file);
 }
@@ -1017,6 +1029,7 @@ Property *PropertyStringIncluded::Copy() const
     // share it: an undo snapshot of a MaterialX document costs a reference,
     // and the copy does not have to hash the text again to be saved.
     p->_blob = _blob;
+    p->_unread = _unread;
     return p;
 }
 
@@ -1031,6 +1044,7 @@ void PropertyStringIncluded::Paste(const Property &from)
     PropertyString::Paste(from);
     if (same && same->_blob && same->_blob->owner() == &blobManager() && same->_blob->holds()) {
         _blob = same->_blob;
+        _unread = same->_unread;
     }
 }
 

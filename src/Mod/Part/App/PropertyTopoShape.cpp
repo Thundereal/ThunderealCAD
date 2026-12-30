@@ -1066,7 +1066,17 @@ void PropertyPartShape::takeOutsideEdits(App::FileBlobManager& manager)
 {
     if (_namesGone)
         giveUpNames(manager);
-    if (_RestorePending || !_blob || _blob->holds())
+    if (_RestorePending || !_blob)
+        return;
+    if (_blob->isRefused()) {
+        // The shape is here, an empty one too: written again. One that could not be
+        // read has no blob any more (serveFromBlob()), or is pending
+        _blob.reset();
+        _blobPlan.clear();
+        _blobMotion = TopLoc_Location();
+        return;
+    }
+    if (_blob->holds())
         return;
     const TopLoc_Location motion = _blobMotion;
     const App::FileBlobHandle now = manager.nowInPlace(_blob);

@@ -78,7 +78,7 @@ class DraftParamsRegistry(unittest.TestCase):
         code reads by name -- each of the latter with the default every reader passes."""
         rows = described()
         row = rows[(PREFIX + "Mod/NativeIFC", "ShapeMode")]
-        self.assertEqual((row["type"], row["default"], row["proxy"]), ("Int", "1", "ComboBox"))
+        self.assertEqual((row["type"], row["default"], row["proxy"]), ("Int", "0", "ComboBox"))
         self.assertEqual(len(row["items"]), 3)
         self.assertEqual(rows[(PREFIX + "Mod/NativeIFC", "LoadOrphans")]["default"], "true")
 

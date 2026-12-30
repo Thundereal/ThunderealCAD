@@ -66,9 +66,10 @@ class _Step:
 _told = {}
 
 
-def _whole(views):
+def _whole(views, new=False):
     """The names of the PMI views that \a views draw whole though they are cut
-    open, those not told of yet as they are now (register 1481)"""
+    open, those not told of yet as they are now (register 1481); of \a new ones
+    all, which may have the name of one that was told of and is gone"""
     import TechDrawPMI
 
     news = []
@@ -81,7 +82,7 @@ def _whole(views):
             _told.pop(key, None)
             continue
         cut = (str(view.PMIView.ClipPlane), str(view.PMIView.Camera))
-        if _told.get(key) != cut:
+        if new or _told.get(key) != cut:
             _told[key] = cut
             news.append(view.PMIView.Label)
     return news
@@ -260,7 +261,7 @@ class CommandPageFromPMIViews:
             Gui.getMainWindow().statusBar().showMessage(translate(
                 "TechDraw_PageFromPMIViews",
                 "No room left on the page, put beside it: {}").format(", ".join(beside)), 10000)
-        step.whole = _whole(views)
+        step.whole = _whole(views, new=True)
         _annotate(step, views, WAIT_MS)
 
 

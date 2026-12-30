@@ -3227,6 +3227,9 @@ fc_add_gui_test(GuiTaskPanelGround_tests_run task-panel-ground.py
 # ... and over the 3D view none, in a style that fills frames too (1520)
 fc_add_gui_test(GuiTaskPanelClearUnderAFilledFrame_tests_run
                 task-panel-clear-under-a-filled-frame.py --timeout 180)
+# ... and so are the console, the Report view and the lists of the docks (1533).
+fc_add_gui_test(GuiOverlayListsClearUnderAFilledFrame_tests_run
+                overlay-lists-clear-under-a-filled-frame.py --timeout 240)
 # BIM's column, beam and window tools open their panel, with its picture.
 fc_add_gui_test(GuiBimToolsOpenTheirPanel_tests_run bim-tools-open-their-panel.py
                 --timeout 120)

@@ -75,6 +75,8 @@
 #include "NaviCube.h"
 #include "OverlayManager.h"
 #include "OverlayParams.h"
+#include "PythonConsole.h"
+#include "ReportView.h"
 #include "TaskView/TaskView.h"
 #include "ThemeParams.h"
 #include "Tree.h"
@@ -1592,6 +1594,67 @@ void setStyleSheetIfChanged(QWidget *widget, const QString &sheet)
 
 namespace
 {
+/** In the overlay look the frame of a list, a tree or a text has no ground: Qt's
+ * windows11 style fills a frame with that of a list, and all of it stood on that
+ * over the 3D view (registers 1520 and 1533). What fills its dock draws no frame
+ * at all -- not by the frame's shape, which would move what is in it; for one
+ * inside a panel the frame shows where it ends, and is drawn as a line.
+ */
+class ClearFrame: public QObject
+{
+public:
+    static void set(QWidget *widget, bool on)
+    {
+        if (!qobject_cast<QAbstractScrollArea*>(widget))
+            return;
+        static ClearFrame *one = new ClearFrame(qApp);
+        widget->removeEventFilter(one);
+        if (on)
+            widget->installEventFilter(one);
+    }
+
+protected:
+    bool eventFilter(QObject *o, QEvent *ev) override
+    {
+        // the frame's own paint event: what is in it is painted by the viewport's
+        if (ev->type() != QEvent::Paint)
+            return false;
+        auto area = qobject_cast<QAbstractScrollArea*>(o);
+        if (!area || !area->testAttribute(Qt::WA_NoSystemBackground))
+            return false;
+        if (area->frameShape() == QFrame::NoFrame)
+            return false;
+        if (fillsDock(area))
+            return true;
+        QStyleOptionFrame opt;
+        opt.initFrom(area);
+        opt.rect = area->frameRect();
+        opt.frameShape = area->frameShape();
+        opt.lineWidth = area->frameWidth();
+        opt.midLineWidth = area->midLineWidth();
+        if (area->frameShadow() == QFrame::Sunken)
+            opt.state |= QStyle::State_Sunken;
+        else if (area->frameShadow() == QFrame::Raised)
+            opt.state |= QStyle::State_Raised;
+        opt.palette.setBrush(QPalette::Base, Qt::transparent);
+        QPainter painter(area);
+        area->style()->drawControl(QStyle::CE_ShapedFrame, &opt, &painter, area);
+        return true;
+    }
+
+private:
+    using QObject::QObject;
+
+    static bool fillsDock(QAbstractScrollArea *area)
+    {
+        return qobject_cast<TreeWidget*>(area)
+            || qobject_cast<PropertyEditor::PropertyEditor*>(area)
+            || qobject_cast<PythonConsole*>(area)
+            || qobject_cast<DockWnd::ReportOutput*>(area)
+            || area->metaObject() == &QScrollArea::staticMetaObject;  // a task panel's page
+    }
+};
+
 /** The ground the report view's lines have, behind the text of a widget that
  * paints none of its own -- a label, a check box's or a radio button's text,
  * a group box's title, a tab's label, a read-only line edit -- in a
@@ -1818,6 +1881,7 @@ void OverlayTabWidget::_setOverlayMode(QWidget *widget, OverlayOption option)
         widget->setAttribute(Qt::WA_TranslucentBackground, option != OverlayOption::Disable);
     }
     TextGround::set(widget, option != OverlayOption::Disable);
+    ClearFrame::set(widget, option != OverlayOption::Disable);
 }
 
 void OverlayTabWidget::setOverlayMode(QWidget *widget, OverlayOption option)

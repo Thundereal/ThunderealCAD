@@ -23,8 +23,12 @@
 #ifndef TECHDRAWGUI_TASKTEXTLEADER_H
 #define TECHDRAWGUI_TASKTEXTLEADER_H
 
+#include <QPointer>
+
+#include "QGILeaderLine.h"
 #include "QGTracker.h"
 
+#include <App/DocumentObserver.h>
 #include <Base/Vector3D.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
@@ -49,7 +53,8 @@ class QGIPrimPath;
 class QGTracker;
 class QGEPath;
 class QGMText;
-class QGILeaderLine;
+class QGSPage;
+class MDIViewPage;
 class ViewProviderPage;
 class ViewProviderLeader;
 class Ui_TaskLeaderLine;
@@ -114,17 +119,25 @@ protected Q_SLOTS:
 private:
     std::unique_ptr<Ui_TaskLeaderLine> ui;
 
-    QGTracker* m_tracker;
+    QPointer<QGTracker> m_tracker;
 
-    ViewProviderPage* m_vpp;
-    ViewProviderLeader* m_lineVP;
-    TechDraw::DrawView* m_baseFeat;
-    TechDraw::DrawPage* m_basePage;
-    TechDraw::DrawLeaderLine* m_lineFeat;
+    /// The line, the view it is on and their page, by name: each null once it
+    /// is deleted, and what is drawn of it asked of its page each time, never
+    /// kept (register 1465)
+    App::DocumentObjectT m_line;
+    App::DocumentObjectT m_base;
+    App::DocumentObjectT m_page;
+    TechDraw::DrawLeaderLine* getLine() const;
+    ViewProviderLeader* getLineView() const;
+    TechDraw::DrawView* getBase() const;
+    TechDraw::DrawPage* getPage() const;
+    ViewProviderPage* getPageView() const;
+    QGSPage* getScene() const;
+    MDIViewPage* getWindow() const;
+    void restoreContextMenu();
+
     std::string m_leaderName;
     std::string m_leaderType;
-    QGIView* m_qgParent;
-    std::string m_qgParentName;
 
     std::vector<Base::Vector3d> m_trackerPoints;
     Base::Vector3d m_attachPoint;
@@ -135,7 +148,8 @@ private:
     Qt::ContextMenuPolicy  m_saveContextPolicy;
     bool m_inProgressLock;
 
-    QGILeaderLine* m_qgLine;
+    /// The item whose points are being dragged
+    QPointer<QGILeaderLine> m_qgLine;
     QPushButton* m_btnOK;
     QPushButton* m_btnCancel;
 

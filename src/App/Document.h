@@ -215,6 +215,9 @@ public:
                        // load it is finishing (Gui::Application::refreshLiveLoad):
                        // commands are gated as for an import, but no importer is
                        // writing, so a label set meanwhile is made unique as usual
+        RecordedImport = 21, // An import fills the document in under Restoring: what it
+                             // writes is recorded as any edit is, in a step and in the
+                             // log. A document read from its own file is not (1485).
     };
 
     /** @name Properties */

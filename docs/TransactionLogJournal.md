@@ -28041,3 +28041,39 @@ The bool of `restoreVersion()` says that the step was made, as before.
 
 Tests: `TransactionLogRestoreTest` (`tests/src/App/TransactionLog.cpp`),
 `tests/gui/txn-restore-names-what-stayed.py`.
+
+### 39.20 What an import brings is in the step, and in the log (register 1485, 2026-12-30)
+
+An import marks its document `Restoring` while the file is read, so that nothing is drawn or
+gathered for each object on its own (`Application::importFrom()`, since e4b9d95d5f of
+2021-07-10, and `ImportGui.insert()`). A write to a restoring document opens no transaction:
+a document read from its own file is no edit. The import's objects were recorded nowhere:
+
+- the undo of "Import" left them all in the document. The step held what came after the read;
+- the log's row had a few `set` ops of objects no row creates. A recovery after a crash gave
+  the document back without them, and said nothing. A glTF or an IGES by File > Open was
+  recovered empty; a STEP, read in steps, and a BREP mark nothing, and came back;
+- a restore to a version from before the import, and a switch to a branch without it, left
+  them there.
+
+The document carries a second mark meanwhile, `Document::RecordedImport`, under which
+`_checkTransaction()` and `_addOrRemoveProperty()` open a transaction as for any write: the
+step a command or a script has open, "Import" by `importFrom()`, or an implicit one, which is
+what a STEP by File > Open has always had. So an Open is still no step in the undo list.
+The mark is laid only by an import; a document's own load has it nowhere.
+
+An import that stops midway keeps what came, and `importFrom()` ends its step then too: by a
+script there is no command around it that would, and the next edit joined it.
+
+The cost, by a STEP of 29 MB with 2000 different parts (one run each, Windows, a busy box):
+
+| log, undo | insert, before -> now | memory | undo | redo |
+|---|---|---|---|---|
+| 2, on | 97 s -> 107 s (105 s) | 807 -> 932 MB | 50 s, for nothing -> 7 s | 44 -> 23 s |
+| 0, on | 104 s -> 88 s | 640 -> 617 MB | 52 s, for nothing -> 5 s | 44 -> 24 s |
+| 0, off | 96 s -> 79 s | 577 -> 564 MB | | |
+
+The rows without the log say how far the runs differ by themselves. The log's folder has
+33 MB instead of 2: the shapes, once each.
+
+Tests: `tests/gui/import-is-a-step.py`.

@@ -5813,6 +5813,11 @@ set_property(TEST GuiTitleBarKeepsItsRoom_tests_run APPEND PROPERTY ENVIRONMENT
 fc_add_gui_test(GuiAnyLettersFolder_tests_run any-letters-folder.py
                 --timeout 420)
 
+# An import is an undo step that takes away what it brought and gives it back,
+# and a crash after it, or after a glTF or an IGES opened, loses nothing (1485)
+fc_add_gui_test(GuiImportIsAStep_tests_run import-is-a-step.py
+                --timeout 600)
+
 # GT_ADDONS, both launchers: the folder is linked as the Mod folder of the
 # run's own home, and the addon in it (tests/gui/addons-fixture) loads.
 fc_add_gui_test(GuiTestAddonsLinked_tests_run gui-test-addons-linked.py

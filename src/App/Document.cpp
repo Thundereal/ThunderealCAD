@@ -3174,7 +3174,7 @@ void Document::_addOrRemoveProperty(TransactionalObject* obj, Property *prop, bo
     checkNotFrozen(add ? "add a property" : "remove a property");
     if(transactionsWanted() && !isPerformingTransaction() && !d->activeUndoTransaction
             && !unsaved) {
-        if(!testStatus(Restoring) || testStatus(Importing)) {
+        if(!testStatus(Restoring) || testStatus(Importing) || testStatus(RecordedImport)) {
             int tid=0;
             const char *name = GetApplication().getActiveTransaction(&tid, this);
             if(name && tid>0)
@@ -3750,7 +3750,7 @@ void Document::_checkTransaction(DocumentObject* pcDelObj, const Property *What,
     // if the undo is active but no transaction open, open one!
     if (transactionsWanted() && !isPerformingTransaction()) {
         if (!d->activeUndoTransaction) {
-            if(!testStatus(Restoring) || testStatus(Importing)) {
+            if(!testStatus(Restoring) || testStatus(Importing) || testStatus(RecordedImport)) {
                 int tid=0;
                 const char *name = GetApplication().getActiveTransaction(&tid, this);
                 // None for this document: a recompute here that a step open

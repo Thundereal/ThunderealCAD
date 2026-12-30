@@ -652,6 +652,10 @@ private:
             {
                 Base::ObjectStatusLocker<App::Document::Status, App::Document>
                     guard(App::Document::Restoring, pcDoc);
+                // Recorded all the same, as in importFrom(): a crash lost what
+                // came in this way (1485)
+                Base::ObjectStatusLocker<App::Document::Status, App::Document>
+                    recorded(App::Document::RecordedImport, pcDoc);
                 if (!outerRestoring) {
                     for (auto obj : pcDoc->getObjects()) {
                         existingIds.insert(obj->getID());

@@ -1362,6 +1362,34 @@ void Application::importFrom(const char* FileName, const char* DocName, const ch
                         doc->openCommand(QT_TRANSLATE_NOOP("Command", "Import"));
                 }
 
+                // An import that stops midway keeps what came, and its step
+                // ends here all the same: by a script there is no command
+                // around it to end the step, and the next edit joined it
+                struct StepEnd
+                {
+                    std::string name;
+                    ~StepEnd()
+                    {
+                        auto doc = name.empty() ? nullptr
+                                                : App::GetApplication().getDocument(name.c_str());
+                        try {
+                            if (doc) {
+                                doc->commitTransaction();
+                            }
+                        }
+                        catch (Base::Exception& e) {
+                            e.ReportException();
+                        }
+                        // another exception may be on its way up through here
+                        catch (...) {
+                            Base::Console().Error("The step of the import could not be ended\n");
+                        }
+                    }
+                } stepEnd;
+                if (doc && !pendingCommand) {
+                    stepEnd.name = appDoc->getName();
+                }
+
                 // As in open(): what the import writes is not refused (1483)
                 App::Document::UserEditSuspend loading;
 
@@ -1374,6 +1402,10 @@ void Application::importFrom(const char* FileName, const char* DocName, const ch
                 {
                     Base::ObjectStatusLocker<App::Document::Status, App::Document>
                         guard(App::Document::Restoring, appDoc);
+                    // What comes in is in the step and in the log: without,
+                    // an undo left it there, and a crash lost it (1485)
+                    Base::ObjectStatusLocker<App::Document::Status, App::Document>
+                        recorded(App::Document::RecordedImport, appDoc);
                     if (DocName) {
                         Command::doCommand(Command::App, "%s.insert(%s,\"%s\")"
                                                     , Module, unicodepath.c_str(), DocName);
@@ -1408,6 +1440,7 @@ void Application::importFrom(const char* FileName, const char* DocName, const ch
 
                 // Commit the transaction
                 if (doc && !pendingCommand) {
+                    stepEnd.name.clear();
                     doc->commitCommand();
                 }
 

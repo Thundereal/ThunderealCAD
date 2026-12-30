@@ -1789,6 +1789,103 @@ class BlobAppearanceImageCases(BlobTestCase):
                         self.assertEqual(handle.read(), content)
                 self.assertEqual(self.look(whole), b"an image beside it")
 
+    def without(self, path, word, damaged):
+        """The file with the first image of that name taken out, or damaged"""
+        members = ArchiveMembers.members(path)
+        entry = [info.filename for info, _ in members if word in info.filename][0]
+        out = self.projectPath("without.TStd")
+        with zipfile.ZipFile(out, "w") as archive:
+            for info, data in members:
+                if info.filename != entry:
+                    archive.writestr(info, data)
+                elif damaged:
+                    info.compress_type = zipfile.ZIP_STORED
+                    archive.writestr(info, b"?" * len(data))
+        return out
+
+    def testALookWithoutItsImageIsALookStill(self):
+        """An image that is missing, or damaged, costs the image alone: the
+        colours, the transparency and the other images are what they were, and
+        a save writes them so (register 1341)"""
+        blue, red = (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)
+
+        def told(obj, faces):
+            looks = obj.ShapeAppearance
+            return [
+                (
+                    tuple(round(c, 2) for c in looks.getDiffuseColor(n)[:3]),
+                    round(looks.getTransparency(n), 2),
+                    self.look(obj, "normal", n),
+                    self.look(obj, "basecolor", n),
+                )
+                for n in range(faces)
+            ]
+
+        for faces in (1, 6):
+            for damaged in (False, True):
+                with self.subTest(faces=faces, damaged=damaged):
+                    doc = self.newDocument()
+                    obj = self.box(doc)
+                    if faces > 1:
+                        obj.ShapeAppearance = [
+                            FreeCAD.Material(DiffuseColor=red if n == 1 else blue)
+                            for n in range(faces)
+                        ]
+                    else:
+                        obj.ShapeAppearance.setDiffuseColor(0, blue)
+                        obj.ShapeAppearance.setTransparency(0, 0.5)
+                    self.put(obj, b"the first image")
+                    self.put(obj, b"another image", "normal")
+                    had = told(obj, faces)
+                    self.assertEqual(had[0][2:], (b"another image", b"the first image"))
+                    path = self.projectPath("look%d%d.TStd" % (faces, damaged))
+                    doc.saveAs(path)
+                    FreeCAD.closeDocument(doc.Name)
+                    path = self.without(path, ".basecolor", damaged)
+                    for n in range(3):
+                        doc = self.openDocument(path)
+                        self.assertEqual(
+                            told(doc.getObject("Whole"), faces),
+                            [look[:3] + ("lost",) for look in had],
+                            n,
+                        )
+                        path = self.projectPath("again%d%d%d.TStd" % (faces, damaged, n))
+                        doc.saveAs(path)
+                        FreeCAD.closeDocument(doc.Name)
+                    # The image put back into the last of them: it is named still
+                    with zipfile.ZipFile(path, "a") as archive:
+                        archive.writestr(BLOB_DIR + "/put-back.png", b"the first image")
+                    whole = self.openDocument(path).getObject("Whole")
+                    self.assertEqual(told(whole, faces), had)
+                    FreeCAD.closeDocument(whole.Document.Name)
+
+    def testALookWithoutItsMaterialXFileIsALookStill(self):
+        doc = self.newDocument()
+        obj = self.box(doc)
+        obj.ShapeAppearance.setDiffuseColor(0, (0.0, 0.0, 1.0))
+        looks = obj.ShapeAppearance
+        manifest = b"FreeCAD MaterialX 1\ndocument look.mtlx\n"
+        name = looks.insertTextureFile(self.image(manifest))
+        look = looks[0]
+        look.MaterialX = name
+        obj.ShapeAppearance = look
+        path = self.projectPath("materialx.TStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        members = ArchiveMembers.members(path)
+        entry = [info.filename for info, data in members if data == manifest][0]
+        path = self.without(path, entry, False)
+        for n in range(2):
+            whole = self.openDocument(path).getObject("Whole")
+            self.assertEqual(
+                tuple(round(c, 2) for c in whole.ShapeAppearance.getDiffuseColor(0)[:3]),
+                (0.0, 0.0, 1.0),
+            )
+            self.assertEqual(whole.ShapeAppearance[0].MaterialX, name)
+            path = self.projectPath("materialx%d.TStd" % n)
+            whole.Document.saveAs(path)
+            FreeCAD.closeDocument(whole.Document.Name)
+
     def testUndoToAnImageFromTheFile(self):
         doc = self.newDocument()
         self.put(self.box(doc), b"undone to")

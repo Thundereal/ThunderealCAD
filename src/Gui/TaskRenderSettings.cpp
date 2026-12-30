@@ -86,6 +86,11 @@ RenderSettingsWidget::RenderSettingsWidget(
     setWindowTitle(tr("Render settings"));
 
     auto grid = new QGridLayout(this);
+    // the task box around it has a margin of its own
+    QMargins around = grid->contentsMargins();
+    around.setLeft(4);
+    around.setRight(4);
+    grid->setContentsMargins(around);
     int row = 0;
 
     auto addOverride = [&](const QString &text) {

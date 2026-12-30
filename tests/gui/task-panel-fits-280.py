@@ -76,6 +76,11 @@ ON_MAC = {
         "Part_Chamfer, ('filletType', 'Two distances')": 350,
     },
 } if sys.platform == "darwin" else {}
+# Windows' own look puts the two arrows of a number side by side, 56 px beside it: a panel of
+# two columns of numbers with their units could go to 344 px by a cut number only (1116)
+ON_WINDOWS = {
+    "Classic": {"FEM_ConstraintElectromagnetic, Electromagnetic potential": 383},
+} if sys.platform == "win32" else {}
 # and what a native control's rectangle, or a line of text, goes past an edge there
 PAST = 3 if ON_MAC else 1
 # squeezed by 3 px there: the lowest of its letters are cut
@@ -132,7 +137,7 @@ def narrow(to=100):
 
 def widest(name):
     """How wide the dock may be with this panel at its least width"""
-    return max(MOST + AROUND, ON_MAC.get(LOOK, {}).get(name, 0) + 4)
+    return max(MOST + AROUND, (ON_MAC or ON_WINDOWS).get(LOOK, {}).get(name, 0) + 4)
 
 
 def laid(w):

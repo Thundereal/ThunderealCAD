@@ -2722,7 +2722,10 @@ void CmdFemPostFunctions::activated(int iMsg)
         double center[3];
         box.GetCenter(center);
 
-        if (iMsg == 0) {  // Plane
+        if (!box.IsValid()) {
+            // the pipeline has no data yet: the function keeps its own defaults
+        }
+        else if (iMsg == 0) {  // Plane
             doCommand(
                 Doc,
                 "App.ActiveDocument.%s.PlaneOrigin = App.Vector(%f, %f, %f)",

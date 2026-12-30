@@ -217,6 +217,7 @@ SET(FreeCADBase_UNITAPI_SRCS
     QuantityParser.l
     QuantityParser.y
     Unit.h
+    Utf8FileNames.h
     Unit.cpp
     UnitPyImp.cpp
 )

@@ -289,7 +289,7 @@ QString UndoRedoMenu::stepTip(const App::UndoStep& step)
             logRows->reload(row);
             firstLogRow = row;
         }
-        return logTips->text(row);
+        return logTips->words(row);
     }
     catch (const Base::Exception& e) {
         FC_ERR("undo list: " << e.what());

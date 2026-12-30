@@ -439,25 +439,41 @@ QString TransactionRowTips::record(int64_t seq) const
 
 QString TransactionRowTips::text(int64_t seq)
 {
+    auto cached = _made.find(seq);
+    if (cached != _made.end())
+        return cached->second;
+    const QStringList lines = summary(seq);
+    if (lines.isEmpty())
+        return {};
+    return _made[seq] = wrapToolTip(
+               (lines + QStringList {QString()} + fields(seq)).join(QLatin1Char('\n')), true);
+}
+
+QString TransactionRowTips::words(int64_t seq)
+{
+    auto cached = _madeWords.find(seq);
+    if (cached != _madeWords.end())
+        return cached->second;
+    const QStringList lines = summary(seq);
+    if (lines.isEmpty())
+        return {};
+    return _madeWords[seq] = wrapToolTip(lines.join(QLatin1Char('\n')), true);
+}
+
+QStringList TransactionRowTips::summary(int64_t seq) const
+{
     // The step in words (register 649 item 8, the user: "make it use human
     // readable words to describe the operations ... at least tell user which
     // objects/views involved, and what type of operation"): what it was and
     // where, a line for each object it changed -- made, deleted, changed, its
     // display -- and its recompute in one.
-    auto cached = _made.find(seq);
-    if (cached != _made.end())
-        return cached->second;
     auto doc = _doc();
     auto l = doc ? doc->getTransactionLog() : nullptr;
     const auto* head = _rows.rowHead(seq);
     if (!l || !head)
         return {};
-    if (head->record) {
-        const QString text = wrapToolTip((QStringList {record(seq), QString()}
-                                          + fields(seq)).join(QLatin1Char('\n')), true);
-        _made[seq] = text;
-        return text;
-    }
+    if (head->record)
+        return {record(seq)};
     const QString kind = _rows.cellText(seq, TxnKind);
     QString what;
     if (kind == QLatin1String("user")) {
@@ -655,8 +671,5 @@ QString TransactionRowTips::text(int64_t seq)
     catch (Base::Exception& e) {
         FC_ERR("transaction log view: " << e.what());
     }
-    lines << QString() << fields(seq);
-    const QString text = wrapToolTip(lines.join(QLatin1Char('\n')), true);
-    _made[seq] = text;
-    return text;
+    return lines;
 }

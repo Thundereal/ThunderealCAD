@@ -73,7 +73,8 @@ QString loggedName(App::Document* doc, App::TransactionLog* log, long cid,
 /** The tooltip of a row of a document's log: the step in words -- what it was
  * and where, the objects it made, deleted and changed -- and every field the
  * row has. The transaction panel has it on a row's Name (register 649 item 8,
- * 1301), the undo and redo lists on their steps (1385), which need no panel.
+ * 1301), the undo and redo lists the words on their steps (1385, 1463), which
+ * need no panel.
  *
  * Read from the log, over a list model that holds the rows, filtered or not;
  * nothing for a row the model does not have.
@@ -89,6 +90,8 @@ public:
 
     /// Row `seq`'s tooltip, made the first time it is asked for
     QString text(int64_t seq);
+    /// Its first part alone, the step in words, made as `text()` is
+    QString words(int64_t seq);
     /** What a record -- a grey row, one that changed nothing -- is, in
      * sentences a user can read (register 960): the Name's and the Kind's
      * tooltip, and what the value pane begins with when it is selected.
@@ -98,6 +101,7 @@ public:
     void clear()
     {
         _made.clear();
+        _madeWords.clear();
     }
 
     /// Row \a seq of \a store, its script left out; seq 0 for none
@@ -115,12 +119,16 @@ public:
     static int64_t stepRow(App::TransactionStore& store, int64_t seq);
 
 private:
+    /// The step in words, a line for what it was and one for each change;
+    /// nothing for a row there is not
+    QStringList summary(int64_t seq) const;
     /// Every field of the row that has a text, a line each (register 1301)
     QStringList fields(int64_t seq) const;
 
     std::function<App::Document*()> _doc;
     const TransactionListModel& _rows;
     std::map<int64_t, QString> _made;
+    std::map<int64_t, QString> _madeWords;
 };
 
 }  // namespace Gui

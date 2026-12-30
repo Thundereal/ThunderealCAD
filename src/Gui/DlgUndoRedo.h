@@ -47,10 +47,11 @@ namespace Dialog {
  * 12.11), as one undo takes them: picking the row takes the edit, and
  * hovering it opens its steps, to undo the edit down to one of them.
  *
- * A step's tooltip is the one its row has in the transaction panel (register
- * 1385), read from the document's log when it is hovered; the panel need not
- * be there. An edit's row lists its steps. Where the log has no row for a
- * step -- it is off, or let go of it -- or is busy writing, there is none.
+ * A step's tooltip says what it changed, as its row's in the transaction
+ * panel begins (register 1385, 1463), read from the document's log when it is
+ * hovered; the panel need not be there. An edit's row lists its steps. Where
+ * the log has no row for a step -- it is off, or let go of it -- or is busy
+ * writing, there is none.
  */
 class UndoRedoMenu : public QMenu
 {

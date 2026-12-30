@@ -6272,6 +6272,9 @@ fc_add_gui_test(GuiBimToolsGiveWay_tests_run bim-tools-give-way.py --timeout 300
 # (register 1511)
 fc_add_gui_test(GuiGroupListsItsMembersAfterRecompute_tests_run
                 group-lists-its-members-after-recompute.py --timeout 180)
+# ... and where the recompute is broken off or has a failed object in it (1517)
+fc_add_gui_test(GuiPartUnderItsAssemblyBrokenOff_tests_run
+                part-under-its-assembly-broken-off.py --timeout 180)
 
 # The exploded view's "Align to...": the dragger goes to the element's point
 # under the pointer; each move raised a TypeError (register 1017)

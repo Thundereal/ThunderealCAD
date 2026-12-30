@@ -1547,6 +1547,10 @@ if FreeCAD.GuiUp:
 
             self._cleanup_snapper()
 
+        def finish(self, cont=False):
+            """End the picking, for a tool of Draft that is started meanwhile."""
+            self._cleanup_snapper()
+
         def _cleanup_snapper(self, _arg=None):
             """Terminates the interaction loop and destroys trackers safely."""
             self.btn_pick.setChecked(False)

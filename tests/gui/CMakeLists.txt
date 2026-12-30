@@ -6264,6 +6264,10 @@ fc_add_gui_test(GuiPanelsKnowTheirNames_tests_run panels-know-their-names.py
 fc_add_gui_test(GuiPointsArePickedWithTheMouse_tests_run points-are-picked-with-the-mouse.py
                 --timeout 180)
 
+# BIM's Wall, Window, Column and others, waiting for a point, end when Line or
+# another workbench is started (register 1519)
+fc_add_gui_test(GuiBimToolsGiveWay_tests_run bim-tools-give-way.py --timeout 300)
+
 # A group lists its new member, though it was asked while the recompute ran
 # (register 1511)
 fc_add_gui_test(GuiGroupListsItsMembersAfterRecompute_tests_run

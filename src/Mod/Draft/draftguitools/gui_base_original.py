@@ -103,7 +103,7 @@ class DraftTool:
             then we can use `Draft_Move` while setting `is_subtool` to `True`.
         """
         if App.activeDraftCommand and not is_subtool:
-            App.activeDraftCommand.finish()
+            gui_utils.finish_active_command()
         App.activeDraftCommand = self
 
         # The Part module is first initialized when using any Gui Command

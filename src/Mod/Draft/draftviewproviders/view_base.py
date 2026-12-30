@@ -441,8 +441,7 @@ class ViewProviderDraft(object):
             "BSpline",
             "BezCurve",
         ):
-            if hasattr(App, "activeDraftCommand") and App.activeDraftCommand:
-                App.activeDraftCommand.finish()
+            gui_utils.finish_active_command()
             Gui.Control.closeDialog()
             if hasattr(self, "wb_before_edit"):
                 Gui.activateWorkbench(self.wb_before_edit.name())

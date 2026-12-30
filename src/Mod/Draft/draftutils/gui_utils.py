@@ -1022,6 +1022,22 @@ def find_coin_node_by_name(parent, name):
 # Code by Chris Hennes (chennes).
 # See https://forum.freecad.org/viewtopic.php?p=656362#p656362.
 # Used to fix https://github.com/FreeCAD/FreeCAD/issues/10469.
+def finish_active_command():
+    """End the tool that has the 3D view, if there is one.
+
+    Draft's own tools have a finish(). BIM's take a point by Snapper.getPoint(),
+    and are cancelled by the task panel that goes with it, as Esc does.
+    """
+    command = getattr(App, "activeDraftCommand", None)
+    if command is None:
+        return
+    if hasattr(command, "finish"):
+        command.finish()
+    else:
+        Gui.draftToolBar.escape()
+        App.activeDraftCommand = None
+
+
 def end_all_events():
     view = get_3d_view()
     if view is None:

@@ -84,7 +84,7 @@ class Draft_SelectPlane:
 
         # Finish active Draft command if any
         if App.activeDraftCommand is not None:
-            App.activeDraftCommand.finish()
+            gui_utils.finish_active_command()
 
         App.activeDraftCommand = self
         self.call = None

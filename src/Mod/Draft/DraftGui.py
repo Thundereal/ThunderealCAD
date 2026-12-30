@@ -51,6 +51,7 @@ import FreeCADGui
 import DraftVecUtils
 import WorkingPlane
 from draftguitools.gui_field_locks import InputFieldLockGroup
+from draftutils import gui_utils
 from draftutils import params
 from draftutils import utils
 from draftutils.todo import todo
@@ -2114,7 +2115,7 @@ class DraftToolBar:
     def Deactivated(self):
         if FreeCAD.activeDraftCommand is not None:
             self.continueMode = False
-            FreeCAD.activeDraftCommand.finish()
+            gui_utils.finish_active_command()
         FreeCADGui.Control.clearTaskWatcher()
         # self.tray = None
         if hasattr(self, "tray"):

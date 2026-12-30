@@ -51,6 +51,7 @@ import PySide.QtGui as QtGui
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from draftutils import gui_utils
 from draftutils import params
 from draftutils import utils
 from draftutils.translate import translate
@@ -266,8 +267,7 @@ class ViewProviderDraftAnnotation(object):
         if mode != 0:
             return None
 
-        if hasattr(App, "activeDraftCommand") and App.activeDraftCommand:
-            App.activeDraftCommand.finish()
+        gui_utils.finish_active_command()
         Gui.Control.closeDialog()
         if hasattr(self, "wb_before_edit"):
             Gui.activateWorkbench(self.wb_before_edit.name())

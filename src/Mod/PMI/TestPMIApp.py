@@ -12,6 +12,7 @@ from PMITests.TestModel import (  # noqa: F401
     TestEdges,
     TestFormedAngle,
     TestModel,
+    TestPlacesPutBack,
     TestPresentation,
     TestQuery,
     TestRepair,

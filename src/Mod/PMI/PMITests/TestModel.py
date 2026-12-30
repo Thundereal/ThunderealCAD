@@ -4071,6 +4071,107 @@ class TestUndone(unittest.TestCase):
                 self.assertAlmostEqual(dim.Nominal.Value, value)
 
 
+class TestPlacesPutBack(unittest.TestCase):
+    """A step that touches the automatic callouts of a set, undone, redone or
+    cancelled: they stand where they stood, and a recompute moves none. Where
+    the step did not place them again none waits for one either (register 1489);
+    where it did, they are left as its recompute found them: touched"""
+
+    def setUp(self):
+        self.doc = App.newDocument("PMIPutBack")
+        self.addCleanup(App.closeDocument, self.doc.Name)
+        self.doc.UndoMode = 1
+        self.box = self.doc.addObject("Part::Box", "Box")
+        self.box.Length, self.box.Width, self.box.Height = 60, 40, 20
+        self.set = self.doc.addObject("PMI::AnnotationSet", "PMI")
+        self.set.Part = self.box
+        for i in range(3):
+            self.note("Note%d" % i)
+        self.doc.recompute()
+        self.doc.clearUndos()
+
+    def note(self, name):
+        note = self.doc.addObject("PMI::Note", name)
+        self.set.addObject(note)
+        note.Text = [name]
+        note.References = [(self.box, ("Face6",))]
+        return note
+
+    def places(self):
+        return {o.Name: App.Placement(o.Plane) for o in self.set.Group}
+
+    def touched(self):
+        return [o.Name for o in self.set.Group if "Touched" in o.State]
+
+    def assertSettled(self, places):
+        """They stand there, and a recompute moves none"""
+        for _ in range(2):
+            now = self.places()
+            self.assertEqual(sorted(now), sorted(places))
+            for name, place in places.items():
+                self.assertTrue(now[name].isSame(place, 1e-7), name)
+                self.doc.getObject(name).touch()
+            self.doc.recompute()
+
+    def step(self, change, inside):
+        """The change as one step, recomputed in it or after it; the places before and after"""
+        before = self.places()
+        self.doc.openTransaction("Change")
+        change()
+        if inside:
+            self.doc.recompute()
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return before, self.places()
+
+    def test_undone_and_redone(self):
+        def move():
+            self.doc.Note0.Plane = App.Placement(V(200, 200, 50), App.Rotation())
+
+        for what, change, moves in (
+            ("one made", lambda: self.note("More"), False),
+            ("one deleted", lambda: self.doc.removeObject("Note0"), True),
+            ("one moved away", move, True),
+        ):
+            for inside in (True, False):
+                with self.subTest(what, recomputed="in the step" if inside else "after it"):
+                    before, after = self.step(change, inside)
+                    same = after["Note2"].isSame(before["Note2"], 1e-7)
+                    self.assertEqual(same, not moves)  # the instrument
+                    self.doc.undo()
+                    if not moves:
+                        self.assertEqual(self.touched(), [])
+                    self.assertSettled(before)
+                    self.doc.clearUndos()
+
+    def test_cancelled(self):
+        before = self.places()
+        self.doc.openTransaction("Never")
+        self.note("More")
+        self.doc.recompute()
+        self.doc.abortTransaction()
+        self.assertEqual(self.touched(), [])
+        self.assertSettled(before)
+        self.doc.openTransaction("Never")
+        self.doc.removeObject("Note0")
+        self.doc.recompute()
+        self.assertFalse(self.places()["Note2"].isSame(before["Note2"], 1e-7))
+        self.doc.abortTransaction()
+        self.assertSettled(before)
+
+    def test_redone(self):
+        for change in (lambda: self.note("More"), lambda: self.doc.removeObject("Note0")):
+            _before, after = self.step(change, True)
+            self.doc.undo()
+            self.doc.redo()
+            self.assertEqual(self.touched(), [])
+            self.assertSettled(after)
+
+    def test_deleted_by_hand_frees_its_slot(self):
+        self.doc.removeObject("Note0")
+        self.assertEqual(self.touched(), ["Note1", "Note2"])
+
+
 class TestAngleSide(unittest.TestCase):
     """Register 887: two faces are at an angle and at its supplement. A dimension
     keeps to the one it measures when the model changes, across 90 too: a file's

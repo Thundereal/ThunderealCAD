@@ -5348,6 +5348,10 @@ fc_add_gui_test(GuiPMIDatumLetter_tests_run pmi-datum-letter.py --timeout 200)
 # by the vg renderer; the 3D value changed, the drawing follows.
 fc_add_gui_test(GuiPMITechDrawCallouts_tests_run pmi-techdraw-callouts.py --timeout 240)
 
+# register 1481: a PMI view whose cut is tilted against it is drawn whole on a page, and one
+# notice says which and what helps, not again while nothing changed
+fc_add_gui_test(GuiPMITechDrawTiltedCut_tests_run pmi-techdraw-tilted-cut.py --timeout 300)
+
 # A TechDraw page from PMI views (docs/GDandT.md sec 9 item 6): the command
 # makes a view per PMI view, a section for a clipped one; once projected,
 # each gets what its PMI view shows.

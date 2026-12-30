@@ -350,6 +350,7 @@ def drags(doc, front, gview, second):
           doc.UndoCount == steps + 1 and near(camera(gview), was), doc.UndoCount - steps)
     tilts = [field(n).property("rawValue") for n in ("PMIClipTiltUp", "PMIClipTiltSide")]
     check("Tilt has it", abs(math.hypot(*tilts) - tilt) < 2, (tilts, tilt))
+    check("and the line for a tilted cut is there", "Tilted" in field("PMIClipHint").text())
 
 
 def side_of(plane):
@@ -366,13 +367,22 @@ def numbers(doc, part, front, gview):
 
     one_step("Face the Reader", lambda: push("PMIClipFace"))
     check("it faces the reader", side(front).isEqual(V(0, -1, 0), 1e-9), side(front))
+    check("and the line for a tilted cut is gone", "Tilted" not in field("PMIClipHint").text())
     said = [field(n).findChild(QtWidgets.QLineEdit).text()
             for n in ("PMIClipTiltUp", "PMIClipTiltSide")]
     check("and Tilt says nought, without a minus", all(t.startswith("0") for t in said), said)
     one_step("a position typed", lambda: type_in("PMIClipPosition", "25"))
     check("the cut is there", through(front, V(0, 25, 0)), front.ClipPlane)
     at = front.ClipPlane.Base
+    high = panel().height()
+    check("square to the reader, no word of a tilt",
+          "Tilted" not in field("PMIClipHint").text(), field("PMIClipHint").text())
     one_step("a tilt typed", lambda: type_in("PMIClipTiltUp", "30"))
+    check("tilted, a line says what a drawing page makes of it, and the panel stands still (1494)",
+          "Tilted" in field("PMIClipHint").text() and "Face the Reader" in
+          field("PMIClipHint").text() and panel().height() == high,
+          (field("PMIClipHint").text(), panel().height(), high))
+    panel().grab().save(os.path.join(OUT, "tilted.png"))
     check("the cut leans by it, about the handle",
           abs(math.degrees(side(front).getAngle(V(0, -1, 0))) - 30) < 1e-6
           and through(front, at), (side(front), front.ClipPlane.Base))

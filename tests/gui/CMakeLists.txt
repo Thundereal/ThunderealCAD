@@ -770,6 +770,10 @@ fc_add_gui_test(GuiTechDrawTreeHoverLightsLabel_tests_run techdraw-tree-hover-li
 fc_add_gui_test(GuiTechDrawWorkbenchWithItsPage_tests_run techdraw-workbench-with-its-page.py
                 --timeout 280)
 
+# Broken View finds the sketch that marks the break, selected by an edge or in a part.
+fc_add_gui_test(GuiTechDrawBrokenViewFindsTheBreak_tests_run techdraw-broken-view-finds-the-break.py
+                --timeout 200)
+
 # Entry 219: a double click on a dimension while a projection group is in
 # edit ends the group's edit, its change kept, and edits the dimension.
 fc_add_gui_test(GuiTechDrawDimensionEditEndsGroupEdit_tests_run techdraw-dimension-edit-ends-group-edit.py

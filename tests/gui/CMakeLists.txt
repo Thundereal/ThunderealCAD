@@ -4936,7 +4936,7 @@ fc_add_gui_test(GuiTaskDockWidthKept_tests_run task-dock-width-kept.py --timeout
 fc_add_gui_test(GuiTaskDockSmallWidening_tests_run task-dock-small-widening.py --timeout 300)
 # A dock opened for the first time is as high as it asks to be, in a new profile
 # and in one with a saved layout; a height the user dragged stays (register 942).
-# Nine sessions, one after another
+# Ten sessions, one after another
 fc_add_gui_test(GuiDockOpensAtItsOwnHeight_tests_run dock-opens-at-its-own-height.py
                 --timeout 900)
 # A panel that was a window of its own once, given back to the main window by a

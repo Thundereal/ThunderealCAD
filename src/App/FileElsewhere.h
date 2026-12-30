@@ -49,6 +49,7 @@ struct AppExport DiskStamp
     int64_t size {-1};
     int64_t mtime {0};   ///< nanoseconds
     uint64_t inode {0};
+    bool folder {false};    ///< a project directory, by its Document.xml
 
     bool valid() const { return size >= 0; }
     bool sameAs(const DiskStamp& other) const

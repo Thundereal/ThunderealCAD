@@ -775,6 +775,17 @@ private:
     /// Ask for user interaction if saving has failed
     bool askIfSavingFailed(const QString&);
 
+public:
+    /** A save by the command that `call` begins, up to its last parameter:
+     * "App.getDocument('x').saveAs('path'". Where it is refused for files that cannot
+     * be read now, the user is asked once whether to save without them
+     * (docs/TransactionLogJournal.md sec 38.25). False where not; any other failure is
+     * thrown on.
+     */
+    static bool runSave(const App::Document* doc, const std::string& call, bool hasParameters);
+
+private:
+
     /// End one edit of this document, and the document's edit with its last
     void _resetEditSession(EditSession *s);
     /// End the edit \a s as resetEdit() ends the one it picks

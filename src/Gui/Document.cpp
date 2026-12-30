@@ -3040,6 +3040,60 @@ App::Document* Document::getDocument() const
     return d->_pcDocument;
 }
 
+bool Document::runSave(const App::Document* doc, const std::string& call, bool hasParameters)
+{
+    try {
+        Command::doCommand(Command::Doc, "%s)", call.c_str());
+        return true;
+    }
+    catch (const Base::Exception& e) {
+        const auto files = doc->getFilesNotRead();
+        if (files.empty())
+            throw;
+        e.ReportException();
+        QStringList owners;
+        for (const auto& file : files.files) {
+            for (const auto& referrer : file.referrers) {
+                const auto obj = referrer.id ? doc->getObjectByID(referrer.id) : nullptr;
+                const QString name = QString::fromUtf8(
+                    obj ? obj->Label.getValue() : referrer.name.c_str());
+                if (!owners.contains(name))
+                    owners << name;
+            }
+        }
+        constexpr int most = 5;
+        const int more = static_cast<int>(owners.size()) - most;
+        QString named = QStringList(owners.mid(0, most)).join(QStringLiteral(", "));
+        if (more > 0)
+            named = QObject::tr("%1 and %n more", "objects", more).arg(named);
+        QStringList what;
+        if (!files.files.empty())
+            what << QObject::tr("%n file(s) of the document's folder cannot be read now, of: %1", "",
+                                static_cast<int>(files.files.size())).arg(named);
+        if (files.older)
+            what << QObject::tr("%n file(s) of older states in the document's history cannot be "
+                                "read now", "", static_cast<int>(files.older));
+        QMessageBox box(QMessageBox::Question, QObject::tr("Save without these files?"),
+                        what.join(QStringLiteral("\n")), QMessageBox::Yes | QMessageBox::No,
+                        getMainWindow());
+        box.setTextFormat(Qt::PlainText);
+        box.setInformativeText(
+            QObject::tr("Another program may have them open, or the folder is not to be reached. "
+                        "Nothing was saved yet.\n\nSave without them? They will be missing in what "
+                        "is saved. The open document keeps them, and a later save has them again "
+                        "once they can be read."));
+        box.setDefaultButton(QMessageBox::No);
+        box.setEscapeButton(QMessageBox::No);
+        if (box.exec() != QMessageBox::Yes) {
+            getMainWindow()->showMessage(QObject::tr("Saving aborted"), 2000);
+            return false;
+        }
+    }
+    Command::doCommand(Command::Doc, "%s%sleaveOutUnread=True)", call.c_str(),
+                       hasParameters ? ", " : "");
+    return true;
+}
+
 bool Document::askIfSavingFailed(const QString& error)
 {
     int ret = QMessageBox::question(
@@ -3753,7 +3807,9 @@ bool Document::save()
                 }
 
                 SaveTarget target(doc);
-                Command::doCommand(Command::Doc,"App.getDocument(\"%s\").save()",doc->getName());
+                if (!runSave(doc, "App.getDocument(\"" + std::string(doc->getName()) + "\").save(",
+                             false))
+                    return false;
                 auto gdoc = Application::Instance->getDocument(doc);
                 if (gdoc)
                     gdoc->setModified(false);
@@ -4090,8 +4146,9 @@ bool Document::saveAs()
             // takes it from there: into SaveSchemaVersion, and back out of it
             // where nothing could be written
             std::string literal = Base::Tools::pythonLiteral(fn);
-            Command::doCommand(Command::Doc,"App.getDocument(\"%s\").saveAs(%s)"
-                                           , DocName, literal.c_str());
+            if (!runSave(d->_pcDocument,
+                         "App.getDocument(\"" + std::string(DocName) + "\").saveAs(" + literal, true))
+                return false;
             // App::Document::saveAs() may modify the passed file name
             fi.setFile(QString::fromUtf8(d->_pcDocument->FileName.getValue()));
             setModified(false);
@@ -4185,7 +4242,8 @@ void Document::saveAll()
                 Command::doCommand(Command::Doc,"App.getDocument('%s').recompute()",doc->getName());
             }
             SaveTarget target(doc);
-            Command::doCommand(Command::Doc,"App.getDocument('%s').save()",doc->getName());
+            if (!runSave(doc, "App.getDocument('" + std::string(doc->getName()) + "').save(", false))
+                break;
             gdoc->setModified(false);
             target.report();
         }
@@ -4265,8 +4323,9 @@ bool Document::saveCopy()
         Gui::WaitCursor wc;
         std::string pyfn = Base::Tools::pythonLiteral(fn);
         try {
-            Command::doCommand(Command::Doc,"App.getDocument(\"%s\").saveCopy(%s)"
-                                           , DocName, pyfn.c_str());
+            if (!runSave(d->_pcDocument,
+                         "App.getDocument(\"" + std::string(DocName) + "\").saveCopy(" + pyfn, true))
+                return false;
             // as a script's copy is reported
             if (!untold.isEmpty())
                 Base::Console().warning(getDocument()->Label.getStrValue(),

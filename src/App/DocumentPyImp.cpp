@@ -198,17 +198,20 @@ bool refusedNow(App::Document* doc, const char* verb)
 }
 }  // namespace
 
-PyObject*  DocumentPy::save(PyObject * args)
+PyObject*  DocumentPy::save(PyObject * args, PyObject * kwd)
 {
     // The window's own saves come through here too, with a scope open
     const bool byScript = !App::SaveTrigger::active();
     PythonSaveTrigger trigger;
-    if (!PyArg_ParseTuple(args, ""))
+    PyObject* leaveOut = Py_False;
+    static const std::array<const char*, 2> kwlist {"leaveOutUnread", nullptr};
+    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "|O!", kwlist, &PyBool_Type, &leaveOut))
         return nullptr;
     if (refusedNow(getDocumentPtr(), "save"))
         return nullptr;
 
     PY_TRY {
+        Document::LeaveOutUnread without(*getDocumentPtr(), Base::asBoolean(leaveOut));
         if (!(byScript ? getDocumentPtr()->saveNamed() : getDocumentPtr()->save())) {
             if (getDocumentPtr()->testStatus(Document::VersionDoc))
                 PyErr_SetString(PyExc_ValueError,
@@ -229,13 +232,16 @@ PyObject*  DocumentPy::save(PyObject * args)
     Py_Return;
 }
 
-PyObject*  DocumentPy::saveAs(PyObject * args)
+PyObject*  DocumentPy::saveAs(PyObject * args, PyObject * kwd)
 {
     // The window's own saves come through here too, with a scope open
     const bool byScript = !App::SaveTrigger::active();
     PythonSaveTrigger trigger;
     char* fn;
-    if (!PyArg_ParseTuple(args, "et", "utf-8", &fn))
+    PyObject* leaveOut = Py_False;
+    static const std::array<const char*, 3> kwlist {"path", "leaveOutUnread", nullptr};
+    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "et|O!", kwlist, "utf-8", &fn, &PyBool_Type,
+                                             &leaveOut))
         return nullptr;
 
     std::string utf8Name = fn;
@@ -244,6 +250,7 @@ PyObject*  DocumentPy::saveAs(PyObject * args)
         return nullptr;
 
     PY_TRY {
+        Document::LeaveOutUnread without(*getDocumentPtr(), Base::asBoolean(leaveOut));
         if (byScript)
             getDocumentPtr()->saveAsNamed(utf8Name.c_str());
         else
@@ -252,19 +259,24 @@ PyObject*  DocumentPy::saveAs(PyObject * args)
     }PY_CATCH
 }
 
-PyObject*  DocumentPy::saveCopy(PyObject * args)
+PyObject*  DocumentPy::saveCopy(PyObject * args, PyObject * kwd)
 {
     // The window's own saves come through here too, with a scope open
     const bool byScript = !App::SaveTrigger::active();
     PythonSaveTrigger trigger;
     char* fn;
     PyObject* withHistory = Py_True;
-    if (!PyArg_ParseTuple(args, "s|O!", &fn, &PyBool_Type, &withHistory))
+    PyObject* leaveOut = Py_False;
+    static const std::array<const char*, 4> kwlist {"path", "withHistory", "leaveOutUnread",
+                                                    nullptr};
+    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "s|O!O!", kwlist, &fn, &PyBool_Type,
+                                             &withHistory, &PyBool_Type, &leaveOut))
         return nullptr;
     if (refusedNow(getDocumentPtr(), "save a copy of"))
         return nullptr;
 
     PY_TRY {
+        Document::LeaveOutUnread without(*getDocumentPtr(), Base::asBoolean(leaveOut));
         if (byScript)
             getDocumentPtr()->saveCopyNamed(fn, Base::asBoolean(withHistory));
         else

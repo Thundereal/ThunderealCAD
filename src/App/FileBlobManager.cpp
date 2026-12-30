@@ -1416,6 +1416,7 @@ void FileBlobManager::beginSave(Base::Writer& writer)
     _saveRefs.clear();
     _saveUnread.clear();
     _saveExts.clear();
+    _leftOut.clear();
     // Decided once, before a single referrer has been written. Below schema 5
     // the properties still carry their own copies; above ForceXML level 3 the
     // caller wants a document that carries its content inside the XML, which
@@ -1494,6 +1495,9 @@ void FileBlobManager::noteReferenced(const FileBlobHandle& blob, const BlobRefer
     // Replaced entry released after the lock, see beginSave().
     FileBlobHandle expiring;
     std::lock_guard<std::mutex> guard(_mutex);
+    if (_leftOut.count(blob->hash())) {
+        return;
+    }
     auto& slot = _saveSet[blob->hash()];
     expiring = std::move(slot);
     slot = blob;
@@ -3094,14 +3098,78 @@ bool FileBlobManager::takenAtOpen()
     return _takenAtOpen.exchange(false);
 }
 
-void FileBlobManager::checkTaken()
+void FileBlobManager::takeOutsideEdits(bool on)
 {
+    _taking = on;
+    if (on) {
+        std::lock_guard<std::mutex> guard(_mutex);
+        _refusedPaths.clear();
+    }
+}
+
+FilesNotRead FileBlobManager::findNotRead(const std::string& folder, bool leaveOut)
+{
+    std::string own;
+    std::map<std::string, BlobIndexEntry> previous;
+    if (!folder.empty()) {
+        own = FileHistory::canonicalPath(folder) + "/" + archivePrefix();
+        previous = readIndex(own + indexName());
+    }
     std::set<std::string> refused;
     {
         std::lock_guard<std::mutex> guard(_mutex);
-        refused.swap(_refusedPaths);
+        refused = _refusedPaths;
     }
-    if (!_passedOver && refused.empty()) {
+    FilesNotRead found;
+    for (const auto& blob : collected()) {
+        if (!blob->inPlace()
+            || !((refused.count(blob->_path) && !blob->holds()) || blob->isRefused())) {
+            continue;
+        }
+        const std::string name = Base::FileInfo(blob->_path).fileName();
+        if (!own.empty() && blob->_path == own + name) {
+            // One of this folder stays where it is, and so does its line in the index
+            const auto it = previous.find(name);
+            if (it != previous.end() && it->second.hash == blob->hash()
+                && Base::FileInfo(blob->_path).exists()) {
+                continue;
+            }
+        }
+        std::vector<BlobReferrer> referrers;
+        {
+            std::lock_guard<std::mutex> guard(_mutex);
+            const auto it = _saveRefs.find(blob->hash());
+            if (it != _saveRefs.end()) {
+                referrers = it->second;
+            }
+            if (leaveOut) {
+                _leftOut.insert(blob->hash());
+            }
+        }
+        if (referrers.empty()) {
+            ++found.older;
+        }
+        else {
+            found.files.push_back({archivePrefix() + name, std::move(referrers)});
+        }
+        if (leaveOut) {
+            dropReferenced(blob);
+        }
+    }
+    std::sort(found.files.begin(), found.files.end(),
+              [](const auto& a, const auto& b) { return a.name < b.name; });
+    return found;
+}
+
+bool FileBlobManager::isLeftOut(const FileBlobHandle& blob) const
+{
+    std::lock_guard<std::mutex> guard(_mutex);
+    return blob && _leftOut.count(blob->hash()) != 0;
+}
+
+void FileBlobManager::checkTaken()
+{
+    if (!_passedOver) {
         return;
     }
     for (const auto& blob : collected()) {
@@ -3114,13 +3182,6 @@ void FileBlobManager::checkTaken()
             if (!_saveRefs.count(blob->hash())) {
                 continue;
             }
-        }
-        if (refused.count(blob->_path)) {
-            changedOutside();
-            THROWM(Base::FileSystemError, "Not saved: " + refusedText(*blob))
-        }
-        if (!_passedOver) {
-            continue;
         }
         changedOutside();
         THROWM(Base::RuntimeError,
@@ -3143,6 +3204,13 @@ void FileBlobManager::dropChanged(const std::string& own)
                 THROWM(Base::FileSystemError, "Not saved: " + refusedText(*blob))
             }
             continue;
+        }
+        if (here) {
+            // Changed to nobody knows what (findNotRead()): the next open takes it
+            std::lock_guard<std::mutex> guard(_mutex);
+            if (_refusedPaths.count(blob->_path)) {
+                continue;
+            }
         }
         // The present values took what is there now, or the save was refused
         // (checkTaken()): this is an older one, that the history names

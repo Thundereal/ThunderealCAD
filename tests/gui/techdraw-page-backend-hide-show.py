@@ -47,6 +47,9 @@ GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General"
 KEYS = (("PageRendererVg", False), ("PageRendererVgComposite", True),
         ("PageRendererVgVerify", False))
 HAD = [GEN.GetBool(k, d) for k, d in KEYS]
+# The page's window hidden, the 3D view is the active one: the workbench would
+# change with it (register 1477), and the tool bars' rows, and so the page's size
+GEN.SetBool("PageActivatesWorkbench", False)
 VIEW_X, VIEW_Y = 150.0, 105.0
 # around the view, all on the sheet: the part is 80 x 50 seen from the front
 INK_HALF_W, INK_HALF_H = 50.0, 35.0

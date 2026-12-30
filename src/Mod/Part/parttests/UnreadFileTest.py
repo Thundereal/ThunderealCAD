@@ -11,11 +11,15 @@ Such a value is lost as one is whose file is not there, with its own reason, and
 file is written back as it was found, for a repair, until the object has a value again.
 """
 
+import functools
 import json
 import os
 import re
+import shutil
+import struct
 import subprocess
 import sys
+import unittest
 import zipfile
 
 import FreeCAD
@@ -205,10 +209,10 @@ class UnreadFileTest(_Base):
             self.assertFalse(doc.getObject(obj).isValid(), obj)
             self.assertIn(obj + ": " + WHY[prop], doc.getObject(obj).getStatusString())
 
-    def assertKept(self, path, before):
+    def assertKept(self, path, before, values=None):
         """The files are in the archive as they were"""
         was, now = _Saved(before), _Saved(path)
-        for value in self.VALUES:
+        for value in self.VALUES if values is None else values:
             self.assertEqual(now.name(*value), was.name(*value))
             self.assertEqual(now.entry(*value), was.entry(*value))
             self.assertEqual(
@@ -529,6 +533,108 @@ class UnreadFileTest(_Base):
                     doc = FreeCAD.openDocument(path)
                     self.assertNotIn(0, [self.size(doc, *value) for value in self.VALUES])
                     self.assertTrue(all(obj.isValid() for obj in doc.Objects))
+                    FreeCAD.closeDocument(doc.Name)
+
+    def spaced(self, ext):
+        """The file made() with room between its entries, as those of a large document
+        have: a reader takes more than it is asked for"""
+        path = self.path("spaced" + ext)
+        with zipfile.ZipFile(path, "w") as out:
+            for info, data in ArchiveMembers.members(self.made(ext)):
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.extra = struct.pack("<HH", 0x9999, 60000) + bytes(60000)
+                out.writestr(info, data)
+        return path
+
+    def failing(self, path):
+        """The disk gives every byte of the file but those of the VALUES' entries, until
+        what this gives is called"""
+        import msvcrt
+
+        saved = _Saved(path)
+        pieces = []
+        for value in self.VALUES:
+            data = stored(path, saved.entry(*value))[3]
+            with open(path, "rb") as file:
+                pieces.append((file.read().index(data), len(data)))
+        file = open(path, "r+b")
+        for at, size in pieces:
+            file.seek(at)
+            msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, size)
+
+        def whole():
+            if not file.closed:
+                for at, size in pieces:
+                    file.seek(at)
+                    msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, size)
+                file.close()
+
+        self.addCleanup(whole)
+        return whole
+
+    def notGiven(self, doc):
+        """None has a value. Those put off until they are needed, which say so"""
+        put_off = []
+        for obj, prop in self.VALUES:
+            try:
+                self.assertEqual(self.size(doc, obj, prop), 0, obj)
+            except OSError as error:
+                self.assertIn("cannot be read now", str(error))
+                put_off.append((obj, prop))
+            else:
+                self.assertIn(obj + ": " + WHY[prop], doc.getObject(obj).getStatusString())
+        return put_off
+
+    @unittest.skipUnless(sys.platform == "win32", "no piece of a file can be kept from us here")
+    def testAFailingDiskIsNoDamage(self):
+        """What it did not give is asked for again by a save, which is refused while it
+        does not, or goes without by the user's word"""
+        for ext in FORMATS:
+            for own in (False, True):
+                with self.subTest(ext=ext, own=own):
+                    made = self.spaced(ext)
+                    path = self.path("failing%d%s" % (own, ext))
+                    shutil.copyfile(made, path)
+                    with open(path, "rb") as file:
+                        was = file.read()
+                    whole = self.failing(path)
+                    doc = FreeCAD.openDocument(path)
+                    put_off = self.notGiven(doc)
+                    to = path if own else self.path("saved" + ext)
+                    save = doc.save if own else functools.partial(doc.saveCopy, to)
+                    with self.assertRaisesRegex(Exception, "Not saved.*cannot be read now") as ctx:
+                        save()
+                    for obj, _prop in self.VALUES:
+                        self.assertIn("(%s)" % obj, str(ctx.exception))
+                    if own:
+                        whole()
+                        with open(path, "rb") as file:
+                            self.assertEqual(file.read(), was)
+                        # One put off until it is needed is read in the same session
+                        for value in put_off:
+                            self.assertNotEqual(self.size(doc, *value), 0, value)
+                            self.assertTrue(doc.getObject(value[0]).isValid(), value)
+                    else:
+                        self.assertFalse(os.path.exists(to))
+                        # Without them, which the next open says
+                        save(leaveOutUnread=True)
+                        left = FreeCAD.openDocument(to)
+                        for obj, prop in self.VALUES:
+                            self.assertEqual(self.size(left, obj, prop), 0)
+                            self.assertFalse(left.getObject(obj).isValid(), obj)
+                        FreeCAD.closeDocument(left.Name)
+                        whole()
+                    # The disk gives them again
+                    save()
+                    # One read since is written as any shape is, from what it is now
+                    read = put_off if own else []
+                    self.assertKept(to, made, [v for v in self.VALUES if v not in read])
+                    FreeCAD.closeDocument(doc.Name)
+                    doc = FreeCAD.openDocument(to)
+                    self.assertNotIn(0, [self.size(doc, *value) for value in self.VALUES])
+                    wrong = [o.Name + ": " + o.getStatusString() for o in doc.Objects]
+                    wrong = [t for t in wrong if not t.endswith((": Valid", ": Touched"))]
+                    self.assertEqual(wrong, [])
                     FreeCAD.closeDocument(doc.Name)
 
     def testWithoutTheMemoryItIsStillToBeRead(self):

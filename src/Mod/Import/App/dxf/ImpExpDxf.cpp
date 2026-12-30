@@ -1574,7 +1574,11 @@ void ImpExpDxfRead::Layer::FinishLayer() const
         // Hide the Hidden layers if possible (if GUI exists)
         // We do this now rather than when the layer is created so all objects
         // within the layers also become hidden.
-        PyObject_CallMethod(DraftLayerView, "hide", nullptr);
+        PyObject* done = PyObject_CallMethod(DraftLayerView, "hide", nullptr);
+        if (done == nullptr) {
+            PyErr_Print();
+        }
+        Py_XDECREF(done);
     }
 }
 
@@ -1621,6 +1625,11 @@ CDxfRead::Layer* ImpExpDxfRead::MakeLayer(const std::string& name, ColorIndex_t 
                 "OverrideShapeAppearanceChildren",
                 overrideValue
             );
+        }
+        // What failed above is told here, and does not stay behind to fail
+        // the next call into Python: that cost the text after a bad layer
+        if (PyErr_Occurred()) {
+            PyErr_Print();
         }
 
         // We make our own layer class even if we could not make a layer. MoveToLayer will

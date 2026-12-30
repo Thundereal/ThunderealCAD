@@ -6,6 +6,8 @@
 // modified 2018 wandererfan
 
 
+#include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
@@ -14,6 +16,8 @@
 #include <sstream>
 #include <exception>
 #include <string>
+
+#include <QString>
 
 #include "dxf.h"
 #include <App/Application.h>
@@ -28,6 +32,82 @@
 
 
 using namespace std;
+
+namespace
+{
+
+/// \U+XXXX, by which a DXF writes a UTF-16 unit
+constexpr const char* unicodeEscape = "\\U+";
+constexpr std::size_t unicodeEscapeLength = 7;
+
+/// The unit of the escape at @a pos, or 0 where there is none or it is a control character
+unsigned escapedUnit(const std::string& text, std::size_t pos)
+{
+    if (text.compare(pos, 3, unicodeEscape) != 0 || text.size() < pos + unicodeEscapeLength) {
+        return 0;
+    }
+    unsigned unit = 0;
+    const char* first = text.c_str() + pos + 3;
+    const auto [end, error] = std::from_chars(first, first + 4, unit, 16);
+    return error == std::errc() && end == first + 4 && unit >= 0x20 ? unit : 0;
+}
+
+void appendUtf8(std::string& out, unsigned code)
+{
+    if (code < 0x80) {
+        out += static_cast<char>(code);
+    }
+    else if (code < 0x800) {
+        out += static_cast<char>(0xC0 | (code >> 6));
+        out += static_cast<char>(0x80 | (code & 0x3F));
+    }
+    else if (code < 0x10000) {
+        out += static_cast<char>(0xE0 | (code >> 12));
+        out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (code & 0x3F));
+    }
+    else {
+        out += static_cast<char>(0xF0 | (code >> 18));
+        out += static_cast<char>(0x80 | ((code >> 12) & 0x3F));
+        out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (code & 0x3F));
+    }
+}
+
+std::string resolveEscapes(const std::string& text)
+{
+    if (text.find(unicodeEscape) == std::string::npos) {
+        return text;
+    }
+    std::string out;
+    for (std::size_t pos = 0; pos < text.size();) {
+        unsigned code = escapedUnit(text, pos);
+        if (code == 0) {
+            out += text[pos++];
+            continue;
+        }
+        pos += unicodeEscapeLength;
+        if (code >= 0xD800 && code < 0xE000) {
+            const unsigned low = code < 0xDC00 ? escapedUnit(text, pos) : 0;
+            if (low >= 0xDC00 && low < 0xE000) {
+                code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                pos += unicodeEscapeLength;
+            }
+            else {
+                code = 0xFFFD;  // half a letter
+            }
+        }
+        appendUtf8(out, code);
+    }
+    return out;
+}
+
+bool isAscii(const std::string& text)
+{
+    return std::all_of(text.begin(), text.end(), [](unsigned char c) { return c < 0x80; });
+}
+
+}  // namespace
 
 namespace
 {
@@ -569,14 +649,34 @@ std::string CDxfWrite::getBlkRecordHandle()
 
 void CDxfWrite::addBlockName(const std::string& name, const std::string& blkRecordHandle)
 {
-    m_blockList.push_back(name);
+    m_blockList.push_back(encodeText(name));
     m_blkRecordList.push_back(blkRecordHandle);
+}
+
+std::string CDxfWrite::encodeText(const std::string& text)
+{
+    if (isAscii(text)) {
+        return text;
+    }
+    std::string out;
+    char unit[unicodeEscapeLength + 1];
+    // Qt gives U+FFFD for what is no UTF-8
+    for (const QChar c : QString::fromStdString(text)) {
+        if (c.unicode() < 0x80) {
+            out += static_cast<char>(c.unicode());
+        }
+        else {
+            snprintf(unit, sizeof(unit), "%s%04X", unicodeEscape, unsigned(c.unicode()));
+            out += unit;
+        }
+    }
+    return out;
 }
 
 void CDxfWrite::setLayerName(std::string name)
 {
-    m_layerName = name;
-    m_layerList.push_back(name);
+    m_layerName = encodeText(name);
+    m_layerList.push_back(m_layerName);
 }
 
 void CDxfWrite::writeLine(const double* start, const double* end)
@@ -1077,7 +1177,7 @@ void CDxfWrite::putText(
     (*outStream) << " 40" << endl;
     (*outStream) << height << endl;
     (*outStream) << "  1" << endl;
-    (*outStream) << text << endl;
+    (*outStream) << encodeText(text) << endl;
     //    (*outStream) << " 50"          << endl;
     //    (*outStream) << 0              << endl;    //rotation
     //    (*outStream) << " 41"          << endl;
@@ -1220,7 +1320,7 @@ void CDxfWrite::writeLinearDim(
     //    (*m_ssEntity) << " 71"          << endl;    // not R12
     //    (*m_ssEntity) << 1              << endl;    // attachPoint ??1 = topleft
     (*m_ssEntity) << "  1" << endl;
-    (*m_ssEntity) << dimText << endl;
+    (*m_ssEntity) << encodeText(dimText) << endl;
     (*m_ssEntity) << "  3" << endl;
     (*m_ssEntity) << "STANDARD" << endl;  // style
     // linear dims
@@ -1308,7 +1408,7 @@ void CDxfWrite::writeAngularDim(
     //    (*m_ssEntity) << " 71"          << endl;    // not R12?  not required?
     //    (*m_ssEntity) << 5              << endl;    // attachPoint 5 = middle
     (*m_ssEntity) << "  1" << endl;
-    (*m_ssEntity) << dimText << endl;
+    (*m_ssEntity) << encodeText(dimText) << endl;
     (*m_ssEntity) << "  3" << endl;
     (*m_ssEntity) << "STANDARD" << endl;  // style
     // angular dims
@@ -1393,7 +1493,7 @@ void CDxfWrite::writeRadialDim(
                                  //    (*m_ssEntity) << " 71"          << endl;    // not R12
     //    (*m_ssEntity) << 1              << endl;    // attachPoint 5 = middle center
     (*m_ssEntity) << "  1" << endl;
-    (*m_ssEntity) << dimText << endl;
+    (*m_ssEntity) << encodeText(dimText) << endl;
     (*m_ssEntity) << "  3" << endl;
     (*m_ssEntity) << "STANDARD" << endl;  // style
     // radial dims
@@ -1460,7 +1560,7 @@ void CDxfWrite::writeDiametricDim(
                                  //    (*m_ssEntity) << " 71"          << endl;    // not R12
     //    (*m_ssEntity) << 5              << endl;    // attachPoint 5 = middle center
     (*m_ssEntity) << "  1" << endl;
-    (*m_ssEntity) << dimText << endl;
+    (*m_ssEntity) << encodeText(dimText) << endl;
     (*m_ssEntity) << "  3" << endl;
     (*m_ssEntity) << "STANDARD" << endl;  // style
     // diametric dims
@@ -2014,7 +2114,7 @@ bool CDxfRead::ParseValue(CDxfRead* object, void* target)
 }
 void CDxfRead::ProcessStdString(CDxfRead* object, void* target)
 {
-    *static_cast<std::string*>(target) = object->m_record_data;
+    *static_cast<std::string*>(target) = object->DecodeText(object->m_record_data);
 }
 
 void CDxfRead::InitializeAttributes()
@@ -2220,12 +2320,7 @@ bool CDxfRead::ReadText()
     // repeat_last_record() must be called before the OnRead callback so that exceptions
     // thrown by the callback don't prevent the stream from being repositioned.
     repeat_last_record();
-    if ((this->*stringToUTF8)(textPrefix)) {
-        OnReadText(insertionPoint, height, textPrefix, rotation);
-    }
-    else {
-        ImportError("Unable to process encoding for TEXT/MTEXT '%s'\n", textPrefix);
-    }
+    OnReadText(insertionPoint, height, DecodeText(textPrefix), rotation);
     return true;
 }
 
@@ -2685,16 +2780,14 @@ bool CDxfRead::ResolveEncoding()
 {
     if (m_version >= R2007) {  // Note this does not include RUnknown, but does include RLater
         m_encoding = "utf_8";
-        stringToUTF8 = &CDxfRead::UTF8ToUTF8;
     }
     else if (m_CodePage.empty()) {
         // cp1252
         m_encoding = "cp1252";
-        stringToUTF8 = &CDxfRead::GeneralToUTF8;
     }
     else {
         // Codepage names may be of the form "ansi_1252" which we map to "cp1252" but we don't map
-        // "ansi_x3xxxx" (which happens to mean "ascii")
+        // "ansi_x3xxxx" (which happens to mean "ascii"); and "dos850", which is "cp850"
         // Also some DXF files have the codepage name in uppercase so we lowercase it.
         m_encoding = m_CodePage;
         std::transform(m_encoding.begin(), m_encoding.end(), m_encoding.begin(), ::tolower);
@@ -2703,67 +2796,62 @@ bool CDxfRead::ResolveEncoding()
         if (m_encoding == "8859_1") {
             m_encoding = "iso-8859-1";  // Replace with a name Python understands
         }
-
-        // NOLINTNEXTLINE(readability/nolint)
-#define ANSI_ENCODING_PREFIX "ansi_"  // NOLINT(cppcoreguidelines-macro-usage)
-        if (m_encoding.rfind(ANSI_ENCODING_PREFIX, 0) == 0 && m_encoding.rfind("ansi_x3", 0) != 0) {
-            m_encoding.replace(0, (sizeof ANSI_ENCODING_PREFIX) - 1, "cp");
+        else if (m_encoding.starts_with("ansi_") && !m_encoding.starts_with("ansi_x3")) {
+            m_encoding.replace(0, 5, "cp");
         }
-        // At this point we want to recognize synonyms for "utf_8" and use the custom decoder
-        // function. This is because this is one of the common cases and our decoder function is a
-        // fast no-op. We don't actually use the decoder function we get from PyCodec_Decoder
-        // because to call it we have to convert the (char *) text into a 'bytes' object first so we
-        // can pass it to the function using PyObject_Callxxx(), getting the PYObject containing the
-        // Python string, which we then decode back to UTF-8. It is simpler to call
-        // PyUnicode_DecodeXxxx which takes a (const char *) and is just a direct c++ callable.
+        else if (m_encoding.starts_with("dos")) {
+            m_encoding.replace(0, 3, "cp");
+        }
+
         Base::PyGILStateLocker lock;
         PyObject* pyDecoder = PyCodec_Decoder(m_encoding.c_str());
         if (pyDecoder == nullptr) {
-            // PyCodec_Decoder failed, which means Python could not find the encoding.
-            // This sets a Python LookupError. We clear this low-level error because
-            // our caller will throw a more informative, high-level exception.
+            // Python does not know the encoding. That costs letters outside
+            // ASCII at the most, and not the drawing.
             PyErr_Clear();
-            return false;
+            ImportError("Unknown code page '%s', read as ANSI_1252\n", m_CodePage);
+            m_encoding = "cp1252";
         }
-        PyObject* pyUTF8Decoder = PyCodec_Decoder("utf_8");
-        assert(pyUTF8Decoder != nullptr);
-        if (pyDecoder == pyUTF8Decoder) {
-            stringToUTF8 = &CDxfRead::UTF8ToUTF8;
-        }
-        else {
-            stringToUTF8 = &CDxfRead::GeneralToUTF8;
-        }
-        Py_DECREF(pyDecoder);
-        Py_DECREF(pyUTF8Decoder);
+        Py_XDECREF(pyDecoder);
     }
 
     m_stats.dxfEncoding = m_encoding;
 
-    return !m_encoding.empty();
-}
-
-// NOLINTNEXTLINE(readability/nolint)
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
-bool CDxfRead::UTF8ToUTF8(std::string& /*encoded*/) const
-{
     return true;
 }
 
-bool CDxfRead::GeneralToUTF8(std::string& encoded) const
+std::string CDxfRead::DecodeText(const std::string& raw) const
 {
+    if (isAscii(raw)) {
+        return resolveEscapes(raw);
+    }
     Base::PyGILStateLocker lock;
-    PyObject* decoded
-        = PyUnicode_Decode(encoded.c_str(), (Py_ssize_t)encoded.length(), m_encoding.c_str(), "strict");
-    if (decoded == nullptr) {
-        return false;
+    auto decode = [&raw](const char* encoding, const char* errors) {
+        const auto length = static_cast<Py_ssize_t>(raw.length());
+        PyObject* text = PyUnicode_Decode(raw.c_str(), length, encoding, errors);
+        if (text == nullptr) {
+            // left behind, it would fail the next call into Python
+            PyErr_Clear();
+        }
+        return text;
+    };
+    // Our own files had UTF-8 under the name of a code page
+    PyObject* text = decode("utf-8", "strict");
+    if (text == nullptr && m_version < R2007 && !m_encoding.empty()) {
+        text = decode(m_encoding.c_str(), "strict");
     }
-    const char* converted = PyUnicode_AsUTF8(decoded);
-    // converted has the same lifetime as decoded so we don't have to delete it.
-    if (converted != nullptr) {
-        encoded = converted;
+    if (text == nullptr) {
+        text = decode(m_version < R2007 ? "cp1252" : "utf-8", "replace");
     }
-    Py_DECREF(decoded);
-    return converted != nullptr;
+    std::string result;
+    if (const char* converted = text != nullptr ? PyUnicode_AsUTF8(text) : nullptr) {
+        result = converted;
+    }
+    else {
+        PyErr_Clear();
+    }
+    Py_XDECREF(text);
+    return resolveEscapes(result);
 }
 
 void CDxfRead::DoRead(const bool ignore_errors /* = false */)
@@ -2859,15 +2947,15 @@ bool CDxfRead::ReadSection()
 
 void CDxfRead::ProcessLayerReference(CDxfRead* object, void* target)
 {
-    if (!object->Layers.contains(object->m_record_data)) {
-        object->ImportError("First reference to missing Layer '%s'", object->m_record_data);
+    const std::string name = object->DecodeText(object->m_record_data);
+    if (!object->Layers.contains(name)) {
+        object->ImportError("First reference to missing Layer '%s'", name);
         // Synthesize the Layer so we don't get the same error again.
         // We need to take copies of the string arguments because MakeLayer uses them as move
         // inputs.
-        object->Layers[object->m_record_data]
-            = object->MakeLayer(object->m_record_data, DefaultColor, std::string(DefaultLineType));
+        object->Layers[name] = object->MakeLayer(name, DefaultColor, std::string(DefaultLineType));
     }
-    *static_cast<Layer**>(target) = object->Layers.at(object->m_record_data);
+    *static_cast<Layer**>(target) = object->Layers.at(name);
 }
 bool CDxfRead::ReadEntity()
 {

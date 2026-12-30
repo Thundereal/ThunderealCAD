@@ -1959,13 +1959,27 @@ fc_add_gui_test(GuiSketchGridPreferences_tests_run
 # The grid's default look on a dark and a light background, and what becomes
 # of settings stored before it (register 1504, GT_SEED_CFG)
 fc_add_gui_test(GuiSketchGridDefaultLook_tests_run sketch-grid-default-look.py --timeout 90)
-foreach(look own old pattern colour again)
-    fc_add_gui_test(GuiSketchGridDefaultLook_${look}_tests_run sketch-grid-default-look.py
-                    --timeout 90)
-    set_property(TEST GuiSketchGridDefaultLook_${look}_tests_run APPEND PROPERTY ENVIRONMENT
-                 "GT_GRID_LOOK=${look}"
-                 "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/sketch-grid-look-${look}.user.cfg")
-endforeach()
+# Each written out: scripts/gui-test-suite.py reads the rows and their environment here
+fc_add_gui_test(GuiSketchGridDefaultLook_own_tests_run sketch-grid-default-look.py --timeout 90)
+set_property(TEST GuiSketchGridDefaultLook_own_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_GRID_LOOK=own"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/sketch-grid-look-own.user.cfg")
+fc_add_gui_test(GuiSketchGridDefaultLook_old_tests_run sketch-grid-default-look.py --timeout 90)
+set_property(TEST GuiSketchGridDefaultLook_old_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_GRID_LOOK=old"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/sketch-grid-look-old.user.cfg")
+fc_add_gui_test(GuiSketchGridDefaultLook_pattern_tests_run sketch-grid-default-look.py --timeout 90)
+set_property(TEST GuiSketchGridDefaultLook_pattern_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_GRID_LOOK=pattern"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/sketch-grid-look-pattern.user.cfg")
+fc_add_gui_test(GuiSketchGridDefaultLook_colour_tests_run sketch-grid-default-look.py --timeout 90)
+set_property(TEST GuiSketchGridDefaultLook_colour_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_GRID_LOOK=colour"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/sketch-grid-look-colour.user.cfg")
+fc_add_gui_test(GuiSketchGridDefaultLook_again_tests_run sketch-grid-default-look.py --timeout 90)
+set_property(TEST GuiSketchGridDefaultLook_again_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_GRID_LOOK=again"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/sketch-grid-look-again.user.cfg")
 
 # Sketch edit mode is sized in device pixels on a scaled screen (upstream
 # 418c09899b, 37b4560893): it scaled by logical DPI / 96, which Qt 6 keeps

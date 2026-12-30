@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""A damaged entry of a document costs what is in it, and nothing else.
+"""A damaged entry of a document costs what is in it, or is made of it, and nothing else.
 
 Register 1342. A document's values are entries of its archive. One that could not
 be unpacked was read over by the reader, and stopped the open where it was read a
 second time, for the document's history: nothing of the document could be opened for
 the damage of one value. Here every entry in turn is damaged, whatever is in it.
+
+In a .TStd a compound's file has its parts by the names of their files
+(docs/SharedShapeStorage.md sec 11.6), so it goes with one of them.
 """
 
+import hashlib
 import os
 import re
 import shutil
@@ -22,6 +26,8 @@ import ArchiveMembers
 FORMATS = (".TStd", ".FCStd")
 # Not values: a note for who looks into the archive, and what the open cannot do without
 NOT_VALUES = ("README.txt", "Document.xml")
+# What a value's file has only by the name of another's
+MADE_OF = {"blobs/Box.Shape.brp": "Both.Shape", "blobs/Plain.Shape.brp": "Both.Shape"}
 
 
 class DamagedEntryTest(unittest.TestCase):
@@ -39,14 +45,16 @@ class DamagedEntryTest(unittest.TestCase):
     def fill(self, held):
         """More of the document, for a class made from this one"""
 
-    def made(self, ext):
-        """The file of a document with a value of each kind that is an entry"""
+    def made(self, ext, height=11):
+        """The file of a document with a value of each kind that is an entry, or its
+        folder where there is no ext. Never read by this process"""
         import Mesh
         import Points
 
         doc = FreeCAD.newDocument("Whole")
         box = doc.addObject("Part::Box", "Box")
-        doc.addObject("Part::Feature", "Plain").Shape = Part.makeCylinder(6, 11)
+        box.Height = height - 1
+        doc.addObject("Part::Feature", "Plain").Shape = Part.makeCylinder(6, height)
         doc.addObject("Part::Compound", "Both").Links = [box, doc.Plain]
         doc.addObject("Mesh::Feature", "Net").Mesh = Mesh.createBox(7, 8, 9)
         cloud = Points.Points()
@@ -70,6 +78,8 @@ class DamagedEntryTest(unittest.TestCase):
         self.fill(held)
         doc.recompute()
         path = self.path("whole" + ext)
+        if not ext:
+            os.mkdir(path)
         doc.saveAs(path)
         FreeCAD.closeDocument(doc.Name)
         return path
@@ -126,6 +136,8 @@ class DamagedEntryTest(unittest.TestCase):
         own = {value for value in values if re.match(re.escape(value) + r"\b", name)}
         if name == "note.txt":
             own.add("Held.Note")
+        if entry in MADE_OF:
+            own.add(MADE_OF[entry])
         return own
 
     def check(self, ext, ways, keep=lambda entry: True):
@@ -166,6 +178,62 @@ class DamagedEntryTest(unittest.TestCase):
         self.addCleanup(group.RemBool, "ArchiveRandomAccess")
         for ext in FORMATS:
             self.check(ext, ("content",))
+
+    def testTheGoodCopyAfterTheDamagedOne(self):
+        """What a damaged document lacks another one with the same shapes has (1487)"""
+        height = 20
+        for ext in FORMATS:
+            for name in ("Box", "Plain", "Both"):
+                # Of a size this process never read: it may have those shapes still
+                height += 1
+                path = self.made(ext, height)
+                entry = [each for each in self.entries(path) if each.endswith(name + ".Shape.brp")]
+                self.assertEqual(len(entry), 1, ext)
+                with self.subTest(ext=ext, entry=entry[0]):
+                    try:
+                        broken = FreeCAD.openDocument(self.damaged(path, entry[0], "content"))
+                        self.assertEqual(self.values(broken)[name + ".Shape"], "none")
+                        good = FreeCAD.openDocument(path)
+                        self.assertNotIn("none", self.values(good).values())
+                    finally:
+                        for each in list(FreeCAD.listDocuments()):
+                            FreeCAD.closeDocument(each)
+
+    def testReadAgainFromAFilePutRight(self):
+        """What was lacking is there now, and the document need not be closed for it"""
+        for number, ext in enumerate(FORMATS):
+            with self.subTest(ext=ext):
+                path = self.made(ext, 40 + number)  # of a size not read before, as above
+                entry = [each for each in self.entries(path) if each.endswith("Box.Shape.brp")][0]
+                here = self.damaged(path, entry, "content")
+                doc = FreeCAD.openDocument(here)
+                self.assertEqual(self.values(doc)["Box.Shape"], "none")
+                shutil.copyfile(path, here)
+                doc.restore()
+                self.assertNotIn("none", self.values(doc).values())
+                FreeCAD.closeDocument(doc.Name)
+
+    def testOneDamagedToNameItself(self):
+        """So that it is made of itself: the open ends, and the rest is there"""
+        files = self.made("", 50)
+        both = os.path.join(files, "blobs", "Both.Shape.brp")
+        with open(both, "rb") as file:
+            data = file.read()
+        names = sorted(set(re.findall(rb"\b[0-9a-f]{40}\b", data)))
+        self.assertEqual(len(names), 2)
+        own = hashlib.sha1(data).hexdigest().encode("ascii")
+        for others in (names[:1], names):
+            with self.subTest(others=len(others)):
+                now = data
+                for name in others:
+                    now = now.replace(name, own)
+                with open(both, "wb") as file:
+                    file.write(now)
+                doc = FreeCAD.openDocument(files)
+                values = self.values(doc)
+                self.assertEqual(values["Both.Shape"], "none")
+                self.assertNotIn("none", [values["Box.Shape"], values["Plain.Shape"]])
+                FreeCAD.closeDocument(doc.Name)
 
     def testWithoutAHistory(self):
         history = ArchiveMembers.HistoryLeftOut()

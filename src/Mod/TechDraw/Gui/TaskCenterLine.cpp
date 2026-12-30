@@ -696,19 +696,20 @@ bool TaskCenterLine::reject()
     if (!doc)
         return false;
 
-    if (lineGone()) {
+    if (getCreateMode() && !(m_partFeat && m_basePage)) {
+        // the step it holds, unless a deletion by hand has closed it. Asked before the line,
+        // which is gone with its view
+        Gui::Command::abortCommand();
+    }
+    else if (lineGone()) {
         // erased while the panel was open: nothing of it to take back (register 1525)
     }
-    else if (getCreateMode() && m_partFeat && m_basePage) {
+    else if (getCreateMode()) {
         // undo the centerline creation. Not with its page deleted: the last
         // step is that deletion then (register 1473)
         doc->undo(1);
     }
-    else if (getCreateMode()) {
-        // the step it holds, unless a deletion by hand has closed it
-        Gui::Command::abortCommand();
-    }
-    else if (auto cl = getCreateMode() ? nullptr : line()) {
+    else if (auto cl = line()) {
         // restore the initial centerline
         takeValues(*cl, orig_cl);
     }

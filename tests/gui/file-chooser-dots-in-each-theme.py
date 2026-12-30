@@ -19,6 +19,7 @@ QT_SCALE_FACTOR the screen's scale; GT_RATIO is the scale expected.
 Run through scripts/gui-test.sh.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -143,6 +144,11 @@ def run():
               button.font().pointSize() == points, button.font().pointSize())
     loader = FreeCADGui.UiLoader()
     look("as started", loader)
+    if points and sys.platform == "darwin":
+        # (Classic is a theme too)
+        note("SKIP once a theme is laid Qt gives a button on macOS its own size of text again, "
+             "whatever the program's font is (register 1496)")
+        return
     for theme in THEMES:
         if check("precondition: %s is laid" % theme, FreeCADGui.applyTheme(theme)):
             settle()

@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The steps in the lists of Undo and Redo have the tooltips of their rows in the transaction panel.
+"""The steps in the lists of Undo and Redo say in their tooltips what they changed.
 
 The user: "show more detailed tooltip of the undo/redo steps, similar to what transaction panel
-does" (1385). The lists had the steps' names alone. Claims:
-  1. a step's tooltip says what it changed, from what to what, and the fields of its row; the panel
-     was never shown; the tooltip is beside the list, over none of its rows, and the list stays;
+does" (1385). The lists had the steps' names alone. And then, of the panel's whole text: "is too
+detailed. just get the description part from transaction panel is enough" (1463). Claims:
+  1. a step's tooltip says what it changed, from what to what, and none of the fields of its row
+     (Time, Seq, Author ...); the panel was never shown; the tooltip is beside the list, over none
+     of its rows, and the list stays;
   2. undone, the step on the Redo list has the tooltip it had, and the same after a redo;
   3. an edit's row, several steps in one, lists them, ten and then how many more; its steps have
      their own tooltips in the list it opens;
@@ -14,7 +16,8 @@ does" (1385). The lists had the steps' names alone. Claims:
   6. an undo of a row chosen in the log is a step of its own, with its own tooltip;
   7. a file opened again: no steps, and a new one's tooltip is its own;
   8. with no log a step has no tooltip and the list works;
-  9. it is the panel's text, word by word;
+  9. it is the first part of the panel's text, word by word: all that is above the fields, which
+     the panel has still; a step with nothing to say but its name says that;
  10. a step of 2000 objects is told of within a second, and a hover while the log writes them
      does not wait for it;
  14. all of this also once the pointer was over the model: the first preselection puts
@@ -37,6 +40,9 @@ from PySide6.QtTest import QTest
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PARAMS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+
+
+FIELDS = ("Objects:", "Time:", "Kind:", "View:", "Author:", "Seq:", "Branch:", "Parent:")
 
 
 def note(msg):
@@ -150,7 +156,9 @@ def a_step(doc):
     text = tip(menu, 0)
     check("1. the step says what it changed", has("Changed Plate (Box):", text)
           and has("10 mm -> 25 mm", text), text)
-    check("1. ... and has its row's fields", has("Time:", text) and has("Seq:", text), text)
+    fields = [f for f in FIELDS if has(f, text)]
+    check("1. ... and none of its row's fields", text and not fields, (fields, text))
+    check("1. ... with no empty line at its end", text == text.rstrip(), text)
     label = tip_widget()
     check("1. the tooltip is beside the list, over none of its rows",
           label is not None and not label.geometry().intersects(menu.geometry()),
@@ -309,9 +317,24 @@ def as_in_the_panel(doc):
             v.scrollTo(m.index(row, column))
             pump(100)
             got = hover(v.viewport(), v.visualRect(m.index(row, column)).center())
-            check("9. it is the panel's text", got == want, (got, want))
+            words, _, fields = got.partition("\n\n")
+            check("9. it is the first part of the panel's text", want and words == want,
+                  (got, want))
+            check("9. ... and the panel has the fields still",
+                  has("Time:", fields) and has("Seq:", fields), fields)
             break
     dock.hide()
+
+
+def nothing_but_a_name(doc):
+    """A step that changed no value: a property added and taken away again leaves none"""
+    step(doc, "Quiet", lambda: doc.Box.touch())
+    if doc.UndoNames[:1] != ["Quiet"]:
+        note("INFO 9. a step that changes nothing is not kept: %s" % doc.UndoNames[:2])
+        return
+    found = tips()
+    check("9. a step with nothing to say but its name says that",
+          found and has("Quiet", found[0][1]), found)
 
 
 def many(doc):
@@ -457,6 +480,7 @@ def run():
         out_of_order(doc)
         doc = opened_again(doc)
         as_in_the_panel(doc)
+        nothing_but_a_name(doc)
         many(doc)
         at_the_edges(doc)
         at_a_version(doc)

@@ -4,7 +4,8 @@ removeObject() on it waits, as the edit stands on the object. It waited past the
 edit too: an object kept with OK went without a word at the next recompute,
 whatever that one was for.
 
-Claims, of a sketch, a PartDesign Pad, a FEM constraint and a script's own object:
+Claims, of a sketch, a PartDesign Pad, a FEM constraint, a Surface filling and a script's own
+object:
   - while it is edited it stays, also through a recompute, and one line in the
     report names it, however often it is asked for;
   - it goes as the edit ends, after OK as after Cancel;
@@ -183,6 +184,16 @@ def make_constraint(doc):
     analysis.addObject(fixed)
     fixed.References = [(box, "Face1")]
     return fixed
+
+
+def make_surface(doc):
+    import Surface  # noqa: F401
+
+    box = doc.addObject("Part::Box", "Block")
+    filling = doc.addObject("Surface::Filling", "Filling")
+    doc.recompute()
+    filling.BoundaryEdges = [(box, "Edge%d" % i) for i in range(1, 5)]
+    return filling
 
 
 def with_steps(make):
@@ -365,6 +376,7 @@ SCENARIOS = (
     ("sketch", lambda: ways(make_sketch)),
     ("pad", lambda: ways(make_pad)),
     ("fem", lambda: ways(make_constraint)),
+    ("surface", lambda: ways(make_surface)),
     ("another", another_edit),
     ("step", step_open),
     ("other", other_ways),

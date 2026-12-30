@@ -18,9 +18,8 @@ namespace Part
  *
  * @param shape: its faces are taken, whichever way each is turned
  * @return the solid, or a compound of solids for faces that make several apart
- * from each other. Null where the faces do not close, where an edge has more
- * than two faces, where they cannot be turned to one side, or where a part may
- * lie within another.
+ * from each other. Null where the faces do not close, where they cannot be
+ * turned to one side, or where a part may lie within another.
  */
 PartExport TopoDS_Shape solidOfClosedFaces(const TopoDS_Shape& shape);
 

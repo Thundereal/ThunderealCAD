@@ -48,6 +48,20 @@ class ClosedFacesTest(unittest.TestCase):
             self.check(loose(shape), shape.Volume)
             self.check(loose(shape, turned=range(len(shape.Faces))), shape.Volume)
 
+    def testTouchingItself(self):
+        """Two blocks on a plate that meet in an edge: it has four faces"""
+        base = Part.makeBox(2, 2, 1)
+        blocks = [Part.makeBox(1, 1, 1, Vector(at, at, 1)) for at in (0, 1)]
+        shape = base.fuse(blocks).removeSplitter()
+        uses = {}
+        for face in shape.Faces:
+            for edge in face.Edges:
+                uses[edge.hashCode()] = uses.get(edge.hashCode(), 0) + 1
+        self.assertIn(4, uses.values())
+        self.check(loose(shape), 6)
+        self.check(loose(shape, turned=range(len(shape.Faces))), 6)
+        self.check(loose(shape, turned=(1, 3)), 6)
+
     def testSeveral(self):
         self.check(loose(Part.makeBox(1, 1, 1), Part.makeBox(2, 1, 1, Vector(5, 0, 0))), 3, 2)
 

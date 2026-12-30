@@ -66,6 +66,7 @@ FreeCAD.__unit_test__ += [
     "ArchiveNote",
     "OwnFileNames",
     "UserTextFiles",
+    "DxfNames",
     "SceneNodeNames",
     "PyCxxExceptions",
 ]

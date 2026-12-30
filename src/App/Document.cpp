@@ -6126,6 +6126,22 @@ bool s_userEditing = false;
 /// How many edits checkUserEdit() has refused, ever: a guard compares the
 /// count at its end with the one at its start (~UserEditGuard)
 unsigned s_userEditRefusals = 0;
+/// The guard that stands was met by a refusal, and has its step to abort
+bool s_userEditRefused = false;
+/// What a UserEditSuspend found, and gives back at its end
+struct UserEditSuspended
+{
+    const Document::UserEditSuspend *owner;
+    bool editing;
+    bool refused;
+    /// The step the program's own work is in: a command the user starts
+    /// meanwhile joins it, and does not take it along when it is refused
+    int transaction;
+};
+/// One each, the innermost last
+std::vector<UserEditSuspended> s_userEditSuspended;
+/// How many of them stood when each guard that stands was raised
+std::vector<std::size_t> s_userEditGuards;
 }  // namespace
 
 Document::UserEditGuard::UserEditGuard()
@@ -6134,6 +6150,8 @@ Document::UserEditGuard::UserEditGuard()
 {
     if (toggled) {
         s_userEditing = true;
+        s_userEditRefused = false;
+        s_userEditGuards.push_back(s_userEditSuspended.size());
     }
 }
 
@@ -6143,9 +6161,19 @@ Document::UserEditGuard::~UserEditGuard()
         return;
     }
     s_userEditing = false;
-    if (s_userEditRefusals == refusals) {
+    // One that outlives this guard has no guard to give back
+    // (Gui.setLiveImport(), which a script may end after its command)
+    for (std::size_t i = s_userEditGuards.back(); i < s_userEditSuspended.size(); ++i) {
+        s_userEditSuspended[i].editing = false;
+    }
+    s_userEditGuards.pop_back();
+    // The count alone does not say it: the user's clicks during an import are
+    // refused under guards of their own, and are nothing against the command
+    // that imports (1483)
+    if (s_userEditRefusals == refusals || !s_userEditRefused) {
         return;
     }
+    s_userEditRefused = false;
     // A refused edit leaves nothing behind (register 308). The refusal stops
     // the write it was asked at, before the value changes, but what the same
     // command or widget wrote before it -- in a document that is not loading,
@@ -6156,6 +6184,14 @@ Document::UserEditGuard::~UserEditGuard()
     // ahead of the guard (Command::_invoke) and finds nothing left to commit.
     // A write made with no transaction open (a NoTransaction command, undo
     // turned off) has nothing to roll it back, and stays.
+    // Nor is the step of an import aborted that this command was started in
+    // the middle of.
+    int transaction = 0;
+    GetApplication().getActiveTransaction(&transaction);
+    if (transaction && !s_userEditSuspended.empty()
+        && s_userEditSuspended.back().transaction == transaction) {
+        return;
+    }
     try {
         GetApplication().closeActiveTransaction(true);
     }
@@ -6169,12 +6205,43 @@ Document::UserEditGuard::~UserEditGuard()
 Document::UserEditSuspend::UserEditSuspend()
     : saved(s_userEditing)
 {
+    int transaction = 0;
+    GetApplication().getActiveTransaction(&transaction);
+    s_userEditSuspended.push_back({this, s_userEditing, s_userEditRefused, transaction});
     s_userEditing = false;
+    s_userEditRefused = false;
 }
 
 Document::UserEditSuspend::~UserEditSuspend()
 {
-    s_userEditing = saved;
+    auto it = std::find_if(s_userEditSuspended.begin(), s_userEditSuspended.end(),
+                           [this](const auto &v) { return v.owner == this; });
+    if (it == s_userEditSuspended.end()) {
+        s_userEditing = saved;
+        return;
+    }
+    const UserEditSuspended found = *it;
+    it = s_userEditSuspended.erase(it);
+    // The guards raised after it have one fewer under them, and the first of
+    // them set what stands now: nothing to give back then
+    const std::size_t under = it - s_userEditSuspended.begin();
+    bool guarded = false;
+    for (auto &count : s_userEditGuards) {
+        guarded = guarded || count == under + 1;
+        count -= count > under ? 1 : 0;
+    }
+    if (guarded) {
+        return;
+    }
+    if (it != s_userEditSuspended.end()) {
+        // Ended before one raised after it, which then gives back what this
+        // one found
+        it->editing = found.editing;
+        it->refused = found.refused;
+        return;
+    }
+    s_userEditing = found.editing;
+    s_userEditRefused = found.refused;
 }
 
 unsigned Document::userEditRefusals()
@@ -6260,6 +6327,7 @@ void Document::checkUserEdit(const Document *doc, const DocumentObject *obj,
     // itself could not have said it, which is the whole reason for this check.
     Base::Console().warning("%s\n", str.str().c_str());
     ++s_userEditRefusals;
+    s_userEditRefused = true;
     // AbortException rather than a plain error: Command::_invoke() already
     // treats it as "this operation stopped, and has explained itself", so it
     // unwinds without the modal dialog a Base::Exception would raise -- and a

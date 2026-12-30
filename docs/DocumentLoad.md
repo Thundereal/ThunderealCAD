@@ -1001,6 +1001,15 @@ commits whatever it holds as it unwinds. Now:
 - A worker's put-in steps the guard down (`UserEditSuspend`), as a load
   does: it is the program filling the document in, and its timer can fire
   in a command's nested event loop.
+  UPDATE 2026-12-30 (register 1483): so does a file of another program that a
+  command opens or imports (`Application::open()`, `importFrom()`,
+  `ImportGui.insert()`, `Gui.setLiveImport()`): without it the import's own
+  writes were refused, and a STEP of three parts came in as none or as one.
+- What the user clicks while the guard is so stepped down is refused under a
+  guard of its own (register 1483), and that is no refusal of the command
+  that imports: its guard, ending, aborts only for what was refused under
+  itself. Nor does the clicked command's guard abort the step the import is
+  written in, which was the active one when it was stepped down.
 - Exemptions unchanged: Visibility, TreeRank and the ViewObject mirror
   (so a view property set during a load lands, as before), Legacy and
   NoModify properties, bookkeeping, a transaction being performed.

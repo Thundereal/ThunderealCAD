@@ -47,6 +47,12 @@ entry goes behind the one that precedes it in the English file.
 Every file written was first checked: it parses as XML, has no text twice
 and none that the English file lacks.
 
+Some modules keep compiled .qm files in the tree, beside their .ts files.
+For those the .qm of every language file this run changes is made again
+with Qt's lrelease, into the same place and name (--qm-all: all of them).
+That is part of the run and not a step to remember: when lrelease is not
+on PATH, or fails on one file, the run stops and writes nothing.
+
 A report is written with every run (--report): what was done to each file,
 and the lists of the refused translations, of those taken with a soft
 fault, and of the own translations kept and dropped.
@@ -56,8 +62,10 @@ import argparse
 import collections
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -469,6 +477,38 @@ def languages_in(folder, name):
     return found
 
 
+def find_lrelease():
+    """Qt's lrelease, under the name Qt gives it or the one beside another Qt."""
+    return shutil.which("lrelease6") or shutil.which("lrelease")
+
+
+def make_qm(lrelease, ts_bytes, filename):
+    """The .qm that lrelease makes of a .ts file, as bytes. lrelease works in
+    a temporary folder; a status other than 0, no file, or no answer within
+    updatets.py's time limit is a MergeError."""
+
+    with tempfile.TemporaryDirectory(prefix="tsmerge-") as scratch:
+        ts = os.path.join(scratch, filename)
+        qm = ts[:-3] + ".qm"
+        with open(ts, "wb") as f:
+            f.write(ts_bytes)
+        try:
+            p = subprocess.run(
+                [lrelease, ts, "-qm", qm], capture_output=True, timeout=updatets.TIMEOUT
+            )
+        except subprocess.TimeoutExpired:
+            raise MergeError(f"lrelease was not back after {updatets.TIMEOUT} s on {filename}")
+        except OSError as e:
+            raise MergeError(f"lrelease could not be started on {filename} ({e})")
+        if p.returncode != 0 or not os.path.isfile(qm):
+            said = (p.stderr + p.stdout).decode("utf-8", "replace").strip().splitlines()[-3:]
+            raise MergeError(
+                f"lrelease failed on {filename} (status {p.returncode}): " + " / ".join(said)
+            )
+        with open(qm, "rb") as f:
+            return f.read()
+
+
 def read_ts(path):
     """A .ts file that is well-formed XML, or the run stops."""
     with open(path, "rb") as f:
@@ -487,8 +527,9 @@ def main(argv=None):
         " It merges and never copies a file whole; the rules are told at the top of this"
         " file. Run updatets.py first: the texts are those of each module's English .ts.",
         epilog="Ends with status 0 when every file was merged, refused translations or not"
-        " (they are in the report); with status 1 and nothing more written when a file is"
-        " not well-formed or a merged file would not pass its checks.",
+        " (they are in the report); with status 1 and nothing written when a file is not"
+        " well-formed, a merged file would not pass its checks, or a .qm kept in the tree"
+        " cannot be made (lrelease missing or failing).",
     )
     parser.add_argument(
         "modules",
@@ -551,6 +592,13 @@ def main(argv=None):
         " new file until it is listed there",
     )
     parser.add_argument(
+        "--qm-all",
+        action="store_true",
+        help="make every .qm file kept in the tree again, also where the merge changed"
+        " nothing: for .ts files changed by hand. Without it only the .qm of the language"
+        " files this run changes are made, which a plain refresh needs",
+    )
+    parser.add_argument(
         "--keep-gone",
         action="store_true",
         help="keep the entries whose text is no longer in the English file (default: drop)",
@@ -607,7 +655,9 @@ def main(argv=None):
     lists = {"refused": [], "soft": [], "own_kept": [], "own_gone": []}
     total = collections.Counter()
     notes = []
-    pending = []  # (path to write, bytes): written when every file has merged
+    pending = []  # (path from the top, bytes): written when every file has merged
+    qm_jobs = []  # (path of the .qm from the top, bytes of its .ts)
+    qm_made = []  # (path of the .qm from the top, its bytes)
     try:
         for entry in chosen:
             name = entry["tsname"]
@@ -625,6 +675,12 @@ def main(argv=None):
                     " taken, gone texts are dropped all the same"
                 )
             ours_have = languages_in(folder, name)
+            # a module that keeps compiled .qm files in the tree, beside the .ts
+            qm_have = {
+                f[len(name) + 1 : -3]
+                for f in os.listdir(folder)
+                if f.startswith(name + "_") and f.endswith(".qm")
+            }
             their_code = {}  # this tree's code -> upstream's file
             for code, fname in theirs_have.items():
                 for mine, aliases in LANGUAGE_ALIASES.items():
@@ -670,17 +726,42 @@ def main(argv=None):
                 for key in lists:
                     lists[key].extend((rel, e) for e in found[key])
                 if changed:
-                    pending.append((os.path.join(args.out or tree, rel), res))
+                    pending.append((rel, res))
+                if qm_have and (changed or args.qm_all):
+                    if lang in qm_have:
+                        qm_jobs.append((rel[:-3] + ".qm", res))
+                    else:
+                        notes.append(f"{rel}: has no .qm beside it; none is made")
+        # The .qm files kept in the tree are made again from the merged .ts, so
+        # that the step cannot be forgotten; before anything is written, so that
+        # an lrelease that fails leaves the tree whole.
+        lrelease = find_lrelease() if qm_jobs else None
+        if qm_jobs and not lrelease:
+            what = (
+                f"{len(qm_jobs)} .qm file(s) kept in the tree have to be made again, and"
+                " neither lrelease6 nor lrelease is on PATH"
+            )
+            if not args.dry_run:
+                raise MergeError(what)
+            notes.append(what + "; a run that writes would stop here")
+        elif qm_jobs:
+            for rel_qm, ts_bytes in qm_jobs:
+                name_ts = os.path.basename(rel_qm)[:-3] + ".ts"
+                qm_made.append((rel_qm, make_qm(lrelease, ts_bytes, name_ts)))
     except MergeError as e:
         print(f"tsmerge: ERROR: {e}\nNo file was written.", file=sys.stderr)
         return 1
 
     if not args.dry_run:
-        for path, data in pending:
+        # the .qm files first: a run cut short between the two is mended by the
+        # next one, which finds the .ts files still to change
+        for rel, data in qm_made + pending:
+            path = os.path.join(args.out or tree, rel)
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "wb") as f:
                 f.write(data)
     head += notes
+    head.append(f".qm files made again: {len(qm_made)}")
     head.append("total: " + " ".join(f"{k}={v}" for k, v in sorted(total.items())))
     write_report(args.report, head, per_file, lists)
 
@@ -699,6 +780,7 @@ def main(argv=None):
         f" {total['own_dropped']}"
     )
     print(f"    entries dropped, their text gone: {total['dropped_gone']}")
+    print(f"    .qm files kept in the tree made again: {len(qm_made)}")
     print(f"The lists are in {args.report}")
     return 0
 

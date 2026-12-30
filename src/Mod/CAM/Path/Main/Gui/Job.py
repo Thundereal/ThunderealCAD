@@ -166,9 +166,7 @@ class ViewProvider:
         if not kit.isBad() and parts is not None:
             axs = kit.createInstance()
             axs.axisLength.setValue(1.2)
-            axs.parts.setValue(
-                parts.Axes | parts.Labels | parts.ArrowHeads | parts.OriginIndicator
-            )
+            axs.parts.setValue(parts.Axes | parts.Labels | parts.ArrowHeads | parts.OriginIndicator)
             return axs
         axs = coin.SoType.fromName("SoAxisCrossKit").createInstance()
         axs.set("xHead.transform", "scaleFactor 2 3 2")
@@ -294,9 +292,16 @@ class ViewProvider:
 
     def openTaskPanel(self, activate=None):
         self.taskPanel = TaskPanel(self.vobj, self.deleteObjectsOnReject())
-        FreeCADGui.Control.closeDialog()
-        FreeCADGui.Control.showDialog(self.taskPanel)
-        self.taskPanel.setupUi(activate)
+        try:
+            FreeCADGui.Control.closeDialog()
+            FreeCADGui.Control.showDialog(self.taskPanel)
+            self.taskPanel.setupUi(activate)
+        except Exception:
+            # leave nothing of a panel that could not be filled
+            self.taskPanel.preCleanup()
+            FreeCADGui.Control.closeDialog()
+            FreeCAD.ActiveDocument.abortTransaction()
+            raise
         self.showOriginAxis(True)
         self.deleteOnReject = False
 
@@ -1911,6 +1916,10 @@ class TaskPanel:
 
     def open(self):
         FreeCADGui.Selection.addObserver(self)
+
+    def closed(self):
+        """Called by the task view as the panel is removed, however that came"""
+        FreeCADGui.Selection.removeObserver(self)
 
     def _jobIntegrityCheck(self):
         """_jobIntegrityCheck() ... Check Job object for existence of Model and Tools

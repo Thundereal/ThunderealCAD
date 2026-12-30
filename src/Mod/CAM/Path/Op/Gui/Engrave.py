@@ -56,6 +56,7 @@ class TaskPanelBaseGeometryPage(PathOpGui.TaskPanelBaseGeometryPage):
         if (
             not sel.HasSubObjects
             and sel.Object.isDerivedFrom("Part::Feature")
+            and not PathOpGui.hasEmptyShape(sel.Object)
             and Path.Geom.isRoughly(sel.Object.Shape.Volume, 0)
         ):
             return True
@@ -68,6 +69,8 @@ class TaskPanelBaseGeometryPage(PathOpGui.TaskPanelBaseGeometryPage):
         shapes = self.obj.BaseShapes
         for sel in selection:
             base = sel.Object
+            if PathOpGui.hasEmptyShape(base):
+                continue
             if base in shapes:
                 Path.Log.notice(
                     (translate("CAM", "Base shape %s already in the list") + "\n")

@@ -54,6 +54,12 @@ else:
     Path.Log.setLevel(Path.Log.Level.INFO, Path.Log.thisModule())
 
 
+def hasEmptyShape(obj):
+    """hasEmptyShape(obj) ... return true if there is nothing in the object's shape, as in a job's."""
+    shape = getattr(obj, "Shape", None)
+    return hasattr(shape, "isNull") and shape.isNull()
+
+
 class ViewProvider(object):
     """
     Generic view provider for path objects.
@@ -225,12 +231,16 @@ class ViewProvider(object):
             self._selected = True
             self.updateWorkplaneVisualization()
 
-            page.setTitle(self.OpName)
-            page.setIcon(self.OpIcon)
-            selection = self.getSelectionFactory()
-            self.setupTaskPanel(
-                TaskPanel(vobj.Object, self.deleteObjectsOnReject(), page, selection)
-            )
+            try:
+                page.setTitle(self.OpName)
+                page.setIcon(self.OpIcon)
+                selection = self.getSelectionFactory()
+                self.setupTaskPanel(
+                    TaskPanel(vobj.Object, self.deleteObjectsOnReject(), page, selection)
+                )
+            except Exception:
+                self.takeBackTaskPanel()
+                raise
             self.deleteOnReject = False
             return True
         # no other editing possible
@@ -247,6 +257,17 @@ class ViewProvider(object):
             job.ViewObject.Proxy.setupEditVisibility(job)
         else:
             Path.Log.info("did not find no job")
+
+    def takeBackTaskPanel(self):
+        """takeBackTaskPanel() ... leave nothing of an editor that could not be started."""
+        self._selected = False
+        self.updateWorkplaneVisualization()
+        panel = self.panel
+        if panel:
+            panel.preCleanup()  # this forgets the panel
+            panel.panelCleanup()
+            FreeCADGui.Control.closeDialog()
+        FreeCAD.ActiveDocument.abortTransaction()
 
     def clearTaskPanel(self):
         """clearTaskPanel() ... internal callback function when editing has finished."""
@@ -884,6 +905,8 @@ class TaskPanelBaseGeometryPage(TaskPanelPage):
         return "nothing"
 
     def selectionSupportedAsBaseGeometry(self, sel, ignoreErrors):
+        if hasEmptyShape(sel.Object):
+            return False
         if sel.HasSubObjects:
             if not self.supportsVertexes() and sel.SubObjects[0].ShapeType == "Vertex":
                 return False
@@ -1442,6 +1465,7 @@ class TaskPanel(object):
         self.deleteOnReject = deleteOnReject
         self.featurePages = []
         self.parent = None
+        self.observing = False
 
         # members initialized later
         self.clearanceHeight = None
@@ -1566,21 +1590,14 @@ class TaskPanel(object):
         self.preCleanup()
         FreeCAD.ActiveDocument.abortTransaction()
         if self.deleteOnReject:
-            FreeCAD.ActiveDocument.openTransaction(translate("PathOp", "Uncreate AreaOp Operation"))
-            try:
-                PathUtil.clearExpressionEngine(self.obj)
-                FreeCAD.ActiveDocument.removeObject(self.obj.Name)
-            except Exception as ee:
-                Path.Log.debug("{}\n".format(ee))
-            FreeCAD.ActiveDocument.commitTransaction()
+            uncreate(self.obj)
         self.cleanup(resetEdit)
         return True
 
     def preCleanup(self):
         for page in self.featurePages:
             page.onDirtyChanged(None)
-        PathSelection.clear()
-        FreeCADGui.Selection.removeObserver(self)
+        self.letGoOfSelection()
         self.obj.ViewObject.Proxy.clearTaskPanel()
         self.obj.ViewObject.Visibility = self.visibility
 
@@ -1631,8 +1648,20 @@ class TaskPanel(object):
 
     def open(self):
         """open() ... callback invoked when the task panel is opened."""
+        self.observing = True
         self.selectionFactory()
         FreeCADGui.Selection.addObserver(self)
+
+    def closed(self):
+        """closed() ... callback invoked when the task panel is removed, however that came."""
+        self.letGoOfSelection()
+
+    def letGoOfSelection(self):
+        """letGoOfSelection() ... takes off the panel's observer and its gate, once."""
+        if self.observing:
+            self.observing = False
+            PathSelection.clear()
+            FreeCADGui.Selection.removeObserver(self)
 
     def getStandardButtons(self):
         """getStandardButtons() ... returns the Buttons for the task panel."""
@@ -1736,6 +1765,17 @@ class CommandSetStartPoint:
         FreeCADGui.Snapper.getPoint(callback=self.setpoint)
 
 
+def uncreate(obj):
+    """uncreate(obj) ... remove an operation that was just created."""
+    FreeCAD.ActiveDocument.openTransaction(translate("PathOp", "Uncreate AreaOp Operation"))
+    try:
+        PathUtil.clearExpressionEngine(obj)
+        FreeCAD.ActiveDocument.removeObject(obj.Name)
+    except Exception as ee:
+        Path.Log.debug("{}\n".format(ee))
+    FreeCAD.ActiveDocument.commitTransaction()
+
+
 def Create(res):
     """Create(res) ... generic implementation of a create function.
     res is an instance of CommandResources. It is not expected that the user invokes
@@ -1752,8 +1792,12 @@ def Create(res):
             obj.ViewObject.Visibility = True
             FreeCAD.ActiveDocument.commitTransaction()
 
-            obj.ViewObject.Document.setEdit(obj.ViewObject, 0)
-            return obj
+            if obj.ViewObject.Document.setEdit(obj.ViewObject, 0):
+                return obj
+            # its editor could not be started, and nobody could set it up
+            uncreate(obj)
+            FreeCAD.ActiveDocument.recompute()
+            return None
     except PathUtils.PathNoTCExistsException:
         msg = translate("PathOp", "No suitable tool controller found.\nAborting op creation")
         diag = QtGui.QMessageBox(QtGui.QMessageBox.Warning, "Error", msg)
@@ -2030,7 +2074,9 @@ class IconTabWidget(QtGui.QTabWidget):
             if isinstance(parent, QtGui.QScrollArea):
                 # Less what stands on either side of the tabs in it: taken for theirs,
                 # the row was longer than its place and began within an icon.
-                left = self.mapTo(parent.widget(), QtCore.QPoint(0, 0)).x() if parent.widget() else 0
+                left = (
+                    self.mapTo(parent.widget(), QtCore.QPoint(0, 0)).x() if parent.widget() else 0
+                )
                 return parent.viewport().width() - 2 * left
             parent = parent.parentWidget()
         return self.width()

@@ -37,6 +37,14 @@ else:
     Path.Log.setLevel(Path.Log.Level.INFO, Path.Log.thisModule())
 
 
+def shapeOf(obj):
+    """Return the object's shape, None if it has none or nothing in it, as a job."""
+    shape = getattr(obj, "Shape", None)
+    if shape is None or shape.isNull():
+        return None
+    return shape
+
+
 class PathBaseGate(object):
     pass
 
@@ -53,9 +61,8 @@ class MESHGate(PathBaseGate):
 
 class VCARVEGate:
     def allow(self, doc, obj, sub):
-        try:
-            shape = obj.Shape
-        except Exception:
+        shape = shapeOf(obj)
+        if shape is None:
             return False
 
         if math.fabs(shape.Volume) < 1e-9 and len(shape.Wires) > 0:
@@ -82,9 +89,8 @@ class VCARVEGate:
 
 class ENGRAVEGate(PathBaseGate):
     def allow(self, doc, obj, sub):
-        try:
-            shape = obj.Shape
-        except Exception:
+        shape = shapeOf(obj)
+        if shape is None:
             return False
 
         if math.fabs(shape.Volume) < 1e-9 and len(shape.Wires) > 0:
@@ -103,9 +109,8 @@ class ENGRAVEGate(PathBaseGate):
 
 class CHAMFERGate(PathBaseGate):
     def allow(self, doc, obj, sub):
-        try:
-            shape = obj.Shape
-        except Exception:
+        shape = shapeOf(obj)
+        if shape is None:
             return False
 
         if math.fabs(shape.Volume) < 1e-9 and len(shape.Wires) > 0:
@@ -127,9 +132,9 @@ class CHAMFERGate(PathBaseGate):
 class DRILLGate(PathBaseGate):
     def allow(self, doc, obj, sub):
         Path.Log.debug("obj: {} sub: {}".format(obj, sub))
-        if not hasattr(obj, "Shape"):
+        shape = shapeOf(obj)
+        if shape is None:
             return False
-        shape = obj.Shape
         subobj = shape.getElement(sub)
         if subobj.ShapeType not in ["Edge", "Face"]:
             return False
@@ -139,9 +144,9 @@ class DRILLGate(PathBaseGate):
 class TAPGate(PathBaseGate):
     def allow(self, doc, obj, sub):
         Path.Log.debug("obj: {} sub: {}".format(obj, sub))
-        if not hasattr(obj, "Shape"):
+        shape = shapeOf(obj)
+        if shape is None:
             return False
-        shape = obj.Shape
         subobj = shape.getElement(sub)
         if subobj.ShapeType not in ["Edge", "Face"]:
             return False
@@ -152,9 +157,8 @@ class FACEGate(PathBaseGate):
     def allow(self, doc, obj, sub):
         isFace = False
 
-        try:
-            obj = obj.Shape
-        except Exception:
+        obj = shapeOf(obj)
+        if obj is None:
             return False
 
         if obj.ShapeType == "Compound":
@@ -236,8 +240,8 @@ class PROBEGate:
 class TURNGate(PathBaseGate):
     def allow(self, doc, obj, sub):
         Path.Log.debug("obj: {} sub: {}".format(obj, sub))
-        if hasattr(obj, "Shape") and sub:
-            shape = obj.Shape
+        shape = shapeOf(obj)
+        if shape is not None and sub:
             subobj = shape.getElement(sub)
             return Drillable.isDrillable(shape, subobj, vector=None)
         else:

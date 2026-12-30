@@ -15,6 +15,10 @@
 #include <optional>
 #include <string>
 
+#ifdef _WIN32
+#include <Windows.h>
+#endif
+
 namespace
 {
 
@@ -143,3 +147,60 @@ TEST_F(FileRetryTest, aDeleteIsWaitedOutToo)
     EXPECT_FALSE(Base::FileInfo(path).exists());
     EXPECT_EQ(Base::FileInfo::retryStats().recovered, 1);
 }
+
+#ifdef _WIN32
+TEST_F(FileRetryTest, aFileItsReadersShareIsReplacedAtOnce)
+{
+    // A file monitor reads what was saved for ten seconds and more, and lets
+    // it be deleted and renamed meanwhile (docs/WorkerProcess.md sec 134)
+    Base::FileInfo::setRetryLimit(0.2);
+    const std::string held = file("b");
+    HANDLE reader = ::CreateFileW(Base::FileInfo(held).toStdWString().c_str(),
+                                  GENERIC_READ,
+                                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                  nullptr,
+                                  OPEN_EXISTING,
+                                  FILE_ATTRIBUTE_NORMAL,
+                                  nullptr);
+    ASSERT_NE(reader, INVALID_HANDLE_VALUE);
+    const std::string path = target("a");
+    std::ofstream(path) << "newer";
+    Base::FileInfo info(path);
+    EXPECT_TRUE(info.renameFile(held.c_str()));
+    EXPECT_EQ(Base::FileInfo::retryStats().retried, 0);
+    EXPECT_FALSE(Base::FileInfo(path).exists());
+    std::string now;
+    std::ifstream(held) >> now;
+    EXPECT_EQ(now, "newer");
+    // and the reader has the file it opened
+    char old[8] = {};
+    DWORD read = 0;
+    EXPECT_TRUE(::ReadFile(reader, old, 7, &read, nullptr));
+    EXPECT_STREQ(old, "content");
+    ::CloseHandle(reader);
+}
+
+TEST_F(FileRetryTest, aFileNotSharedIsNotReplaced)
+{
+    Base::FileInfo::setRetryLimit(0.2);
+    const std::string held = file("b");
+    HANDLE reader = ::CreateFileW(Base::FileInfo(held).toStdWString().c_str(),
+                                  GENERIC_READ,
+                                  FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                  nullptr,
+                                  OPEN_EXISTING,
+                                  FILE_ATTRIBUTE_NORMAL,
+                                  nullptr);
+    ASSERT_NE(reader, INVALID_HANDLE_VALUE);
+    Base::FileInfo info(file("a"));
+    EXPECT_FALSE(info.renameFile(held.c_str()));
+    EXPECT_EQ(Base::FileInfo::retryStats().failed, 1);
+    EXPECT_TRUE(Base::FileInfo(target("a")).exists());
+    ::CloseHandle(reader);
+    // nor one that may not be written, held or not
+    ::SetFileAttributesW(Base::FileInfo(held).toStdWString().c_str(), FILE_ATTRIBUTE_READONLY);
+    EXPECT_FALSE(Base::FileInfo(target("a")).renameFile(held.c_str()));
+    ::SetFileAttributesW(Base::FileInfo(held).toStdWString().c_str(), FILE_ATTRIBUTE_NORMAL);
+    EXPECT_TRUE(Base::FileInfo(target("a")).exists());
+}
+#endif

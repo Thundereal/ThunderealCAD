@@ -23,13 +23,16 @@
 #include "PreCompiled.h"
 
 #ifndef _PreComp_
+# include <algorithm>
 # include <atomic>
 # include <charconv>
 # include <memory>
 # include <mutex>
+# include <set>
 # include <sstream>
 # include <unordered_map>
 # include <unordered_set>
+# include <vector>
 # include <boost/algorithm/string/predicate.hpp>
 # include <Bnd_Box.hxx>
 # include <BRepBndLib.hxx>
@@ -247,6 +250,8 @@ struct ParsedShape
     std::string plan;
     /// Read to its end, with all it borrows: a null root is a null shape then
     bool whole {false};
+    /// What it borrows and could not have: the content, and the file asked for it
+    std::vector<std::pair<std::string, std::weak_ptr<App::FileBlob>>> lacking;
 };
 
 /** One parse per file, however many properties refer to it.
@@ -267,6 +272,13 @@ struct ParsedShape
  * hash, every blob of those bytes finds it (sec 27.25 item 4), and it is
  * kept for a while after the last of them has gone (item 5). With them not
  * frozen a parse belongs to one blob and goes with it.
+ *
+ * So does, frozen or not, one that is not whole (register 1487): what it lacks
+ * is lost in that blob's file, and another file with the same bytes may have
+ * it. The good copy of a damaged document, opened after it, had no shape where
+ * the damaged one had none. Nor is it the last word for that blob: what it
+ * lacks may be there by now (foundSince()), as the document was read again
+ * from a file put right.
  *
  * A file that borrows holds its sources' TShapes, so its parse is only as
  * good as theirs being the ones the cache still hands out. Each entry names
@@ -293,26 +305,24 @@ public:
     {
         std::lock_guard<std::mutex> guard(_mutex);
         const std::string& hash = blob->hash();
-        if (!PartParams::getImmutableShapeValues()) {
-            // The hash is checked because a released blob's address can be a
-            // new blob's.
-            auto found = _own.find(blob.get());
-            if (found == _own.end() || found->second.released()
-                    || found->second.hash != hash) {
-                return nullptr;
+        if (PartParams::getImmutableShapeValues()) {
+            // The same bytes parsed before: by this blob, by another file's, or
+            // by one released since -- a branch switched away from and back, a
+            // version closed and opened again.
+            auto found = _shared.find(hash);
+            if (found != _shared.end()) {
+                found->second.hold(blob);
+                found->second.used = ++_tick;
+                return &found->second.parsed;
             }
-            found->second.used = ++_tick;
-            return &found->second.parsed;
         }
-        // The same bytes parsed before: by this blob, by another file's, or
-        // by one released since -- a branch switched away from and back, a
-        // version closed and opened again.
-        auto found = _shared.find(hash);
-        if (found == _shared.end())
+        // The hash is checked because a released blob's address can be a new
+        // blob's.
+        auto own = _own.find(blob.get());
+        if (own == _own.end() || own->second.released() || own->second.hash != hash)
             return nullptr;
-        found->second.hold(blob);
-        found->second.used = ++_tick;
-        return &found->second.parsed;
+        own->second.used = ++_tick;
+        return &own->second.parsed;
     }
 
     /** Enter a parse, with the hashes of the files it borrowed from. */
@@ -327,9 +337,11 @@ public:
         if (_own.size() + _shared.size() >= _sweepAt)
             sweep();
         const std::string& hash = blob->hash();
-        if (!PartParams::getImmutableShapeValues()) {
+        if (!parsed.whole || !PartParams::getImmutableShapeValues()) {
+            // One read again, as it was not whole, stays for whoever reads in it
+            if (auto before = _own.extract(blob.get()); before && !before.mapped().released())
+                _before.push_back(std::move(before));
             Entry& entry = _own[blob.get()];
-            entry = Entry();
             entry.hold(blob);
             entry.hash = hash;
             entry.sources = std::move(sources);
@@ -399,12 +411,17 @@ private:
             else
                 ++it;
         }
+        _before.erase(std::remove_if(_before.begin(), _before.end(),
+                                     [](const auto& entry) { return entry.mapped().released(); }),
+                      _before.end());
         // Kept: what a blob still holds, the released ones used last, and
         // whatever any of those borrowed from, however long ago that was
         // used. Dropping a source frees next to nothing -- its borrower holds
         // its TShapes -- and costs the sharing: the next read of the source
         // parses it again, into shapes its kept borrower does not have.
         std::vector<const Entry*> reach;
+        for (const auto& kv : _own)
+            reach.push_back(&kv.second);
         std::vector<std::pair<uint64_t, const Entry*>> released;
         for (const auto& kv : _shared) {
             if (kv.second.released())
@@ -439,8 +456,10 @@ private:
     }
 
     mutable std::mutex _mutex;
-    /// Shape values not frozen: a blob's own parse.
+    /// A blob's own parse: one that is not whole, or shape values are not frozen.
     std::unordered_map<const App::FileBlob*, Entry> _own;
+    /// Those another parse of the same blob has taken the place of
+    std::vector<std::unordered_map<const App::FileBlob*, Entry>::node_type> _before;
     /// Shape values frozen: the parse of the bytes, by content hash.
     std::unordered_map<std::string, Entry> _shared;
     std::size_t _sweepAt {64};
@@ -448,6 +467,38 @@ private:
     static constexpr std::size_t _keepReleased = 32;
     uint64_t _tick {0};
 };
+
+/// Those being parsed, each borrowed from by the one before it
+thread_local std::vector<const App::FileBlob*> parsing;
+
+bool isBeingParsed(const App::FileBlobHandle& blob)
+{
+    return std::find(parsing.begin(), parsing.end(), blob.get()) != parsing.end();
+}
+
+/** Whether some of what a parse could not borrow can be had now: another file of
+ * that content has come, or the same one can be read. One that has come and is
+ * no better is what the next parse lacks, and is no news then. Each parse is
+ * looked at once, as two may lack each other.
+ */
+bool foundSince(App::FileBlobManager& manager, const ParsedShape& parsed,
+                std::set<const ParsedShape*>& seen)
+{
+    if (!seen.insert(&parsed).second)
+        return false;
+    for (const auto& [hash, asked] : parsed.lacking) {
+        const App::FileBlobHandle now = manager.find(hash);
+        if (!now || isBeingParsed(now))
+            continue;
+        if (now != asked.lock())
+            return true;
+        const ParsedShape* read = ShapeParseCache::instance().get(now);
+        if (read ? read->whole || foundSince(manager, *read, seen)
+                 : !now->inPlace() || now->holds())
+            return true;
+    }
+    return false;
+}
 
 /** Parse a stored geometry file, resolving whatever it borrows.
  *
@@ -461,8 +512,19 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
 {
     if (!blob)
         return nullptr;
-    if (const ParsedShape* cached = ShapeParseCache::instance().get(blob))
-        return cached;
+    if (const ParsedShape* cached = ShapeParseCache::instance().get(blob)) {
+        std::set<const ParsedShape*> seen;
+        if (cached->whole || !foundSince(manager, *cached, seen))
+            return cached;
+    }
+    // One that borrows from itself, by whatever way, is not to be had
+    if (isBeingParsed(blob))
+        return nullptr;
+    struct Parsing
+    {
+        explicit Parsing(const App::FileBlobHandle& blob) { parsing.push_back(blob.get()); }
+        ~Parsing() { parsing.pop_back(); }
+    } now(blob);
     if (depth > 1024) {
         // The writer only ever borrows from files written before this one, so
         // the graph is a DAG by construction. A file that says otherwise was
@@ -480,6 +542,7 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
     // Held for the length of the read: the tables the resolver hands back live
     // in the cache, and only a live handle keeps an entry from being swept.
     std::vector<App::FileBlobHandle> sources;
+    decltype(ParsedShape::lacking) lacking;
     try {
         // The bytes, not the file: restored content is served out of the
         // document's archive copy and has no file until something needs one,
@@ -516,23 +579,22 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
             std::istringstream in(std::move(bytes), std::ios::in | std::ios::binary);
             BRep_Builder builder;
             auto set = std::make_shared<ShapeRefSet>(builder);
-            bool lacks = false;
             set->setResolver([&](const std::string& hash) -> const ShapeRefSet* {
                 App::FileBlobHandle source = manager.find(hash);
-                if (!source) {
-                    lacks = true;
-                    return nullptr;
+                const ParsedShape* borrowed = nullptr;
+                if (source) {
+                    sources.push_back(source);
+                    borrowed = parseBlob(manager, source, depth + 1);
                 }
-                sources.push_back(source);
-                const ParsedShape* borrowed = parseBlob(manager, source, depth + 1);
-                lacks = lacks || !borrowed || !borrowed->whole;
+                if (!borrowed || !borrowed->whole)
+                    lacking.emplace_back(hash, source);
                 return borrowed ? borrowed->tables.get() : nullptr;
             });
             {
                 ReadToEnd whole(in);
                 parsed.root = set->read(in);
             }
-            parsed.whole = !in.fail() && !lacks;
+            parsed.whole = !in.fail() && lacking.empty();
             parsed.plan = set->plan();
             // The resolver closes over this frame, so it does not outlive it.
             // read() has already dropped what it borrowed from.
@@ -564,6 +626,7 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
     }
     // Cached even when the parse failed: a file that cannot be read does not
     // get read again once per referrer.
+    parsed.lacking = std::move(lacking);
     std::vector<std::string> borrowed;
     borrowed.reserve(sources.size());
     for (const auto& source : sources)
@@ -1166,6 +1229,12 @@ void PropertyPartShape::moveLostDocFile(const TopLoc_Location &loc)
         _RestoreLoc = loc;
 }
 
+namespace
+{
+/// The shape Restore() reads: the files of the document may be still to come
+thread_local const PropertyPartShape* restoredNow = nullptr;
+}  // namespace
+
 void PropertyPartShape::serveFromBlob()
 {
     // Cleared first, for the same reason the pending flag is: anything the
@@ -1181,6 +1250,13 @@ void PropertyPartShape::serveFromBlob()
 
     FC_TRACE(getFullName() << " parsing " << blob->hash());
     const ParsedShape* parsed = parseBlob(blobManager(), blob);
+    if (restoredNow == this && parsed && !parsed->lacking.empty()) {
+        // A document read again has this file from before, and those it borrows
+        // from come after the XML: read then, as in one just opened (register 1487)
+        _RestoreHash = blob->hash();
+        _RestorePending = true;
+        return;
+    }
     bool another = false;
     // Asked after it was read, which looks at the file; not so where the shape
     // was at hand from before
@@ -1334,6 +1410,9 @@ void PropertyPartShape::ensureRestored() const
             stillPending();
             throw;
         }
+        // Not taken yet: what it borrows is still to come
+        if (_RestorePending)
+            return;
     }
     else if (!owner || !owner->getDocument()) {
         self->_RestorePending = false;
@@ -2237,6 +2316,13 @@ void PropertyPartShape::checkedByMigration()
 
 void PropertyPartShape::Restore(Base::XMLReader &reader)
 {
+    struct Now
+    {
+        const PropertyPartShape* outer {restoredNow};
+        ~Now() { restoredNow = outer; }
+    } now;
+    restoredNow = this;
+
     reader.readElement("Part");
 
     auto owner = Base::freecad_dynamic_cast<App::DocumentObject>(getContainer());

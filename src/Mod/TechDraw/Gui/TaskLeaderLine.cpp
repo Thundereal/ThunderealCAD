@@ -785,6 +785,11 @@ App::Color TaskLeaderLine::prefLineColor()
 
 //******************************************************************************
 
+std::vector<App::DocumentObjectT> TaskLeaderLine::standsOn() const
+{
+    return {m_page, m_base, m_line};
+}
+
 bool TaskLeaderLine::accept()
 {
 //    Base::Console().Message("TTL::accept()\n");
@@ -882,6 +887,7 @@ TaskDlgLeaderLine::TaskDlgLeaderLine(TechDraw::DrawView* baseFeat,
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgLeaderLine::TaskDlgLeaderLine(TechDrawGui::ViewProviderLeader* leadVP)
@@ -892,6 +898,7 @@ TaskDlgLeaderLine::TaskDlgLeaderLine(TechDrawGui::ViewProviderLeader* leadVP)
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgLeaderLine::~TaskDlgLeaderLine()

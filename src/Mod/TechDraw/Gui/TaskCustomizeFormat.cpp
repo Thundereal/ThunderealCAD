@@ -79,14 +79,14 @@ void TaskCustomizeFormat::changeEvent(QEvent *e)
 void TaskCustomizeFormat::setUiEdit()
 {
     setWindowTitle(tr("Customize Format"));
-    if (auto dim = dynamic_cast<TechDraw::DrawViewDimension*>(selectedObject))
+    if (auto dim = dynamic_cast<TechDraw::DrawViewDimension*>(selectedObject.get()))
     {
         isDimension = true;
         std::string dimText = dim->FormatSpec.getStrValue();
         dimRawValue = dim->getDimValue();
         ui->leFormat->setText(Base::Tools::fromStdString(dimText));
     }
-    else if (auto balloon = dynamic_cast<TechDraw::DrawViewBalloon*>(selectedObject))
+    else if (auto balloon = dynamic_cast<TechDraw::DrawViewBalloon*>(selectedObject.get()))
     {
         isDimension = false;
         std::string balloonText = balloon->Text.getStrValue();
@@ -172,7 +172,7 @@ void TaskCustomizeFormat::onFormatChanged()
 {
     // Slot: the LineEdit field has been changed
     QString formatPreview = ui->leFormat->text();
-    auto dim = isDimension ? dynamic_cast<TechDraw::DrawViewDimension*>(selectedObject) : nullptr;
+    auto dim = isDimension ? dynamic_cast<TechDraw::DrawViewDimension*>(selectedObject.get()) : nullptr;
     if (dim && !formatPreview.isEmpty())
     {
         // the text the page would draw with this format: the formatter the
@@ -184,6 +184,11 @@ void TaskCustomizeFormat::onFormatChanged()
     ui->lbShowPreview->setText(formatPreview);
 }
 
+std::vector<App::DocumentObjectT> TaskCustomizeFormat::standsOn() const
+{
+    return {selectedObject.name()};
+}
+
 bool TaskCustomizeFormat::accept()
 {
     // Slot: the OK button has been pressed
@@ -192,12 +197,12 @@ bool TaskCustomizeFormat::accept()
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Customize Format"));
     if (isDimension)
     {
-        auto dim = dynamic_cast<TechDraw::DrawViewDimension*>(selectedObject);
+        auto dim = dynamic_cast<TechDraw::DrawViewDimension*>(selectedObject.get());
         dim->FormatSpec.setValue(formatString);
     }
     else
     {
-        auto balloon = dynamic_cast<TechDraw::DrawViewBalloon*>(selectedObject);
+        auto balloon = dynamic_cast<TechDraw::DrawViewBalloon*>(selectedObject.get());
         balloon->Text.setValue(formatString);
     }
     Gui::Command::updateActive();
@@ -222,6 +227,7 @@ TaskDlgCustomizeFormat::TaskDlgCustomizeFormat(App::DocumentObject * object)
                                              widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgCustomizeFormat::~TaskDlgCustomizeFormat()

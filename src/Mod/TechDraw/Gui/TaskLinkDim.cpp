@@ -51,7 +51,7 @@ using namespace TechDrawGui;
 
 TaskLinkDim::TaskLinkDim(std::vector<App::DocumentObject*> parts, std::vector<std::string>& subs, TechDraw::DrawPage* page) :
     ui(new Ui_TaskLinkDim),
-    m_parts(parts),
+    m_parts(App::toBeHeld(parts)),
     m_subs(subs),
     m_page(page)
 {
@@ -188,7 +188,7 @@ void TaskLinkDim::updateDims()
 //        for (unsigned int iPart = 0; iPart < m_subs.size(); iPart++) {
 //            parts.push_back(m_part);
 //        }
-        dim->References3D.setValues(m_parts,m_subs);
+        dim->References3D.setValues(App::thoseThere(m_parts), m_subs);
         FCMD_OBJ_CMD(dim,"MeasureType = 'True'");
         //dim->MeasureType.setValue("True");
     }
@@ -232,6 +232,15 @@ void TaskLinkDim::onCurrentItemChanged(QTreeWidgetItem* current, QTreeWidgetItem
 //    }
 }
 
+std::vector<App::DocumentObjectT> TaskLinkDim::standsOn() const
+{
+    std::vector<App::DocumentObjectT> res {m_page.name()};
+    for (const auto& part : m_parts) {
+        res.push_back(part.name());
+    }
+    return res;
+}
+
 bool TaskLinkDim::accept()
 {
     // the link is the user's change: one undo step, and none from Cancel, which
@@ -264,6 +273,7 @@ TaskDlgLinkDim::TaskDlgLinkDim(std::vector<App::DocumentObject*> parts, std::vec
                                          widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 TaskDlgLinkDim::~TaskDlgLinkDim()

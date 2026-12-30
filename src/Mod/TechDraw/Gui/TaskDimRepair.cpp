@@ -94,12 +94,28 @@ void TaskDimRepair::saveDimState()
     m_saveRefs3d = m_dim->getReferences3d();
     m_saveRefs2d = m_dim->getReferences2d();
     m_saveDvp = m_dim->getViewPart();
+    holdReferenced();
+}
+
+void TaskDimRepair::holdReferenced()
+{
+    m_referenced.clear();
+    for (auto refs : {&m_saveRefs2d, &m_saveRefs3d, &m_toApply2d, &m_toApply3d}) {
+        for (const auto& ref : *refs) {
+            if (auto obj = ref.getObject()) {
+                m_referenced.emplace_back(obj);
+            }
+        }
+    }
 }
 
 //restore the start conditions
 void TaskDimRepair::restoreDimState()
 {
-    if (m_dim) {
+    // Not with one of them deleted: the references hold plain pointers
+    // (register 1473)
+    const bool allThere = App::thoseThere(m_referenced).size() == m_referenced.size();
+    if (m_dim && allThere) {
         m_dim->setReferences2d(m_saveRefs2d);
         m_dim->setReferences3d(m_saveRefs3d);
     }
@@ -142,6 +158,7 @@ void TaskDimRepair::slotUseSelection()
         m_dimType = m_dim->Type.getValue();
         m_toApply2d = face2d;
         m_toApply3d = face3d;
+        holdReferenced();
         updateUi();
         return;
     }
@@ -177,6 +194,7 @@ void TaskDimRepair::slotUseSelection()
     } else {
         m_toApply3d = references3d;
     }
+    holdReferenced();
     updateUi();
 }
 
@@ -250,6 +268,15 @@ void TaskDimRepair::replaceReferences()
     }
 }
 
+std::vector<App::DocumentObjectT> TaskDimRepair::standsOn() const
+{
+    std::vector<App::DocumentObjectT> res {m_dim.name(), m_saveDvp.name()};
+    for (const auto& obj : m_referenced) {
+        res.push_back(obj.name());
+    }
+    return res;
+}
+
 bool TaskDimRepair::accept()
 {
     Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
@@ -285,6 +312,7 @@ TaskDlgDimReference::TaskDlgDimReference(TechDraw::DrawViewDimension* inDvd)
         Gui::BitmapFactory().pixmap("TechDraw_DimensionRepair"), widget->windowTitle(), true, 0);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    closeWith([this]() { return widget->standsOn(); });
 }
 
 

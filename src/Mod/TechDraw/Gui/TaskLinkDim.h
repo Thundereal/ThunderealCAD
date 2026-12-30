@@ -23,6 +23,7 @@
 #ifndef GUI_TASKVIEW_TASKLINKDIM_H
 #define GUI_TASKVIEW_TASKLINKDIM_H
 
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -53,6 +54,8 @@ public:
 
     bool accept();
     bool reject();
+    /// The page, and what the dimensions are to be linked to
+    std::vector<App::DocumentObjectT> standsOn() const;
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -66,9 +69,9 @@ protected Q_SLOTS:
 
 private:
     std::unique_ptr<Ui_TaskLinkDim> ui;
-    const std::vector<App::DocumentObject*> m_parts;
+    const std::vector<App::HeldObject<App::DocumentObject>> m_parts;
     const std::vector<std::string> m_subs;
-    TechDraw::DrawPage* m_page;
+    App::HeldObject<TechDraw::DrawPage> m_page;
 };
 
 class TaskDlgLinkDim : public Gui::TaskView::TaskDialog

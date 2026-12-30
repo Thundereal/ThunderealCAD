@@ -11,13 +11,24 @@
   HKLM\SYSTEM\CurrentControlSet\Control\FileSystem\LongPathsEnabled set to
   1; the two are required together.
 
+  activeCodePage makes the process' code page UTF-8, from Windows 10 1903
+  on; an older one passes it over. Names of files go through the program in
+  UTF-8, and whatever hands one to a narrow call (fopen, std::ofstream, a
+  library that does, main's own arguments) met the system's code page
+  there: with an umlaut in the user's name no document with a FEM mesh was
+  saved, a crash left no log, and FreeCADCmd did not find the file it was
+  given (register 1460). Python's open() without an encoding is UTF-8 by it
+  as well, as on the other systems.
+
   Note for editors: an XML comment may not contain two hyphens in a row, so
   this file cannot use the usual dash punctuation.
 -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
-    <windowsSettings xmlns:ws2="http://schemas.microsoft.com/SMI/2016/WindowsSettings">
+    <windowsSettings xmlns:ws2="http://schemas.microsoft.com/SMI/2016/WindowsSettings"
+                     xmlns:ws3="http://schemas.microsoft.com/SMI/2019/WindowsSettings">
       <ws2:longPathAware>true</ws2:longPathAware>
+      <ws3:activeCodePage>UTF-8</ws3:activeCodePage>
     </windowsSettings>
   </application>
 </assembly>

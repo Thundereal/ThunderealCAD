@@ -1334,8 +1334,9 @@ void BGFXRenderer::setAutoZoomScale(float scale)
     if (pimpl->autozoomScale == scale)
         return;
     pimpl->autozoomScale = scale;
-    // Only autozoom draws depend on the scale; they converge one frame
-    // late on camera changes like the rest of the feed.
+    // The browser viewer's, set ahead of its frame: on the desktop render()
+    // takes the scale from its camera (register 1474). Only autozoom draws
+    // depend on it.
     auto hasAutoZoom = [](const Render::DrawCallList &draws) {
         for (const auto &draw : draws) {
             if (!draw.material.autozoom.empty())

@@ -21,6 +21,7 @@
  ****************************************************************************/
 
 #include "BGFXRendererP.h"
+#include "AutoZoomScale.h"
 #include "ClipConvention.h"
 
 /// Radical inverse of \a index in \a base -- the Halton sequence, used
@@ -116,6 +117,17 @@ bool BGFXRenderer::Private::render(const QColor &col,
             projMatrix = projClip;
         }
     }
+
+#ifndef FC_RENDERER_STANDALONE
+    // The scale of what has a constant size on the screen, by the camera
+    // this is drawn with: each view, each cell of a split one, each capture
+    // its own (register 1474). No change of the scene, so nothing is marked:
+    // what is made of the draws with it -- the shadow and occlusion maps --
+    // has it in its hash. The browser viewer sets its orbit camera's.
+    autozoomScale = Render::autoZoomScaleOf(
+            reinterpret_cast<const float *>(viewMatrix),
+            reinterpret_cast<const float *>(projMatrix));
+#endif
 
     // The camera the shadow ground sizes itself to
     // (LightConfig::groundFollowCamera). Taken here, at the top, for

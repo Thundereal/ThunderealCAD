@@ -201,12 +201,6 @@ GuiExport Render::LightConfig translateLightConfig(SoState * state,
 GuiExport Render::ViewLightConfig translateViewLightConfig(SoState * state,
                                                            bool viewport);
 
-/// Resolve the per-frame autozoom scale from the traversal state's view
-/// volume (the exact SoAutoZoomTranslation::getScaleFactor math with a
-/// node scaleFactor of 1); Material::autozoom entries multiply their own
-/// scaleFactor on top in the backend.
-GuiExport float translateAutoZoomScale(SoState * state);
-
 /// Resolution scale of the expensive screen-space effect passes (reflection
 /// re-render, SSAO resolve) from Render_EffectResolution / RenderParams.
 GuiExport float translateEffectResolution(App::PropertyContainer * view);

@@ -1099,7 +1099,7 @@ static void screenRay(float px, float py, bx::Vec3 &orig, bx::Vec3 &rdir)
 }
 
 /// The autozoom (screen-constant) scale for the orbit camera, as the
-/// desktop's RendererBridge::translateAutoZoomScale gives it for a Coin
+/// desktop's Render::autoZoomScaleOf() (AutoZoomScale.h) gives it for a Coin
 /// camera: getWorldToScreenScale(0, 0.1) / (5 * aspect), which for a
 /// perspective camera at distance d is 2 * 0.1 / 5 * d * tan(fovY / 2).
 static float autoZoomScaleForOrbit()
@@ -5578,7 +5578,7 @@ static void mainLoop()
     // each frame, replacing the value baked into the snapshot from the desktop
     // camera; otherwise screen-constant content (datum labels) keeps the desktop
     // size and grows/shrinks as the browser user zooms. The desktop's
-    // translateAutoZoomScale, getWorldToScreenScale(0, 0.1) / (5 * aspect):
+    // autoZoomScaleOf(), getWorldToScreenScale(0, 0.1) / (5 * aspect):
     // a tenth of the view's width at the orbit distance over five aspects,
     // 2 * 0.1 / 5 * d * tan(fovY / 2) for this perspective camera. It read
     // 0.0857 while it was fitted by eye against a datum glyph whose own

@@ -528,7 +528,7 @@ int main(int argc, char **argv)
 
     // autozoomScale counts as camera, not as config: it is
     // getWorldToScreenScale over the view volume and the viewport aspect
-    // (RendererBridge::translateAutoZoomScale), so it moves with the
+    // (AutoZoomScale.h), so it moves with the
     // framing and nothing else. Grouping it with the configs made a mere
     // difference of camera read as a difference of scene — which it was
     // reporting until this was traced.

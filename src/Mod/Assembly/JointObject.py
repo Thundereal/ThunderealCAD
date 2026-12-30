@@ -2221,7 +2221,6 @@ class TaskAssemblyCreateJoint(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
         self.jForm.isolateType.currentIndexChanged.connect(self.updateIsolation)
 
         if self.activeType == "Part":
-            self.jForm.setWindowTitle("Match parts")
             self.jForm.jointType.hide()
             self.jForm.isolateType.hide()
 
@@ -2230,6 +2229,7 @@ class TaskAssemblyCreateJoint(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
         self.jForm.jointType.setCurrentIndex(jointTypeIndex)
         self.jType = JointTypes[self.jForm.jointType.currentIndex()]
         self.jForm.jointType.currentIndexChanged.connect(self.onJointTypeChanged)
+        self.form.setWindowTitle(self.titleOf(jointObj))
 
         if jointObj:
             Gui.Selection.clearSelection()
@@ -2534,6 +2534,18 @@ class TaskAssemblyCreateJoint(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
         Joint(self.joint, type_index)
         ViewProviderJoint(self.joint.ViewObject)
         self.joint.purgeTouched()
+
+    def titleOf(self, jointObj):
+        """The panel's title: the name of the command it is opened by"""
+        if self.activeType == "Part":
+            return translate("Assembly", "Match parts")
+        if jointObj:
+            return translate("Assembly", "Edit Joint")
+        name = "Assembly_CreateJoint" + self.jType
+        command = Gui.Command.get(name)
+        if command is None:
+            return translate("Assembly", "Joint")
+        return translate(name, command.getInfo()["menuText"]).replace("&", "")
 
     def onJointTypeChanged(self, index):
         self.jType = JointTypes[self.jForm.jointType.currentIndex()]

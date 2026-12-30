@@ -127,18 +127,16 @@ class ifc_object:
         unshaped = self.leave_coin(obj)
         if hasattr(obj, "IfcFilePath"):
             # once we have loaded the project, make the shapes that are not in the document
-            from PySide import QtCore  # lazy loading
-
             children = obj.OutListRecursive
+            missing = []
             for child in children:
                 proxy = getattr(child, "Proxy", None)
                 if isinstance(proxy, ifc_object) and proxy.leave_coin(child):
-                    ifc_tools.defer(child.touch)
+                    missing.append(child)
             if unshaped or not children:
                 self.cached = True
-                ifc_tools.defer(obj.touch)
-            ifc_tools.defer(obj.Document.recompute)
-            QtCore.QTimer.singleShot(100, self.fit_all)
+                missing.append(obj)
+            ifc_tools.make_shapes(obj.Document, missing, self.fit_all)
 
     def leave_coin(self, obj):
         """Gives an object of the shape mode Coin the mode Shape. True for one that was so: it
@@ -153,8 +151,7 @@ class ifc_object:
             self.was_coin = True
             if not isinstance(ifc_tools.get_project(obj), FreeCAD.DocumentObject):
                 # The document is the project, no object of it sees to this one
-                ifc_tools.defer(obj.touch)
-                ifc_tools.defer(obj.Document.recompute)
+                ifc_tools.make_shapes(obj.Document, [obj])
         return getattr(self, "was_coin", False)
 
     def assign_classification(self, obj):

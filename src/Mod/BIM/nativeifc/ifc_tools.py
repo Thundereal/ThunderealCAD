@@ -1899,4 +1899,55 @@ def recompute(children):
             c.touch()
             doc = c.Document
     if doc:
-        doc.recompute()
+        if FreeCAD.GuiUp and doc.Recomputing:
+            # refused in there, and they would stay without a shape
+            make_shapes(doc, children)
+        else:
+            doc.recompute()
+
+
+pending = {}  # what make_shapes() has to do: {document name: (document, object names, calls)}
+
+
+def make_shapes(doc, objs=(), then=None):
+    """Touches the objects and recomputes their document, a moment later and
+    once for all that is asked for until then; then calls then(), if given.
+
+    One step and not a timer for each touch and one for the recompute: those
+    of the same delay come in any order, and an object touched after the
+    recompute stays without its shape."""
+
+    held = pending.get(doc.Name)
+    if held is None or held[0] is not doc:
+        held = pending[doc.Name] = (doc, {}, [])
+        start = True
+    else:
+        start = False
+    held[1].update((obj.Name, True) for obj in objs if obj)
+    if then:
+        held[2].append(then)
+    if start:
+        # last: without an event loop it is done at once
+        defer(lambda: make_pending_shapes(held))
+
+
+def make_pending_shapes(held):
+    """The deferred half of make_shapes()"""
+
+    doc, names, calls = held
+    if not any(doc is known for known in FreeCAD.listDocuments().values()):
+        # closed meanwhile
+        for name in [name for name, other in pending.items() if other is held]:
+            del pending[name]
+        return
+    if FreeCAD.GuiUp and (doc.Recomputing or doc.Restoring):
+        defer(lambda: make_pending_shapes(held))
+        return
+    pending.pop(doc.Name, None)
+    for name in names:
+        obj = doc.getObject(name)
+        if obj:
+            obj.touch()
+    doc.recompute()
+    for call in calls:
+        call()

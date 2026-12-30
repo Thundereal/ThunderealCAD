@@ -15,7 +15,9 @@ already:
     sentence that names the command, and no tool in the page's window;
   - the palette's row and the tool bar's button carry the mark, so that a
     page draws them disabled; a command without it does not;
-  - two pages and neither in front: a page command is refused in the same way
+  - from a 3D view with one of two pages on show beside it: a page command takes
+    that page, and asks nothing;
+  - two pages and neither on show: a page command is refused in the same way
     and does not wait; with one in front it runs;
   - the desktop's own call still starts the tool.
 """
@@ -113,8 +115,13 @@ class Client(threading.Thread):
                      if x.get("name") in (TOOL, "TechDraw_LengthDimension")}
         r["children"] = op("command.children", name=GROUP).get("items")
         r["button"] = self.gui("button")
-        # from a 3D view: the page in front would be taken without a wait
+        # from a 3D view, the first page beside it
         self.gui("leave page")
+        r["beside"] = (self.gui("on show"), op("command", name="TechDraw_ClipGroup"),
+                       self.gui("waits"), self.gui("clips"))
+        # the 3D view alone: a page on show would be taken without a wait
+        self.gui("3D view alone")
+        r["shown"] = self.gui("on show")
         r["wait"] = (op("command", name="TechDraw_ClipGroup"), self.gui("waits"))
         self.gui("page in front")
         r["picked"] = (op("command", name="TechDraw_ClipGroup"), self.gui("waits"),
@@ -123,10 +130,13 @@ class Client(threading.Thread):
         ws.close()
 
 
+def page_views():
+    return [v for v in FreeCADGui.getMainWindow().findChildren(QtWidgets.QGraphicsView)
+            if "QGVPage" in v.metaObject().className()]
+
+
 def page_view():
-    views = [v for v in FreeCADGui.getMainWindow().findChildren(QtWidgets.QGraphicsView)
-             if "QGVPage" in v.metaObject().className()]
-    return max(views, key=lambda v: v.width() * v.height())
+    return max(page_views(), key=lambda v: v.width() * v.height())
 
 
 def tool_active():
@@ -159,10 +169,20 @@ def answer(what):
     if what == "leave page":
         FreeCADGui.Selection.clearSelection()
         FreeCADGui.runCommand("Std_ViewCreate")
+        state["three"] = FreeCADGui.getMainWindow().getActiveWindow()
         return True
+    if what == "3D view alone":
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.getMainWindow().setActiveWindow(state["three"])
+        FreeCADGui.runCommand("Std_ViewSplitMaximize")
+        return True
+    if what == "on show":
+        return sum(v.isVisible() for v in page_views())
     if what == "clips":
-        return len(doc.findObjects("TechDraw::DrawViewClip"))
+        return [len([o for o in doc.getObject(p).Views
+                     if o.isDerivedFrom("TechDraw::DrawViewClip")]) for p in ("Page", "Second")]
     if what == "page in front":
+        FreeCADGui.runCommand("Std_ViewSplitMaximize")  # the page is on show again
         FreeCADGui.getMainWindow().setActiveWindow(state["page"])
         return True
     if what == "desktop":
@@ -266,13 +286,17 @@ def verify(r, error):
           [i["command"] for i in items if i.get("ownWindow")] == [TOOL], items[:3])
     check("the tool bar's button is marked, another is not",
           r.get("button") == [True, False], r.get("button"))
+    shown, said, on, clips = r.get("beside") or (None, {}, None, None)
+    check("one of two pages on show beside the 3D view: a page command takes it, asking nothing",
+          shown == 1 and said.get("ok") is True and on is False and clips == [1, 0],
+          (shown, said, on, clips))
     said, on = r.get("wait") or ({}, None)
-    check("two pages, neither in front: a page command is refused and does not wait",
-          said.get("code") == "OwnWindowOnly" and "pages" in said.get("message", "")
-          and on is False, (said, on))
-    said, on, clips = r.get("picked") or ({}, None, 0)
+    check("two pages, neither on show: a page command is refused and does not wait",
+          r.get("shown") == 0 and said.get("code") == "OwnWindowOnly"
+          and "pages" in said.get("message", "") and on is False, (r.get("shown"), said, on))
+    said, on, clips = r.get("picked") or ({}, None, None)
     check("with a page in front it runs: nothing is refused for a wait",
-          said.get("ok") is True and on is False and clips == 1, (said, on, clips))
+          said.get("ok") is True and on is False and clips == [2, 0], (said, on, clips))
     check("the desktop's own call starts the tool", r.get("desktop") is True, r.get("desktop"))
 
 

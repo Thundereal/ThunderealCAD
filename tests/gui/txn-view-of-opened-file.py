@@ -244,6 +244,9 @@ def run():
             "AutoSaveTimeout", 0)
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Dialog").SetBool(
             "DontUseNativeDialog", True)
+        # the row's button is on a workbench of its own, clicked with the page in front too
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General").SetBool(
+            "PageActivatesWorkbench", False)
         for d in mw().findChildren(QtWidgets.QDockWidget):  # it reads the log only when shown
             w = d.widget()
             if w is not None and w.metaObject().className() == "Gui::DockWnd::TransactionLogView":

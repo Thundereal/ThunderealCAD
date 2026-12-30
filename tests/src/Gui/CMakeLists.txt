@@ -519,6 +519,11 @@ if(TARGET FreeCADRenderer)
         add_dependencies(MaterialXGen_tests_run Renderer_assets)
     endif()
     add_test(NAME MaterialXGen_tests_run COMMAND MaterialXGen_tests_run)
+    if(WIN32)
+        # It compiles every document for Direct3D too: 228 s for the portable
+        # backends beside other suites, and 600 s were over in the Direct3D ones
+        set_tests_properties(MaterialXGen_tests_run PROPERTIES TIMEOUT 1200)
+    endif()
 
     add_executable(MeshSimplify_tests_run
                    ${CMAKE_CURRENT_SOURCE_DIR}/MeshSimplify.cpp)

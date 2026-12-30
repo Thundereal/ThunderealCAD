@@ -234,6 +234,11 @@ def mouse(gview, points):
     settle(0.3)
 
 
+def marked(doc):
+    """What a recompute is wanted for"""
+    return [o.Name for o in doc.Objects if "Touched" in o.State]
+
+
 def camera(gview):
     c = gview.getCameraNode()
     return (tuple(c.position.getValue().getValue()) + tuple(c.orientation.getValue().getValue())
@@ -307,6 +312,7 @@ def drags(doc, front, gview, second):
     check("and stays as it was turned", moved.Rotation.isSame(start.Rotation, 1e-6))
     check("one drag is one undo step", doc.UndoCount == steps + 1, doc.UndoCount - steps)
     check("the camera is where the user turned it", near(camera(gview), was))
+    check("dragged, nothing waits for a recompute", not marked(doc), marked(doc))
     check("Position has it", abs(field("PMIClipPosition").property("rawValue")
                                  - moved.Base.dot(away)) < 0.01,
           field("PMIClipPosition").property("rawValue"))
@@ -319,9 +325,11 @@ def drags(doc, front, gview, second):
     check("undone, the cut and the handle are back",
           front.ClipPlane.isSame(start, 1e-9) and panel()
           and grab(gview, start.Base, away, "TDragger"), front.ClipPlane)
+    check("undone, nothing waits for a recompute", not marked(doc), marked(doc))
     doc.redo()
     settle(0.2)
     check("and redone there again", front.ClipPlane.isSame(moved, 1e-9), front.ClipPlane)
+    check("nor redone", not marked(doc), marked(doc))
 
     was, start, steps = camera(gview), front.ClipPlane, doc.UndoCount
     right, up = (start.Rotation.multVec(V(*d)) for d in ((1, 0, 0), (0, 1, 0)))
@@ -354,6 +362,7 @@ def numbers(doc, part, front, gview):
         act()
         check(name + ": one undo step, the camera stays",
               doc.UndoCount == steps + 1 and near(camera(gview), was), doc.UndoCount - steps)
+        check(name + ": nothing waits for a recompute", not marked(doc), marked(doc))
 
     one_step("Face the Reader", lambda: push("PMIClipFace"))
     check("it faces the reader", side(front).isEqual(V(0, -1, 0), 1e-9), side(front))
@@ -485,6 +494,33 @@ def ways(doc, part, front, other, gview):
     check("and the part is whole", not cut_of(gview), cut_of(gview))
 
 
+def held(doc, front):
+    """The user's recomputes switched off, and something that waited before"""
+    plate = doc.getObject("Plate")
+    doc.RecomputesFrozen = True
+    Gui.ActiveDocument.setEdit(front)
+    settle()
+    type_in("PMIClipPosition", "14")
+    button(QtWidgets.QDialogButtonBox.Ok)
+    check("with recomputes switched off OK makes none: the view waits, as for any edit",
+          marked(doc) == ["Front"], marked(doc))
+    doc.RecomputesFrozen = False
+    doc.recompute()
+    plate.touch()
+    before = marked(doc)
+    Gui.ActiveDocument.setEdit(front)
+    settle()
+    button(QtWidgets.QDialogButtonBox.Cancel)
+    check("Cancel with nothing done: what waited before waits still, and no more",
+          marked(doc) == before == ["Plate"], (before, marked(doc)))
+    doc.recompute()
+    Gui.ActiveDocument.setEdit(front)
+    settle()
+    type_in("PMIClipPosition", "16")
+    button(QtWidgets.QDialogButtonBox.Cancel)
+    check("Cancel after a change: nothing waits", not marked(doc), marked(doc))
+
+
 def beside(doc, part, front, other, gview):
     """With another panel up"""
     vp = Gui.ActiveDocument
@@ -557,6 +593,7 @@ def run():
           gview.getActiveObject("pmiview") == front and front.Clip and through(front, MIDDLE)
           and side(front).isEqual(V(0, -1, 0), 1e-9), front.ClipPlane)
     check("one undo step", doc.UndoCount == steps + 1, doc.UndoCount - steps)
+    check("opened, nothing waits for a recompute (1478)", not marked(doc), marked(doc))
     check("a handle in this 3D view, none in the other",
           (handles(gview), handles(second)) == (1, 0), (handles(gview), handles(second)))
     wide = panel().minimumSizeHint().width()
@@ -564,6 +601,8 @@ def run():
     drags(doc, front, gview, second)
     numbers(doc, part, front, gview)
     button(QtWidgets.QDialogButtonBox.Ok)
+    check("OK, nothing waits for a recompute", not marked(doc), marked(doc))
+    held(doc, front)
     beside(doc, part, front, other, gview)
     Gui.ActiveDocument.setEdit(front)
     settle()

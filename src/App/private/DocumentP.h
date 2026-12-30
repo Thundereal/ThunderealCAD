@@ -246,7 +246,7 @@ struct DocumentP
     std::vector<NotRestored>* notRestored {nullptr};
     /// A restoreVersion() in progress: the restore takes no version 1.
     bool checkingOut {false};
-    /// Another copy's rows or state being written in (isWritingForeign)
+    /// Rows or a state being written in (isWritingForeign)
     bool writingForeign {false};
     /// The scratch document a restore to a version reads the version into
     /// (docs/TransactionLogJournal.md sec 24.5): it keeps no log of its own.

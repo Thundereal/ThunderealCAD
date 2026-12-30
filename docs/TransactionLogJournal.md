@@ -28081,3 +28081,21 @@ The rows without the log say how far the runs differ by themselves. The log's fo
 33 MB instead of 2: the shapes, once each.
 
 Tests: `tests/gui/import-is-a-step.py`.
+
+### 39.21 A restore and a merge make no axes of their own (register 1500, 2026-12-30)
+
+After "Restore version", or a merge of a branch both sides had changed since, a Part or a Body
+that came back had seven objects beside it that the version does not hold: three axes, three
+planes and a point, in no origin, at the top of the tree and shown in the view. The origin's
+own had their labels with a number, "X-axis001", as the others had taken "X-axis".
+
+It is what sec 37.11 found in an import: writing a value of `OriginFeatures` reads for the
+property first, and `Origin::getPropertyByName` makes the lazy features then. The flag that
+stops it there, `Document::isWritingForeign()`, is laid now by `_moveAlongLog()`,
+`_applyVersion()` and the writing half of `_merge()` too. An undo, a switch of branches and an
+open were free of it, each by a state `initObjects()` asks for already.
+
+Documents saved with such objects keep them. Nothing refers to them, and they can be deleted
+like any object.
+
+Tests: `TransactionLogOriginTest` (`tests/src/App/TransactionLog.cpp`).

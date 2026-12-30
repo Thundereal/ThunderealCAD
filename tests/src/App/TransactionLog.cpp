@@ -11729,3 +11729,134 @@ TEST_F(TransactionLogRestoreTest, whatStayedIsNamedWhereTheVersionIsReadWhole)
     EXPECT_EQ(left[0].property, "File");
     EXPECT_EQ(state(), "1 first third third.txt 1");
 }
+
+/// A restore or a merge brings the objects a version or a branch has, and no
+/// more (register 1500): writing the list of an origin's axes and planes read
+/// for it first, which made them, and they stayed with nothing holding them
+class TransactionLogOriginTest: public TransactionLogTest
+{
+protected:
+    void SetUp() override
+    {
+        TransactionLogTest::SetUp();
+        App::DocumentParams::setTransactionLog(2);
+        doc()->openTransaction("create");
+        make("Obj");
+        doc()->commitTransaction();
+        ASSERT_TRUE(doc()->saveAs((tmp() + "origin.TStd").c_str()));
+        _before = newest();
+    }
+
+    /// A part whose origin has its axes and planes, and one whose has them not
+    void addParts()
+    {
+        doc()->openTransaction("parts");
+        auto asked = doc()->addObject("App::Part", "Asked");
+        origin(asked)->getX();
+        auto lazy = doc()->addObject("App::Part", "Lazy");
+        doc()->commitTransaction();
+        // a name another branch has is not given again
+        _asked = asked->getNameInDocument();
+        _lazy = lazy->getNameInDocument();
+        _with = names();
+        ASSERT_EQ(std::count(_with.begin(), _with.end(), ' '), 12) << _with;
+    }
+
+    static App::Origin* origin(App::DocumentObject* part)
+    {
+        return part->getExtensionByType<App::OriginGroupExtension>()->getOrigin();
+    }
+
+    int64_t newest()
+    {
+        log().flush();
+        return log().store().versions().back().num;
+    }
+
+    std::string names()
+    {
+        std::set<std::string> sorted;
+        for (auto obj : doc()->getObjects())
+            sorted.insert(obj->getNameInDocument());
+        std::string all;
+        for (const auto& name : sorted)
+            all += name + " ";
+        return all;
+    }
+
+    /// The parts are what they were, and a lazy origin still makes its own
+    void checkParts()
+    {
+        EXPECT_EQ(names(), _with);
+        auto asked = doc()->getObject(_asked.c_str());
+        auto lazy = doc()->getObject(_lazy.c_str());
+        ASSERT_TRUE(asked && lazy);
+        EXPECT_EQ(origin(asked)->OriginFeatures.getSize(), 7);
+        EXPECT_EQ(origin(lazy)->OriginFeatures.getSize(), 0);
+        const auto count = doc()->getObjects().size();
+        doc()->openTransaction("ask");
+        EXPECT_TRUE(origin(lazy)->getX());
+        doc()->commitTransaction();
+        EXPECT_EQ(doc()->getObjects().size(), count + 7);
+    }
+
+    int64_t _before {0};
+    std::string _with;   // the names of all objects, with the parts
+    std::string _asked;
+    std::string _lazy;
+};
+
+TEST_F(TransactionLogOriginTest, aRestoredVersionHasNoAxesOfItsOwn)
+{
+    addParts();
+    ASSERT_TRUE(doc()->save());
+    const int64_t with = newest();
+    ASSERT_TRUE(doc()->restoreVersion(_before));
+    EXPECT_EQ(names(), "Obj ");
+    ASSERT_TRUE(doc()->restoreVersion(with));
+    EXPECT_EQ(names(), _with);
+    ASSERT_TRUE(doc()->undo());
+    EXPECT_EQ(names(), "Obj ");
+    ASSERT_TRUE(doc()->redo());
+    checkParts();
+}
+
+// With no rows between, the version is read whole
+TEST_F(TransactionLogOriginTest, norHasOneThatIsReadWhole)
+{
+    addParts();
+    ASSERT_TRUE(doc()->save());
+    const int64_t with = newest();
+    doc()->nameLogVersion(with, "kept");
+    doc()->openTransaction("remove");
+    doc()->removeObject("Asked");
+    doc()->removeObject("Lazy");
+    doc()->commitTransaction();
+    ASSERT_TRUE(doc()->save());
+    ASSERT_EQ(names(), "Obj ");
+    ASSERT_GT(doc()->trimBranch("main", newest()), 0u);
+    ASSERT_TRUE(doc()->restoreVersion(with));
+    checkParts();
+}
+
+TEST_F(TransactionLogOriginTest, norHasAMergedBranch)
+{
+    for (const bool forward : {true, false}) {
+        SCOPED_TRACE(forward ? "nothing of ours changed" : "both changed");
+        const std::string side = forward ? "side" : "other";
+        doc()->createBranch(side);
+        addParts();
+        ASSERT_TRUE(doc()->switchBranch("main"));
+        EXPECT_EQ(names(), "Obj ");
+        if (!forward) {
+            // Both have changed since: the merge writes object by object
+            doc()->openTransaction("ours");
+            static_cast<App::FeatureTest*>(doc()->getObject("Obj"))->Integer.setValue(7);
+            doc()->commitTransaction();
+        }
+        ASSERT_GT(doc()->mergeBranch(side).seq, 0);
+        checkParts();
+        while (names() != "Obj ")
+            ASSERT_TRUE(doc()->undo());
+    }
+}

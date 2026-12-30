@@ -12593,7 +12593,9 @@ void Document::_applyVersion(Document& version, bool views,
 {
     // docs/TransactionLogJournal.md sec 24.5, in the passes of 24.3: what the
     // version lacks goes, what it has comes (under its id and name), the
-    // dynamic properties follow, then every value that differs.
+    // dynamic properties follow, then every value that differs. Nothing is
+    // made on the side meanwhile (1500, as in _moveAlongLog()).
+    Base::StateLocker written(d->writingForeign);
     auto guarded = [&](long id, const std::string& object, const std::string& property,
                        bool view, const std::function<void()>& fn) {
         try {
@@ -15065,6 +15067,9 @@ bool Document::_moveAlongLog(int64_t fromHead, int64_t toSeq, bool views,
         want.emplace(kv.first, std::move(v));
     }
 
+    // What the rows say is there at the end, and no more: an origin's lazy
+    // features, made as their list was read for its write, stayed (1500)
+    Base::StateLocker written(d->writingForeign);
     auto guarded = [&](const char* what, long id, const std::string& object,
                        const std::string& property, bool view, const std::function<void()>& fn) {
         try {
@@ -19377,6 +19382,9 @@ Document::MergeResult Document::_merge(const std::string& branch,
         return opContainer(into, o);
     };
     auto skipped = [&](const Key& key) { return moved && std::get<0>(key) != "view"; };
+    // Until every value of theirs is in, nothing is made on the side (1500)
+    std::optional<Base::StateLocker> written;
+    written.emplace(into.d->writingForeign);
     if (!moved) {
         for (const auto& made : creates) {
             if (into.getObjectByID(made.cid))
@@ -19476,6 +19484,7 @@ Document::MergeResult Document::_merge(const std::string& branch,
         }
         batch.finish();
     }
+    written.reset();
     for (const auto& kv : placed) {
         auto geo = Base::freecad_dynamic_cast<GeoFeature>(into.getObjectByID(kv.first));
         if (!geo || geo->Placement.getValue() == kv.second)

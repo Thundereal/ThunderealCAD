@@ -34,7 +34,9 @@
 ## \addtogroup drafttests
 # @{
 
+import math
 import os
+from unittest import mock
 
 import FreeCAD as App
 import Draft
@@ -92,6 +94,26 @@ class DraftDXF(test_base.DraftTestCaseDoc):
             hGrp.SetBool("dxfstarblocks", wasImportAnonymousBlocks)
             if doc:
                 App.closeDocument(doc.Name)
+
+    def test_spline_of_weighted_pieces(self):
+        """A spline that is Bezier pieces one after the other keeps its weights (1511)"""
+
+        class Spline:
+            pass
+
+        half = 0.5**0.5
+        spline = Spline()
+        # a half circle of radius 10, in two pieces
+        points = [(10, 0), (10, 10), (0, 10), (0, 10), (-10, 10), (-10, 0)]
+        spline.data = [(70, 4), (71, 2), (72, 9), (73, 6), (74, 0)]
+        spline.data += [(40, knot) for knot in (0, 0, 0, 1, 1, 1, 2, 2, 2)]
+        for x, y in points:
+            spline.data += [(10, x), (20, y), (30, 0)]
+        spline.data += [(41, weight) for weight in (1, half, 1, 1, half, 1)]
+        with mock.patch.object(importDXF, "resolvedScale", 1, create=True):
+            shape = importDXF.drawSpline(spline, forceShape=True)
+        self.assertEqual(len(shape.Edges), 2)
+        self.assertAlmostEqual(shape.Length, 10 * math.pi, 5)
 
     def test_export_dxf(self):
         """Create some figures and export them to a DXF file."""

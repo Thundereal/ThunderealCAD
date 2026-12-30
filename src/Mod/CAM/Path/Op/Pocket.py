@@ -279,7 +279,6 @@ class ObjectPocket(PathPocketBase.ObjectPocket):
         return: tuple with pocket shape information"""
         low = []
         high = []
-        removeList = []
         Faces = []
         allEdges = []
         makeHighFace = 0
@@ -310,7 +309,7 @@ class ObjectPocket(PathPocketBase.ObjectPocket):
             hzmin, hzmax = self.getMinMaxOfFaces(allEdges)
 
             try:
-                highFaceShape = Part.Face(Part.Wire(Part.__sortEdges__(allEdges)))
+                highFace = Part.Face(Part.Wire(Part.__sortEdges__(allEdges)))
             except Exception as ee:
                 Path.Log.warning(ee)
                 Path.Log.error(
@@ -325,7 +324,7 @@ class ObjectPocket(PathPocketBase.ObjectPocket):
 
             if tryNonPlanar is True:
                 try:
-                    highFaceShape = Part.makeFilledFace(
+                    highFace = Part.makeFilledFace(
                         Part.__sortEdges__(allEdges)
                     )  # NON-planar face method
                 except Exception as eee:
@@ -338,21 +337,15 @@ class ObjectPocket(PathPocketBase.ObjectPocket):
                 else:
                     makeHighFace = 2
 
-            if makeHighFace > 0:
-                FreeCAD.ActiveDocument.addObject("Part::Feature", "topEdgeFace")
-                highFace = FreeCAD.ActiveDocument.ActiveObject
-                highFace.Shape = highFaceShape
-                removeList.append(highFace.Name)
-
             # verify non-planar face is within high edge loop Z-boundaries
             if makeHighFace == 2:
                 mx = hzmax + obj.StepDown.Value
                 mn = hzmin - obj.StepDown.Value
-                if highFace.Shape.BoundBox.ZMax > mx or highFace.Shape.BoundBox.ZMin < mn:
+                if highFace.BoundBox.ZMax > mx or highFace.BoundBox.ZMin < mn:
                     Path.Log.warning(
                         "ZMaxDiff: {};  ZMinDiff: {}".format(
-                            highFace.Shape.BoundBox.ZMax - mx,
-                            highFace.Shape.BoundBox.ZMin - mn,
+                            highFace.BoundBox.ZMax - mx,
+                            highFace.BoundBox.ZMin - mn,
                         )
                     )
                     Path.Log.error(
@@ -373,17 +366,12 @@ class ObjectPocket(PathPocketBase.ObjectPocket):
             # (lzmin, lzmax) = self.getMinMaxOfFaces(allEdges)
 
             try:
-                lowFaceShape = Part.Face(Part.Wire(Part.__sortEdges__(allEdges)))
+                lowFace = Part.Face(Part.Wire(Part.__sortEdges__(allEdges)))
                 # lowFaceShape = Part.makeFilledFace(Part.__sortEdges__(allEdges))  # NON-planar face method
             except Exception as ee:
                 Path.Log.error(ee)
                 Path.Log.error("An adaptive finish is unavailable.")
                 isLowFacePlanar = False
-            else:
-                FreeCAD.ActiveDocument.addObject("Part::Feature", "bottomEdgeFace")
-                lowFace = FreeCAD.ActiveDocument.ActiveObject
-                lowFace.Shape = lowFaceShape
-                removeList.append(lowFace.Name)
         else:
             isLowFacePlanar = False
 
@@ -423,7 +411,7 @@ class ObjectPocket(PathPocketBase.ObjectPocket):
             strDep1 = obj.StartDepth.Value + (hzmax - hzmin)
             if makeHighFace == 1:
                 # Planar face
-                finDep1 = highFace.Shape.BoundBox.ZMin + obj.StepDown.Value
+                finDep1 = highFace.BoundBox.ZMin + obj.StepDown.Value
             else:
                 # Non-Planar face
                 finDep1 = hzmin + obj.StepDown.Value
@@ -437,19 +425,19 @@ class ObjectPocket(PathPocketBase.ObjectPocket):
                 user_depths=None,
             )
             envTop = PathUtils.getEnvelope(
-                base[0].Shape, subshape=highFace.Shape, depthparams=depthparams1
+                base[0].Shape, subshape=highFace, depthparams=depthparams1
             )
             cbi = len(cuts) - 1
             cuts.append(cuts[cbi].cut(envTop))
 
         if isLowFacePlanar is True and len(subObjTups) > 1:
             # make shape to trim top of pocket
-            if makeHighFace == 1:
-                # Planar face
-                strDep2 = lowFace.Shape.BoundBox.ZMax
-            else:
+            if makeHighFace == 2:
                 # Non-Planar face
                 strDep2 = hzmax
+            else:
+                # Planar face, or a finish without a start
+                strDep2 = lowFace.BoundBox.ZMax
             finDep2 = obj.FinalDepth.Value
             depthparams2 = PathUtils.depth_params(
                 clearance_height=obj.ClearanceHeight.Value,
@@ -461,7 +449,7 @@ class ObjectPocket(PathPocketBase.ObjectPocket):
                 user_depths=None,
             )
             envBottom = PathUtils.getEnvelope(
-                base[0].Shape, subshape=lowFace.Shape, depthparams=depthparams2
+                base[0].Shape, subshape=lowFace, depthparams=depthparams2
             )
             cbi = len(cuts) - 1
             cuts.append(cuts[cbi].cut(envBottom))
@@ -469,15 +457,6 @@ class ObjectPocket(PathPocketBase.ObjectPocket):
         # package pocket details into tuple
         cbi = len(cuts) - 1
         pocket = (cuts[cbi], False, "3DPocket")
-        if FreeCAD.GuiUp:
-            import FreeCADGui
-
-            for rn in removeList:
-                FreeCADGui.ActiveDocument.getObject(rn).Visibility = False
-
-        for rn in removeList:
-            FreeCAD.ActiveDocument.getObject(rn).purgeTouched()
-            self.tempObjectNames.append(rn)
         return pocket
 
     def orderFacesAroundCenterOfMass(self, subObjTups):

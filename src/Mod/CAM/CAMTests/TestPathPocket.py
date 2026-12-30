@@ -476,6 +476,40 @@ class TestPathPocket(PathTestBase):
             f"Grid pocket should have at most {expected_num_y_lines + 1} Y-direction lines, got {actual_num_y_lines}",
         )
 
+    def test_pocket_of_walls_starts_and_ends_at_its_edges(self):
+        """The adaptive start and finish of a pocket with slanted walls: it has
+        a path, and leaves no objects of its own in the document (1511)"""
+
+
+        def square(low, high, z):
+            corners = ((low, low), (high, low), (high, high), (low, high), (low, low))
+            return Part.makePolygon([FreeCAD.Vector(x, y, z) for x, y in corners])
+
+        # it narrows downwards
+        hollow = Part.makeLoft([square(15, 45, 8), square(10, 50, 21)], True)
+        part_obj = self.doc.addObject("Part::Feature", "PocketPart")
+        part_obj.Shape = Part.makeBox(60, 60, 20).cut(hollow)
+        walls = [
+            "Face%d" % i
+            for i, face in enumerate(part_obj.Shape.Faces, 1)
+            if 0.1 < abs(face.normalAt(0, 0).z) < 0.99
+        ]
+        self.assertEqual(len(walls), 4)
+        job = PathJob.Create("Job_walls", [part_obj])
+        pocket = PathPocket.Create("pocket_walls", parentJob=job)
+        pocket.ToolController.Tool.Diameter = 4
+        pocket.Base = [(part_obj, walls)]
+        for start in (False, True):
+            for finish in (False, True):
+                with self.subTest(start=start, finish=finish):
+                    pocket.AdaptivePocketStart = start
+                    pocket.AdaptivePocketFinish = finish
+                    names = {o.Name for o in self.doc.Objects}
+                    self.doc.recompute()
+                    self.assertTrue(pocket.isValid(), pocket.getStatusString())
+                    self.assertGreater(len(pocket.Path.Commands), 10)
+                    self.assertEqual({o.Name for o in self.doc.Objects}, names)
+
 
 def _addViewProvider(pocketOp):
     if FreeCAD.GuiUp:

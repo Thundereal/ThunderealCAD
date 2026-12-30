@@ -1595,7 +1595,8 @@ def drawSpline(spline, forceShape=False):
                     bzseg.setPoles(poles[0 : degree + 1])
                     poles = poles[degree + 1 :]
                     if weights is not None:
-                        bzseg.setWeights(weights[0 : degree + 1])
+                        for i, weight in enumerate(weights[0 : degree + 1], 1):
+                            bzseg.setWeight(i, weight)
                         weights = weights[degree + 1 :]
                     edges.append(bzseg.toShape())
                 return Part.Wire(edges)

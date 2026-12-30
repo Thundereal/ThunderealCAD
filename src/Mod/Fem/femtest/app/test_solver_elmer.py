@@ -315,3 +315,33 @@ End
         self.assertEqual(
             Pipeline.read_files, [join(work, "Result", "FreeCAD_t0001.vtu")]
         )
+
+    def test_current_density_of_a_body(self):
+        """A current density given by its components is written, each component
+        that is enabled, and its imaginary part in a harmonic equation (1511)"""
+        from types import SimpleNamespace
+
+        import ObjectsFem
+        from femsolver.elmer.equations.magnetodynamic_writer import MgDynwriter
+
+        current = ObjectsFem.makeConstraintCurrentDensity(self.document)
+        current.Mode = "Custom"
+        for axis in (1, 2, 3):
+            setattr(current, "CurrentDensity_re_%d" % axis, "%d A/m^2" % axis)
+            setattr(current, "CurrentDensity_im_%d" % axis, "%d A/m^2" % (axis * 10))
+        current.EnableCurrentDensity_1 = True
+        current.EnableCurrentDensity_3 = True
+        for harmonic in (False, True):
+            written = {}
+            write = SimpleNamespace(
+                bodyForce=lambda body, key, value: written.update({(body, key): value})
+            )
+            equation = SimpleNamespace(IsHarmonic=harmonic)
+            writer_ = MgDynwriter(write, None)
+            writer_._outputMagnetodynamicBodyForce(current, "Solid1", equation)
+            expected = {"Current Density 1": 1, "Current Density 3": 3}
+            if harmonic:
+                expected.update({"Current Density Im 1": 10, "Current Density Im 3": 30})
+            self.assertEqual({key for body, key in written}, set(expected))
+            for key, value in expected.items():
+                self.assertAlmostEqual(float(written["Solid1", key]), value)

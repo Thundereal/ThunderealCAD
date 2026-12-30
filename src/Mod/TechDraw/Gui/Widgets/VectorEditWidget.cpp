@@ -184,7 +184,10 @@ void VectorEditWidget::updateDisplay()
 
 QSize VectorEditWidget::minimumSizeHint() const
 {
-    return m_size;
+    // the name stands above the vector, which has the whole width: beside it, a
+    // narrow panel showed "(1.00, 0.0" (register 1116)
+    const int name = lvectorName->sizeHint().height() + vectorEditLayout->spacing();
+    return m_size + QSize(0, name);
 }
 
 void VectorEditWidget::buildWidget()
@@ -203,7 +206,7 @@ void VectorEditWidget::buildWidget()
 
     lvectorName = new QLabel(this);
     lvectorName->setObjectName(QString::fromUtf8("lvectorName"));
-    VectorEditButtonLayout->addWidget(lvectorName);
+    vectorEditLayout->addWidget(lvectorName);
 
     leVectorDisplay = new QLineEdit(this);
     leVectorDisplay->setObjectName(QString::fromUtf8("leVectorDisplay"));
@@ -216,7 +219,6 @@ void VectorEditWidget::buildWidget()
     VectorEditButtonLayout->addWidget(tbExpand);
 
     VectorEditButtonLayout->setStretch(0, 1);
-    VectorEditButtonLayout->setStretch(1, 1);
     vectorEditLayout->addLayout(VectorEditButtonLayout);
 
     VectorEditItemLayout = new QGridLayout();

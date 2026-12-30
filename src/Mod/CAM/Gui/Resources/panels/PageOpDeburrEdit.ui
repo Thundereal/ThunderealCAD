@@ -35,7 +35,7 @@
        </property>
        <property name="minimumSize">
         <size>
-         <width>125</width>
+         <width>100</width>
          <height>0</height>
         </size>
        </property>
@@ -81,7 +81,7 @@
       <widget class="QWidget" name="widget">
        <property name="minimumSize">
         <size>
-         <width>125</width>
+         <width>90</width>
          <height>0</height>
         </size>
        </property>
@@ -98,7 +98,7 @@
            <widget class="QLabel" name="label_3">
             <property name="minimumSize">
              <size>
-              <width>50</width>
+              <width>30</width>
               <height>0</height>
              </size>
             </property>
@@ -125,7 +125,7 @@
            <widget class="QLabel" name="label_4">
             <property name="minimumSize">
              <size>
-              <width>50</width>
+              <width>30</width>
               <height>0</height>
              </size>
             </property>
@@ -192,7 +192,7 @@
               <widget class="QLabel" name="label_2">
                <property name="minimumSize">
                 <size>
-                 <width>50</width>
+                 <width>30</width>
                  <height>0</height>
                 </size>
                </property>
@@ -285,14 +285,14 @@
             </property>
             <property name="minimumSize">
              <size>
-              <width>150</width>
-              <height>150</height>
+              <width>120</width>
+              <height>120</height>
              </size>
             </property>
             <property name="maximumSize">
              <size>
-              <width>150</width>
-              <height>150</height>
+              <width>120</width>
+              <height>120</height>
              </size>
             </property>
             <property name="text">

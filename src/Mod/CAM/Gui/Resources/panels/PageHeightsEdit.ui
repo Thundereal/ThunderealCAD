@@ -18,13 +18,19 @@
     <normaloff>:/icons/CAM_Heights.svg</normaloff>:/icons/CAM_Heights.svg</iconset>
   </property>
   <layout class="QVBoxLayout" name="outerLayout">
+   <property name="leftMargin">
+    <number>3</number>
+   </property>
+   <property name="rightMargin">
+    <number>3</number>
+   </property>
    <item>
     <layout class="QHBoxLayout" name="diagramFieldsLayout">
      <item alignment="Qt::AlignTop">
       <widget class="QLabel" name="heightsDiagram">
        <property name="minimumSize">
         <size>
-         <width>90</width>
+         <width>50</width>
          <height>235</height>
         </size>
        </property>

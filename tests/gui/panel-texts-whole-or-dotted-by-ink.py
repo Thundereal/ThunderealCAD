@@ -40,7 +40,7 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 TEXTS = ("Tapered", "Reversed")
 KINDS = (QtWidgets.QCheckBox, QtWidgets.QRadioButton, QtWidgets.QPushButton)
-# the least width fitTaskWidgets() gives a widget is kept in this property: with it the
+# the least width TaskTextFit::fit() gives a widget is kept in this property: with it the
 # panel may shorten the text
 FEW = "fitMinWidth"
 FEW_WIDTH = 30

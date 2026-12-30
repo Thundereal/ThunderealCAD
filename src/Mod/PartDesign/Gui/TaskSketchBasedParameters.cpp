@@ -379,7 +379,7 @@ namespace {
  *
  * The row [caption | table | clear] shrank its two buttons along with the
  * table at any width short of the table's preferred one: the caption to the
- * few letters fitTaskWidgets() leaves a dialog's buttons ('Profile' at 50 of
+ * few letters TaskTextFit::fit() leaves a dialog's buttons ('Profile' at 50 of
  * 75 px), and the clear button to 2 px, its own sheet's min-width -- a sheet's
  * min-width becomes the widget's explicit least width, which a layout takes
  * over any hint. The least width is the size hint now, the sheet's own if
@@ -395,7 +395,7 @@ public:
     explicit RowButton(QWidget *parent = nullptr)
         : QPushButton(parent)
     {
-        // fitTaskWidgets() leaves it its width
+        // TaskTextFit::fit() leaves it its width
         setProperty("keepOwnWidth", true);
     }
 

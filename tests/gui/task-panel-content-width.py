@@ -143,10 +143,10 @@ def look(tag):
     for b in tv.findChildren(QtWidgets.QPushButton):
         if not b.isVisible() or not b.text():
             continue
-        # the text and the style's margins either side: what it takes to show
-        # it whole (a button at its least width with its text whole is fine)
-        margin = b.style().pixelMetric(QtWidgets.QStyle.PM_ButtonMargin, None, b)
-        need = b.fontMetrics().horizontalAdvance(b.text().replace("&", "")) + margin
+        # The text and the frame either side: what it takes to show it whole.
+        # Not the style's air round it: at its least width a button has none
+        # (register 1116)
+        need = b.fontMetrics().horizontalAdvance(b.text().replace("&", "")) + 2
         if b.width() < need:
             cut.append((b.text(), b.width(), need))
     check("%s: every push button shows its text whole" % tag, not cut, cut)

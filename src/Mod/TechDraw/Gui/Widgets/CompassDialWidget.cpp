@@ -54,7 +54,9 @@ CompassDialWidget::CompassDialWidget(QWidget* parent) : QWidget(parent),
     m_margin = m_defaultMargin;
     m_designDiameter = 2 * m_designRadius;
 
-    QSizePolicy sizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
+    // drawn to the scale of its place, so it may be narrower than it would like:
+    // it held the section view's panel (register 1116)
+    QSizePolicy sizePolicy(QSizePolicy::Expanding, QSizePolicy::MinimumExpanding);
     sizePolicy.setHorizontalStretch(1);
     sizePolicy.setVerticalStretch(1);
     setSizePolicy(sizePolicy);
@@ -69,7 +71,9 @@ QSize CompassDialWidget::sizeHint() const
 
 QSize CompassDialWidget::minimumSizeHint() const
 {
-    return QRect(0, 0, m_defaultSize, m_defaultSize).size();
+    // no smaller than its letters can be read at
+    constexpr int least = 120;
+    return {least, m_defaultSize};
 }
 
 void CompassDialWidget::paintEvent(QPaintEvent* event)

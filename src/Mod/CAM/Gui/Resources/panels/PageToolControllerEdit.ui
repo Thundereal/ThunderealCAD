@@ -18,6 +18,12 @@
     <normaloff>:/icons/CAM_ToolController.svg</normaloff>:/icons/CAM_ToolController.svg</iconset>
   </property>
   <layout class="QGridLayout" name="outerLayout">
+   <property name="leftMargin">
+    <number>3</number>
+   </property>
+   <property name="rightMargin">
+    <number>3</number>
+   </property>
    <item row="0" column="0">
     <widget class="QFrame" name="frame">
      <property name="frameShape">

@@ -883,6 +883,8 @@ class ReportTaskPanel:
         self.overview_widget.setWindowTitle(translate("Arch", "Report Statements"))
         self.statements_overview_widget = self.overview_widget  # preserve older name
         self.statements_overview_layout = QtWidgets.QVBoxLayout(self.statements_overview_widget)
+        margins = self.statements_overview_layout.contentsMargins()
+        self.statements_overview_layout.setContentsMargins(2, margins.top(), 2, margins.bottom())
 
         # Table for statements: Description | Header | Cols | Status
         self.table_statements = QtWidgets.QTableWidget()
@@ -923,22 +925,15 @@ class ReportTaskPanel:
             translate("Arch", "Indicates the status of the SQL query.")
         )
 
-        # Description stretches, others sized to contents
-        self.table_statements.horizontalHeader().setSectionResizeMode(
-            0, QtWidgets.QHeaderView.Stretch
-        )  # Description
-        self.table_statements.horizontalHeader().setSectionResizeMode(
-            1, QtWidgets.QHeaderView.ResizeToContents
-        )  # Pipe
-        self.table_statements.horizontalHeader().setSectionResizeMode(
-            2, QtWidgets.QHeaderView.ResizeToContents
-        )
-        self.table_statements.horizontalHeader().setSectionResizeMode(
-            3, QtWidgets.QHeaderView.ResizeToContents
-        )
-        self.table_statements.horizontalHeader().setSectionResizeMode(
-            4, QtWidgets.QHeaderView.ResizeToContents
-        )
+        # Description stretches, the others are sized by _fit_columns()
+        header = self.table_statements.horizontalHeader()
+        header.setMinimumSectionSize(16)
+        header.setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
+        for column in range(1, 5):
+            header.setSectionResizeMode(column, QtWidgets.QHeaderView.Fixed)
+        # Not the look's own padding, up to 18 px a column
+        for each in (header, self.table_statements.verticalHeader()):
+            each.setStyleSheet("QHeaderView::section { padding: 3px 1px; }")
         self.table_statements.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
         self.table_statements.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
         self.table_statements.setDragDropMode(QtWidgets.QAbstractItemView.InternalMove)
@@ -974,7 +969,8 @@ class ReportTaskPanel:
         self.statements_overview_layout.addLayout(self.template_layout)
 
         # Statement Management Buttons
-        self.statement_buttons_layout = QtWidgets.QHBoxLayout()
+        # in two lines: four in one held the panel wide
+        self.statement_buttons_layout = QtWidgets.QGridLayout()
         self.btn_add_statement = QtWidgets.QPushButton(ICON_ADD, translate("Arch", "Add Statement"))
         self.btn_add_statement.setToolTip(
             translate("Arch", "Add a new blank statement to the report.")
@@ -998,11 +994,10 @@ class ReportTaskPanel:
             translate("Arch", "Load the selected statement into the editor below.")
         )
 
-        self.statement_buttons_layout.addWidget(self.btn_add_statement)
-        self.statement_buttons_layout.addWidget(self.btn_remove_statement)
-        self.statement_buttons_layout.addWidget(self.btn_duplicate_statement)
-        self.statement_buttons_layout.addStretch()
-        self.statement_buttons_layout.addWidget(self.btn_edit_selected)
+        self.statement_buttons_layout.addWidget(self.btn_add_statement, 0, 0)
+        self.statement_buttons_layout.addWidget(self.btn_remove_statement, 0, 1)
+        self.statement_buttons_layout.addWidget(self.btn_duplicate_statement, 1, 0)
+        self.statement_buttons_layout.addWidget(self.btn_edit_selected, 1, 1)
         self.statements_overview_layout.addLayout(self.statement_buttons_layout)
 
         # Editor widget (TaskBox 2) -- starts collapsed until a statement is selected
@@ -1313,6 +1308,23 @@ class ReportTaskPanel:
             self._start_edit_session(row_index=item.row())
 
     # --- Statement Management (Buttons and Table Interaction) ---
+    def _fit_columns(self):
+        """Pipe, Header, Cols and Status as wide as their names and what they hold, and 100 px
+        at least for the description: in a narrow panel nothing was left for it"""
+        table = self.table_statements
+        header = table.horizontalHeader()
+        header.ensurePolished()
+        others = 0
+        for column in range(1, table.columnCount()):
+            name = table.horizontalHeaderItem(column).text()
+            width = max(
+                table.sizeHintForColumn(column), header.fontMetrics().horizontalAdvance(name) + 5
+            )
+            header.resizeSection(column, width)
+            others += width
+        around = 2 * table.frameWidth() + table.verticalHeader().sizeHint().width()
+        table.setMinimumWidth(100 + others + around)
+
     def _populate_table_from_statements(self):
         # Avoid emitting itemChanged while we repopulate programmatically
         self.table_statements.blockSignals(True)
@@ -1403,6 +1415,7 @@ class ReportTaskPanel:
         for index, statement in enumerate(statements):
             statement.validate_and_update_status(statements, index)
             self._update_table_row_status(index, statement)
+        self._fit_columns()
 
         # Re-enable signals after population so user edits are handled
         self.table_statements.blockSignals(False)
@@ -1852,6 +1865,7 @@ class ReportTaskPanel:
                 status_item.setText(str(statement._validation_count))
             else:
                 status_item.setText("")  # Clear the text for error/incomplete states
+        self._fit_columns()
 
     def _get_status_icon_and_tooltip(self, statement: ReportStatement):
         # Helper to get appropriate icon and tooltip for table status column

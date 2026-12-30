@@ -119,7 +119,8 @@ void ActionGroup::showHide()
     m_foldDirection = -1;
 
     myGroup->hide();
-    myDummy->setFixedSize(myGroup->size());
+    // not its width: the box, and the panel with it, was held that wide while it folds
+    myDummy->setFixedHeight(myGroup->height());
     myDummy->show();
 
     QTimer::singleShot(myScheme->groupFoldDelay, this, &ActionGroup::processHide);

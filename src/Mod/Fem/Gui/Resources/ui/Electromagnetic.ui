@@ -14,6 +14,12 @@
    <string>Analysis Feature Properties</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="leftMargin">
+    <number>3</number>
+   </property>
+   <property name="rightMargin">
+    <number>3</number>
+   </property>
    <item row="0" column="0">
     <widget class="QGroupBox" name="gb_boundary_condition">
      <property name="title">
@@ -42,6 +48,12 @@
       <bool>false</bool>
      </property>
      <layout class="QVBoxLayout" name="verticalLayout">
+      <property name="leftMargin">
+       <number>3</number>
+      </property>
+      <property name="rightMargin">
+       <number>3</number>
+      </property>
       <item>
        <layout class="QFormLayout" name="gridLayout">
         <item row="0" column="0">
@@ -104,6 +116,15 @@ with a harmonic/oscillating driving force</string>
          <bool>false</bool>
         </property>
         <layout class="QGridLayout" name="gridLayout_3" columnstretch="0,255,255">
+         <property name="horizontalSpacing">
+          <number>3</number>
+         </property>
+         <property name="leftMargin">
+          <number>2</number>
+         </property>
+         <property name="rightMargin">
+          <number>2</number>
+         </property>
          <item row="0" column="1">
           <widget class="QLabel" name="labelReal">
            <property name="enabled">
@@ -373,6 +394,12 @@ Note: has no effect if a solid was selected</string>
       <string>Neumann</string>
      </property>
      <layout class="QVBoxLayout" name="verticalLayout">
+      <property name="leftMargin">
+       <number>3</number>
+      </property>
+      <property name="rightMargin">
+       <number>3</number>
+      </property>
     <item>
      <layout class="QFormLayout" name="gridLayout_8">
       <item row="0" column="0">
@@ -423,6 +450,15 @@ with a harmonic/oscillating driving force</string>
          <bool>false</bool>
         </property>
         <layout class="QGridLayout" name="gridLayout_4" columnstretch="0,255,255">
+         <property name="horizontalSpacing">
+          <number>3</number>
+         </property>
+         <property name="leftMargin">
+          <number>2</number>
+         </property>
+         <property name="rightMargin">
+          <number>2</number>
+         </property>
          <item row="0" column="1">
           <widget class="QLabel" name="l_real_magnetic">
            <property name="enabled">

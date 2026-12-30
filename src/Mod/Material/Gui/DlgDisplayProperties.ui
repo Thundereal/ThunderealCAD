@@ -14,6 +14,12 @@
    <string>Display Properties</string>
   </property>
   <layout class="QGridLayout" name="gridLayout_4">
+   <property name="leftMargin">
+    <number>6</number>
+   </property>
+   <property name="rightMargin">
+    <number>6</number>
+   </property>
    <item row="0" column="0">
     <widget class="QGroupBox" name="groupBox1">
      <property name="title">

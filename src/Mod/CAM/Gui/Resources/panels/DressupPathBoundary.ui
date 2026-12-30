@@ -26,6 +26,12 @@
       <item>
        <widget class="QWidget" name="widget_2">
         <layout class="QHBoxLayout" name="horizontalLayout_5">
+         <property name="leftMargin">
+          <number>4</number>
+         </property>
+         <property name="rightMargin">
+          <number>4</number>
+         </property>
          <item>
           <widget class="QComboBox" name="stock">
            <property name="sizePolicy">
@@ -81,6 +87,12 @@
       <item>
        <widget class="QFrame" name="stockFromExisting">
         <layout class="QGridLayout" name="gridLayout_8">
+         <property name="leftMargin">
+          <number>4</number>
+         </property>
+         <property name="rightMargin">
+          <number>4</number>
+         </property>
          <item row="0" column="1">
           <widget class="QComboBox" name="stockExisting">
            <property name="toolTip">
@@ -94,6 +106,12 @@
       <item>
        <widget class="QFrame" name="stockFromBase">
         <layout class="QGridLayout" name="gridLayout_9">
+         <property name="leftMargin">
+          <number>4</number>
+         </property>
+         <property name="rightMargin">
+          <number>4</number>
+         </property>
          <item row="0" column="1">
           <widget class="QLabel" name="stockExtXLabel">
            <property name="text">
@@ -169,6 +187,12 @@
       <item>
        <widget class="QFrame" name="stockCreateCylinder">
         <layout class="QGridLayout" name="gridLayout_10">
+         <property name="leftMargin">
+          <number>4</number>
+         </property>
+         <property name="rightMargin">
+          <number>4</number>
+         </property>
          <item row="0" column="1">
           <widget class="QLabel" name="stockCylinderRadiusLabel">
            <property name="text">
@@ -203,6 +227,12 @@
       <item>
        <widget class="QFrame" name="stockCreateBox">
         <layout class="QGridLayout" name="gridLayout_11">
+         <property name="leftMargin">
+          <number>4</number>
+         </property>
+         <property name="rightMargin">
+          <number>4</number>
+         </property>
          <item row="0" column="1">
           <widget class="QLabel" name="stockBoxLengthLabel">
            <property name="text">

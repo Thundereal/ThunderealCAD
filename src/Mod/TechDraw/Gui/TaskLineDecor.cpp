@@ -124,7 +124,7 @@ constexpr int KindRole = Qt::UserRole + 4;       //!< 0 visible, 1 hidden, 2 cos
 
 // the fixed widths of the columns that draw rather than say
 constexpr int EyeWidth = 24;
-constexpr int StyleWidth = 56;
+constexpr int StyleWidth = 42;
 constexpr int ColorWidth = 38;
 
 QIcon eyeIcon(bool shown)

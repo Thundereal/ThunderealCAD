@@ -30,8 +30,8 @@ The default docked layout, a fresh profile, Draft, a new document. Claims:
     this session counts: the profile may have started in PartDesign, whose
     datum boxes hold "Create a local coordinate system"), and the idle page
     fits;
-  - unchanged from 501: a sketch's edit, whose panel needs more, widens the
-    dock while it is shown, and the dock is back at its idle width after;
+  - unchanged from 501: a panel that needs more widens the dock while it is
+    shown, and the dock is back at its idle width after;
   - a command box whose title is wider than a quarter of the window (a long
     translated label): the Combo View is no wider than that quarter, the
     idle page has no horizontal scroll bar, and the title ends in an
@@ -336,6 +336,19 @@ def drag_edge(dock, dx):
     settle(0.8)
 
 
+class WidePanel:
+    """One whose content needs 400 px"""
+
+    def __init__(self):
+        self.form = QtWidgets.QWidget()
+        self.form.setWindowTitle("Wide")
+        self.form.setMinimumWidth(400)
+        QtWidgets.QVBoxLayout(self.form).addWidget(QtWidgets.QLabel("Wide"))
+
+    def reject(self):
+        return True
+
+
 def partdesign(draft_idle):
     FreeCADGui.Selection.clearSelection()
     FreeCADGui.activateWorkbench("PartDesignWorkbench")
@@ -346,17 +359,19 @@ def partdesign(draft_idle):
           d.width() >= draft_idle - 4, (draft_idle, d.width()))
     fits("PartDesign entered")
     idle = d.width()
-    sk = sketch()
-    FreeCADGui.ActiveDocument.setEdit(sk.Name)
+    # one made for it: a sketch's panel needs no more than the idle dock has
+    # any more (register 1116)
+    panel = WidePanel()
+    FreeCADGui.Control.showDialog(panel)
     settle(2.5)
     wide = combo_dock().width()
-    FreeCADGui.ActiveDocument.resetEdit()
+    FreeCADGui.Control.closeDialog()
     settle(2.5)
     after = combo_dock().width()
-    note("INFO the sketch's edit: dock idle %d, during %d, after %d" % (idle, wide, after))
-    check("501: the sketch's edit widens the dock while shown", wide > idle + 8, (idle, wide))
-    check("501: after the sketch's edit the dock is back at its idle width",
-          abs(after - idle) <= 4, (idle, after))
+    note("INFO the wide panel: dock idle %d, during %d, after %d" % (idle, wide, after))
+    check("501: a panel that needs more widens the dock while shown", wide > idle + 8, (idle, wide))
+    check("501: after it the dock is back at its idle width", abs(after - idle) <= 4,
+          (idle, after))
 
 
 def pad_row():

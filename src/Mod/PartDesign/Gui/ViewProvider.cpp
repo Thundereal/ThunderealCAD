@@ -257,7 +257,7 @@ bool ViewProvider::setEdit(int ModNum)
         }
 
         PartDesignGui::beforeEdit(getObject());
-        PartDesignGui::showTaskDialog(featureDlg);
+        Gui::Control().showDialog(featureDlg);
         return true;
     }
     case EditToggleSupress: {

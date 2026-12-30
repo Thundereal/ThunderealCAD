@@ -543,7 +543,11 @@ QWidget* conditionRow(ToolPanel* panel,
     grid->addWidget(support, 1, 1, 1, 4);
     QDoubleSpinBox* weightEnd = nullptr;
     if (props.weightEnd) {
-        grid->addWidget(new QLabel(QObject::tr("Weight at the end"), w), 2, 1);
+        // its text and its field are long: not in the columns of the row above,
+        // which they held wide
+        auto endRow = new QHBoxLayout();
+        grid->addLayout(endRow, 2, 0, 1, 5);
+        endRow->addWidget(new QLabel(QObject::tr("Weight at the end"), w));
         weightEnd = new QDoubleSpinBox(w);
         weightEnd->setObjectName(n + QLatin1String("WeightEnd"));
         weightEnd->setRange(Surface::WeightEndRange.LowerBound,
@@ -554,7 +558,7 @@ QWidget* conditionRow(ToolPanel* panel,
         weightEnd->setSpecialValueText(QObject::tr("as at the start"));
         weightEnd->setToolTip(QObject::tr("The weight at the end of the edge, the weight at "
                                           "its start, linearly between"));
-        grid->addWidget(weightEnd, 2, 2);
+        endRow->addWidget(weightEnd, 1);
         auto prop = props.weightEnd;
         QObject::connect(weightEnd,
                          qOverload<double>(&QDoubleSpinBox::valueChanged),

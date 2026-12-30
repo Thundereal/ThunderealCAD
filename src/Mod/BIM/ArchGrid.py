@@ -433,20 +433,21 @@ class ArchGridTaskPanel:
         self.table.horizontalHeader().setResizeMode(QtGui.QHeaderView.Stretch)
 
         # row/column buttons
-        hbox1 = QtGui.QHBoxLayout()
-        layout.addLayout(hbox1)
+        # in two lines, the rows' and the columns': four in one held the panel wide
+        buttons = QtGui.QGridLayout()
+        layout.addLayout(buttons)
         self.addRowButton = QtGui.QPushButton(self.form)
         self.addRowButton.setIcon(QtGui.QIcon(":/icons/Arch_Add.svg"))
-        hbox1.addWidget(self.addRowButton)
+        buttons.addWidget(self.addRowButton, 0, 0)
         self.delRowButton = QtGui.QPushButton(self.form)
         self.delRowButton.setIcon(QtGui.QIcon(":/icons/Arch_Remove.svg"))
-        hbox1.addWidget(self.delRowButton)
+        buttons.addWidget(self.delRowButton, 0, 1)
         self.addColumnButton = QtGui.QPushButton(self.form)
         self.addColumnButton.setIcon(QtGui.QIcon(":/icons/Arch_Add.svg"))
-        hbox1.addWidget(self.addColumnButton)
+        buttons.addWidget(self.addColumnButton, 1, 0)
         self.delColumnButton = QtGui.QPushButton(self.form)
         self.delColumnButton.setIcon(QtGui.QIcon(":/icons/Arch_Remove.svg"))
-        hbox1.addWidget(self.delColumnButton)
+        buttons.addWidget(self.delColumnButton, 1, 1)
 
         # span buttons
         hbox2 = QtGui.QHBoxLayout()

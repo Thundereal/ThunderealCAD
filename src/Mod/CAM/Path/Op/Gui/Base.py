@@ -1865,7 +1865,8 @@ class _AdaptiveTabBar(QtGui.QTabBar):
 class IconTabWidget(QtGui.QTabWidget):
     """Tab widget that shows every tab's icon + label when there's room; if the
     full set doesn't fit the available width, it falls back to icon-only tabs
-    (label as tooltip) for everything except the active tab. Avoiding the tab
+    (label as tooltip) for everything except the active tab, and for that one as well where even
+    its label has no room. Avoiding the tab
     bar's scroll (< >) buttons this way keeps every tab reachable at a glance.
     """
 
@@ -1910,9 +1911,22 @@ class IconTabWidget(QtGui.QTabWidget):
             return fallback
         pageSize = getattr(current, hintName)()
         tabBarSize = self.tabBar().sizeHint()
+        if hintName == "minimumSizeHint":
+            # The least is with icons only, whichever labels are shown now:
+            # with the others counted while there is room for them the panel could not
+            # be made narrow enough for them to go.
+            tabBarSize.setWidth(self._leastTabBarWidth(tabBarSize.width()))
         height = pageSize.height() + tabBarSize.height()
         width = max(pageSize.width(), tabBarSize.width())
         return QtCore.QSize(width, height)
+
+    def _leastTabBarWidth(self, width):
+        tabbar = self.tabBar()
+        for index in range(tabbar.count()):
+            if tabbar.tabText(index):
+                shown = tabbar.tabSizeHint(index).width()
+                width -= max(0, shown - tabbar.iconOnlyMaxWidth)
+        return width
 
     def hasHeightForWidth(self):
         current = self.currentWidget()
@@ -2003,12 +2017,16 @@ class IconTabWidget(QtGui.QTabWidget):
         parent = self.parentWidget()
         while parent is not None:
             if isinstance(parent, QtGui.QScrollArea):
-                return parent.viewport().width()
+                # Less what stands on either side of the tabs in it: taken for theirs,
+                # the row was longer than its place and began within an icon.
+                left = self.mapTo(parent.widget(), QtCore.QPoint(0, 0)).x() if parent.widget() else 0
+                return parent.viewport().width() - 2 * left
             parent = parent.parentWidget()
         return self.width()
 
     def _updateTabLabels(self, current):
-        """Show every tab's label if they all fit; otherwise only the active tab."""
+        """Show every tab's label if they all fit; otherwise only the active tab's, if that
+        one does."""
         if self._updatingLabels or not self._tabLabels:
             return
         self._updatingLabels = True
@@ -2020,6 +2038,8 @@ class IconTabWidget(QtGui.QTabWidget):
                 for index, label in self._tabLabels.items():
                     if index != current:
                         tabbar.setTabText(index, "")
+                if tabbar.sizeHint().width() > self._availableWidth():
+                    tabbar.setTabText(current, "")
         finally:
             self._updatingLabels = False
 

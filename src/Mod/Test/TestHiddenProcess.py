@@ -127,10 +127,11 @@ class TheRule(unittest.TestCase):
 
     def testTheGivenArgumentsAreNotChanged(self):
         given = {"cwd": "/x"}
-        self.assertNotIn("creationflags", hiddenprocess.hidden(given))
         saved = hiddenprocess._windows, hiddenprocess._hasConsole
         try:
-            hiddenprocess._windows, hiddenprocess._hasConsole = True, lambda: False
+            hiddenprocess._windows, hiddenprocess._hasConsole = True, lambda: True
+            self.assertNotIn("creationflags", hiddenprocess.hidden(given))
+            hiddenprocess._hasConsole = lambda: False
             self.assertEqual(hiddenprocess.hidden(given)["creationflags"], NO_WINDOW)
         finally:
             hiddenprocess._windows, hiddenprocess._hasConsole = saved

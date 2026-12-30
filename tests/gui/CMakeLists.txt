@@ -8279,6 +8279,13 @@ if(BUILD_FEM AND BUILD_DRAFT AND BUILD_BIM)
                     --timeout 300)
 endif()
 
+# A shape a view draws in less detail for want of memory gets the rest once there is memory, the
+# view untouched, one shape after another (register 1541). Its machine is a made one.
+if(BUILD_PART)
+    fc_add_gui_test(GuiDetailComesWithTheMemory_tests_run detail-comes-with-the-memory.py
+                    --timeout 600)
+endif()
+
 # The rows that claim a time, or read frames as they go by: on a box that other
 # work keeps busy they go red by themselves. A round runs them apart from the
 # rest: "ctest -LE timed" first, "ctest -L timed -j2" with nothing beside it.

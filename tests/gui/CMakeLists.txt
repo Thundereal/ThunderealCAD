@@ -3206,6 +3206,9 @@ fc_add_gui_test(GuiDraftPanelOwner_tests_run draft-panel-owner.py
 # Between its boxes a task panel shows the look's ground, in Dark too.
 fc_add_gui_test(GuiTaskPanelGround_tests_run task-panel-ground.py
                 --timeout 120)
+# ... and over the 3D view none, in a style that fills frames too (1520)
+fc_add_gui_test(GuiTaskPanelClearUnderAFilledFrame_tests_run
+                task-panel-clear-under-a-filled-frame.py --timeout 180)
 # BIM's column, beam and window tools open their panel, with its picture.
 fc_add_gui_test(GuiBimToolsOpenTheirPanel_tests_run bim-tools-open-their-panel.py
                 --timeout 120)

@@ -4,7 +4,9 @@ The active PMI view sets the 3D view's camera at each of its properties written:
 3D view set to the other type of camera since, the program ended (SIGSEGV), and a new zoom
 was not saved. A box, a PMI view of it, active, saved by the tree's menu:
   - turned and zoomed: it has both, and the 3D view keeps them;
-  - set to a perspective camera, and back: kept too, and the program runs.
+  - set to a perspective camera, and back: kept too, and the program runs;
+  - saved while another document is the active one: nothing of its document waits for a
+    recompute, and the other is not recomputed for it (register 1497).
 
   scripts/gui-test.sh tests/gui/pmi-save-camera-while-active.py /tmp/pmi-save-camera
 """
@@ -44,9 +46,11 @@ def three(doc):
     return Gui.getDocument(doc.Name).mdiViewsOfType("Gui::View3DInventor")[0]
 
 
-def save_camera(doc, pview):
-    """The 3D view in front, "Save current camera" of the tree's menu on `pview`"""
-    Gui.getMainWindow().setActiveWindow(three(doc))
+def save_camera(doc, pview, before=None):
+    """The 3D view in front, "Save current camera" of the tree's menu on `pview`. With
+    `before`, called as it is chosen, the document in front stays there"""
+    if not before:
+        Gui.getMainWindow().setActiveWindow(three(doc))
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(pview)
     pump()
@@ -63,6 +67,8 @@ def save_camera(doc, pview):
                 for a in menu.actions():
                     if a.objectName() == "PMISaveCamera":
                         seen.append(a.isEnabled())
+                        if before:
+                            before()
                         a.trigger()
                 menu.close()
 
@@ -144,6 +150,26 @@ def run():
               saved and pview.Perspective == (kind == "Perspective")
               and near(pview.Height.Value, want) and near(height(doc), want),
               (pview.Perspective, pview.Height, want, height(doc)))
+    beside_another(doc, pview)
+
+
+def beside_another(doc, pview):
+    other = App.newDocument("Another")
+    waits = other.addObject("Part::Box", "Waits")
+    pump()
+    check("another document is the active one, with something to recompute",
+          App.ActiveDocument == other and "Touched" in waits.State, waits.State)
+    three(doc).setCameraOrientation(SLANT)
+    pump(5)
+    front = []
+    saved = save_camera(doc, pview, lambda: front.append(App.ActiveDocument.Name))
+    check("saved from there: the PMI view has it", saved
+          and pview.Camera.Rotation.isSame(SLANT, 1e-5), (saved, front))
+    check("nothing of its document waits for a recompute",
+          not [o.Name for o in doc.Objects if "Touched" in o.State],
+          [o.Name for o in doc.Objects if "Touched" in o.State])
+    check("the other one is left alone", "Touched" in waits.State, waits.State)
+    App.closeDocument(other.Name)
 
 
 def start(run):

@@ -26,6 +26,7 @@
 # Changelog:
 # 0.6 Qt 6 only; lupdate and lconvert are found as lupdate6 and lconvert6 too
 #     The list of modules is made from the tree
+#     A crash or a hang of lupdate, or a module without a result, stops the run
 # 0.5 Add support for Qt 6 lupdate (which fixes MANY bugs and should be preferred)
 # 0.4 Refactor to always try both C++ and Python translations
 # 0.3 User-friendly output
@@ -39,7 +40,7 @@
 Usage = """updatets - update all .ts files found in the source directories
 
 Usage:
-   updatets [--list] [module ...]
+   updatets [--list] [--timeout SECONDS] [module ...]
 
 Authors:
   (c) 2010 Werner Mayer
@@ -123,15 +124,18 @@ def select_modules(modules, names):
     return chosen
 
 
-# Exclude these files from consideration
-excluded_files = [
-    ("Path", "UtilsArguments.py"),  # Causes lupdate to hang
-    ("Path", "refactored_centroid_post.py"),  # lupdate bug causes failure on line 245
-    ("Path", "refactored_grbl_post.py"),  # lupdate bug causes failure on line 212
-    ("Path", "refactored_linuxcnc_post.py"),  # lupdate bug causes failure on line 178
-    ("Path", "refactored_mach3_mach4_post.py"),  # lupdate bug causes failure on line 186
-    ("Path", "refactored_test_post.py"),  # lupdate bug causes failure on lines 42 and 179
-]
+# Files lupdate is not given, by their path from the top of the repository,
+# each with the reason. Keep the list short and the reasons true: a file here
+# is read by nobody, so it must hold no text to translate. Take an entry out
+# when the reason is gone, and the file's entry when the file is.
+EXCLUDED_FILES = {
+    "src/Mod/BIM/nativeifc/ifc_selftest.py": "lupdate 6.11.2 dies on it with a segmentation"
+    " fault, and with it the whole module's run; it holds no text to translate",
+}
+
+# Seconds one lupdate call may take (--timeout). The largest module, the Gui,
+# takes a few seconds; a call that is not back by then hangs.
+TIMEOUT = 120
 
 # The kinds of file lupdate is given. Qt 6's lupdate reads all of them itself:
 # C and C++, Qt Designer forms, Java, JavaScript and QML, resource lists, Python.
@@ -194,60 +198,79 @@ def find_tools():
     print("==============================================\n")
 
 
+def fail(message):
+    """Stops the run. Nothing this script finds wrong is passed over in
+    silence: the exit status is not zero and the message says what and where."""
+
+    raise SystemExit("updatets: ERROR: " + message)
+
+
+def list_files(entry):
+    """The files of a module lupdate is given, as paths from the module's
+    folder, and the ones left out by EXCLUDED_FILES."""
+
+    top = os.getcwd()
+    start = os.path.join(top, entry["workingdir"])
+    taken = []
+    left_out = []
+    for root, dirs, files in os.walk(start):
+        dirs.sort()
+        for f in sorted(files):
+            if pathlib.Path(f).suffix[1:] not in EXTENSIONS:
+                continue
+            full = os.path.join(root, f)
+            from_top = os.path.relpath(full, top).replace(os.sep, "/")
+            if from_top in EXCLUDED_FILES:
+                left_out.append(from_top)
+                continue
+            taken.append("./" + os.path.relpath(full, start).replace(os.sep, "/"))
+    return taken, left_out
+
+
+def run_tool(command, cwd, what):
+    """Runs lupdate or lconvert and stops the run when it does not end well:
+    not back in time, killed by a signal (a crash), or a status that is not 0."""
+
+    try:
+        p = subprocess.run(command, cwd=cwd, capture_output=True, timeout=TIMEOUT, encoding="utf-8")
+    except subprocess.TimeoutExpired:
+        fail(f"{what}: {os.path.basename(command[0])} was not back after {TIMEOUT} s (--timeout)")
+    if p.returncode != 0:
+        how = (
+            f"was killed by signal {-p.returncode} (it crashed)"
+            if p.returncode < 0
+            else f"ended with status {p.returncode}"
+        )
+        last = "\n".join(p.stderr.strip().splitlines()[-5:])
+        fail(f"{what}: {os.path.basename(command[0])} {how}\n{last}")
+    return p
+
+
 def update_translation(entry):
 
     global LUPDATE, LCONVERT
     cur = os.getcwd()
-    os.chdir(entry["workingdir"])
-    tsBasename = os.path.join(entry["tsdir"], entry["tsname"])
+    name = entry["tsname"]
+    workingdir = os.path.join(cur, entry["workingdir"])
+    tsfile = os.path.join(entry["tsdir"], name + ".ts")
+
+    taken, left_out = list_files(entry)
+    for f in left_out:
+        print(f"    (NOTE: {f} is left out: {EXCLUDED_FILES[f]})")
+    if not taken:
+        fail(f"{name}: no source file found under {entry['workingdir']}")
+    with open(os.path.join(workingdir, "files_to_translate.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(taken) + "\n")
 
     # lupdate scans the source files itself, in every language it knows, so it is a
-    # single call. For Windows compatibility, do most of the work in Python:
-    with open("files_to_translate.txt", "w", encoding="utf-8") as file_list:
-        for root, dirs, files in os.walk("./"):
-            for f in files:
-                skip = False
-                for exclusion in excluded_files:
-                    if entry["tsname"] == exclusion[0] and f == exclusion[1]:
-                        print(
-                            f"    (NOTE: Excluding file {f} because it is in the excluded_files list)"
-                        )
-                        skip = True
-                        break
-                if not skip and pathlib.Path(f).suffix[1:] in EXTENSIONS:
-                    file_list.write(os.path.join(root, f) + "\n")
-
-    try:
-        p = subprocess.run(
-            [
-                LUPDATE,
-                "@files_to_translate.txt",
-                "-I",
-                "./",
-                "-recursive",
-                "-no-sort",
-                "-ts",
-                f"{tsBasename}.ts",
-            ],
-            capture_output=True,
-            timeout=60,
-            encoding="utf-8",
-        )
-        if not p:
-            raise RuntimeError("No return result from lupdate")
-        if not p.stdout:
-            raise RuntimeError("No stdout from lupdate")
-    except Exception as e:
-        print("*" * 80)
-        print("*" * 80)
-        print("*" * 80)
-        print(f"ERROR RUNNING lupdate -- TRANSLATIONS FOR {entry['tsname']} PROBABLY FAILED...")
-        print(str(e))
-        print("*" * 80)
-        print("*" * 80)
-        print("*" * 80)
-        os.chdir(cur)
-        return
+    # single call.
+    p = run_tool(
+        [LUPDATE, "@files_to_translate.txt", "-I", "./", "-recursive", "-no-sort", "-ts", tsfile],
+        workingdir,
+        name,
+    )
+    if not p.stdout:
+        fail(f"{name}: lupdate said nothing; what it wrote is not to be trusted")
 
     with open(f"{cur}/tsupdate_stdout.log", "a", encoding="utf-8") as f:
         f.write(p.stdout)
@@ -257,18 +280,10 @@ def update_translation(entry):
         f.write(p.stderr)
 
     # Strip out obsolete strings, and make sure there are no translations in the main *.ts file
-    subprocess.run(
-        [
-            LCONVERT,
-            "-drop-translations",
-            "-i",
-            f"{tsBasename}.ts",
-            "-o",
-            f"{tsBasename}.ts",
-        ]
-    )
+    run_tool([LCONVERT, "-drop-translations", "-i", tsfile, "-o", tsfile], workingdir, name)
 
-    os.chdir(cur)
+    if not os.path.isfile(os.path.join(workingdir, tsfile)):
+        fail(f"{name}: the run made no file {entry['workingdir']}/{tsfile}")
 
 
 def main(mod=None, list_only=False):
@@ -315,5 +330,14 @@ if __name__ == "__main__":
     parser.add_argument(
         "--list", action="store_true", help="print the modules found in the tree and stop"
     )
+    parser.add_argument(
+        "--timeout",
+        type=int,
+        default=TIMEOUT,
+        metavar="SECONDS",
+        help="how long one lupdate call may take before the run stops with an error"
+        " (default %(default)s)",
+    )
     args = parser.parse_args()
+    TIMEOUT = args.timeout
     main(args.modules, list_only=args.list)

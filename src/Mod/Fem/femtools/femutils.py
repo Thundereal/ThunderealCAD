@@ -372,6 +372,26 @@ def startProgramInfo(code):
         return None
 
 
+def ask_ccx(binary, *args):
+    """What CalculiX says when it is started without an input file: how it is used, or for "-v"
+    its version. Empty where it said nothing at all, five times over.
+
+    ccx 2.24 for Windows ends in one of ten such starts before its few lines are written, with
+    the exit code it always has there, 201. Only such an answer is asked for again (1461)."""
+    for _ in range(5):
+        p = subprocess.Popen(
+            [binary, *args],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            shell=False,
+            startupinfo=startProgramInfo(""),
+        )
+        out, err = p.communicate()
+        if out or err or p.returncode != 201:
+            break
+    return out.decode("utf-8", "replace"), p.returncode
+
+
 def expandParentObject():
     """expands parent and selected obj in tree view"""
     trees = FreeCADGui.getMainWindow().findChildren(QtGui.QTreeWidget)

@@ -26,7 +26,7 @@ __author__ = "Mario Passaglia"
 __url__ = "https://www.freecad.org"
 
 
-from PySide.QtCore import QProcess, QThread, QProcessEnvironment
+from PySide.QtCore import QThread, QProcessEnvironment
 import os
 import re
 
@@ -43,6 +43,7 @@ from .. import settings
 from .calculixutils import define_masks
 
 from femmesh import meshsetsgetter
+from femtools import femutils
 from femtools import membertools
 from femtools.checksanalysis import check_member_for_solver_calculix
 from femtools.objecttools import ObjectTools
@@ -436,9 +437,4 @@ class CalculiXTools(ObjectTools):
                 pipeline.setTimeInfo("TimeStep", FreeCAD.Units.TimeSpan)
 
     def version(self):
-        p = QProcess()
-        ccx_bin = settings.get_binary("Calculix")
-        p.start(ccx_bin, ["-v"])
-        p.waitForFinished()
-        info = p.readAll().data().decode("utf-8", "replace")
-        return info
+        return femutils.ask_ccx(settings.get_binary("Calculix"), "-v")[0]

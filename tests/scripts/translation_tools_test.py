@@ -1,0 +1,696 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The translation tools of src/Tools (updatets.py, tsmerge.py, tscheck.py, tslib.py), on
+tiny .ts files in a temporary folder. FreeCAD is not started, and nothing is installed.
+
+What is checked (docs/TranslationRefresh.md tells what the tools are for):
+
+  tsmerge.py
+  - a translation marked as the fork's own (<translatorcomment>fork-own...) stays, though
+    upstream has another; upstream's is taken where the tree's entry is not marked;
+  - upstream's translation with a broken placeholder, and one with the wrong number of plural
+    forms, are refused, the tree's entries stay, and both are in the report; one with a lost
+    accelerator is taken and listed;
+  - a text that left the English file is dropped, a new text comes in only with a translation;
+  - the file keeps its shape: the result is, byte for byte, the old file with exactly the
+    expected lines changed, with LF and with CRLF line endings;
+  - a second run changes nothing, and --add-untranslated puts in every text;
+  - an upstream file that is not XML stops the run with status 1 and nothing written.
+  tscheck.py
+  - each kind of fault is found, and sound translations are not flagged.
+  updatets.py
+  - the module list is made from the tree, and a folder without translations is named;
+  - qApp->translate( is respelled within its line, and nothing else is;
+  - a text that would leave the .ts while a translate call still asks for it is told apart
+    from one that left the code and from one of a generated file;
+  - a tool that crashes, fails or hangs stops the run.
+  With lupdate of Qt 6 on PATH (else these rows are skipped, and say so): the vanish check
+  stops a real run and leaves the .ts as it was; the same run with the respelling keeps the
+  text; and the own mark comes through lupdate, lconvert and lrelease.
+
+Run it as: python3 tests/scripts/translation_tools_test.py
+Exit 0 when every row passes.
+"""
+
+import contextlib
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "src", "Tools"))
+sys.dont_write_bytecode = True
+
+import tscheck  # noqa: E402
+import tslib  # noqa: E402
+import tsmerge  # noqa: E402
+import updatets  # noqa: E402
+
+FAILED = []
+ROWS = 0
+
+
+def row(name, ok, detail=""):
+    global ROWS
+    ROWS += 1
+    print(("ok    " if ok else "FAIL  ") + name + ("" if ok or not detail else "\n      " + detail))
+    if not ok:
+        FAILED.append(name)
+
+
+def skip(name, why):
+    print("skip  " + name + " (" + why + ")")
+
+
+def write(path, text, newline="\n"):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(text.replace("\n", newline).encode("utf-8"))
+
+
+def read(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def quiet(function, *args):
+    """Runs function; returns (its result or the SystemExit, what it printed)."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        try:
+            result = function(*args)
+        except SystemExit as e:
+            result = e
+    return result, out.getvalue()
+
+
+# ---- the tiny files ---------------------------------------------------------------------
+
+FOLDER = "src/Mod/Tiny/Resources/translations"
+
+ENGLISH = """<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" sourcelanguage="en">
+<context>
+    <name>Tiny</name>
+    <message>
+        <location filename="../../tiny.cpp" line="3"/>
+        <source>Open file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../tiny.cpp" line="4"/>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../tiny.cpp" line="5"/>
+        <source>Copy %1 to %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../tiny.cpp" line="6"/>
+        <source>%n file(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../../tiny.cpp" line="7"/>
+        <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../tiny.cpp" line="8"/>
+        <source>A new text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../tiny.cpp" line="9"/>
+        <source>&amp;Print</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../tiny.cpp" line="10"/>
+        <source>Another new text</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Other</name>
+    <message>
+        <location filename="../../other.py" line="2"/>
+        <source>It&apos;s &quot;fine&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+</TS>
+"""
+
+# The tree's German file, in the shape Crowdin writes: two spaces, quotes as they are.
+OURS = """<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="de" sourcelanguage="en">
+  <context>
+    <name>Tiny</name>
+    <message>
+      <location filename="../../tiny.cpp" line="30"/>
+      <source>Open file</source>
+      <translatorcomment>fork-own: the wording of our manual</translatorcomment>
+      <translation>Datei aufmachen</translation>
+    </message>
+    <message>
+      <location filename="../../tiny.cpp" line="40"/>
+      <source>Close</source>
+      <translation>Zu</translation>
+    </message>
+    <message>
+      <location filename="../../tiny.cpp" line="45"/>
+      <source>Gone text</source>
+      <translation>Weg</translation>
+    </message>
+    <message>
+      <location filename="../../tiny.cpp" line="50"/>
+      <source>Copy %1 to %2</source>
+      <translation type="unfinished">Copy %1 to %2</translation>
+    </message>
+    <message numerus="yes">
+      <location filename="../../tiny.cpp" line="60"/>
+      <source>%n file(s)</source>
+      <translation>
+        <numerusform>%n Datei</numerusform>
+        <numerusform>%n Dateien</numerusform>
+      </translation>
+    </message>
+    <message>
+      <location filename="../../tiny.cpp" line="70"/>
+      <source>Save</source>
+      <translation>Speichern</translation>
+    </message>
+    <message>
+      <location filename="../../tiny.cpp" line="90"/>
+      <source>&amp;Print</source>
+      <translation type="unfinished">&amp;Print</translation>
+    </message>
+    <message>
+      <location filename="../../tiny.cpp" line="95"/>
+      <source>Gone and own</source>
+      <translatorcomment>fork-own</translatorcomment>
+      <translation>Weg und unser</translation>
+    </message>
+  </context>
+  <context>
+    <name>Other</name>
+    <message>
+      <location filename="../../other.py" line="2"/>
+      <source>It's "fine"</source>
+      <translation>Das ist "gut"</translation>
+    </message>
+  </context>
+</TS>
+"""
+
+UPSTREAM = """<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="de" sourcelanguage="en">
+  <context>
+    <name>Tiny</name>
+    <message>
+      <source>Open file</source>
+      <translation>Datei \u00f6ffnen</translation>
+    </message>
+    <message>
+      <source>Close</source>
+      <translation>Schlie\u00dfen</translation>
+    </message>
+    <message>
+      <source>Copy %1 to %2</source>
+      <translation>Kopiere %1</translation>
+    </message>
+    <message numerus="yes">
+      <source>%n file(s)</source>
+      <translation>
+        <numerusform>%n Dateien</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>Save</source>
+      <translation>Speichern</translation>
+    </message>
+    <message>
+      <source>A new text</source>
+      <translation>Ein neuer "Text"</translation>
+    </message>
+    <message>
+      <source>&amp;Print</source>
+      <translation>Drucken</translation>
+    </message>
+    <message>
+      <source>Only upstream has this</source>
+      <translation>Nur dort</translation>
+    </message>
+  </context>
+  <context>
+    <name>Other</name>
+    <message>
+      <source>It's "fine"</source>
+      <translation>Das ist "gut"</translation>
+    </message>
+  </context>
+</TS>
+"""
+
+# What the merge must make of OURS: these edits and no other byte.
+EDITS = [
+    ("      <translation>Zu</translation>\n", "      <translation>Schlie\u00dfen</translation>\n"),
+    (
+        "    <message>\n"
+        '      <location filename="../../tiny.cpp" line="45"/>\n'
+        "      <source>Gone text</source>\n"
+        "      <translation>Weg</translation>\n"
+        "    </message>\n",
+        "",
+    ),
+    (
+        "      <translation>Speichern</translation>\n    </message>\n",
+        "      <translation>Speichern</translation>\n    </message>\n"
+        "    <message>\n"
+        '      <location filename="../../tiny.cpp" line="8"/>\n'
+        "      <source>A new text</source>\n"
+        '      <translation>Ein neuer "Text"</translation>\n'
+        "    </message>\n",
+    ),
+    (
+        '      <translation type="unfinished">&amp;Print</translation>\n',
+        "      <translation>Drucken</translation>\n",
+    ),
+    (
+        "    <message>\n"
+        '      <location filename="../../tiny.cpp" line="95"/>\n'
+        "      <source>Gone and own</source>\n"
+        "      <translatorcomment>fork-own</translatorcomment>\n"
+        "      <translation>Weg und unser</translation>\n"
+        "    </message>\n",
+        "",
+    ),
+]
+
+
+def expected():
+    text = OURS
+    for old, new in EDITS:
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    return text
+
+
+def make_trees(top, newline="\n"):
+    tree = os.path.join(top, "tree")
+    upstream = os.path.join(top, "upstream")
+    for folder in (tree, upstream):
+        shutil.rmtree(folder, ignore_errors=True)
+    write(os.path.join(tree, FOLDER, "Tiny.ts"), ENGLISH)
+    write(os.path.join(tree, FOLDER, "Tiny_de.ts"), OURS, newline)
+    write(os.path.join(upstream, FOLDER, "Tiny_de.ts"), UPSTREAM)
+    os.makedirs(os.path.join(tree, "src", "Mod", "NoTexts", "App"))
+    return tree, upstream
+
+
+def merge(tree, upstream, report, *more):
+    return quiet(
+        tsmerge.main, ["--tree", tree, "--upstream", upstream, "--report", report] + list(more)
+    )
+
+
+def test_tsmerge(top):
+    report = os.path.join(top, "report.txt")
+    tree, upstream = make_trees(top)
+    ours = os.path.join(tree, FOLDER, "Tiny_de.ts")
+    status, said = merge(tree, upstream, report)
+    row("tsmerge: the run ends with status 0", status == 0, said)
+    result = read(ours).decode("utf-8")
+    row(
+        "tsmerge: the own translation stays, upstream has another",
+        "<translatorcomment>fork-own: the wording of our manual</translatorcomment>\n"
+        "      <translation>Datei aufmachen</translation>" in result
+        and "Datei \u00f6ffnen" not in result,
+    )
+    row(
+        "tsmerge: upstream's translation is taken where the entry is not marked",
+        "<translation>Schlie\u00dfen</translation>" in result and ">Zu<" not in result,
+    )
+    row(
+        "tsmerge: a broken placeholder is refused, the tree's entry stays",
+        '<translation type="unfinished">Copy %1 to %2</translation>' in result
+        and "Kopiere" not in result,
+    )
+    row(
+        "tsmerge: a wrong number of plural forms is refused, the tree's entry stays",
+        "<numerusform>%n Datei</numerusform>\n        <numerusform>%n Dateien</numerusform>"
+        in result,
+    )
+    row(
+        "tsmerge: a gone text is dropped, a text only upstream has is not taken",
+        "Gone text" not in result and "Only upstream" not in result,
+    )
+    row(
+        "tsmerge: a new text comes in with its translation, an untranslated one does not",
+        "Ein neuer" in result and "Another new text" not in result,
+    )
+    row(
+        "tsmerge: the file is the old one with the expected edits, byte for byte",
+        result == expected(),
+    )
+    lines = read(report).decode("utf-8").split("\n")
+
+    def listed(title, *fields):
+        start = [i for i, x in enumerate(lines) if x.startswith("# == " + title)]
+        if not start:
+            return False
+        block = []
+        for x in lines[start[0] + 1 :]:
+            if x.startswith("# =="):
+                break
+            block.append(x)
+        return any(all(f in x.split("\t") for f in fields) for x in block)
+
+    row(
+        "tsmerge: the report lists the two refused translations with their faults",
+        listed("REFUSED", "placeholder", "Copy %1 to %2", "Kopiere %1")
+        and listed("REFUSED", "plural", "%n file(s)"),
+    )
+    row(
+        "tsmerge: the report lists the translation taken with a soft fault",
+        listed("TAKEN with a SOFT fault", "accel_lost", "&Print", "Drucken"),
+    )
+    row(
+        "tsmerge: the report lists the own translation kept and the one that went",
+        listed("OWN: marked", "Open file", "Datei aufmachen", "Datei \u00f6ffnen")
+        and listed("OWN and gone", "Gone and own", "Weg und unser"),
+    )
+    status, said = merge(tree, upstream, report)
+    row(
+        "tsmerge: a second run changes nothing",
+        status == 0 and read(ours).decode("utf-8") == expected() and "0 changed" in said,
+        said,
+    )
+
+    tree, upstream = make_trees(top, "\r\n")
+    ours = os.path.join(tree, FOLDER, "Tiny_de.ts")
+    status, said = merge(tree, upstream, report)
+    row(
+        "tsmerge: the same with CRLF line endings, byte for byte",
+        status == 0 and read(ours) == expected().replace("\n", "\r\n").encode("utf-8"),
+        said,
+    )
+
+    tree, upstream = make_trees(top)
+    ours = os.path.join(tree, FOLDER, "Tiny_de.ts")
+    out = os.path.join(top, "out")
+    status, said = merge(tree, upstream, report, "--add-untranslated", "--out", out)
+    made = tslib.TsFile(os.path.join(out, FOLDER, "Tiny_de.ts"))
+    english = tslib.TsFile(os.path.join(tree, FOLDER, "Tiny.ts"))
+    added = made.index().get(("Tiny", "Another new text", ""))
+    row(
+        "tsmerge: --add-untranslated puts in every text, --out leaves the tree alone",
+        status == 0
+        and set(made.index()) == set(english.index())
+        and added is not None
+        and not added.finished
+        and read(ours).decode("utf-8") == OURS,
+        said,
+    )
+
+    write(os.path.join(upstream, FOLDER, "Tiny_de.ts"), UPSTREAM.replace("</context>", "", 1))
+    status, said = merge(tree, upstream, report)
+    row(
+        "tsmerge: an upstream file that is not XML stops the run, nothing is written",
+        status == 1 and "not well-formed" in said and read(ours).decode("utf-8") == OURS,
+        said,
+    )
+
+
+def test_tscheck():
+    check = tscheck.check
+    cases = [
+        ("a sound translation has no fault", check("Open %1", ["Oeffne %1"]) == []),
+        ("placeholder: a Qt argument is missing", "placeholder" in check("%1 of %2", ["%1"])),
+        ("pyformat: a Python field is missing", "pyformat" in check("{} of {}", ["{}"])),
+        ("pyformat: %s followed by a letter is still %s", check("in %s.", ["in %sx."]) == []),
+        ("html: a tag is not closed", "html" in check("<b>Note</b>", ["<b>Hinweis"])),
+        (
+            "html: the source's own unbalanced tags are no fault",
+            check("<b>Note</b> x</p>", ["<b>Hinweis</b> y</p>"]) == [],
+        ),
+        (
+            "html_differ: a dropped wrapper is a soft fault",
+            check("<html><body><p>N</p></body></html>", ["<p>H</p>"]) == ["html_differ"],
+        ),
+        ("accel_lost is found", check("&File", ["Datei"]) == ["accel_lost"]),
+        ("an accelerator in brackets counts", check("&File", ["Datei(&F)"]) == []),
+        ("ws_trail is found", check("Name: ", ["Name:"]) == ["ws_trail"]),
+        ("newlines is found", check("a\nb", ["a b"]) == ["newlines"]),
+        ("plural: one form where German has two", "plural" in check("%n", ["%n"], True, "de")),
+        ("two plural forms for German are sound", check("%n", ["1", "%n"], True, "de") == []),
+        ("empty is found", check("x", [" "]) == ["empty"]),
+        ("ctrl is found", "ctrl" in check("x", ["y\x01"])),
+        ("XML entities are no accelerators", check("a &amp; b", ["c &amp; d"]) == []),
+        (
+            "hard and soft are told apart",
+            tscheck.is_hard(["plural"]) and not tscheck.is_hard(["accel_lost", "newlines"]),
+        ),
+    ]
+    for name, ok in cases:
+        row("tscheck: " + name, ok)
+
+
+CPP = """#include <QApplication>
+// qApp->translate("Tiny", "In a comment")
+void f() {
+    qApp->translate("Tiny", "Asked for");
+    QCoreApplication::instance()->translate("Tiny", "Also " "asked", "comment");
+    QCoreApplication::translate("Tiny", "Plain");
+    static const char* t = QT_TRANSLATE_NOOP("Tiny", "Marked\\n");
+    object->translate(1, 2);
+}
+"""
+
+PY = """from PySide.QtCore import QT_TRANSLATE_NOOP
+# translate("Tiny", "In a comment")
+a = translate('Tiny', 'Python text')
+b = QT_TRANSLATE_NOOP("App::Property",
+    "A property's "
+    "tooltip")
+"""
+
+OLD_TS = """<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="en_US">
+<context>
+    <name>Tiny</name>
+    <message>
+        <location filename="../../tiny.cpp" line="4"/>
+        <source>Asked for</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../old.cpp" line="9"/>
+        <source>Left the code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../TinyParams.inl" line="12"/>
+        <source>From a generated file</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+</TS>
+"""
+
+
+def test_updatets(top):
+    tree = os.path.join(top, "tree2")
+    module = os.path.join(tree, "src", "Mod", "Tiny")
+    ts = os.path.join(module, "Resources", "translations", "Tiny.ts")
+    write(os.path.join(module, "tiny.cpp"), CPP)
+    write(os.path.join(module, "tiny.py"), PY)
+    write(os.path.join(module, "selftest.py"), "translate('Tiny', 'Never read')\n")
+    write(os.path.join(module, "TinyParams.cog.cpp"), "// the template of TinyParams.inl\n")
+    write(ts, OLD_TS)
+    os.makedirs(os.path.join(tree, "src", "Mod", "NoTexts", "App"))
+
+    modules, without = updatets.find_modules(tree)
+    row(
+        "updatets: the module list is made from the tree",
+        modules
+        == [{"tsname": "Tiny", "workingdir": "./src/Mod/Tiny", "tsdir": "Resources/translations"}]
+        and without == ["NoTexts"],
+        repr((modules, without)),
+    )
+
+    respelled, count = updatets._rewrite(CPP.encode(), "cpp")
+    row(
+        "updatets: the two arrow spellings are respelled, each within its line",
+        count == 3  # the one in the comment too; lupdate reads no comment
+        and respelled.count(b"\n") == CPP.count("\n")
+        and b'    QCoreApplication::translate("Tiny", "Asked for");' in respelled
+        and b'    QCoreApplication::translate("Tiny", "Also " "asked", "comment");' in respelled
+        and b"    object->translate(1, 2);" in respelled
+        and b"qApp" not in respelled,
+        repr(respelled),
+    )
+    row(
+        "updatets: a Python file is not respelled",
+        updatets._rewrite(b"qApp->translate('a', 'b')", "py")[1] == 0,
+    )
+    row(
+        "updatets: the translate calls of C++ are read",
+        updatets.calls_in(CPP, False)
+        == {("Tiny", "Asked for"), ("Tiny", "Also asked"), ("Tiny", "Plain"), ("Tiny", "Marked\n")},
+        repr(updatets.calls_in(CPP, False)),
+    )
+    row(
+        "updatets: the translate calls of Python are read",
+        updatets.calls_in(PY, True)
+        == {("Tiny", "Python text"), ("App::Property", "A property's tooltip")},
+        repr(updatets.calls_in(PY, True)),
+    )
+
+    here = os.getcwd()
+    saved = dict(updatets.EXCLUDED_FILES)
+    os.chdir(tree)
+    try:
+        before = updatets.read_texts(ts)
+        calls = updatets.asked_for(["src/Mod/Tiny/tiny.cpp", "src/Mod/Tiny/tiny.py"])
+        asked, generated, gone = updatets.check_vanished(before, {}, calls, os.path.dirname(ts))
+        row(
+            "updatets: a vanished text the code asks for is told from the other two kinds",
+            [pair for pair, where in asked] == [("Tiny", "Asked for")]
+            and asked[0][1] == ["src/Mod/Tiny/tiny.cpp"]
+            and [pair for pair, where in generated] == [("Tiny", "From a generated file")]
+            and gone == [("Tiny", "Left the code")],
+            repr((asked, generated, gone)),
+        )
+        entry = modules[0]
+        updatets.EXCLUDED_FILES["src/Mod/Tiny/selftest.py"] = "a reason"
+        taken, left_out = updatets.list_files(entry)
+        row(
+            "updatets: a file of the exclusion table is left out, the others are taken in order",
+            left_out == ["src/Mod/Tiny/selftest.py"]
+            and taken == ["./TinyParams.cog.cpp", "./tiny.cpp", "./tiny.py"],
+            repr((taken, left_out)),
+        )
+
+        def tool(code):
+            return quiet(updatets.run_tool, [sys.executable, "-c", code], tree, "Tiny")
+
+        result, said = tool("import sys; sys.exit(3)")
+        row(
+            "updatets: a tool that ends with a status other than 0 stops the run",
+            isinstance(result, SystemExit) and "ended with status 3" in str(result),
+            str(result),
+        )
+        if os.name == "posix":
+            result, said = tool("import os, signal; os.kill(os.getpid(), signal.SIGKILL)")
+            row(
+                "updatets: a tool killed by a signal stops the run",
+                isinstance(result, SystemExit) and "killed by signal 9" in str(result),
+                str(result),
+            )
+        else:
+            skip("updatets: a tool killed by a signal stops the run", "no signals here")
+        limit = updatets.TIMEOUT
+        updatets.TIMEOUT = 1
+        result, said = tool("import time; time.sleep(30)")
+        updatets.TIMEOUT = limit
+        row(
+            "updatets: a tool that is not back in time stops the run",
+            isinstance(result, SystemExit) and "was not back after 1 s" in str(result),
+            str(result),
+        )
+
+        lupdate = shutil.which("lupdate6") or shutil.which("lupdate")
+        version = ""
+        if lupdate:
+            version = subprocess.run([lupdate, "-version"], capture_output=True, text=True).stdout
+        if " 6." not in version:
+            for name in (
+                "updatets: with lupdate, the vanish check stops the run and the .ts stays",
+                "updatets: with lupdate, the respelled call keeps its text in the .ts",
+                "tslib: the own mark comes through lupdate, lconvert and lrelease",
+            ):
+                skip(name, "no lupdate of Qt 6 on PATH")
+            return
+        quiet(updatets.find_tools)
+        rewrites = list(updatets.REWRITES)
+        del updatets.REWRITES[:]
+        result, said = quiet(updatets.update_translation, entry)
+        updatets.REWRITES.extend(rewrites)
+        row(
+            "updatets: with lupdate, the vanish check stops the run and the .ts stays",
+            isinstance(result, SystemExit)
+            and "1 text(s) the code still asks for" in str(result)
+            and "'Asked for'" in str(result)
+            and read(ts).decode() == OLD_TS,
+            str(result) + said,
+        )
+        result, said = quiet(updatets.update_translation, entry)
+        after = updatets.read_texts(ts)
+        row(
+            "updatets: with lupdate, the respelled call keeps its text in the .ts",
+            not isinstance(result, SystemExit)
+            and after.get(("Tiny", "Asked for")) == ["../../tiny.cpp"]
+            and ("Tiny", "Also asked") in after
+            and ("Tiny", "Left the code") not in after
+            and ("Tiny", "Never read") not in after
+            and "From a generated file" in said
+            and "generated files" in said
+            and 'line="4"' in read(ts).decode(),
+            str(result) + said,
+        )
+
+        tools = os.path.dirname(lupdate)
+        lconvert = shutil.which("lconvert6") or shutil.which("lconvert")
+        lrelease = shutil.which("lrelease6") or shutil.which("lrelease")
+        german = os.path.join(module, "Resources", "translations", "Tiny_de.ts")
+        write(german, OURS)
+        mark = "<translatorcomment>fork-own: the wording of our manual</translatorcomment>"
+        write(
+            os.path.join(module, "own.cpp"),
+            'void g() { QCoreApplication::translate("Tiny", "Open file"); }\n',
+        )
+        steps = [[lupdate, "own.cpp", "-ts", german]]
+        if lconvert:
+            steps.append([lconvert, "-i", german, "-o", german])
+        if lrelease:
+            steps.append([lrelease, german, "-qm", german[:-3] + ".qm"])
+        fine = True
+        for step in steps:
+            p = subprocess.run(step, cwd=module, capture_output=True, text=True)
+            fine = fine and p.returncode == 0 and mark in read(german).decode("utf-8")
+        own = [(m.source, m.forms, m.finished) for m in tslib.TsFile(german).live() if m.own]
+        row(
+            "tslib: the own mark comes through lupdate, lconvert and lrelease",
+            fine and own == [("Open file", ["Datei aufmachen"], True)] and len(steps) == 3,
+            repr((own, [os.path.basename(s[0]) for s in steps], tools)),
+        )
+    finally:
+        os.chdir(here)
+        updatets.EXCLUDED_FILES.clear()
+        updatets.EXCLUDED_FILES.update(saved)
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="translation-tools-test-") as top:
+        test_tsmerge(top)
+        test_tscheck()
+        test_updatets(top)
+    print("%d rows, %d failed" % (ROWS, len(FAILED)))
+    return 1 if FAILED else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

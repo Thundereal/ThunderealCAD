@@ -58,6 +58,7 @@ Testing
 src/Tools/freecad.zip
 tsupdate_stderr.log
 tsupdate_stdout.log
+tsmerge_report.txt
 files_to_translate.txt
 
 # personal handoff notes — never track any file with "handoff" in its name

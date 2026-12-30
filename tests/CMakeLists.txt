@@ -225,6 +225,13 @@ add_test(NAME DocumentsHoldNoHistory_tests_run
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/scripts/documents_hold_no_history_test.py
                  ${CMAKE_SOURCE_DIR})
+# The translation tools of src/Tools (updatets.py, tsmerge.py, tscheck.py) on
+# tiny .ts files in a temporary folder: own translations kept, broken ones
+# refused, the file's shape kept, no asked-for text dropped. Starts no FreeCAD;
+# the rows that need lupdate say so when it is not on PATH
+add_test(NAME TranslationTools_tests_run
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/translation_tools_test.py)
 # The guard's profile check, tested on a folder of the build tree: the run
 # that writes it must fail (WILL_FAIL), the one that does not must pass.
 add_executable(ProfileGuardSelfTest_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/src/ProfileGuardSelfTest.cpp)

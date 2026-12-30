@@ -30,7 +30,7 @@
 #include <App/WriteScope.h>
 #include <Base/Parameter.h>
 
-#include "DrawView.h"
+#include "DrawViewPart.h"
 
 namespace TechDraw
 {
@@ -41,9 +41,14 @@ namespace TechDraw
  * or the preference), both now, in that order, on this thread, done when
  * this returns (docs/WorkerProcess.md sec 39). `finished` tells a failure
  * of `work` by the progress `work` cancels, as it does from a thread.
+ *
+ * What ends for a `view` that is in no document by then -- deleted meanwhile,
+ * or the step undone that made it, and kept for a redo -- is dropped: a
+ * section's cut that came to one ended the program (register 1493).
  */
 template<class Work, class Finished>
-void startMaking(std::unique_ptr<QFutureWatcher<void>>& watcher, Work work, Finished finished)
+void startMaking(DrawViewPart& view, std::unique_ptr<QFutureWatcher<void>>& watcher, Work work,
+                 Finished finished)
 {
     // No parameter read or written in `work`, whichever thread runs it: what
     // it needs is read before, on this thread, and passed in by value
@@ -57,9 +62,11 @@ void startMaking(std::unique_ptr<QFutureWatcher<void>>& watcher, Work work, Fini
     // ending, late when a thread made it and the event loop delivers it: a
     // recompute's output, said so to who asks what a write is. A worker
     // recompute under way is not dropped for it (docs/WorkerProcess.md sec 92)
-    auto derived = [finished]() {
+    auto derived = [&view, finished]() {
         App::WriteScope scope(App::WriteCause::Recompute);
-        finished();
+        if (view.takesMaking()) {
+            finished();
+        }
     };
     if (DrawView::makesInline()) {
         watcher.reset();

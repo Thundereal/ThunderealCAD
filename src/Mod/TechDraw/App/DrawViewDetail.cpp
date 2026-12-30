@@ -350,7 +350,7 @@ void DrawViewDetail::detailExec(const TopoDS_Shape& shape, DrawViewPart* dvp, Dr
                 params.progress->setCanceled(true);
             };
         waitingForDetail(true);
-        startMaking(m_detailWatcher, work, finished);
+        startMaking(*this, m_detailWatcher, work, finished);
     }
     catch (...) {
         Base::Console().Error("DVS::detailExec - failed to make detail shape");

@@ -751,7 +751,7 @@ void DrawViewSection::makeSectionCut(const Part::TopoShape &baseShape)
                 params.progress->setCanceled(true);
             };
         waitingForCut(true);
-        startMaking(m_cutWatcher, work, finished);
+        startMaking(*this, m_cutWatcher, work, finished);
     }
     // The cutting tool is made here, on this thread, and what it threw says
     // why -- a complex section's profile that gives no wire, for one; a

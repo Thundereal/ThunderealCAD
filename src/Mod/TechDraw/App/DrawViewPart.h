@@ -556,6 +556,9 @@ public:
     //! one begun makes the view's balloons and dimensions when it ends
     uint64_t makingsBegun() const { return m_makingsBegun; }
     bool waitingForResult() const override;
+    //! whether what a thread has made for this view is taken (StartMaking.h): one
+    //! in no document by then has its making called off, and is left touched
+    bool takesMaking();
 
 protected:
     //! the error of a view whose sources give no shape: none linked, or none
@@ -617,6 +620,8 @@ protected:
     bool m_undoneEdges = false;
     bool m_undoneLines = false;
     bool m_undoneVertices = false;
+    /// What a thread made for it came while it was in no document (takesMaking)
+    bool m_makingDropped {false};
 
     Base::Vector3d shapeCentroid;
 

@@ -466,7 +466,7 @@ void DrawComplexSection::makeSectionCut(const Part::TopoShape& baseShape)
                 params.progress->setCanceled(true);
             };
         waitingForAlign(true);
-        startMaking(m_alignWatcher, work, finished);
+        startMaking(*this, m_alignWatcher, work, finished);
     }
     // What was thrown above says why ("Profile is parallel to Section
     // Normal"); a catch-all that only logged lost it (docs/TechDrawErrors.md)

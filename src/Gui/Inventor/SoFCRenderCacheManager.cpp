@@ -57,6 +57,7 @@
 #include <Inventor/nodes/SoMaterial.h>
 #include <Inventor/nodes/SoCoordinate3.h>
 #include <Inventor/nodes/SoLineSet.h>
+#include <Inventor/nodes/SoVertexProperty.h>
 #include <Inventor/nodes/SoPickStyle.h>
 #include <Inventor/nodes/SoBaseColor.h>
 #include <Inventor/VRMLnodes/SoVRMLMaterial.h>
@@ -1035,6 +1036,15 @@ SoFCRenderCacheManagerP::SoFCRenderCacheManagerP()
               auto indexed_shape = static_cast<SoIndexedShape*>(node);
               auto callback = static_cast<SoCallbackAction*>(action);
               int numcoords = callback->getNumCoordinates();
+              // The shape's own coordinates come before the state's, which
+              // has none of them yet: the lines of a Part measurement were
+              // taken for invalid, and left to Coin (register 1486)
+              auto own = indexed_shape->vertexProperty.getValue();
+              if (own && own->isOfType(SoVertexProperty::getClassTypeId())) {
+                int numown = static_cast<SoVertexProperty*>(own)->vertex.getNum();
+                if (numown > 0)
+                  numcoords = numown;
+              }
               auto indices = indexed_shape->coordIndex.getValues(0);
               for (int i=0, count=indexed_shape->coordIndex.getNum(); i<count; ++i) {
                 if (indices[i] < -1 || indices[i] >= numcoords)

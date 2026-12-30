@@ -11752,7 +11752,7 @@ protected:
     {
         doc()->openTransaction("parts");
         auto asked = doc()->addObject("App::Part", "Asked");
-        origin(asked)->getX();
+        _label = origin(asked)->getX()->Label.getStrValue();
         auto lazy = doc()->addObject("App::Part", "Lazy");
         doc()->commitTransaction();
         // a name another branch has is not given again
@@ -11792,6 +11792,8 @@ protected:
         auto lazy = doc()->getObject(_lazy.c_str());
         ASSERT_TRUE(asked && lazy);
         EXPECT_EQ(origin(asked)->OriginFeatures.getSize(), 7);
+        // a stray one had taken it, and this one got a number
+        EXPECT_EQ(origin(asked)->getX()->Label.getStrValue(), _label);
         EXPECT_EQ(origin(lazy)->OriginFeatures.getSize(), 0);
         const auto count = doc()->getObjects().size();
         doc()->openTransaction("ask");
@@ -11802,6 +11804,7 @@ protected:
 
     int64_t _before {0};
     std::string _with;   // the names of all objects, with the parts
+    std::string _label;  // of the X axis
     std::string _asked;
     std::string _lazy;
 };

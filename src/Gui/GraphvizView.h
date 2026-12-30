@@ -58,6 +58,7 @@ public:
     void print() override;
     /** Print to PDF file */
     void printPdf() override;
+    void writePdf(const QString& filename) override;
     /** Show a preview dialog */
     void printPreview() override;
     //@}

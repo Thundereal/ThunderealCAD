@@ -292,15 +292,13 @@ void SheetView::printPdf()
                                     QString(),
                                     QStringLiteral("%1 (*.pdf)").arg(tr("PDF file")));
     if (!filename.isEmpty() && canWriteFile(this, filename)) {
-        QPrinter printer(QPrinter::ScreenResolution);
-        // setPdfVersion sets the printied PDF Version to comply with PDF/A-1b, more details under:
-        // https://www.kdab.com/creating-pdfa-documents-qt/
-        printer.setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
-        printer.setPageOrientation(QPageLayout::Landscape);
-        printer.setOutputFormat(QPrinter::PdfFormat);
-        printer.setOutputFileName(filename);
-        print(&printer);
+        writePdf(filename);
     }
+}
+
+void SheetView::writePdf(const QString& filename)
+{
+    printToPdf(filename, true);
 }
 
 void SheetView::setCurrentCell(QString str)

@@ -39,7 +39,9 @@
 # include <QRegularExpressionMatch>
 #endif
 
+#include <Base/Exception.h>
 #include <Base/Interpreter.h>
+#include <Base/WriteWhole.h>
 #include <App/Document.h>
 #include <App/Transactions.h>
 
@@ -517,13 +519,36 @@ void MDIView::printPdf()
     QString filename = FileDialog::getSaveFileName(this, tr("Export PDF"), QString(),
         QStringLiteral("%1 (*.pdf)").arg(tr("PDF file")));
     if (!filename.isEmpty() && canWriteFile(this, filename)) {
-        QPrinter printer(QPrinter::ScreenResolution);
-        // setPdfVersion sets the printied PDF Version to comply with PDF/A-1b, more details under: https://www.kdab.com/creating-pdfa-documents-qt/
-        printer.setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
-        printer.setOutputFormat(QPrinter::PdfFormat);
-        printer.setOutputFileName(filename);
-        print(&printer);
+        writePdf(filename);
     }
+}
+
+void MDIView::writePdf(const QString& filename)
+{
+    printToPdf(filename, false);
+}
+
+void MDIView::printToPdf(const QString& filename, bool landscape)
+{
+    QPrinter printer(QPrinter::ScreenResolution);
+    // setPdfVersion sets the printied PDF Version to comply with PDF/A-1b, more details under: https://www.kdab.com/creating-pdfa-documents-qt/
+    printer.setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
+    printer.setOutputFormat(QPrinter::PdfFormat);
+    if (landscape) {
+        printer.setPageOrientation(QPageLayout::Landscape);
+    }
+    printer.setOutputFileName(filename);
+    print(&printer);
+}
+
+void MDIView::exportPdf(const QString& filename)
+{
+    if (!onHasMsg("PrintPdf")) {
+        THROWM(Base::RuntimeError, "This view cannot be saved as a PDF");
+    }
+    Base::writeWhole(Base::FileInfo(filename.toStdString()), [this](const std::string& path) {
+        writePdf(QString::fromStdString(path));
+    });
 }
 
 void MDIView::printPreview()

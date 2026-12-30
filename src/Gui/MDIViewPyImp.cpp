@@ -139,11 +139,16 @@ PyObject *MDIViewPy::printView(PyObject *args)
 
 PyObject *MDIViewPy::printPdf(PyObject *args)
 {
-    if (!PyArg_ParseTuple(args, ""))
+    // A script has nobody to answer a dialog: the file is its to name
+    char *name = nullptr;
+    if (!PyArg_ParseTuple(args, "et;printPdf(filename): the PDF file to write is needed",
+                          "utf-8", &name))
         return nullptr;
+    const std::string filename = name;
+    PyMem_Free(name);
 
     try {
-        getMDIViewPtr()->printPreview();
+        getMDIViewPtr()->exportPdf(QString::fromStdString(filename));
         Py_Return;
     } PY_CATCH
 }

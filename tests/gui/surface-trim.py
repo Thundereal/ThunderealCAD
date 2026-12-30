@@ -17,6 +17,7 @@ Run through scripts/gui-test.sh; registered in ctest by tests/gui/CMakeLists.txt
 
 import math
 import os
+import time
 import traceback
 
 import FreeCAD
@@ -43,8 +44,6 @@ def check(name, cond, detail=""):
 
 
 def settle(seconds=0.3):
-    import time
-
     end = time.monotonic() + seconds
     while True:
         QtCore.QCoreApplication.processEvents()
@@ -73,6 +72,18 @@ def press(which):
             settle(0.4)
             return True
     return False
+
+
+def taken(t, count, seconds=15):
+    """Waits until the picked side is taken: the feature keeps so many, the panel says so, and it
+    has emptied the selection -- a face that is still selected is not picked by another click"""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        label = child(QtWidgets.QLabel, "labelKept")
+        said = label is not None and label.text().startswith("%d of " % count)
+        if said and len(t.KeepPoints) == count and not FreeCADGui.Selection.hasSelection():
+            break
+        settle(0.05)
 
 
 def items(name):
@@ -167,7 +178,7 @@ def run():
 
         p = V(3, 6, 0)
         FreeCADGui.Selection.addSelection(t, pieceAt(t.Shape, p), p.x, p.y, p.z)
-        settle(0.4)
+        taken(t, 1)
         check(
             "a click keeps the piece",
             len(t.KeepPoints) == 1 and label.text() == "1 of 2 pieces kept",
@@ -197,14 +208,14 @@ def run():
         for o in doc.Objects:
             o.Visibility = shown.get(o.Name, o.Visibility)
         FreeCADGui.Selection.addSelection(t, pieceAt(t.Shape, p), p.x, p.y + 1, p.z)
-        settle(0.4)
+        taken(t, 0)
         check(
             "a second click lets it go",
             len(t.KeepPoints) == 0 and label.text() == "0 of 2 pieces kept",
             (t.KeepPoints, label.text()),
         )
         FreeCADGui.Selection.addSelection(t, pieceAt(t.Shape, p), p.x, p.y, p.z)
-        settle(0.4)
+        taken(t, 1)
         child(QtWidgets.QDoubleSpinBox, "directionZ").setValue(-1)
         settle(0.4)
         check("a direction set is the feature's", t.Direction == V(0, 0, -1), t.Direction)

@@ -15,10 +15,11 @@ the Light look over a dark background: 1.9 to 1 before).
 A plain Python panel with one of each: a label, a check box, a radio button, a
 button, a text field, a spin box, a combo box, a table, and a label in a group
 box. Every dock overlaid. The looks: Classic, Light, Dark, and Light with
-Dark-Outline.qss chosen by hand; each with the theme's own 3D background and a
+Dark-Outline.qss chosen by hand; and Classic again after Dark, which kept
+Dark's colours (register 1535); each with the theme's own 3D background and a
 plain dark one, the overlay opaque and see-through (its eye).
 
-Claims, for each kind in each of the sixteen:
+Claims, for each kind in each of the twenty:
   - the text's colour against the commonest colour the main window shows
     around it is 4.4 to 1 or more. 4.5 is WCAG's; Dark-Outline.qss has its
     fields at 4.47 (#f0f0f0 on #6e6e6e) since before this row, and that is
@@ -53,6 +54,7 @@ WINDOW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/MainWindow")
 # the look's name, its theme, an overlay sheet chosen by hand
 SIZES = []
 LOOKS = (("Classic", "Classic", None), ("Light", "Light", None), ("Dark", "Dark", None),
+         ("Classic-after-Dark", "Classic", None),
          ("Light-with-Dark-Outline", "Light", "Dark-Outline.qss"))
 
 

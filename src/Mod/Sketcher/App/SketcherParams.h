@@ -700,7 +700,8 @@ public:
     //@{
     /// Accessor for parameter GridLineColor
     ///
-    /// Colour of the minor grid lines. Applies at once.
+    /// Colour of the minor grid lines when the view's background is dark.
+    /// Applies at once.
     static unsigned long getGridLineColor();
     static const unsigned long & defaultGridLineColor();
     static void removeGridLineColor();
@@ -710,14 +711,41 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter GridLineColorLight
+    ///
+    /// Colour of the minor grid lines when the view's background is light.
+    /// Applies at once.
+    static unsigned long getGridLineColorLight();
+    static const unsigned long & defaultGridLineColorLight();
+    static void removeGridLineColorLight();
+    static void setGridLineColorLight(const unsigned long &v);
+    static const char *docGridLineColorLight();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter GridDivLineColor
     ///
-    /// Colour of the major grid lines. Applies at once.
+    /// Colour of the major grid lines when the view's background is dark.
+    /// Applies at once.
     static unsigned long getGridDivLineColor();
     static const unsigned long & defaultGridDivLineColor();
     static void removeGridDivLineColor();
     static void setGridDivLineColor(const unsigned long &v);
     static const char *docGridDivLineColor();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter GridDivLineColorLight
+    ///
+    /// Colour of the major grid lines when the view's background is light.
+    /// Applies at once.
+    static unsigned long getGridDivLineColorLight();
+    static const unsigned long & defaultGridDivLineColorLight();
+    static void removeGridDivLineColorLight();
+    static void setGridDivLineColorLight(const unsigned long &v);
+    static const char *docGridDivLineColorLight();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -731,6 +759,19 @@ public:
     static void removeGridTransparency();
     static void setGridTransparency(const long &v);
     static const char *docGridTransparency();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter GridLookVersion
+    ///
+    /// Written by the program, not to be changed: which defaults the stored
+    /// colours, transparency and line patterns of the grid go with.
+    static long getGridLookVersion();
+    static const long & defaultGridLookVersion();
+    static void removeGridLookVersion();
+    static void setGridLookVersion(const long &v);
+    static const char *docGridLookVersion();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)

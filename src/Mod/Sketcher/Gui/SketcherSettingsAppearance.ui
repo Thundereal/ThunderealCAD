@@ -873,7 +873,7 @@
       <item row="18" column="0">
        <widget class="QLabel" name="labelGridLineColor">
         <property name="text">
-         <string>Grid and inactive helpers</string>
+         <string>Grid, dark background</string>
         </property>
         <property name="buddy">
          <cstring>GridLineColor</cstring>
@@ -889,13 +889,13 @@
          </sizepolicy>
         </property>
         <property name="toolTip">
-         <string>Color of sketch grid lines and inactive helper lines</string>
+         <string>Color of the minor grid lines of a sketch when the view's background is dark</string>
         </property>
         <property name="color" stdset="0">
          <color>
-          <red>178</red>
-          <green>178</green>
-          <blue>178</blue>
+          <red>82</red>
+          <green>82</green>
+          <blue>82</blue>
          </color>
         </property>
         <property name="prefEntry" stdset="0">

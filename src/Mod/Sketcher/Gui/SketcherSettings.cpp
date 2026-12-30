@@ -476,6 +476,8 @@ void SketcherSettingsGrid::saveSettings()
     ui->gridTransparency->onSave();
     ui->gridLineColor->onSave();
     ui->gridDivLineColor->onSave();
+    ui->gridLineColorLight->onSave();
+    ui->gridDivLineColorLight->onSave();
     ui->gridLineWidth->onSave();
     ui->gridDivLineWidth->onSave();
     ui->gridNumberSubdivision->onSave();
@@ -492,6 +494,8 @@ void SketcherSettingsGrid::loadSettings()
     ui->gridTransparency->onRestore();
     ui->gridLineColor->onRestore();
     ui->gridDivLineColor->onRestore();
+    ui->gridLineColorLight->onRestore();
+    ui->gridDivLineColorLight->onRestore();
     ui->gridLineWidth->onRestore();
     ui->gridDivLineWidth->onRestore();
     ui->gridNumberSubdivision->onRestore();

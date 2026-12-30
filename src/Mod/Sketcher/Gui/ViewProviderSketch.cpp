@@ -1282,17 +1282,22 @@ void ViewProviderSketch::updateGridParameters()
 {
     ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Mod/Sketcher/General");
-    // The defaults are the extension's own, so a missing entry changes nothing.
-    const unsigned long grey = SbColor(0.7f, 0.7f, 0.7f).getPackedValue();
     setGridSizePixelThreshold(hGrp->GetInt("GridSizePixelThreshold", Sketcher::SketcherParams::defaultGridSizePixelThreshold()));
     setGridNumberSubdivision(hGrp->GetInt("GridNumberSubdivision", Sketcher::SketcherParams::defaultGridNumberSubdivision()));
     setGridLinePattern(hGrp->GetInt("GridLinePattern", Sketcher::SketcherParams::defaultGridLinePattern()));
     setGridDivLinePattern(hGrp->GetInt("GridDivLinePattern", Sketcher::SketcherParams::defaultGridDivLinePattern()));
     setGridLineWidth(hGrp->GetInt("GridLineWidth", Sketcher::SketcherParams::defaultGridLineWidth()));
     setGridDivLineWidth(hGrp->GetInt("GridDivLineWidth", Sketcher::SketcherParams::defaultGridDivLineWidth()));
-    setGridLineColor(App::Color(static_cast<uint32_t>(hGrp->GetUnsigned("GridLineColor", Sketcher::SketcherParams::defaultGridLineColor()))));
-    setGridDivLineColor(App::Color(static_cast<uint32_t>(hGrp->GetUnsigned("GridDivLineColor", Sketcher::SketcherParams::defaultGridDivLineColor()))));
-    // A percentage, 0 opaque; solid lines by default, so they are drawn light.
+    // A colour for a dark background and one for a light, as the constraints have
+    const bool light = viewBackgroundIsLight();
+    using Params = Sketcher::SketcherParams;
+    setGridLineColor(App::Color(static_cast<uint32_t>(
+        light ? hGrp->GetUnsigned("GridLineColorLight", Params::defaultGridLineColorLight())
+              : hGrp->GetUnsigned("GridLineColor", Params::defaultGridLineColor()))));
+    setGridDivLineColor(App::Color(static_cast<uint32_t>(
+        light ? hGrp->GetUnsigned("GridDivLineColorLight", Params::defaultGridDivLineColorLight())
+              : hGrp->GetUnsigned("GridDivLineColor", Params::defaultGridDivLineColor()))));
+    // A percentage, 0 opaque
     setGridTransparency(static_cast<float>(hGrp->GetInt("GridTransparency", Sketcher::SketcherParams::defaultGridTransparency())) / 100.0f);
 }
 
@@ -6013,9 +6018,13 @@ void ViewProviderSketch::OnChange(Base::Subject<const char*> &rCaller, const cha
         "GridDivLineWidth",
         "GridLineColor",
         "GridDivLineColor",
+        "GridLineColorLight",
+        "GridDivLineColorLight",
         "GridTransparency",
     };
     if(!edit) return;
+    if (isViewBackgroundParameter(sReason))
+        updateGridParameters();
     if (dict.count(sReason))
         edit->timer.start(100);
     else if (gridDict.count(sReason))

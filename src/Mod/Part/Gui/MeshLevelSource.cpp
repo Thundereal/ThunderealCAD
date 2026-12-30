@@ -44,6 +44,7 @@
 #include <condition_variable>
 #include <cstdlib>
 #include <deque>
+#include <list>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -139,6 +140,16 @@ std::atomic<unsigned long> s_climbsRefused {0};
 std::atomic<unsigned long> s_climbsAdopted {0};
 std::atomic<unsigned long> s_climbsLanded {0};
 
+/// A climb given back after it was refused for memory, still out: one at a
+/// time (lookForMemory). Counted as InViewFirst is.
+std::atomic<int> s_memoryTries {0};
+struct MemoryTry {
+    MemoryTry() { ++s_memoryTries; }
+    ~MemoryTry() { --s_memoryTries; }
+    MemoryTry(const MemoryTry &) = delete;
+    MemoryTry &operator=(const MemoryTry &) = delete;
+};
+
 struct RefineJob {
     uint64_t token = 0;
     const void *tag = nullptr;
@@ -178,6 +189,10 @@ struct RefineJob {
     /// Set when a runner takes a first picture the camera sees (class 1):
     /// it counts in s_inViewFirsts until the job, or its landing, is gone.
     std::shared_ptr<InViewFirst> inView;
+    /// Set while it is out again after it was refused for memory.
+    std::shared_ptr<MemoryTry> memoryTry;
+    /// How long it waits for the next look, in seconds, once refused.
+    int memoryWait = 0;
     /// The sweep order this job descends for (0 = none): inherited
     /// from the thread-current generation at enqueue, re-entered
     /// around the landing so chained enqueues inherit it too. What
@@ -236,6 +251,37 @@ std::condition_variable &s_fillCv = *new std::condition_variable;
 /// Set once by the shutdown, under s_refineMutex: a job not started
 /// does nothing, and nothing enqueues after it.
 bool s_refineStop = false;
+
+/// Climbs a mesh helper had not the memory for, in the order they were
+/// refused. The plan takes what it asked for as under way and does not ask
+/// twice, so the ask is given back from here once there is the memory for it
+/// (lookForMemory). Whatever ends an ask takes it out: its source
+/// registered anew or gone, or no longer wanted by the plan. Under
+/// s_refineMutex.
+struct MemoryWait {
+    RefineJob job;
+    /// Not looked at before
+    std::chrono::steady_clock::time_point due;
+};
+std::list<MemoryWait> s_memoryWaits;
+/// A look at them is on its way. Under s_refineMutex.
+bool s_memoryLookPosted = false;
+/// Seconds to the first look at one that was refused; twice as many after
+/// each refusal more, up to the last
+const int kMemoryWaitFirst = 2;
+const int kMemoryWaitMost = 60;
+
+/// Take \a tag's out, into \a gone, for the caller to destroy when it has let
+/// go of the lock: it holds the shape. Under s_refineMutex.
+void dropMemoryWait(const void *tag, std::list<MemoryWait> &gone)
+{
+    for (auto it = s_memoryWaits.begin(); it != s_memoryWaits.end();) {
+        auto next = std::next(it);
+        if (it->job.tag == tag)
+            gone.splice(gone.end(), s_memoryWaits, it);
+        it = next;
+    }
+}
 
 /// How many jobs run at once. The same sizing rule as the scene server's
 /// level threads: modest by default, because BRepMesh already
@@ -740,6 +786,105 @@ void holdForTest()
     }
 }
 
+void lookForMemory();
+
+/// From any thread: a look at the climbs that wait for memory, in a while.
+/// None is on its way while none waits.
+void postMemoryLook()
+{
+    QCoreApplication *app = QCoreApplication::instance();
+    if (!app)
+        return;
+    QMetaObject::invokeMethod(app, []() {
+        {
+            std::lock_guard<std::mutex> lock(s_refineMutex);
+            if (s_refineStop || s_memoryLookPosted || s_memoryWaits.empty())
+                return;
+            s_memoryLookPosted = true;
+        }
+        QTimer::singleShot(kMemoryWaitFirst * 1000, Qt::CoarseTimer,
+                           QCoreApplication::instance(), []() { lookForMemory(); });
+    }, Qt::QueuedConnection);
+}
+
+/// \a job, a climb a mesh helper had not the memory for, waits for it.
+void waitForMemory(RefineJob &&job)
+{
+    // The try is over, and no first picture is on its way that others wait for
+    job.memoryTry.reset();
+    job.inView.reset();
+    job.memoryWait = job.memoryWait
+        ? std::min(2 * job.memoryWait, kMemoryWaitMost) : kMemoryWaitFirst;
+    const auto due = std::chrono::steady_clock::now()
+        + std::chrono::seconds(job.memoryWait);
+    {
+        std::lock_guard<std::mutex> lock(s_refineMutex);
+        auto live = s_refineTokens.find(job.tag);
+        if (s_refineStop || live == s_refineTokens.end()
+            || live->second != job.token)
+            return;
+        s_memoryWaits.push_back({std::move(job), due});
+    }
+    postMemoryLook();
+}
+
+/// GUI thread: give one climb that waits for memory back, if there is the
+/// memory for one now -- by what the refusal is remembered with, half as much
+/// again as there was then (Part::meshRefusedForMemory) -- and none that was
+/// given back before is still out.
+void lookForMemory()
+{
+    // How many are looked at in a turn: each reads what memory there is
+    const int most = 32;
+    const auto now = std::chrono::steady_clock::now();
+    std::vector<std::pair<uint64_t, LevelSourceStatePtr>> due;
+    {
+        std::lock_guard<std::mutex> lock(s_refineMutex);
+        s_memoryLookPosted = false;
+        if (s_refineStop)
+            return;
+        std::size_t left = s_memoryTries.load() ? 0 : s_memoryWaits.size();
+        for (; left && int(due.size()) < most; --left) {
+            // One looked at goes behind the others
+            auto it = s_memoryWaits.begin();
+            s_memoryWaits.splice(s_memoryWaits.end(), s_memoryWaits, it);
+            if (it->due <= now)
+                due.emplace_back(it->job.token, it->job.st);
+        }
+    }
+    for (const auto &[token, st] : due) {
+        if (Part::meshRefusedForMemory(st->shape, st->params.exactDeflection,
+                                       st->params.exactAngle))
+            continue;
+        std::list<MemoryWait> gone;
+        bool given = false;
+        {
+            std::lock_guard<std::mutex> lock(s_refineMutex);
+            auto it = std::find_if(s_memoryWaits.begin(), s_memoryWaits.end(),
+                                   [token = token](const MemoryWait &wait) {
+                                       return wait.job.token == token;
+                                   });
+            if (it != s_memoryWaits.end()) {
+                RefineJob job = std::move(it->job);
+                gone.splice(gone.end(), s_memoryWaits, it);
+                job.memoryTry = std::make_shared<MemoryTry>();
+                // Behind its peers, as one asked for now (levelJobClass)
+                const int cls = levelJobClass(job);
+                auto at = s_refineQueue.begin();
+                while (at != s_refineQueue.end() && levelJobClass(*at) <= cls)
+                    ++at;
+                s_refineQueue.insert(at, std::move(job));
+                given = true;
+            }
+        }
+        if (given) {
+            dispatchLevelJobs();
+            break;
+        }
+    }
+    postMemoryLook();
+}
+
 /// One job, on a thread of the compute pool. \a twin is the private copy
 /// the GUI thread made of the job's shape when it handed the job out
 /// (null for a decimation job, which reads no shape at all).
@@ -809,24 +954,33 @@ void runLevelJob(RefineJob job, const std::shared_ptr<Part::MeshTwin> &twin)
                                    job.st->params.exactAngle)) {
         // This ask has met the end of the memory before: that was said to
         // the plan then, and is no new ceiling
-        if (climb)
-            s_climbsRefused.fetch_add(1, std::memory_order_relaxed);
         settleDescent(job);
+        if (climb) {
+            s_climbsRefused.fetch_add(1, std::memory_order_relaxed);
+            waitForMemory(std::move(job));
+        }
         return;
     }
     holdForTest();
     bool outOfMemory = false;
+    bool refused = false;
     // The twin, and nothing of the document's: the copy was made on
     // the GUI thread when this job was handed out, and its mesh is
     // carried back to that thread below.
     TopoDS_Shape meshed;
     if (PartGui::meshLevelTwin(twin->shape(), job.st->params.exactDeflection,
                                job.st->params.exactAngle, &outOfMemory,
-                               &twin->original()))
+                               &twin->original(), &refused))
         meshed = twin->shape();
     if (debugCeilingHit()) {
         outOfMemory = true;
         meshed.Nullify();
+    }
+    if (refused && climb && job.memoryWait) {
+        // Tried again and refused again: said to the plan the first time
+        s_climbsRefused.fetch_add(1, std::memory_order_relaxed);
+        waitForMemory(std::move(job));
+        return;
     }
     if (outOfMemory) {
         // A bad_alloc states only "no", never how much: what it
@@ -840,9 +994,14 @@ void runLevelJob(RefineJob job, const std::shared_ptr<Part::MeshTwin> &twin)
         const size_t now = Render::MemoryBudget::availableMemory();
         Render::MeshSourceRegistry::instance().observeMemoryCeiling(
             now && now < floor ? floor - now : 0);
-        if (climb)
-            s_climbsRefused.fetch_add(1, std::memory_order_relaxed);
         settleDescent(job);
+        if (climb) {
+            s_climbsRefused.fetch_add(1, std::memory_order_relaxed);
+            // What a helper had not the memory for is remembered with what
+            // there was, and can be asked for again
+            if (refused)
+                waitForMemory(std::move(job));
+        }
         return;
     }
     if (meshed.IsNull()) {
@@ -1179,8 +1338,10 @@ void enqueueLevelJob(RefineJob &&job)
         Render::MeshSourceRegistry::instance().noteDescentQueued(job.gen);
     }
     hookWorkerShutdown();
+    std::list<MemoryWait> gone;
     {
         std::lock_guard<std::mutex> lock(s_refineMutex);
+        dropMemoryWait(job.tag, gone);
         if (s_refineStop) {
             // Shutting down: the job is dropped, its descent settled.
             settleDescent(job);
@@ -1275,8 +1436,10 @@ void cancelExactRefine(const void *tag)
     // OWNER instead: register/unregister purge explicitly.
     if (!tag)
         return;
+    std::list<MemoryWait> gone;
     std::lock_guard<std::mutex> lock(s_refineMutex);
     s_refineTokens.erase(tag);
+    dropMemoryWait(tag, gone);
 }
 
 } // anonymous namespace
@@ -1299,8 +1462,10 @@ void PartGui::shutdownMeshLevelWorkers()
     std::optional<Base::PyGILStateRelease> released;
     if (Py_IsInitialized() && PyGILState_Check())
         released.emplace();
+    std::list<MemoryWait> gone;
     std::unique_lock<std::mutex> lock(s_refineMutex);
     s_refineStop = true;
+    gone.swap(s_memoryWaits);
     s_fillCv.notify_all();
     for (const auto &job : s_refineQueue)
         settleDescent(job);
@@ -1515,6 +1680,10 @@ PartGui::LevelJobStats PartGui::levelJobStats()
     stats.refused = s_climbsRefused.load(std::memory_order_relaxed);
     stats.adopted = s_climbsAdopted.load(std::memory_order_relaxed);
     stats.landed = s_climbsLanded.load(std::memory_order_relaxed);
+    {
+        std::lock_guard<std::mutex> lock(s_refineMutex);
+        stats.waiting = s_memoryWaits.size();
+    }
     return stats;
 }
 

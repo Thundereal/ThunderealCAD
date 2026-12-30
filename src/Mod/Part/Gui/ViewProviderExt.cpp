@@ -8995,7 +8995,8 @@ void ViewProviderPartExt::updateVisual()
             BRepTools::Clean(cShape);
         }
         // Full detail met the end of the memory before: coarse first, and
-        // the ladder asks for the rest when it can be had
+        // the ladder asks for the rest, is refused, and waits there until it
+        // can be had (MeshLevelSource.cpp, lookForMemory)
         if (coarseLvl < 0 && !exactResident
                 && Part::meshRefusedForMemory(cShape, deflection, AngDeflectionRads))
             coarseLvl = 0;
@@ -10729,6 +10730,11 @@ void ViewProviderPartExt::beforeDelete()
     inherited::beforeDelete();
     // clear coin nodes to free up some memory
     updateVisual();
+    // Undo may keep it: the detail its view asked for is not wanted while it
+    // is gone, and is asked for anew when it is drawn again
+    auto &sources = Render::MeshSourceRegistry::instance();
+    sources.cancelRefine(faceset);
+    sources.cancelRefine(lineset);
 }
 
 void ViewProviderPartExt::reattach(App::DocumentObject *obj)

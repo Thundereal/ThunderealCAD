@@ -101,8 +101,9 @@ For testing: what the builds of the exact mesh did in this session, for
 every view (not this one only): 'started', 'dropped' (finished for
 nothing: cancelled or replaced while they ran), 'refused' (turned down,
 the memory floor or a failed mesh), 'adopted' (asks that took over a
-build already running for the same shape) and 'landed' (builds whose
-mesh reached its view).
+build already running for the same shape), 'landed' (builds whose
+mesh reached its view) and 'waiting' (refused for memory a mesh helper
+had not, and to be asked for again when there is more: how many now).
             </UserDocu>
         </Documentation>
     </Methode>

@@ -260,7 +260,7 @@ bool inLandingPump();
 /// 798). started: builds a worker began; dropped: builds that finished
 /// for nothing -- their landing found the job cancelled or replaced;
 /// refused: builds turned down before or while they ran (the memory
-/// floor, a failed mesh); adopted: asks that took over a build already
+/// floor, a failed mesh), each time one was; adopted: asks that took over a build already
 /// running for the same shape instead of starting another; landed: builds
 /// whose mesh reached its view.
 struct LevelJobStats {
@@ -269,6 +269,8 @@ struct LevelJobStats {
     unsigned long refused = 0;
     unsigned long adopted = 0;
     unsigned long landed = 0;
+    /// Refused for memory and waiting for it now, to be asked for again
+    unsigned long waiting = 0;
 };
 PartGuiExport LevelJobStats levelJobStats();
 
@@ -316,9 +318,13 @@ void sayLessDetailForMemory();
 /// down to it, and a shape that killed a helper before is not sent again
 /// (Part::meshShape) -- without it the twin's fresh TShapes matched no
 /// such memory, and each level build of the shape killed another helper.
+/// \a refused, when given, is set with \a outOfMemory where it was a mesh
+/// helper that had not the memory: Part::meshRefusedForMemory() then knows
+/// the ask.
 PartGuiExport bool meshLevelTwin(const TopoDS_Shape &twin, double deflection,
                                  double angle, bool *outOfMemory = nullptr,
-                                 const TopoDS_Shape *standsFor = nullptr);
+                                 const TopoDS_Shape *standsFor = nullptr,
+                                 bool *refused = nullptr);
 
 /// Move the triangulations of \a from (a meshed structure copy) onto
 /// \a to (the live shape it was copied from): face triangulations,

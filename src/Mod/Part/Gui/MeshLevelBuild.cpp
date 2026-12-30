@@ -778,10 +778,12 @@ void PartGui::sayLessDetailForMemory()
 
 bool PartGui::meshLevelTwin(const TopoDS_Shape &twin, double deflection,
                             double angle, bool *outOfMemory,
-                            const TopoDS_Shape *standsFor)
+                            const TopoDS_Shape *standsFor, bool *refused)
 {
     if (outOfMemory)
         *outOfMemory = false;
+    if (refused)
+        *refused = false;
     if (twin.IsNull() || !(deflection > 0))
         return false;
     try {
@@ -796,6 +798,8 @@ bool PartGui::meshLevelTwin(const TopoDS_Shape &twin, double deflection,
                                        preMeshCrashesForTest(twin), &noMemory);
         if (outOfMemory)
             *outOfMemory = noMemory;
+        if (refused)
+            *refused = noMemory;
         if (noMemory)
             sayLessDetailForMemory();
         return made;

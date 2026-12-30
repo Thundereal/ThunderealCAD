@@ -384,12 +384,6 @@ def numbers(doc, part, front, gview):
           abs(field("PMIClipTiltUp").property("rawValue") - 30) < 1e-6,
           field("PMIClipTiltUp").property("rawValue"))
 
-    steps, plane = doc.UndoCount, front.ClipPlane
-    Gui.Selection.clearSelection()
-    push("PMIClipThrough")
-    check("Through Selected with nothing selected says so and does nothing",
-          doc.UndoCount == steps and front.ClipPlane.isSame(plane, 0)
-          and "hole" in field("PMIClipHint").text(), field("PMIClipHint").text())
     Gui.Selection.addSelection(doc.Name, part.Name, hole_of(part))
     one_step("Through Selected", lambda: push("PMIClipThrough"))
     check("through the hole's axis, facing the reader",
@@ -418,6 +412,81 @@ def gone(name, gview):
     check(name + ": the panel and the handle are gone, and no edit is left",
           panel() is None and handles(gview) == 0 and Gui.ActiveDocument.getInEdit() is None,
           (panel(), handles(gview)))
+    check(name + ": the part is picked again", takes(gview), PART_AT.get("info"))
+
+
+PART_AT = {}
+
+
+def takes(gview):
+    """Whether anything of the model is picked in that 3D view, looked for all over it"""
+    width, high = gview.getSize()
+    for y in range(high // 8, high, high // 8):
+        for x in range(width // 12, width, width // 12):
+            info = gview.getObjectInfo((x, y))
+            if info and info.get("Object"):
+                PART_AT.update(at=(x, y), info=info)
+                return True
+    return False
+
+
+def clicked(gview, at):
+    """What a click there selects"""
+    Gui.Selection.clearSelection()
+    mouse(gview, [at, at])
+    return [s.ObjectName for s in Gui.Selection.getSelectionEx()]
+
+
+def handle_option(doc, part, front, gview, second):
+    """Show handle (1475): on by itself, and nothing else picked meanwhile"""
+    turned(gview)
+    show = field("PMIClipShowHandle")
+    check("Show handle is there, and on", show and show.isChecked() and handles(gview) == 1)
+    check("while it shows nothing of the model is picked here", not takes(gview), dict(PART_AT))
+    check("and all of it in the other 3D view", takes(second))
+    Gui.Selection.clearSelection()
+    settle(0.2)
+    check("Through Selected is grey, and says why",
+          not field("PMIClipThrough").isEnabled()
+          and "Show handle" in field("PMIClipThrough").toolTip(),
+          field("PMIClipThrough").toolTip())
+    Gui.Selection.addSelection(doc.Name, part.Name, hole_of(part))
+    settle(0.2)
+    check("with a hole selected it is not",
+          field("PMIClipThrough").isEnabled()
+          and "Show handle" not in field("PMIClipThrough").toolTip())
+    Gui.Selection.clearSelection()
+    plane, steps = front.ClipPlane, doc.UndoCount
+    push("PMIClipShowHandle")
+    check("switched off: no handle, the cut stays, no step",
+          handles(gview) == 0 and len(cut_of(gview)) == 1 and doc.UndoCount == steps
+          and front.ClipPlane.isSame(plane, 0), (handles(gview), doc.UndoCount - steps))
+    got = takes(gview) and clicked(gview, PART_AT["at"])
+    check("and a click selects the part", got, (got, dict(PART_AT)))
+    at = PART_AT["at"]
+    Gui.Selection.clearSelection()
+    settle(0.2)
+    check("Through Selected can be pressed then, and says what to select",
+          field("PMIClipThrough").isEnabled())
+    push("PMIClipThrough")
+    check("... with nothing selected it does nothing",
+          doc.UndoCount == steps and "hole" in field("PMIClipHint").text(),
+          field("PMIClipHint").text())
+    check("the panel is as narrow as before", panel().minimumSizeHint().width() <= MOST,
+          panel().minimumSizeHint().width())
+    panel().grab().save(os.path.join(OUT, "handle-off.png"))
+    button(QtWidgets.QDialogButtonBox.Ok)
+    Gui.ActiveDocument.setEdit(front)
+    settle()
+    check("opened again it is off as it was left",
+          not field("PMIClipShowHandle").isChecked() and handles(gview) == 0 and takes(gview))
+    push("PMIClipShowHandle")
+    check("on again: the handle is there, and a click at the part selects nothing",
+          handles(gview) == 1 and not clicked(gview, at), clicked(gview, at))
+    push("PMIClipOn")
+    check("the part left whole: no handle, and it is picked", not handles(gview) and takes(gview))
+    push("PMIClipOn")
+    panel().grab().save(os.path.join(OUT, "handle-on.png"))
 
 
 def ways(doc, part, front, other, gview):
@@ -600,6 +669,7 @@ def run():
     check("the panel is as narrow as the others", wide <= MOST, wide)
     drags(doc, front, gview, second)
     numbers(doc, part, front, gview)
+    handle_option(doc, part, front, gview, second)
     button(QtWidgets.QDialogButtonBox.Ok)
     check("OK, nothing waits for a recompute", not marked(doc), marked(doc))
     held(doc, front)

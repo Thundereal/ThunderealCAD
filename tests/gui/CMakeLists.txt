@@ -5436,6 +5436,10 @@ fc_add_gui_test(GuiServeCutBrowser_tests_run
                 serve-cut-browser.py
                 --timeout 300)
 
+# register 1475: while the handle of View > Clipping Plane shows nothing else is picked in its
+# 3D view, as a PMI view's clipping has it by the same means
+fc_add_gui_test(GuiClipPlaneHandlePicking_tests_run clip-plane-handle-picking.py --timeout 120)
+
 # Set Up Clipping: where a PMI view cuts the part open, set with a handle in the 3D
 # view and by number beside it (1306)
 fc_add_gui_test(GuiPMIClipOnScreen_tests_run pmi-clip-on-screen.py --timeout 240)

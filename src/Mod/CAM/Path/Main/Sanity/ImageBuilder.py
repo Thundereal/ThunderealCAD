@@ -82,82 +82,72 @@ class DummyImageBuilder(ImageBuilder):
 
 class GuiImageBuilder(ImageBuilder):
     """
-    A class for generating images of 3D objects in a FreeCAD GUI environment.
+    Takes pictures of objects in a 3D view of the document. The document is not
+    touched: what is hidden for a picture is hidden in that view alone, and the view
+    is as before after each of them.
     """
 
     def __init__(self, file_path):
         super().__init__(file_path)
-
         Path.Log.debug("Initializing GuiImageBuilder")
-        self.file_path = file_path
-        self.currentCamera = FreeCADGui.ActiveDocument.ActiveView.getCameraType()
-
         self.doc = FreeCADGui.ActiveDocument
+        views = self.doc.mdiViewsOfType("Gui::View3DInventor")
+        if not views:
+            raise RuntimeError("the document has no 3D view")
+        active = self.doc.ActiveView
+        self.view = active if active in views else views[0]
 
-    def __del__(self):
-        Path.Log.debug("Destroying GuiImageBuilder")
-        if hasattr(self, "visible"):
-            self.restore_visibility()
+    @staticmethod
+    def drawn_with(obj):
+        """The object, what a plain group holds, and the stock of a job"""
+        found = [obj]
+        for o in found:
+            held = o.Group if o.isDerivedFrom("App::DocumentObjectGroup") else []
+            for other in held + [getattr(o, "Stock", None)]:
+                if other and other not in found:
+                    found.append(other)
+        return found
 
     def prepare_view(self, obj, view="default"):
-        # Create a new view
+        """Shows the object alone, seen whole"""
         Path.Log.debug("CAM - Preparing view\n")
-
-        mw = FreeCADGui.getMainWindow()
-        num_windows = len(mw.getWindows())
-
-        # Create and configure the view
-        view_obj = FreeCADGui.ActiveDocument.createView("Gui::View3DInventor")
-        view_obj.setAnimationEnabled(False)
-        view_obj.setCameraType("Orthographic")
+        shown = self.drawn_with(obj)
+        self.show_in_view(
+            True, {o.Name: "1" if o in shown else "0" for o in self.doc.Document.Objects}
+        )
+        self.view.setAnimationEnabled(False)
+        self.view.setCameraType("Orthographic")
         if view == "headon":
-            view_obj.viewFront()
+            self.view.viewFront()
         else:
-            view_obj.viewIsometric()
+            self.view.viewIsometric()
+        FreeCADGui.updateGui()
+        self.view.fitAll()
 
-        # Resize the window
-        mdi = mw.findChild(QtGui.QMdiArea)
-        view_window = mdi.activeSubWindow()
-        view_window.resize(500, 500)
-        view_window.showMaximized()
+    def show_in_view(self, own, visible):
+        """The view's own visibilities, which do not make a saved document a changed one"""
+        for name, value in (("PerViewVisibilities", own), ("ObjectVisibilities", visible)):
+            status = self.view.getPropertyStatus(name)
+            self.view.setPropertyStatus(name, "NoModify")
+            setattr(self.view, name, value)
+            if "NoModify" not in status:
+                self.view.setPropertyStatus(name, "-NoModify")
 
-        # First make everything invisible
-        self.record_visibility()
+    def record_state(self):
+        """What a picture changes"""
+        return {
+            "camera_type": self.view.getCameraType(),
+            "camera": self.view.getCamera(),
+            "animation": self.view.isAnimationEnabled(),
+            "own": self.view.PerViewVisibilities,
+            "visible": dict(self.view.ObjectVisibilities),
+        }
 
-        # Then make only our target object visible and select it
-        obj.Visibility = True
-        FreeCADGui.Selection.clearSelection()
-        FreeCADGui.Selection.addSelection(obj)
-        FreeCADGui.Selection.clearSelection()  # Clear so the selection highlight does not appear in the image
-
-        # Get the active view and fit to selection
-        a_view = FreeCADGui.activeDocument().activeView()
-        try:
-            a_view.fitAll()  # First fit all to ensure the object is in view
-            FreeCADGui.updateGui()
-            a_view.fitSelection()  # Then try to fit to the selection
-        except Exception:
-            # If fitSelection fails, we already called fitAll
-            pass
-
-        # Return the index of the new window (= old number of windows)
-        return num_windows
-
-    def record_visibility(self):
-        self.visible = [o for o in self.doc.Document.Objects if o.Visibility]
-        for o in self.doc.Document.Objects:
-            o.Visibility = False
-
-    def destroy_view(self, idx):
-        Path.Log.debug("CAM - destroying view\n")
-        mw = FreeCADGui.getMainWindow()
-        windows = mw.getWindows()
-        mw.removeWindow(windows[idx])
-
-    def restore_visibility(self):
-        Path.Log.debug("CAM - Restoring visibility\n")
-        for o in self.visible:
-            o.Visibility = True
+    def restore_state(self, state):
+        self.show_in_view(state["own"], state["visible"])
+        self.view.setCameraType(state["camera_type"])
+        self.view.setCamera(state["camera"])
+        self.view.setAnimationEnabled(state["animation"])
 
     def build_image(self, obj, image_name, as_bytes=False, view="default"):
         """
@@ -165,88 +155,35 @@ class GuiImageBuilder(ImageBuilder):
         On failure, logs a warning and returns b"" (as_bytes) or "" (file path).
         """
         Path.Log.debug("CAM - Building image\n")
-        idx = None
         try:
-            idx = self.prepare_view(obj, view=view)
-            if as_bytes:
-                img_bytes = self.capture_image_to_bytes()
-                self.destroy_view(idx)
-                return img_bytes
-            else:
+            state = self.record_state()
+            try:
+                self.prepare_view(obj, view=view)
+                if as_bytes:
+                    return self.capture_image_to_bytes()
                 file_path = os.path.join(self.file_path, image_name)
                 self.capture_image(file_path)
-                self.destroy_view(idx)
-                result = f"{file_path}_t.png"
-                Path.Log.debug(f"Image saved to: {result}")
-                return result
+                return f"{file_path}_t.png"
+            finally:
+                self.restore_state(state)
         except Exception as e:
             Path.Log.warning(f"Image capture failed for {image_name}: {e}")
-            if idx is not None:
-                try:
-                    self.destroy_view(idx)
-                except Exception:
-                    pass
-            if hasattr(self, "visible"):
-                try:
-                    self.restore_visibility()
-                except Exception:
-                    pass
             return b"" if as_bytes else ""
 
     def capture_image(self, file_path):
-        FreeCADGui.updateGui()
         Path.Log.debug("CAM - capture image to file\n")
-        a_view = FreeCADGui.activeDocument().activeView()
-        # Generate higher resolution images - 800x800 pixels for better quality on high-DPI displays
-        a_view.saveImage(file_path + ".png", 800, 800, "Current")
-        a_view.saveImage(file_path + "_t.png", 800, 800, "Transparent")
-        a_view.setAnimationEnabled(True)
+        # 800x800 pixels for better quality on high-DPI displays
+        self.view.saveImage(file_path + ".png", 800, 800, "Current")
+        self.view.saveImage(file_path + "_t.png", 800, 800, "Transparent")
 
     def capture_image_to_bytes(self):
-        """Capture the current view directly to bytes without writing to disk"""
-        FreeCADGui.updateGui()
+        """The picture as bytes; the view writes files only, so by a temporary one"""
         Path.Log.debug("CAM - capture image to bytes\n")
-        a_view = FreeCADGui.activeDocument().activeView()
-
-        try:
-            # Use FreeCAD's built-in method for getting a QImage directly
-            # This approach is based on the same method the viewport uses internally
-            qimg = a_view.grabFramebuffer()
-
-            # Convert QImage to bytes using QBuffer (purely in memory)
-            buffer = QtCore.QBuffer()
-            buffer.open(QtCore.QIODevice.WriteOnly)
-            qimg.save(buffer, "PNG")
-            img_bytes = buffer.data().data()
-            buffer.close()
-
-            a_view.setAnimationEnabled(True)
-            return img_bytes
-
-        except Exception as e:
-            # Fallback to temporary file approach if the direct method fails
-            Path.Log.debug(f"Direct image capture failed: {e}, using fallback method")
-
-            with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as temp:
-                temp_path = temp.name
-
-            # saveImage doesn't write to memory directly, so we need to use a temporary file
-            # Generate higher resolution images - 800x800 pixels for better quality on high-DPI displays
-            a_view.saveImage(temp_path, 800, 800, "Transparent")
-
-            # Read the temporary file into memory
-            with open(temp_path, "rb") as f:
-                img_bytes = f.read()
-
-            # Clean up the temporary file
-            try:
-                os.unlink(temp_path)
-            except Exception:
-                # Ignore errors during temporary file cleanup, as failure to delete is non-critical
-                pass
-
-            a_view.setAnimationEnabled(True)
-            return img_bytes
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "image.png")
+            self.view.saveImage(path, 800, 800, "Transparent")
+            with open(path, "rb") as f:
+                return f.read()
 
 
 class NonGuiImageBuilder(ImageBuilder):

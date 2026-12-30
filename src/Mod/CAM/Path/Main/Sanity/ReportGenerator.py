@@ -55,7 +55,7 @@ class ReportGenerator:
         """
 
         if not image_bytes:
-            return "", ""
+            return "", translate("CAM_Sanity", "No picture could be made (it takes a 3D view)")
         encoded_string = base64.b64encode(image_bytes).decode()
         html_tag = f'<img src="data:{mime_type};base64,{encoded_string}" alt="{alt}" />'
         return encoded_string, html_tag
@@ -165,8 +165,7 @@ class ReportGenerator:
                 # Prefer imagebytes for embedding if present
                 if (
                     self.embed_images
-                    and "imagebytes" in toolAttributes
-                    and toolAttributes["imagebytes"]
+                    and isinstance(toolAttributes.get("imagebytes"), bytes)
                 ):
                     _, tag = self.bytes_to_base64_with_tag(
                         toolAttributes["imagebytes"], mime_type="image/png", alt=key

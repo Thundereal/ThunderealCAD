@@ -10,13 +10,14 @@ class DxfImportDialog:
     A controller class that creates, manages, and shows the DXF import dialog.
     """
 
-    def __init__(self, entity_counts, parent=None):
+    def __init__(self, entity_counts, whole=True, parent=None):
         # Step 1: Load the UI from the resource file. This returns a new QDialog instance.
         self.dialog = FreeCADGui.PySideUic.loadUi(":/ui/preferences-dxf-import.ui")
 
         # Now, all widgets like "label_Summary" are attributes of self.dialog
 
         self.entity_counts = entity_counts
+        self.whole = whole  # False where only a part of a large file was counted
         self.total_entities = sum(entity_counts.values())
 
         self.setup_ui()
@@ -25,9 +26,12 @@ class DxfImportDialog:
 
     def setup_ui(self):
         """Perform initial UI setup."""
+        about = "approximately" if self.whole else "more than"
         self.dialog.label_Summary.setText(
-            f"File contains approximately {self.total_entities} geometric entities."
+            f"File contains {about} {self.total_entities} geometric entities."
         )
+        # none counted: a binary DXF, or one with other objects only
+        self.dialog.label_Summary.setVisible(self.total_entities > 0)
         self.dialog.label_Warning.hide()
 
     def connect_signals(self):

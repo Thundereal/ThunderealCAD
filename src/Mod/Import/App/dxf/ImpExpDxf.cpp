@@ -1586,7 +1586,8 @@ CDxfRead::Layer* ImpExpDxfRead::MakeLayer(const std::string& name, ColorIndex_t 
 {
     if (m_preserveLayers) {
         // Hidden layers are implemented in the wrapup code after the entire file has been read.
-        Base::Color appColor = ObjectColor(color);
+        // A layer that is off has its colour's number negative
+        Base::Color appColor = ObjectColor(color < 0 ? -color : color);
         PyObject* draftModule = nullptr;
         PyObject* layer = nullptr;
         draftModule = getDraftModule();

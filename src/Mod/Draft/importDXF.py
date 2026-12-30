@@ -53,6 +53,7 @@ TEXTSCALING = 1.35
 CURRENTDXFLIB = 1.42
 
 import codecs
+import io
 import sys
 import os
 import math
@@ -2837,6 +2838,33 @@ def warn(dxfobject, num=None):
     badobjects.append(dxfobject)
 
 
+def _count_entities(filename):
+    """How many objects of each kind the importer reads a DXF has, for its dialog
+
+    Counted for a second at most: also whether that was the whole file. A
+    binary DXF, or one that cannot be read, gives none.
+    """
+    kinds = (b"LINE", b"ARC", b"CIRCLE", b"ELLIPSE", b"SPLINE", b"LWPOLYLINE", b"POLYLINE")
+    kinds += (b"POINT", b"TEXT", b"MTEXT", b"SOLID", b"DIMENSION", b"INSERT")
+    counts = dict.fromkeys(kinds, 0)
+    whole = True
+    end = time.monotonic() + 1.0
+    try:
+        with io.open(filename, "rb") as f:
+            # a line with the code, a line with the value; code 0 begins an object
+            for number, (code, value) in enumerate(zip(f, f)):
+                if number % 10000 == 0 and time.monotonic() > end:
+                    whole = False
+                    break
+                if code.strip() == b"0":
+                    kind = value.strip()
+                    if kind in counts:
+                        counts[kind] += 1
+    except OSError:
+        return {}, True
+    return {kind.decode(): count for kind, count in counts.items() if count}, whole
+
+
 def _import_dxf_file(filename, doc_name=None):
     """
     Internal helper to handle the core logic for both open and insert.
@@ -2846,39 +2874,34 @@ def _import_dxf_file(filename, doc_name=None):
     readPreferences()
 
     # --- Dialog Workflow ---
-    try:
-        if gui:
-            FreeCADGui.suspendWaitCursor()
+    if gui and not use_legacy and hGrp.GetBool("dxfShowDialog", True):
+        entity_counts, whole = _count_entities(filename)
 
-        if gui and not use_legacy and hGrp.GetBool("dxfShowDialog", True):
-            try:
-                import ImportGui
+        from DxfImportDialog import DxfImportDialog
 
-                entity_counts = ImportGui.preScanDxf(filename)
-            except Exception:
-                entity_counts = {}
+        dlg = DxfImportDialog(entity_counts, whole)
 
-            from DxfImportDialog import DxfImportDialog
+        # The window's Open and Import show the wait cursor: not over the dialog
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.ArrowCursor)
+        try:
+            accepted = dlg.exec_()
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
 
-            dlg = DxfImportDialog(entity_counts)
+        if accepted:
+            # Save the integer mode from the pop-up dialog.
+            hGrp.SetInt("DxfImportMode", dlg.get_selected_mode())
 
-            if dlg.exec_():
-                # Save the integer mode from the pop-up dialog.
-                hGrp.SetInt("DxfImportMode", dlg.get_selected_mode())
-
-                # Keep the main preferences booleans
-                # in sync with the choice just made in the pop-up dialog.
-                mode = dlg.get_selected_mode()
-                params.set_param("dxfImportAsDraft", mode == 0)
-                params.set_param("dxfImportAsPrimitives", mode == 1)
-                params.set_param("dxfImportAsShapes", mode == 2)
-                params.set_param("dxfImportAsFused", mode == 3)
-                hGrp.SetBool("dxfShowDialog", dlg.get_show_dialog_again())
-            else:
-                return None, None, None, None  # Return None to indicate cancellation
-    finally:
-        if gui:
-            FreeCADGui.resumeWaitCursor()
+            # Keep the main preferences booleans
+            # in sync with the choice just made in the pop-up dialog.
+            mode = dlg.get_selected_mode()
+            params.set_param("dxfImportAsDraft", mode == 0)
+            params.set_param("dxfImportAsPrimitives", mode == 1)
+            params.set_param("dxfImportAsShapes", mode == 2)
+            params.set_param("dxfImportAsFused", mode == 3)
+            hGrp.SetBool("dxfShowDialog", dlg.get_show_dialog_again())
+        else:
+            return None, None, None, None  # Return None to indicate cancellation
 
     import_mode = hGrp.GetInt("DxfImportMode", 2)
 

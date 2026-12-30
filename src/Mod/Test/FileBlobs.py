@@ -1803,6 +1803,9 @@ class BlobAppearanceImageCases(BlobTestCase):
                     archive.writestr(info, b"?" * len(data))
         return out
 
+    def contentOf(self, path, word):
+        return [d for info, d in ArchiveMembers.members(path) if word in info.filename]
+
     def testALookWithoutItsImageIsALookStill(self):
         """An image that is missing, or damaged, costs the image alone: the
         colours, the transparency and the other images are what they were, and
@@ -1842,6 +1845,9 @@ class BlobAppearanceImageCases(BlobTestCase):
                     doc.saveAs(path)
                     FreeCAD.closeDocument(doc.Name)
                     path = self.without(path, ".basecolor", damaged)
+                    # What there is of a damaged one stays as it is, for a repair
+                    bytes_left = self.contentOf(path, ".basecolor")
+                    self.assertEqual(bytes_left, [b"?" * len(b"the first image")] * damaged)
                     for n in range(3):
                         doc = self.openDocument(path)
                         self.assertEqual(
@@ -1852,6 +1858,7 @@ class BlobAppearanceImageCases(BlobTestCase):
                         path = self.projectPath("again%d%d%d.TStd" % (faces, damaged, n))
                         doc.saveAs(path)
                         FreeCAD.closeDocument(doc.Name)
+                        self.assertEqual(self.contentOf(path, ".basecolor"), bytes_left, n)
                     # The image put back into the last of them: it is named still
                     with zipfile.ZipFile(path, "a") as archive:
                         archive.writestr(BLOB_DIR + "/put-back.png", b"the first image")

@@ -258,12 +258,15 @@ def line_of(dim):
     return best
 
 
-def answer_menu(text):
+def answer_menu(text, tries=50):
     """The entry of that text in the context menu that is up is chosen; the
-    menu is closed if it has none. What was found is in state["menu"]"""
+    menu is closed if it has none. What was found is in state["menu"]. A menu
+    may be slow to come, and one that nobody closes would hold the run"""
     menu = QtWidgets.QApplication.activePopupWidget()
     if not isinstance(menu, QtWidgets.QMenu):
         state["menu"] = "no menu"
+        if tries:
+            QtCore.QTimer.singleShot(200, lambda: answer_menu(text, tries - 1))
         return
     chosen = None
     for action in menu.actions():

@@ -208,15 +208,16 @@ def judges_buttons(form, tag):
               if w.isVisible() and w.text().replace("&", "") == "Flip Sides"), None)
     if not check("%s: the form has its Flip Sides button" % tag, b is not None):
         return
-    least, most, width = b.minimumWidth(), b.maximumWidth(), b.width()
-    frame = width - contents(b)
-    b.setFixedWidth(text_width(b) + frame - 1)
-    settle(0.3)
+    frame = b.width() - contents(b)
+    # judged at once: the panel gives a button that is too narrow its room back
+    size, least = b.size(), b.minimumWidth()
+    b.setMinimumWidth(0)
+    b.resize(text_width(b) + frame - 1, size.height())
     told = whole(form)
     check("%s: Flip Sides a pixel narrower than its text and frame is told" % tag,
           any("Flip Sides" in c for c in told), (b.width(), text_width(b), frame, told))
     b.setMinimumWidth(least)
-    b.setMaximumWidth(most)
+    b.resize(size)
     settle(0.3)
 
 

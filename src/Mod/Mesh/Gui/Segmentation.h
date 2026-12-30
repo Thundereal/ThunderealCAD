@@ -25,6 +25,7 @@
 
 #include <QWidget>
 
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #ifndef MESH_GLOBAL_H
@@ -56,7 +57,7 @@ protected:
 
 private:
     Ui_Segmentation* ui;
-    Mesh::Feature* myMesh;
+    App::HeldObject<Mesh::Feature> myMesh;
 };
 
 /**

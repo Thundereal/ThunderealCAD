@@ -26,6 +26,7 @@
 #include <list>
 #include <QDialog>
 
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 
@@ -117,7 +118,7 @@ private:
     std::vector<float> cylinderParameter;
     std::vector<float> sphereParameter;
     Ui_SegmentationBestFit* ui;
-    Mesh::Feature* myMesh;
+    App::HeldObject<Mesh::Feature> myMesh;
     MeshSelection meshSel;
 };
 

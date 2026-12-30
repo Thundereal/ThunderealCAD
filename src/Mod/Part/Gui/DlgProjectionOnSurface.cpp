@@ -1127,6 +1127,7 @@ TaskProjectionOnSurface::TaskProjectionOnSurface()
     widget->windowTitle(), true, nullptr);
   taskbox->groupLayout()->addWidget(widget);
   Content.push_back(taskbox);
+  closeWith(widget->projection());
 }
 
 bool TaskProjectionOnSurface::accept()

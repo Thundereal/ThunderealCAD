@@ -118,25 +118,6 @@ void onGroundOfTaskView(QScrollArea *area)
     area->widget()->setAutoFillBackground(false);
 }
 
-/// The scroll area of a page. In the overlay look it draws no frame: Qt's
-/// windows11 style fills a frame with the ground of a list, and the boxes stood
-/// on that over the 3D view (register 1520). Not by the frame's shape, which
-/// would move what is in it.
-class PageScrollArea: public QScrollArea
-{
-public:
-    using QScrollArea::QScrollArea;
-
-protected:
-    bool event(QEvent *ev) override
-    {
-        // its own paint event: the viewport's comes by viewportEvent()
-        if (ev->type() == QEvent::Paint && testAttribute(Qt::WA_NoSystemBackground))
-            return true;
-        return QScrollArea::event(ev);
-    }
-};
-
 /// What a dialog is called where its page stands apart from the task
 /// view: the title of the first of its boxes that has one -- of those it
 /// shows, when it shows any. A sketch's first box is its tool's, hidden
@@ -411,7 +392,7 @@ TaskPage::TaskPage(QWidget *parent)
     this->layout = new QVBoxLayout(this);
     this->layout->setContentsMargins(0, 0, 0, 0);
     this->layout->setSpacing(0);
-    this->scrollarea = new PageScrollArea(this);
+    this->scrollarea = new QScrollArea(this);
     this->layout->addWidget(scrollarea, 1);
 
     panel = new TaskPanel(this);
@@ -459,7 +440,7 @@ TaskView::TaskView(QWidget *parent)
     this->stack = new QStackedWidget(this);
     this->layout->addWidget(stack, 1);
     // Page 0, the watchers'. A page per open dialog follows it.
-    this->scrollarea = new PageScrollArea(stack);
+    this->scrollarea = new QScrollArea(stack);
     this->stack->addWidget(scrollarea);
 
     taskPanel = new TaskPanel(this);

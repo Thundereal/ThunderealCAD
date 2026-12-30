@@ -28,15 +28,6 @@ FC_LOG_LEVEL_INIT("TransactionLog", true, true)
 
 using namespace Gui;
 
-namespace
-{
-//! the panel's own translation context: its texts are translated there
-QString tr(const char* text)
-{
-    return QCoreApplication::translate("Gui::DockWnd::TransactionLogView", text);
-}
-}  // namespace
-
 TransactionListModel::TransactionListModel(QObject* parent)
     : QAbstractTableModel(parent)
 {}

@@ -17,7 +17,7 @@ import traceback
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -36,6 +36,18 @@ COMMANDS = [
     ("Draft_Rotate", "Box", 1),
     ("Draft_Edit", "Wire", 0),
     ("Draft_SelectPlane", "", 0),
+]
+# Those of BIM take a place at the Draft command's, and have the Snapper ask for their points
+BIM = [
+    ("Arch_Wall", "", 0),
+    ("Arch_Wall", "", 1),
+    ("BIM_Column", "", 0),
+    ("Arch_Panel", "", 0),
+    ("Arch_Profile", "", 0),
+    ("Arch_Window", "", 0),
+    ("Arch_CurtainWall", "", 1),
+    ("Arch_Truss", "", 1),
+    ("BIM_Box", "", 1),
 ]
 boxes = []
 
@@ -66,6 +78,28 @@ def error_box():
         box.close()
 
 
+def plane():
+    """The working plane's directions, to a few digits"""
+    import WorkingPlane
+
+    wp = WorkingPlane.get_working_plane(update=False)
+    return [round(c, 3) for v in (wp.u, wp.v, wp.axis) for c in v]
+
+
+def click(doc):
+    """In the middle of the document's view"""
+    view = Gui.getDocument(doc.Name).ActiveView.graphicsView().viewport()
+    at = QtCore.QPointF(view.rect().center())
+    for kind, buttons in ((QtCore.QEvent.MouseMove, QtCore.Qt.NoButton),
+                          (QtCore.QEvent.MouseButtonPress, QtCore.Qt.LeftButton),
+                          (QtCore.QEvent.MouseButtonRelease, QtCore.Qt.NoButton)):
+        button = QtCore.Qt.NoButton if kind == QtCore.QEvent.MouseMove else QtCore.Qt.LeftButton
+        event = QtGui.QMouseEvent(kind, at, QtCore.QPointF(view.mapToGlobal(at.toPoint())), button,
+                                  buttons, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(view, event)
+        settle(0.1)
+
+
 def running():
     return getattr(App, "activeDraftCommand", None)
 
@@ -84,9 +118,11 @@ def begin(command, selected, points):
     Gui.runCommand(command)
     settle(0.4)
     for p in POINTS[:points]:
-        if running() is not None:
+        if hasattr(running(), "numericInput"):
             running().numericInput(p.x, p.y, p.z)
-            settle(0.1)
+        elif running() is not None:
+            Gui.draftToolBar.pointcallback(p, True, False)
+        settle(0.1)
     return doc
 
 
@@ -96,20 +132,28 @@ def of(command, selected, points):
     other.recompute()
     other.clearUndos()
     before = [o.Name for o in other.Objects]
+    level = plane()
     doc = begin(command, selected, points)
     if not check(command + ": it runs", running() is not None):
         App.closeDocument(doc.Name)
         App.closeDocument(other.Name)
         return
     del boxes[:]
+    tool = running()
     App.closeDocument(doc.Name)
     settle(0.5)
     ended = running() is None
+    if hasattr(tool, "wp"):
+        check(command + ": the working plane is as it was", plane() == level, plane())
     check(command + ": it ended with its document", ended)
     check(command + ": its panel is gone", not Gui.Control.activeDialog())
+    check(command + ": nothing waits for a point", Gui.Snapper.callbackClick is None)
     # what the user does next, in the other document
     Gui.setActiveDocument(other.Name)
     settle(0.1)
+    click(other)
+    check(command + ": a click there makes nothing", not boxes and not App.activeDraftCommand
+          and [o.Name for o in other.Objects] == before, boxes)
     Gui.runCommand("Draft_Line")
     settle(0.3)
     # each is one object for the whole session: told by the document it works in
@@ -154,6 +198,13 @@ def run():
         for command, selected, points in COMMANDS:
             of(command, selected, points)
         in_the_other()
+        if any(name == "BIMWorkbench" for name in Gui.listWorkbenches()):
+            Gui.activateWorkbench("BIMWorkbench")
+            settle(1)
+            for command, selected, points in BIM:
+                of(command, selected, points)
+        else:
+            note("INFO BIM is not built")
     except Exception:
         note("FAIL " + traceback.format_exc())
     note("DONE")

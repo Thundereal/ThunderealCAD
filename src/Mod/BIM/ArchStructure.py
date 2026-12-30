@@ -305,13 +305,14 @@ class _CommandStructure:
     def getPoint(self, point=None, obj=None):
         "this function is called by the snapper when it has a 3D point"
 
-        self.mode = StructureMode.BEAM if self.modeb.isChecked() else StructureMode.COLUMN
         if point is None:
+            # its panel, with the choice of a mode, may be gone already
             self.wp._restore()
             FreeCAD.activeDraftCommand = None
             FreeCADGui.Snapper.off()
             self.tracker.finalize()
             return
+        self.mode = StructureMode.BEAM if self.modeb.isChecked() else StructureMode.COLUMN
         if self.mode == StructureMode.BEAM and (self.bpoint is None):
             self.bpoint = point
             # Recreate precast/dents task boxes. The getPoint() call below replaces the task panel,

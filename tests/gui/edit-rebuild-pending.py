@@ -157,11 +157,16 @@ SMALL_HOLES = %d
 def plate(holes, pitch, x=0.0):
     side = int(math.ceil(math.sqrt(holes)))
     size = pitch * (side + 1)
+    # the first rows are left out: a strip of the face without holes, 80 mm high, where
+    # the pictures are read. A tiled view of a small screen has 0.16 px a mm, and there
+    # the holes' edges, once drawn, are all that is seen of the rest
+    bare = 80.0
     V = FreeCAD.Vector
-    wires = [Part.makePolygon([V(x, 0, 0), V(x + size, 0, 0), V(x + size, size, 0),
-                               V(x, size, 0), V(x, 0, 0)])]
+    wires = [Part.makePolygon([V(x, 0, 0), V(x + size, 0, 0), V(x + size, bare + size, 0),
+                               V(x, bare + size, 0), V(x, 0, 0)])]
     for k in range(holes):
-        circle = Part.Circle(V(x + pitch * (k %% side + 1), pitch * (k // side + 1), 0),
+        circle = Part.Circle(V(x + pitch * (k %% side + 1),
+                               bare + pitch * (k // side + 1), 0),
                              V(0, 0, 1), pitch * 0.3)
         hole = Part.Wire([circle.toShape()])
         hole.reverse()
@@ -401,9 +406,9 @@ def at(view, point):
     return int(x), int(y)
 
 
-def colour(img, xy, flip, r=6):
-    """The mean colour of a (2r+1)-pixel square about xy: one pixel of a
-    plate of holes is an edge or a wall as often as a face."""
+def colour(img, xy, flip, r=3):
+    """The mean colour of a (2r+1)-pixel square about xy, which lies in the plate's strip
+    without holes: elsewhere a pixel is an edge or a wall as often as a face."""
     x, y = xy
     if flip:
         y = img.height() - 1 - y
@@ -447,6 +452,11 @@ def darkest(img, xy, flip, r=3):
                 b = (c.red() + c.green() + c.blue()) / 3.0
                 best = b if best is None else min(best, b)
     return best
+
+
+def same(a, b, room=20):
+    """Whether two colours are one: no channel further off than that"""
+    return a is not None and b is not None and all(abs(p - q) <= room for p, q in zip(a, b))
 
 
 def spread(c):
@@ -536,7 +546,9 @@ def run():
     shapes = [Part.read(brep("plate-%d.brep" % k)) for k in range(10)]
     small = Part.read(brep("small.brep"))
     mid_shape, box_shape = Part.read(brep("mid.brep")), Part.read(brep("box.brep"))
-    centre = FreeCAD.Vector(plate.Shape.BoundBox.Center.x + 5, plate.Shape.BoundBox.Center.y + 5, 2)
+    # where the plate's face is looked at, picked and clicked: the middle of its strip
+    # without holes
+    centre = FreeCAD.Vector(plate.Shape.BoundBox.Center.x, 40.0, 2)
     xy = at(view, centre)
 
     # which way up: getPointOnViewport counts rows from the bottom (Coin's
@@ -587,6 +599,10 @@ def run():
     xy = at(view, centre)
     img_t = image(view, os.path.join(OUT, "before-tiled.png"))
     c0 = colour(img_t, xy, flip)
+    note("INFO each view %d x %d, 100 mm are %d px" % (img_t.width(), img_t.height(),
+         at(view, centre + FreeCAD.Vector(100, 0, 0))[0] - xy[0]))
+    check("setup: beside its holes the plate is seen red before the edits",
+          c0 and c0[0] > c0[1] + 60, c0)
     # an edge (the middle of the plate's outer top edge) and a vertex (its
     # corner), judged after a pending round as the faces are: the wash makes
     # them see-through, and the landing must make them opaque again
@@ -637,11 +653,25 @@ def run():
         early = colour(image(view, os.path.join(OUT, "early.png")), xy, flip)
     pump(max(0.0, 0.45 - (clock() - t_edit)))
     washed = None
+
+    def is_washed(w):
+        return (w is not None and spread(w) < 0.5 * spread(c0)
+                and sum(abs(x - y) for x, y in zip(w, c0)) > 30)
+
     if need(plate, "the picture after the wash delay", t_edit):
-        washed = [colour(image(v, os.path.join(OUT, "washed-%d.png" % k)), at(v, centre), flip)
-                  for k, v in enumerate(views)]
+        # each view washes in a paint of its own, which beside other work comes later: a
+        # second is waited for both, and the idle watch below begins after them
+        while True:
+            washed = [colour(image(v, os.path.join(OUT, "washed-%d.png" % k)), at(v, centre), flip)
+                      for k, v in enumerate(views)]
+            looked = clock() - t_edit
+            if (all(is_washed(w) for w in washed) or looked > 1.45
+                    or not pending(plate.ViewObject)):
+                break
+            pump(0.05)
+        note("INFO the wash was looked for until %.3f s after the edit" % looked)
     still = pending(plate.ViewObject)
-    note("INFO plate pixel %s before, %s early, %s after the wash delay; pending at 0.45 s %s"
+    note("INFO plate pixel %s before, %s early, %s after the wash delay; pending then %s"
          % (c0, early, washed, still))
     # what was handed off holds the GUI thread for one forced recapture of
     # the old picture (the forced unpickable style, baked by the render
@@ -684,9 +714,7 @@ def run():
         note("INFO edge and vertex while washed: darkest %.0f and %.0f"
              % (darkest(img_w, exy, flip), darkest(img_w, vxy, flip)))
         check("after the wash delay the old picture is washed in both views",
-              len(washed) == 2 and all(w is not None and spread(w) < 0.5 * spread(c0)
-                                       and sum(abs(x - y) for x, y in zip(w, c0)) > 30
-                                       for w in washed),
+              len(washed) == 2 and all(is_washed(w) for w in washed),
               "%s against %s" % (washed, c0))
 
     def edges_again(name, limit=10.0):
@@ -756,9 +784,10 @@ def run():
             QtWidgets.QApplication.processEvents()
             now = clock()
             if not pending(plate.ViewObject):
-                # landed, and that turn was the landing's; so is the build it
-                # is filled by, entered some 0.05 s before it
-                entered = [at for at in entered if at < watched - 0.1]
+                # landed, and that turn was the landing's; so is the one build
+                # it is filled by, on the pool for 0.05 to 0.15 s before it
+                if entered and entered[-1] > watched - 0.3:
+                    entered.pop()
                 break
             longest = max(longest, now - last)
             watched = now - begun
@@ -957,8 +986,9 @@ def run():
               abs(e2 - e0) <= 25 and abs(v2 - v0) <= 25,
               "edge %.0f (before %.0f), vertex %.0f (before %.0f)" % (e2, e0, v2, v0))
         check("an undo while pending: the old shape back, nothing pending, nothing washed",
-              not pending(plate.ViewObject) and undone and undone[0] > 1.35 * undone[1],
-              "pending %s, pixel %s" % (pending(plate.ViewObject), undone))
+              not pending(plate.ViewObject) and same(undone, c0),
+              "pending %s, pixel %s, before the edits %s"
+              % (pending(plate.ViewObject), undone, c0))
     land(plate, t_edit)
 
     # superseded
@@ -1020,7 +1050,14 @@ def run():
     # Save Picture while pending: it waits for the mesh, the window
     # responsive meanwhile, and pictures the new shape unwashed
     land(plate, t_edit)
-    old_only = at(view, FreeCAD.Vector(60.0, plate.Shape.BoundBox.Center.y + 5, 2))
+    old_only = at(view, FreeCAD.Vector(75.0, 40.0, 2))
+    pump(0.5)
+    path3 = os.path.join(OUT, "saved-before.png")
+    view.saveImage(path3, 0, 0, "#ffffff")
+    pic = QtGui.QImage(path3)
+    face, was = colour(pic, xy, flip_file), colour(pic, old_only, flip_file)
+    check("setup: a picture saved before the edit shows the plate at both places",
+          same(face, was) and face[0] > face[1] + 60, "%s and %s" % (face, was))
     t_edit = clock()
     edit(plate, shapes[5], watch=0.45)
     if need(plate, "a picture saved while pending", t_edit):
@@ -1041,17 +1078,15 @@ def run():
              " %.3f s; centre %s, old-only place %s" % (took, len(ticks), longest, new_c, old_c))
         if not pending(plate.ViewObject):
             check("a picture saved while pending shows the new shape, unwashed",
-                  # (red by proportion: with its fine edges drawn the plate is darker,
-                  # washed the one is 1.1 times the other)
-                  new_c and new_c[0] > 1.35 * new_c[1]
-                  and old_c and not old_c[0] > 1.35 * old_c[1], "centre %s, old-only %s"
-                  % (new_c, old_c))
+                  same(new_c, face) and same(old_c, (255, 255, 255)),
+                  "the plate's face %s, before the edit %s; where the old shape alone was %s"
+                  % (new_c, face, old_c))
         else:
             # the wait ran out before the mesh landed (a loaded box): the
             # file still has no cue -- the old picture, unwashed
             check("a picture saved while pending, its wait run out, shows the old picture"
-                  " unwashed", new_c and new_c[0] > new_c[1] + 60 and old_c
-                  and old_c[0] > old_c[1] + 60, "centre %s, old-only %s" % (new_c, old_c))
+                  " unwashed", same(new_c, face) and same(old_c, face),
+                  "%s and %s, before the edit %s" % (new_c, old_c, face))
         check("the window stays responsive while the picture waits",
               took < 0.5 or longest < 0.5, "took %.3f s, longest beat gap %.3f s"
               % (took, longest))
@@ -1188,10 +1223,8 @@ def run():
     # read near black with edges (both before and after this step)
     pair.ViewObject.DisplayMode = "Shaded"
     pump(0.5)
-    ixy = at(iview, FreeCAD.Vector(shapes[7].BoundBox.Center.x + 5,
-                                   shapes[7].BoundBox.Center.y + 5, 12))
-    lxy = at(iview, FreeCAD.Vector(shapes[7].BoundBox.Center.x + 5,
-                                   shapes[7].BoundBox.Center.y + 5 - 800, 12))
+    ixy = at(iview, FreeCAD.Vector(shapes[7].BoundBox.Center.x, 40.0, 12))
+    lxy = at(iview, FreeCAD.Vector(shapes[7].BoundBox.Center.x, 40.0 - 800, 12))
     i0 = colour(image(iview, os.path.join(OUT, "instanced-before.png")), ixy, flip)
     ibg = colour(image(iview, os.path.join(OUT, "instanced-bg.png")), (8, ixy[1]), flip)
     roots = instanced_children(pair.ViewObject)

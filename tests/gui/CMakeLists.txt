@@ -4487,6 +4487,10 @@ fc_add_gui_test(GuiPanelsCloseWithTheirObjects_tests_run panels-close-with-their
 fc_add_gui_test(GuiPickPanelOutlivesItsView_tests_run pick-panel-outlives-its-view.py
                 --timeout 240)
 
+# A tool or panel goes on when an object it works with is deleted (register 1521)
+fc_add_gui_test(GuiToolOutlivesItsObject_tests_run tool-outlives-its-object.py
+                --timeout 300)
+
 # A drawing page without a template is A3 landscape (register 1470)
 fc_add_gui_test(GuiTdPageWithoutTemplate_tests_run td-page-without-template.py --timeout 120)
 

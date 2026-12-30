@@ -770,6 +770,10 @@ fc_add_gui_test(GuiTechDrawTreeHoverLightsLabel_tests_run techdraw-tree-hover-li
 fc_add_gui_test(GuiTechDrawWorkbenchWithItsPage_tests_run techdraw-workbench-with-its-page.py
                 --timeout 280)
 
+# Draft View does not take the page it goes on for an object to draw.
+fc_add_gui_test(GuiTechDrawDraftViewNotOfThePage_tests_run techdraw-draft-view-not-of-the-page.py
+                --timeout 200)
+
 # Broken View finds the sketch that marks the break, selected by an edge or in a part.
 fc_add_gui_test(GuiTechDrawBrokenViewFindsTheBreak_tests_run techdraw-broken-view-finds-the-break.py
                 --timeout 200)

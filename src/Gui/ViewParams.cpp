@@ -307,6 +307,8 @@ public:
     std::atomic<bool> ShowRotationCenter;
     std::atomic<double> RotationCenterSize;
     std::atomic<unsigned long> RotationCenterColor;
+    std::atomic<double> ViewDirectionStep;
+    std::atomic<long> ViewDirectionCenter;
     std::string NewDocumentCameraOrientation;
     std::atomic<bool> AutoFitToView;
     std::atomic<bool> ShowNaviCube;
@@ -815,6 +817,10 @@ public:
         funcs["RotationCenterSize"] = &ViewParamsP::updateRotationCenterSize;
         RotationCenterColor = this->handle->GetUnsigned("RotationCenterColor", 0xFF000033);
         funcs["RotationCenterColor"] = &ViewParamsP::updateRotationCenterColor;
+        ViewDirectionStep = this->handle->GetFloat("ViewDirectionStep", 7.5);
+        funcs["ViewDirectionStep"] = &ViewParamsP::updateViewDirectionStep;
+        ViewDirectionCenter = this->handle->GetInt("ViewDirectionCenter", 0);
+        funcs["ViewDirectionCenter"] = &ViewParamsP::updateViewDirectionCenter;
         NewDocumentCameraOrientation = this->handle->GetASCII("NewDocumentCameraOrientation", "Trimetric");
         funcs["NewDocumentCameraOrientation"] = &ViewParamsP::updateNewDocumentCameraOrientation;
         AutoFitToView = this->handle->GetBool("AutoFitToView", true);
@@ -1884,6 +1890,14 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateRotationCenterColor(ViewParamsP *self) {
         self->RotationCenterColor = self->handle->GetUnsigned("RotationCenterColor", 0xFF000033);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateViewDirectionStep(ViewParamsP *self) {
+        self->ViewDirectionStep = self->handle->GetFloat("ViewDirectionStep", 7.5);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateViewDirectionCenter(ViewParamsP *self) {
+        self->ViewDirectionCenter = self->handle->GetInt("ViewDirectionCenter", 0);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateNewDocumentCameraOrientation(ViewParamsP *self) {
@@ -3037,6 +3051,15 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
 "see-through unless set. Read when the marker is next created.")
         .setProxy("Color")
         .setTransparency(true),
+    App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "ViewDirectionStep", "ViewDirectionStep", App::ParamInfo::Float, 7.5)
+        .setTitle("Step of the view direction")
+        .setDoc("How far one press of an arrow in the View Direction panel turns\n"
+"the 3D view, in degrees. The panel keeps what was set there last."),
+    App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "ViewDirectionCenter", "ViewDirectionCenter", App::ParamInfo::Int, 0)
+        .setTitle("Center of the view direction")
+        .setDoc("What the View Direction panel turns the 3D view about: 0 the\n"
+"middle of the 3D view, 1 the middle of the part, 2 the selected.\n"
+"The panel keeps what was chosen there last."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "NewDocumentCameraOrientation", "NewDocumentCameraOrientation", App::ParamInfo::String, "Trimetric")
         .setTitle("Default camera orientation")
         .setDoc("Camera orientation of a new document: Isometric, Dimetric,\n"
@@ -10086,6 +10109,65 @@ void ViewParams::setRotationCenterColor(const unsigned long &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRotationCenterColor() {
     instance()->handle->RemoveUnsigned("RotationCenterColor");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *ViewParams::docViewDirectionStep() {
+    return QT_TRANSLATE_NOOP("ViewParams",
+"How far one press of an arrow in the View Direction panel turns\n"
+"the 3D view, in degrees. The panel keeps what was set there last.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+double ViewParams::getViewDirectionStep() {
+    return instance()->ViewDirectionStep.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & ViewParams::defaultViewDirectionStep() {
+    const static double def = 7.5;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void ViewParams::setViewDirectionStep(const double &v) {
+    instance()->handle->SetFloat("ViewDirectionStep",v);
+    instance()->ViewDirectionStep = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void ViewParams::removeViewDirectionStep() {
+    instance()->handle->RemoveFloat("ViewDirectionStep");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *ViewParams::docViewDirectionCenter() {
+    return QT_TRANSLATE_NOOP("ViewParams",
+"What the View Direction panel turns the 3D view about: 0 the\n"
+"middle of the 3D view, 1 the middle of the part, 2 the selected.\n"
+"The panel keeps what was chosen there last.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+long ViewParams::getViewDirectionCenter() {
+    return instance()->ViewDirectionCenter.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const long & ViewParams::defaultViewDirectionCenter() {
+    const static long def = 0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void ViewParams::setViewDirectionCenter(const long &v) {
+    instance()->handle->SetInt("ViewDirectionCenter",v);
+    instance()->ViewDirectionCenter = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void ViewParams::removeViewDirectionCenter() {
+    instance()->handle->RemoveInt("ViewDirectionCenter");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -166,6 +166,8 @@ public:
     /// The camera of the 3D view in front made this one's, and where its part
     /// is seen there, one undo step
     void saveCurrentCamera();
+    /// The camera of \a mdi, as one undo step named \a step
+    void saveCamera(const Gui::View3DInventor* mdi, const char* step);
 
 private:
     /// Its eye put off by hand, with a click or a command: where some of its

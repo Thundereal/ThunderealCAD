@@ -945,6 +945,9 @@ struct View3DInventorViewer::Private
 
     void updateOverlayCaptures(SoGLRenderAction *glra);
     void clearOverlayCaptures();
+    /// The on-view overlay out of the renderer at once: it is fed after a
+    /// frame, for the next one
+    void dropOnViewCapture();
     static void overlayCaptureCB(void *ud, SoAction *action);
 
 
@@ -1558,6 +1561,16 @@ void View3DInventorViewer::Private::updateOverlayCaptures(SoGLRenderAction *glra
     }
     else {
         dropCapture(lightManipCapture, OverlayLightManip);
+    }
+}
+
+void View3DInventorViewer::Private::dropOnViewCapture()
+{
+    if (onViewCapture.manager) {
+        onViewCapture.manager->setExternalOverlay(nullptr, OverlayOnView, Render::OverlayAnchor());
+        onViewCapture.manager.reset();
+        onViewCapture.applyRoot.reset();
+        onViewCapture.root.reset();
     }
 }
 
@@ -3974,13 +3987,6 @@ bool View3DInventorViewer::hasAxisCross()
 
 void View3DInventorViewer::showRotationCenter(bool show)
 {
-    SoNode* scene = getSceneGraph();
-    if (!scene) {
-        return;
-    }
-
-    auto sep = static_cast<SoSeparator*>(scene);  // NOLINT
-
     bool showEnabled = App::GetApplication()
                            .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
                            ->GetBool("ShowRotationCenter", Gui::ViewParams::defaultShowRotationCenter());
@@ -3989,97 +3995,159 @@ void View3DInventorViewer::showRotationCenter(bool show)
         SbBool found{};
         SbVec3f center = navigation->getRotationCenter(found);
 
-        if (!found) {
-            return;
+        if (found) {
+            turningAboutCenter = true;
+            placeRotationCenter(center);
         }
-
-        if (!rotationCenterGroup) {
-            float size = App::GetApplication()
-                             .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
-                             ->GetFloat("RotationCenterSize", Gui::ViewParams::defaultRotationCenterSize());  // NOLINT
-
-            unsigned long rotationCenterColor =
-                App::GetApplication()
-                    .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
-                    ->GetUnsigned("RotationCenterColor", Gui::ViewParams::defaultRotationCenterColor());  // NOLINT
-
-            QColor color = App::Color::fromPackedRGBA<QColor>(rotationCenterColor);
-
-            rotationCenterGroup = new SoSkipBoundingGroup();
-
-            auto sphere = new SoSphere();
-
-            // There needs to be a non-transparent object to ensure the transparent sphere works when opening an new empty document
-            auto hidden = new SoSeparator();
-            auto hiddenScale = new SoScale();
-            hiddenScale->scaleFactor = SbVec3f(0, 0, 0);
-            hidden->addChild(hiddenScale);
-            hidden->addChild(sphere);
-
-            auto complexity = new SoComplexity();
-            complexity->value = 1;
-
-            // Lit, so that it reads as a ball (docs/HandsOnQueue.md entry
-            // 234, the reporter: "make the view spin center indicating ball
-            // shaded. right now it seems to be render as flat"): seven tenths
-            // of the color diffuse and three emissive, so that it is the color
-            // itself where the light meets it square, a third of it at the
-            // rim, and a soft highlight. All of it diffuse saturated most of
-            // the ball, flat again. It was flat (BASE_COLOR) since 201889b931,
-            // where the render-cache backend's light shaded it unevenly; the
-            // shadow pass and the screen-space effects stay off it (below).
-            const SbColor base(float(color.redF()), float(color.greenF()), float(color.blueF()));
-            auto material = new SoMaterial();
-            material->diffuseColor = base * 0.7F;
-            material->emissiveColor = base * 0.3F;
-            material->specularColor = SbColor(0.35F, 0.35F, 0.35F);
-            material->shininess = 0.4F;
-            material->transparency = 1.0F - float(color.alphaF());
-
-            // The rotation-center sphere is a navigation gizmo, not scene
-            // geometry: out of the shadow pass, so that nothing darkens it.
-            // Drawn on-top (SoAnnotation) it already renders after the
-            // screen-space effects (SSAO / volumetric / water / caustics),
-            // so none of them touches the transparent sphere.
-            auto lightModel = new SoLightModel();
-            lightModel->model = SoLightModel::PHONG;
-
-            auto shadowStyle = new SoShadowStyle();
-            shadowStyle->style = SoShadowStyle::NO_SHADOWING;
-
-            auto translation = new SoTranslation();
-            translation->setName("translation");
-            translation->translation.setValue(center);
-
-            auto annotation = new SoAnnotation();
-            annotation->addChild(complexity);
-            annotation->addChild(lightModel);
-            annotation->addChild(shadowStyle);
-            annotation->addChild(material);
-            annotation->addChild(sphere);
-
-            auto scaledSphere = new SoShapeScale();
-            scaledSphere->setPart("shape", annotation);
-            scaledSphere->scaleFactor = size;
-
-            rotationCenterGroup->addChild(translation);
-            rotationCenterGroup->addChild(hidden);
-            rotationCenterGroup->addChild(scaledSphere);
-
-            sep->addChild(rotationCenterGroup);
-        }
+        return;
+    }
+    turningAboutCenter = false;
+    if (heldRotationCenter) {
+        placeRotationCenter(*heldRotationCenter);
     }
     else {
-        if (rotationCenterGroup) {
-            sep->removeChild(rotationCenterGroup);
-            rotationCenterGroup = nullptr;
-        }
+        removeRotationCenter();
     }
+}
+
+void View3DInventorViewer::holdRotationCenter(const SbVec3f* center)
+{
+    if (center) {
+        heldRotationCenter = *center;
+    }
+    else {
+        heldRotationCenter.reset();
+    }
+    if (turningAboutCenter) {
+        return;
+    }
+    if (center) {
+        placeRotationCenter(*center);
+    }
+    else {
+        removeRotationCenter();
+    }
+}
+
+View3DInventorViewer::NoRotationCenter::NoRotationCenter(const View3DInventorViewer* viewer)
+    : root(viewer->onViewRoot)
+    , mark(viewer->rotationCenterGroup)
+{
+    if (mark) {
+        root->ref();
+        mark->ref();
+        root->removeChild(mark);
+        viewer->_pimpl->dropOnViewCapture();
+    }
+}
+
+View3DInventorViewer::NoRotationCenter::~NoRotationCenter()
+{
+    if (mark) {
+        root->addChild(mark);
+        mark->unref();
+        root->unref();
+    }
+}
+
+void View3DInventorViewer::removeRotationCenter()
+{
+    if (rotationCenterGroup) {
+        onViewRoot->removeChild(rotationCenterGroup);
+        rotationCenterGroup = nullptr;
+    }
+}
+
+void View3DInventorViewer::placeRotationCenter(const SbVec3f& center)
+{
+    if (rotationCenterGroup) {
+        if (auto at = dynamic_cast<SoTranslation*>(rotationCenterGroup->getByName("translation"))) {
+            at->translation = center;
+        }
+        return;
+    }
+    float size = App::GetApplication()
+                     .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
+                     ->GetFloat("RotationCenterSize", Gui::ViewParams::defaultRotationCenterSize());  // NOLINT
+
+    unsigned long rotationCenterColor =
+        App::GetApplication()
+            .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
+            ->GetUnsigned("RotationCenterColor", Gui::ViewParams::defaultRotationCenterColor());  // NOLINT
+
+    QColor color = App::Color::fromPackedRGBA<QColor>(rotationCenterColor);
+
+    rotationCenterGroup = new SoSkipBoundingGroup();
+
+    auto sphere = new SoSphere();
+
+    // There needs to be a non-transparent object to ensure the transparent sphere works when opening an new empty document
+    auto hidden = new SoSeparator();
+    auto hiddenScale = new SoScale();
+    hiddenScale->scaleFactor = SbVec3f(0, 0, 0);
+    hidden->addChild(hiddenScale);
+    hidden->addChild(sphere);
+
+    auto complexity = new SoComplexity();
+    complexity->value = 1;
+
+    // Lit, so that it reads as a ball (docs/HandsOnQueue.md entry
+    // 234, the reporter: "make the view spin center indicating ball
+    // shaded. right now it seems to be render as flat"): seven tenths
+    // of the color diffuse and three emissive, so that it is the color
+    // itself where the light meets it square, a third of it at the
+    // rim, and a soft highlight. All of it diffuse saturated most of
+    // the ball, flat again. It was flat (BASE_COLOR) since 201889b931,
+    // where the render-cache backend's light shaded it unevenly; the
+    // shadow pass and the screen-space effects stay off it (below).
+    const SbColor base(float(color.redF()), float(color.greenF()), float(color.blueF()));
+    auto material = new SoMaterial();
+    material->diffuseColor = base * 0.7F;
+    material->emissiveColor = base * 0.3F;
+    material->specularColor = SbColor(0.35F, 0.35F, 0.35F);
+    material->shininess = 0.4F;
+    material->transparency = 1.0F - float(color.alphaF());
+
+    // The rotation-center sphere is a navigation gizmo, not scene
+    // geometry: out of the shadow pass, so that nothing darkens it.
+    // Drawn on-top (SoAnnotation) it already renders after the
+    // screen-space effects (SSAO / volumetric / water / caustics),
+    // so none of them touches the transparent sphere.
+    auto lightModel = new SoLightModel();
+    lightModel->model = SoLightModel::PHONG;
+
+    auto shadowStyle = new SoShadowStyle();
+    shadowStyle->style = SoShadowStyle::NO_SHADOWING;
+
+    auto translation = new SoTranslation();
+    translation->setName("translation");
+    translation->translation.setValue(center);
+
+    auto annotation = new SoAnnotation();
+    annotation->addChild(complexity);
+    annotation->addChild(lightModel);
+    annotation->addChild(shadowStyle);
+    annotation->addChild(material);
+    annotation->addChild(sphere);
+
+    auto scaledSphere = new SoShapeScale();
+    scaledSphere->setPart("shape", annotation);
+    scaledSphere->scaleFactor = size;
+
+    rotationCenterGroup->addChild(translation);
+    rotationCenterGroup->addChild(hidden);
+    rotationCenterGroup->addChild(scaledSphere);
+
+    // Over the scene, as the on-view labels are: what is selected is drawn on
+    // top of the rest, and hid the mark standing in it. And it is no part of
+    // the scene's box, in which its hidden sphere had a place at the origin: a
+    // fit while the mark was up left room for that (register 1497)
+    onViewRoot->addChild(rotationCenterGroup);
 }
 
 // Changes the position of the rotation center indicator
 void View3DInventorViewer::changeRotationCenterPosition(const SbVec3f& newCenter) {
-    if (!rotationCenterGroup) {
+    if (!rotationCenterGroup || (heldRotationCenter && !turningAboutCenter)) {
         return;
     }
 
@@ -4229,6 +4297,7 @@ void View3DInventorViewer::savePicture(int width, int height, int sample, const 
         FileDraw(const FileDraw&) = delete;
         FileDraw& operator=(const FileDraw&) = delete;
     } fileDraw;
+    const NoRotationCenter noMark(this);
 
     // An external render backend draws the scene from its own feeds into
     // its own targets; the Coin scene graph it was fed from renders to
@@ -10018,12 +10087,12 @@ void View3DInventorViewer::viewSelectionNormal(bool backFacing)
     navigation->setRotationCenter(oldBase);
 }
 
-void View3DInventorViewer::setRotationCenterSelection()
+bool View3DInventorViewer::getSelectionCenter(SbVec3f& center, bool preselected) const
 {
     if (!guiDocument)
-        return;
+        return false;
     auto sels = Gui::Selection().getSelectionT(guiDocument->getDocument()->getName(),ResolveMode::NoResolve);
-    if (sels.empty()) {
+    if (sels.empty() && preselected) {
         const auto &presel = Gui::Selection().getPreselection().Object;
         sels.emplace_back(presel.getDocumentName().c_str(),
                           presel.getObjectName().c_str(),
@@ -10049,9 +10118,9 @@ void View3DInventorViewer::setRotationCenterSelection()
             Py::Object pyobject(pyobj,true);
             if (PyObject_TypeCheck(pyobj,&Data::ComplexGeoDataPy::Type)) {
                 auto data = static_cast<Data::ComplexGeoDataPy*>(pyobj)->getComplexGeoDataPtr();
-                Base::Vector3d center;
-                if (data->getCenterOfGravity(center)) {
-                    bound.Add(center);
+                Base::Vector3d middle;
+                if (data->getTurningCenter(middle)) {
+                    bound.Add(middle);
                     continue;
                 }
             }
@@ -10059,9 +10128,18 @@ void View3DInventorViewer::setRotationCenterSelection()
         bound.Add(bbox.GetCenter());
     }
 
-    if (bound.IsValid()) {
-        auto center = bound.GetCenter();
-        navigation->setRotationCenter(SbVec3f(center.x, center.y, center.z));
+    if (!bound.IsValid())
+        return false;
+    auto middle = bound.GetCenter();
+    center.setValue(float(middle.x), float(middle.y), float(middle.z));
+    return true;
+}
+
+void View3DInventorViewer::setRotationCenterSelection()
+{
+    SbVec3f center;
+    if (getSelectionCenter(center, true)) {
+        navigation->setRotationCenter(center);
     }
 }
 

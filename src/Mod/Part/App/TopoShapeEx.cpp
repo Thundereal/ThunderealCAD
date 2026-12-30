@@ -8007,6 +8007,74 @@ bool TopoShape::linearize(bool face, bool edge)
     return touched;
 }
 
+bool TopoShape::getTurningCenter(Base::Vector3d& center) const
+{
+    if (!getCenterOfGravity(center)) {
+        return false;
+    }
+    auto onAxis = [&center](const gp_Ax1& axis) {
+        const gp_Vec along(axis.Direction());
+        const gp_Vec to(axis.Location(), gp_Pnt(center.x, center.y, center.z));
+        const gp_Pnt at = axis.Location().Translated(along * along.Dot(to));
+        center.Set(at.X(), at.Y(), at.Z());
+        return true;
+    };
+    try {
+        const int faces = countSubShapes(TopAbs_FACE);
+        if (faces == 0 && countSubShapes(TopAbs_EDGE) == 1) {
+            const TopoDS_Edge edge = TopoDS::Edge(getSubShape(TopAbs_EDGE, 1));
+            if (BRep_Tool::Degenerated(edge)) {
+                return true;
+            }
+            const BRepAdaptor_Curve curve(edge);
+            gp_Pnt at;
+            if (curve.GetType() == GeomAbs_Circle) {
+                at = curve.Circle().Location();
+            }
+            else if (curve.GetType() == GeomAbs_Ellipse) {
+                at = curve.Ellipse().Location();
+            }
+            else {
+                return true;
+            }
+            center.Set(at.X(), at.Y(), at.Z());
+        }
+        else if (faces == 1) {
+            const BRepAdaptor_Surface surface(TopoDS::Face(getSubShape(TopAbs_FACE, 1)));
+            // How far along the axis: a face cut off slanted has its center of
+            // gravity elsewhere than the middle of its length
+            const double mid = (surface.FirstVParameter() + surface.LastVParameter()) / 2;
+            auto along = [&center](const gp_Ax1& axis, double by) {
+                const gp_Pnt at = axis.Location().Translated(gp_Vec(axis.Direction()) * by);
+                center.Set(at.X(), at.Y(), at.Z());
+            };
+            switch (surface.GetType()) {
+                case GeomAbs_Cylinder:
+                    along(surface.Cylinder().Axis(), mid);
+                    break;
+                case GeomAbs_Cone:
+                    along(surface.Cone().Axis(), mid * std::cos(surface.Cone().SemiAngle()));
+                    break;
+                case GeomAbs_Sphere:
+                    along(surface.Sphere().Position().Axis(), 0.0);
+                    break;
+                case GeomAbs_Torus:
+                    along(surface.Torus().Axis(), 0.0);
+                    break;
+                case GeomAbs_SurfaceOfRevolution:
+                    onAxis(surface.AxeOfRevolution());
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+    catch (const Standard_Failure&) {
+        // No curve or surface to ask: the center of gravity it is
+    }
+    return true;
+}
+
 bool TopoShape::getRotation(Base::Rotation& rot) const
 {
     if (_Shape.IsNull())

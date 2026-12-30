@@ -89,6 +89,18 @@ target_include_directories(DragIncrement_tests_run PRIVATE
 target_link_libraries(DragIncrement_tests_run gtest_main)
 add_test(NAME DragIncrement_tests_run COMMAND DragIncrement_tests_run)
 
+# Where a 3D view looks from as angles, and back (header only; register 1497)
+add_executable(ViewAngles_tests_run
+               ${CMAKE_CURRENT_SOURCE_DIR}/ViewAngles.cpp)
+target_include_directories(ViewAngles_tests_run PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_BINARY_DIR}/src
+    ${Python3_INCLUDE_DIRS}
+    ${XercesC_INCLUDE_DIRS})
+target_link_libraries(ViewAngles_tests_run gtest_main FreeCADBase)
+add_test(NAME ViewAngles_tests_run COMMAND ViewAngles_tests_run)
+
 # Qt tests
 setup_qt_test(QuantitySpinBox)
 

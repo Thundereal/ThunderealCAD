@@ -77,6 +77,7 @@
 #include "TaskCallout.h"
 #include "ViewProviderCallout.h"
 #include "TaskClip.h"
+#include "TaskLook.h"
 #include "ViewProviderView.h"
 
 using namespace PMIGui;
@@ -441,6 +442,7 @@ void ViewProviderView::activateIn(Gui::ViewerContext* viewer)
     apply(*a);
     redrawEyes(view->getDocument());
     TaskDlgClip::left(viewer);
+    TaskDlgLook::left(viewer);
 }
 
 void ViewProviderView::deactivateIn(Gui::ViewerContext* viewer)
@@ -456,6 +458,7 @@ void ViewProviderView::deactivateIn(Gui::ViewerContext* viewer)
             }
             redrawEyes(a.doc);
             TaskDlgClip::left(viewer);
+            TaskDlgLook::left(viewer);
             return;
         }
     }
@@ -938,9 +941,14 @@ bool ViewProviderView::whereSeen(const Gui::MDIView* mdi, App::DocumentObject* p
 
 void ViewProviderView::saveCurrentCamera()
 {
+    saveCamera(qobject_cast<Gui::View3DInventor*>(getDocument()->getActiveView()),
+               QT_TRANSLATE_NOOP("Command", "Save current camera"));
+}
+
+void ViewProviderView::saveCamera(const Gui::View3DInventor* mdi, const char* step)
+{
     auto view = freecad_cast<PMI::View*>(getObject());
-    auto mdi = view ? qobject_cast<Gui::View3DInventor*>(getDocument()->getActiveView()) : nullptr;
-    if (!mdi) {
+    if (!mdi || !view) {
         return;
     }
     // Which stood by its plane before: they follow, or stay
@@ -951,7 +959,7 @@ void ViewProviderView::saveCurrentCamera()
         }
     }
     const std::string name = view->getFullName(true);
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Save current camera"));
+    Gui::Command::openCommand(step);
     Gui::Command::doCommand(Gui::Command::Doc, "import PMI");
     // Where the part is seen now: a link to it may have moved, or a view from
     // before 1276 have none. Undecided -- two links to it show -- it stays
@@ -1237,6 +1245,16 @@ void ViewProviderView::setupContextMenu(QMenu* menu, QObject* receiver, const ch
                 doc,
                 obj->getNameInDocument());
         });
+        QAction* look = menu->addAction(QObject::tr("View Direction"));
+        look->setObjectName(QStringLiteral("PMIViewDirection"));
+        const bool may = Gui::TaskDlgViewDirection::mayShow();
+        look->setEnabled(may);
+        look->setToolTip(may ? QObject::tr("Set where this PMI view looks from by angles, or in "
+                                           "line with its cut")
+                             : Gui::TaskDlgViewDirection::whyNot());
+        QObject::connect(look, &QAction::triggered, [this] {
+            TaskDlgLook::show(this);
+        });
         QAction* act = menu->addAction(QObject::tr("Show in new 3D view"));
         QObject::connect(act, &QAction::triggered, [this] {
             showInNewView();
@@ -1434,6 +1452,7 @@ void ViewProviderView::updateData(const App::Property* prop)
     }
     if (view && (prop == &view->Clip || prop == &view->ClipPlane || prop == &view->Camera)) {
         TaskDlgClip::changed(view);
+        TaskDlgLook::changed(view);
     }
     if (view && prop == &view->Objects) {
         relayerEverywhere();

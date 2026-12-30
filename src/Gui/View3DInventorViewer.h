@@ -753,6 +753,13 @@ public:
     void viewSelectionNormal(bool backFacing);
 
     void setRotationCenterSelection();
+    /** The middle of the selected of this view's document, as the rotation
+     * center is set at it: of an arc its center, of a round face the middle of
+     * its axis (Data::ComplexGeoData::getTurningCenter()). With nothing
+     * selected, and \a preselected, what is under the pointer.
+     * @return false for nothing selected, or nothing that has a place
+     */
+    bool getSelectionCenter(SbVec3f& center, bool preselected = false) const;
 
     void setGradientBackground(Background);
     bool hasGradientBackground() const;
@@ -769,6 +776,26 @@ public:
 
     void showRotationCenter(bool show);
     void changeRotationCenterPosition(const SbVec3f& newCenter);
+    /** The mark of the rotation center stands at \a center, whether or not the
+     * user has it shown while the mouse turns the view: for a panel that turns
+     * it about that point. While the mouse turns it the mark is where that
+     * turns about, if it is shown then. Null: no longer.
+     */
+    void holdRotationCenter(const SbVec3f* center);
+    /// While it lives the mark is not drawn: for a picture in a file, a
+    /// document's thumbnail or a print
+    class GuiExport NoRotationCenter
+    {
+    public:
+        explicit NoRotationCenter(const View3DInventorViewer* viewer);
+        ~NoRotationCenter();
+        NoRotationCenter(const NoRotationCenter&) = delete;
+        NoRotationCenter& operator=(const NoRotationCenter&) = delete;
+
+    private:
+        SoGroup* root;
+        SoGroup* mark;
+    };
 
     void setEnabledFPSCounter(bool on);
     void setEnabledNaviCube(bool on);
@@ -1256,6 +1283,11 @@ private:
     SoGroup* axisGroup;
 
     SoGroup* rotationCenterGroup;
+    std::optional<SbVec3f> heldRotationCenter;
+    /// The mark is at the center the mouse turns the view about
+    bool turningAboutCenter = false;
+    void placeRotationCenter(const SbVec3f& center);
+    void removeRotationCenter();
 
     //stuff needed to draw the fps counter
     bool fpsEnabled;

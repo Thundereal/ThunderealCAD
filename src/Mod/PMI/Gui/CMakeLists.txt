@@ -54,6 +54,8 @@ set(PMIGui_SRCS
     TaskCallout.h
     TaskClip.cpp
     TaskClip.h
+    TaskLook.cpp
+    TaskLook.h
     TaskGeometricTolerance.cpp
     TaskGeometricTolerance.h
     TaskQuery.cpp

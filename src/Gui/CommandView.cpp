@@ -102,6 +102,7 @@
 #include "SoFCOffscreenRenderer.h"
 #include "SoFCUnifiedSelection.h"
 #include "TaskRenderSettings.h"
+#include "TaskViewDirection.h"
 #include "TextureMapping.h"
 #include "Tools.h"
 #include "Tree.h"
@@ -2196,6 +2197,62 @@ bool StdCmdRotationCenterSelection::isActive()
 
 
 //===========================================================================
+// Std_ViewDirection
+//===========================================================================
+class StdCmdViewDirection: public Gui::Command
+{
+public:
+    StdCmdViewDirection();
+    const char* className() const override
+    {
+        return "StdCmdViewDirection";
+    }
+
+protected:
+    void activated(int iMsg) override;
+    bool isActive() override;
+
+private:
+    /// Whether its panel may be shown, as its tool tip says
+    bool _may = true;
+};
+
+StdCmdViewDirection::StdCmdViewDirection()
+  : Command("Std_ViewDirection")
+{
+    sGroup        = "Standard-View";
+    sMenuText     = QT_TR_NOOP("View Direction...");
+    sToolTipText  = QT_TR_NOOP("Set where the 3D view looks from by angles, and what it turns about");
+    sWhatsThis    = "Std_ViewDirection";
+    sStatusTip    = sToolTipText;
+    sPixmap       = "Std_ViewDirection";
+    eType         = Alter3DView | NoDefaultAction;
+}
+
+void StdCmdViewDirection::activated(int iMsg)
+{
+    Q_UNUSED(iMsg);
+    TaskDlgViewDirection::show(qobject_cast<View3DInventor*>(getMainWindow()->activeWindow()));
+}
+
+bool StdCmdViewDirection::isActive()
+{
+    // A panel of the desktop's, for one of its 3D views: not from a browser
+    if (ViewerContext::current()) {
+        return false;
+    }
+    const bool may = TaskDlgViewDirection::mayShow();
+    if (_pcAction && may != _may) {
+        _may = may;
+        const QString tip = may ? qApp->translate(className(), sToolTipText)
+                                : TaskDlgViewDirection::whyNot();
+        _pcAction->setToolTip(tip);
+        _pcAction->setStatusTip(tip);
+    }
+    return may && qobject_cast<View3DInventor*>(getMainWindow()->activeWindow());
+}
+
+//===========================================================================
 // Std_ViewSelection
 //===========================================================================
 
@@ -2216,6 +2273,7 @@ public:
         addCommand(new StdCmdViewFitSelection());
         addCommand(new StdCmdViewSelectionExtend());
         addCommand(new StdCmdRotationCenterSelection());
+        addCommand(new StdCmdViewDirection());
         addCommand(new StdCmdViewSelectionFront());
         addCommand(new StdCmdViewSelectionBack());
         addCommand();

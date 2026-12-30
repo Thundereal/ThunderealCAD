@@ -155,6 +155,7 @@ void Thumbnail::SaveDocFile (Base::Writer &writer) const
             bgcolor = QColor(0,0,0,0);
         ++renders;
         // what is drawn for the moment only is not drawn into the file
+        const View3DInventorViewer::NoRotationCenter noMark(this->viewer);
         for (auto& hook : ViewProvider::fileDrawHooks())
             hook(true);
         this->viewer->imageFromFramebuffer(imageSize, imageSize,

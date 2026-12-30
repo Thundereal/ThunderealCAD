@@ -641,8 +641,7 @@ public:
     //@{
     /// Accessor for parameter PickRadius
     ///
-    /// Area for picking elements in 3D view. Larger value make it easy to pick things,
-    /// but can also make small features impossible to select.
+    /// How near the pointer has to be to an edge or a point to pick it. The distance grows with the scaling of the screen. A larger one makes things easy to pick, but can make small ones impossible to select.
     static double getPickRadius();
     static const double & defaultPickRadius();
     static void removePickRadius();
@@ -3171,6 +3170,33 @@ public:
     static void removeRotationCenterColor();
     static void setRotationCenterColor(const unsigned long &v);
     static const char *docRotationCenterColor();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter ViewDirectionStep
+    ///
+    /// How far one press of an arrow in the View Direction panel turns
+    /// the 3D view, in degrees. The panel keeps what was set there last.
+    static double getViewDirectionStep();
+    static const double & defaultViewDirectionStep();
+    static void removeViewDirectionStep();
+    static void setViewDirectionStep(const double &v);
+    static const char *docViewDirectionStep();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter ViewDirectionCenter
+    ///
+    /// What the View Direction panel turns the 3D view about: 0 the
+    /// middle of the 3D view, 1 the middle of the part, 2 the selected.
+    /// The panel keeps what was chosen there last.
+    static long getViewDirectionCenter();
+    static const long & defaultViewDirectionCenter();
+    static void removeViewDirectionCenter();
+    static void setViewDirectionCenter(const long &v);
+    static const char *docViewDirectionCenter();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)

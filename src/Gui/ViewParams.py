@@ -1015,6 +1015,13 @@ Params = [
         proxy=ParamColor(),
         doc="Colour and opacity of the rotation centre marker: red and mostly\n"
             "see-through unless set. Read when the marker is next created."),
+    ParamFloat('ViewDirectionStep', 7.5, title='Step of the view direction',
+        doc="How far one press of an arrow in the View Direction panel turns\n"
+            "the 3D view, in degrees. The panel keeps what was set there last."),
+    ParamInt('ViewDirectionCenter', 0, title='Center of the view direction',
+        doc="What the View Direction panel turns the 3D view about: 0 the\n"
+            "middle of the 3D view, 1 the middle of the part, 2 the selected.\n"
+            "The panel keeps what was chosen there last."),
     ParamString('NewDocumentCameraOrientation', 'Trimetric', title='Default camera orientation',
         doc="Camera orientation of a new document: Isometric, Dimetric,\n"
             "Trimetric, Top, Front, Left, Right, Rear, Bottom, or Custom. Once\n"

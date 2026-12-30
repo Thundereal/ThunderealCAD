@@ -189,6 +189,11 @@ public:
      * The default implementation only returns false.
      */
     virtual bool getCenterOfGravity(Base::Vector3d& center) const;
+    /** Get the point a view turns about to look at this geometry from all sides
+     * If this method is implemented then true is returned and the point.
+     * The default implementation takes the center of gravity.
+     */
+    virtual bool getTurningCenter(Base::Vector3d& center) const;
     /** Get the orientation of the geometry element
      * If this method is implemented then true is returned and the orentiation.
      * The default implementation only returns false.

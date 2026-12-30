@@ -22,6 +22,7 @@
 
 #include "PreCompiled.h"
 #include <App/Application.h>
+#include <App/Document.h>
 #ifndef _PreComp_
 # include <cmath>
 # include <BRepBuilderAPI_MakeEdge.hxx>
@@ -30,6 +31,7 @@
 #include <Base/Console.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
+#include <Gui/Control.h>
 #include <Gui/Selection.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
@@ -37,6 +39,7 @@
 #include <Mod/TechDraw/App/Geometry.h>
 
 #include "ui_TaskCosmeticLine.h"
+#include "EditLine.h"
 #include "TaskCosmeticLine.h"
 
 
@@ -51,17 +54,18 @@ TaskCosmeticLine::TaskCosmeticLine(TechDraw::DrawViewPart* partFeat,
     ui(new Ui_TaskCosmeticLine),
     m_partFeat(partFeat),
     m_edgeName(edgeName),
-    m_ce(nullptr),
     m_saveCE(nullptr),
     m_createMode(false)
 {
     //existence of partFeat is checked in calling command
 
-    m_ce = m_partFeat->getCosmeticEdgeBySelection(m_edgeName);
-    if (!m_ce) {
+    TechDraw::CosmeticEdge* edge = m_partFeat->getCosmeticEdgeBySelection(m_edgeName);
+    if (!edge) {
         Base::Console().Error("TaskCosmeticLine - bad parameters.  Can not proceed.\n");
         return;
     }
+
+    m_tag = edge->getTagAsString();
 
     ui->setupUi(this);
 
@@ -74,7 +78,6 @@ TaskCosmeticLine::TaskCosmeticLine(TechDraw::DrawViewPart* partFeat,
                                    std::vector<bool> is3d) :
     ui(new Ui_TaskCosmeticLine),
     m_partFeat(partFeat),
-    m_ce(nullptr),
     m_saveCE(nullptr),
     m_points(points),
     m_is3d(is3d),
@@ -162,6 +165,10 @@ void TaskCosmeticLine::setUiPrimary()
 
 void TaskCosmeticLine::setUiEdit()
 {
+    const TechDraw::CosmeticEdge* edge = line();
+    if (!edge) {
+        return;
+    }
     setWindowTitle(QObject::tr("Edit Cosmetic Line"));
 
     ui->rb2d1->setChecked(true);
@@ -169,12 +176,12 @@ void TaskCosmeticLine::setUiEdit()
     ui->rb2d2->setChecked(true);
     ui->rb3d2->setChecked(false);
 
-    Base::Vector3d p1 = DrawUtil::invertY(m_ce->permaStart);
+    Base::Vector3d p1 = DrawUtil::invertY(edge->permaStart);
     ui->qsbx1->setValue(p1.x);
     ui->qsby1->setValue(p1.y);
     ui->qsbz1->setValue(p1.z);
 
-    Base::Vector3d p2 = DrawUtil::invertY(m_ce->permaEnd);
+    Base::Vector3d p2 = DrawUtil::invertY(edge->permaEnd);
     ui->qsbx2->setValue(p2.x);
     ui->qsby2->setValue(p2.y);
     ui->qsbz2->setValue(p2.z);
@@ -199,10 +206,9 @@ void TaskCosmeticLine::createCosmeticLine(void)
     Base::Vector3d p1(x, y, z);
 
     m_tag = m_partFeat->addCosmeticEdge(p0, p1);
-    m_ce = m_partFeat->getCosmeticEdge(m_tag);
     // in the style, width and colour set in Select Line Attributes, as every tool
     // that adds a line, and as 26.3 (618)
-    m_ce->m_format = LineFormat::getCurrentLineFormat();
+    line()->m_format = LineFormat::getCurrentLineFormat();
 
     Gui::Command::updateActive();
     Gui::Command::commitCommand();
@@ -223,17 +229,35 @@ void TaskCosmeticLine::updateCosmeticLine(void)
     Base::Vector3d p1(x, y, z);
     p1 = DrawUtil::invertY(p1);
 
-    //replace the geometry
-    m_ce->permaStart = p0;
-    m_ce->permaEnd = p1;
-
     gp_Pnt gp1(p0.x, p0.y, p0.z);
     gp_Pnt gp2(p1.x, p1.y, p1.z);
     TopoDS_Edge e = BRepBuilderAPI_MakeEdge(gp1, gp2);
-    m_ce->m_geometry = TechDraw::BaseGeom::baseFactory(e);
+    //replace the geometry
+    editLine<TechDraw::CosmeticEdge>(
+        m_partFeat->CosmeticEdges, m_tag, [&](TechDraw::CosmeticEdge* edge) {
+            edge->permaStart = p0;
+            edge->permaEnd = p1;
+            edge->m_geometry = TechDraw::BaseGeom::baseFactory(e);
+        });
 }
 
 //******************************************************************************
+
+TechDraw::CosmeticEdge* TaskCosmeticLine::line() const
+{
+    TechDraw::DrawViewPart* view = m_partFeat;
+    return view ? view->getCosmeticEdge(m_tag) : nullptr;
+}
+
+bool TaskCosmeticLine::standsOnView(const App::DocumentObject& obj) const
+{
+    return m_partFeat == &obj;
+}
+
+bool TaskCosmeticLine::lineGone() const
+{
+    return !m_createMode && !line();
+}
 
 std::vector<App::DocumentObjectT> TaskCosmeticLine::standsOn() const
 {
@@ -247,9 +271,11 @@ bool TaskCosmeticLine::accept()
         m_partFeat->add1CEToGE(m_tag);
         m_partFeat->refreshCEGeoms();
         m_partFeat->requestPaint();
-    } else {
+    } else if (line()) {
         //update mode
         Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Update CosmeticLine"));
+        // one OK, one undo step: never folded with the next (430)
+        App::GetApplication().markStepDiscrete();
         updateCosmeticLine();
         m_partFeat->refreshCEGeoms();
         m_partFeat->requestPaint();
@@ -292,6 +318,13 @@ TaskDlgCosmeticLine::TaskDlgCosmeticLine(TechDraw::DrawViewPart* partFeat,
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
     closeWith([this]() { return widget->standsOn(); });
+    // and with its line, which is no object: erased, or undone away (register 1525)
+    lineChanged = partFeat->getDocument()->signalChangedObject.connect(
+        [this](const App::DocumentObject& obj, const App::Property&) {
+            if (widget->standsOnView(obj) && widget->lineGone()) {
+                Gui::Control().closeDialogLater(this);
+            }
+        });
 }
 
 TaskDlgCosmeticLine::~TaskDlgCosmeticLine()

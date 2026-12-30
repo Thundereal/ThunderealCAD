@@ -65,6 +65,7 @@
 #include <Mod/TechDraw/App/Preferences.h>
 
 #include "DrawGuiUtil.h"
+#include "EditLine.h"
 #include "QGSPage.h"
 #include "TaskSelectLineAttributes.h"
 #include "ViewProviderBalloon.h"
@@ -75,31 +76,6 @@
 using namespace TechDrawGui;
 using namespace TechDraw;
 using DU = DrawUtil;
-
-
-namespace
-{
-// A centre line or a cosmetic edge changed where it stands is a change the
-// open transaction never sees, so Undo cannot take it back: change a clone,
-// set the list with it, and delete the old line after -- the transaction
-// copies the list as it is set (register 431).
-template<typename Line, typename ListProperty>
-void editLine(ListProperty& lines, const std::string& tag, void (*edit)(Line*))
-{
-    std::vector<Line*> values = lines.getValues();
-    for (auto& value : values) {
-        if (value->getTagAsString() == tag) {
-            Line* old = value;
-            value = old->clone();
-            edit(value);
-            lines.setValues(values);
-            delete old;
-            return;
-        }
-    }
-}
-}  // namespace
-
 
 namespace TechDrawGui
 {

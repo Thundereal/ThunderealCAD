@@ -254,6 +254,8 @@ def setAttributes(obj, ifcproduct):
         obj.Label = ifcproduct.Name
     if ifctype in ArchIFC.IfcTypes:
         obj.IfcType = ifctype
+    elif ifcproduct.is_a("IfcProduct"):
+        importIFCHelper.noteUnknownClass(ifcproduct.is_a())
     for attr in getSettableAttributes(obj, ifcproduct, ifctype):
         value = getattr(ifcproduct, attr)
         if value:

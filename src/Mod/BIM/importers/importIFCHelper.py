@@ -47,6 +47,15 @@ _styleless_items = 0
 _unread_products = []
 NAMED_PRODUCTS = 20
 
+# The classes the file has that no object can be of here, as those of bridges and roads
+_unknown_classes = set()
+
+
+def noteUnknownClass(name):
+    """Keep for reportFileDefects() that an object is made without this class"""
+
+    _unknown_classes.add(name)
+
 
 def noteUnread(product, problem, missing=False):
     """Keep for reportFileDefects() that this product's shape has a problem, see
@@ -70,6 +79,10 @@ def reportFileDefects():
     if more > 0:
         _wrn(translate("BIM", "{} more objects with a shape that is not whole").format(more))
     _unread_products.clear()
+    if _unknown_classes:
+        text = "objects of these IFC classes are imported without their class: {}"
+        _wrn(translate("BIM", text).format(", ".join(sorted(_unknown_classes))))
+    _unknown_classes.clear()
     if _styleless_items > 1:
         _wrn("%d IfcStyledItem entries in this file carry no style at all"
              % _styleless_items)
@@ -355,14 +368,23 @@ def createShape(settings, product, curves=False):
 
 
 def getSchema(ifcfile):
-    """Return the schema name of an ifcopenshell file.
+    """Return the schema name of an ifcopenshell file, the one schema_by_name() takes.
 
     0.9 dropped `wrapped_data`: a file answers `.schema` itself, and an
-    entity instance *is* the wrapped object rather than holding one.
+    entity instance *is* the wrapped object rather than holding one. But
+    `.schema` is "IFC4X3" where the schema's name is "IFC4X3_ADD2".
     """
     if hasattr(ifcfile, "wrapped_data"):
         return ifcfile.wrapped_data.schema_name()
-    return ifcfile.schema
+    import ifcopenshell
+
+    names = ifcopenshell.ifcopenshell_wrapper.schema_names()
+    for name in (getattr(ifcfile, "schema_identifier", None), ifcfile.schema):
+        if name in names:
+            return name
+    # the latest of its name: ADD2, and none of the drafts
+    names = [name for name in names if name.startswith(ifcfile.schema) and "RC" not in name]
+    return max(names, default=ifcfile.schema)
 
 
 def getDeclaration(ifcentity):
@@ -922,6 +944,37 @@ def getRotation(entity):
     return FreeCAD.Rotation(u, v, w, "ZYX")
 
 
+def getMappedPlacement(entity):
+    """Returns the placement ifcopenshell finds for an IfcObjectPlacement, in the units of the
+    file, or None"""
+
+    from nativeifc import prepare_geometry
+
+    prepare_geometry()
+    import ifcopenshell.util.unit
+    from ifcopenshell import geom
+
+    try:
+        placement = getattr(entity, "wrapped_data", entity)
+        matrix = geom.ifcopenshell_wrapper.map_shape(geom.settings(), placement).components
+    except (AttributeError, RuntimeError):
+        # 0.7 and earlier have no map_shape(), and of a grid nothing comes back
+        return None
+    placement = FreeCAD.Placement(FreeCAD.Matrix(*(float(v) for row in matrix for v in row)))
+    placement.Base /= ifcopenshell.util.unit.calculate_unit_scale(entity.file)
+    return placement
+
+
+def isPlaceKnown(entity):
+    """False for an IfcObjectPlacement of which only the origin it is relative to is known"""
+
+    return (
+        entity.is_a("IfcLocalPlacement")
+        or bool(getattr(entity, "CartesianPosition", None))
+        or getMappedPlacement(entity) is not None
+    )
+
+
 def getPlacement(entity, scaling=1000):
     """returns a placement from the given entity"""
 
@@ -951,6 +1004,15 @@ def getPlacement(entity, scaling=1000):
             pl = pl.multiply(relpl)
         elif relpl:
             pl = relpl
+    elif entity.is_a("IfcObjectPlacement"):
+        # Along a line (IfcLinearPlacement, IFC4X3), or on a grid
+        pl = getMappedPlacement(entity)
+        if pl is None:
+            # The standard has CartesianPosition as the "fallback for the RelativePlacement
+            # attribute": it is relative to PlacementRelTo as that one is
+            pl = getPlacement(getattr(entity, "PlacementRelTo", None), 1) or FreeCAD.Placement()
+            own = getPlacement(getattr(entity, "CartesianPosition", None), 1)
+            pl = pl.multiply(own) if own else pl
     elif entity.is_a("IfcCartesianPoint"):
         loc = getVector(entity, scaling)
         pl = FreeCAD.Placement()

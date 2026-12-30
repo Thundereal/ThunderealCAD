@@ -824,7 +824,7 @@ def _insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
                         1:
                     ]
             except Exception:
-                print("Unable to give IFC type ", ptype, " to object ", obj.Label)
+                importIFCHelper.noteUnknownClass(ptype)
 
             # setting uid
 
@@ -835,7 +835,9 @@ def _insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
 
                 # setting IFC attributes
 
-                for attribute in ArchIFCSchema.IfcProducts[product.is_a()]["attributes"]:
+                # (none for a class that is not in the schema of the preferences, as IfcBridge)
+                known = ArchIFCSchema.IfcProducts.get(product.is_a(), {})
+                for attribute in known.get("attributes", ()):
                     if attribute["name"] == "Name":
                         continue
                     # print("attribute:",attribute["name"])
@@ -888,7 +890,7 @@ def _insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
                             map(lambda x: x if x.islower() else " " + x, ptype[3:])
                         )[1:]
                 except Exception:
-                    print("Unable to give IFC type ", ptype, " to object ", obj.Label)
+                    importIFCHelper.noteUnknownClass(ptype)
                 if hasattr(obj, "IfcData"):
                     a = obj.IfcData
                     a["IfcUID"] = str(guid)

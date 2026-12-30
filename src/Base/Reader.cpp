@@ -1885,11 +1885,7 @@ Base::ZipFileReader::storedEntry(const std::string &name) const
     // Bytes that are there and do not come are the disk's, or another program's
     // that keeps them: no damage, and there to be asked for again
     const auto refused = [&]() -> std::shared_ptr<const StoredEntry> {
-        auto entry = laterEntry(getFileName(), name);
-        entry->method = listed.method;
-        entry->crc = listed.crc;
-        entry->size = listed.size;
-        return entry;
+        return laterEntry(name);
     };
     unsigned char header[30];
     in.seekg(listed.offset);
@@ -1917,10 +1913,35 @@ Base::ZipFileReader::storedEntry(const std::string &name) const
 }
 
 std::shared_ptr<Base::StoredEntry>
+Base::ZipFileReader::laterEntry(const std::string &name) const
+{
+    auto entry = laterEntry(getFileName(), name);
+    if (auto it = _entries.find(name); it != _entries.end()) {
+        const Listed listed = it->second;
+        entry->method = listed.method;
+        entry->crc = listed.crc;
+        entry->size = listed.size;
+        entry->setLater(fetchFrom(getFileName(), name, [listed](const StoredEntry &found) {
+            // The file may have been written since, by a save of this document
+            return found.crc == listed.crc && found.size == listed.size;
+        }));
+    }
+    return entry;
+}
+
+std::shared_ptr<Base::StoredEntry>
 Base::ZipFileReader::laterEntry(const std::string &fileName, const std::string &name)
 {
     auto entry = std::make_shared<StoredEntry>();
-    entry->setLater([fileName, name](StoredEntry &wanted) {
+    entry->setLater(fetchFrom(fileName, name, [](const StoredEntry &) { return true; }));
+    return entry;
+}
+
+std::function<Base::StoredEntry::Fetched(Base::StoredEntry&)>
+Base::ZipFileReader::fetchFrom(const std::string &fileName, const std::string &name,
+                               std::function<bool(const StoredEntry&)> isIt)
+{
+    return [fileName, name, isIt = std::move(isIt)](StoredEntry &wanted) {
         // On a drive that dropped there is no file, and none was taken away
         if (!FileInfo(fileName).exists())
             return StoredEntry::Fetched::Refused;
@@ -1939,16 +1960,14 @@ Base::ZipFileReader::laterEntry(const std::string &fileName, const std::string &
         }
         if (found && found->isRefused())
             return StoredEntry::Fetched::Refused;
-        // The file may have been written since, by a save of this document
-        if (!found || (wanted.crc && (found->crc != wanted.crc || found->size != wanted.size)))
+        if (!found || !isIt(*found))
             return StoredEntry::Fetched::Gone;
         wanted.method = found->method;
         wanted.crc = found->crc;
         wanted.size = found->size;
         wanted.data = found->data;
         return StoredEntry::Fetched::Read;
-    });
-    return entry;
+    };
 }
 
 void Base::ZipFileReader::readFiles(XMLReader &xmlReader)

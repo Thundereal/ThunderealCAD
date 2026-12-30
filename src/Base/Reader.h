@@ -772,7 +772,11 @@ public:
     /// asked for again later (StoredEntry::fetch()).
     std::shared_ptr<const StoredEntry> storedEntry(const std::string &name) const;
     using Base::Reader::storedEntry;
-    /// An entry of \a fileName whose bytes are still to be read, from that file
+    /// An entry whose bytes are still to be read, from this file: the one its list has,
+    /// not another of that name in a file saved there since
+    std::shared_ptr<StoredEntry> laterEntry(const std::string &name) const;
+    /// The same where the list could not be read. For a name that says what the content
+    /// is, as those of the blobs do: any entry of that name is taken
     static std::shared_ptr<StoredEntry> laterEntry(const std::string &fileName,
                                                    const std::string &name);
 
@@ -799,6 +803,10 @@ private:
         std::uint32_t crc {0};
         int method {0};
     };
+    /// Reads the entry from the file as it is by then, if it is the one wanted
+    static std::function<StoredEntry::Fetched(StoredEntry&)>
+    fetchFrom(const std::string &fileName, const std::string &name,
+              std::function<bool(const StoredEntry&)> isIt);
 
     std::string _fileName;
     /// the archive's open handles no entry stream is reading from; the

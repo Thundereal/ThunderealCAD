@@ -429,6 +429,9 @@ const std::string& Writer::addLostFile(const char* Name, const LostDocFile& lost
         FileNameSet.insert(kept);
     }
     FileNames.push_back(kept);
+    if (!writesUnread()) {
+        return FileNames.back();
+    }
     if (lost.stored && !lost.stored->fetch() && lost.stored->isRefused()
         && getMode("CheckFilesRead") && !getMode("LeaveOutUnread")) {
         THROWM(NotReadNowError,

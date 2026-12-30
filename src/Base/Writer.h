@@ -519,6 +519,11 @@ private:
     void captureBytes(const char* p, std::size_t n);
 
 protected:
+    /** Whether writeFiles() writes the UnreadList. One that does not -- the transaction
+     * log's, on a thread of its own, the crash recovery's -- has only the names, and
+     * must not ask a disk for bytes it did not give before: that may take long.
+     */
+    virtual bool writesUnread() const { return false; }
     /// The UnreadList, by every writeFiles() that serves the FileList: what is
     /// to be before its `index`, or all that is left
     void writeUnread(std::size_t index = std::numeric_limits<std::size_t>::max());
@@ -607,6 +612,7 @@ public:
     ~ZipWriter() override;
 
     void writeFiles() override;
+    bool writesUnread() const override { return true; }
 
     /// One archive, written once: what a shared store is for.
     bool supportsSharedStore() const override { return true; }
@@ -736,6 +742,7 @@ public:
 
     void putNextEntry(const char *filename, const char *objName=nullptr) override;
     void writeFiles() override;
+    bool writesUnread() const override { return true; }
 
     std::ostream& Stream() override
     {

@@ -358,15 +358,36 @@ class VrmlStaysInItsFolder(ReceivedFilesCase):
                 self.assertEqual(list(obj.Resources), ["Scene/sub/wood.png"])
         FreeCAD.closeDocument(doc.Name)
 
-    @unittest.skipUnless(os.name == "nt", "these are two files here")
+    def oneFile(self, first, second):
+        """Whether this folder takes the two names for one file"""
+        path = self.path("tried", first)
+        self.write("tried", first)
+        one = os.path.exists(self.path("tried", second))
+        os.remove(path)
+        return one
+
     def testTwoNamesOfOneFile(self):
-        """1507: names that differ by the case of a letter are one file"""
-        for name in ("w\u00f6od.png", "\u0434.png"):
-            with self.subTest(name=ascii(name)):
+        """1507: two names the disk has one file for, by the case of a letter or,
+        on macOS, by the way it is written: neither is written over the other"""
+        pairs = [
+            ("wood.png", "WOOD.png"),
+            ("w\u00f6od.png", "W\u00d6OD.PNG"),
+            ("\u0434.png", "\u0414.PNG"),
+            # one character, and a letter with a mark after it
+            ("w\u00f6od.png", "wo\u0308od.png"),
+            ("W\u00d6OD.PNG", "wo\u0308od.png"),
+            # the capitals of sharp s are two letters
+            ("\u00df.png", "SS.png"),
+        ]
+        pairs = [pair for pair in pairs if self.oneFile(*pair)]
+        if not pairs:
+            self.skipTest("each of these names is a file of its own here")
+        for name, other in pairs:
+            with self.subTest(name=ascii(name), other=ascii(other)):
                 doc = FreeCAD.newDocument("Vrml")
                 obj = doc.addObject("App::VRMLObject", "Scene")
                 urls = []
-                for where, each in (("lower", name), ("upper", name.upper())):
+                for where, each in (("first", name), ("second", other)):
                     os.makedirs(self.path(where), exist_ok=True)
                     urls.append(self.path(where, each))
                     with open(urls[-1], "wb") as f:
@@ -377,7 +398,7 @@ class VrmlStaysInItsFolder(ReceivedFilesCase):
                 FreeCAD.closeDocument(doc.Name)
                 doc = FreeCAD.openDocument(path)
                 contents = [c for _, c in self.resources(doc)]
-                self.assertEqual(contents, ["content of lower", "content of upper"])
+                self.assertEqual(contents, ["content of first", "content of second"])
                 FreeCAD.closeDocument(doc.Name)
 
     def testOneNameTwiceInADocument(self):

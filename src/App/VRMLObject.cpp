@@ -175,8 +175,18 @@ std::string below(const std::string& folder, const std::string& path)
 std::string fileOf(const std::string& resource)
 {
     std::string file = App::VRMLObject::storedName(resource);
-#if defined(_WIN32) || defined(__APPLE__)
+#if defined(_WIN32)
     file = QString::fromStdString(file).toCaseFolded().toStdString();
+#elif defined(__APPLE__)
+    // A disk of macOS takes a letter with a mark for one letter whether it is
+    // written as one character or as two, and sharp s for "SS": in capitals,
+    // which toCaseFolded() leaves out. Tried with every letter that has another
+    // case or form: none the disk takes for one is left apart
+    file = QString::fromStdString(file)
+               .normalized(QString::NormalizationForm_D)
+               .toCaseFolded()
+               .toUpper()
+               .toStdString();
 #endif
     return file;
 }

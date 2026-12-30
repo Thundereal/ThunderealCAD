@@ -35,7 +35,8 @@ All are in `src/Tools`, plain Python, and each tells its options with `--help`.
 ## Step by step
 
 Work in a clean tree, in the build environment (`docs/DevEnvironment.md`), where
-`lupdate6`, `lconvert6` and `lrelease6` of Qt 6 are on PATH.
+`lupdate6`, `lconvert6` and `lrelease6` of Qt 6 are on PATH and the `python3` that runs the
+scripts has `cogapp`.
 
 1. See what will be read: `python3 src/Tools/updatets.py --list`. The modules are the
    folders that have a translations folder (`<Mod>/Resources/translations`,
@@ -102,11 +103,25 @@ Two things it does on purpose:
   `src/Mod/BIM/nativeifc/ifc_selftest.py`, on which `lupdate` 6.11.2 dies. Each entry
   has its reason beside it, and the output names the file when it is left out.
 
-Texts of generated files are listed under their own heading and are no error. The
-script reads the source tree only; a file the build writes, such as the `*Params.inl`
-made from a `*Params.cog.cpp`, is not there. `--extra MODULE=PATH` gives `lupdate` such
-a file, or a folder of the build tree that stands for the module's folder. Nothing
-uses it yet, so the texts of those generated files are not in any `.ts`.
+A file that the build makes of a cog template (`generate_from_cog()`), such as the
+`PMIGuiParams.inl` of `PMIGuiParams.cog.cpp`, is made by the script too, in the temporary
+copy, under the name the module's `CMakeLists.txt` gives it. That needs `cogapp`, as the
+configure of the program does; no build is needed. Without `cogapp`, or where a template
+fails, hangs or gives an empty file, the run stops with an error and nothing is written.
+The `.ts` names the made file beside its template (`<location filename=".../PMIGuiParams.inl">`):
+no such file is in the source tree, and the line number is one of the made file. Look for
+the text in the template of that name or in the table it reads (`PMIGuiParams.py`); the
+output names the template of each.
+
+Texts of files that are generated in another way are listed under their own heading and are
+no error. `--extra MODULE=PATH` gives `lupdate` such a file, or a folder of the build tree
+that stands for the module's folder. Nothing uses it today.
+
+The descriptions of the program's parameters come in by these tables, and are collected as
+any text. They are held back from the first round of translation, not left out of the `.ts`
+files: they stay English until somebody translates them, since a parameter's description
+shows only in the search over the settings and as a tooltip there. Which languages get them
+is settled when the fork's own texts are translated.
 
 ## What `tsmerge.py` does, and why a merge
 
@@ -195,7 +210,7 @@ input changes nothing. What to look at again:
 - **`tr("text")` calls in the check.** The guard against dropped texts reads only calls
   that name their context. A `tr()` call takes its context from the class around it;
   if `lupdate` ever missed those, this check would not see it.
-- **Generated texts** (`*.inl` written by the build from `*.cog.cpp`): see `--extra`.
+- **Texts a build generates by other means than cog**: see `--extra`.
 - **Languages the program does not offer.** Upstream has da, ga-IE, he, lo, ms and ta;
   `src/Gui/Language/Translator.cpp` does not offer them and the Gui has no file for
   them, so no file is made for them. The few such files the tree has are merged like

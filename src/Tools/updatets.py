@@ -191,10 +191,16 @@ EXTRA_KINDS = ["inl"]
 # says; never taken from an extra input folder.
 BY_PRODUCTS = ("moc_", "ui_", "qrc_")
 
+# What makes the file of a cog template (name.cog.cpp), as the build does it
+# (generate_from_cog() in cMake/FreeCadMacros.cmake). The configure of the
+# program needs cogapp too, so it is there wherever the tree is built. -B: the
+# tables it reads leave no compiled copy in the source tree.
+COG = [sys.executable, "-B", "-m", "cogapp", "-d"]
+GENERATES = re.compile(r"^[ \t]*generate_from_cog\(\s*([^\s()]+)\s+([^\s()]+)", re.M)
+
 # Extra input per module (--extra NAME=PATH), for text that is not in the
-# source tree: files a build generates, such as the *Params.inl that
-# generate_from_cog() writes into the build tree from a *Params.cog.cpp.
-# Empty unless asked for. PATH is a file, read as if it lay at the top of the
+# source tree: files a build generates by other means than cog, whose files
+# are made here. Empty unless asked for. PATH is a file, read as if it lay at the top of the
 # module's folder, or a folder that stands for the module's folder in another
 # tree (build/src/Gui for src/Gui): its files of the kinds in EXTENSIONS and
 # EXTRA_KINDS are laid over the copy, by-products and names the source tree
@@ -474,10 +480,33 @@ def _rewrite(data, kind):
     return data, count
 
 
+def cog_files(taken, start):
+    """The cog templates among a module's files, each with the file the build
+    makes of it, both as paths from the module's folder. The name is the one a
+    CMakeLists.txt of the module gives it (WorkerParams.cog.cpp makes a
+    WorkerParams.inl), or the template's own without the .cog."""
+
+    names = {}
+    for root, dirs, files in os.walk(start):
+        if "CMakeLists.txt" in files:
+            lists = os.path.join(root, "CMakeLists.txt")
+            with open(lists, encoding="utf-8", errors="replace") as f:
+                for template, made in GENERATES.findall(f.read()):
+                    names[os.path.normpath(os.path.join(root, template))] = made
+    found = []
+    for rel in taken:
+        folder, name = os.path.split(rel)
+        if ".cog." in name:
+            made = names.get(os.path.normpath(os.path.join(start, rel)))
+            made = os.path.basename(made) if made else name.replace(".cog.", ".", 1)
+            found.append((rel, folder + "/" + made))
+    return found
+
+
 def make_copy(entry, taken, folder):
-    """Copies the module's files, and its extra inputs, to folder with
-    REWRITES applied. Returns the list for lupdate and the number of calls
-    that were respelled."""
+    """Copies the module's files, what cog makes of its templates, and its
+    extra inputs, to folder with REWRITES applied. Returns the list for lupdate
+    and the number of calls that were respelled."""
 
     top = os.getcwd()
     start = os.path.join(top, entry["workingdir"])
@@ -496,6 +525,22 @@ def make_copy(entry, taken, folder):
 
     for rel in taken:
         put(os.path.join(start, rel), rel)
+    for template, rel in cog_files(taken, start):
+        if os.path.exists(os.path.join(start, rel)):
+            continue
+        made = os.path.join(folder, rel + ".made")
+        path = os.path.join(start, template)
+        run_tool(
+            COG + ["-o", made, os.path.basename(path)],
+            os.path.dirname(path),
+            f"{entry['tsname']}: making {rel[2:]} of {template[2:]} (cogapp is needed for it)",
+        )
+        if not os.path.isfile(made) or not os.path.getsize(made):
+            fail(f"{entry['tsname']}: cog made nothing of {template[2:]}")
+        put(made, rel)
+        os.remove(made)
+        listed.append(rel)
+        print(f"    ({rel[2:]} is made of {template[2:]}, which has its texts)")
     for extra in EXTRA_INPUTS.get(entry["tsname"], []):
         if os.path.isfile(extra):
             candidates = [(extra, "./" + os.path.basename(extra))]

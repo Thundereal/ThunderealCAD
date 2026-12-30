@@ -5525,6 +5525,14 @@ fc_add_gui_test(GuiServeCutBrowser_tests_run
                 serve-cut-browser.py
                 --timeout 300)
 
+# A Part measurement in a real browser's view: its lines, and its numbers once, also after it is
+# made again and after the view is turned (register 1486). Needs what the row above needs.
+if(BUILD_PART)
+    fc_add_gui_test(GuiServeMeasureBrowser_tests_run
+                    serve-measure-browser.py
+                    --timeout 300)
+endif()
+
 # register 1475: while the handle of View > Clipping Plane shows nothing else is picked in its
 # 3D view, as a PMI view's clipping has it by the same means
 fc_add_gui_test(GuiClipPlaneHandlePicking_tests_run clip-plane-handle-picking.py --timeout 120)

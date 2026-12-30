@@ -289,6 +289,18 @@ def export(exportList, filename, colors=None, preferences=None):
     if preferences is None:
         preferences = getPreferences()
 
+    if preferences["SERIALIZE"]:
+        from nativeifc import prepare_geometry
+
+        prepare_geometry()
+        from ifcopenshell import geom
+
+        if not hasattr(geom, "serialise"):
+            FreeCAD.Console.PrintLog(
+                "IFC export: this IfcOpenShell cannot write exact shapes (ifcSerialize), "
+                "they are written as facets\n"
+            )
+
     existing_file = False
     if isinstance(filename, ifcopenshell.file):
         ifcfile = filename

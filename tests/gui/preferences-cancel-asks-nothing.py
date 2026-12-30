@@ -324,6 +324,8 @@ def other_path(w):
 CHANGES = (
     ("Gui::PrefCheckBox", toggle, lambda w: True),
     ("Gui::PrefComboBox", next_item, lambda w: w.count() > 1),
+    # a line pattern of the Sketcher's, an entry whose items have no text (1503)
+    ("Gui::PrefComboBox", next_item, lambda w: entry_of(w).endswith("/GridLinePattern")),
     ("Gui::PrefSpinBox", step_number, lambda w: w.maximum() > w.minimum()),
     ("Gui::PrefColorButton", other_colour, lambda w: True),
     ("Gui::PrefFileChooser", other_path, lambda w: True),

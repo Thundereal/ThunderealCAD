@@ -4864,6 +4864,10 @@ fc_add_gui_test(GuiDockOnceAWindow_tests_run dock-once-a-window.py --timeout 240
 # Eight sessions, one after another, without the rows' profile
 fc_add_gui_test(GuiFirstWindow_tests_run first-window.py
                 --timeout 900)
+# The look is changed after a sketch was edited, and while one is: its solver's
+# line kept the style of before, which is deleted then (register 1439)
+fc_add_gui_test(GuiLookAfterASketch_tests_run look-after-a-sketch.py
+                --timeout 240)
 # A dialog's form is never squeezed below what its layout needs, whatever
 # minimum width its .ui gives it: the Welding Symbol form in the Classic look,
 # docked, docked wider by a drag, and in an overlay (register 854)

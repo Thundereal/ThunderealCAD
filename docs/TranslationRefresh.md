@@ -51,16 +51,29 @@ Work in a clean tree, in the build environment (`docs/DevEnvironment.md`), where
    will do). AddonManager's translations are in upstream's `FreeCAD/AddonManager`
    repository; get that too if they are wanted.
 5. Try the merge without writing:
-   `python3 src/Tools/tsmerge.py --upstream <dir> --from AddonManager=<dir>/Resources/translations --dry-run`
-   and read `tsmerge_report.txt`: the counts per file, then the lists (below).
-6. Run it again without `--dry-run`. The whole tree takes about a minute.
-7. Eight modules keep compiled `.qm` files in the tree, listed by name in their `.qrc`:
-   App, AddonManager, BIM, Draft, Help, Inspection, OpenSCAD and Tux. For those, make
-   each changed file again: `lrelease6 <name>_<lang>.ts -qm <name>_<lang>.qm`. The
-   other modules compile their `.ts` files when FreeCAD is built.
-8. Build, run the test above, look at the program in two languages, and commit the
-   language files apart from the English ones. `git diff --minimal --stat` shows the
-   true size of the change; the default diff overstates it.
+   `python3 src/Tools/tsmerge.py --upstream <dir> --from AddonManager=<dir>/Resources/translations --create-missing --dry-run`
+   and read `tsmerge_report.txt`: the counts per file, the files it would make, then
+   the lists (below).
+6. Run it again without `--dry-run`. The whole tree takes about a minute and a half.
+   Three things happen in that one run, so that none can be forgotten:
+   - the language files are merged;
+   - with `--create-missing`, a language file is made where upstream has one and the
+     tree has none, for the languages the program offers (those `src/Gui/Language` has
+     a file for) and only where there is a translation to take. Where the module's
+     `.qrc` lists its `.qm` files by name, the new file's line is put into that `.qrc`,
+     behind the last one of its kind;
+   - eight modules keep compiled `.qm` files in the tree (App, AddonManager, BIM, Draft,
+     Help, Inspection, OpenSCAD, Tux). For those the `.qm` of every changed or made file
+     is made again with `lrelease`, into the same place. The other modules compile
+     their `.ts` files when FreeCAD is built.
+
+   When `lrelease` is not on PATH or fails on a file, the run stops and writes nothing.
+   After changing a `.ts` of those eight modules by hand, `--qm-all` makes their `.qm`
+   again.
+7. Build, run the test above, look at the program in two languages, and commit the
+   language files (with their `.qm` and `.qrc`) apart from the English ones.
+   `git diff --minimal --stat` shows the true size of the change; the default diff
+   overstates it.
 
 ## What `updatets.py` refuses
 
@@ -129,8 +142,10 @@ A refused translation is not written; the tree's entry stays as it was.
 The report, `tsmerge_report.txt` (not tracked), has one line per file with what was
 done, and four lists: refused, taken with a soft fault, own translations kept though
 upstream differs, and own translations dropped because their text left the code.
-On 2026-12-30 a trial over the whole tree read 1153 files, changed 949, refused 25
-translations and took 738 with a soft fault.
+On 2026-12-30 a trial over the whole tree with `--create-missing` read 1153 files,
+changed 949, refused 25 translations, took 738 with a soft fault, made 36 language
+files (33 of Help; Lithuanian of App, Base and Inspection), listed 35 of them in a
+`.qrc`, and made 255 `.qm` files.
 
 The files keep their shape. The merge edits the text of the file: the header, line
 endings, indentation, the order of entries and the `<location>` lines of entries that
@@ -181,13 +196,54 @@ input changes nothing. What to look at again:
   that name their context. A `tr()` call takes its context from the class around it;
   if `lupdate` ever missed those, this check would not see it.
 - **Generated texts** (`*.inl` written by the build from `*.cog.cpp`): see `--extra`.
-- **Compiled `.qm` files in the tree** and their `.qrc` lists: step 7 is by hand.
-- **New language files.** Where upstream has a language the tree has no file for, the
-  merge only says so. `--create-missing` makes the file, for languages the Gui has;
-  a module with a `.qrc` list needs the new `.qm` listed, and a language the program
-  does not offer (`src/Gui/Language/Translator.cpp`) is not shown whatever files exist.
+- **Languages the program does not offer.** Upstream has da, ga-IE, he, lo, ms and ta;
+  `src/Gui/Language/Translator.cpp` does not offer them and the Gui has no file for
+  them, so no file is made for them. The few such files the tree has are merged like
+  any other and shown by nothing.
 - **Qt's own translations** (`qt_*.qm`) and anything outside the modules' folders.
 - **Modules upstream moved or dropped.** Drawing and Web have no upstream files now;
   their entries are only brought in line with the English file.
-- **Windows.** The tools are plain Python and name no path of any machine, but they
-  were run on Linux only.
+- **Windows and macOS.** The tools and their test are plain Python, name no path of
+  any machine and were read for what would break there, but they were run on Linux
+  only.
+
+## Proposal: build the kept `.qm` files like the rest (not done)
+
+290 compiled `.qm` files are in the tree for eight modules. Every refresh changes most
+of them (255 were written in the trial above): binary files nobody can review, and a `.qm` that does
+not match its `.ts` shows wrong texts without a word. The other twenty (eighteen
+workbenches, the Gui and Base) have none: their CMake file calls
+`qt_find_and_add_translation(QM_SRCS "Resources/translations/*_*.ts" <build folder>)`,
+which runs `lrelease` at build time into the build tree, and `qt_create_resource_file`
+writes the list of them there (`cMake/FreeCAD_Helpers/SetupQt.cmake`). `lrelease` is a
+build requirement already.
+
+Read on 2026-12-30, why the eight differ, and what is left of the reason:
+
+- **Inspection** is a C++ Gui module like those eighteen workbenches. Its `Gui/CMakeLists.txt` only
+  has `qt_add_resources(... Resources/Inspection.qrc)`, and `Inspection.qrc` names 33
+  `.qm` files. Nothing in the module asks for that; it was never moved to the way the
+  others use. No reason is left. The three lines of, say, `Points/Gui/CMakeLists.txt`
+  do it, and the 33 files and their lines in the `.qrc` go.
+- **AddonManager, BIM, Draft, Help, OpenSCAD, Tux** are Python workbenches without a
+  compiled Gui library. `PYSIDE_WRAP_RC(... Resources/<name>.qrc)`
+  (`cMake/FreeCAD_Helpers/SetupShibokenAndPyside.cmake`) runs `rcc` over the `.qrc` of
+  the source tree and makes `<name>_rc.py`. A `.qrc` names its files beside itself, so
+  the `.qm` have to lie in the source tree when `rcc` runs. That is the reason, and
+  it is one of convenience: the macro takes one `.qrc` per Python module. What would
+  be needed is a second, generated `.qrc` of the build tree with the `.qm` built
+  there, made into a second Python module (`<name>_translations_rc.py`) that the
+  workbench imports where it imports `<name>_rc`; or a macro that gives `rcc` both
+  lists for one module. Either is a small CMake change and one import line per
+  workbench.
+- **App**: no CMake file names `src/App/Resources/App.qrc`; only `updatecrowdin.py`
+  does. The file lists `App_<lang>.qm` without the `translations/` folder they lie
+  in. Nothing was found that compiles or installs App's `.qm`, so the 33 files seem
+  to be loaded by nothing, and App's texts to show untranslated. This wants a look
+  in the running program first. If so, App's `.ts` can be built with the Gui's,
+  whose list has the `/translations` prefix the program reads, and `App.qrc` and
+  the `.qm` go.
+
+Proposed: do these three, one commit each, and take the 290 files out. The `.qm` step
+and the `.qrc` step of `tsmerge.py` then have nothing to do and can stay as they are.
+Until then they are what keeps the eight modules right.

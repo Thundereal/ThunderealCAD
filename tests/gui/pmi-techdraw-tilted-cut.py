@@ -80,33 +80,38 @@ def kinds(page):
             for o in page.Views if getattr(o, "PMIView", None) is not None}
 
 
+def model():
+    """A plate with four PMI views: one cut square, two tilted, one not cut"""
+    doc = FreeCAD.newDocument("TiltedCut")
+    part = doc.addObject("Part::Box", "Part")
+    part.Length, part.Width, part.Height = 100, 60, 20
+    pset = doc.addObject("PMI::AnnotationSet", "PMI")
+    pset.Part = part
+    views = {}
+    for name, turn in (("Square", UP), ("Tilted", TILTED), ("Leaning", TILTED), ("Plain", None)):
+        v = views[name] = doc.addObject("PMI::View", name)
+        pset.addObject(v)
+        v.Label = name
+        v.Standard = "Top"
+        if turn is not None:
+            v.Clip = True
+            v.ClipPlane = FreeCAD.Placement(V(50, 30, 10), turn)
+    # each shows something, or the box would tell of empty views
+    note_ = doc.addObject("PMI::Note", "Note")
+    pset.addObject(note_)
+    note_.Text = ["Deburr"]
+    note_.References = [(part, ("Face6",))]
+    note_.Views = list(views.values())
+    doc.recompute()
+    return doc, part, pset, views
+
+
 def run():
     try:
         import TechDrawGui  # noqa: F401 -- the view providers
 
         FreeCADGui.activateWorkbench("TechDrawWorkbench")
-        doc = FreeCAD.newDocument("TiltedCut")
-        part = doc.addObject("Part::Box", "Part")
-        part.Length, part.Width, part.Height = 100, 60, 20
-        pset = doc.addObject("PMI::AnnotationSet", "PMI")
-        pset.Part = part
-        views = {}
-        for name, turn in (("Square", UP), ("Tilted", TILTED), ("Leaning", TILTED),
-                           ("Plain", None)):
-            v = views[name] = doc.addObject("PMI::View", name)
-            pset.addObject(v)
-            v.Label = name
-            v.Standard = "Top"
-            if turn is not None:
-                v.Clip = True
-                v.ClipPlane = FreeCAD.Placement(V(50, 30, 10), turn)
-        # each shows something, or the box would tell of empty views
-        note_ = doc.addObject("PMI::Note", "Note")
-        pset.addObject(note_)
-        note_.Text = ["Deburr"]
-        note_.References = [(part, ("Face6",))]
-        note_.Views = list(views.values())
-        doc.recompute()
+        doc, part, pset, views = model()
 
         def page():
             return next((o for o in doc.Objects if o.isDerivedFrom("TechDraw::DrawPage")), None)
@@ -116,8 +121,13 @@ def run():
             for o in what:
                 FreeCADGui.Selection.addSelection(o)
 
+        def leaning():
+            return next(o.Name for o in page().Views
+                        if getattr(o, "PMIView", None) is views["Leaning"])
+
         select(*views.values())
         run_command("TechDraw_PageFromPMIViews", page)
+        name = leaning()
         check("1. the square cut is a section, the tilted ones are whole", kinds(page()) == {
             "Square": "section", "Tilted": "whole", "Leaning": "whole", "Plain": "whole"},
             kinds(page()))
@@ -164,17 +174,33 @@ def run():
         under.References = [(part, ("Face5",))]
         under.Views = [views["Leaning"]]
         doc.recompute()
-        for o in [o for o in doc.Objects if o.isDerivedFrom("TechDraw::DrawPage")]:
-            for v in list(o.Views):
-                if v.isAttachedToDocument():  # what is drawn on a view goes with it
-                    doc.removeObject(v.Name)
-            doc.removeObject(o.Name)
-        doc.recompute()
+
+        def no_page():
+            for o in [o for o in doc.Objects if o.isDerivedFrom("TechDraw::DrawPage")]:
+                for v in list(o.Views):
+                    if v.isAttachedToDocument():  # what is drawn on a view goes with it
+                        doc.removeObject(v.Name)
+                doc.removeObject(o.Name)
+            doc.recompute()
+
+        no_page()
         select(views["Leaning"])
         run_command("TechDraw_PageFromPMIViews", page)
         text = said()
         check("6. one box has both", len(text) == 1 and "Not shown" in text[0]
               and ": Leaning\n" in text[0], text)
+        FreeCAD.closeDocument(doc.Name)
+        doc, part, pset, views = model()
+        select(*views.values())
+        run_command("TechDraw_PageFromPMIViews", page)
+        text = said()
+        check("7. a page made anew says it, though its views have the names of those before",
+              leaning() == name and len(text) == 1 and ": Tilted, Leaning\n" in text[0],
+              (name, leaning(), text))
+        select(page())
+        run_command("TechDraw_SyncPMIViews", page)
+        text = said()
+        check("7. and a Sync after it does not", not any("Drawn whole" in t for t in text), text)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

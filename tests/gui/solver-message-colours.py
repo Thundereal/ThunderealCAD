@@ -81,6 +81,13 @@ def seen(label):
     return best, ground
 
 
+def inside(label):
+    """The label, once all of it is inside its window: the overlay slides in"""
+    window = label.window()
+    place = QtCore.QRect(label.mapTo(window, QtCore.QPoint(0, 0)), label.size())
+    return label if window.rect().contains(place) else None
+
+
 def light(c):
     def part(v):
         return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
@@ -176,6 +183,8 @@ def assembly_claims(where):
         if not check(where + ": the assembly's solver box is there", label):
             return
         settle(0.5)
+        until(lambda: inside(label))
+        settle(0.2)
         drawn, ground = seen(label)
         check(
             where + ": its text reads on its ground",

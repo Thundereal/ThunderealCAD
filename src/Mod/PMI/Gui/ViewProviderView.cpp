@@ -965,7 +965,9 @@ void ViewProviderView::saveCurrentCamera()
         }
     }
     writeCamera(name, mdi);
-    Gui::Command::updateActive();
+    // Its own document, which need not be the one in front
+    Gui::Command::doCommand(Gui::Command::Doc, "%s.recompute()",
+                            App::DocumentT(view->getDocument()).getDocumentPython().c_str());
     Gui::Command::commitCommand();
     int followed = 0;
     for (auto& [obj, was] : stood) {

@@ -119,6 +119,49 @@ Gui.InputHint = InputHint
 Gui.HintManager = HintManager()
 
 
+class QtTools:
+    """What Gui::QtTools has for the key that deletes, for Python's panels."""
+
+    @staticmethod
+    def deleteKeySequence():
+        """The key the system deletes with, as a shortcut: Backspace on macOS, the
+        key a Mac's keyboard calls delete, and Delete elsewhere."""
+        import sys
+        from PySide import QtGui
+
+        keys = QtGui.QKeySequence.StandardKey
+        return QtGui.QKeySequence(keys.Backspace if sys.platform == "darwin" else keys.Delete)
+
+    @staticmethod
+    def isDeleteKey(event):
+        """Whether the key of this event deletes what is selected: Delete, and on macOS
+        also Backspace, without a modifier and while no text is being entered."""
+        import sys
+        from PySide import QtCore, QtWidgets
+
+        if event.key() == QtCore.Qt.Key_Delete:
+            return True
+        if (
+            sys.platform != "darwin"
+            or event.key() != QtCore.Qt.Key_Backspace
+            or event.modifiers() != QtCore.Qt.NoModifier
+        ):
+            return False
+        focus = QtWidgets.QApplication.focusWidget()
+        texts = (
+            QtWidgets.QLineEdit,
+            QtWidgets.QAbstractSpinBox,
+            QtWidgets.QTextEdit,
+            QtWidgets.QPlainTextEdit,
+        )
+        return not isinstance(focus, texts) and not (
+            isinstance(focus, QtWidgets.QComboBox) and focus.isEditable()
+        )
+
+
+Gui.QtTools = QtTools
+
+
 # Important definitions
 class Workbench:
     """The workbench base class."""

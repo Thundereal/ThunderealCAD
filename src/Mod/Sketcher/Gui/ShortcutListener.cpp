@@ -25,6 +25,8 @@
 #include <QKeyEvent>
 #endif
 
+#include <Gui/Tools.h>
+
 #include "ShortcutListener.h"
 #include "ViewProviderSketch.h"
 
@@ -52,13 +54,10 @@ bool ShortcutListener::eventFilter(QObject* obj, QEvent* event)
         QKeyEvent* kevent = static_cast<QKeyEvent*>(event);
         if (kevent->modifiers() == Qt::NoModifier || kevent->modifiers() == Qt::ShiftModifier
             || kevent->modifiers() == Qt::KeypadModifier) {
-            switch (kevent->key()) {
-                case Qt::Key_Delete:
-                    kevent->accept();
-                    ViewProviderSketchShortcutListenerAttorney::deleteSelected(*pViewProvider);
-                    return true;
-                default:
-                    break;
+            if (Gui::QtTools::isDeleteKey(kevent)) {
+                kevent->accept();
+                ViewProviderSketchShortcutListenerAttorney::deleteSelected(*pViewProvider);
+                return true;
             }
         }
     }

@@ -169,7 +169,7 @@ bool TaskBooleanParameters::eventFilter(QObject *watched, QEvent *event) {
         case QEvent::KeyPress: {
             QKeyEvent * kevent = static_cast<QKeyEvent*>(event);
             if (kevent->modifiers() == Qt::NoModifier) {
-                if (kevent->matches(Gui::QtTools::deleteKeySequence())) {
+                if (Gui::QtTools::isDeleteKey(kevent)) {
                     kevent->accept();
                     if (event->type() == QEvent::KeyPress)
                         onButtonRemove();

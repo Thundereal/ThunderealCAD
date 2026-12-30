@@ -69,6 +69,14 @@ public:
         return QKeySequence::Delete;
 #endif
     }
+    /*!
+     * Whether this key deletes what is selected: Delete, and on macOS also
+     * Backspace, the key a Mac's keyboard calls delete, which the program's
+     * Delete goes by there. That one only without a modifier and while no text
+     * is being entered: in a text field it takes a letter away. A modifier with
+     * Delete is the caller's to look at.
+     */
+    static bool isDeleteKey(const QKeyEvent* ke);
 };
 
 class ChildrenSignalBlocker

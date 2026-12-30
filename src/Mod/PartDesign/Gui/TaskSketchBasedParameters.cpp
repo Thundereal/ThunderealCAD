@@ -815,7 +815,7 @@ bool LinkSubWidget::eventFilter(QObject *o, QEvent *ev)
     case QEvent::KeyPress: {
         QKeyEvent * kevent = static_cast<QKeyEvent*>(ev);
         if (isView && kevent->modifiers() == Qt::NoModifier) {
-            if (kevent->matches(Gui::QtTools::deleteKeySequence())) {
+            if (Gui::QtTools::isDeleteKey(kevent)) {
                 kevent->accept();
                 if (ev->type() == QEvent::KeyPress)
                     onDelete();
@@ -1475,7 +1475,7 @@ bool LinkSubListWidget::eventFilter(QObject *o, QEvent *ev)
     case QEvent::KeyPress: {
         QKeyEvent * kevent = static_cast<QKeyEvent*>(ev);
         if (o == listWidget && kevent->modifiers() == Qt::NoModifier) {
-            if (kevent->matches(Gui::QtTools::deleteKeySequence())) {
+            if (Gui::QtTools::isDeleteKey(kevent)) {
                 kevent->accept();
                 if (ev->type() == QEvent::KeyPress)
                     onDelete();

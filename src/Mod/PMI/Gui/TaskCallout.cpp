@@ -54,6 +54,7 @@
 #include <Gui/Document.h>
 #include <Gui/ElideLabel.h>
 #include <Gui/TaskView/TaskView.h>
+#include <Gui/Tools.h>
 #include <Gui/Tree.h>
 #include <Gui/TreeItemText.h>
 #include <Gui/WidgetBlinker.h>
@@ -844,12 +845,7 @@ bool TaskCallout::eventFilter(QObject* watched, QEvent* event)
     if (_elements && watched == _elements
         && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
         auto key = static_cast<QKeyEvent*>(event);
-        bool erase = key->key() == Qt::Key_Delete;
-#ifdef FC_OS_MACOSX
-        // the key a Mac keyboard calls delete, which the program's Delete goes by
-        erase = erase || key->key() == Qt::Key_Backspace;
-#endif
-        if (erase && key->modifiers() == Qt::NoModifier) {
+        if (Gui::QtTools::isDeleteKey(key) && key->modifiers() == Qt::NoModifier) {
             // The list's while it has the focus: the program's Delete would
             // delete the annotation, which is what is selected
             key->accept();

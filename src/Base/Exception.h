@@ -436,6 +436,16 @@ public:
     PyObject* getPyExceptionType() const override;
 };
 
+/** A file is there and cannot be read now: another program has it, or the disk
+ * fails. Neither lost nor damaged: what is in it is still to be read, and is asked
+ * for again when it is needed, as where there is no memory for it.
+ */
+class BaseExport NotReadNowError: public FileSystemError
+{
+public:
+    using FileSystemError::FileSystemError;
+};
+
 /**
  * The BadFormatError can be used to indicate errors in a data structure.
  * @author Werner Mayer

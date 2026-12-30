@@ -1329,18 +1329,25 @@ void addResultsOlderThanOutside(const Document& doc, const Transaction& applied,
                                 const std::map<long, int>& taken, std::set<long>& touch)
 {
     const int id = applied.getID();
+    std::vector<DocumentObject*> todo;
     for (const auto& [cid, at] : taken) {
         // A redo of that very step brings what was made of the new one
         if (undo ? id > at : id >= at)
             continue;
-        auto input = doc.getObjectByID(cid);
-        if (!input)
-            continue;
-        auto readers = input->getInListRecursive();
-        readers.push_back(input);
-        for (auto obj : readers) {
-            if (obj && obj->getDocument() == &doc && applied.hasObject(obj))
-                touch.insert(obj->getID());
+        if (auto input = doc.getObjectByID(cid))
+            todo.push_back(input);
+    }
+    // One walk over all that read them: there may be thousands, as of a branch
+    // switched by git
+    std::set<DocumentObject*> seen(todo.begin(), todo.end());
+    while (!todo.empty()) {
+        auto obj = todo.back();
+        todo.pop_back();
+        if (obj->getDocument() == &doc && applied.hasObject(obj))
+            touch.insert(obj->getID());
+        for (auto reader : obj->getInList()) {
+            if (reader && seen.insert(reader).second)
+                todo.push_back(reader);
         }
     }
 }
@@ -7933,6 +7940,8 @@ Document::LeaveOutUnread::LeaveOutUnread(const Document& doc, bool on)
 Document::LeaveOutUnread::~LeaveOutUnread()
 {
     doc.d->leaveOutUnread = had;
+    if (!had && doc.d->history)
+        doc.getFileBlobManager().clearLeftOut();
 }
 
 const FilesNotRead& Document::getFilesNotRead() const
@@ -10932,6 +10941,9 @@ bool Document::serveDeferredFiles(double budgetSeconds)
                 d->deferredFiles.erase(key);
         }
         catch (const Base::MemoryException&) {
+            d->deferredPassed = key;
+        }
+        catch (const Base::NotReadNowError&) {
             d->deferredPassed = key;
         }
         catch (const std::bad_alloc&) {

@@ -1417,6 +1417,7 @@ void FileBlobManager::beginSave(Base::Writer& writer)
     _saveUnread.clear();
     _saveExts.clear();
     _leftOut.clear();
+    _keepAll = false;
     // Decided once, before a single referrer has been written. Below schema 5
     // the properties still carry their own copies; above ForceXML level 3 the
     // caller wants a document that carries its content inside the XML, which
@@ -1991,7 +1992,8 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
         // what the names there mean. An archive has no previous state to
         // read, and rewrites every entry.
         previous = readIndex(dir + indexName());
-        alone = FileOpeners::others(fileWriter->getDirName()).empty();
+        // Nor is any where a value could not be read (keepAll())
+        alone = FileOpeners::others(fileWriter->getDirName()).empty() && !_keepAll;
         Base::InnerFolder folder(fileWriter->getDirName());
         for (auto it = previous.begin(); it != previous.end();) {
             if (Base::FileInfo(dir + it->first).exists()
@@ -3105,6 +3107,17 @@ void FileBlobManager::takeOutsideEdits(bool on)
         std::lock_guard<std::mutex> guard(_mutex);
         _refusedPaths.clear();
     }
+}
+
+void FileBlobManager::keepAll()
+{
+    _keepAll = true;
+}
+
+void FileBlobManager::clearLeftOut()
+{
+    std::lock_guard<std::mutex> guard(_mutex);
+    _leftOut.clear();
 }
 
 FilesNotRead FileBlobManager::findNotRead(const std::string& folder, bool leaveOut)

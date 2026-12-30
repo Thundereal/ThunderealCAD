@@ -312,6 +312,7 @@ protected:
     mutable FileBlobHandle _blob;
     /// The text is in the file alone, which could not be read as it was asked for
     bool _unread {false};
+    bool readLater();
     /// Manager this property is queued with, waiting for its content.
     FileBlobManager *_pendingManager {nullptr};
     /// Stored without the dot, the form the store and the referrer both want.

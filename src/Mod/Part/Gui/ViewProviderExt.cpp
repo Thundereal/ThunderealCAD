@@ -8457,6 +8457,9 @@ void ViewProviderPartExt::updateVisual()
         catch (const Base::MemoryException&) {
             missing = true;
         }
+        catch (const Base::NotReadNowError&) {
+            missing = true;
+        }
     }
     if (missing) {
         VisualTouched = true;

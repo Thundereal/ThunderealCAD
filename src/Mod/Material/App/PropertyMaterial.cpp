@@ -580,6 +580,13 @@ void PropertyMaterial::assignRestoredBlob(const App::FileBlobHandle& blob)
 
 void PropertyMaterial::takeOutsideEdits(App::FileBlobManager& manager)
 {
+    if (_blob && _unresolved && _blob->hash() == _hash && _blob->holds() && !_blob->isRefused()) {
+        // It could not be read as the document was opened, and can be by now
+        if (const auto card = MaterialCards::load(
+                _hash, QString::fromUtf8(_blob->path().c_str()), _uuid, _name)) {
+            assign(card, false);
+        }
+    }
     if (_blob && _card && !_unresolved && _blob->isRefused()) {
         _blob.reset();    // the card is here: written again
     }

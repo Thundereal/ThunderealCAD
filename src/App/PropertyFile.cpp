@@ -924,10 +924,32 @@ void PropertyStringIncluded::collectBlobs(FileBlobManager& manager,
     manager.noteReferenced(ensureBlob(), FileBlobManager::referrerOf(this, object));
 }
 
+bool PropertyStringIncluded::readLater()
+{
+    std::string text;
+    if (!_unread || !_blob || !_blob->read(text)) {
+        return false;
+    }
+    // What the document had all along: told to whoever shows it, and no edit
+    const bool touched = testStatus(Property::Touched);
+    auto owner = Base::freecad_dynamic_cast<DocumentObject>(getContainer());
+    std::optional<Base::ObjectStatusLocker<ObjectStatus, DocumentObject>> restoring;
+    std::optional<Base::ObjectStatusLocker<ObjectStatus, DocumentObject>> quiet;
+    if (owner) {
+        restoring.emplace(ObjectStatus::Restore, owner);
+        quiet.emplace(ObjectStatus::NoTouch, owner);
+    }
+    aboutToSetValue();
+    _cValue = std::move(text);
+    _unread = false;
+    hasSetValue();
+    setStatus(Property::Touched, touched);
+    return true;
+}
+
 void PropertyStringIncluded::takeOutsideEdits(FileBlobManager& manager)
 {
-    if (_blob && _unread && _blob->read(_cValue)) {
-        _unread = false;
+    if (readLater()) {
         return;
     }
     if (_blob && !_unread && _blob->isRefused()) {
@@ -942,6 +964,11 @@ void PropertyStringIncluded::takeOutsideEdits(FileBlobManager& manager)
     }
     std::string text;
     if (!now || !now->read(text)) {
+        if (_unread) {
+            // It is not here: never read, and its file is gone by now
+            docFileNotThere(Base::LostDocFile(_blob->hash()));
+            return;
+        }
         // The text is here: written again
         _blob.reset();
         return;
@@ -965,6 +992,16 @@ void PropertyStringIncluded::assignRestoredBlob(const FileBlobHandle& blob)
     if (!blob) {
         return;
     }
+    if (blob->read(_cValue)) {
+        return;
+    }
+    if (blob->isRefused()) {
+        FC_ERR(getFullName() << ": the text is not read yet, as "
+                             << FileBlobManager::refusedText(*blob));
+        _unread = true;
+        return;
+    }
+    // Another program's by now: the document takes it (takeOutsideEdits())
     Base::ifstream from(Base::FileInfo(blob->path()),
                         std::ios::in | std::ios::binary);
     if (!from) {
@@ -983,11 +1020,22 @@ void PropertyStringIncluded::Save (Base::Writer &writer) const
     // which forfeits sharing rather than content (blobContentNeedsStore()
     // stays false for exactly that reason).
     if (const Base::LostDocFile* lost = lostDocFile()) {
-        // Not the empty text it reads as: which file it was in
+        // Not the empty text it reads as: which file it was in. A standard file has
+        // no place for the bytes there are of it
+        if (writer.getSchemaVersion() < 5) {
+            FC_WARN(getFullName() << ": the text is lost, and is not in what is saved");
+        }
         noteLostFile(*this, blobManager(), nullptr);
         writer.Stream() << writer.ind() << "<String hash=\""
                         << encodeAttribute(FileBlobManager::hashOfLostFile(lost->name))
                         << "\"/>\n";
+        return;
+    }
+    if (writer.getSchemaVersion() < 5 && _unread && _blob) {
+        // Nor the empty text it is till it can be read
+        FC_WARN(getFullName() << ": the text cannot be read now, and is not in what is saved");
+        writer.Stream() << writer.ind() << "<String hash=\""
+                        << encodeAttribute(_blob->hash()) << "\"/>\n";
         return;
     }
     if (writer.getSchemaVersion() >= 5) {

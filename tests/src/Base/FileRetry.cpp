@@ -12,6 +12,7 @@
 
 #include <chrono>
 #include <fstream>
+#include <optional>
 #include <string>
 
 namespace
@@ -112,10 +113,16 @@ TEST_F(FileRetryTest, theWaitGrowsWithTheLongestHold)
 {
     // a second until a hold is seen
     EXPECT_DOUBLE_EQ(Base::FileInfo::retryStats().budget, 1.0);
-    // one of 0.3 s: four times that
-    const auto start = std::chrono::steady_clock::now();
-    Base::FileInfo::setRetryFault([start](const char*) { return since(start) < 0.3 ? 1 : 0; });
+    // one of 0.3 s: four times that. From the first try on, as making the file
+    // takes its time on a busy box
     Base::FileInfo info(file("a"));
+    std::optional<std::chrono::steady_clock::time_point> start;
+    Base::FileInfo::setRetryFault([&start](const char*) {
+        if (!start) {
+            start = std::chrono::steady_clock::now();
+        }
+        return since(*start) < 0.3 ? 1 : 0;
+    });
     EXPECT_TRUE(info.renameFile(target("b").c_str()));
     auto stats = Base::FileInfo::retryStats();
     EXPECT_GE(stats.longest, 0.29);

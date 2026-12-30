@@ -26,6 +26,8 @@
 #include <vector>
 #include <QWidget>
 
+#include <QPointer>
+
 #include <Gui/SelectionObject.h>
 #include <Inventor/nodes/SoEventCallback.h>
 #ifndef MESH_GLOBAL_H
@@ -78,7 +80,6 @@ public:
     void setRemoveComponentOnClick(bool);
     void setObjects(const std::vector<Gui::SelectionObject>&);
     std::vector<App::DocumentObject*> getObjects() const;
-    void setViewer(Gui::View3DInventorViewer* v);
 
 protected:
     void setCallback(SoEventCallbackCB* cb);
@@ -86,7 +87,8 @@ protected:
     Gui::View3DInventorViewer* getViewer() const;
     void prepareFreehandSelection(bool, SoEventCallbackCB* cb);
     void startInteractiveCallback(Gui::View3DInventorViewer* viewer, SoEventCallbackCB* cb);
-    void stopInteractiveCallback(Gui::View3DInventorViewer* viewer);
+    /// Out of the view it was started in, whichever is the active one by now
+    void stopInteractiveCallback();
 
 private:
     static void selectGLCallback(void* ud, SoEventCallback* n);
@@ -99,8 +101,9 @@ private:
     bool addComponent {false};
     bool removeComponent {false};
     SoEventCallbackCB* activeCB {nullptr};
+    /// The view activeCB is in; null once its window is closed (register 1442)
+    QPointer<Gui::View3DInventorViewer> activeViewer;
     SoEventCallbackCB* selectionCB {nullptr};
-    Gui::View3DInventorViewer* ivViewer {nullptr};
     mutable std::vector<Gui::SelectionObject> meshObjects;
 
     static unsigned char cross_bitmap[];

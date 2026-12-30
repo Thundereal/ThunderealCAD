@@ -81,12 +81,7 @@ MeshSelection::MeshSelection()
 
 MeshSelection::~MeshSelection()
 {
-    if (this->activeCB) {
-        Gui::View3DInventorViewer* viewer = this->getViewer();
-        if (viewer) {
-            stopInteractiveCallback(viewer);
-        }
-    }
+    stopInteractiveCallback();
 }
 
 void MeshSelection::setEnabledViewerSelection(bool on)
@@ -145,18 +140,8 @@ std::list<ViewProviderMesh*> MeshSelection::getViewProviders() const
     return vps;
 }
 
-void MeshSelection::setViewer(Gui::View3DInventorViewer* v)
-{
-    ivViewer = v;
-}
-
 Gui::View3DInventorViewer* MeshSelection::getViewer() const
 {
-    // if a special viewer was set from outside then use this
-    if (ivViewer) {
-        return ivViewer;
-    }
-
     Gui::Document* doc = Gui::Application::Instance->activeDocument();
     if (!doc) {
         return nullptr;
@@ -179,16 +164,21 @@ void MeshSelection::startInteractiveCallback(Gui::View3DInventorViewer* viewer,
     viewer->setEditing(true);
     viewer->addEventCallback(SoMouseButtonEvent::getClassTypeId(), cb, this);
     this->activeCB = cb;
+    this->activeViewer = viewer;
 }
 
-void MeshSelection::stopInteractiveCallback(Gui::View3DInventorViewer* viewer)
+void MeshSelection::stopInteractiveCallback()
 {
     if (!this->activeCB) {
         return;
     }
-    viewer->setEditing(false);
-    viewer->removeEventCallback(SoMouseButtonEvent::getClassTypeId(), this->activeCB, this);
+    if (activeViewer) {
+        activeViewer->setEditing(false);
+        activeViewer->removeEventCallback(
+            SoMouseButtonEvent::getClassTypeId(), this->activeCB, this);
+    }
     this->activeCB = nullptr;
+    this->activeViewer = nullptr;
 }
 
 void MeshSelection::prepareFreehandSelection(bool add, SoEventCallbackCB* cb)
@@ -198,7 +188,7 @@ void MeshSelection::prepareFreehandSelection(bool add, SoEventCallbackCB* cb)
     if (viewer) {
         // Note: It is possible that the mouse selection mode can be stopped
         // but then the callback function is still active.
-        stopInteractiveCallback(viewer);
+        stopInteractiveCallback();
         startInteractiveCallback(viewer, cb);
         viewer->navigationStyle()->stopSelection();
 
@@ -243,7 +233,7 @@ void MeshSelection::stopSelection()
 {
     Gui::View3DInventorViewer* viewer = getViewer();
     if (viewer) {
-        stopInteractiveCallback(viewer);
+        stopInteractiveCallback();
         viewer->navigationStyle()->stopSelection();
     }
 }
@@ -404,7 +394,7 @@ void MeshSelection::selectTriangle()
 
     Gui::View3DInventorViewer* viewer = this->getViewer();
     if (viewer) {
-        stopInteractiveCallback(viewer);
+        stopInteractiveCallback();
         viewer->navigationStyle()->stopSelection();
         startInteractiveCallback(viewer, pickFaceCallback);
         viewer->setEditingCursor(QCursor(Qt::PointingHandCursor));
@@ -417,7 +407,7 @@ void MeshSelection::deselectTriangle()
 
     Gui::View3DInventorViewer* viewer = this->getViewer();
     if (viewer) {
-        stopInteractiveCallback(viewer);
+        stopInteractiveCallback();
         viewer->navigationStyle()->stopSelection();
         startInteractiveCallback(viewer, pickFaceCallback);
         viewer->setEditingCursor(QCursor(Qt::PointingHandCursor));
@@ -459,7 +449,7 @@ void MeshSelection::selectGLCallback(void* ud, SoEventCallback* n)
     // When this callback function is invoked we must leave the edit mode
     Gui::View3DInventorViewer* view = Gui::View3DInventorViewer::fromEventCallback(n);
     MeshSelection* self = static_cast<MeshSelection*>(ud);
-    self->stopInteractiveCallback(view);
+    self->stopInteractiveCallback();
     n->setHandled();
     std::vector<SbVec2f> polygon = view->getGLPolygon();
     if (polygon.size() < 3) {

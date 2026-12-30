@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <QPointer>
+
 #include <Gui/DocumentObserver.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
@@ -92,7 +94,8 @@ protected:
     std::string ObjectInvisible();
 
 private:
-    Gui::View3DInventorViewer* view;
+    // its window may be closed with the panel still open (register 1442)
+    QPointer<Gui::View3DInventorViewer> view;
     App::DocumentObject* obj;
     ViewProviderPointMarker* vp;
 };
@@ -385,6 +388,7 @@ private:
 private:
     std::string Plot();
     std::string ObjectVisible();
+    void letGoMarker();
     std::unique_ptr<Ui_TaskPostDataAlongLine> ui;
     DataAlongLineMarker* marker;
 };
@@ -410,7 +414,8 @@ Q_SIGNALS:
     void PointsChanged(double x, double y, double z);
 
 protected:
-    Gui::View3DInventorViewer* viewer;
+    // the one it picks in, whose window may be closed meanwhile (register 1442)
+    QPointer<Gui::View3DInventorViewer> viewer;
     QMetaObject::Connection connSelectPoint;
 
 private:

@@ -87,7 +87,9 @@ PointMarker::PointMarker(Gui::View3DInventorViewer* iv, App::DocumentObject* obj
 
 PointMarker::~PointMarker()
 {
-    view->removeViewProvider(vp);
+    if (view) {
+        view->removeViewProvider(vp);
+    }
     delete vp;
 }
 
@@ -751,11 +753,17 @@ TaskPostDataAlongLine::TaskPostDataAlongLine(ViewProviderFemPostDataAlongLine* v
 
 TaskPostDataAlongLine::~TaskPostDataAlongLine()
 {
+    letGoMarker();
+}
+
+void TaskPostDataAlongLine::letGoMarker()
+{
     if (marker && marker->getView()) {
         marker->getView()->setEditing(false);
         marker->getView()
             ->removeEventCallback(SoMouseButtonEvent::getClassTypeId(), pointCallback, marker);
     }
+    delete std::exchange(marker, nullptr);
 }
 
 void TaskPostDataAlongLine::setupConnectionsStep1()
@@ -864,6 +872,10 @@ void TaskPostDataAlongLine::onSelectPointsClicked()
         viewer->setEditing(true);
         viewer->setEditingCursor(QCursor(QPixmap(cursor_triangle), 7, 7));
 
+        if (marker && marker->getView() != viewer) {
+            // picked in another view before, or in one that is closed by now
+            letGoMarker();
+        }
         if (!marker) {
             // Derives from QObject and we have a parent object, so we don't
             // require a delete.
@@ -1212,10 +1224,12 @@ void TaskPostDataAtPoint::letGo()
 
 void TaskPostDataAtPoint::letGoViewer()
 {
-    if (auto view = std::exchange(viewer, nullptr)) {
-        view->setEditing(false);
-        view->removeEventCallback(SoMouseButtonEvent::getClassTypeId(), pointCallback, this);
+    if (viewer) {
+        viewer->setEditing(false);
+        viewer->removeEventCallback(SoMouseButtonEvent::getClassTypeId(), pointCallback, this);
+        viewer = nullptr;
     }
+    disconnect(connSelectPoint);
 }
 
 void TaskPostDataAtPoint::setupConnections()
@@ -1232,6 +1246,10 @@ void TaskPostDataAtPoint::onSelectPointClicked()
     Gui::Command::doCommand(Gui::Command::Doc, objectVisible(true).c_str());
     auto view = static_cast<Gui::View3DInventor*>(getView()->getDocument()->getActiveView());
     if (view) {
+        if (viewer != view->getViewer()) {
+            // picked in another view before, or in one that is closed by now
+            letGoViewer();
+        }
         viewer = view->getViewer();
         viewer->setEditing(true);
         viewer->setEditingCursor(QCursor(QPixmap(cursor_triangle), 7, 7));
@@ -1286,13 +1304,7 @@ void TaskPostDataAtPoint::onChange(double x, double y, double z)
 
     if (viewer) {
         // leave mode
-        viewer->setEditing(false);
-        viewer->removeEventCallback(
-            SoMouseButtonEvent::getClassTypeId(),
-            TaskPostDataAtPoint::pointCallback,
-            this
-        );
-        disconnect(connSelectPoint);
+        letGoViewer();
     }
 }
 

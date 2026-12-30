@@ -356,7 +356,8 @@ public:
      */
     virtual bool isRestoreShort() const { return false; }
     /// Set by whoever serves it. The first time says so to the user
-    virtual void setRestoreShort(bool) {}
+    /// `why`: what is said of it, where it is not that memory is short
+    virtual void setRestoreShort(bool, const std::string& why = {}) { (void)why; }
     //@}
 
     /** Property status handling

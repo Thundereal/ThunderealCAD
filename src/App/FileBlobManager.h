@@ -512,6 +512,12 @@ public:
      * an archive. `leaveOut`: they go from what it saves, which names them still.
      */
     FilesNotRead findNotRead(const std::string& folder, bool leaveOut);
+    /** The save in progress takes no file of the folder away: a value in it could not
+     * be read, and may need more of them than its own.
+     */
+    void keepAll();
+    /// The save that went without them is over
+    void clearLeftOut();
     /// Whether the save in progress goes without this content (findNotRead())
     bool isLeftOut(const FileBlobHandle& blob) const;
     /// Those passes, from here on, take the edits
@@ -792,6 +798,7 @@ private:
     std::set<std::string> _refusedPaths;
     /// What the save in progress goes without, by its hash; under _mutex
     std::set<std::string> _leftOut;
+    std::atomic<bool> _keepAll {false};
     /// nowInPlace() gave a value something else than it had
     std::atomic<bool> _took {false};
     /// Before a save writes: what it would write of files read in place that

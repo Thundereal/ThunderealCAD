@@ -63,7 +63,7 @@ question is the one that holds.
 | 35 | An assembly whose files share no history, as branches: linked sets (L1-L9) | built L1-L8; gaps G1-G7: G1 G2 G4 G5 G7 built (35.16, 35.17), G3 G6 left |
 | 36 | Object UIDs; the `_ObjectUUID` carrier (36.7) | built; U5 and the look under Assign built (35.18), the marks moot |
 | 37 | Audit of the implementation: fixed (37.1), left (37.2), sound (37.3), storage growth measured and reduced, proposals P1-P8 (37.4), as built (37.5), the WAL (37.6), the items left elaborated (37.7), rulings and builds of 2026-10-22 (37.8), a paste asked first and owned objects (37.9-37.10), an origin's planes in every copy (37.11), a drag out of an Auto Delete group (37.12), the cache tier's budget (37.13) | none left from 37.13 |
-| 38 | A document as a folder, the format the log wants: the folder save today (38.2), its cost measured (38.3), a save killed part way (38.4), stages S1-S3 proposed (38.5), questions (38.6), S1 as built: the save goes in whole (38.8), S3 (a), saved blobs read in place and a read-only folder, as built (38.9), an archive extracted by hand opens as a folder: `BlobCompression` (38.10), S2's survey and S2a, the congruence search kept across saves (38.11), S2b: an unchanged object is not written (38.12), the history saved alone into a folder (38.13), view-provider files kept, and the first save after an open (38.14), element maps keep their numbers (38.15), Q2/Q5/Q6 ruled and a folder save flushed to the disk (38.16), Q7: a working folder proposed, withdrawn, and Q7 closed with nothing built (38.17), a survey of what a save spends on kept objects (38.18), B: a frozen edge's pcurve test answered once (38.19), the save measured again with B and the freeze on (38.20), an audit of the folder and two-process code (38.21), its fixes and the merge's GUI failures (38.22), a view cell's handles keep their corners over laid-over bars (38.23), a file of the folder that another program changed (38.24), a save without what cannot be read (38.25) | S1, S2a, S2b, S3 (a), blobs in place, `BlobCompression`, folder history-only save, 38.14, 38.15, Q5, B built; Q2, Q6, Q7, A ruled (Q7, A: nothing built) |
+| 38 | A document as a folder, the format the log wants: the folder save today (38.2), its cost measured (38.3), a save killed part way (38.4), stages S1-S3 proposed (38.5), questions (38.6), S1 as built: the save goes in whole (38.8), S3 (a), saved blobs read in place and a read-only folder, as built (38.9), an archive extracted by hand opens as a folder: `BlobCompression` (38.10), S2's survey and S2a, the congruence search kept across saves (38.11), S2b: an unchanged object is not written (38.12), the history saved alone into a folder (38.13), view-provider files kept, and the first save after an open (38.14), element maps keep their numbers (38.15), Q2/Q5/Q6 ruled and a folder save flushed to the disk (38.16), Q7: a working folder proposed, withdrawn, and Q7 closed with nothing built (38.17), a survey of what a save spends on kept objects (38.18), B: a frozen edge's pcurve test answered once (38.19), the save measured again with B and the freeze on (38.20), an audit of the folder and two-process code (38.21), its fixes and the merge's GUI failures (38.22), a view cell's handles keep their corners over laid-over bars (38.23), a file of the folder that another program changed (38.24), a save without what cannot be read (38.25), a value whose file cannot be read as it is asked for (38.26) | S1, S2a, S2b, S3 (a), blobs in place, `BlobCompression`, folder history-only save, 38.14, 38.15, Q5, B built; Q2, Q6, Q7, A ruled (Q7, A: nothing built) |
 | 39 | Audit of the whole implementation (2026-10-27): sixteen fixed (39.1), the rest left (39.2); the design document `docs/TransactionLogDesign.md` written beside this journal | fixed |
 
 ## 1. The idea (user, 2026-09-18)
@@ -26886,6 +26886,29 @@ deleted, as the history names the files too.
 Tests: `Document.FolderSaveCases` (`testAFolderGoneForGoodIsNoDeadEnd`,
 `testAStateLeftOutIsRefusedByName`, `testAPlaceThatIsGoneIsNotAsked`),
 `tests/gui/save-without-unreadable-files.py`.
+
+### 38.26 A value whose file cannot be read as it is asked for (register 1431, 2026-12-30)
+
+A file of the folder that another program had while the document was opened was taken for
+damaged (register 1343): its shape was marked as lost, empty for the
+session, and with the history switched off the next save in place deleted the file, as no
+value named it any more. With the history on the file stayed, which names it as well.
+
+- **Not to be read now is a third answer here too**: `Base::NotReadNowError`, thrown where
+  the bytes are needed and passed on by whoever passes on a lack of memory. A shape stays
+  to be read, a text and a card are asked for again by the next pass or save. Lost is what
+  is gone or damaged.
+- **A save in place writes such a shape by its hash**, with the names and the place it
+  has, and takes no file of the folder away (`FileBlobManager::keepAll()`): the shape may
+  borrow its geometry from any of them, which only reading it would tell.
+- **Any other save is refused, or goes without them by the user's word** (38.25): the
+  shapes are among what is asked for, with the files.
+- A text read later is told to whoever shows it, and is no edit. One that was never read
+  and whose file is gone by then is lost, not empty.
+
+Tests: `Document.FolderSaveCases` (`testWhatIsHeldAtTheOpenIsReadLater`,
+`testAnImageHeldAtTheOpenIsReadLater`,
+`testNoSaveTakesAwayWhatCouldNotBeRead`, `testACopyOfWhatCouldNotBeReadIsRefused`).
 
 ## 39. Audit of the whole implementation (2026-10-27)
 

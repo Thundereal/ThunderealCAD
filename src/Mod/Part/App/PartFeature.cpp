@@ -3101,6 +3101,17 @@ void Feature::expandShapeContents()
 void Feature::beforeSave(Base::Writer &writer) const
 {
     auto self = const_cast<Feature*>(this);
+    if (Shape.isRestorePending()) {
+        try {
+            Shape.getShape();
+        }
+        catch (const Base::NotReadNowError&) {
+            // Nothing to expand, and nothing to say which older ones are needed:
+            // the property says what becomes of the save
+            inherited::beforeSave(writer);
+            return;
+        }
+    }
     self->expandShapeContents();
     // Where the file's size is decided: a generation is written only while
     // some referrer still needs it.  A reference repaired by hand, a deleted

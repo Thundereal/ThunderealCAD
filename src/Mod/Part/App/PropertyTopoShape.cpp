@@ -487,12 +487,20 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
         // (docs/FileBlobsManager.md sec 14). Nothing below names the blob by
         // path for the same reason.
         std::string bytes;
-        if (!blob->read(bytes)) {
+        bool there = blob->read(bytes);
+        if (!there && blob->inPlace()) {
             if (!blob->holds()) {
                 // Another program's by now, in the document's folder: not kept
                 // as what this content parses to, which another file may have
                 return nullptr;
             }
+            // It may be let go of by now. Else still to be read, and not kept as
+            // read in vain
+            there = blob->read(bytes);
+            if (!there)
+                THROWM(Base::NotReadNowError, App::FileBlobManager::refusedText(*blob))
+        }
+        if (!there) {
             FC_ERR("Cannot read the geometry in " << blob->hash());
         }
         else if (PropertyPartShape::isBinaryContent(bytes, blob->hasExtension("bin"))) {
@@ -537,6 +545,9 @@ const ParsedShape* parseBlob(App::FileBlobManager& manager,
         throw Base::MemoryException();
     }
     catch (const Base::MemoryException&) {
+        throw;
+    }
+    catch (const Base::NotReadNowError&) {
         throw;
     }
     catch (const Standard_Failure& e) {
@@ -1179,6 +1190,8 @@ void PropertyPartShape::serveFromBlob()
         // shape changed while it is open are; where the one they are of is not to
         // be had, to compare the two, it has none until it is recomputed
         const TopoDS_Shape had = parsed ? parsed->root : TopoDS_Shape();
+        if (blobManager().nowInPlace(blob, true) == blob && !parsed)
+            THROWM(Base::NotReadNowError, App::FileBlobManager::refusedText(*blob))
         if (App::FileBlobHandle now = blobManager().nowInPlace(blob, true); now && now != blob) {
             const ParsedShape* found = parseBlob(blobManager(), now);
             // One that is no shape does not take the place of one at hand
@@ -1254,16 +1267,25 @@ void PropertyPartShape::serveFromBlob()
     }
 }
 
-void PropertyPartShape::setRestoreShort(bool on)
+void PropertyPartShape::setRestoreShort(bool on, const std::string& why)
 {
     if (on && !_RestoreShort) {
         auto owner = Base::freecad_dynamic_cast<App::DocumentObject>(getContainer());
         FC_ERR((owner ? owner->Label.getStrValue() : getFullName())
-               << ": there is not enough memory to read its shape. The shape is still in the file, "
+               << ": "
+               << (why.empty() ? "there is not enough memory to read its shape"
+                               : "its shape is not read yet, as " + why)
+               << ". The shape is still in the file, "
                   "and is read when it is needed");
     }
     _RestoreShort = on;
 }
+
+namespace
+{
+/// The shape Save() writes that could not be read: nobody reads it on the way
+thread_local const PropertyPartShape* writtenUnread = nullptr;
+}  // namespace
 
 void PropertyPartShape::ensureRestored() const
 {
@@ -1284,18 +1306,25 @@ void PropertyPartShape::ensureRestored() const
         // back this way.
         if (!_blob)
             return;
+        // Being written without it (Save())
+        if (writtenUnread == this)
+            return;
         // Cleared before serving: whatever runs below reads the property
         // again, and must find a settled state instead of re-entering.
         self->_RestorePending = false;
         const std::string hash = _RestoreHash;
-        // Still to be read, once there is memory for it
-        const auto stillPending = [&]() {
+        // Still to be read, once there is memory for it, or its file can be
+        const auto stillPending = [&](const std::string& why = {}) {
             self->_RestoreHash = hash;
             self->_RestorePending = true;
-            self->setRestoreShort(true);
+            self->setRestoreShort(true, why);
         };
         try {
             self->serveFromBlob();
+        }
+        catch (const Base::NotReadNowError& e) {
+            stillPending(e.getMessage());
+            throw;
         }
         catch (const Base::MemoryException&) {
             stillPending();
@@ -1935,9 +1964,38 @@ void PropertyPartShape::getPaths(std::vector<App::ObjectIdentifier> &paths) cons
     //                 << App::ObjectIdentifier::Component::SimpleComponent(App::ObjectIdentifier::String("Volume")));
 }
 
+const Base::LostDocFile* PropertyPartShape::lostForSave() const
+{
+    if (const Base::LostDocFile* lost = lostDocFile())
+        return lost;
+    if (!_RestorePending || !_blob || !_unreadIn
+        || _unreadIn != blobManager().saveGeneration())
+        return nullptr;
+    _unreadFile = Base::LostDocFile(_blob->hash());
+    return &_unreadFile;
+}
+
 void PropertyPartShape::beforeSave(Base::Writer &writer) const
 {
-    ensureRestored();
+    try {
+        ensureRestored();
+    }
+    catch (const Base::NotReadNowError&) {
+        // Its file stays where the save is to its own folder; else the save says
+        // what it cannot read, or goes without (Document::checkFilesRead()). One
+        // of those it borrows from: nothing says that
+        if (!_blob || !_blob->isRefused())
+            throw;
+        // With its kind, or the save would give it another name, and need its bytes
+        App::BlobReferrer referrer = App::FileBlobManager::referrerOf(this);
+        referrer.ext = "." + _blob->extension();
+        blobManager().noteReferenced(_blob, referrer);
+        blobManager().keepAll();
+        _unreadIn = blobManager().saveGeneration();
+        _HasherIndex = 0;
+        _SaveHasher = false;
+        return;
+    }
     // Whatever position a previous save left is about to be answered by this
     // one -- and no save writes a store any more, so the answer is always the
     // blob below. A stale position would send Save() to a store this file
@@ -1952,7 +2010,7 @@ void PropertyPartShape::beforeSave(Base::Writer &writer) const
     // this pass is the last point at which the set can still grow.
     // Of a value without its file there is nothing to store.
     // What there is of one that cannot be read goes back where it was
-    const Base::LostDocFile *lost = lostDocFile();
+    const Base::LostDocFile *lost = lostForSave();
     if (usesBlob(writer) && !lost) {
         makeBlob(writer);
         noteBlob(writer);
@@ -1975,6 +2033,13 @@ void PropertyPartShape::beforeSave(Base::Writer &writer) const
 
 void PropertyPartShape::Save (Base::Writer &writer) const
 {
+    struct Unread
+    {
+        const PropertyPartShape* outer {writtenUnread};
+        ~Unread() { writtenUnread = outer; }
+    } unread;
+    if (!lostDocFile() && lostForSave())
+        writtenUnread = this;
     ensureRestored();
     //See SaveDocFile(), RestoreDocFile()
     writer.Stream() << writer.ind() << "<Part";
@@ -2050,7 +2115,7 @@ void PropertyPartShape::Save (Base::Writer &writer) const
     // The top level location, taken off the geometry below and written here
     // instead (docs/SharedShapeStorage.md sec 11.4). Absent means the geometry
     // carries its own location, which is what every schema below 5 writes.
-    const Base::LostDocFile *lost = lostDocFile();
+    const Base::LostDocFile *lost = lostForSave();
     const TopLoc_Location loc = lost ? _RestoreLoc
         : stripsLocation(writer) ? _Shape.getShape().Location() : TopLoc_Location();
     if (!isIdentityLocation(loc))
@@ -2072,9 +2137,9 @@ void PropertyPartShape::Save (Base::Writer &writer) const
         // written, least of all an empty shape under the name of it
         writer.Stream() << " hash=\"" << lostHash << "\"/>\n";
     } else if (lost) {
-        // By the name of a file, which addFile() keeps and does not write
+        // By the name of a file, which addLostFile() keeps and does not write
         writer.Stream() << " file=\""
-            << writer.addFile(getFileName(binary?".bin":".brp"), this)
+            << writer.addLostFile(getFileName(binary?".bin":".brp"), *lost)
             << "\"/>\n";
     } else if (_blob && writer.getMode("BlobRef")) {
         // A writer that wants the content's hash and not the content: the
@@ -2159,7 +2224,7 @@ void PropertyPartShape::checkedByMigration()
     // transaction has open takes the value before, so undoing the migration
     // asks again; and the shape, which is the same, is not drawn again.
     // Which is no new value either: one without its file stays so
-    const Base::LostDocFile *lost = lostDocFile();
+    const Base::LostDocFile *lost = lostForSave();
     const Base::LostDocFile kept = lost ? *lost : Base::LostDocFile();
     aboutToSetValue();
     if (!kept.empty())

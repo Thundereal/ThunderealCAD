@@ -178,7 +178,7 @@ public:
     bool isRestorePending() const override { return _RestorePending; }
     void setRestorePending(bool on) override { _RestorePending = on; }
     bool isRestoreShort() const override { return _RestorePending && _RestoreShort; }
-    void setRestoreShort(bool on) override;
+    void setRestoreShort(bool on, const std::string& why = {}) override;
     //@}
 
     /** @name Blob storage (docs/SharedShapeStorage.md sec 12.3)
@@ -346,6 +346,14 @@ private:
     /// so (takeOutsideEdits()), unless it has another shape by then
     bool _namesGone = false;
     void giveUpNames(const App::FileBlobManager& manager);
+    /** lostDocFile(), or the file of a value that the save in progress could not read:
+     * written by its hash, with what is known of it. The file stays in the folder,
+     * or the save goes without it (Document::LeaveOutUnread).
+     */
+    const Base::LostDocFile* lostForSave() const;
+    /// The save that could not read it (FileBlobManager::saveGeneration())
+    mutable uint64_t _unreadIn {0};
+    mutable Base::LostDocFile _unreadFile;
     /** The shape's congruence invariants (CongruenceIndex::find), and the
      * shape they were taken of: kept from one save to the next while the
      * shape is the same, which is most of what a save of unchanged shapes

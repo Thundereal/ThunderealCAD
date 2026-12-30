@@ -459,3 +459,120 @@ class TestIFCUnread(_Base):
         self.imported(self.path)
         self.assertEqual(len([line for line in said if "'flat " in line]), 20, said)
         self.assertEqual(len([line for line in said if "5 more objects" in line]), 1, said)
+
+
+@unittest.skipUnless(has_ifcopenshell(), "no IfcOpenShell")
+class TestIFCInfrastructure(_Base):
+    """A bridge with a sign that is placed along a line, in IFC4X3 (register 1438)"""
+
+    def setUp(self):
+        super().setUp()
+        f = File()
+        f.product("bridge", f.extruded(4, 1, 1), kind="IFCBRIDGE", more="$,$,$")
+        # at 7 along the line, once 100 m aside with that; the coordinates of the last are its own
+        aside = f.add("IFCAXIS2PLACEMENT3D(%s,$,$)", f.point(0, 100, 0))
+        aside = f.add("IFCLOCALPLACEMENT($,%s)", aside)
+        at = f.add("IFCAXIS2PLACEMENT3D(%s,$,$)", f.point(7, 0, 0))
+        line = f.add("IFCPOLYLINE((%s,%s))", f.point(0, 0, 0), f.point(20, 0, 0))
+        along = f.add("IFCPOINTBYDISTANCEEXPRESSION(IFCLENGTHMEASURE(7.),$,$,$,%s)", line)
+        along = f.add("IFCAXIS2PLACEMENTLINEAR(%s,$,$)", along)
+        ground = f.place
+        for name, relative, coordinates in (
+            ("sign", "$", "$"),
+            ("sign aside", aside, "$"),
+            ("sign aside, by coordinates", aside, at),
+        ):
+            f.place = f.add("IFCLINEARPLACEMENT(%s,%s,%s)", relative, along, coordinates)
+            f.product(name, f.facets(), kind="IFCSIGN")
+        f.place = ground
+        self.path = os.path.join(self.dir, "bridge.ifc")
+        f.write(self.path, "IFC4X3_ADD2")
+        self.said = []
+        FreeCAD.Console.AttachObserver(self.hear)
+        self.addCleanup(FreeCAD.Console.DetachObserver, self.hear)
+
+    def hear(self, notifier, message, level):
+        if level in ("Warning", "Error"):
+            self.said.append(message.strip())
+
+    def check(self, read):
+        shapes = read(self.path)
+        for name, volume, corner in (
+            ("bridge", 4, (0, 0, 0)),
+            ("sign", 6, (7, 0, 0)),
+            ("sign aside", 6, (7, 100, 0)),
+            ("sign aside, by coordinates", 6, (7, 100, 0)),
+        ):
+            with self.subTest(shape=name):
+                self.assertAlmostEqual(shapes[name].Volume, volume, 4)
+                box = shapes[name].BoundBox
+                for one, other in zip((box.XMin, box.YMin, box.ZMin), corner):
+                    self.assertAlmostEqual(one, other, 4)
+
+    def placements(self):
+        import ifcopenshell
+
+        self.file = ifcopenshell.open(self.path)
+        return self.file.by_type("IfcLinearPlacement")
+
+    def testTheFallbackOfALinearPlacement(self):
+        """... for an ifcopenshell that does not find the place"""
+        from importers import importIFCHelper
+
+        found = importIFCHelper.getMappedPlacement
+        self.addCleanup(setattr, importIFCHelper, "getMappedPlacement", found)
+        importIFCHelper.getMappedPlacement = lambda placement: None
+        places = [importIFCHelper.getPlacement(p).Base for p in self.placements()]
+        self.assertEqual([tuple(p) for p in places], [(0, 0, 0), (0, 1e5, 0), (7000, 1e5, 0)])
+        known = [importIFCHelper.isPlaceKnown(p) for p in self.placements()]
+        self.assertEqual(known, [False, False, True])
+
+    def testOnAGrid(self):
+        """Told once for the file by native IFC, where such an object is made"""
+        f = File()
+        axes = []
+        for tag, one, other in (("A", (3, 0), (3, 9)), ("1", (0, 4), (9, 4))):
+            line = f.add("IFCPOLYLINE((%s,%s))", f.point(*one), f.point(*other))
+            axes.append(f.add("IFCGRIDAXIS('%s',%s,.T.)", tag, line))
+        guid = "6YvctVUKr0kugbFTf53O9L"
+        f.add("IFCGRID('%s',$,$,$,$,%s,$,(%s),(%s),$,$)", guid, f.place, *axes)
+        cross = f.add("IFCVIRTUALGRIDINTERSECTION((%s,%s),(0.,0.))", *axes)
+        ground, f.place = f.place, f.add("IFCGRIDPLACEMENT(%s,$)", cross)
+        for name in ("column", "column 2"):
+            f.product(name, f.facets(), kind="IFCCOLUMN")
+        f.place = ground
+        f.write(self.path, "IFC4")
+        self.native(self.path)
+        said = [line for line in self.said if "grid" in line]
+        self.assertEqual(len(said), 1, self.said)
+        self.assertIn("2 objects are placed on a grid", said[0])
+        self.assertIn("column, column 2", said[0])
+
+    def checkClassesTold(self):
+        self.assertEqual(len(self.said), 1, self.said)
+        self.assertIn("IfcBridge, IfcSign", self.said[0])
+
+    def testImported(self):
+        self.check(self.imported)
+        self.checkClassesTold()
+
+    def testImportedOneByOne(self):
+        self.check(self.importedOneByOne)
+        self.checkClassesTold()
+
+    def testOpenedAsIFC(self):
+        from importers import importIFCHelper
+
+        self.check(self.native)
+        self.assertEqual(self.said, [])
+        for obj in FreeCAD.ActiveDocument.Objects:
+            with self.subTest(shape=obj.Label):
+                self.assertNotIn("Invalid", obj.State)
+        # The object's own place, too, not the one of the shape that is read after it
+        for placement in self.placements():
+            at = importIFCHelper.getPlacement(placement).Base
+            self.assertAlmostEqual(at.x, 7000, 4)
+            self.assertAlmostEqual(at.y, 100000 if placement.PlacementRelTo else 0, 4)
+        classes = {obj.Label: getattr(obj, "Class", "") for obj in FreeCAD.ActiveDocument.Objects}
+        self.assertEqual(classes["bridge"], "IfcBridge")
+        self.assertEqual(classes["sign"], "IfcSign")

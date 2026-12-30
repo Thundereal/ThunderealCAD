@@ -5,6 +5,8 @@
 
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <thread>
 #ifdef _WIN32
 #include <process.h>
 #include <windows.h>
@@ -203,6 +205,85 @@ TEST_F(DocumentTest, liveImportUserEditSuspendedForTheLoadItself)
     }
     EXPECT_FALSE(App::Document::isUserEditing());
     doc()->setStatus(App::Document::LiveImport, false);
+}
+
+// What the user clicks while a command's import runs is refused, and neither
+// that click's guard nor the importing command's takes the import back (1483)
+TEST_F(DocumentTest, liveImportStepOutlivesTheClicksRefusedMeanwhile)
+{
+    auto& app = App::GetApplication();
+    doc()->setUndoMode(1);
+    doc()->clearUndos();
+    doc()->setStatus(App::Document::LiveImport, true);
+    app.setActiveTransaction("Import");
+    {
+        App::Document::UserEditGuard command;
+        App::Document::UserEditSuspend loading;
+        for (const char* name : {"first", "second"}) {
+            ASSERT_NE(doc()->addObject("App::FeatureTest", name), nullptr);
+            App::Document::UserEditGuard clicked;
+            EXPECT_THROW(doc()->addObject("App::FeatureTest", "clicked"), Base::AbortException);
+        }
+    }
+    app.closeActiveTransaction();
+    doc()->setStatus(App::Document::LiveImport, false);
+
+    EXPECT_NE(doc()->getObject("first"), nullptr);
+    EXPECT_NE(doc()->getObject("second"), nullptr);
+    EXPECT_EQ(doc()->getAvailableUndoNames(), std::vector<std::string> {"Import"});
+}
+
+// ... where one that is refused with no import around it leaves nothing (308)
+TEST_F(DocumentTest, userEditRefusedTakesItsOwnStepBack)
+{
+    auto& app = App::GetApplication();
+    auto obj = doc()->addObject("App::FeatureTest", "obj");
+    doc()->setUndoMode(1);
+    doc()->clearUndos();
+    app.setActiveTransaction("Edit");
+    {
+        App::Document::UserEditGuard command;
+        ASSERT_NE(doc()->addObject("App::FeatureTest", "before"), nullptr);
+        doc()->setStatus(App::Document::LiveImport, true);
+        EXPECT_THROW(obj->Label.setValue("refused"), Base::AbortException);
+        doc()->setStatus(App::Document::LiveImport, false);
+    }
+    app.closeActiveTransaction();
+
+    EXPECT_EQ(doc()->getObject("before"), nullptr);
+    EXPECT_TRUE(doc()->getAvailableUndoNames().empty());
+}
+
+// Suspended by a script inside a command and given back after it or inside
+// another one, or in a thread of the script's own
+TEST_F(DocumentTest, userEditSuspendGivesBackWhatStandsThen)
+{
+    std::unique_ptr<App::Document::UserEditSuspend> loading;
+    {
+        App::Document::UserEditGuard command;
+        loading = std::make_unique<App::Document::UserEditSuspend>();
+        EXPECT_FALSE(App::Document::isUserEditing());
+    }
+    loading.reset();
+    EXPECT_FALSE(App::Document::isUserEditing());
+
+    loading = std::make_unique<App::Document::UserEditSuspend>();
+    {
+        App::Document::UserEditGuard other;
+        loading.reset();
+        EXPECT_TRUE(App::Document::isUserEditing());
+    }
+    EXPECT_FALSE(App::Document::isUserEditing());
+
+    {
+        App::Document::UserEditGuard command;
+        std::thread([] {
+            App::Document::UserEditSuspend inThread;
+            EXPECT_FALSE(App::Document::isUserEditing());
+        }).join();
+        EXPECT_TRUE(App::Document::isUserEditing());
+    }
+    EXPECT_FALSE(App::Document::isUserEditing());
 }
 
 

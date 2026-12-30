@@ -6141,7 +6141,8 @@ struct UserEditSuspended
     /// meanwhile joins it, and does not take it along when it is refused
     int transaction;
 };
-/// One each, the innermost last
+/// One each, the innermost last. The main thread's only, as the guards are: a
+/// script's own thread that loads a document keeps to the one flag
 std::vector<UserEditSuspended> s_userEditSuspended;
 /// How many of them stood when each guard that stands was raised
 std::vector<std::size_t> s_userEditGuards;
@@ -6208,6 +6209,10 @@ Document::UserEditGuard::~UserEditGuard()
 Document::UserEditSuspend::UserEditSuspend()
     : saved(s_userEditing)
 {
+    if (!Application::isMainThread()) {
+        s_userEditing = false;
+        return;
+    }
     int transaction = 0;
     GetApplication().getActiveTransaction(&transaction);
     s_userEditSuspended.push_back({this, s_userEditing, s_userEditRefused, transaction});
@@ -6217,6 +6222,10 @@ Document::UserEditSuspend::UserEditSuspend()
 
 Document::UserEditSuspend::~UserEditSuspend()
 {
+    if (!Application::isMainThread()) {
+        s_userEditing = saved;
+        return;
+    }
     auto it = std::find_if(s_userEditSuspended.begin(), s_userEditSuspended.end(),
                            [this](const auto &v) { return v.owner == this; });
     if (it == s_userEditSuspended.end()) {

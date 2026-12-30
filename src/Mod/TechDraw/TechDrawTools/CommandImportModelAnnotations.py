@@ -21,16 +21,17 @@ import FreeCADGui as Gui
 translate = App.Qt.translate
 
 
-def tell(command, results, box=False):
+def tell(command, results, box=False, whole=()):
     """Say, in a notice the user sees, what \a results -- [(view, what
     TechDrawPMI.importAnnotations returned)] -- did not bring over, and why;
     nothing when everything is there (register 873). With \a box in a box that
     stays until it is closed, with how many are shown and what helps, and in
-    the Report view (register 1124)"""
+    the Report view (register 1124). And which of the PMI views, \a whole their
+    names, are drawn whole though cut open (register 1481)"""
     import TechDrawPMI
 
     results = [(view, got) for view, got in results if got is not None]
-    if not results:
+    if not results and not whole:
         return
     context = "TechDraw_ImportModelAnnotations"
     left = TechDrawPMI.leftOut(results)
@@ -59,7 +60,7 @@ def tell(command, results, box=False):
                      if came else
                      translate(context, "None of the 3D model's annotations came over"))
         lines += ["- " + words[why] % n for why, n in left]
-    elif not kept and not any(any(got) for _view, got in results):
+    elif results and not kept and not any(any(got) for _view, got in results):
         # A view drawn from a PMI view takes the annotations that are in that
         # one: where none is, that is why, not the model (register 1124)
         empty = TechDrawPMI.emptyViews(
@@ -76,9 +77,15 @@ def tell(command, results, box=False):
     if kept:
         lines.append(translate(context, "Marks you moved, left as they are though the view no "
                                         "longer shows their face: %d") % kept)
-    if not lines:
+    tilted = [] if not whole else [
+        translate(context, "Drawn whole and not cut open, because the cut is tilted against the "
+                           "PMI view: {}").format(", ".join(whole)),
+        translate(context, "To get a section, choose Set Up Clipping in the PMI view's menu, press "
+                           "Face the Reader there, and then use Sync PMI Views.")]
+    if not lines and not tilted:
         return
     if not box:
+        lines += tilted
         App.Console.PrintTranslatedUserWarning(command, "\n".join(lines) + "\n")
         return
     shown = set()
@@ -94,6 +101,8 @@ def tell(command, results, box=False):
         lines += ["", translate(context, "To have them on a drawing, turn the model so that they "
                                          "face you, make a PMI view there, and draw that one "
                                          "too.")]
+    if tilted:
+        lines += ([""] if lines else []) + tilted
     text = "\n".join(lines)
     App.Console.PrintWarning("%s: %s\n" % (command, text))
     if App.GuiUp:

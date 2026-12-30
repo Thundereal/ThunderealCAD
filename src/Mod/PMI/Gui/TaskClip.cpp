@@ -28,11 +28,13 @@
 #include <cmath>
 
 #include <QCheckBox>
+#include <QCoreApplication>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QSignalBlocker>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -106,6 +108,10 @@ SbVec3f sb(const Base::Vector3d& v)
 {
     return {float(v.x), float(v.y), float(v.z)};
 }
+
+/// How square to the reader a cut must be for a section: 1 deg, as
+/// TechDrawPMI.PARALLEL
+const double SquareTo = std::cos(Base::toRadians(1.0));
 
 /// The side that is cut away
 Base::Vector3d sideOf(const Base::Placement& plane)
@@ -271,10 +277,55 @@ PMI::View* TaskClip::view() const
 
 void TaskClip::say(const QString& what)
 {
-    _hint->setText(what.isEmpty() && !_show->isChecked() ? QString()
-                   : what.isEmpty()
-                       ? tr("Drag the blue arrow to move the cut, a ring to tilt it.")
-                       : what);
+    _saying = what;
+    showHint();
+}
+
+namespace
+{
+QString dragHint()
+{
+    return QCoreApplication::translate("PMIGui::TaskClip",
+                                       "Drag the blue arrow to move the cut, a ring to tilt it.");
+}
+
+QString tiltedHint()
+{
+    return QCoreApplication::translate("PMIGui::TaskClip",
+                                       "Tilted: a drawing page shows this view whole. \"Face the "
+                                       "Reader\" makes it a section.");
+}
+}  // namespace
+
+void TaskClip::showHint()
+{
+    _hint->setText(!_saying.isEmpty()     ? _saying
+                   : isTilted()           ? tiltedHint()
+                   : _show->isChecked()   ? dragHint()
+                                          : QString());
+}
+
+bool TaskClip::isTilted() const
+{
+    auto view = this->view();
+    return view && view->Clip.getValue()
+        && std::fabs(sideOf(view->ClipPlane.getValue()) * readerOf(view).multVec(Z)) < SquareTo;
+}
+
+/// The hint's place is as high as the longer of the two: the panel stands
+/// still as one comes for the other in a drag
+void TaskClip::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    const QMargins m = _hint->contentsMargins();
+    const int width = std::max(1, _hint->width() - m.left() - m.right() - 2 * _hint->margin());
+    int high = 0;
+    for (const auto& text : {dragHint(), tiltedHint()}) {
+        high = std::max(high, _hint->fontMetrics()
+                                  .boundingRect(0, 0, width, 1000, Qt::TextWordWrap, text)
+                                  .height());
+    }
+    _hint->setMinimumHeight(high + m.top() + m.bottom() + 2 * _hint->margin());
 }
 
 Base::Vector3d TaskClip::middle(double& size) const
@@ -490,6 +541,7 @@ void TaskClip::showFields()
         w->setEnabled(on);
     }
     showThrough();
+    showHint();
 }
 
 /// Greyed, and why, where the handle is in the way of picking what it takes

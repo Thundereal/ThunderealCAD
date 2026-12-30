@@ -105,6 +105,11 @@ private:
     void showThrough();
     void onSelectionChanged(const Gui::SelectionChanges& what) override;
     void say(const QString& what);
+    void showHint();
+    /// Whether the cut does not face the reader, from either side: a drawing
+    /// page has no section for it (TechDrawPMI._plan())
+    bool isTilted() const;
+    void resizeEvent(QResizeEvent* event) override;
     /// The part as the 3D view shows it: its middle, and how large it is
     Base::Vector3d middle(double& size) const;
     /// What the plane is by the handle now
@@ -127,6 +132,8 @@ private:
     /// The step of the drag that goes on, once it has moved the cut
     int _step = 0;
     bool _busy = false;
+    /// What there is to say of the last thing done, before any hint
+    QString _saying;
     /// Many selected in one go are looked at once
     QTimer _selected;
     Base::Placement _first;

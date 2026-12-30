@@ -1375,6 +1375,8 @@ void PropertyPartShape::ensureRestored() const
         self->_RestorePending = false;
         owner->getDocument()->restoreDeferredFile(self);
     }
+    if (_RestoreShort && owner && owner->isAttachedToDocument())
+        owner->getDocument()->readAfterAll(owner);
     self->_RestoreShort = false;
     // The shape-content expansion Feature::onDocumentRestored() left for
     // the shape's arrival.

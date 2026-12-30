@@ -418,10 +418,6 @@ bool AppearanceList::noteTextureBlobs(FileBlobManager &manager,
             if (value.maps[slot].empty()) {
                 continue;
             }
-            if (it == rd().textureBlobs.end()) {
-                whole = false;
-                continue;
-            }
             // The referrer NAMES the file, so each slot passes its own --
             // "Box.ShapeAppearance.normal" rather than a numbered collision.
             // Noting the same blob again adds to its referrer list, which is
@@ -430,6 +426,12 @@ bool AppearanceList::noteTextureBlobs(FileBlobManager &manager,
             if (!named.name.empty()) {
                 named.name += ".";
                 named.name += SurfaceTexture::slotName(slot);
+            }
+            if (it == rd().textureBlobs.end()) {
+                whole = false;
+                // What there is of a damaged one goes back as it was
+                manager.noteUnread(value.maps[slot], named);
+                continue;
             }
             manager.noteReferenced(it->second, named);
         }

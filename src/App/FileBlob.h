@@ -80,6 +80,7 @@ struct FilesNotRead
     };
     std::vector<File> files;    ///< of present values
     std::size_t older {0};      ///< files that the history alone names
+    bool archive {false};       ///< parts of the document's one file, not files of a folder
     bool empty() const
     {
         return files.empty() && !older;

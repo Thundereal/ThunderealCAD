@@ -3068,8 +3068,11 @@ bool Document::runSave(const App::Document* doc, const std::string& call, bool h
             named = QObject::tr("%1 and %n more", "objects", more).arg(named);
         QStringList what;
         if (!files.files.empty())
-            what << QObject::tr("%n file(s) of the document's folder cannot be read now, of: %1", "",
-                                static_cast<int>(files.files.size())).arg(named);
+            what << (files.archive
+                         ? QObject::tr("%n part(s) of the document's file cannot be read now, of: %1",
+                                       "", static_cast<int>(files.files.size()))
+                         : QObject::tr("%n file(s) of the document's folder cannot be read now, of: "
+                                       "%1", "", static_cast<int>(files.files.size()))).arg(named);
         if (files.older)
             what << QObject::tr("%n file(s) of older states in the document's history cannot be "
                                 "read now", "", static_cast<int>(files.older));
@@ -3078,6 +3081,10 @@ bool Document::runSave(const App::Document* doc, const std::string& call, bool h
                         getMainWindow());
         box.setTextFormat(Qt::PlainText);
         box.setInformativeText(
+            files.archive ?
+            QObject::tr("The disk may be failing, or another program may hold the file. Nothing was "
+                        "saved yet.\n\nSave without them? They will be missing in what is saved. "
+                        "Saved in the same place, they are gone for good.") :
             QObject::tr("Another program may have them open, or the folder is not to be reached. "
                         "Nothing was saved yet.\n\nSave without them? They will be missing in what "
                         "is saved. The open document keeps them, and a later save has them again "

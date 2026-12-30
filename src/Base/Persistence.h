@@ -24,7 +24,9 @@
 #ifndef APP_PERSISTENCE_H
 #define APP_PERSISTENCE_H
 
+#include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -40,7 +42,7 @@ class XMLReader;
 /** An entry of an archive as the archive has it, compressed or not. One that
  * cannot be read is kept so, and saved again as it was (register 1343).
  */
-struct StoredEntry
+struct BaseExport StoredEntry
 {
     /// Zip method: 0 stored, 8 deflate, 93 zstd.
     int method {0};
@@ -49,6 +51,33 @@ struct StoredEntry
     std::uint64_t size {0};
     std::string data;
 
+    /// What became of asking for the bytes again
+    enum class Fetched
+    {
+        Read,
+        Refused,    ///< there, and not to be read now
+        Gone        ///< not there any more, or another
+    };
+    /** Its bytes could not be read, as where the disk fails: neither lost nor damaged,
+     * and asked for again by this when somebody needs them (fetch()). Fills in the
+     * entry it is given.
+     */
+    void setLater(std::function<Fetched(StoredEntry&)> how);
+    /// Whether the bytes are here, asked for again where they were not
+    bool fetch() const;
+    /// Whether they are still to be read, after a fetch()
+    bool isRefused() const
+    {
+        return static_cast<bool>(later);
+    }
+    /// Whether any entry there is has bytes that are still to be read
+    static bool anyLater();
+
+    StoredEntry() = default;
+    StoredEntry(const StoredEntry&) = delete;
+    StoredEntry& operator=(const StoredEntry&) = delete;
+    ~StoredEntry();
+
     /** Where a document is a folder, the file beside the one that has the name:
      * an archive of this entry alone. A file says nothing of what it should be.
      */
@@ -56,6 +85,10 @@ struct StoredEntry
     {
         return name + ".unread.zip";
     }
+
+private:
+    std::function<Fetched(StoredEntry&)> later;
+    bool gone {false};
 };
 
 /// The file a value was in and is not read from: lost, or in the document and

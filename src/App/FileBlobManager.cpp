@@ -2719,7 +2719,9 @@ bool FileBlobManager::restoreFromArchive(const std::string& source)
                         throw;
                     }
                     catch (const Base::Exception& e) {
+                        // Its list was read a moment ago
                         e.ReportException();
+                        stored = Base::ZipFileReader::laterEntry(source, entry.name);
                     }
                 }
                 unreadRestored(should->first, should->second.hash, std::move(stored));
@@ -3456,7 +3458,7 @@ void FileBlobManager::noteUnread(const std::string& hash,
                                  std::shared_ptr<const Base::StoredEntry> stored,
                                  const BlobReferrer& referrer)
 {
-    if (!stored || BlobRecorder::current()) {
+    if (!stored || BlobRecorder::current() || !stored->fetch()) {
         return;
     }
     std::lock_guard<std::mutex> guard(_mutex);
@@ -3471,6 +3473,11 @@ void FileBlobManager::noteUnread(const std::string& hash,
     if (!referrer.name.empty()) {
         file.referrers.push_back(std::to_string(referrer.id) + ":" + referrer.name);
     }
+}
+
+void FileBlobManager::noteUnread(const std::string& hash, const BlobReferrer& referrer)
+{
+    noteUnread(hash, lostFile(hash).stored, referrer);
 }
 
 void FileBlobManager::setSource(std::function<FileBlobHandle(const std::string&)> source)

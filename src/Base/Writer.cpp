@@ -429,7 +429,13 @@ const std::string& Writer::addLostFile(const char* Name, const LostDocFile& lost
         FileNameSet.insert(kept);
     }
     FileNames.push_back(kept);
-    if (lost.stored) {
+    if (lost.stored && !lost.stored->fetch() && lost.stored->isRefused()
+        && getMode("CheckFilesRead") && !getMode("LeaveOutUnread")) {
+        THROWM(NotReadNowError,
+               "Not saved: '" + lost.name + "' of the document cannot be read now. Try again once "
+               "it can be read");
+    }
+    if (lost.stored && lost.stored->fetch()) {
         UnreadList.push_back({kept, lost.stored, FileList.size()});
     }
     return FileNames.back();

@@ -1882,10 +1882,22 @@ Base::ZipFileReader::storedEntry(const std::string &name) const
     in.clear();
     in.seekg(0, std::ios::end);
     const std::uint64_t end = std::uint64_t(std::streamoff(in.tellg()));
+    // Bytes that are there and do not come are the disk's, or another program's
+    // that keeps them: no damage, and there to be asked for again
+    const auto refused = [&]() -> std::shared_ptr<const StoredEntry> {
+        auto entry = laterEntry(getFileName(), name);
+        entry->method = listed.method;
+        entry->crc = listed.crc;
+        entry->size = listed.size;
+        return entry;
+    };
     unsigned char header[30];
     in.seekg(listed.offset);
-    if (!in.read(reinterpret_cast<char*>(header), sizeof(header)))
+    if (!in.read(reinterpret_cast<char*>(header), sizeof(header))) {
+        if (std::uint64_t(listed.offset) + sizeof(header) <= end)
+            return refused();
         return {};
+    }
     // The entry's own header has the length of what comes before its data. Where
     // that is damaged as well, this program writes nothing but the name there
     const bool sound = zipLe32(header) == 0x04034b50 && zipLe16(header + 26) == name.size();
@@ -1900,7 +1912,42 @@ Base::ZipFileReader::storedEntry(const std::string &name) const
     entry->data.resize(static_cast<std::size_t>(listed.packed));
     in.seekg(std::streamoff(start));
     if (!in.read(entry->data.data(), std::streamsize(listed.packed)))
-        return {};
+        return refused();
+    return entry;
+}
+
+std::shared_ptr<Base::StoredEntry>
+Base::ZipFileReader::laterEntry(const std::string &fileName, const std::string &name)
+{
+    auto entry = std::make_shared<StoredEntry>();
+    entry->setLater([fileName, name](StoredEntry &wanted) {
+        // On a drive that dropped there is no file, and none was taken away
+        if (!FileInfo(fileName).exists())
+            return StoredEntry::Fetched::Refused;
+        std::shared_ptr<const StoredEntry> found;
+        try {
+            const ZipFileReader again(fileName);
+            if (!again.hasEntry(name))
+                return StoredEntry::Fetched::Gone;
+            found = again.storedEntry(name);
+        }
+        catch (const Base::MemoryException &) {
+            throw;
+        }
+        catch (const Base::Exception &) {
+            return StoredEntry::Fetched::Refused;
+        }
+        if (found && found->isRefused())
+            return StoredEntry::Fetched::Refused;
+        // The file may have been written since, by a save of this document
+        if (!found || (wanted.crc && (found->crc != wanted.crc || found->size != wanted.size)))
+            return StoredEntry::Fetched::Gone;
+        wanted.method = found->method;
+        wanted.crc = found->crc;
+        wanted.size = found->size;
+        wanted.data = found->data;
+        return StoredEntry::Fetched::Read;
+    });
     return entry;
 }
 
@@ -2010,6 +2057,7 @@ Base::FileReader::FileReader(const Base::FileInfo &fi,
         const std::string &name, Base::XMLReader *parent)
     :Base::Reader(name.size()?name:fi.fileName(),parent)
     ,_dir(fi.dirPath())
+    ,_path(fi.filePath())
     ,_stream(fi,std::ios::in|std::ios::binary)
 {
     this->rdbuf(_stream.rdbuf());
@@ -2021,11 +2069,29 @@ std::shared_ptr<const Base::StoredEntry> Base::FileReader::storedEntry()
     _stream.clear();
     _stream.seekg(0);
     entry->data.assign(std::istreambuf_iterator<char>(_stream), std::istreambuf_iterator<char>());
-    if (_stream.bad())
-        return {};
-    entry->size = entry->data.size();
-    entry->crc = static_cast<std::uint32_t>(
-        crc32_z(0, reinterpret_cast<const Bytef*>(entry->data.data()), entry->data.size()));
+    const FileInfo file(_path);
+    const auto whole = [](StoredEntry &read) {
+        read.size = read.data.size();
+        read.crc = static_cast<std::uint32_t>(
+            crc32_z(0, reinterpret_cast<const Bytef*>(read.data.data()), read.data.size()));
+    };
+    if (_stream.bad() || entry->data.size() < file.size()) {
+        // The disk's, or another program's that keeps them: asked for again later
+        entry->data.clear();
+        entry->setLater([file, whole](StoredEntry &wanted) {
+            Base::ifstream again(file, std::ios::in | std::ios::binary);
+            std::string data;
+            if (again)
+                data.assign(std::istreambuf_iterator<char>(again), std::istreambuf_iterator<char>());
+            if (!again || again.bad() || data.size() < file.size())
+                return StoredEntry::Fetched::Refused;
+            wanted.data = std::move(data);
+            whole(wanted);
+            return StoredEntry::Fetched::Read;
+        });
+        return entry;
+    }
+    whole(*entry);
     return entry;
 }
 

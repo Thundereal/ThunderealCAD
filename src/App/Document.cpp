@@ -4271,6 +4271,7 @@ void Document::clearDocument()
     setStatus(Document::PartialDoc,false);
 
     d->clearRecomputeLog();
+    d->notReadNow.clear();
     d->objectArray.clear();
     d->objectMap.clear();
     d->objectIdMap.clear();
@@ -5170,6 +5171,8 @@ void Document::Save (Base::Writer &writer) const
     beforeSave(writer);
     if (writer.getMode("CheckFilesRead")) {
         const auto folder = dynamic_cast<const Base::FileWriter*>(&writer);
+        if (d->leaveOutUnread)
+            writer.setMode("LeaveOutUnread");
         checkFilesRead(folder ? folder->getDirName() : std::string());
     }
     // What each object refers to now, for the objects kept below (sec 38.12).
@@ -6632,7 +6635,12 @@ void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
         // written, that error is gone with its reason where the value can be
         // read from what is saved here (register 1341)
         auto desc = getErrorDescription(*it);
-        if ((*it)->testStatus(ObjectStatus::Error) && !(desc && (*it)->whyLost() == desc)) {
+        // Nor one that only says that a value could not be read just then
+        // (register 1431)
+        const auto notNow = d->notReadNow.find((*it)->getID());
+        const bool passing = desc && notNow != d->notReadNow.end() && notNow->second == desc;
+        if ((*it)->testStatus(ObjectStatus::Error) && !passing
+            && !(desc && (*it)->whyLost() == desc)) {
             writer.Stream() << "Invalid=\"1\" ";
             if(desc)
                 writer.Stream() << "Error=\"" << Property::encodeAttribute(withoutFolders(desc))
@@ -7951,8 +7959,40 @@ const FilesNotRead& Document::getFilesNotRead() const
 
 void Document::checkFilesRead(const std::string& folder) const
 {
+    d->filesNotRead = getFileBlobManager().findNotRead(folder, d->leaveOutUnread);
+    noteNotGiven();
+    refuseNotRead();
+}
+
+void Document::noteNotGiven() const
+{
+    if (!Base::StoredEntry::anyLater())
+        return;
+    const auto look = [this](const PropertyContainer& container, long id) {
+        std::vector<Property*> props;
+        container.getPropertyList(props);
+        for (const auto prop : props) {
+            const Base::LostDocFile* lost = prop->lostDocFile();
+            if (!lost || !lost->stored || lost->stored->fetch() || !lost->stored->isRefused())
+                continue;
+            const char* name = prop->getName();
+            BlobReferrer referrer;
+            referrer.id = id;
+            referrer.name = name ? name : "";
+            d->filesNotRead.files.push_back(
+                {FileBlobManager::hashOfLostFile(lost->name).empty() ? lost->name : referrer.name,
+                 {referrer}});
+            d->filesNotRead.archive = true;
+        }
+    };
+    look(*this, 0);
+    for (auto obj : d->objectArray)
+        look(*obj, obj->getID());
+}
+
+void Document::refuseNotRead() const
+{
     const bool leaveOut = d->leaveOutUnread;
-    d->filesNotRead = getFileBlobManager().findNotRead(folder, leaveOut);
     if (d->filesNotRead.empty())
         return;
     const auto owner = [this](const FilesNotRead::File& file) {
@@ -7983,9 +8023,13 @@ void Document::checkFilesRead(const std::string& folder) const
     if (d->filesNotRead.older)
         text += (text.empty() ? "" : "; and ") + older;
     THROWM(Base::FileSystemError,
-           "Not saved: of the document's folder there cannot be read now " + text
-               + ". Another program may have it open, or the folder is not to be reached. Try "
-                 "again once it can be read, or save without it")
+           (d->filesNotRead.archive ? "Not saved: of the document's file there cannot be read now "
+                                    : "Not saved: of the document's folder there cannot be read now ")
+               + text
+               + (d->filesNotRead.archive
+                      ? ". The disk may be failing, or another program may hold the file. Try "
+                      : ". Another program may have it open, or the folder is not to be reached. Try ")
+               + "again once it can be read, or save without it")
 }
 
 void Document::mayReplaceOnSave(const std::string& file)
@@ -10671,15 +10715,22 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
     // without the value: it is no damage, and the entry stays parked, to be read
     // when it is asked for again. Else it would be an empty value for good, which
     // a save writes.
-    const auto stillParked = [&]() {
+    const auto stillParked = [&](const std::string& why = {}) {
         d->deferredFiles.emplace(std::make_pair(std::string(owner->getNameInDocument()),
                                                 std::string(prop->getName())), name);
         prop->setRestorePending(true);
-        prop->setRestoreShort(true);
+        prop->setRestoreShort(true, why);
     };
     std::unique_ptr<zipios::ZipInputStream> stream;
     const auto unreadable = [&]() {
-        Base::XMLReader::fileUnreadable({name, prop}, archive->storedEntry(name));
+        auto stored = archive->storedEntry(name);
+        if (stored && stored->isRefused()) {
+            // Nor is a disk that fails: parked still, and asked for again
+            const std::string why = "'" + name + "' cannot be read now from " + archive->getFileName();
+            stillParked(why);
+            THROWM(Base::NotReadNowError, why)
+        }
+        Base::XMLReader::fileUnreadable({name, prop}, std::move(stored));
     };
     try {
         stream = archive->openEntry(name);
@@ -10744,6 +10795,7 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
         }
     }
     prop->setRestoreShort(false);
+    readAfterAll(owner);
     tellLost(owner);
     FC_DURATION_PLUS(d->deferRestoreTime, tServe);
     // No change notification is replayed here: the serve runs before the
@@ -10762,6 +10814,18 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
     if (d->deferredFiles.empty())
         d->archiveReader.reset();
     return true;
+}
+
+void Document::readAfterAll(DocumentObject* obj)
+{
+    auto it = obj && !testStatus(Restoring) ? d->notReadNow.find(obj->getID())
+                                            : d->notReadNow.end();
+    if (it == d->notReadNow.end())
+        return;
+    const char* desc = getErrorDescription(obj);
+    if (desc && it->second == desc)
+        clearErrorDescription(obj);
+    d->notReadNow.erase(it);
 }
 
 void Document::tellLost(DocumentObject *obj)
@@ -10891,17 +10955,59 @@ void Document::flushDeferredFiles()
     // consolidated status bar reports. Retire it here and let the save's
     // sequence, which spans this loop, be the one the user sees.
     d->deferServeSeq.reset();
-    while (!d->deferredFiles.empty()) {
+    // Those that cannot be read now are all found before a save is refused for them
+    using Key = std::pair<std::string, std::string>;
+    std::vector<Key> refused;
+    while (true) {
+        const auto next = refused.empty() ? d->deferredFiles.begin()
+                                          : d->deferredFiles.upper_bound(refused.back());
+        if (next == d->deferredFiles.end())
+            break;
         if (d->saveSeq) {
             d->saveSeq->next();
         }
-        auto key = d->deferredFiles.begin()->first;
+        const Key key = next->first;
         auto oit = d->objectMap.find(key.first);
         App::Property *prop = oit == d->objectMap.end() ? nullptr
             : oit->second->getPropertyByName(key.second.c_str());
-        if (!prop || !prop->canDeferRestore() || !restoreDeferredFile(prop)) {
-            // Owner gone or renamed away -- nothing left to serve it to.
+        try {
+            if (!prop || !prop->canDeferRestore() || !restoreDeferredFile(prop)) {
+                // Owner gone or renamed away -- nothing left to serve it to.
+                d->deferredFiles.erase(key);
+            }
+        }
+        catch (const Base::NotReadNowError&) {
+            if (!d->saveSeq)
+                throw;
+            refused.push_back(key);
+        }
+    }
+    if (!refused.empty()) {
+        d->filesNotRead = {};
+        d->filesNotRead.archive = true;
+        for (const auto& key : refused) {
+            BlobReferrer referrer;
+            referrer.id = d->objectMap[key.first]->getID();
+            referrer.name = key.second;
+            d->filesNotRead.files.push_back({d->deferredFiles[key], {referrer}});
+        }
+        const bool leaveOut = d->leaveOutUnread;
+        if (!leaveOut)
+            noteNotGiven();    // all of them in one question
+        refuseNotRead();
+        // By the user's word without them: named still, as what a file lacks is
+        for (const auto& key : refused) {
+            if (!leaveOut)
+                break;
+            const std::string name = d->deferredFiles[key];
             d->deferredFiles.erase(key);
+            auto obj = d->objectMap[key.first];
+            if (auto prop = obj->getPropertyByName(key.second.c_str())) {
+                prop->setRestorePending(false);
+                Base::XMLReader::fileUnreadable(
+                    {name, prop}, Base::ZipFileReader::laterEntry(d->archiveReader->getFileName(), name));
+                tellLost(obj);
+            }
         }
     }
     d->archiveReader.reset();
@@ -11015,6 +11121,7 @@ void Document::restore(Base::XMLReader &reader,
     setStatus(Document::PartialDoc,false);
 
     d->clearRecomputeLog();
+    d->notReadNow.clear();
     d->objectArray.clear();
     d->objectMap.clear();
     d->objectIdMap.clear();
@@ -22346,6 +22453,11 @@ bool Document::afterRestore(const std::vector<DocumentObject *> &objArray, bool 
             obj->onDocumentRestored();
             if(touched)
                 d->touchedObjs.insert(obj);
+        }
+        catch (const Base::NotReadNowError& e) {
+            d->addRecomputeLog(e.what(), obj);
+            d->notReadNow[obj->getID()] = e.what();
+            FC_ERR("Failed to restore " << obj->getFullName() << ": " << e.what());
         }
         catch (const Base::Exception& e) {
             d->addRecomputeLog(e.what(),obj);

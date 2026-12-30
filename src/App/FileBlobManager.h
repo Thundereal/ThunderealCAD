@@ -518,6 +518,9 @@ public:
     void keepAll();
     /// The save that went without them is over
     void clearLeftOut();
+    /// The same for content that a value names and has not, where the document was
+    /// read with bytes that are not it: they are kept as they are
+    void noteUnread(const std::string& hash, const BlobReferrer& referrer);
     /// Whether the save in progress goes without this content (findNotRead())
     bool isLeftOut(const FileBlobHandle& blob) const;
     /// Those passes, from here on, take the edits

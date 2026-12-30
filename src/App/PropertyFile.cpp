@@ -274,6 +274,9 @@ void PropertyFileIncluded::takeOutsideEdits(FileBlobManager& manager)
         return;
     }
     FileBlobHandle now = manager.nowInPlace(_blob);
+    if (now == _blob) {
+        return;    // not to be read now
+    }
     aboutToSetValue();
     _blob = std::move(now);
     hasSetValue();
@@ -912,6 +915,9 @@ void PropertyStringIncluded::takeOutsideEdits(FileBlobManager& manager)
         return;
     }
     const FileBlobHandle now = manager.nowInPlace(_blob);
+    if (now == _blob) {
+        return;    // not to be read now
+    }
     std::string text;
     if (!now || !now->read(text)) {
         // The text is here: written again
@@ -1153,7 +1159,11 @@ void PropertyFileIncludedList::takeOutsideEdits(FileBlobManager &manager)
     bool changed = false;
     for (auto &file : files) {
         if (file.blob && !file.blob->holds()) {
-            file.blob = manager.nowInPlace(file.blob);
+            FileBlobHandle now = manager.nowInPlace(file.blob);
+            if (now == file.blob) {
+                continue;    // not to be read now
+            }
+            file.blob = std::move(now);
             file.hash = file.blob ? file.blob->hash() : std::string();
             changed = true;
         }

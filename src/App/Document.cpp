@@ -1320,6 +1320,31 @@ void addResultsNotKept(const Document& doc, const Transaction& applied, std::set
     }
 }
 
+/** Each object that a step's undo or redo wrote and that reads one with a value
+ * taken from outside since the step's state, added to `touch`: what was put
+ * back was made of another input (docs/TransactionLogJournal.md sec 38.24). `taken`:
+ * those objects, each with the step it was taken in, or after.
+ */
+void addResultsOlderThanOutside(const Document& doc, const Transaction& applied, bool undo,
+                                const std::map<long, int>& taken, std::set<long>& touch)
+{
+    const int id = applied.getID();
+    for (const auto& [cid, at] : taken) {
+        // A redo of that very step brings what was made of the new one
+        if (undo ? id > at : id >= at)
+            continue;
+        auto input = doc.getObjectByID(cid);
+        if (!input)
+            continue;
+        auto readers = input->getInListRecursive();
+        readers.push_back(input);
+        for (auto obj : readers) {
+            if (obj && obj->getDocument() == &doc && applied.hasObject(obj))
+                touch.insert(obj->getID());
+        }
+    }
+}
+
 /** Section 24.4's refuse rule for undoing row `seq` when it is not the tip:
  * every property it left in a state must still be in that state -- the
  * newest op on it after `seq`, if any, left it the same -- so the undo
@@ -2413,6 +2438,7 @@ bool Document::_revertStep(bool undo, Transaction* step)
         Base::FlagToggler<bool> flag(d->undoing);
         std::set<long> notKept;
         addResultsNotKept(*this, *inverse, notKept);
+        addResultsOlderThanOutside(*this, *inverse, undo, d->takenOutside, notKept);
         for (long id : notKept) {
             auto obj = getObjectByID(id);
             if (obj && revert.touched.insert(id).second)
@@ -2653,6 +2679,7 @@ bool Document::_takeStep(bool undo, int id)
     try {
         auto touch = cold.touched;
         addResultsNotKept(*this, *d->activeUndoTransaction, touch);
+        addResultsOlderThanOutside(*this, *d->activeUndoTransaction, undo, d->takenOutside, touch);
         if (touched.active)
             touched.leave(*this, *d->activeUndoTransaction, touch);
         else {
@@ -22493,6 +22520,14 @@ void Document::postOutsideEdits()
             }
         },
         Qt::QueuedConnection);
+}
+
+void Document::noteTakenOutside(const DocumentObject& obj)
+{
+    if (Application::isMainThread()) {
+        d->takenOutside[obj.getID()] =
+            d->activeUndoTransaction ? d->activeUndoTransaction->getID() : Transaction::getLastID();
+    }
 }
 
 void Document::takeOutsideEdits(bool saving)

@@ -483,6 +483,8 @@ public:
     /// The name of its file in the folder and what became of it, for a blob
     /// that does not hold(); what to do about it with `advice`.
     static std::string changedText(const FileBlob& blob, bool advice);
+    /// "'blobs/<name>' cannot be read now", and what to do
+    static std::string refusedText(const FileBlob& blob);
     /// Noticed at a read or a path given: the documents of the file take the
     /// edit once the event loop turns; without one, their next save does.
     void changedOutside();
@@ -779,6 +781,10 @@ private:
     bool _taking {false};
     bool _passedOver {false};
     bool _recomputeFollows {false};
+    /// Files the pass met that were changed and could not be read, by their paths
+    std::set<std::string> _refusedPaths;
+    /// nowInPlace() gave a value something else than it had
+    std::atomic<bool> _took {false};
     /// Before a save writes: what it would write of files read in place that
     /// do not hold their content goes from what it saves. That is said; once a
     /// file for those in `own`, the folder's `blobs/` it saves to, if any.

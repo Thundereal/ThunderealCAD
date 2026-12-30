@@ -1070,6 +1070,8 @@ void PropertyPartShape::takeOutsideEdits(App::FileBlobManager& manager)
         return;
     const TopLoc_Location motion = _blobMotion;
     const App::FileBlobHandle now = manager.nowInPlace(_blob);
+    if (now == _blob)
+        return;    // not to be read now
     const ParsedShape* parsed = now ? parseBlob(manager, now) : nullptr;
     if (!parsed || parsed->root.IsNull()) {
         // The shape is here: written again
@@ -1167,12 +1169,14 @@ void PropertyPartShape::serveFromBlob()
         // shape changed while it is open are; where the one they are of is not to
         // be had, to compare the two, it has none until it is recomputed
         const TopoDS_Shape had = parsed ? parsed->root : TopoDS_Shape();
-        if (App::FileBlobHandle now = blobManager().nowInPlace(blob, true)) {
+        if (App::FileBlobHandle now = blobManager().nowInPlace(blob, true); now && now != blob) {
             const ParsedShape* found = parseBlob(blobManager(), now);
             // One that is no shape does not take the place of one at hand
             if (had.IsNull() || (found && !found->root.IsNull())) {
                 blob = now;
                 parsed = found;
+                if (owner && owner->getDocument())
+                    owner->getDocument()->noteTakenOutside(*owner);
                 another = had.IsNull() || !hangTogetherAlike(had, found->root);
             }
         }

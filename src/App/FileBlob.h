@@ -150,8 +150,17 @@ public:
      * with those of the last look, and it is hashed where they differ -- or
      * when it was not looked at yet: the folder's index is trusted at the open.
      * A file put back as it was holds it again. Always true of the store's own.
+     *
+     * True as well of one that is there and cannot be read now, isRefused():
+     * nobody knows then what is in it.
      */
     bool holds() const;
+    /** Whether the file read in place cannot be read now: another program has it
+     * for a moment, the disk fails, or the folder is not to be reached, as on a
+     * drive that dropped. Neither the content nor another, and not remembered: it
+     * is asked again at the next need.
+     */
+    bool isRefused() const;
 
     /// Whether the content is stored under this extension. Never writes a file.
     bool hasExtension(const char* ext) const;
@@ -199,6 +208,7 @@ private:
     mutable std::mutex _look;
     mutable DiskStamp _seen;
     mutable bool _held {true};
+    mutable bool _refused {false};
     /** The logical segment holding the member, 0 while it is only in memory.
      *
      * Logical: a merge sends the segments it empties to the one it wrote

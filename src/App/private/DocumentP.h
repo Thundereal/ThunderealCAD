@@ -306,6 +306,9 @@ struct DocumentP
     /// is the undo's to make, what reads only a recompute's values put
     /// back is as it was recorded (register 1027)
     std::set<long> undoWroteOutside;
+    /// The objects with a value taken from outside (Document::noteTakenOutside),
+    /// each with the id of the step that was open then, or was the last made
+    std::map<long, int> takenOutside;
     /// While a redo takes back a late row of a recompute's
     /// (Document::_takeRun): the objects the steps about to be redone
     /// write. The touched state the row's recompute record tells of them is

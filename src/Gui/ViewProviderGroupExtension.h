@@ -58,6 +58,10 @@ public:
     bool extensionGetToolTip(const QByteArray &tag, QString &tooltip) const override;
     bool extensionIconMouseEvent(QMouseEvent *, const QByteArray &) override;
 
+    /// A recompute is over, broken off or through: have each buildExport()
+    /// run that was asked for in it and kept.
+    static void recomputeEnded();
+
 protected:
     void buildExport() const;
 
@@ -74,8 +78,6 @@ protected:
     void flushBuildExport() const;
     /// Run every pending buildExport().
     static void flushPendingExports();
-    /// Keep the buildExport() asked for during a recompute until it is over.
-    void buildExportAfterRecompute() const;
 
     virtual bool shouldCheckExport(App::DocumentObject *) const;
     /// Add to the objects buildExport() leaves to the group's children what

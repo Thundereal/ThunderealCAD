@@ -29,7 +29,6 @@
 # include <QTimer>
 #endif
 
-#include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <App/GroupExtension.h>
@@ -98,14 +97,10 @@ void ViewProviderGroupExtension::flushPendingExports()
         ext->buildExport();
 }
 
-void ViewProviderGroupExtension::buildExportAfterRecompute() const
+void ViewProviderGroupExtension::recomputeEnded()
 {
-    pendingExports().insert(this);
-    static auto connection = App::GetApplication().signalRecomputed.connect(
-        [](const App::Document&) {
-            if (!pendingExports().empty())
-                queueExportFlush(&ViewProviderGroupExtension::flushPendingExports);
-        });
+    if (!pendingExports().empty())
+        queueExportFlush(&ViewProviderGroupExtension::flushPendingExports);
 }
 
 void ViewProviderGroupExtension::flushBuildExport() const
@@ -275,8 +270,9 @@ void ViewProviderGroupExtension::buildExport() const {
         // Asked for within a recompute: by its progress, that lets the event
         // loop run, or by a reader of the children. Dropped here, the group
         // kept its old list, and what was new in it stood beside it in the
-        // tree until the group changed again (register 1511)
-        buildExportAfterRecompute();
+        // tree until the group changed again (register 1511). Kept,
+        // recomputeEnded() has it built
+        pendingExports().insert(this);
         return;
     }
 

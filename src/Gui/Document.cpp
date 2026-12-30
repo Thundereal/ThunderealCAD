@@ -113,6 +113,7 @@
 #include "ViewParams.h"
 #include "ViewProviderDocumentObject.h"
 #include "ViewProviderDocumentObjectGroup.h"
+#include "ViewProviderGroupExtension.h"
 #include "ViewProviderLink.h"
 #include "ViewVisibility.h"
 #include "ViewProviderShaderObject.h"
@@ -626,6 +627,7 @@ struct DocumentP
     Connection connectUndoDocument;
     Connection connectRedoDocument;
     Connection connectRecomputed;
+    Connection connectRecomputeEnded;
     Connection connectSkipRecompute;
     Connection connectTransactionAppend;
     Connection connectOpenTransaction;
@@ -779,6 +781,9 @@ Document::Document(App::Document* pcDocument,Application * app)
         (std::bind(&Gui::Document::slotRedoDocument, this, sp::_1));
     d->connectRecomputed = pcDocument->signalRecomputed.connect
         (std::bind(&Gui::Document::slotRecomputed, this, sp::_1, sp::_2));
+    // sent also where a recompute is broken off, which signalRecomputed is not
+    d->connectRecomputeEnded = pcDocument->signalRecomputeEnded.connect
+        ([](const App::Document&) { ViewProviderGroupExtension::recomputeEnded(); });
     d->connectSkipRecompute = pcDocument->signalSkipRecompute.connect
         (std::bind(&Gui::Document::slotSkipRecompute, this, sp::_1, sp::_2));
     d->connectTouchedObject = pcDocument->signalTouchedObject.connect
@@ -926,6 +931,7 @@ Document::~Document()
     d->connectUndoDocument.disconnect();
     d->connectRedoDocument.disconnect();
     d->connectRecomputed.disconnect();
+    d->connectRecomputeEnded.disconnect();
     d->connectSkipRecompute.disconnect();
     d->connectTransactionAppend.disconnect();
     d->connectOpenTransaction.disconnect();

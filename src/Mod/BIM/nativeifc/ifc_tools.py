@@ -899,6 +899,28 @@ def restore_freecad_property(obj, ifcentity, property_name, ifcfile, pset=None, 
     return False
 
 
+def tell_misplaced(ifcfile):
+    """Tells the user, once for a file, which objects stand at a place that is not their own"""
+
+    if getattr(ifcfile, "misplaced_told", False):
+        return
+    ifcfile.misplaced_told = True
+    names = [
+        product.Name or product.is_a()
+        for placement in ifcfile.by_type("IfcObjectPlacement")
+        if not importIFCHelper.isPlaceKnown(placement)
+        for product in placement.PlacesObject
+    ]
+    FreeCAD.Console.PrintWarning(
+        translate(
+            "BIM",
+            "IFC: {} objects are placed on a grid, which cannot be read. They stand at the "
+            "origin of what they are placed relative to: {}",
+        ).format(len(names), ", ".join(names[:5]) + (", ..." if len(names) > 5 else ""))
+        + "\n"
+    )
+
+
 def restore_spatial_data(obj, ifcentity, ifcfile):
     """Restores placement and level metadata not covered by geometry import."""
 
@@ -907,6 +929,8 @@ def restore_spatial_data(obj, ifcentity, ifcfile):
     placement = getattr(ifcentity, "ObjectPlacement", None)
     if placement and ("Placement" in obj.PropertiesList):
         obj.Placement = ifc_export.get_placement(placement, ifcfile)
+        if not importIFCHelper.isPlaceKnown(placement):
+            tell_misplaced(ifcfile)
     if ifcentity.is_a("IfcBuildingStorey"):
         elevation = getattr(ifcentity, "Elevation", None)
         if (not placement) and ("Placement" in obj.PropertiesList) and (elevation is not None):

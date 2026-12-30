@@ -26,6 +26,7 @@
 #include <QListWidget>
 #include <QTableWidget>
 
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/App/DrawViewDimension.h>
@@ -53,6 +54,8 @@ public:
 public:
     virtual bool accept();
     virtual bool reject();
+    /// The dimension, its view, and what its references go to, before and after
+    std::vector<App::DocumentObjectT> standsOn() const;
 
 protected Q_SLOTS:
     void slotUseSelection();
@@ -71,16 +74,19 @@ protected:
 
 private:
     std::unique_ptr<Ui_TaskDimRepair> ui;
-    TechDraw::DrawViewDimension* m_dim;
+    App::HeldObject<TechDraw::DrawViewDimension> m_dim;
     long int m_dimType;
 
     long int m_saveMeasureType;
     long int m_saveDimType;
-    TechDraw::DrawViewPart* m_saveDvp;
+    App::HeldObject<TechDraw::DrawViewPart> m_saveDvp;
     TechDraw::ReferenceVector m_saveRefs2d;
     TechDraw::ReferenceVector m_saveRefs3d;
     TechDraw::ReferenceVector m_toApply2d;
     TechDraw::ReferenceVector m_toApply3d;
+    /// What all these references go to, as they hold plain pointers
+    std::vector<App::HeldObject<App::DocumentObject>> m_referenced;
+    void holdReferenced();
 };
 
 class TaskDlgDimReference: public Gui::TaskView::TaskDialog

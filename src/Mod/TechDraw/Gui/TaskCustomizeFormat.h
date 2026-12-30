@@ -23,6 +23,7 @@
 #ifndef TECHDRAWGUI_TASKCUSTOMIZEFORMAT_H
 #define TECHDRAWGUI_TASKCUSTOMIZEFORMAT_H
 
+#include <App/HeldObject.h>
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -66,6 +67,8 @@ public:
 
     virtual bool accept();
     virtual bool reject();
+    /// The dimension or the balloon
+    std::vector<App::DocumentObjectT> standsOn() const;
     void updateTask();
 
 private Q_SLOTS:
@@ -78,7 +81,7 @@ protected:
     void setUiEdit();
 
 private:
-    App::DocumentObject* selectedObject;
+    App::HeldObject<App::DocumentObject> selectedObject;
     bool isDimension;
     double dimRawValue;
     std::unique_ptr<Ui_TaskCustomizeFormat> ui;

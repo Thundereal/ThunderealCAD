@@ -71,6 +71,8 @@ public:
 
     virtual bool accept();
     virtual bool reject();
+    /// The page, the view it points at, and the line once it is made
+    std::vector<App::DocumentObjectT> standsOn() const;
     virtual void setCreateMode(bool mode) { m_createMode = mode; }
     virtual bool getCreateMode() { return m_createMode; }
     /// Whether its changes go in a transaction held to OK or Cancel; not

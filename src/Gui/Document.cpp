@@ -92,6 +92,7 @@
 #include "DrainCursor.h"
 #include "FileDialog.h"
 #include "MainWindow.h"
+#include "ModelPick.h"
 #include "TransactionLogView.h"
 #include "MDIView.h"
 #include "NotificationArea.h"
@@ -1365,6 +1366,11 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
             return false;
         }
     }
+
+    // A tool that waits for its pick waits no longer (register 1477). Before
+    // the edit has a selection and a gate of its own, which are not to go
+    // with the pick's.
+    ModelPick::stop();
 
     {
         Base::StateLocker interrupting(d->_editInterrupting);

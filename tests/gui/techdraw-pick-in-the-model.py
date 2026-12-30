@@ -148,7 +148,9 @@ def click_at(doc, point, modifiers=QtCore.Qt.NoModifier):
         at = QtCore.QPoint(5, 5)
     else:
         x, y = view.getPointOnViewport(FreeCAD.Vector(*point))
-        at = QtCore.QPoint(round(x), round(widget.height() - 1 - y))
+        # pixels of the screen, two and more to a widget's own on some
+        r = widget.devicePixelRatioF()
+        at = QtCore.QPoint(round(x / r), round(widget.height() - 1 - y / r))
     left, none = QtCore.Qt.LeftButton, QtCore.Qt.NoButton
     mouse(widget, QtCore.QEvent.MouseMove, at, none, none, modifiers)
     settle(0.3)
@@ -346,7 +348,8 @@ def ends():
 def double_click_at(doc, point):
     view, widget = viewport(doc)
     x, y = view.getPointOnViewport(FreeCAD.Vector(*point))
-    at = QtCore.QPoint(round(x), round(widget.height() - 1 - y))
+    r = widget.devicePixelRatioF()
+    at = QtCore.QPoint(round(x / r), round(widget.height() - 1 - y / r))
     left, none = QtCore.Qt.LeftButton, QtCore.Qt.NoButton
     mouse(widget, QtCore.QEvent.MouseMove, at, none, none)
     settle(0.3)

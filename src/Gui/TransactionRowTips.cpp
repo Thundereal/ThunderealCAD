@@ -458,9 +458,10 @@ QStringList TransactionRowTips::summary(int64_t seq) const
 {
     // The step in words (register 649 item 8, the user: "make it use human
     // readable words to describe the operations ... at least tell user which
-    // objects/views involved, and what type of operation"): what it was and
-    // where, a line for each object it changed -- made, deleted, changed, its
-    // display -- and its recompute in one.
+    // objects/views involved, and what type of operation"): its name, with
+    // what it was where that is no step of the user's, a line for each object
+    // it changed -- made, deleted, changed, its display -- and its recompute
+    // in one.
     auto doc = _doc();
     auto l = doc ? doc->getTransactionLog() : nullptr;
     const auto* head = _rows.rowHead(seq);
@@ -471,7 +472,8 @@ QStringList TransactionRowTips::summary(int64_t seq) const
     const QString kind = _rows.cellText(seq, TxnKind);
     QString what;
     if (kind == QLatin1String("user")) {
-        what = tr("your step");
+        // Its name alone (the user, 2026-12-30): whose step it was and the view
+        // it was made in are fields of the row, below in the panel's tooltip
     }
     else if (kind == QLatin1String("implicit")) {
         what = tr("a change made without a step of its own");
@@ -499,14 +501,8 @@ QStringList TransactionRowTips::summary(int64_t seq) const
     else {
         what = kind;
     }
-    const QString view = _rows.cellText(seq, TxnView);
     const QString title = _rows.cellText(seq, TxnName);
     what = what.isEmpty() ? title : QStringLiteral("%1 -- %2").arg(title, what);
-    // as LogText::viewLabel() says them
-    if (view == QObject::tr("3D view"))
-        what += tr(", in the 3D view");
-    else if (!view.isEmpty() && view != QObject::tr("every view"))
-        what += tr(", in %1").arg(view);
     QStringList lines {what};
     try {
         struct Owner

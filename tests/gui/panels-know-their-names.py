@@ -386,6 +386,35 @@ def flowVelocity():
         )
 
 
+def manyLinks():
+    """A text with two links: asked before both are opened"""
+    import Draft
+    from draftguitools import gui_hyperlink
+
+    doc = FreeCAD.newDocument("Links")
+    text = Draft.make_text(["see https://example.com/a.html", "and https://example.com/b.html"])
+    doc.recompute()
+    tool = gui_hyperlink.Draft_Hyperlink()
+    opened = []
+    tool.open_hyperlink = opened.append
+    for answer, count in (("Cancel", 0), ("Ok", 2)):
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(text)
+        asked = []
+
+        def press():
+            box = QtWidgets.QApplication.activeModalWidget()
+            if isinstance(box, QtWidgets.QMessageBox):
+                asked.append(box.text())
+                box.button(getattr(QtWidgets.QMessageBox, answer)).click()
+
+        QtCore.QTimer.singleShot(700, press)
+        tool.Activated()
+        settle()
+        check("two links, %s: asked once, %d opened" % (answer, count),
+              len(asked) == 1 and len(opened) == count, (asked, opened))
+
+
 def run():
     try:
         FreeCADGui.activateWorkbench("AssemblyWorkbench")
@@ -398,6 +427,7 @@ def run():
         step("project template", projectTemplate)
         step("tangents", tangents)
         step("flow velocity", flowVelocity)
+        step("links of a text", manyLinks)
     finally:
         note("DONE")
         os._exit(0)

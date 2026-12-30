@@ -8,7 +8,8 @@ installed addon is of, in the list, on the page and in the list of branches.
 
 It is opened by its command in a fresh home. Nothing is asked of the network:
 the check for a connection says there is one, and the list gets one addon,
-installed, instead of what is downloaded.
+installed, instead of what is downloaded. Closed with an addon newly installed, it
+asks whether to start again (1511).
 
 Usage: Thundereal addon-manager-opens.py
 Env: GT_OUT (required), GT_RESULT (default GT_OUT/result.txt)
@@ -93,7 +94,20 @@ def manager(box):
     box.command.on_buttonBack_clicked()
     settle()
     check("Back goes to the list", table.isVisible() and not page.isVisible())
+    # as after an addon was installed
+    box.command.restart_required = True
+    asked = []
+
+    def later():
+        question = QtWidgets.QApplication.activeModalWidget()
+        if isinstance(question, QtWidgets.QMessageBox):
+            asked.append(question.text())
+            question.button(QtWidgets.QMessageBox.Cancel).click()
+
+    QtCore.QTimer.singleShot(1500, later)
     box.close()
+    settle(2)
+    check("closed after an addon was installed, it asks for a restart", len(asked) == 1, asked)
 
 
 def answer():

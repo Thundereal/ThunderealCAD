@@ -18941,7 +18941,8 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
         # keeps the path. The document says the way, and the step finds the file.
         far = self.part("Far.TStd")
         full = far.Document.FileName
-        deep = os.path.join(self.home, *("d" * (len(self.dir) // 3 + 1)))
+        # Counted in bytes, as the value is
+        deep = os.path.join(self.home, *("d" * (len(os.fsencode(self.dir)) // 3 + 1)))
         os.makedirs(deep)
         doc = FreeCAD.newDocument("Before")
         doc.UndoMode = 1
@@ -18953,7 +18954,7 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
         self.assertEqual(len(written), 1, written)
         way = written.pop()
         self.assertFalse(os.path.isabs(way), way)
-        self.assertGreater(len(way), len(full))
+        self.assertGreater(len(os.fsencode(way)), len(os.fsencode(full)))
         # The path by the file: a link is written with slashes, whatever the
         # name was given with
         self.assertEqual({pathKey(way) for way in self.said(path)}, {pathKey(full)})

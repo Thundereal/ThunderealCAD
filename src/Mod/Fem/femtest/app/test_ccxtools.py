@@ -257,9 +257,15 @@ class TestCcxTools(unittest.TestCase):
         os.makedirs(work, exist_ok=True)
         solver.WorkingDirectory = work
         path = join(work, "stand-in" + (".cmd" if windows else ""))
+
+        def source(name):
+            # The program runs in `work`. cmd.exe reads a file in the code page
+            # of the console, which has not every letter of a folder's name
+            return os.path.basename(name) if os.path.dirname(name) == work else name
+
         lines = [
             ('copy /y "%s" %s%s > nul' if windows else 'cp "%s" %s%s')
-            % (os.path.normpath(leaves[ext]), mesh.Name, ext)
+            % (os.path.normpath(source(leaves[ext])), mesh.Name, ext)
             for ext in leaves
         ]
         with open(path, "w", newline="") as f:

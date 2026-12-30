@@ -1956,6 +1956,17 @@ fc_add_gui_test(GuiSketchGridPreferences_tests_run
                 sketch-grid-preferences.py
                 --timeout 180)
 
+# The grid's default look on a dark and a light background, and what becomes
+# of settings stored before it (register 1504, GT_SEED_CFG)
+fc_add_gui_test(GuiSketchGridDefaultLook_tests_run sketch-grid-default-look.py --timeout 90)
+foreach(look own old pattern colour again)
+    fc_add_gui_test(GuiSketchGridDefaultLook_${look}_tests_run sketch-grid-default-look.py
+                    --timeout 90)
+    set_property(TEST GuiSketchGridDefaultLook_${look}_tests_run APPEND PROPERTY ENVIRONMENT
+                 "GT_GRID_LOOK=${look}"
+                 "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/sketch-grid-look-${look}.user.cfg")
+endforeach()
+
 # Sketch edit mode is sized in device pixels on a scaled screen (upstream
 # 418c09899b, 37b4560893): it scaled by logical DPI / 96, which Qt 6 keeps
 # near 96 on a 200% screen, so lines, points, markers and labels came out

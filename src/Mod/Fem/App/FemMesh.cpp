@@ -1633,6 +1633,34 @@ void FemMesh::readZ88(const std::string& FileName)
     Base::Console().log("    %f: Done \n", Base::TimeElapsed::diffTimeF(Start, Base::TimeElapsed()));
 }
 
+namespace
+{
+
+/// SMESH built without MED writes no file and reads none, and says nothing:
+/// an export left no file, and an import an empty mesh (register 1459). It
+/// does not tell either, so it is seen once by a mesh of one node.
+void needMED(const Base::FileInfo& fi)
+{
+    static const bool there = [] {
+        Base::FileInfo probe(App::Application::getTempFileName() + ".med", true);
+        try {
+            FemMesh mesh;
+            mesh.getSMesh()->GetMeshDS()->AddNode(0.0, 0.0, 0.0);
+            mesh.getSMesh()->ExportMED(probe.filePath().c_str(), "probe", false, 2);
+        }
+        catch (...) {
+            // it does write them, and will say itself what is wrong
+            return true;
+        }
+        return probe.exists();
+    }();
+    if (!there) {
+        THROWM(Base::FileException, "The mesh library is built without support for MED files", fi);
+    }
+}
+
+}  // namespace
+
 void FemMesh::read(const char* FileName)
 {
     Base::FileInfo File(FileName);
@@ -1648,6 +1676,7 @@ void FemMesh::read(const char* FileName)
         myMesh->UNVToMesh(File.filePath().c_str());
     }
     else if (File.hasExtension("med")) {
+        needMED(File);
         myMesh->MEDToMesh(File.filePath().c_str(), File.fileNamePure().c_str());
     }
     else if (File.hasExtension("inp")) {
@@ -2410,6 +2439,7 @@ void FemMesh::write(const char* FileName) const
     }
     else if (File.hasExtension("med")) {
         Base::Console().log("FEM mesh object will be exported to med format.\n");
+        needMED(File);
         myMesh->ExportMED(
             File.filePath().c_str(),
             File.fileNamePure().c_str(),

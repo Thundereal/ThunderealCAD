@@ -129,7 +129,7 @@ def near(rgb, want):
 INTS = ("GridLinePattern", "GridDivLinePattern", "GridLineWidth",
         "GridDivLineWidth", "GridNumberSubdivision", "GridSizePixelThreshold",
         "GridTransparency")
-UNSIGNEDS = ("GridLineColor", "GridDivLineColor")
+UNSIGNEDS = ("GridLineColor", "GridDivLineColor", "GridLineColorLight", "GridDivLineColorLight")
 BOOLS = ("ShowGrid", "GridAuto")
 
 
@@ -145,8 +145,8 @@ def forget(hgrp):
 
 
 def defaults():
-    """A new sketch with no grid preference stored: grid on, auto spacing on, solid minor
-    lines drawn 60% transparent (upstream 03bc80c060, a357868691)."""
+    """A new sketch with no grid preference stored: grid on, auto spacing on, dotted minor
+    lines drawn opaque (register 1504; upstream has them solid, 60% transparent)."""
     doc = FreeCAD.newDocument(DOC + "Defaults")
     sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
     doc.recompute()
@@ -158,10 +158,10 @@ def defaults():
     QtCore.QCoreApplication.processEvents()
     parts = grid_parts() or [(None, None, None, None)]
     note("default grid parts: %s" % (parts,))
-    check("the default minor line pattern is solid",
-          parts[0][0] == 0xFFFF, "0x%x" % (parts[0][0] or 0))
-    check("the default grid transparency is 60%",
-          parts[0][3] is not None and abs(parts[0][3] - 0.6) < 0.01, parts[0][3])
+    check("the default minor line pattern is dotted",
+          parts[0][0] == 0xAAAA, "0x%x" % (parts[0][0] or 0))
+    check("the grid is opaque by default",
+          parts[0][3] is not None and abs(parts[0][3]) < 0.01, parts[0][3])
     FreeCADGui.activeDocument().resetEdit()
     QtCore.QCoreApplication.processEvents()
     FreeCAD.closeDocument(doc.Name)
@@ -178,6 +178,9 @@ def run():
         hgrp.SetInt("GridDivLineWidth", DIV_WIDTH)
         hgrp.SetUnsigned("GridLineColor", RED)
         hgrp.SetUnsigned("GridDivLineColor", BLUE)
+        # whichever the view's background asks for
+        hgrp.SetUnsigned("GridLineColorLight", RED)
+        hgrp.SetUnsigned("GridDivLineColorLight", BLUE)
         hgrp.SetInt("GridNumberSubdivision", 5)
         hgrp.SetInt("GridTransparency", TRANSPARENCY)
 

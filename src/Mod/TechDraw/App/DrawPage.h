@@ -35,6 +35,8 @@
 
 namespace TechDraw
 {
+class DrawTemplate;
+
 
 class TechDrawExport DrawPage: public App::DocumentObject
 {
@@ -79,15 +81,13 @@ public:
      * \return boolean answer to the question: "Doest thou have a valid template?"
      */
     bool hasValidTemplate() const;
-    /// Returns width of the template
-    /*!
-     * \throws Base::Exception if no template is loaded.
-     */
+    /// The sheet of a page without a template, or with one that has not both
+    /// sizes: A3 landscape, in mm (register 1470)
+    static constexpr double NoTemplateWidth = 420.0;
+    static constexpr double NoTemplateHeight = 297.0;
+    /// Returns width of the template, or of the sheet without one
     double getPageWidth() const;
-    /// Returns height of the template
-    /*!
-     * \throws Base::Exception if no template is loaded.
-     */
+    /// Returns height of the template, or of the sheet without one
     double getPageHeight() const;
     const char* getPageOrientation() const;
     int getOrientation() const;
@@ -141,6 +141,9 @@ protected:
     bool m_forceRedraw;
 
 private:
+    /// The template, if it has both sizes
+    const TechDraw::DrawTemplate* sizedTemplate() const;
+
     static const char* ProjectionTypeEnums[];
     bool nowUnsetting;
     static App::PropertyFloatConstraint::Constraints scaleRange;

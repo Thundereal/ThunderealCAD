@@ -181,68 +181,41 @@ PyObject* DrawPage::getPyObject(void)
     return Py::new_reference_to(PythonObject);
 }
 
+const TechDraw::DrawTemplate* DrawPage::sizedTemplate() const
+{
+    auto templ = dynamic_cast<const TechDraw::DrawTemplate*>(Template.getValue());
+    return templ && templ->getWidth() > 0. && templ->getHeight() > 0. ? templ : nullptr;
+}
+
 bool DrawPage::hasValidTemplate() const
 {
-    App::DocumentObject* obj = nullptr;
-    obj = Template.getValue();
-
-    if (obj && obj->isDerivedFrom(TechDraw::DrawTemplate::getClassTypeId())) {
-        TechDraw::DrawTemplate* templ = static_cast<TechDraw::DrawTemplate*>(obj);
-        if (templ->getWidth() > 0. && templ->getHeight() > 0.) {
-            return true;
-        }
-    }
-
-    return false;
+    return sizedTemplate() != nullptr;
 }
 
 double DrawPage::getPageWidth() const
 {
-    App::DocumentObject* obj = Template.getValue();
-
-    if (obj && obj->isDerivedFrom(TechDraw::DrawTemplate::getClassTypeId())) {
-        TechDraw::DrawTemplate* templ = static_cast<TechDraw::DrawTemplate*>(obj);
-        return templ->getWidth();
-    }
-
-    THROWM(Base::RuntimeError, "Template not set for Page")
+    auto templ = sizedTemplate();
+    return templ ? templ->getWidth() : NoTemplateWidth;
 }
 
 double DrawPage::getPageHeight() const
 {
-    App::DocumentObject* obj = Template.getValue();
-
-    if (obj && obj->isDerivedFrom(TechDraw::DrawTemplate::getClassTypeId())) {
-        TechDraw::DrawTemplate* templ = static_cast<TechDraw::DrawTemplate*>(obj);
-        return templ->getHeight();
-    }
-
-    THROWM(Base::RuntimeError, "Template not set for Page")
+    auto templ = sizedTemplate();
+    return templ ? templ->getHeight() : NoTemplateHeight;
 }
 
 //orientation as text
 const char* DrawPage::getPageOrientation() const
 {
-    App::DocumentObject* obj;
-    obj = Template.getValue();
-
-    if (obj && obj->isDerivedFrom(TechDraw::DrawTemplate::getClassTypeId())) {
-        TechDraw::DrawTemplate* templ = static_cast<TechDraw::DrawTemplate*>(obj);
-        return templ->Orientation.getValueAsString();
-    }
-    THROWM(Base::RuntimeError, "Template not set for Page")
+    auto templ = sizedTemplate();
+    return templ ? templ->Orientation.getValueAsString() : "Landscape";
 }
 
 //orientation as 0(Portrait) or 1(Landscape)
 int DrawPage::getOrientation() const
 {
-    App::DocumentObject* obj = Template.getValue();
-
-    if (obj && obj->isDerivedFrom(TechDraw::DrawTemplate::getClassTypeId())) {
-        TechDraw::DrawTemplate* templ = static_cast<TechDraw::DrawTemplate*>(obj);
-        return templ->Orientation.getValue();
-    }
-    THROWM(Base::RuntimeError, "Template not set for Page")
+    auto templ = sizedTemplate();
+    return templ ? templ->Orientation.getValue() : 1;
 }
 
 int DrawPage::addView(App::DocumentObject* docObj)

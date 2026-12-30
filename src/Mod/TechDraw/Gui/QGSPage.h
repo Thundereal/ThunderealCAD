@@ -142,6 +142,7 @@ public:
     QGITemplate* getTemplate() const;
     void removeTemplate();
     void matchSceneRectToTemplate();
+    void setSheetRect(double pageWidth, double pageHeight);
     void attachTemplate(TechDraw::DrawTemplate* obj);
     void updateTemplate(bool force = false);
     QPointF getTemplateCenter();

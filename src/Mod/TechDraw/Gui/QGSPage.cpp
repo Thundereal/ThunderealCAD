@@ -122,6 +122,9 @@ QGSPage::QGSPage(ViewProviderPage* vpPage, QWidget* parent)
     setItemIndexMethod(QGraphicsScene::BspTreeIndex);//the default
     //    setItemIndexMethod(QGraphicsScene::NoIndex);    //sometimes faster
     PreferencesGui::convertOldPickParams();
+    // never without a rectangle: Qt then makes one from the items, and an item
+    // asking for it while it moves asked itself without end (register 1470)
+    setSheetRect(TechDraw::DrawPage::NoTemplateWidth, TechDraw::DrawPage::NoTemplateHeight);
 }
 
 void QGSPage::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
@@ -246,8 +249,8 @@ void QGSPage::addChildrenToPage()
     auto pageTemplate(dynamic_cast<TechDraw::DrawTemplate*>(obj));
     if (pageTemplate) {
         attachTemplate(pageTemplate);
-        matchSceneRectToTemplate();
     }
+    matchSceneRectToTemplate();
 
     //    viewAll();
 }
@@ -290,27 +293,23 @@ void QGSPage::updateTemplate(bool forceUpdate)
 
 QPointF QGSPage::getTemplateCenter()
 {
-    App::DocumentObject* obj = m_vpPage->getDrawPage()->Template.getValue();
-    auto pageTemplate(dynamic_cast<TechDraw::DrawTemplate*>(obj));
-    if (pageTemplate) {
-        double cx = Rez::guiX(pageTemplate->Width.getValue()) / 2.0;
-        double cy = -Rez::guiX(pageTemplate->Height.getValue()) / 2.0;
-        return QPointF(cx, cy);
-    }
-    return QPointF(0.0, 0.0);
+    auto page = m_vpPage->getDrawPage();
+    return QPointF(Rez::guiX(page->getPageWidth()) / 2.0, -Rez::guiX(page->getPageHeight()) / 2.0);
 }
 
 void QGSPage::matchSceneRectToTemplate(void)
 {
     //    Base::Console().Message("QGSP::matchSceneRectToTemplate()\n");
-    App::DocumentObject* obj = m_vpPage->getDrawPage()->Template.getValue();
-    auto pageTemplate(dynamic_cast<TechDraw::DrawTemplate*>(obj));
-    if (pageTemplate) {
-        //make sceneRect 1 pagesize bigger in every direction
-        double width = Rez::guiX(pageTemplate->Width.getValue());
-        double height = Rez::guiX(pageTemplate->Height.getValue());
-        setSceneRect(QRectF(-width, -2.0 * height, 3.0 * width, 3.0 * height));
-    }
+    auto page = m_vpPage->getDrawPage();
+    setSheetRect(page->getPageWidth(), page->getPageHeight());
+}
+
+void QGSPage::setSheetRect(double pageWidth, double pageHeight)
+{
+    //make sceneRect 1 pagesize bigger in every direction
+    const double width = Rez::guiX(pageWidth);
+    const double height = Rez::guiX(pageHeight);
+    setSceneRect(QRectF(-width, -2.0 * height, 3.0 * width, 3.0 * height));
 }
 
 void QGSPage::setPageTemplate(TechDraw::DrawTemplate* templateFeat)

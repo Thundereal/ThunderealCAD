@@ -178,6 +178,8 @@ protected:
 private:
     QPointer<MDIViewPage> m_mdiView;
     std::string m_pageName;
+    /// The report view has the line about the missing template, once per page
+    bool m_saidNoTemplate = false;
     /// Inside finishRestoring(): a Visibility set there opens no view
     bool m_finishingRestore = false;
     /// Inside setFrameState(): ShowFrames set without a refresh

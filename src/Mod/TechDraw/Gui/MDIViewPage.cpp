@@ -584,7 +584,14 @@ void MDIViewPage::toggleKeepUpdated()
 
 void MDIViewPage::viewAll()
 {
-    m_vpPage->getQGVPage()->fitInView(m_scene->itemsBoundingRect(), Qt::KeepAspectRatio);
+    QRectF all = m_scene->itemsBoundingRect();
+    auto page = m_vpPage->getDrawPage();
+    if (page && !page->hasValidTemplate()) {
+        // no template's item that would bring the sheet in (register 1470)
+        const double height = Rez::guiX(page->getPageHeight());
+        all = all.united(QRectF(0.0, -height, Rez::guiX(page->getPageWidth()), height));
+    }
+    m_vpPage->getQGVPage()->fitInView(all, Qt::KeepAspectRatio);
 }
 
 void MDIViewPage::saveSVG(std::string filename)

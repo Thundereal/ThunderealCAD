@@ -287,6 +287,31 @@ def side_by_side():
     settle()
 
 
+def focus_back(widget):
+    """The focus as Qt gives it with a window that comes forward"""
+    while widget.focusPolicy() == QtCore.Qt.NoFocus and widget.parentWidget():
+        widget = widget.parentWidget()
+    if widget.hasFocus():
+        widget.clearFocus()
+    widget.setFocus(QtCore.Qt.ActiveWindowFocusReason)
+    settle()
+
+
+TOPS = []
+
+
+def page_window_widget():
+    """What draws the page, in a window of its own"""
+    for top in QtWidgets.QApplication.topLevelWidgets():
+        if top is MW or not top.isVisible():
+            continue
+        for w in top.findChildren(QtWidgets.QGraphicsView):
+            if w.metaObject().className() == "TechDrawGui::QGVPage":
+                TOPS[:] = [top]  # PySide takes the page's widget with its window's wrapper
+                return w
+    return None
+
+
 def windows():
     doc = make("Window", target="Floating")
     front(doc)
@@ -299,6 +324,32 @@ def windows():
     check("... no small tool bar, the page is not beside it", bar() is None, bar())
     front(doc, "P1")
     is_("the page's window again: TechDraw", DRAW)
+    # As the focus comes back with another program or a dialog left
+    MW.activateWindow()
+    settle()
+    focus_back(view_3d_widget())
+    is_("the focus given back beside the page's window changes nothing", DRAW)
+    front(doc, "P1")
+    is_("... nor does the page's own", DRAW)
+    FreeCADGui.activateWorkbench(PART)
+    settle()
+    focus_back(view_3d_widget())
+    is_("another workbench chosen on the page: the focus given back keeps it", PART)
+    sheet = page_window_widget()
+    if check("the page's window has its drawing", sheet is not None):
+        sheet.window().activateWindow()
+        settle()
+        focus_back(sheet)
+        is_("... and the page's own as well", PART)
+    front(doc)
+    front(doc, "P1")
+    is_("left and come back to: TechDraw", DRAW)
+    doc.P1.ViewObject.hide()
+    settle(1.0)
+    is_("the page's window hidden: the one before", PART)
+    show(doc, "P1")
+    front(doc, "P1")
+    is_("shown again: TechDraw", DRAW)
     FreeCAD.closeDocument(doc.Name)
     settle(1.0)
     is_("the page's window closed: the one before", PART)

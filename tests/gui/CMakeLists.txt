@@ -4483,6 +4483,9 @@ fc_add_gui_test(GuiTdPanelsCloseWithTheirObjects_tests_run
 fc_add_gui_test(GuiPanelsCloseWithTheirObjects_tests_run panels-close-with-their-objects.py
                 --timeout 180)
 
+# Render settings' OK is an undo step of its own (register 1513)
+fc_add_gui_test(GuiRenderSettingsUndoStep_tests_run render-settings-undo-step.py --timeout 90)
+
 # A command's shortcut is set from the omni search (1234): a click on
 # it, on any row of a command, by the rules of Customize > Keyboard, whose
 # page shares the code and is held to what it did. "/key " finds by it. A field that takes a shortcut takes the keys, whatever command

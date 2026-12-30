@@ -109,6 +109,7 @@ WidgetFactorySupplier::WidgetFactorySupplier()
     //
     //
     new WidgetProducer<Gui::InputField>;
+    new WidgetProducer<Gui::ExpLineEdit>;
     new WidgetProducer<Gui::PrefSpinBox>;
     new WidgetProducer<Gui::PrefDoubleSpinBox>;
     new WidgetProducer<Gui::PrefLineEdit>;

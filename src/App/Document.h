@@ -1663,6 +1663,14 @@ public:
      * the mode "CheckFilesRead". `folder`: the one it writes, empty for an archive.
      */
     void checkFilesRead(const std::string& folder) const;
+    /// The same of what is in getFilesNotRead(): thrown, or said where the save goes
+    /// without them
+    void refuseNotRead() const;
+    /// Adds to it what a disk did not give of the file the document was read from
+    void noteNotGiven() const;
+    /// A value of \a obj that could not be read at the open has been read since: the error
+    /// that said so is over
+    void readAfterAll(DocumentObject* obj);
 
     /** Schema versions this build can write, ascending, newest last.
      *

@@ -34,6 +34,43 @@
 /// Here the FreeCAD includes sorted by Base,App,Gui......
 #include "Persistence.h"
 
+namespace
+{
+/// How many entries have bytes that are still to be read
+std::atomic<int> laterEntries {0};
+}  // namespace
+
+void Base::StoredEntry::setLater(std::function<Fetched(StoredEntry&)> how)
+{
+    laterEntries += (how ? 1 : 0) - (later ? 1 : 0);
+    later = std::move(how);
+}
+
+bool Base::StoredEntry::fetch() const
+{
+    if (!later) {
+        return !gone;
+    }
+    auto self = const_cast<StoredEntry*>(this);
+    const Fetched got = later(*self);
+    if (got == Fetched::Refused) {
+        return false;
+    }
+    self->gone = got == Fetched::Gone;
+    self->setLater({});
+    return !gone;
+}
+
+bool Base::StoredEntry::anyLater()
+{
+    return laterEntries > 0;
+}
+
+Base::StoredEntry::~StoredEntry()
+{
+    setLater({});
+}
+
 
 using namespace Base;
 

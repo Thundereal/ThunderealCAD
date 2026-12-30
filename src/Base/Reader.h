@@ -768,8 +768,13 @@ public:
     std::unique_ptr<zipios::ZipInputStream> openEntry(const std::string &name) const;
     /// An entry as the archive has it, by what its directory says: also where
     /// the entry cannot be opened. Null when absent, or cut off by the file's end.
+    /// Where the bytes are there and cannot be read, as the disk fails, they are
+    /// asked for again later (StoredEntry::fetch()).
     std::shared_ptr<const StoredEntry> storedEntry(const std::string &name) const;
     using Base::Reader::storedEntry;
+    /// An entry of \a fileName whose bytes are still to be read, from that file
+    static std::shared_ptr<StoredEntry> laterEntry(const std::string &fileName,
+                                                   const std::string &name);
 
     /// archiveContents() of the file, as its directory was read
     std::string contents() const;
@@ -819,6 +824,7 @@ protected:
     void readFiles(XMLReader &reader) override;
 
     std::string _dir;
+    std::string _path;
     Base::ifstream _stream;
 };
 

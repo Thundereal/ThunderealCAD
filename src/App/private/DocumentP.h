@@ -732,6 +732,11 @@ struct DocumentP
         ++recomputeLogAdded;
     }
 
+    /// Why an object, by its id, was put in error at the open where a value of it could
+    /// not be read just then (Base::NotReadNowError). Not what is wrong with the object: it
+    /// goes into no file, and goes once the value is read (Document::readAfterAll())
+    std::map<long, std::string> notReadNow;
+
     void clearRecomputeLog(const App::DocumentObject *obj=nullptr) {
         if(!obj)
             _RecomputeLog.clear();

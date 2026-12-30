@@ -180,10 +180,11 @@ const App::FileBlobHandle& PropertyMaterial::ensureBlob() const
 
     const std::string& hash = contentHash();
     auto& manager = blobManager();
-    if (auto existing = manager.find(hash)) {
+    if (auto existing = manager.find(hash); existing && existing->holds()) {
         // This content is already stored -- another object assigned the same
         // card, or this document was opened from a file holding it. Nothing to
-        // write.
+        // write. Not where another program changed that file: the bytes below
+        // are given back to it then.
         _blob = existing;
         return _blob;
     }

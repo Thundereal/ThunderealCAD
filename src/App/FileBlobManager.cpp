@@ -1767,6 +1767,21 @@ std::vector<std::string> FileBlobManager::pruned(const std::string& dir,
         }
         for (const auto& name : {entry.first, Base::StoredEntry::folderName(entry.first)}) {
             if (Base::FileInfo(dir + name).exists()) {
+                // Not what the index says: another program wrote it, and it is
+                // somebody's work (sec 38.24)
+                if (name == entry.first && hashFile((dir + name).c_str()) != entry.second.hash) {
+                    const std::string path = FileHistory::canonicalPath(dir) + "/" + name;
+                    const std::string text = "'" + (archivePrefix() + name)
+                        + "' was changed by another program, and is no file of the document any "
+                          "more: it is left in the folder";
+                    if (!wasSaid(path) && sayOnce("left " + path)) {
+                        FC_WARN(text);
+                    }
+                    else {
+                        FC_LOG(text);
+                    }
+                    continue;
+                }
                 out.push_back(name);
             }
         }
@@ -1898,19 +1913,49 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
         Base::FileInfo(dir).createDirectory();
     }
 
+    // Whether the index says that the file of this name has this content, and
+    // no other program was met that changed it (sec 38.24)
+    std::set<std::string> changed;
+    if (fileWriter) {
+        const std::string own = FileHistory::canonicalPath(dir) + "/";
+        std::lock_guard<std::mutex> guard(_mutex);
+        for (const auto& path : _changedFiles) {
+            if (path.compare(0, own.size(), own) == 0) {
+                changed.insert(path.substr(own.size()));
+            }
+        }
+    }
+    const auto isThere = [&](const SaveEntry& entry) {
+        auto found = previous.find(entry.name);
+        return found != previous.end() && found->second.hash == entry.blob->hash()
+            && (!changed.count(entry.name)
+                || hashFile((dir + entry.name).c_str()) == entry.blob->hash());
+    };
+
     // What this process reads where it is and the save is about to replace
     // or take away is copied in first (sec 38.9): a name given other content,
     // and the files pruned below.
     std::set<std::string> kept;
+    std::set<std::string> there;
     std::vector<std::string> leaving;
     for (const auto& entry : entries) {
         kept.insert(entry.name);
         // A file there that the index does not say holds this content: one
         // a save left while another process read the folder is not in it.
-        auto found = previous.find(entry.name);
-        const bool same = found != previous.end() && found->second.hash == entry.blob->hash();
-        if (fileWriter && !same && Base::FileInfo(dir + entry.name).exists()) {
+        if (fileWriter && Base::FileInfo(dir + entry.name).exists()) {
+            if (isThere(entry)) {
+                there.insert(entry.name);
+                continue;
+            }
             leaving.push_back(entry.name);
+            // Of the index and with other content than that says: another
+            // program's, which goes with this save
+            auto found = previous.find(entry.name);
+            const std::string is = hashFile((dir + entry.name).c_str());
+            if (found != previous.end() && is != found->second.hash && is != entry.blob->hash()) {
+                FC_WARN("'" << archivePrefix() << entry.name
+                            << "' was changed by another program, and is replaced by this save");
+            }
         }
     }
     for (const auto& entry : carried) {
@@ -1958,9 +2003,7 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
             // held when it was last written, and equal hashes over an
             // existing file is the whole proof. That is what keeps repeated
             // saves of a document with a large embedded file cheap.
-            auto found = previous.find(entry.name);
-            if (found != previous.end() && found->second.hash == entry.blob->hash()
-                && Base::FileInfo(dir + entry.name).exists()) {
+            if (there.count(entry.name)) {
                 continue;
             }
         }
@@ -2674,6 +2717,10 @@ FileBlobHandle FileBlobManager::adoptInPlace(const std::string& path, const std:
     auto it = _blobs.find(hash);
     if (it != _blobs.end()) {
         if (auto existing = it->second.lock()) {
+            // Its own file is another one by now, and this one has the content
+            if (existing->inPlace() && existing->_path != path && !existing->holds()) {
+                existing->_path = path;
+            }
             return existing;
         }
     }
@@ -2760,6 +2807,15 @@ bool FileBlobManager::sayOnce(const std::string& key)
     return _saidOutside.insert(key).second;
 }
 
+bool FileBlobManager::wasSaid(const std::string& path)
+{
+    std::lock_guard<std::mutex> guard(_mutex);
+    return std::any_of(_saidOutside.begin(), _saidOutside.end(), [&path](const std::string& key) {
+        const auto at = key.find(' ');
+        return at != std::string::npos && key.compare(at + 1, path.size(), path) == 0;
+    });
+}
+
 std::string FileBlobManager::changedText(const FileBlob& blob, bool advice)
 {
     // As it stands in the folder: blobs/<name>
@@ -2791,6 +2847,7 @@ FileBlobHandle FileBlobManager::nowInPlace(const FileBlobHandle& blob, bool quie
         return blob;
     }
     const std::string path = blob->_path;
+    noteChangedFile(blob);
     FileBlobHandle now;
     const std::string hash = isInItsFolder(path) ? hashFile(path.c_str()) : std::string();
     if (!hash.empty()) {
@@ -2822,15 +2879,20 @@ FileBlobHandle FileBlobManager::putBackOf(const FileBlobHandle& blob,
     }
     // A view provider's, too: whoever changes it, an undo does it of its
     // document
-    bool back = doc && doc->isPerformingTransaction();
+    // Cancelled is not undone: what a step had before it is the present value
+    const auto undoes = [](const Document* which) {
+        return which->isPerformingTransaction() && !which->isRollingBack();
+    };
+    bool back = doc && undoes(doc);
     if (!doc) {
         for (auto other : GetApplication().getDocuments()) {
-            back = back || other->isPerformingTransaction();
+            back = back || undoes(other);
         }
     }
     if (!back) {
         return nowInPlace(blob);
     }
+    noteChangedFile(blob);
     if (sayOnce("before " + blob->_path + " " + blob->_hash)) {
         FC_WARN(changedText(*blob, true));
     }
@@ -2861,17 +2923,64 @@ bool FileBlobManager::takenAtOpen()
     return _takenAtOpen.exchange(false);
 }
 
+void FileBlobManager::checkTaken()
+{
+    if (!_passedOver) {
+        return;
+    }
+    for (const auto& blob : collected()) {
+        if (!blob->inPlace() || blob->holds()) {
+            continue;
+        }
+        {
+            // What the history alone names is older, and has no referrer
+            std::lock_guard<std::mutex> guard(_mutex);
+            if (!_saveRefs.count(blob->hash())) {
+                continue;
+            }
+        }
+        changedOutside();
+        THROWM(Base::RuntimeError,
+               "Not saved: " + changedText(*blob, false)
+                   + ", and the document cannot take that in while it is recomputed, or while a "
+                     "step of it is closed or undone. Save it again after that")
+    }
+}
+
 void FileBlobManager::dropChanged(const std::string& own)
 {
     for (const auto& blob : collected()) {
-        if (!blob->inPlace() || (!own.empty() && blob->_path.compare(0, own.size(), own) == 0)
-            || blob->holds()) {
+        if (!blob->inPlace() || blob->holds()) {
             continue;
         }
-        // The present values took what is there now, before the save: this is an
-        // older one, that the history names
-        FC_WARN(changedText(*blob, false) << ": what it was is not in what is saved");
+        // The present values took what is there now, or the save was refused
+        // (checkTaken()): this is an older one, that the history names
+        const bool here = !own.empty() && blob->_path.compare(0, own.size(), own) == 0;
+        if (!here || sayOnce("gone " + blob->_path + " " + blob->hash())) {
+            FC_WARN(changedText(*blob, false) << ": what it was is not in what is saved");
+        }
         dropReferenced(blob);
+    }
+}
+
+FileBlobHandle FileBlobManager::whole(FileBlobHandle blob, const std::string& bytes)
+{
+    if (blob && blob->inPlace() && !blob->holds()) {
+        noteChangedFile(blob);
+        // One thread puts it back
+        std::lock_guard<std::mutex> once(_materializeMutex);
+        if (blob->inPlace()) {
+            putBack(blob, bytes);
+        }
+    }
+    return blob;
+}
+
+void FileBlobManager::noteChangedFile(const FileBlobHandle& blob)
+{
+    std::lock_guard<std::mutex> guard(_mutex);
+    if (blob->inPlace()) {
+        _changedFiles.insert(blob->_path);
     }
 }
 
@@ -3465,11 +3574,20 @@ FileBlobHandle FileBlobManager::insertFile(const char* srcPath, const char* exte
         THROWM(Base::FileSystemError, str.str())
     }
 
+    if (auto existing = find(hash)) {
+        // Content already stored: share it, whatever the caller calls it.
+        if (existing->inPlace() && !existing->holds()) {
+            std::string bytes;
+            if (readWholeFile(src, bytes)) {
+                return whole(std::move(existing), bytes);
+            }
+        }
+        return existing;
+    }
     std::lock_guard<std::mutex> guard(_mutex);
     auto it = _blobs.find(hash);
     if (it != _blobs.end()) {
         if (auto existing = it->second.lock()) {
-            // Content already stored: share it, whatever the caller calls it.
             return existing;
         }
     }
@@ -3550,6 +3668,12 @@ FileBlobHandle FileBlobManager::adoptFile(const char* path, const char* extensio
         THROWM(Base::FileSystemError, str.str())
     }
 
+    if (auto existing = find(hash); existing && existing->inPlace() && !existing->holds()) {
+        std::string bytes;
+        if (readWholeFile(fi, bytes)) {
+            whole(std::move(existing), bytes);
+        }
+    }
     std::lock_guard<std::mutex> guard(_mutex);
     auto it = _blobs.find(hash);
     if (it != _blobs.end()) {
@@ -3639,22 +3763,21 @@ FileBlobHandle FileBlobManager::adoptMember(const std::string& hash,
         return {};
     };
 
-    if (!pack) {
-        std::lock_guard<std::mutex> guard(_mutex);
-        if (auto blob = known()) {
-            return blob;
-        }
-        // Written straight to its place in the store: there is nothing to
-        // adopt from, so there is no staging path to move and no reason to
-        // hash a file that was just written from bytes already hashed here.
-        return make(hash, writeNewFile(bytes, ext.c_str()), bytes.size());
-    }
-
+    // One that lives may be a file another program changed since: these are the
+    // bytes it is to have (whole())
+    FileBlobHandle live;
     {
         std::lock_guard<std::mutex> guard(_mutex);
-        if (auto blob = known()) {
-            return blob;
+        live = known();
+        if (!live && !pack) {
+            // Written straight to its place in the store: there is nothing to
+            // adopt from, so there is no staging path to move and no reason to
+            // hash a file that was just written from bytes already hashed here.
+            return make(hash, writeNewFile(bytes, ext.c_str()), bytes.size());
         }
+    }
+    if (live) {
+        return whole(std::move(live), bytes);
     }
     // Compressed outside the lock, once in the content's life (sec 15.7).
     if (!member) {
@@ -3679,7 +3802,7 @@ FileBlobHandle FileBlobManager::adoptMember(const std::string& hash,
             FC_ERR("Blob store: " << e.what());
         }
     }
-    return blob;
+    return whole(std::move(blob), bytes);
 }
 
 std::string FileBlobManager::writeNewFile(const std::string& bytes, const char* extension) const

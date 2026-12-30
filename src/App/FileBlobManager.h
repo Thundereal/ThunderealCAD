@@ -134,6 +134,11 @@ public:
      * room for one. False where that is too much, and `blob` as it was.
      */
     bool putBack(const FileBlobHandle& blob, const std::string& bytes);
+    /** A blob the store has, asked for by its content: with these bytes, where it
+     * is read in place and another program changed its file. It holds them again
+     * then, for whoever else has it. Not under _mutex.
+     */
+    FileBlobHandle whole(FileBlobHandle blob, const std::string& bytes);
 
     /// Existing blob for a content hash, or null. Never creates.
     FileBlobHandle find(const std::string& hash) const;
@@ -484,6 +489,22 @@ public:
     /// The pass of a save over all that holds blobs, for either use of it:
     /// the property notes what it holds, or takes the edits made outside.
     void visit(BlobReferrerProperty& referrer, const DocumentObject* object);
+    /// Whether the save in progress could not take them: the document was in
+    /// the middle of something
+    void setPassedOver(bool on) { _passedOver = on; }
+    /** Such a save is refused, before it writes anything, where a present value's
+     * file was changed: what it is now is in no value yet, and what it was is not
+     * to be had. After collectFileBlobs().
+     */
+    void checkTaken();
+    /** A recompute follows the pass: what a value lacks since it was taken marks
+     * its object, and is not spoken of yet, as the recompute may bring it.
+     */
+    void setRecomputeFollows(bool on) { _recomputeFollows = on; }
+    bool recomputeFollows() const { return _recomputeFollows; }
+    /// Whether a changed file was met since the last pass, one that was not made
+    /// for a step being open included
+    bool isPassDue() const { return _outsidePosted || _takenAtOpen; }
     /// Those passes, from here on, take the edits
     void takeOutsideEdits(bool on) { _taking = on; }
     bool takingOutsideEdits() const { return _taking; }
@@ -654,7 +675,7 @@ private:
      * them where they are (sec 38.9). The save removes them through the
      * writer: a staged save once it is in.
      */
-    static std::vector<std::string> pruned(const std::string& dir,
+    std::vector<std::string> pruned(const std::string& dir,
                                            const std::map<std::string, BlobIndexEntry>& previous,
                                            const std::set<std::string>& kept, bool alone);
     /// Copy in the blobs read in place from `dir` + each of `names`.
@@ -749,14 +770,22 @@ private:
     /// Files another program changed that were spoken of, by their paths and
     /// what they were found to be; under _mutex
     std::set<std::string> _saidOutside;
+    /// The files read in place that were met changed, by their paths: a save
+    /// does not take the index's word for them; under _mutex
+    std::set<std::string> _changedFiles;
+    void noteChangedFile(const FileBlobHandle& blob);
     std::atomic<bool> _outsidePosted {false};
     std::atomic<bool> _takenAtOpen {false};
     bool _taking {false};
+    bool _passedOver {false};
+    bool _recomputeFollows {false};
     /// Before a save writes: what it would write of files read in place that
-    /// do not hold their content goes from what it saves. Those in `own`, the
-    /// folder's `blobs/` it saves to, stay as they are; empty for none.
+    /// do not hold their content goes from what it saves. That is said; once a
+    /// file for those in `own`, the folder's `blobs/` it saves to, if any.
     void dropChanged(const std::string& own);
     bool sayOnce(const std::string& key);
+    /// Whether anything was said of this file
+    bool wasSaid(const std::string& path);
     mutable std::mutex _mutex;
     /// Format the save in progress writes its content in, see beginSave().
     BlobFormat _format {BlobFormat::None};

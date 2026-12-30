@@ -3724,6 +3724,14 @@ void PropertyAppearanceList::requestMaterialXChildren(const std::string &manifes
     }
 }
 
+/// The store's blob of this content; not one whose file another program changed,
+/// which is an older one's by now (sec 38.24 of docs/TransactionLogJournal.md)
+static FileBlobHandle heldIn(FileBlobManager &manager, const std::string &hash)
+{
+    auto blob = manager.find(hash);
+    return blob && blob->holds() ? blob : FileBlobHandle();
+}
+
 void PropertyAppearanceList::requestTextureBlobs()
 {
     // The manifests first: one that the store already holds hands over its
@@ -3733,7 +3741,7 @@ void PropertyAppearanceList::requestTextureBlobs()
         auto &d = _list.wd();
         if (d.textureBlobs.find(hash) == d.textureBlobs.end()) {
             auto &manager = blobManager();
-            if (auto blob = manager.find(hash)) {
+            if (auto blob = heldIn(manager, hash)) {
                 d.textureBlobs[hash] = std::move(blob);
             }
             else {
@@ -3755,7 +3763,7 @@ void PropertyAppearanceList::requestTextureBlobs()
             }
             // Once per DISTINCT hash: two slots over one content ask once,
             // and the assignment that answers them is idempotent anyway
-            if (auto blob = manager->find(hash)) {
+            if (auto blob = heldIn(*manager, hash)) {
                 _list.wd().textureBlobs[hash] = std::move(blob);
                 continue;
             }
@@ -5658,7 +5666,11 @@ Property *PropertyAppearanceList::Copy() const
 void PropertyAppearanceList::Paste(const Property &from)
 {
     const auto &other = dynamic_cast<const PropertyAppearanceList &>(from);
-    change([&] { _list = other._list; });
+    change([&] {
+        _list = other._list;
+        if (_list.changedOutside())
+            _list.letGoOfOlder(blobManager(), getContainer());
+    });
 }
 
 //**************************************************************************

@@ -1020,8 +1020,10 @@ void PropertyStringIncluded::Paste(const Property &from)
     // setValue() drops the blob, which is right for text arriving from
     // anywhere else; a paste from the same type may keep it, the content
     // being identical by definition.
+    // Not one whose file another program changed: the text is here, and what is
+    // there now is not what an undo gives back (register 1097).
     PropertyString::Paste(from);
-    if (same && same->_blob && same->_blob->owner() == &blobManager()) {
+    if (same && same->_blob && same->_blob->owner() == &blobManager() && same->_blob->holds()) {
         _blob = same->_blob;
     }
 }

@@ -493,6 +493,20 @@ bool AppearanceList::changedOutside() const
                        [](const auto &entry) { return entry.second && !entry.second->holds(); });
 }
 
+void AppearanceList::letGoOfOlder(FileBlobManager &manager, const PropertyContainer *container)
+{
+    if (!changedOutside()) {
+        return;
+    }
+    const auto held = rd().textureBlobs;
+    for (const auto &entry : held) {
+        if (entry.second && entry.second->owner() == &manager
+            && !manager.putBackOf(entry.second, container)) {
+            wd().textureBlobs.erase(entry.first);
+        }
+    }
+}
+
 void AppearanceList::takeOutsideEdits(FileBlobManager &manager)
 {
     if (!changedOutside()) {
@@ -516,7 +530,7 @@ void AppearanceList::takeOutsideEdits(FileBlobManager &manager)
     for (const auto &hash : materialXHashes()) {
         const auto it = held.find(hash);
         MaterialXDocument manifest;
-        if (it == held.end() || !it->second->holds()
+        if (it == held.end() || !it->second || !it->second->holds()
             || !MaterialXDocument::readFile(it->second->path(), manifest)) {
             continue;
         }

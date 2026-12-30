@@ -151,7 +151,8 @@ std::string MaterialXDocument::manifestHash() const
 FileBlobHandle MaterialXDocument::store(FileBlobManager &manager) const
 {
     const std::string text = write();
-    if (auto existing = manager.find(FileBlobManager::hashBytes(text))) {
+    if (auto existing = manager.find(FileBlobManager::hashBytes(text));
+        existing && existing->holds()) {
         return existing;
     }
     // Handed to the store as bytes: adoptBytes() hashes them and shares an

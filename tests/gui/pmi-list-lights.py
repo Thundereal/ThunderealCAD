@@ -17,6 +17,7 @@ on both holes, a distance between the holes, a flatness on the top. The panel up
 """
 
 import os
+import sys
 import time
 import traceback
 
@@ -32,6 +33,8 @@ VIEW = App.ParamGet("User parameter:BaseApp/Preferences/View")
 VIEW.SetBool("UseSpinningAnimations", False)
 VIEW.SetBool("ShowNaviCube", False)
 Qt = QtCore.Qt
+# the key a Mac's keyboard calls delete is Backspace, and the program's Delete goes by it
+DELETE = Qt.Key_Backspace if sys.platform == "darwin" else Qt.Key_Delete
 V = App.Vector
 state = {"done": False}
 reported = []
@@ -226,7 +229,7 @@ def run_in(where, moved):
     settle(0.3)
     box = elements()
     box.setFocus()
-    QtTest.QTest.keyClick(box, Qt.Key_Delete)
+    QtTest.QTest.keyClick(box, DELETE)
     settle(0.3)
     there = doc.getObject("Both") is not None
     check(where + "Delete with no line selected does nothing",
@@ -235,7 +238,7 @@ def run_in(where, moved):
         box = elements()
         box.setFocus()
         box.setCurrentRow(0)
-        QtTest.QTest.keyClick(box, Qt.Key_Delete)
+        QtTest.QTest.keyClick(box, DELETE)
         settle(0.3)
         there = doc.getObject("Both") is not None
         check(where + "Delete takes the selected line out, and not the annotation",

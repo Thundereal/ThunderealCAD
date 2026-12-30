@@ -540,13 +540,15 @@ class TestIFCInfrastructure(_Base):
         ground, f.place = f.place, f.add("IFCGRIDPLACEMENT(%s,$)", cross)
         for name in ("column", "column 2"):
             f.product(name, f.facets(), kind="IFCCOLUMN")
+        f.place = f.add("IFCLOCALPLACEMENT(%s,%s)", f.place, f.origin)
+        f.product("on column 2", f.facets())
         f.place = ground
         f.write(self.path, "IFC4")
         self.native(self.path)
         said = [line for line in self.said if "grid" in line]
         self.assertEqual(len(said), 1, self.said)
-        self.assertIn("2 objects are placed on a grid", said[0])
-        self.assertIn("column, column 2", said[0])
+        self.assertIn("3 objects are placed on a grid", said[0])
+        self.assertIn("column, column 2, on column 2", said[0])
 
     def checkClassesTold(self):
         self.assertEqual(len(self.said), 1, self.said)

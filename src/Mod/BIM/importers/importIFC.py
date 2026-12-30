@@ -518,7 +518,7 @@ def _insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
             and preferences["CREATE_CLONES"]
         ):
             for r in prepr.Representations:
-                if r.RepresentationIdentifier.upper() == "BODY":
+                if (r.RepresentationIdentifier or "").upper() == "BODY" and r.Items:
                     if r.Items[0].is_a("IfcMappedItem"):
                         originalid = r.Items[0].MappingSource.id()
                         if originalid in sharedobjects:
@@ -542,6 +542,7 @@ def _insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
 
             # create a Part shape
             shape = ifc_shells.get_shape(cr.geometry, ifcfile)
+            importIFCHelper.noteUnread(product, ifc_shells.get_problem(shape, product))
             shape.scale(
                 1000.0
             )  # IfcOpenShell always outputs in meters, we convert to mm, the freecad internal unit
@@ -550,6 +551,7 @@ def _insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
                 if preferences["DEBUG"]:
                     print("null shape ", end="")
             elif not shape.isValid() and (not preferences["ALLOW_INVALID"]):
+                importIFCHelper.noteUnread(product, ifc_shells.not_valid())
                 if preferences["DEBUG"]:
                     print("invalid shape ", end="")
             else:
@@ -714,7 +716,8 @@ def _insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
                             baseobj = doc.addObject("Part::Feature", name + "_body")
                             baseobj.Shape = shape
         else:
-            # this object has no shape (storeys, etc...)
+            # this object has no shape (storeys, etc...), or one that cannot be read
+            importIFCHelper.noteUnread(product, ifc_shells.get_problem(None, product))
             if preferences["DEBUG"]:
                 print(" no brep ", end="")
 

@@ -42,11 +42,34 @@ translate = FreeCAD.Qt.translate
 # reportFileDefects() states the totals when the import is over.
 _styleless_items = 0
 
+# The products whose shape is not there or not whole, each with what is wrong in words, and how
+# many of them are named
+_unread_products = []
+NAMED_PRODUCTS = 20
+
+
+def noteUnread(product, problem, missing=False):
+    """Keep for reportFileDefects() that this product's shape has a problem, see
+    nativeifc.ifc_shells.get_problem(). missing: no object is made of the product."""
+
+    if problem and missing:
+        problem = translate("BIM", "{}, and there is no object of it").format(problem)
+    if problem:
+        _unread_products.append((product, problem))
+
 
 def reportFileDefects():
     """Report once what the file got wrong, and reset for the next import."""
 
     global _styleless_items
+    from nativeifc import ifc_shells
+
+    for product, problem in _unread_products[:NAMED_PRODUCTS]:
+        ifc_shells.report(product, problem)
+    more = len(_unread_products) - NAMED_PRODUCTS
+    if more > 0:
+        _wrn(translate("BIM", "{} more objects with a shape that is not whole").format(more))
+    _unread_products.clear()
     if _styleless_items > 1:
         _wrn("%d IfcStyledItem entries in this file carry no style at all"
              % _styleless_items)
@@ -321,6 +344,11 @@ def createShape(settings, product, curves=False):
             product, "Model", "Body", target)
         if rep is not None:
             break
+    if rep is None:
+        # Of a file whose contexts do not say "Body", though its representations do
+        from nativeifc import ifc_shells
+
+        rep = next(iter(ifc_shells.get_bodies(product)), None)
     if rep is not None:
         return ifcopenshell.geom.create_shape(settings, product, rep)
     return ifcopenshell.geom.create_shape(settings, product)

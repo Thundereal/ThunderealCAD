@@ -103,8 +103,9 @@ def generate_geometry(obj, cached=False):
         # recompute on a large model when the shape is not wanted at all.
         return
     elements = get_decomposition(obj)
+    problems = {}
     if wants_shape:
-        shape, colors = generate_shape(ifcfile, elements, cached)
+        shape, colors = generate_shape(ifcfile, elements, cached, problems)
         if shape:
             placement = shape.Placement
             obj.Shape = shape
@@ -113,7 +114,7 @@ def generate_geometry(obj, cached=False):
             obj.Shape = Part.Shape()
             print_debug(obj)
     elif wants_coin:
-        node, placement = generate_coin(ifcfile, elements, cached)
+        node, placement = generate_coin(ifcfile, elements, cached, problems)
         if node:
             # TODO this still needs to be fixed
             # QtCore.QTimer.singleShot(0, lambda: set_representation(obj.ViewObject, node))
@@ -125,13 +126,57 @@ def generate_geometry(obj, cached=False):
         if placement:
             obj.Placement = placement
 
+    mark_problems(obj, problems)
+
     # set shape and diffuse colors
     if colors:
         ifc_tools.defer(lambda: ifc_tools.set_colors(obj, colors), 0)  # TODO migrate here?
 
 
-def generate_shape(ifcfile, elements, cached=False):
-    """Returns a Part shape and a list of colors for a list of elements"""
+def mark_problems(obj, problems):
+    """Notes on an object what of its shape could not be read, and tells the user when that is
+    new. problems: what is wrong in words, by element"""
+
+    text = "\n".join(
+        dict.fromkeys(
+            problem if len(problems) == 1 else "%s #%d: %s" % (e.is_a(), e.id(), problem)
+            for e, problem in problems.items()
+        )
+    )
+    if text == getattr(obj, "ShapeProblem", ""):
+        return
+    if not hasattr(obj, "ShapeProblem"):
+        obj.addProperty(
+            "App::PropertyString",
+            "ShapeProblem",
+            "Base",
+            "What of this object's shape could not be read from the IFC file. "
+            "The object is empty or not whole in the 3D view; the file itself is not changed.",
+            locked=True,
+        )
+        obj.setPropertyStatus("ShapeProblem", "ReadOnly")
+    obj.ShapeProblem = text
+    for element, problem in problems.items():
+        ifc_shells.report(element, problem)
+    if obj.ViewObject:
+        obj.ViewObject.signalChangeIcon()
+
+
+def find_unread(elements, done, problems):
+    """Adds the elements the iterator passed over to the problems, by element"""
+
+    for element in elements:
+        if element.id() not in done:
+            problem = ifc_shells.get_problem(None, element)
+            if problem:
+                problems[element] = problem
+
+
+def generate_shape(ifcfile, elements, cached=False, problems=None):
+    """Returns a Part shape and a list of colors for a list of elements. What of the shapes could
+    not be read is added to problems, a dict, by element"""
+
+    problems = {} if problems is None else problems
 
     # setup
     if not elements:
@@ -145,6 +190,8 @@ def generate_shape(ifcfile, elements, cached=False):
         rest = []
         for element in elements:
             if element.id in cache["Shape"]:
+                if element.id in cache["Problem"]:
+                    problems[element] = cache["Problem"][element.id]
                 shape = cache["Shape"][element.id]
                 shapes.append(shape.copy())
                 if element.id in cache["Color"]:
@@ -166,6 +213,7 @@ def generate_shape(ifcfile, elements, cached=False):
     # prepare the iterator
     iterator = get_geom_iterator(ifcfile, elements, brep_mode=True)
     if iterator is None:
+        find_unread(elements, [], problems)
         return None, None
     total = len(elements)
     progressbar = Base.ProgressIndicator()
@@ -179,6 +227,12 @@ def generate_shape(ifcfile, elements, cached=False):
             done.append(item.id)
             # get and transfer brep data
             shape = ifc_shells.get_shape(item.geometry, ifcfile)
+            element = ifcfile.by_id(item.id)
+            problem = ifc_shells.get_problem(shape, element)
+            cache["Problem"].pop(item.id, None)
+            if problem:
+                problems[element] = problem
+                cache["Problem"][item.id] = problem
             if hasattr(item.transformation.matrix, "data"):
                 # IfcOpenShell 0.7
                 mat = ifc_tools.get_freecad_matrix(item.transformation.matrix.data)
@@ -224,6 +278,8 @@ def generate_shape(ifcfile, elements, cached=False):
         if not iterator.next():
             break
 
+    find_unread(elements, done, problems)
+
     # write the cache
     set_cache(ifcfile, cache)
 
@@ -237,9 +293,11 @@ def generate_shape(ifcfile, elements, cached=False):
     return shape, colors
 
 
-def generate_coin(ifcfile, elements, cached=False):
+def generate_coin(ifcfile, elements, cached=False, problems=None):
     """Returns coin node data (verts,face and edge index) and a Placement
-    from a list of ifc elements"""
+    from a list of ifc elements. Problems as in generate_shape()"""
+
+    problems = {} if problems is None else problems
 
     # setup
     # strip out elements without representation, as they can't generate a node anyway
@@ -259,6 +317,8 @@ def generate_coin(ifcfile, elements, cached=False):
             if element.id() in cache["Placement"]:
                 placement = cache["Placement"][element.id()]
             if element.id() in cache["Coin"]:
+                if element.id() in cache["Problem"]:
+                    problems[element] = cache["Problem"][element.id()]
                 node = cache["Coin"][element.id()]
                 if grouping:
                     node = apply_placement(node, placement)
@@ -275,6 +335,7 @@ def generate_coin(ifcfile, elements, cached=False):
     # prepare the iterator
     iterator = get_geom_iterator(ifcfile, elements, brep_mode=False)
     if iterator is None:
+        find_unread(elements, [], problems)
         return None, None
     total = len(elements)
     progressbar = Base.ProgressIndicator()
@@ -325,6 +386,12 @@ def generate_coin(ifcfile, elements, cached=False):
             # update cache
             node = [color, verts, faces, edges]
             cache["Coin"][item.id] = node
+            element = ifcfile.by_id(item.id)
+            problem = ifc_shells.get_mesh_problem(item.geometry, element)
+            cache["Problem"].pop(item.id, None)
+            if problem:
+                problems[element] = problem
+                cache["Problem"][item.id] = problem
             cache["Placement"][item.id] = placement
 
             if grouping:
@@ -335,6 +402,8 @@ def generate_coin(ifcfile, elements, cached=False):
             progressbar.next(True)
         if not iterator.next():
             break
+
+    find_unread(elements, done, problems)
 
     # unify nodes
     nodes = unify(nodes)
@@ -448,7 +517,7 @@ def get_cache(ifcfile):
                     if hasattr(o.Proxy, "ifccache") and o.Proxy.ifccache:
                         return o.Proxy.ifccache
     # init a new cache
-    return {"Shape": {}, "Color": {}, "Coin": {}, "Placement": {}}
+    return {"Shape": {}, "Color": {}, "Coin": {}, "Placement": {}, "Problem": {}}
 
 
 def set_cache(ifcfile, cache):

@@ -765,6 +765,11 @@ fc_add_gui_test(GuiTechDrawTreePickSwitchesPage_tests_run techdraw-tree-pick-swi
 fc_add_gui_test(GuiTechDrawTreeHoverLightsLabel_tests_run techdraw-tree-hover-lights-label.py
                 --timeout 200)
 
+# Register 1477: the workbench goes with the active view, TechDraw's with a
+# drawing page; the 3D view beside a page has its tools in a small tool bar.
+fc_add_gui_test(GuiTechDrawWorkbenchWithItsPage_tests_run techdraw-workbench-with-its-page.py
+                --timeout 280)
+
 # Entry 219: a double click on a dimension while a projection group is in
 # edit ends the group's edit, its change kept, and edits the dimension.
 fc_add_gui_test(GuiTechDrawDimensionEditEndsGroupEdit_tests_run techdraw-dimension-edit-ends-group-edit.py

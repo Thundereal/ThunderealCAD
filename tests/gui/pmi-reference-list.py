@@ -32,7 +32,7 @@ import traceback
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore, QtGui, QtWidgets
+from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -137,9 +137,8 @@ def pixel(at):
 
 def window(p):
     main = Gui.getMainWindow()
-    at = port().mapToGlobal(p)
-    QtGui.QCursor.setPos(at)
-    return main.windowHandle(), main.mapFromGlobal(at)
+    # the desktop's own pointer stays where it is
+    return main.windowHandle(), main.mapFromGlobal(port().mapToGlobal(p))
 
 
 def hover(at):

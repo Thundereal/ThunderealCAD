@@ -204,9 +204,8 @@ def pixel(at):
 
 def window(p):
     main = Gui.getMainWindow()
-    at = port().mapToGlobal(p)
-    QtGui.QCursor.setPos(at)
-    return main.windowHandle(), main.mapFromGlobal(at)
+    # the desktop's own pointer stays where it is
+    return main.windowHandle(), main.mapFromGlobal(port().mapToGlobal(p))
 
 
 def hover(at):

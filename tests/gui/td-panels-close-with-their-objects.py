@@ -65,7 +65,7 @@ def template():
 
 
 def drawing():
-    """a page with a view of a box, a line to cut along, and a leader line"""
+    """a page with a view of a box, a line to cut along, a leader line and a dimension"""
     doc = App.newDocument("Closes")
     doc.UndoMode = 1
     box = doc.addObject("Part::Box", "Box")
@@ -81,6 +81,10 @@ def drawing():
     leader.LeaderParent = view
     leader.WayPoints = [App.Vector(0, 0, 0), App.Vector(20, 20, 0)]
     page.addView(leader)
+    dim = doc.addObject("TechDraw::DrawViewDimension", "Dim")
+    dim.Type = "Distance"
+    dim.References2D = [(view, "Edge0")]
+    page.addView(dim)
     doc.recompute()
     doc.clearUndos()
     yield 300
@@ -123,6 +127,10 @@ PANELS = (
      ("View",)),
     ("TechDraw_CosmeticCircle", [("View", "Vertex0")], None, None, ("View",)),
     ("TechDraw_FaceCenterLine", [("View", "Face0")], None, None, ("View", "Page")),
+    ("TechDraw_LeaderLine", [("View", "")], None, None, ("View", "Page")),
+    ("TechDraw_LinkDimension", [("Box", "Edge1")], None, None, ("Box", "Page")),
+    ("TechDraw_DimensionRepair", [("Dim", "")], None, None, ("Dim", "View")),
+    ("TechDraw_ExtensionCustomizeFormat", [("Dim", "")], None, None, ("Dim", "Page")),
 )
 
 

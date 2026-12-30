@@ -15,6 +15,7 @@ SET(Test_SRCS
     MemoryBound.py
     ArchiveNote.py
     OwnFileNames.py
+    UserTextFiles.py
     SceneNodeNames.py
     CrashRecovery.py
     PreviewObjects.py

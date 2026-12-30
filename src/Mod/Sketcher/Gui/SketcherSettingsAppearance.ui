@@ -219,12 +219,18 @@
        </widget>
       </item>
       <item row="5" column="3">
-       <widget class="QComboBox" name="EdgePattern">
+       <widget class="Gui::PrefComboBox" name="EdgePattern">
         <property name="toolTip">
          <string>Line pattern of normal edges</string>
         </property>
         <property name="currentIndex">
          <number>-1</number>
+        </property>
+        <property name="prefEntry" stdset="0">
+         <cstring>EdgePattern</cstring>
+        </property>
+        <property name="prefPath" stdset="0">
+         <cstring>Mod/Sketcher/View</cstring>
         </property>
        </widget>
       </item>
@@ -316,12 +322,18 @@
        </widget>
       </item>
       <item row="7" column="3">
-       <widget class="QComboBox" name="ConstructionPattern">
+       <widget class="Gui::PrefComboBox" name="ConstructionPattern">
         <property name="toolTip">
          <string>Line pattern of construction edges</string>
         </property>
         <property name="currentIndex">
          <number>-1</number>
+        </property>
+        <property name="prefEntry" stdset="0">
+         <cstring>ConstructionPattern</cstring>
+        </property>
+        <property name="prefPath" stdset="0">
+         <cstring>Mod/Sketcher/View</cstring>
         </property>
        </widget>
       </item>
@@ -413,12 +425,18 @@
        </widget>
       </item>
       <item row="8" column="3">
-       <widget class="QComboBox" name="InternalPattern">
+       <widget class="Gui::PrefComboBox" name="InternalPattern">
         <property name="toolTip">
          <string>Line pattern of internal aligned edges</string>
         </property>
         <property name="currentIndex">
          <number>-1</number>
+        </property>
+        <property name="prefEntry" stdset="0">
+         <cstring>InternalPattern</cstring>
+        </property>
+        <property name="prefPath" stdset="0">
+         <cstring>Mod/Sketcher/View</cstring>
         </property>
        </widget>
       </item>
@@ -484,12 +502,18 @@
        </widget>
       </item>
       <item row="9" column="3">
-       <widget class="QComboBox" name="ExternalPattern">
+       <widget class="Gui::PrefComboBox" name="ExternalPattern">
         <property name="toolTip">
          <string>Line pattern of external construction edges</string>
         </property>
         <property name="currentIndex">
          <number>-1</number>
+        </property>
+        <property name="prefEntry" stdset="0">
+         <cstring>ExternalPattern</cstring>
+        </property>
+        <property name="prefPath" stdset="0">
+         <cstring>Mod/Sketcher/View</cstring>
         </property>
        </widget>
       </item>
@@ -555,12 +579,18 @@
        </widget>
       </item>
       <item row="10" column="3">
-       <widget class="QComboBox" name="ExternalDefiningPattern">
+       <widget class="Gui::PrefComboBox" name="ExternalDefiningPattern">
         <property name="toolTip">
          <string>Line pattern of external defining edges</string>
         </property>
         <property name="currentIndex">
          <number>-1</number>
+        </property>
+        <property name="prefEntry" stdset="0">
+         <cstring>ExternalDefiningPattern</cstring>
+        </property>
+        <property name="prefPath" stdset="0">
+         <cstring>Mod/Sketcher/View</cstring>
         </property>
        </widget>
       </item>
@@ -797,12 +827,18 @@
        </widget>
       </item>
       <item row="17" column="3">
-       <widget class="QComboBox" name="InformationPattern">
+       <widget class="Gui::PrefComboBox" name="InformationPattern">
         <property name="toolTip">
          <string>Line pattern of information edges</string>
         </property>
         <property name="currentIndex">
          <number>-1</number>
+        </property>
+        <property name="prefEntry" stdset="0">
+         <cstring>InformationPattern</cstring>
+        </property>
+        <property name="prefPath" stdset="0">
+         <cstring>Mod/Sketcher/View</cstring>
         </property>
        </widget>
       </item>
@@ -878,12 +914,18 @@
        </widget>
       </item>
       <item row="19" column="3">
-       <widget class="QComboBox" name="AxisLinePattern">
+       <widget class="Gui::PrefComboBox" name="AxisLinePattern">
         <property name="toolTip">
          <string>Line pattern of sketcher axes</string>
         </property>
         <property name="currentIndex">
          <number>-1</number>
+        </property>
+        <property name="prefEntry" stdset="0">
+         <cstring>AxisLinePattern</cstring>
+        </property>
+        <property name="prefPath" stdset="0">
+         <cstring>Mod/Sketcher/View</cstring>
         </property>
        </widget>
       </item>
@@ -1023,13 +1065,19 @@
             </widget>
           </item>
           <item row="5" column="3">
-          <widget class="QComboBox" name="DimensionalConstraintLinePattern">
+          <widget class="Gui::PrefComboBox" name="DimensionalConstraintLinePattern">
             <property name="toolTip">
             <string>Line pattern of dimensional constraints in edit mode</string>
             </property>
             <property name="currentIndex">
             <number>-1</number>
             </property>
+           <property name="prefEntry" stdset="0">
+            <cstring>DimensionalConstraintLinePattern</cstring>
+           </property>
+           <property name="prefPath" stdset="0">
+            <cstring>Mod/Sketcher/View</cstring>
+           </property>
           </widget>
           </item>
           <item row="5" column="4">
@@ -1625,6 +1673,11 @@
   </layout>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>Gui::PrefComboBox</class>
+   <extends>QComboBox</extends>
+   <header>Gui/PrefWidgets.h</header>
+  </customwidget>
   <customwidget>
    <class>Gui::PrefSpinBox</class>
    <extends>QSpinBox</extends>

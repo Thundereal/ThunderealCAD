@@ -135,7 +135,6 @@ public:
     void saveSettings() override;
     void loadSettings() override;
 
-    void resetSettingsToDefaults() override;
 
 protected:
     bool event(QEvent* event) override;

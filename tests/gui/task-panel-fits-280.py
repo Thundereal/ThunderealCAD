@@ -295,6 +295,34 @@ def picture(name):
     dock().grab().save(os.path.join(OUT, name + ".png"))
 
 
+class Cut:
+    """Two buttons whose names begin alike"""
+
+    def __init__(self):
+        self.form = QtWidgets.QWidget()
+        self.form.setWindowTitle("Cut")
+        row = QtWidgets.QHBoxLayout(self.form)
+        self.names = ["Remove all of the edges", "Remove all of the faces"]
+        self.buttons = [QtWidgets.QPushButton(name) for name in self.names]
+        for button in self.buttons:
+            row.addWidget(button)
+
+
+def cut_panel():
+    """That alike() still finds a button that is really cut"""
+    panel = Cut()
+    Gui.Control.showDialog(panel)
+    settle(1)
+    # now, and not as a width to keep: a look's own least width would win over that
+    for button in panel.buttons:
+        button.setMinimumWidth(0)
+        button.resize(70, button.height())
+    found = [names for _, names in alike()]
+    check("two buttons cut to the same letters are found", panel.names in found, found)
+    Gui.Control.closeDialog()
+    settle(0.5)
+
+
 class SaysLess(QtWidgets.QWidget):
     """A field of several widgets whose code says it needs less than they do"""
 
@@ -961,6 +989,7 @@ def run():
                 for each in TURNED:
                     turned_panel(*each)
                 return
+            cut_panel()
             made_panel()
             rows_panel()
             results_panel()
@@ -971,6 +1000,7 @@ def run():
                 for each in TURNED:
                     turned_panel(*each)
                 return
+            cut_panel()
         values_panel(LOOK)
         for each in PANELS if LOOK == "Classic" else LIGHT:
             real_panel(*each)

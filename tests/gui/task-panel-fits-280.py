@@ -54,26 +54,18 @@ AROUND = 64  # the box, the page and the dock around it
 # how wide the dock is with them (register 1469): so a panel that grows is still seen
 ON_MAC = {
     "Classic": {
-        "CAM_MillFacing": 366,
-        "CAM_Deburr": 360,
+        "CAM_MillFacing": 372,
+        "CAM_Deburr": 366,
         "TechDraw_SectionView": 351,
-        "Std_RenderSettings": 372,
-        "CAM_Profile, Heights": 355,
-        "CAM_Adaptive, Heights": 355,
-        "CAM_Adaptive, Operation": 359,
+        "Std_RenderSettings": 367,
+        "CAM_Adaptive, Operation": 365,
         "Draft_SetStyle, Annotation": 359,
         "FEM_ConstraintElectromagnetic, Electromagnetic potential": 346,
-        "Part_Fillet, ('filletType', 'Variable Radius')": 363,
-        "Part_Chamfer, ('filletType', 'Two distances')": 365,
         "MeshPart_Mesher, Mefisto": 357,
         "MeshPart_Mesher, Netgen": 351,
     },
     "Light": {
         "Surface_GeomFillSurface": 360,
-        "CAM_Profile, Heights": 351,
-        "CAM_Adaptive, Heights": 351,
-        "Part_Fillet, ('filletType', 'Variable Radius')": 348,
-        "Part_Chamfer, ('filletType', 'Two distances')": 350,
     },
 } if sys.platform == "darwin" else {}
 # Windows' own look puts the two arrows of a number side by side, 56 px beside it: a panel of

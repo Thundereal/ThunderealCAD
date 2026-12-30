@@ -16770,6 +16770,169 @@ class FolderSaveCases(unittest.TestCase):
         doc.save()
         self.assertEqual(self.content(doc), b"one")
 
+    def heldAtTheOpen(self, name, log=2, borrows=False):
+        """A folder with a shape, a text, a card and a file, opened while another
+        program has every one of them. What lets go of them; what they were"""
+        import Part
+
+        # From memory a shape comes back whatever its file is
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Part")
+        at_hand = group.GetBool("ImmutableShapeValues", True)
+        self.addCleanup(group.SetBool, "ImmutableShapeValues", at_hand)
+        group.SetBool("ImmutableShapeValues", False)
+        self.param.SetInt("TransactionLog", log)
+        doc, path = self.values(name)
+        src = os.path.join(self.dir, name + ".src")
+        with open(src, "wb") as f:
+            f.write(b"one")
+
+        def more(d):
+            d.addObject("App::DocumentObjectFileIncluded", "F").File = src
+            if borrows:
+                box = Part.makeBox(3, 3, 3)
+                d.addObject("Part::Feature", "Box").Shape = box
+                d.addObject("Part::Feature", "Both").Shape = Part.makeCompound(
+                    [box, Part.makeSphere(1, FreeCAD.Vector(9, 9, 9))])
+
+        self.edit(doc, "more", more)
+        doc.recompute()
+        doc.save()
+        if borrows:
+            # Its geometry is what the other borrows, and nobody else names it
+            self.edit(doc, "less", lambda d: d.removeObject("Box"))
+            doc.save()
+        had = self.all(doc)
+        FreeCAD.closeDocument(doc.Name)
+        held = [self.held(os.path.join(path, "blobs", n)) for n in self.blobFiles(path)]
+        doc = self.track(FreeCAD.openDocument(path))
+        doc.UndoMode = 1
+
+        def close():
+            while held:
+                held.pop()()
+
+        self.addCleanup(close)
+        return doc, path, close, had
+
+    def all(self, doc):
+        both = doc.getObject("Both")
+        return self.told(doc) + (self.content(doc), both and round(both.Shape.Volume, 6))
+
+    def testWhatIsHeldAtTheOpenIsReadLater(self):
+        # In the same session, once the other program lets go, and that is no edit
+        doc, path, close, had = self.heldAtTheOpen("Later")
+        for one in (lambda: doc.S.Shape, lambda: doc.S.Shape):
+            with self.assertRaisesRegex(Exception, "cannot be read now"):
+                one()
+        self.assertNotIn("its stored", doc.S.getStatusString())
+        close()
+        self.assertAlmostEqual(doc.S.Shape.Volume, 24)
+        doc.saveCopy(tempfile.mkdtemp(dir=self.dir))
+        self.assertEqual(self.all(doc), had)
+        for obj in doc.Objects:
+            self.assertNotIn("its stored", obj.getStatusString())
+
+    def testAnImageHeldAtTheOpenIsReadLater(self):
+        for faces in (1, 6):
+            for saved in (False, True):
+                with self.subTest(faces=faces, saved=saved):
+                    doc, path, one = self.looks("Image%d%d" % (faces, saved), faces)
+                    had = self.look(doc, faces)
+                    self.assertEqual(had[2], b"one")
+                    FreeCAD.closeDocument(doc.Name)
+                    close = self.held(one)
+                    try:
+                        doc = self.track(FreeCAD.openDocument(path))
+                        self.assertEqual(
+                            doc.B.ShapeAppearance.getTexture(0).get("basecolor"), had[1])
+                        if saved:
+                            doc.B.Label = "Other"
+                            doc.save()
+                    finally:
+                        close()
+                    self.assertEqual(self.look(doc, faces), had)
+                    self.assertNotIn("its stored", doc.B.getStatusString())
+                    to = os.path.join(self.dir, "Image%d%d.TStd" % (faces, saved))
+                    doc.saveCopy(to)
+                    FreeCAD.closeDocument(doc.Name)
+                    for made in (path, to):
+                        self.assertWhole(made)
+                        doc = self.track(FreeCAD.openDocument(made))
+                        self.assertEqual(self.look(doc, faces), had)
+                        FreeCAD.closeDocument(doc.Name)
+
+    def testNoSaveTakesAwayWhatCouldNotBeRead(self):
+        # In place, with a history or without, while it is held or after, looked at
+        # or not; with the history folded into one row, and over more saves than
+        # versions are kept, by the setting's own default
+        for log in (2, 0):
+            for ways in ("held", "let go", "read", "folded", "many"):
+                if ways in ("folded", "many") and not log:
+                    continue
+                with self.subTest(log=log, ways=ways):
+                    name = "Kept%d%s" % (log, ways.replace(" ", ""))
+                    doc, path, close, had = self.heldAtTheOpen(name, log, borrows=True)
+                    if ways in ("read", "folded", "many"):
+                        for obj in ("S", "Both"):
+                            with contextlib.suppress(Exception):
+                                doc.getObject(obj).Shape
+                    if ways == "many":
+                        most = self.param.GetInt("TransactionLogKeepVersions", 5) + 3
+                        for held in (True, False):
+                            for n in range(most):
+                                self.edit(doc, "more", lambda d: setattr(
+                                    d.S, "Label2", "%s %d" % (held, n)))
+                                doc.save()
+                            close()
+                        self.assertLess(len(doc.getTransactionVersions()), most)
+                    if ways != "held":
+                        close()
+                    self.edit(doc, "label", lambda d: setattr(d.S, "Label", "Other"))
+                    if ways == "folded":
+                        versions = [v["num"] for v in doc.getTransactionVersions()]
+                        doc.squashTransactionVersions(versions[0], versions[-1])
+                    doc.save()
+                    self.edit(doc, "again", lambda d: setattr(d.S, "Label", "Another"))
+                    doc.save()
+                    close()
+                    FreeCAD.closeDocument(doc.Name)
+                    self.assertWhole(path)
+                    doc = self.track(FreeCAD.openDocument(path))
+                    self.assertEqual(doc.S.Label, "Another")
+                    self.assertEqual(self.all(doc), had)
+                    for obj in doc.Objects:
+                        self.assertNotIn("its stored", obj.getStatusString())
+                    FreeCAD.closeDocument(doc.Name)
+
+    def testACopyOfWhatCouldNotBeReadIsRefused(self):
+        # And with a word it is without them, which it says
+        for log in (2, 0):
+            for ending in ("", ".TStd", ".FCStd"):
+                with self.subTest(log=log, ending=ending):
+                    name = "Copy%d%s" % (log, ending[1:])
+                    doc, path, close, had = self.heldAtTheOpen(name, log)
+                    to = os.path.join(self.dir, name + "To" + ending)
+                    if not ending:
+                        os.makedirs(to)
+                    with self.assertRaisesRegex(Exception, "Not saved.*cannot be read now") as ctx:
+                        doc.saveCopy(to)
+                    for label in ("(S)", "(F)", "(P)"):
+                        self.assertIn(label, str(ctx.exception))
+                    doc.saveCopy(to, leaveOutUnread=True)
+                    new = self.track(FreeCAD.openDocument(to))
+                    self.assertIn("stored shape", new.S.getStatusString())
+                    self.assertTrue(new.S.Shape.isNull())
+                    FreeCAD.closeDocument(new.Name)
+                    close()
+                    # The word was for that one
+                    self.assertAlmostEqual(doc.S.Shape.Volume, 24)
+                    doc.saveCopy(to)
+                    FreeCAD.closeDocument(doc.Name)
+                    doc = self.track(FreeCAD.openDocument(to))
+                    self.assertEqual(self.all(doc)[:2], had[:2])
+                    self.assertEqual(self.content(doc), b"one")
+                    FreeCAD.closeDocument(doc.Name)
+
     def testValuesInMemoryNeedNoFolder(self):
         # A shape, a text and a card are here, whatever becomes of their files:
         # a folder out of reach, or one file another program has, stops no save

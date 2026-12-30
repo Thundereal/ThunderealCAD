@@ -4483,6 +4483,10 @@ fc_add_gui_test(GuiTdPanelsCloseWithTheirObjects_tests_run
 fc_add_gui_test(GuiPanelsCloseWithTheirObjects_tests_run panels-close-with-their-objects.py
                 --timeout 180)
 
+# A panel that picks in the 3D view goes on when that view is closed (register 1442)
+fc_add_gui_test(GuiPickPanelOutlivesItsView_tests_run pick-panel-outlives-its-view.py
+                --timeout 240)
+
 # A drawing page without a template is A3 landscape (register 1470)
 fc_add_gui_test(GuiTdPageWithoutTemplate_tests_run td-page-without-template.py --timeout 120)
 

@@ -129,7 +129,7 @@ def get_options(strategy=None, shapemode=None, switchwb=None, silent=False):
     """Shows a dialog to get import options
 
     shapemode: 0 = full shape
-               1 = coin only
+               1 = full shape too: the mesh without a shape there was is not drawn
                2 = no representation
     strategy:  0 = only root object
                1 = only bbuilding structure,
@@ -145,7 +145,8 @@ def get_options(strategy=None, shapemode=None, switchwb=None, silent=False):
     if strategy is None:
         strategy = PARAMS.GetInt("ImportStrategy", 0)
     if shapemode is None:
-        shapemode = PARAMS.GetInt("ShapeMode", 1)
+        shapemode = PARAMS.GetInt("ShapeMode", 0)
+    shapemode = ifc_tools.get_shapemode(shapemode)
     if switchwb is None:
         switchwb = PARAMS.GetBool("SwitchWB", True)
     if silent:
@@ -157,6 +158,8 @@ def get_options(strategy=None, shapemode=None, switchwb=None, silent=False):
         dlg = FreeCADGui.PySideUic.loadUi(":/ui/dialogImport.ui")
         dlg.checkSwitchWB.hide()  # TODO see what to do with this...
         dlg.comboStrategy.setCurrentIndex(strategy)
+        # (the entry stays for the numbers of the others, which are stored)
+        dlg.comboShapeMode.model().item(1).setEnabled(False)
         dlg.comboShapeMode.setCurrentIndex(shapemode)
         dlg.checkSwitchWB.setChecked(switchwb)
         dlg.checkAskAgain.setChecked(ask)

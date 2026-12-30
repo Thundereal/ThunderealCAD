@@ -79,19 +79,19 @@
      <item row="2" column="1">
       <widget class="QComboBox" name="comboShapeMode">
        <property name="toolTip">
-        <string>The type of object created at import. Mesh is faster, but Shapes are more precise. You can convert between the two anytime by right-clicking the object tree</string>
+        <string>What the objects show in the 3D view. Without 3D representation a file opens faster; the shape of an object can be loaded later by right-clicking it in the tree</string>
        </property>
        <property name="currentIndex">
-        <number>1</number>
+        <number>0</number>
        </property>
        <item>
         <property name="text">
-         <string>Load the shape (slower)</string>
+         <string>Load the shape (default)</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>Load 3D representation only, no shape (default)</string>
+         <string>Load 3D representation only (no longer available)</string>
         </property>
        </item>
        <item>

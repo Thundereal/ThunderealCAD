@@ -33,6 +33,8 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 App.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool("AutoSaveEnabled", False)
 App.ParamGet("User parameter:BaseApp/Preferences/Macro").SetBool("ScriptToPyConsole", True)
+# the dialog boxes_away() answers: Windows and macOS have their own by default
+App.ParamGet("User parameter:BaseApp/Preferences/Dialog").SetBool("DontUseNativeDialog", True)
 Qt = QtCore.Qt
 V = App.Vector
 reported = []
@@ -312,6 +314,11 @@ def edits():
         settle()
 
 
+def same_file(name, path):
+    """The name has '/' on Windows too"""
+    return name == path.replace(os.sep, "/")
+
+
 def files():
     # neither a double quote nor a backslash is in a file's name on Windows,
     # and Qt's file dialog takes a double quote for the end of a name
@@ -328,7 +335,7 @@ def files():
     settle()
     made = [o for o in doc.Objects if o.isDerivedFrom("Part::CurveNet")]
     check("a curve network: it is imported from the file named",
-          len(made) == 1 and made[0].FileName == net, [o.FileName for o in made])
+          len(made) == 1 and same_file(made[0].FileName, net), [o.FileName for o in made])
     check("a curve network: nothing is reported", not reported, reported[:2])
     wanted.clear()
 
@@ -393,7 +400,8 @@ def files():
         settle()
         okay()
     made = [o for o in doc.Objects if o.isDerivedFrom("TechDraw::DrawHatch")]
-    check("a hatch: it has the picture named", len(made) == 1 and made[0].HatchPattern == picture,
+    check("a hatch: it has the picture named",
+          len(made) == 1 and same_file(made[0].HatchPattern, picture),
           [o.HatchPattern for o in made])
     check("a hatch: nothing is reported", not reported, reported[:2])
     shut()

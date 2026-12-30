@@ -231,7 +231,7 @@ def _insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
         for example, `'ifcProduct'
     """
     try:
-        from nativeifc import prepare_geometry
+        from nativeifc import ifc_shells, prepare_geometry
 
         prepare_geometry()
         import ifcopenshell
@@ -541,8 +541,7 @@ def _insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
                 print(" " + str(int(len(brep) / 1000)) + "k ", end="")
 
             # create a Part shape
-            shape = Part.Shape()
-            shape.importBrepFromString(brep, False)
+            shape = ifc_shells.get_shape(cr.geometry, ifcfile)
             shape.scale(
                 1000.0
             )  # IfcOpenShell always outputs in meters, we convert to mm, the freecad internal unit

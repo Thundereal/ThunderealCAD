@@ -74,7 +74,7 @@ def insert(filename, docname=None, preferences=None):
 def _insert(filename, docname=None, preferences=None):
     """imports the contents of an IFC file in the given document"""
 
-    from nativeifc import prepare_geometry
+    from nativeifc import ifc_shells, prepare_geometry
 
     prepare_geometry()
     import ifcopenshell
@@ -143,11 +143,11 @@ def _insert(filename, docname=None, preferences=None):
                 # go away under the loop -- and every product from here on
                 # would be built into whatever document is active next.
                 raise RuntimeError("the document being imported into was closed")
-            brep = item.geometry.brep_data
+            shape = ifc_shells.get_shape(item.geometry, ifcfile)
             # 0.8 tells the two apart: guid is the IfcGloballyUniqueId string,
             # id is the STEP entity id that by_id wants
             ifcproduct = ifcfile.by_id(item.id if hasattr(item,"id") else item.guid)
-            obj = createProduct(ifcproduct,brep)
+            obj = createProduct(ifcproduct, shape)
             progressbar.next(True)
             # next() only pumps on its own 200ms bar-update throttle, which is
             # a slideshow to someone orbiting the model; this offers a turn per
@@ -216,13 +216,9 @@ def writeProgress(count=None, total=None, starttime=None):
         sys.stdout.write(fstring.format(hashes, int(r * 100), eta))
 
 
-def createProduct(ifcproduct, brep):
-    """creates an Arch object from an IFC product"""
+def createProduct(ifcproduct, shape):
+    """creates an Arch object from an IFC product and its shape, in metres"""
 
-    import Part
-
-    shape = Part.Shape()
-    shape.importBrepFromString(brep, False)
     shape.scale(1000.0)  # IfcOpenShell outputs in meters
     if ifcproduct.is_a("IfcSpace"):
         obj = Arch.makeSpace()

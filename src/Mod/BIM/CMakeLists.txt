@@ -218,6 +218,7 @@ SET(nativeifc_SRCS
     nativeifc/ifc_performance_test.py
     nativeifc/ifc_psets.py
     nativeifc/ifc_selftest.py
+    nativeifc/ifc_shells.py
     nativeifc/ifc_status.py
     nativeifc/ifc_tools.py
     nativeifc/ifc_tree.py

@@ -42,6 +42,7 @@ from FreeCAD import Base
 
 from . import ifc_tools
 from . import ifc_export
+from . import ifc_shells
 from . import prepare_geometry
 
 
@@ -177,9 +178,7 @@ def generate_shape(ifcfile, elements, cached=False):
         if item and item.id not in done:
             done.append(item.id)
             # get and transfer brep data
-            brep = item.geometry.brep_data
-            shape = Part.Shape()
-            shape.importBrepFromString(brep, False)
+            shape = ifc_shells.get_shape(item.geometry, ifcfile)
             if hasattr(item.transformation.matrix, "data"):
                 # IfcOpenShell 0.7
                 mat = ifc_tools.get_freecad_matrix(item.transformation.matrix.data)

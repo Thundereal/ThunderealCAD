@@ -248,8 +248,9 @@ def getGeomSettings(preferences):
     """Return the ifcopenshell geometry settings used to import breps.
 
     ifcopenshell 0.8 replaced the constant-based settings API with named
-    settings, and did not keep every name: shells are always sewn in
-    serialized output, and curve inclusion moved into "dimensionality"
+    settings, and did not keep every name: SEW_SHELLS is gone, so what
+    is read goes through nativeifc.ifc_shells, which says what became of
+    it, and curve inclusion moved into "dimensionality"
     (see setIncludeCurves below). Which API is present depends on the
     ifcopenshell that is installed, so both are supported here.
     """

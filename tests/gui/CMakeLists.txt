@@ -6228,6 +6228,11 @@ fc_add_gui_test(GuiJointAxesFollowUndo_tests_run joint-axes-follow-undo.py
 fc_add_gui_test(GuiPanelsKnowTheirNames_tests_run panels-know-their-names.py
                 --timeout 180)
 
+# Wall, Draft Edit, the arrays, CAM's points: picked with the mouse, whichever
+# way the pivy gives the pointer's place (register 1514)
+fc_add_gui_test(GuiPointsArePickedWithTheMouse_tests_run points-are-picked-with-the-mouse.py
+                --timeout 180)
+
 # The exploded view's "Align to...": the dragger goes to the element's point
 # under the pointer; each move raised a TypeError (register 1017)
 fc_add_gui_test(GuiAssemblyExplodedAlign_tests_run assembly-exploded-align.py

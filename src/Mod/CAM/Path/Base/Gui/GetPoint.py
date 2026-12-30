@@ -130,7 +130,7 @@ class TaskPanel:
                 # There should not be a dependency from Draft->Path, so handle Path "snapping"
                 # directly, at least for now. Simple enough because there isn't really any
                 # "snapping" going on other than what getObjectInfo() provides.
-                screenpos = tuple(pos.getValue())
+                screenpos = tuple(pos)
                 snapInfo = Draft.get3DView().getObjectInfo(screenpos)
                 if snapInfo:
                     obj = FreeCAD.ActiveDocument.getObject(snapInfo["Object"])
@@ -149,7 +149,8 @@ class TaskPanel:
                 )
                 plane = FreeCAD.DraftWorkingPlane
                 p = plane.getLocalCoords(self.pt)
-                self.obj = FreeCADGui.Snapper.lastSnappedObject
+                info = FreeCADGui.Snapper.snapInfo  # of what is under the pointer
+                self.obj = FreeCAD.ActiveDocument.getObject(info["Object"]) if info else None
 
             if p:
                 displayPoint(p)

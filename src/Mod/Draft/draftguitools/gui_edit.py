@@ -553,7 +553,7 @@ class Edit(gui_base_original.Modifier):
 
     def updateTrackerAndGhost(self, event):
         """Update tracker position when editing and update ghost."""
-        pos = event.getPosition().getValue()
+        pos = tuple(event.getPosition())
         orthoConstrain = False
         if event.wasShiftDown() == 1:
             orthoConstrain = True
@@ -739,7 +739,7 @@ class Edit(gui_base_original.Modifier):
 
         else:
             # try if user is over an edited object
-            pos = event.getPosition().getValue()
+            pos = tuple(event.getPosition())
             obj = self.get_selected_obj_at_position(pos)
 
             obj_gui_tools = self.get_obj_gui_tools(obj)

@@ -92,7 +92,7 @@ class CircularArray(gui_base.GuiCommandBase):
         of the task panel.
         """
         event = event_cb.getEvent()
-        mousepos = event.getPosition().getValue()
+        mousepos = tuple(event.getPosition())
         ctrl = event.wasCtrlDown()
         self.point = Gui.Snapper.snap(mousepos, active=ctrl)
         if self.ui:

@@ -966,13 +966,13 @@ def getMappedPlacement(entity):
 
 
 def isPlaceKnown(entity):
-    """False for an IfcObjectPlacement of which only the origin it is relative to is known"""
+    """False for an IfcObjectPlacement of which only the origin it is relative to is known, and
+    for one that is relative to such a one"""
 
-    return (
-        entity.is_a("IfcLocalPlacement")
-        or bool(getattr(entity, "CartesianPosition", None))
-        or getMappedPlacement(entity) is not None
-    )
+    if entity.is_a("IfcLocalPlacement") or getattr(entity, "CartesianPosition", None):
+        parent = getattr(entity, "PlacementRelTo", None)
+        return parent is None or isPlaceKnown(parent)
+    return getMappedPlacement(entity) is not None
 
 
 def getPlacement(entity, scaling=1000):

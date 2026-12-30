@@ -97,6 +97,7 @@ class CommandInsertNewPart:
 class TaskAssemblyNewPart(JointObject.TaskAssemblyCreateJoint):
     def __init__(self):
         super().__init__(0, None, True)
+        self.form.setWindowTitle(translate("Assembly_InsertNewPart", "New Part"))
 
         self.assembly = UtilsAssembly.activeAssembly()
 

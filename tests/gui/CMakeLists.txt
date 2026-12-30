@@ -4880,6 +4880,10 @@ fc_add_gui_test(GuiTaskPanelChoices280_tests_run task-panel-choices-280.py
                 --timeout 480)
 fc_add_gui_test(GuiTaskPanelChoices280Light_tests_run task-panel-choices-280-light.py
                 --timeout 480)
+# The panel of an assembly joint has its command's name for a title, where it had
+# none (register 1432)
+fc_add_gui_test(GuiJointPanelHasItsTitle_tests_run joint-panel-has-its-title.py
+                --timeout 240)
 # A dialog's form is never squeezed below what its layout needs, whatever
 # minimum width its .ui gives it: the Welding Symbol form in the Classic look,
 # docked, docked wider by a drag, and in an overlay (register 854)

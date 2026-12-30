@@ -339,7 +339,8 @@ void CmdTechDrawView::activated(int iMsg)
     std::string faceName;
     Gui::ResolveMode resolve = Gui::ResolveMode::OldStyleElement;//mystery
     bool single = false;                                         //mystery
-    auto selection = getSelection().getSelectionEx(nullptr, App::DocumentObject::getClassTypeId(),
+    auto selection = getSelection().getSelectionEx(DrawGuiUtil::selectionScope(this),
+                                                   App::DocumentObject::getClassTypeId(),
                                                    resolve, single);
     for (auto& sel : selection) {
         auto obj = sel.getObject();
@@ -368,6 +369,11 @@ void CmdTechDrawView::activated(int iMsg)
     }
 
     if (shapes.empty() && xShapes.empty()) {
+        if (DrawGuiUtil::pickInModel(
+                this, {{QObject::tr("click the object to draw, or its face to look at"),
+                        &DrawGuiUtil::isDrawable, true, true}})) {
+            return;
+        }
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
                              QObject::tr("No Shapes, Groups or Links in this selection"));
         return;
@@ -430,10 +436,6 @@ CmdTechDrawBrokenView::CmdTechDrawBrokenView() : Command("TechDraw_BrokenView")
 void CmdTechDrawBrokenView::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
-    if (!page) {
-        return;
-    }
 
     // get shape objects from a base view in the selection, if any
     std::vector<App::DocumentObject*> shapes;
@@ -456,7 +458,8 @@ void CmdTechDrawBrokenView::activated(int iMsg)
     // CmdTechDrawView does
     App::DocumentObject* partObj = nullptr;
     std::string faceName;
-    auto selection = getSelection().getSelectionEx(nullptr, App::DocumentObject::getClassTypeId(),
+    auto selection = getSelection().getSelectionEx(DrawGuiUtil::selectionScope(this),
+                                                   App::DocumentObject::getClassTypeId(),
                                                    Gui::ResolveMode::OldStyleElement, false);
     for (auto& sel : selection) {
         auto obj = sel.getObject();
@@ -479,13 +482,6 @@ void CmdTechDrawBrokenView::activated(int iMsg)
                 break;
             }
         }
-    }
-
-    // we need either a base view (dvp) or some shape objects in the selection
-    if (!dvp && shapes.empty() && xShapes.empty()) {
-        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Empty Selection"),
-            QObject::tr("Select objects to break or a base view and break definition objects"));
-        return;
     }
 
     // pick the Break objects out of the selected pile
@@ -512,6 +508,34 @@ void CmdTechDrawBrokenView::activated(int iMsg)
             }
         }
     }
+
+    // What is missing is picked in the model: the object, the break, or both
+    std::vector<Gui::ModelPick::Step> steps;
+    if (!dvp && DrawBrokenView::removeBreakObjects(breakObjects, shapes).empty()
+        && DrawBrokenView::removeBreakObjects(breakObjects, xShapes).empty()) {
+        steps.push_back({QObject::tr("click the object to break"), [](App::DocumentObject* obj) {
+                             return DrawGuiUtil::isDrawable(obj)
+                                 && !DrawBrokenView::isBreakObject(*obj);
+                         }, true, true});
+    }
+    if (breakObjects.empty()) {
+        steps.push_back({QObject::tr("click what marks the break, an edge or a sketch of two "
+                                     "parallel lines"),
+                         [](App::DocumentObject* obj) {
+                             return DrawGuiUtil::isDrawable(obj)
+                                 && DrawBrokenView::isBreakObject(*obj);
+                         }});
+    }
+    if (!steps.empty() && DrawGuiUtil::pickInModel(this, std::move(steps))) {
+        return;
+    }
+
+    // we need either a base view (dvp) or some shape objects in the selection
+    if (!dvp && shapes.empty() && xShapes.empty()) {
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Empty Selection"),
+            QObject::tr("Select objects to break or a base view and break definition objects"));
+        return;
+    }
     if (breakObjects.empty()) {
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
             QObject::tr("No break objects found in this selection"));
@@ -524,6 +548,11 @@ void CmdTechDrawBrokenView::activated(int iMsg)
     if (shapes.empty() && xShapes.empty()) {
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
             QObject::tr("No shapes, groups, or links in this selection"));
+        return;
+    }
+
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
+    if (!page) {
         return;
     }
 
@@ -848,6 +877,17 @@ void execComplexSection(Gui::Command* cmd)
         return;
     }
     if (!profileObject) {
+        if (DrawGuiUtil::pickInModel(
+                cmd, {{QObject::tr("the profile is missing, click a sketch or a wire to cut along"),
+                       [](App::DocumentObject* obj) {
+                           // which any solid is, for its edges
+                           return DrawGuiUtil::isDrawable(obj)
+                               && TechDraw::DrawComplexSection::isProfileObject(obj)
+                               && !Part::Feature::getTopoShape(obj).hasSubShape(TopAbs_FACE);
+                       },
+                       false}})) {
+            return;
+        }
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
                              QObject::tr("No profile object found in selection"));
         return;
@@ -935,7 +975,7 @@ void CmdTechDrawProjectionGroup::activated(int iMsg)
     std::string faceName;
     Gui::ResolveMode resolve = Gui::ResolveMode::OldStyleElement; //mystery
     bool single = false;                                          //mystery
-    auto selection = getSelection().getSelectionEx(nullptr,
+    auto selection = getSelection().getSelectionEx(DrawGuiUtil::selectionScope(this),
                                                    App::DocumentObject::getClassTypeId(),
                                                    resolve,
                                                    single);
@@ -963,6 +1003,11 @@ void CmdTechDrawProjectionGroup::activated(int iMsg)
         }
     }
     if (shapes.empty() && xShapes.empty()) {
+        if (DrawGuiUtil::pickInModel(
+                this, {{QObject::tr("click the object to draw, or its face to look at"),
+                        &DrawGuiUtil::isDrawable, true, true}})) {
+            return;
+        }
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
                              QObject::tr("No Shapes, Groups or Links in this selection"));
         return;
@@ -1437,6 +1482,10 @@ void CmdTechDrawDraftView::activated(int iMsg)
                   objects.end());
 
     if (objects.empty()) {
+        if (DrawGuiUtil::pickInModel(this, {{QObject::tr("click the Draft object to draw"),
+                                             &DrawGuiUtil::isDraftObject}})) {
+            return;
+        }
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
                              QObject::tr("Select at least one object."));
         return;
@@ -1508,6 +1557,10 @@ void CmdTechDrawArchView::activated(int iMsg)
     }
 
     if (!archObject) {
+        if (DrawGuiUtil::pickInModel(this, {{QObject::tr("click the section plane to draw"),
+                                             &DrawGuiUtil::isArchSection, false}})) {
+            return;
+        }
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
                              QObject::tr("No Arch Sections in selection."));
         return;

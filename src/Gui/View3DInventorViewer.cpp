@@ -10616,11 +10616,11 @@ void View3DInventorViewer::setCursorRepresentation(int modearg)
     switch (modearg) {
     case NavigationStyle::IDLE:
     case NavigationStyle::INTERACT:
-        if (isEditing()) {
+        if (isEditing() && !toolCursor) {
             widget->setCursor(this->editCursor);
         }
         else {
-            widget->setCursor(QCursor(Qt::ArrowCursor));
+            widget->setCursor(idleCursor());
         }
         break;
 
@@ -10721,6 +10721,27 @@ void View3DInventorViewer::setEditing(bool edit)
 void View3DInventorViewer::setComponentCursor(const QCursor& cursor)
 {
     this->getWidget()->setCursor(cursor);
+}
+
+void View3DInventorViewer::setToolCursor(const QCursor& cursor)
+{
+    toolCursor = cursor;
+    if (auto widget = getWidget()) {
+        widget->setCursor(cursor);
+    }
+}
+
+void View3DInventorViewer::unsetToolCursor()
+{
+    toolCursor.reset();
+    if (auto widget = getWidget()) {
+        widget->setCursor(isEditing() ? editCursor : idleCursor());
+    }
+}
+
+QCursor View3DInventorViewer::idleCursor() const
+{
+    return toolCursor.value_or(QCursor(Qt::ArrowCursor));
 }
 
 void View3DInventorViewer::setEditingCursor(const QCursor& cursor)

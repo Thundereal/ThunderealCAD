@@ -27,6 +27,7 @@
 #include <list>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <vector>
 #include <unordered_map>
@@ -561,6 +562,12 @@ protected:
 
 public:
     void setEditingCursor (const QCursor& cursor);
+    /** The cursor of a tool that picks in the view, shown wherever the plain one is: a
+     * drag or a zoom has its own meanwhile (ModelPick) */
+    void setToolCursor(const QCursor& cursor);
+    void unsetToolCursor();
+    /// The tool's cursor, else the plain one
+    QCursor idleCursor() const;
     void setComponentCursor(const QCursor& cursor);
     void setRedirectToSceneGraph(bool redirect) { this->redirected = redirect; }
     bool isRedirectedToSceneGraph() const { return this->redirected; }
@@ -1257,6 +1264,7 @@ private:
 
     bool editing;
     QCursor editCursor, zoomCursor, panCursor, spinCursor;
+    std::optional<QCursor> toolCursor;
     bool redirected;
     bool allowredir;
 

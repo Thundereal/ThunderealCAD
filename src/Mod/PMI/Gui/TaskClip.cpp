@@ -237,6 +237,9 @@ TaskClip::TaskClip(PMI::View* view, Gui::View3DInventor* mdi, QWidget* parent)
                    on);
         }
     });
+    _selected.setSingleShot(true);
+    _selected.setInterval(0);
+    connect(&_selected, &QTimer::timeout, this, &TaskClip::showThrough);
     connect(_show, &QCheckBox::toggled, this, [this](bool on) {
         PMIGuiParams::setShowClipHandle(on);
         say(QString());
@@ -512,7 +515,7 @@ void TaskClip::onSelectionChanged(const Gui::SelectionChanges& what)
         || what.Type == Gui::SelectionChanges::RmvSelection
         || what.Type == Gui::SelectionChanges::SetSelection
         || what.Type == Gui::SelectionChanges::ClrSelection) {
-        showThrough();
+        _selected.start();
     }
 }
 

@@ -385,6 +385,7 @@ def numbers(doc, part, front, gview):
           field("PMIClipTiltUp").property("rawValue"))
 
     Gui.Selection.addSelection(doc.Name, part.Name, hole_of(part))
+    settle(0.1)
     one_step("Through Selected", lambda: push("PMIClipThrough"))
     check("through the hole's axis, facing the reader",
           through(front, V(20, 15, 0)) and through(front, V(20, 15, 20))
@@ -393,6 +394,7 @@ def numbers(doc, part, front, gview):
     top = next("Face%d" % (i + 1) for i, f in enumerate(part.Shape.Faces)
                if f.Surface.TypeId == "Part::GeomPlane" and f.CenterOfMass.z > 19.9)
     Gui.Selection.addSelection(doc.Name, part.Name, top)
+    settle(0.1)
     push("PMIClipThrough")
     check("in a flat face's plane, outside of it cut away",
           through(front, V(0, 0, 20)) and side(front).isEqual(Z, 1e-9), front.ClipPlane)
@@ -455,6 +457,16 @@ def handle_option(doc, part, front, gview, second):
     check("with a hole selected it is not",
           field("PMIClipThrough").isEnabled()
           and "Show handle" not in field("PMIClipThrough").toolTip())
+    Gui.Selection.clearSelection()
+    settle(0.2)
+    # Many in one go: looked at once, when all are in (it was once for each)
+    for i in range(len(part.Shape.Edges)):
+        Gui.Selection.addSelection(doc.Name, part.Name, "Edge%d" % (i + 1))
+    Gui.Selection.addSelection(doc.Name, part.Name, hole_of(part))
+    check("many selected in one go: not looked at meanwhile, ...",
+          not field("PMIClipThrough").isEnabled())
+    settle(0.1)
+    check("... and right after", field("PMIClipThrough").isEnabled())
     Gui.Selection.clearSelection()
     plane, steps = front.ClipPlane, doc.UndoCount
     push("PMIClipShowHandle")

@@ -85,9 +85,11 @@ def run():
         plane.setChecked(True)
         QTest.qWait(300)
         check("3. on again, nothing is", not picked(first), picked(first))
-        area = next(w for w in mw().findChildren(QtWidgets.QWidget, "ClippingScrollArea"))
-        area.parentWidget().findChild(QtWidgets.QDialogButtonBox).button(
-            QtWidgets.QDialogButtonBox.Close).click()
+        # held while it is asked: PySide lets go of a box with nothing on it
+        boxes = mw().findChildren(QtWidgets.QDialogButtonBox)
+        mine = next(b for b in boxes if b.button(QtWidgets.QDialogButtonBox.SaveAll))
+        close = mine.button(QtWidgets.QDialogButtonBox.Close)
+        close.click()
         QTest.qWait(800)
         check("3. the panel closed, it is picked", picked(first), picked(first))
     except Exception:

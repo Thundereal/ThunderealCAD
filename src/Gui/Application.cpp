@@ -4271,6 +4271,32 @@ public:
         return QProxyStyle::sizeFromContents(type, option, contentsSize, widget);
     }
 
+#ifdef Q_OS_MACOS
+    int pixelMetric(PixelMetric metric,
+                    const QStyleOption* option,
+                    const QWidget* widget) const override
+    {
+        // macOS's style leaves 20 px on each side of a window's contents and 12
+        // in each widget with a layout, as its guidelines have it for windows.
+        // In a task panel those add up, level by level, and the panel could not
+        // be made as narrow as elsewhere: what the other systems' style leaves
+        // is taken there (register 1469)
+        switch (metric) {
+        case PM_LayoutLeftMargin:
+        case PM_LayoutTopMargin:
+        case PM_LayoutRightMargin:
+        case PM_LayoutBottomMargin:
+            if (isInTaskView(widget)) {
+                return taskPanelMargin;
+            }
+            break;
+        default:
+            break;
+        }
+        return QProxyStyle::pixelMetric(metric, option, widget);
+    }
+#endif
+
     void drawControl(ControlElement element,
                      const QStyleOption* option,
                      QPainter* painter,
@@ -4323,6 +4349,22 @@ public:
     }
 
 private:
+#ifdef Q_OS_MACOS
+    static bool isInTaskView(const QWidget* widget)
+    {
+        for (; widget; widget = widget->parentWidget()) {
+            if (qobject_cast<const TaskView::TaskView*>(widget)) {
+                return true;
+            }
+            if (widget->isWindow()) {
+                break;
+            }
+        }
+        return false;
+    }
+
+    static constexpr int taskPanelMargin = 9;
+#endif
     static constexpr int menuBarItemHPadding = 12;
     static constexpr int menuBarItemVPadding = 4;
 };

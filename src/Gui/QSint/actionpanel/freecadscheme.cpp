@@ -138,11 +138,7 @@ FreeCADPanelScheme::FreeCADPanelScheme() : ActionPanelScheme()
     ActionPanelScheme* panelStyle = WinXPPanelScheme2::defaultScheme();
 
     platformStyle = QString(ActionPanelFreeCAD);
-#elif defined(Q_OS_MAC)
-    ActionPanelScheme* panelStyle = MacPanelScheme::defaultScheme();
-
-    platformStyle = panelStyle->actionStyle;
-#elif defined(Q_OS_LINUX)
+#elif defined(Q_OS_LINUX) || defined(Q_OS_MAC)
     // none of its own: the palette's, as it is when the look is applied
     ActionPanelScheme* panelStyle = SystemPanelScheme::defaultScheme();
 #else

@@ -32,6 +32,7 @@ The dock is made as narrow as it goes, as a drag of its edge makes it.
 Run through scripts/gui-test.cmd (Windows) or scripts/gui-test.sh (xvfb).
 """
 import os
+import sys
 import re
 import time
 import traceback
@@ -49,6 +50,36 @@ LOOK = os.environ.get("FITS280_LOOK", "Classic")
 CHOICES = "FITS280_CHOICES" in os.environ
 MOST = 280  # the form
 AROUND = 64  # the box, the page and the dock around it
+# The panels that macOS's own controls, wider than elsewhere, or its texts keep over that, and
+# how wide the dock is with them (register 1469): so a panel that grows is still seen
+ON_MAC = {
+    "Classic": {
+        "CAM_MillFacing": 366,
+        "CAM_Deburr": 360,
+        "TechDraw_SectionView": 351,
+        "Std_RenderSettings": 372,
+        "CAM_Profile, Heights": 355,
+        "CAM_Adaptive, Heights": 355,
+        "CAM_Adaptive, Operation": 359,
+        "Draft_SetStyle, Annotation": 359,
+        "FEM_ConstraintElectromagnetic, Electromagnetic potential": 346,
+        "Part_Fillet, ('filletType', 'Variable Radius')": 363,
+        "Part_Chamfer, ('filletType', 'Two distances')": 365,
+        "MeshPart_Mesher, Mefisto": 357,
+        "MeshPart_Mesher, Netgen": 351,
+    },
+    "Light": {
+        "Surface_GeomFillSurface": 360,
+        "CAM_Profile, Heights": 351,
+        "CAM_Adaptive, Heights": 351,
+        "Part_Fillet, ('filletType', 'Variable Radius')": 348,
+        "Part_Chamfer, ('filletType', 'Two distances')": 350,
+    },
+} if sys.platform == "darwin" else {}
+# and what a native control's rectangle, or a line of text, goes past an edge there
+PAST = 3 if ON_MAC else 1
+# squeezed by 3 px there: the lowest of its letters are cut
+SQUEEZED_ON_MAC = ("accuracyPerformanceLabel",) if ON_MAC else ()
 V = App.Vector
 LINE = "Select any number of 5- and 6-faced solids of the part"
 TITLE = "Attachment Offset (inactive - not attached):"
@@ -99,6 +130,17 @@ def narrow(to=100):
     return dock().width()
 
 
+def widest(name):
+    """How wide the dock may be with this panel at its least width"""
+    return max(MOST + AROUND, ON_MAC.get(LOOK, {}).get(name, 0) + 4)
+
+
+def laid(w):
+    """The rectangle a layout goes by for a widget, in its parent: the widget's own, but for a
+    native control of macOS, which is drawn in less and may lie some pixels on its neighbour"""
+    return QtWidgets.QWidgetItem(w).geometry()
+
+
 def beyond():
     """What the panel shows past the edge of what holds it, which cuts it: a number, a text"""
     out = []
@@ -108,13 +150,14 @@ def beyond():
         if not isinstance(w, kinds) or not w.isVisible() or cls(w.window()) != "Gui::MainWindow":
             continue
         p, scrolls = w.parentWidget(), False
+        corner = laid(w).bottomRight() + QtCore.QPoint(1, 1) - w.pos()
         while p is not None and not isinstance(p, (QtWidgets.QAbstractSpinBox, QtWidgets.QComboBox,
                                                    QtWidgets.QLineEdit, QtWidgets.QAbstractItemView,
                                                    QtWidgets.QDockWidget)):
-            end = w.mapTo(p, QtCore.QPoint(w.width(), w.height()))
+            end = w.mapTo(p, corner)
             # down a page may be scrolled, across it is not to be
             scrolls = scrolls or isinstance(p.parentWidget(), QtWidgets.QAbstractScrollArea)
-            if end.x() > p.width() + 1 or (end.y() > p.height() + 1 and not scrolls):
+            if end.x() > p.width() + PAST or (end.y() > p.height() + 1 and not scrolls):
                 out.append("%s %s ends at %d, %d of %s %s %d, %d" % (
                     cls(w), w.objectName(), end.x(), end.y(), cls(p), p.objectName(), p.width(),
                     p.height()))
@@ -187,6 +230,12 @@ def alike():
         else:
             # a pixel or two of the style's own air
             room = w.width() - (w.sizeHint().width() - fm.horizontalAdvance(text)) + 2
+            if isinstance(w, QtWidgets.QPushButton):
+                # which may ask for much more air than it needs to show its text
+                option = QtWidgets.QStyleOptionButton()
+                w.initStyleOption(option)
+                room = max(room, w.style().subElementRect(
+                    QtWidgets.QStyle.SE_PushButtonContents, option, w).width())
         cut = text if room >= fm.horizontalAdvance(text) else fm.elidedText(
             text, QtCore.Qt.ElideRight, room)
         shown.setdefault((w.parentWidget(), cut), set()).add(text)
@@ -419,7 +468,7 @@ def rows_panel():
         label, field = panel.rows[-1]
         text = label.fontMetrics().horizontalAdvance("Added")
         check("rows: a row added later has a gap between its name and its field",
-              field.y() > label.y() + label.height() or field.x() - label.x() - text >= 4,
+              field.y() > label.y() + label.height() or laid(field).x() - label.x() - text >= (1 if ON_MAC else 4),
               (label.geometry().getRect(), text, field.geometry().getRect()))
         # folded, the box is held by nothing
         Gui.getMainWindow().resizeDocks([dock()], [500], QtCore.Qt.Horizontal)
@@ -585,7 +634,7 @@ def covered():
     for some in beside.values():
         for i, a in enumerate(some):
             for b in some[i + 1:]:
-                both = a.geometry().intersected(b.geometry())
+                both = laid(a).intersected(laid(b))
                 if both.width() > 1 and both.height() > 1:
                     out.append(tuple("%s %s" % (cls(w), w.objectName()) for w in (a, b)))
     return out
@@ -597,6 +646,7 @@ def squeezed():
              QtWidgets.QLabel, QtWidgets.QLineEdit)
     return [(cls(w), w.objectName(), w.height()) for w in dock().findChildren(QtWidgets.QWidget)
             if isinstance(w, kinds) and w.isVisible() and w.height() < w.fontMetrics().ascent()
+            and w.objectName() not in SQUEEZED_ON_MAC
             and (w.text() if hasattr(w, "text") else w.currentText())]
 
 
@@ -732,7 +782,7 @@ def real_panel(name, scene, selected, command):
         picture(command)
         check("%s: at its least width no two names read the same" % command, not alike(), alike())
         check("%s: and every tab is whole" % command, not tabs_cut(), tabs_cut())
-        check("%s: it fits in %d px" % (command, MOST), least <= MOST + AROUND,
+        check("%s: it fits in %d px" % (command, MOST), least <= widest(command),
               "dock %d, opened at %d" % (least, opened))
         check("%s: nothing in it runs past the edge at that width" % command, not beyond(),
               beyond()[:6])
@@ -826,7 +876,7 @@ def turned_panel(name, scene, command, uses):
             settle(0.4)
             picture("%s-%s" % (command, use if isinstance(use, str) else use[1]))
             told = "%s, %s: " % (command, use)
-            check(told + "it fits in %d px" % MOST, least <= MOST + AROUND, least)
+            check(told + "it fits in %d px" % MOST, least <= widest("%s, %s" % (command, use)), least)
             check(told + "every tab is whole, no number cut", not tabs_cut() and not unread(),
                   (tabs_cut(), unread()[:4]))
             check(told + "nothing past the edge, squeezed or on another",

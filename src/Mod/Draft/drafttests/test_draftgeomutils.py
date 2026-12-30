@@ -26,6 +26,7 @@
 
 """Unit tests for the Draft Workbench, DraftGeomUtils module tests."""
 
+import math
 import Part
 import DraftGeomUtils
 from FreeCAD import Vector
@@ -344,6 +345,69 @@ class TestDraftGeomUtils(test_base.DraftTestCaseNoDoc):
                     msg="The circle should pass through both points.",
                 )
         self.assertEqual(sorted(round(c.Radius, 7) for c in result), [2.0, 10.0])
+
+    def test_circle_from_2_lines_1_point(self):
+        """The circles touch both lines and pass through the point, wherever that is.
+
+        And whichever way each of the lines is drawn.
+        """
+        operation = "draftgeoutils.circles.circlefrom2Lines1Point"
+        _msg("  Test '{}'".format(operation))
+
+        def line(*ends):
+            return Part.makeLine(*[Vector(x, y, 0) for x, y in ends])
+
+        def distance(edge, point):
+            start, end = [v.Point for v in edge.Vertexes]
+            return (point - start).cross((end - start).normalize()).Length
+
+        across = line((0, 0), (100, 0))
+        up = line((0, 0), (0, 100))
+        slope = line((100, 0), (0, 100))
+        beside = line((0, 40), (100, 40))
+        # on the bisector of the triangle's corner at (100, 0)
+        on = (100 - 50 * math.cos(math.pi / 8), 50 * math.sin(math.pi / 8))
+        for label, edge1, edge2, point, count in (
+            ("in the corner", across, up, (30, 24), 2),
+            ("on the corner's bisector", across, up, (30, 30), 2),
+            ("in the next quarter", across, up, (-30, 24), 2),
+            ("on the next quarter's bisector", across, up, (-30, 30), 2),
+            ("in the opposite quarter", across, up, (-30, -24), 2),
+            ("on the opposite quarter's bisector", across, up, (-30, -30), 2),
+            ("in the last quarter", across, up, (30, -24), 2),
+            ("on the last quarter's bisector", across, up, (30, -30), 2),
+            ("on a line", across, up, (30, 0), 2),
+            ("on the other line", across, up, (0, 30), 2),
+            ("where the lines cross", across, up, (0, 0), 0),
+            ("in a triangle", across, slope, (60, 10), 2),
+            ("on a triangle's bisector", across, slope, on, 2),
+            ("between parallel lines", across, beside, (30, 10), 2),
+            ("midway between parallel lines", across, beside, (30, 20), 2),
+            ("on one of two parallel lines", across, beside, (30, 40), 1),
+            ("outside of parallel lines", across, beside, (30, 60), 0),
+            ("twice the same line", across, line((20, 0), (60, 0)), (30, 10), 0),
+        ):
+            point = Vector(point[0], point[1], 0)
+            for turned in ((False, False), (True, False), (False, True), (True, True)):
+                lines = [
+                    line(*[(v.X, v.Y) for v in (edge.Vertexes[::-1] if turn else edge.Vertexes)])
+                    for edge, turn in zip((edge1, edge2), turned)
+                ]
+                with self.subTest(label, turned=turned):
+                    result = circles.circlefrom2Lines1Point(lines[0], lines[1], point) or []
+                    self.assertEqual(len(result), count, "Wrong number of circles.")
+                    for circle in result:
+                        for measured, what in (
+                            (distance(lines[0], circle.Center), "touch the first line"),
+                            (distance(lines[1], circle.Center), "touch the second line"),
+                            (circle.Center.distanceToPoint(point), "pass through the point"),
+                        ):
+                            self.assertAlmostEqual(
+                                measured, circle.Radius, 6, "The circle should {}.".format(what)
+                            )
+                    if count == 2:
+                        apart = result[0].Center.distanceToPoint(result[1].Center)
+                        self.assertGreater(apart, 1, "The same circle twice.")
 
     def test_circle_from_point_on_the_line_and_radius(self):
         """A point lying on the line gives one circle on either side of it."""

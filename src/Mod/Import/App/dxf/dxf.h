@@ -370,6 +370,9 @@ public:
         return m_layerName;
     }
     void setLayerName(std::string name);
+    /// A name or a text for the file: ASCII, any other letter as \U+XXXX, by
+    /// which it is right whatever code page the header names (register 1468)
+    static std::string encodeText(const std::string& text);
     void setVersion(int version)
     {
         m_version = version;
@@ -725,7 +728,10 @@ private:
     bool get_next_record();
     void repeat_last_record();
 
-    bool (CDxfRead::*stringToUTF8)(std::string&) const = &CDxfRead::UTF8ToUTF8;
+    /// A name or a text of the file as UTF-8: its bytes by UTF-8, else by the
+    /// file's code page, else as cp1252 with what is no letter replaced; and
+    /// \U+XXXX as the letter it stands for. It does not fail (register 1468).
+    std::string DecodeText(const std::string& raw) const;
 
 protected:
     // NOLINTBEGIN(cppcoreguidelines-non-private-member-variables-in-classes)
@@ -762,8 +768,6 @@ private:
     // The following was going to be python's canonical name for the encoding, but this is (a) not
     // easily found and (b) does not speed up finding the encoding object.
     std::string m_encoding;  // A name for the encoding implied by m_version and m_CodePage
-    bool UTF8ToUTF8(std::string& encoded) const;
-    bool GeneralToUTF8(std::string& encoded) const;
 
     // Compare with specific object name for eObjectType records
     bool IsObjectName(const char* testName) const

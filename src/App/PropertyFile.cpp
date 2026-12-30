@@ -440,7 +440,8 @@ void PropertyFileIncluded::Save (Base::Writer &writer) const
     // when saving a document under a new file name the transient directory
     // name changes and thus the stored file name doesn't work any more.
     // Content still in the archive copy has no file, so no path to go stale.
-    if (_blob && !_blob->inArchive() && !Base::FileInfo(_blob->path()).exists()) {
+    if (_blob && !_blob->inArchive() && !_blob->inPlace()
+        && !Base::FileInfo(_blob->path()).exists()) {
         auto &manager = blobManager();
         // Saving under a new name gives the document a new transient
         // directory, so the stored absolute path is stale. The directory is
@@ -471,6 +472,16 @@ void PropertyFileIncluded::Save (Base::Writer &writer) const
                             << "\"";
         }
         writer.Stream() << originalAttribute() << "/>\n";
+        return;
+    }
+
+    // The save goes without it, by the user's word: named, for the next open to
+    // say what is missing
+    if (writer.getSchemaVersion() < 5 && blobManager().isLeftOut(_blob)) {
+        writer.Stream() << writer.ind() << "<FileIncluded file=\""
+                        << encodeAttribute(writer.addLostFile(
+                               _BaseFileName.c_str(), Base::LostDocFile(_BaseFileName)))
+                        << "\"" << originalAttribute() << "/>\n";
         return;
     }
 
@@ -591,6 +602,9 @@ void PropertyFileIncluded::SaveDocFile (Base::Writer &writer) const
 {
     const std::string path = _blob ? _blob->path() : std::string();
     Base::ifstream from(Base::FileInfo(path), std::ios::in | std::ios::binary);
+    if (!from && _blob && _blob->inPlace()) {
+        THROWM(Base::FileSystemError, "Not saved: " + FileBlobManager::refusedText(*_blob))
+    }
     if (!from) {
         std::stringstream str;
         str << "PropertyFileIncluded::SaveDocFile(): "

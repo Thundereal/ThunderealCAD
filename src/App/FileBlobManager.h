@@ -507,8 +507,15 @@ public:
     /// Whether a changed file was met since the last pass, one that was not made
     /// for a step being open included
     bool isPassDue() const { return _outsidePosted || _takenAtOpen; }
+    /** All there is of that for the save in progress, after collectFileBlobs().
+     * `folder`: the one it writes, whose own files stay where they are; empty for
+     * an archive. `leaveOut`: they go from what it saves, which names them still.
+     */
+    FilesNotRead findNotRead(const std::string& folder, bool leaveOut);
+    /// Whether the save in progress goes without this content (findNotRead())
+    bool isLeftOut(const FileBlobHandle& blob) const;
     /// Those passes, from here on, take the edits
-    void takeOutsideEdits(bool on) { _taking = on; }
+    void takeOutsideEdits(bool on);
     bool takingOutsideEdits() const { return _taking; }
     /// They could not be taken now: the next look at such a file asks again
     void lookAgain() { _outsidePosted = false; }
@@ -783,6 +790,8 @@ private:
     bool _recomputeFollows {false};
     /// Files the pass met that were changed and could not be read, by their paths
     std::set<std::string> _refusedPaths;
+    /// What the save in progress goes without, by its hash; under _mutex
+    std::set<std::string> _leftOut;
     /// nowInPlace() gave a value something else than it had
     std::atomic<bool> _took {false};
     /// Before a save writes: what it would write of files read in place that

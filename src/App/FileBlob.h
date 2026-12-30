@@ -70,6 +70,22 @@ struct BlobReferrer
     std::string ext;
 };
 
+/// What a save needs of the document's folder and cannot read now
+struct FilesNotRead
+{
+    struct File
+    {
+        std::string name;    ///< blobs/<name>
+        std::vector<BlobReferrer> referrers;
+    };
+    std::vector<File> files;    ///< of present values
+    std::size_t older {0};      ///< files that the history alone names
+    bool empty() const
+    {
+        return files.empty() && !older;
+    }
+};
+
 /** One immutable file living in a document's transient directory.
  *
  * A blob is shared by every referrer that holds a handle to it -- properties,

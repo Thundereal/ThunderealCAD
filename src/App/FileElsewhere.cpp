@@ -241,7 +241,8 @@ DiskStamp DiskStamp::of(const std::string& path)
     // be there (register 1261)
     const bool back = path.find("..") != std::string::npos;
     QString target = QString::fromStdString(back ? FileHistory::canonicalPath(path) : path);
-    if (QFileInfo(target).isDir())
+    s.folder = QFileInfo(target).isDir();
+    if (s.folder)
         target += QStringLiteral("/Document.xml");
 #ifdef _WIN32
     // Of the file a link leads to, as stat() has it: Qt gives the link's own size
@@ -305,7 +306,8 @@ bool SaveLock::tryOnce()
             // A folder that takes files: the one there is being deleted by
             // the last to close the document (Windows), so wait. Otherwise
             // no lock can be made here; the save says what it meets.
-            return letGo(!QFileInfo(QFileInfo(path).absolutePath()).isWritable());
+            const QFileInfo folder(QFileInfo(path).absolutePath());
+            return letGo(!folder.isDir() || !folder.isWritable());
         }
         make.close();
         before = DiskStamp::of(_path);

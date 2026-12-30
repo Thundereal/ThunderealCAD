@@ -58,6 +58,7 @@ namespace App
     class DocumentPy; // the python document class
     class Application;
     class FileBlobManager;
+    struct FilesNotRead;
     class FileHistory;
     class PropertyXLink;
     class TransactionLogCore;
@@ -498,6 +499,28 @@ public:
      */
     std::string getFileInTheWay() const;
     void mayReplaceOnSave(const std::string& file);
+
+    /** The saves of this document, for as long as this is there, go without what
+     * cannot be read now of the folder it was opened from
+     * (docs/TransactionLogJournal.md sec 38.25). Named in what is saved, said in the
+     * report view, and still the values' own in the open document: a later save has
+     * them, once they can be read. Without it such a save is refused.
+     */
+    class AppExport LeaveOutUnread
+    {
+    public:
+        explicit LeaveOutUnread(const Document& doc, bool on = true);
+        ~LeaveOutUnread();
+        LeaveOutUnread(const LeaveOutUnread&) = delete;
+        LeaveOutUnread& operator=(const LeaveOutUnread&) = delete;
+
+    private:
+        const Document& doc;
+        bool had;
+    };
+    /// What the last save was refused for, as it could not be read; empty for a
+    /// save that went through, or failed for something else
+    const FilesNotRead& getFilesNotRead() const;
 
     /** @name Saving by a script (register 1220)
      *
@@ -1635,6 +1658,11 @@ public:
      * everything that refers to it.
      */
     void collectFileBlobs(const std::vector<App::DocumentObject*>& objs = {}) const;
+    /** Refuses the save in progress, or lets it go without the files that cannot be
+     * read now, once every value has noted what it needs: by Save(), for a writer of
+     * the mode "CheckFilesRead". `folder`: the one it writes, empty for an archive.
+     */
+    void checkFilesRead(const std::string& folder) const;
 
     /** Schema versions this build can write, ascending, newest last.
      *

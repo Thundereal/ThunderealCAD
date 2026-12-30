@@ -5161,6 +5161,10 @@ void Document::Save (Base::Writer &writer) const
             d->folderMapIdsNow[o->getID()] = std::move(ids);
     }
     beforeSave(writer);
+    if (writer.getMode("CheckFilesRead")) {
+        const auto folder = dynamic_cast<const Base::FileWriter*>(&writer);
+        checkFilesRead(folder ? folder->getDirName() : std::string());
+    }
     // What each object refers to now, for the objects kept below (sec 38.12).
     if (d->folderKeeping || !d->folderNext.folder.empty()) {
         d->folderRefsNow = getFileBlobManager().referencesByObject();
@@ -7918,6 +7922,63 @@ std::string Document::getFileInTheWay() const
     return target;
 }
 
+Document::LeaveOutUnread::LeaveOutUnread(const Document& doc, bool on)
+    : doc(doc)
+    , had(doc.d->leaveOutUnread)
+{
+    doc.d->leaveOutUnread = on;
+    doc.d->filesNotRead = {};
+}
+
+Document::LeaveOutUnread::~LeaveOutUnread()
+{
+    doc.d->leaveOutUnread = had;
+}
+
+const FilesNotRead& Document::getFilesNotRead() const
+{
+    return d->filesNotRead;
+}
+
+void Document::checkFilesRead(const std::string& folder) const
+{
+    const bool leaveOut = d->leaveOutUnread;
+    d->filesNotRead = getFileBlobManager().findNotRead(folder, leaveOut);
+    if (d->filesNotRead.empty())
+        return;
+    const auto owner = [this](const FilesNotRead::File& file) {
+        const auto& first = file.referrers.front();
+        const auto obj = first.id ? getObjectByID(first.id) : nullptr;
+        return obj ? obj->Label.getStrValue() : first.name;
+    };
+    const auto& files = d->filesNotRead.files;
+    const std::string older = std::to_string(d->filesNotRead.older)
+        + (d->filesNotRead.older == 1 ? " file" : " files") + " of older states in its history";
+    if (leaveOut) {
+        for (const auto& file : files) {
+            FC_WARN(owner(file) << ": '" << file.name << "' cannot be read now, and is not in what "
+                    "is saved");
+        }
+        if (d->filesNotRead.older)
+            FC_WARN(Label.getValue() << ": " << older << " cannot be read now, and "
+                    << (d->filesNotRead.older == 1 ? "is" : "are") << " not in what is saved");
+        d->filesNotRead = {};
+        return;
+    }
+    std::string text;
+    constexpr std::size_t most = 5;
+    for (std::size_t i = 0; i < std::min(files.size(), most); ++i)
+        text += (i ? ", '" : "'") + files[i].name + "' (" + owner(files[i]) + ")";
+    if (files.size() > most)
+        text += " and " + std::to_string(files.size() - most) + " more";
+    if (d->filesNotRead.older)
+        text += (text.empty() ? "" : "; and ") + older;
+    THROWM(Base::FileSystemError,
+           "Not saved: of the document's folder there cannot be read now " + text
+               + ". Another program may have it open, or the folder is not to be reached. Try "
+                 "again once it can be read, or save without it")
+}
+
 void Document::mayReplaceOnSave(const std::string& file)
 {
     d->mayReplace = DiskStamp::of(file);
@@ -9578,7 +9639,11 @@ bool Document::saveToFile(const char* filename) const
     int compression = DocumentParams::getCompressionLevel();
     compression = Base::clamp<int>(compression, Z_NO_COMPRESSION, Z_BEST_COMPRESSION);
 
-    bool archive = !Base::FileInfo(filename).isDir();
+    // A document of a folder that was taken away is one still: made anew at its
+    // place, not a file there (sec 38.25)
+    const bool folderGone = d->diskStamp.folder && !Base::FileInfo(filename).exists()
+        && FileHistory::canonicalPath(d->diskStamp.path) == FileHistory::canonicalPath(filename);
+    bool archive = !Base::FileInfo(filename).isDir() && !folderGone;
     // Written beside the file first; with the policy off no backup is kept
     // (register 933)
     bool beside = archive;
@@ -9607,7 +9672,12 @@ bool Document::saveToFile(const char* filename) const
 #else
             auto parentPath = fs::absolute(fs::path(filename)).parent_path();
 #endif
-            fs::create_directories(parentPath);
+            boost::system::error_code failed;
+            fs::create_directories(parentPath, failed);
+            if (failed)
+                THROWM(Base::FileException,
+                       "Not saved: the folder it is in is not there, and cannot be made",
+                       Base::FileInfo(filename));
 
             return std::string(filename);
         }
@@ -9627,6 +9697,39 @@ bool Document::saveToFile(const char* filename) const
         nativePath = QDir::toNativeSeparators(given).toUtf8().constData();
     }
 #endif
+
+    // Taken back if the save comes to nothing: it is empty then, and no other goes
+    struct MadeFolder
+    {
+        std::string path;
+        ~MadeFolder()
+        {
+            if (!path.empty())
+                QDir().rmdir(QString::fromUtf8(path.c_str()));
+        }
+    } madeFolder;
+    // Said of one that is made: on Linux and macOS the place of a drive that
+    // dropped is a folder still, which hides what is written in it once the
+    // drive is back
+    struct SaysMade
+    {
+        const Document& doc;
+        std::string path;
+        const int thrown {std::uncaught_exceptions()};
+        ~SaysMade()
+        {
+            if (!path.empty() && std::uncaught_exceptions() == thrown)
+                FC_WARN(doc.Label.getValue() << ": its folder was not there, and was made anew at '"
+                        << path << "'");
+        }
+    } saysMade {*this, {}};
+    if (folderGone) {
+        if (!Base::FileInfo(nativePath).createDirectory())
+            THROWM(Base::FileException, "Not saved: its folder is not there, and cannot be made",
+                   Base::FileInfo(nativePath));
+        madeFolder.path = nativePath;
+        saysMade.path = nativePath;
+    }
 
     // make a tmp. file where to save the project data first and then rename to
     // the actual file name. This may be useful if overwriting an existing file
@@ -10078,6 +10181,8 @@ void Document::save(Base::Writer &writer, bool archive) const {
         archive ? nullptr : dynamic_cast<Base::FileWriter*>(&writer));
     collectFileBlobs();
     getFileBlobManager().checkTaken();
+    // Once each value has noted what it needs (Save())
+    writer.setMode("CheckFilesRead");
     const double tCollect = phaseSplit();
 
     if (archive && writer.getSchemaVersion() >= 5) {

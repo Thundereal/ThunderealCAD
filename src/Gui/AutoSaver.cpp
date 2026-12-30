@@ -206,6 +206,9 @@ void AutoSaver::saveDocument(const std::string& name, AutoSaveProperty& saver)
                 writer.setSchemaVersion(doc->getSaveSchemaVersion());
                 doc->getFileBlobManager().beginSave(writer);
                 doc->collectFileBlobs();
+                // Nobody to ask: what there is, and what is missing is said
+                App::Document::LeaveOutUnread leaveOut(*doc);
+                writer.setMode("CheckFilesRead");
 
                 writer.putNextEntry("Document.xml");
 
@@ -241,6 +244,8 @@ void AutoSaver::saveDocument(const std::string& name, AutoSaveProperty& saver)
                     writer.setSchemaVersion(doc->getSaveSchemaVersion());
                     doc->getFileBlobManager().beginSave(writer);
                     doc->collectFileBlobs();
+                    App::Document::LeaveOutUnread leaveOut(*doc);
+                    writer.setMode("CheckFilesRead");
 
                     writer.putNextEntry("Document.xml");
 

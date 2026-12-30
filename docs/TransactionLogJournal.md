@@ -63,7 +63,7 @@ question is the one that holds.
 | 35 | An assembly whose files share no history, as branches: linked sets (L1-L9) | built L1-L8; gaps G1-G7: G1 G2 G4 G5 G7 built (35.16, 35.17), G3 G6 left |
 | 36 | Object UIDs; the `_ObjectUUID` carrier (36.7) | built; U5 and the look under Assign built (35.18), the marks moot |
 | 37 | Audit of the implementation: fixed (37.1), left (37.2), sound (37.3), storage growth measured and reduced, proposals P1-P8 (37.4), as built (37.5), the WAL (37.6), the items left elaborated (37.7), rulings and builds of 2026-10-22 (37.8), a paste asked first and owned objects (37.9-37.10), an origin's planes in every copy (37.11), a drag out of an Auto Delete group (37.12), the cache tier's budget (37.13) | none left from 37.13 |
-| 38 | A document as a folder, the format the log wants: the folder save today (38.2), its cost measured (38.3), a save killed part way (38.4), stages S1-S3 proposed (38.5), questions (38.6), S1 as built: the save goes in whole (38.8), S3 (a), saved blobs read in place and a read-only folder, as built (38.9), an archive extracted by hand opens as a folder: `BlobCompression` (38.10), S2's survey and S2a, the congruence search kept across saves (38.11), S2b: an unchanged object is not written (38.12), the history saved alone into a folder (38.13), view-provider files kept, and the first save after an open (38.14), element maps keep their numbers (38.15), Q2/Q5/Q6 ruled and a folder save flushed to the disk (38.16), Q7: a working folder proposed, withdrawn, and Q7 closed with nothing built (38.17), a survey of what a save spends on kept objects (38.18), B: a frozen edge's pcurve test answered once (38.19), the save measured again with B and the freeze on (38.20), an audit of the folder and two-process code (38.21), its fixes and the merge's GUI failures (38.22), a view cell's handles keep their corners over laid-over bars (38.23), a file of the folder that another program changed (38.24) | S1, S2a, S2b, S3 (a), blobs in place, `BlobCompression`, folder history-only save, 38.14, 38.15, Q5, B built; Q2, Q6, Q7, A ruled (Q7, A: nothing built) |
+| 38 | A document as a folder, the format the log wants: the folder save today (38.2), its cost measured (38.3), a save killed part way (38.4), stages S1-S3 proposed (38.5), questions (38.6), S1 as built: the save goes in whole (38.8), S3 (a), saved blobs read in place and a read-only folder, as built (38.9), an archive extracted by hand opens as a folder: `BlobCompression` (38.10), S2's survey and S2a, the congruence search kept across saves (38.11), S2b: an unchanged object is not written (38.12), the history saved alone into a folder (38.13), view-provider files kept, and the first save after an open (38.14), element maps keep their numbers (38.15), Q2/Q5/Q6 ruled and a folder save flushed to the disk (38.16), Q7: a working folder proposed, withdrawn, and Q7 closed with nothing built (38.17), a survey of what a save spends on kept objects (38.18), B: a frozen edge's pcurve test answered once (38.19), the save measured again with B and the freeze on (38.20), an audit of the folder and two-process code (38.21), its fixes and the merge's GUI failures (38.22), a view cell's handles keep their corners over laid-over bars (38.23), a file of the folder that another program changed (38.24), a save without what cannot be read (38.25) | S1, S2a, S2b, S3 (a), blobs in place, `BlobCompression`, folder history-only save, 38.14, 38.15, Q5, B built; Q2, Q6, Q7, A ruled (Q7, A: nothing built) |
 | 39 | Audit of the whole implementation (2026-10-27): sixteen fixed (39.1), the rest left (39.2); the design document `docs/TransactionLogDesign.md` written beside this journal | fixed |
 
 ## 1. The idea (user, 2026-09-18)
@@ -26863,6 +26863,36 @@ Tests: `Document.FolderSaveCases` (`testAFileChangedOutsideIsInTheArchive`,
 `testAFolderOutOfReachIsNotEmpty`,
 `testWhatAnotherProgramWroteIsNotTakenAway`),
 `tests/gui/save-in-a-recompute-is-refused.py`, `tests/gui/folder-file-changed-outside.py`.
+
+### 38.25 A save without what cannot be read (register 1451, 2026-12-30)
+
+38.24 refuses a save that needs a file of the folder which cannot be read now. For a
+folder that is gone for good -- deleted, or on a stick that was lost -- that was a dead
+end: with the history on, every form but `.FCStd` was refused even with all objects
+deleted, as the history names the files too.
+
+- **What a save lacks is gathered at one place**, once every value has noted what it
+  needs and before any file of the user's is touched, in every format:
+  `Document::checkFilesRead()`. A shape, a text or
+  a card that is in memory needs no file. Its message names up to five files, each with
+  its object, and the number of files that the history alone names.
+- **The window asks once** (`Gui::Document::runSave()`): Save, Save As, Save a Copy, Save
+  All. It names the objects; No is the default, and leaves everything as it was.
+- **Yes, or a script's `leaveOutUnread=True`** (`save()`, `saveAs()`, `saveCopy()`), is good
+  for that one save (`Document::LeaveOutUnread`). The content goes from what is saved, its
+  name does not: the next open says what is missing, and an older state put back says which
+  value it could not take back, by name. The report view says what was left out. The open document's values keep their
+  file: once it can be read a later save has it.
+- In place, with the folder gone, the folder is made anew: an archive stood at its place
+  before (`DiskStamp::folder`). The report view says so, with the path: the place of a
+  drive that dropped may be a folder still, and hidden once the drive is back. Where that cannot be, nothing can be written, which is said
+  as for any such save, with another name offered.
+- No timer asks. The recovery file, written with the history switched off alone, goes
+  without and says so.
+
+Tests: `Document.FolderSaveCases` (`testAFolderGoneForGoodIsNoDeadEnd`,
+`testAStateLeftOutIsRefusedByName`, `testAPlaceThatIsGoneIsNotAsked`),
+`tests/gui/save-without-unreadable-files.py`.
 
 ## 39. Audit of the whole implementation (2026-10-27)
 

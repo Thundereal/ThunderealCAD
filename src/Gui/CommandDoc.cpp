@@ -926,8 +926,9 @@ void StdCmdSaveAsDirectory::activated(int iMsg)
         try {
             Gui::WaitCursor wc;
             std::string literal = Base::Tools::pythonLiteral(fn);
-            Command::doCommand(Command::Doc,"App.getDocument(\"%s\").saveAs(%s)"
-                                           , DocName, literal.c_str());
+            if (!Gui::Document::runSave(getDocument(), "App.getDocument(\"" + std::string(DocName)
+                                                           + "\").saveAs(" + literal, true))
+                return;
             gdoc->setModified(false);
             getMainWindow()->appendRecentFile(fi.filePath());
         }

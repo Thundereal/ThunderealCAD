@@ -80,6 +80,7 @@
 #include "ViewParams.h"
 #include "ViewProvider.h"
 #include "ViewVisibility.h"
+#include "ViewWorkbench.h"
 #include "LiveViewInteraction.h"
 #include "RefreshState.h"
 #include "WaitCursor.h"
@@ -296,6 +297,15 @@ PyMethodDef Application::Methods[] = {
    "Add a new path to the system where to find language files.\n"
    "\n"
    "path : str, bytes, bytearray\n    Path to language files."},
+  {"workbenchAfterEdit",      (PyCFunction) Application::sWorkbenchAfterEdit, METH_VARARGS,
+   "workbenchAfterEdit(name) -> str\n"
+   "\n"
+   "The workbench to give back as an edit ends, where `name` was active before it:\n"
+   "the one the view that is active then is to have, a drawing page's or the one from\n"
+   "before the page, else `name`. Always `name` where the workbench does not go with\n"
+   "the page (Preferences, TechDraw, General).\n"
+   "\n"
+   "name : str\n    Name of the workbench from before the edit."},
   {"addIconPath",             (PyCFunction) Application::sAddIconPath, METH_VARARGS,
    "addIconPath(path) -> None\n"
    "\n"
@@ -2426,6 +2436,18 @@ PyObject* Application::sListWorkbenchHandlers(PyObject * /*self*/, PyObject *arg
 
     Py_INCREF(Instance->_pcWorkbenchDictionary);
     return Instance->_pcWorkbenchDictionary;
+}
+
+PyObject* Application::sWorkbenchAfterEdit(PyObject * /*self*/, PyObject *args)
+{
+    const char* name = nullptr;
+    if (!PyArg_ParseTuple(args, "s", &name)) {
+        return nullptr;
+    }
+    PY_TRY {
+        const QByteArray wanted = ViewWorkbench::afterEdit(QString::fromUtf8(name)).toUtf8();
+        return PyUnicode_FromString(wanted.constData());
+    } PY_CATCH;
 }
 
 PyObject* Application::sActiveWorkbenchHandler(PyObject * /*self*/, PyObject *args)

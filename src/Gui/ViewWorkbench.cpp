@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #include <QApplication>
+#include <QDeadlineTimer>
 #include <QEvent>
 #include <QFocusEvent>
 #include <QMdiSubWindow>
@@ -38,6 +39,7 @@
 #include "MainWindow.h"
 #include "MDIView.h"
 #include "ToolContext.h"
+#include "Tree.h"
 #include "ViewArea.h"
 #include "ViewParams.h"
 #include "ViewWorkbench.h"
@@ -85,6 +87,10 @@ public:
             // same
             waitsForInput = givenBack && view && view->property(KnownKey).toBool();
             if (!waitsForInput) {
+                // The first press in the tree brings the object's view forward, and a
+                // second one begins an edit: with the workbench of that at once
+                secondPress.setRemainingTime(pressInTree ? QApplication::doubleClickInterval()
+                                                         : 0);
                 look(0);
             }
         });
@@ -93,7 +99,10 @@ public:
 
     void look(int delay)
     {
-        if (!timer.isActive() || timer.remainingTime() > delay) {
+        // Not before the second press may have come, whoever asks meanwhile or did before
+        const int wait = static_cast<int>(secondPress.remainingTime());
+        delay = std::max(delay, wait);
+        if (!timer.isActive() || timer.remainingTime() > delay || timer.remainingTime() < wait) {
             timer.start(delay);
         }
     }
@@ -121,6 +130,12 @@ protected:
                 break;
             case QEvent::MouseButtonPress:
             case QEvent::KeyPress:
+                if (event->type() == QEvent::MouseButtonPress && watched->isWidgetType()) {
+                    pressInTree = inTree(static_cast<QWidget*>(watched));
+                    if (!pressInTree) {
+                        secondPress.setRemainingTime(0);
+                    }
+                }
                 givenBack = false;    // what is activated by this is the user's choice
                 if (waitsForInput) {
                     auto widget = qobject_cast<QWidget*>(watched);
@@ -138,6 +153,24 @@ protected:
     }
 
 private:
+    static bool inTree(const QWidget* widget)
+    {
+        for (; widget && !widget->isWindow(); widget = widget->parentWidget()) {
+            if (qobject_cast<const TreeWidget*>(widget)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// Switched off while the user was with such a view: the workbench stays theirs
+    void forgetIfOff()
+    {
+        if (wasInside && last && !isThere(last->ownWorkbench())) {
+            wasInside = false;
+        }
+    }
+
     /// Something is under way that a change of the workbench would disturb
     bool isBusy() const
     {
@@ -159,6 +192,7 @@ private:
         }
         const QString own = view ? view->ownWorkbench() : QString();
         const bool inside = isThere(own);
+        forgetIfOff();
         if (view == last && inside == wasInside) {
             // Where the user is still, with what they chose there. What is on show beside
             // it may be another
@@ -169,8 +203,24 @@ private:
             look(150);
             return;
         }
-        const bool byTab = ViewParams::getSaveWBbyTab();
         const QString now = activeName();
+        const QString target = settle(view, inside, now);
+        if (target != now) {
+            change(target, inside);
+        }
+        if (ViewParams::getSaveWBbyTab() && view) {
+            QObject* place = inside ? static_cast<QObject*>(view) : tabOf(view);
+            if (place) {
+                place->setProperty(KeptKey, activeName());
+            }
+        }
+        ToolContext::refreshLater();
+    }
+
+    /// The workbench is \a view's from here on; which one that is, \a now if none else
+    QString settle(MDIView* view, bool inside, const QString& now)
+    {
+        const bool byTab = ViewParams::getSaveWBbyTab();
         QMdiSubWindow* tab = tabOf(view);
         QString target;
         if (inside) {
@@ -182,7 +232,7 @@ private:
                 target = kept;
             }
             else if (!wasInside || byTab) {
-                target = own;
+                target = view->ownWorkbench();
             }
         }
         else {
@@ -199,18 +249,24 @@ private:
             view->setProperty(KnownKey, true);
         }
         wasInside = inside;
-        if (target != now && isThere(target)) {
-            change(target, inside);
-        }
-        if (byTab && view) {
-            QObject* place = inside ? static_cast<QObject*>(view) : tab;
-            if (place) {
-                place->setProperty(KeptKey, activeName());
-            }
-        }
-        ToolContext::refreshLater();
+        return isThere(target) ? target : now;
     }
 
+public:
+    QString afterEdit(const QString& before)
+    {
+        auto window = getMainWindow();
+        MDIView* view = window ? window->activeWindow() : nullptr;
+        const bool inside = view && isThere(view->ownWorkbench());
+        forgetIfOff();
+        if (!view || (view == last && inside == wasInside)
+            || (waitsForInput && last && last->isVisible())) {
+            return before;
+        }
+        return settle(view, inside, before);
+    }
+
+private:
     /// \a passing: with a view of its own; the program starts next with the user's
     void change(const QString& name, bool passing)
     {
@@ -242,6 +298,10 @@ private:
     /// The last focus was Qt's to give back, and so was the view's activation
     bool givenBack {false};
     bool waitsForInput {false};
+    /// The last press of a mouse button was in a tree of the model
+    bool pressInTree {false};
+    /// Until when a second one may follow the press that brought a view forward
+    QDeadlineTimer secondPress;
 };
 
 QPointer<Follower>& follower()
@@ -271,6 +331,11 @@ void ViewWorkbench::later()
     if (follower()) {
         follower()->look(0);
     }
+}
+
+QString ViewWorkbench::afterEdit(const QString& before)
+{
+    return follower() ? follower()->afterEdit(before) : before;
 }
 
 ViewWorkbench::Hold::Hold()

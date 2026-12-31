@@ -560,7 +560,7 @@ class TempoVis(object):
                 return
         if tv1 is None:
             # no other TV has changed this detail later, apply to the scene
-            detail.apply_data(p.data)
+            detail.restore_data(p.data)
         else:
             # modify saved detail of higher TV
             tv1.data[detail.full_key].data = p.data

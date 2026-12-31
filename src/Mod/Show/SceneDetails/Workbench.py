@@ -42,3 +42,7 @@ class Workbench(SceneDetail):
 
     def apply_data(self, val):
         FreeCADGui.activateWorkbench(val)
+
+    def restore_data(self, val):
+        # by the view that is active now, a drawing page or the model: in one change
+        FreeCADGui.activateWorkbench(FreeCADGui.workbenchAfterEdit(val))

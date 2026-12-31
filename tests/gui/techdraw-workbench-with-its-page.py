@@ -19,7 +19,11 @@ docs/ViewPlacement.md, "The workbench of a view". Claims:
     tool run there works on; with two on show it waits for one to be clicked;
   - all of it with two documents open, a page of one and the 3D view of the other;
   - "Remember active workbench by tab": a page and the 3D view each have what was left there;
-  - with the setting off, or TechDraw's workbench switched off, nothing happens;
+  - an edit begun by a double click in the tree with a page in front, as a tab, beside the
+    model and in a window of its own, the sketch in the page's document or another: one
+    change to its workbench and one back, no tab but the sketch's;
+  - with the setting off, or TechDraw's workbench switched off, nothing happens, nor where it
+    is switched off with the page in front;
   - the workbench the program starts with next is the user's, not the page's.
 The time the change takes is noted.
 """
@@ -425,6 +429,106 @@ def not_during():
     settle()
 
 
+def double_click_in_the_tree(label):
+    tree = next(t for t in MW.findChildren(QtWidgets.QTreeWidget)
+                if t.metaObject().className() == "Gui::TreeWidget" and t.isVisible())
+    item = tree.findItems(label, QtCore.Qt.MatchExactly | QtCore.Qt.MatchRecursive)[0]
+    tree.scrollToItem(item)
+    settle(0.2)
+    port, at = tree.viewport(), tree.visualItemRect(item).center()
+    left, none, kinds = QtCore.Qt.LeftButton, QtCore.Qt.NoButton, QtCore.QEvent
+    for kind, held, after in ((kinds.MouseButtonPress, left, 0.07),
+                              (kinds.MouseButtonRelease, none, 0.2),
+                              (kinds.MouseButtonDblClick, left, 0.07),
+                              (kinds.MouseButtonRelease, none, 2)):
+        QtWidgets.QApplication.sendEvent(port, QtGui.QMouseEvent(
+            kind, QtCore.QPointF(at), QtCore.QPointF(port.mapToGlobal(at)), left, held,
+            QtCore.Qt.NoModifier))
+        settle(after)
+
+
+def one_edit(target, another, setting):
+    where = "%s, a sketch of %s document%s: " % (
+        target, "another" if another else "the page's", "" if setting else ", the setting off")
+    if not setting:
+        GENERAL.SetBool("PageActivatesWorkbench", False)
+    tabs_seen = []
+    area = MW.findChild(QtWidgets.QMdiArea)
+
+    def seen(sub):
+        tabs_seen.append(sub.windowTitle() if sub else None)
+
+    try:
+        holder = make("Holder", (), "Tab") if another else None
+        doc = make("Paged", ("P1",), target)
+        front(doc)
+        FreeCADGui.activateWorkbench(PART)
+        home = holder or doc
+        sketch = home.addObject("Sketcher::SketchObject", "Lines")
+        sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(5, 5, 0)))
+        home.recompute()
+        show(doc, "P1")
+        front(doc, "P1")
+        settle(1.0)
+        is_(where + "on the page", DRAW if setting else PART)
+        area.subWindowActivated.connect(seen)
+        with Changes() as begun:
+            double_click_in_the_tree("Lines")
+        gdoc = FreeCADGui.getDocument(home.Name)
+        check(where + "the edit begins in one change",
+              gdoc.getInEdit() is not None and begun.names == ["SketcherWorkbench"], begun.names)
+        # as the user works in it
+        click(gdoc.activeView().graphicsView().viewport())
+        with Changes() as ended:
+            gdoc.resetEdit()
+            settle(1.5)
+        check(where + "... and ends in one", ended.names == [PART], ended.names)
+        area.subWindowActivated.disconnect(seen)
+        check(where + "... no tab but the sketch's", FreeCAD.ActiveDocument.Name == home.Name
+              and all(t and t.startswith(home.Label) for t in tabs_seen), tabs_seen)
+        for each in (doc, holder):
+            if each:
+                FreeCAD.closeDocument(each.Name)
+        settle(1.0)
+    finally:
+        GENERAL.RemBool("PageActivatesWorkbench")
+
+
+def edits():
+    for setting in (True, False):
+        for target in ("Tab", "Split", "Floating"):
+            for another in (False, True):
+                one_edit(target, another, setting)
+
+
+def switched_off_on_the_page():
+    for target in ("Tab", "Split", "Floating"):
+        where = target + ", the setting switched off with the page in front: "
+        FreeCADGui.activateWorkbench(PART)
+        doc = make("Switched", target=target)
+        front(doc)
+        FreeCADGui.activateWorkbench(PART)
+        settle()
+        show(doc, "P1")
+        front(doc, "P1")
+        is_(where + "TechDraw before", DRAW)
+        GENERAL.SetBool("PageActivatesWorkbench", False)
+        try:
+            settle(1.0)
+            is_(where + "the workbench stays", DRAW)
+            front(doc)
+            is_(where + "... and nothing brings the other back", DRAW)
+            check(where + "... no small tool bar", bar() is None, bar())
+            FreeCADGui.activateWorkbench(PART)
+            settle()
+            front(doc, "P1")
+            is_(where + "... nor is TechDraw brought again", PART)
+            FreeCAD.closeDocument(doc.Name)
+            settle(1.0)
+        finally:
+            GENERAL.RemBool("PageActivatesWorkbench")
+
+
 def tool_that_runs():
     doc = split("Tool")
     view = doc.addObject("TechDraw::DrawViewPart", "View")
@@ -603,7 +707,8 @@ def run():
         for name in (DRAFT, PART):
             FreeCADGui.activateWorkbench(name)
         settle()
-        for part in (tabs, side_by_side, windows, given_back, not_during, tool_that_runs,
+        for part in (tabs, side_by_side, windows, given_back, not_during, edits,
+                     switched_off_on_the_page, tool_that_runs,
                      two_documents, which_page, settings, last_module):
             part()
     except Exception:

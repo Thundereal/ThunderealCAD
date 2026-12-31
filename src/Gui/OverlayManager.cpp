@@ -2387,6 +2387,20 @@ namespace
 /// the position a test set for the overlays' pointer (setTestPointer)
 std::optional<QPoint> testPointer;
 
+/// Where the pointer was when the preselection was made, and the widget under it
+/// (OverlayManager::preselectionMade())
+QPoint preselectionPlace;
+QPointer<QWidget> preselectionWidget;
+
+/// It rests there since, over the same widget: what is entered now came to the pointer,
+/// not the pointer to it, and it is what the preselection was made over
+bool pointerRestsSincePreselection()
+{
+    const QPoint pos = OverlayManager::pointerPos();
+    return preselectionWidget && preselectionPlace == pos
+        && qApp->widgetAt(pos) == preselectionWidget;
+}
+
 /// Where a mouse, wheel or context menu event is, in global coordinates. Its own
 /// place, not the pointer's: a finger's tap and a click sent by a program leave the
 /// pointer where it is, and it may rest over a clear part of a panel (949)
@@ -2402,6 +2416,16 @@ QPoint placeOf(const QEvent* ev)
 QPoint OverlayManager::pointerPos()
 {
     return testPointer ? *testPointer : QCursor::pos();
+}
+
+void OverlayManager::preselectionMade()
+{
+    // None in a process without windows
+    if (!qobject_cast<QApplication*>(QCoreApplication::instance())) {
+        return;
+    }
+    preselectionPlace = pointerPos();
+    preselectionWidget = QApplication::widgetAt(preselectionPlace);
 }
 
 void OverlayManager::setTestPointer(bool set, const QPoint& pos)
@@ -2615,7 +2639,8 @@ bool OverlayManager::eventFilter(QObject *o, QEvent *ev)
     case QEvent::Enter:
         if (Selection().hasPreselection()
                 && !qobject_cast<View3DInventorViewer*>(o)
-                && !isUnderOverlay())
+                && !isUnderOverlay()
+                && !pointerRestsSincePreselection())
         {
             Selection().rmvPreselect();
         }

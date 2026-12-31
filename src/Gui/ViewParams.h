@@ -3176,8 +3176,7 @@ public:
     //@{
     /// Accessor for parameter ViewDirectionStep
     ///
-    /// How far one press of an arrow in the View Direction panel turns
-    /// the 3D view, in degrees. The panel keeps what was set there last.
+    /// How far one press of an arrow in the View Direction panel turns the 3D view, in degrees. The panel keeps what was set there last.
     static double getViewDirectionStep();
     static const double & defaultViewDirectionStep();
     static void removeViewDirectionStep();
@@ -3189,9 +3188,7 @@ public:
     //@{
     /// Accessor for parameter ViewDirectionCenter
     ///
-    /// What the View Direction panel turns the 3D view about: 0 the
-    /// middle of the 3D view, 1 the middle of the part, 2 the selected.
-    /// The panel keeps what was chosen there last.
+    /// What the View Direction panel turns the 3D view about: 0 the middle of the 3D view, 1 the middle of the part, 2 the selected. The panel keeps what was chosen there last.
     static long getViewDirectionCenter();
     static const long & defaultViewDirectionCenter();
     static void removeViewDirectionCenter();

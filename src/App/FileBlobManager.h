@@ -822,6 +822,13 @@ private:
     /// What may be in one of them, for a value whose content nobody has: a blob that
     /// cannot be read now. Null where there are none, or that has been found since
     FileBlobHandle untold(const std::string& hash);
+    /// Whether a blob was found to be in none of the files, and its values have not
+    /// been told yet
+    std::atomic<bool> _someNowhere {false};
+    bool _givingUp {false};   ///< this pass over the values tells them
+    /// Tells `referrer` of those among the blobs it holds, as dispatchPending() tells
+    /// of what the document has not: a stand-in, or it is lost
+    void giveUpNowhere(BlobReferrerProperty& referrer);
     /// The files of the folder no save of this session takes away, by name: those
     /// it could not read at the open; and by its hash what a value was told is lost
     std::set<std::string> _staying;

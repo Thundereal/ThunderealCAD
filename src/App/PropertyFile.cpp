@@ -617,6 +617,9 @@ void PropertyFileIncluded::SaveDocFile (Base::Writer &writer) const
 
 void PropertyFileIncluded::docFileNotThere(const Base::LostDocFile &file)
 {
+    if (_blob && _blob->isNowhere()) {
+        _blob.reset();    // it was waited for: no change of the value
+    }
     // What was made of a damaged file is not the one included
     if (_blob) {
         aboutToSetValue();

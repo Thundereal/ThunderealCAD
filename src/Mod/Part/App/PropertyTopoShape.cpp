@@ -1200,6 +1200,8 @@ void PropertyPartShape::docFileNotThere(const Base::LostDocFile &file)
         _Ver = ver;
         _VerChecked = checked;
     }
+    if (_blob && _blob->isNowhere())
+        _blob.reset();
     // Nothing is on its way any more. The null shape there is reads as one,
     // and lostDocFile() says that it is none
     _RestorePending = false;

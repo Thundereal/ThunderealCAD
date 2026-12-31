@@ -207,6 +207,12 @@ public:
      * shape there is. One not read yet is taken as it is read (serveFromBlob()).
      */
     void takeOutsideEdits(App::FileBlobManager &manager) override;
+    /// The file of a shape not read yet: one that is read has its shape
+    void heldBlobs(std::vector<App::FileBlobHandle> &blobs) const override
+    {
+        if (_RestorePending && _blob)
+            blobs.push_back(_blob);
+    }
     /// The file holding this property's geometry, or null.
     const App::FileBlobHandle &getBlob() const { return _blob; }
     /// The same, for a reader after the content's hash (the transaction

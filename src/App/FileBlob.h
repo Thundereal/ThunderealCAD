@@ -178,6 +178,9 @@ public:
      * is asked again at the next need.
      */
     bool isRefused() const;
+    /// Whether the document turned out not to have it, once all of its files could
+    /// be read: who holds it waited for it since the open, and never had it
+    bool isNowhere() const { return _nowhere.load(std::memory_order_acquire); }
 
     /// Whether the content is stored under this extension. Never writes a file.
     bool hasExtension(const char* ext) const;
@@ -223,6 +226,10 @@ private:
     /// read: asked for again whenever this is looked at
     /// (FileBlobManager::readUntold())
     std::atomic<bool> _untold {false};
+    /// All of them could be read since, and it is in none: the value that waits
+    /// for it is without it, as if the open had found that
+    /// (FileBlobManager::giveUpNowhere())
+    std::atomic<bool> _nowhere {false};
     /// The last look at a file read in place, holds(): the file as it was,
     /// not valid before the first or where it was only just written to, and
     /// whether it held the content.
@@ -294,6 +301,12 @@ public:
      * written again.
      */
     virtual void takeOutsideEdits(FileBlobManager& manager) { (void)manager; }
+
+    /** The blobs the value is made of, whether read yet or not: those it notes in
+     * collectBlobs(), for one that notes them all there. Asked when some of them
+     * turn out not to be in the document (FileBlobManager::giveUpNowhere()).
+     */
+    virtual void heldBlobs(std::vector<FileBlobHandle>& blobs) const;
 
     /** Whether the last collectBlobs() found the value naming content that is
      * not held: the save then is without it, which the document says.

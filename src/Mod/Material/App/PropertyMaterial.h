@@ -187,6 +187,8 @@ public:
     /// The card's file, or one of its MaterialX files, that another program
     /// changed in the document's folder: taken as it is now
     void takeOutsideEdits(App::FileBlobManager& manager) override;
+    /// Also of a card that a save would not write (storesContent())
+    void heldBlobs(std::vector<App::FileBlobHandle>& blobs) const override;
     /** A card of the user's own has no schema 4 spelling.
      *
      * The fallback form is the uuid alone, which is lossless for a card of

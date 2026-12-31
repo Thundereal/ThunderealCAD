@@ -905,6 +905,9 @@ bool FileBlob::holds() const
         _refused = true;
         return true;
     }
+    if (_nowhere.load(std::memory_order_acquire)) {
+        return false;
+    }
     std::lock_guard<std::mutex> guard(_look);
     _refused = false;
     const DiskStamp now = DiskStamp::of(_path);
@@ -2016,6 +2019,15 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
                 ++it;
             }
         }
+        {
+            // One that stays, and is in no index to say what it is
+            std::lock_guard<std::mutex> guard(_mutex);
+            for (const auto& name : _staying) {
+                if (!previous.count(name) && Base::FileInfo(dir + name).exists()) {
+                    avoid.insert(name);
+                }
+            }
+        }
         if (!alone) {
             for (const auto& entry : previous) {
                 avoid.insert(entry.first);
@@ -3049,33 +3061,47 @@ bool FileBlobManager::readUntold()
                                   static_cast<uint64_t>(Base::FileInfo(path).size())),
                      name);
     }
-    std::lock_guard<std::mutex> guard(_mutex);
-    if (_untold.dir != untold.dir) {
-        return _untold.names.empty();
-    }
-    _untold.names = std::move(left);
-    if (!_untold.names.empty()) {
-        return false;
-    }
-    // All are told, and it is none of them: it is gone
-    for (auto& entry : _blobs) {
-        auto blob = entry.second.lock();
-        if (blob && blob->_untold.load(std::memory_order_acquire)) {
-            blob->_untold.store(false, std::memory_order_release);
+    // Let go of after the lock, which the last handle of a blob takes
+    std::vector<FileBlobHandle> looked;
+    bool nowhere = false;
+    {
+        std::lock_guard<std::mutex> guard(_mutex);
+        if (_untold.dir != untold.dir) {
+            return _untold.names.empty();
         }
+        _untold.names = std::move(left);
+        if (!_untold.names.empty()) {
+            return false;
+        }
+        // All are told, and it is none of them: the document has it not
+        for (auto& entry : _blobs) {
+            looked.push_back(entry.second.lock());
+            const FileBlobHandle blob = looked.back();
+            if (blob && blob->_untold.load(std::memory_order_acquire)) {
+                blob->_nowhere.store(true, std::memory_order_release);
+                blob->_untold.store(false, std::memory_order_release);
+                nowhere = true;
+            }
+        }
+    }
+    if (nowhere) {
+        // Its values are told by the document, on its thread: whoever asked may be
+        // a worker, or in the middle of a value
+        _someNowhere = true;
+        changedOutside();
     }
     return true;
 }
 
 FileBlobHandle FileBlobManager::untold(const std::string& hash)
 {
-    if (readUntold()) {
-        return find(hash);
-    }
     if (auto blob = find(hash)) {
         return blob;
     }
     std::lock_guard<std::mutex> guard(_mutex);
+    if (_untold.names.empty()) {
+        return {};
+    }
     // A name no file has, and that says which it is
     FileBlobHandle blob = make(hash, _untold.dir + "/" + hash, 0);
     blob->_inPlace.store(true, std::memory_order_release);
@@ -3222,6 +3248,9 @@ FileBlobHandle FileBlobManager::nowInPlace(const FileBlobHandle& blob, bool quie
     if (!blob || blob->holds()) {
         return blob;
     }
+    if (blob->_nowhere) {
+        return {};    // no other program took it away
+    }
     const std::string path = blob->_path;
     FileBlobHandle now;
     std::string hash;
@@ -3293,6 +3322,9 @@ void FileBlobManager::changedOutside()
 void FileBlobManager::visit(BlobReferrerProperty& referrer, const DocumentObject* object)
 {
     if (_taking) {
+        if (_givingUp) {
+            giveUpNowhere(referrer);
+        }
         _took = false;
         referrer.takeOutsideEdits(*this);
         if (_took.exchange(false)) {
@@ -3319,6 +3351,8 @@ bool FileBlobManager::takenAtOpen()
 void FileBlobManager::takeOutsideEdits(bool on)
 {
     _taking = on;
+    // Every value there is, is asked in one pass
+    _givingUp = on && _someNowhere.exchange(false);
     if (on) {
         std::lock_guard<std::mutex> guard(_mutex);
         _refusedPaths.clear();
@@ -3620,6 +3654,54 @@ std::string nameOfReferrer(BlobReferrerProperty* referrer)
 
 }  // namespace
 
+void BlobReferrerProperty::heldBlobs(std::vector<FileBlobHandle>& blobs) const
+{
+    auto prop = dynamic_cast<const Property*>(this);
+    auto& manager = FileBlobManager::managerFor(prop ? prop->getContainer() : nullptr);
+    BlobRecorder recorder(&manager);
+    collectBlobs(manager, nullptr);
+    blobs.insert(blobs.end(), recorder.blobs().begin(), recorder.blobs().end());
+}
+
+void FileBlobManager::giveUpNowhere(BlobReferrerProperty& referrer)
+{
+    if (dynamic_cast<PropertyHistory*>(&referrer)) {
+        return;    // a copy is without it (dispatchPending())
+    }
+    std::vector<FileBlobHandle> held;
+    referrer.heldBlobs(held);
+    std::set<std::string> gone;
+    for (const auto& blob : held) {
+        if (blob && blob->_nowhere.load(std::memory_order_acquire)) {
+            gone.insert(blob->hash());
+        }
+    }
+    if (gone.empty()) {
+        return;
+    }
+    const std::string name = nameOfReferrer(&referrer);
+    for (const auto& hash : gone) {
+        // No value change: the end of a restore that had to wait
+        if (referrer.blobUnavailable()) {
+            FC_WARN("Included file " << hash << " is missing from the document; it was stood in "
+                    "for in " << name);
+            continue;
+        }
+        noteLost(hash);
+        referrer.blobNotThere(lostFile(hash));
+        {
+            std::lock_guard<std::mutex> guard(_mutex);
+            _unserved[hash].push_back(name);
+        }
+        FC_WARN("Included file " << hash << " is missing from the document, for " << name);
+    }
+    auto prop = dynamic_cast<Property*>(&referrer);
+    auto owner = prop ? Base::freecad_dynamic_cast<DocumentObject>(prop->getContainer()) : nullptr;
+    if (owner && owner->getDocument()) {
+        owner->getDocument()->tellLost(owner);
+    }
+}
+
 void BlobReferrerProperty::blobNotThere(const Base::LostDocFile& file)
 {
     if (auto prop = dynamic_cast<Property*>(this)) {
@@ -3742,8 +3824,11 @@ void FileBlobManager::addPendingReferrer(const std::string& hash, BlobReferrerPr
     if (!blob) {
         blob = fromOriginal(hash);
     }
-    if (!blob && _restoreClosed) {
+    if (!blob && _restoreClosed && !readUntold()) {
         blob = untold(hash);
+    }
+    else if (!blob && _restoreClosed) {
+        blob = find(hash);
     }
     if (blob) {
         if (_restoreClosed && !CrashRecovery::running() && !blob->holds()) {
@@ -3841,9 +3926,11 @@ void FileBlobManager::dispatchPending()
     // absent -- which is what blobUnavailable() tells the property, and its
     // chance to stand in for the content rather than lose the value.
     std::map<std::string, std::pair<std::size_t, std::size_t>> missing;
+    // Once, not for each value there is
+    const bool told = readUntold();
     for (const auto& entry : pending) {
         auto blob = find(entry.first);
-        if (!blob) {
+        if (!blob && !told) {
             blob = untold(entry.first);
         }
         if (!blob) {

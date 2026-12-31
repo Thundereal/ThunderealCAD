@@ -578,6 +578,14 @@ void PropertyMaterial::assignRestoredBlob(const App::FileBlobHandle& blob)
     assign(card, false);
 }
 
+void PropertyMaterial::heldBlobs(std::vector<App::FileBlobHandle>& blobs) const
+{
+    if (_blob) {
+        blobs.push_back(_blob);
+    }
+    blobs.insert(blobs.end(), _materialXBlobs.begin(), _materialXBlobs.end());
+}
+
 void PropertyMaterial::takeOutsideEdits(App::FileBlobManager& manager)
 {
     if (_blob && _unresolved && _blob->hash() == _hash && _blob->holds() && !_blob->isRefused()) {

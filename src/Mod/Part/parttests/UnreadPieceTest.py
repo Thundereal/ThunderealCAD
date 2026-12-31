@@ -202,6 +202,31 @@ class UnreadPieceTest(_Base):
         doc.recompute()
         self.assertAlmostEqual(held.Shape.Volume, volume)
         self.assertIn("cannot be read", held.getStatusString())
+        # The file says it, as there is no piece in it to say so
+        for form in ("file", "folder"):
+            with self.subTest(form=form):
+                path = self.path("target" + (".TStd" if form == "file" else ""))
+                if form == "folder":
+                    os.makedirs(path)
+                doc.saveCopy(path)
+                self.assertEqual(self.text(path).count(' unread="1"'), 1)
+                again = FreeCAD.openDocument(path)
+                again.Held.touch()
+                again.recompute()
+                self.assertAlmostEqual(again.Held.Shape.Volume, volume)
+                self.assertIn("cannot be read", again.Held.getStatusString())
+                again.Held.Width = 6
+                again.recompute()
+                self.assertAlmostEqual(again.Held.Shape.Volume, volume)
+                again.save()
+                self.assertEqual(self.text(path).count(' unread="1"'), 1)
+                again.Held.Length = 2
+                again.recompute()
+                self.assertTrue(again.Held.isValid(), again.Held.getStatusString())
+                self.assertAlmostEqual(again.Held.Shape.Volume, 36)
+                again.save()
+                self.assertNotIn(' unread="1"', self.text(path))
+                FreeCAD.closeDocument(again.Name)
         held.Length = 2
         doc.recompute()
         self.assertTrue(held.isValid(), held.getStatusString())

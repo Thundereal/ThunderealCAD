@@ -118,6 +118,7 @@ set(Part_tests
     parttests/TestLinkArray.py
     parttests/FilletCornerTest.py
     parttests/occt_fork.py
+    parttests/OffsetFacesTest.py
     parttests/OffsetFixLevelTest.py
     parttests/Offset2DTest.py
     parttests/dome_fillet_r3.brep

@@ -66,6 +66,7 @@ from parttests.ShapeDiffTest import MergedResultTest
 from parttests.TextOutOfPythonTest import TextOutOfPythonTest
 from parttests.TopoShapeListTest import TopoShapeListTest
 from parttests.FilletCornerTest import FilletCornerTest
+from parttests.OffsetFacesTest import OffsetFacesTest
 from parttests.OffsetFixLevelTest import OffsetFixLevelTest
 from parttests.Offset2DTest import Offset2DTogetherTest, Offset2DCurvesTest, Offset2DRuleTest
 from parttests.FilletFixLevelTest import FilletFixLevelTest

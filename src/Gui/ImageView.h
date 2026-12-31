@@ -55,6 +55,7 @@ public:
     //@{
     using MDIView::print;
     void print(QPrinter* printer) override;
+    bool paintPdf(QPdfWriter& writer) override;
     //@}
 
 protected:

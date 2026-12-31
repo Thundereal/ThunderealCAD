@@ -92,6 +92,8 @@ public:
     void print(QPrinter* printer) override;
     void printPdf() override;
     void exportPdf(const QString& filename) override;
+    /// The page has its own size and direction
+    void printToPdf(const QString& filename, bool landscape) override;
     void printPdf(std::string file);
     void printPreview() override;
     static void printAllPages();

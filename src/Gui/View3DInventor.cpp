@@ -35,6 +35,7 @@
 # include <QMessageBox>
 # include <QMimeData>
 # include <QPainter>
+# include <QPdfWriter>
 # include <QPrinter>
 # include <QPrintDialog>
 # include <QPrintPreviewDialog>
@@ -386,7 +387,7 @@ void View3DInventor::printPdf()
 {
     QString filename = FileDialog::getSaveFileName(this, tr("Export PDF"), QString(),
         QStringLiteral("%1 (*.pdf)").arg(tr("PDF file")));
-    if (!filename.isEmpty()) {
+    if (!filename.isEmpty() && canWriteFile(this, filename)) {
         Gui::WaitCursor wc;
         writePdf(filename);
     }
@@ -410,6 +411,28 @@ void View3DInventor::printPreview()
     savePrinterSettings(&printer);
 }
 
+/// What the view shows, painted over \a rect of a sheet
+static void paintOnSheet(QPainter& p, const QRect& rect, View3DInventorViewer* viewer)
+{
+    QImage img;
+    const View3DInventorViewer::NoRotationCenter noMark(viewer);
+    viewer->imageFromFramebuffer(rect.width(), rect.height(), 8, QColor(255,255,255), img);
+    p.drawImage(0,0,img);
+}
+
+bool View3DInventor::paintPdf(QPdfWriter& writer)
+{
+    // not the window's title, which has the number of the view
+    if (auto doc = getAppDocument()) {
+        writer.setTitle(QString::fromUtf8(doc->Label.getValue()));
+    }
+    QPainter p;
+    beginPdf(p, writer);
+    p.setRenderHints(QPainter::Antialiasing);
+    paintOnSheet(p, writer.pageLayout().paintRectPixels(writer.resolution()), _viewer);
+    return true;
+}
+
 void View3DInventor::print(QPrinter* printer)
 {
     QPainter p(printer);
@@ -422,11 +445,7 @@ void View3DInventor::print(QPrinter* printer)
         return;
     }
 
-    QRect rect = printer->pageLayout().paintRectPixels(printer->resolution());
-    QImage img;
-    const View3DInventorViewer::NoRotationCenter noMark(_viewer);
-    _viewer->imageFromFramebuffer(rect.width(), rect.height(), 8, QColor(255,255,255), img);
-    p.drawImage(0,0,img);
+    paintOnSheet(p, printer->pageLayout().paintRectPixels(printer->resolution()), _viewer);
     p.end();
 }
 

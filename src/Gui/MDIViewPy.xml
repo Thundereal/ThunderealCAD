@@ -77,7 +77,9 @@ sec 12.9): a page's or a sheet's is its object's.</UserDocu>
 Saves the view as a PDF: a 3D view, a drawing page, a spreadsheet, a text or
 an image. Nobody is asked for anything. A file that is there is replaced. An
 error is raised, and the old file kept, where it cannot be written or the view
-cannot be printed. File, Export PDF asks for the file.</UserDocu>
+cannot be printed. File, Export PDF asks for the file.
+No printer is asked for, except by a view made in Python: its printDocument()
+is given a QPrinter, which waits where the print system gives no answer.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="printPreview">

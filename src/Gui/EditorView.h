@@ -89,6 +89,7 @@ public:
     void printPdf() override;
     void printPreview() override;
     void print(QPrinter*) override;
+    bool paintPdf(QPdfWriter& writer) override;
     //@}
 
     QStringList undoActions() const override;

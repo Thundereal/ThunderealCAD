@@ -26,7 +26,6 @@
 # include <QApplication>
 # include <QElapsedTimer>
 # include <QDir>
-# include <QPrinter>
 # include <QFileInfo>
 # include <QMessageBox>
 # include <QRegularExpression>
@@ -1383,12 +1382,7 @@ PyObject* Application::sExport(PyObject * /*self*/, PyObject *args)
                     auto view3d = qobject_cast<View3DInventor*>(view);
                     if (view3d)
                         view3d->viewAll();
-                    QPrinter printer(QPrinter::ScreenResolution);
-                    // setPdfVersion sets the printied PDF Version to comply with PDF/A-1b, more details under: https://www.kdab.com/creating-pdfa-documents-qt/
-                    printer.setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
-                    printer.setOutputFormat(QPrinter::PdfFormat);
-                    printer.setOutputFileName(fileName);
-                    view->print(&printer);
+                    view->printToPdf(fileName, false);
                 }
             }
         }

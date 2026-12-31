@@ -412,6 +412,12 @@ void MDIViewPage::exportPdf(const QString& filename)
     m_pagePrinter->printPdf(filename.toStdString());
 }
 
+void MDIViewPage::printToPdf(const QString& filename, bool landscape)
+{
+    Q_UNUSED(landscape)
+    exportPdf(filename);
+}
+
 void MDIViewPage::print()
 {
 //    Base::Console().Message("MDIVP::print()\n");

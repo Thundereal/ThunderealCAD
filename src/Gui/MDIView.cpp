@@ -31,12 +31,15 @@
 # include <QCloseEvent>
 # include <QMdiSubWindow>
 # include <QMessageBox>
+# include <QPainter>
+# include <QPdfWriter>
 # include <QPrintDialog>
 # include <QPrintPreviewDialog>
 # include <QPrinter>
 # include <QPrinterInfo>
 # include <QRegularExpression>
 # include <QRegularExpressionMatch>
+# include <QScreen>
 #endif
 
 #include <Base/Exception.h>
@@ -528,8 +531,45 @@ void MDIView::writePdf(const QString& filename)
     printToPdf(filename, false);
 }
 
+namespace
+{
+[[noreturn]] void pdfNotWritten(const QString& filename, const QString& why)
+{
+    THROWM(Base::FileException, why.toUtf8().constData(), Base::FileInfo(filename.toStdString()));
+}
+}  // namespace
+
 void MDIView::printToPdf(const QString& filename, bool landscape)
 {
+    QFile file(filename);
+    if (!file.open(QIODevice::WriteOnly)) {
+        pdfNotWritten(filename, file.errorString());
+    }
+    bool painted = false;
+    {
+        // What a QPrinter to a file has where there is no printer: A4, margins
+        // of 10 points and the screen's resolution
+        QPdfWriter writer(&file);
+        const QScreen* screen = QGuiApplication::primaryScreen();
+        // setPdfVersion sets the printied PDF Version to comply with PDF/A-1b, more details under: https://www.kdab.com/creating-pdfa-documents-qt/
+        writer.setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
+        writer.setResolution(screen ? qRound(screen->logicalDotsPerInchY()) : 96);
+        writer.setPageLayout(QPageLayout(QPageSize(QPageSize::A4),
+                                         landscape ? QPageLayout::Landscape : QPageLayout::Portrait,
+                                         QMarginsF(10.0, 10.0, 10.0, 10.0),
+                                         QPageLayout::Point));
+        writer.setTitle(windowTitle().remove(QStringLiteral("[*]")));
+        painted = paintPdf(writer);
+    }
+    if (painted) {
+        // a full disk is known here
+        if (!file.flush() || file.error() != QFileDevice::NoError) {
+            pdfNotWritten(filename, file.errorString());
+        }
+        return;
+    }
+    file.close();
+
     QPrinter printer(QPrinter::ScreenResolution);
     // setPdfVersion sets the printied PDF Version to comply with PDF/A-1b, more details under: https://www.kdab.com/creating-pdfa-documents-qt/
     printer.setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
@@ -539,6 +579,19 @@ void MDIView::printToPdf(const QString& filename, bool landscape)
     }
     printer.setOutputFileName(filename);
     print(&printer);
+}
+
+bool MDIView::paintPdf(QPdfWriter& writer)
+{
+    Q_UNUSED(writer)
+    return false;
+}
+
+void MDIView::beginPdf(QPainter& painter, QPdfWriter& writer)
+{
+    if (!painter.begin(&writer)) {
+        THROWM(Base::RuntimeError, "The PDF writer did not start");
+    }
 }
 
 void MDIView::exportPdf(const QString& filename)

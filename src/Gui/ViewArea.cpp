@@ -3652,6 +3652,15 @@ void ViewArea::exportPdf(const QString& filename)
         MDIView::exportPdf(filename);
 }
 
+void ViewArea::printToPdf(const QString& filename, bool landscape)
+{
+    MDIView *view = activeSubView();
+    if (view && view != this)
+        view->printToPdf(filename, landscape);
+    else
+        MDIView::printToPdf(filename, landscape);
+}
+
 void ViewArea::printPreview()
 {
     MDIView *view = activeSubView();

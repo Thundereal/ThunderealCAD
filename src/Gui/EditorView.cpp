@@ -31,6 +31,7 @@
 # include <QVBoxLayout>
 # include <QLineEdit>
 # include <QMessageBox>
+# include <QPdfWriter>
 # include <QPrinter>
 # include <QPrintDialog>
 # include <QPlainTextEdit>
@@ -469,6 +470,14 @@ void EditorView::printPreview()
 void EditorView::print(QPrinter* printer)
 {
     d->textEdit->document()->print(printer);
+}
+
+bool EditorView::paintPdf(QPdfWriter& writer)
+{
+    // the name alone: the window's title says in which folder the file is
+    writer.setTitle(QFileInfo(d->fileName).fileName());
+    d->textEdit->document()->print(&writer);
+    return true;
 }
 
 /**

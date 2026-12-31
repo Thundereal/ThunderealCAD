@@ -602,6 +602,7 @@ public:
     void print() override;
     void printPdf() override;
     void exportPdf(const QString& filename) override;
+    void printToPdf(const QString& filename, bool landscape) override;
     void printPreview() override;
     void print(QPrinter*) override;
     QStringList undoActions() const override;

@@ -35,6 +35,7 @@
 # include <QMessageBox>
 # include <QMimeData>
 # include <QPainter>
+# include <QPdfWriter>
 # include <QPixmap>
 # include <QPrintDialog>
 # include <QPrinter>
@@ -301,6 +302,26 @@ QImage ImageView::imageFromClipboard()
     return image;
 }
 
+/// The picture as large as the sheet takes it
+static void paintOnSheet(QPainter& painter, const QImage& image)
+{
+    QPixmap pixmap = QPixmap::fromImage(image);
+    QRect rect = painter.viewport();
+    QSize size = pixmap.size();
+    size.scale(rect.size(), Qt::KeepAspectRatio);
+    painter.setViewport(rect.x(), rect.y(), size.width(), size.height());
+    painter.setWindow(pixmap.rect());
+    painter.drawPixmap(0, 0, pixmap);
+}
+
+bool ImageView::paintPdf(QPdfWriter& writer)
+{
+    QPainter painter;
+    beginPdf(painter, writer);
+    paintOnSheet(painter, rawImage);
+    return true;
+}
+
 void ImageView::print(QPrinter* printer)
 {
     QPainter painter;
@@ -308,13 +329,7 @@ void ImageView::print(QPrinter* printer)
         Base::Console().Warning("The image was not printed: printing did not start\n");
         return;
     }
-    QPixmap pixmap = QPixmap::fromImage(rawImage);
-    QRect rect = painter.viewport();
-    QSize size = pixmap.size();
-    size.scale(rect.size(), Qt::KeepAspectRatio);
-    painter.setViewport(rect.x(), rect.y(), size.width(), size.height());
-    painter.setWindow(pixmap.rect());
-    painter.drawPixmap(0, 0, pixmap);
+    paintOnSheet(painter, rawImage);
 }
 
 bool ImageView::onMsg(const char* pMsg,const char** ppReturn)

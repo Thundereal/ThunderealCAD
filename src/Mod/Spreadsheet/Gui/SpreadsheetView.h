@@ -82,6 +82,7 @@ public:
     void writePdf(const QString& filename) override;
     void printPreview() override;
     void print(QPrinter*) override;
+    bool paintPdf(QPdfWriter& writer) override;
     //@}
 
     void updateCell(const App::Property* prop);

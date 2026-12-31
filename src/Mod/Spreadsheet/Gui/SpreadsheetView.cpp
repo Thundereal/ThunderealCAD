@@ -26,6 +26,8 @@
 # include <cmath>
 # include <QMessageBox>
 # include <QPalette>
+# include <QPagedPaintDevice>
+# include <QPdfWriter>
 # include <QPrinter>
 # include <QPrintDialog>
 # include <QPrintPreviewDialog>
@@ -271,14 +273,22 @@ void SheetView::printPreview()
     dlg.exec();
 }
 
+static void paintCells(const SheetTableView* cells, QPagedPaintDevice& device)
+{
+    QTextDocument document;
+    document.setHtml(cells->toHtml());
+    document.print(&device);
+}
+
 void SheetView::print(QPrinter* printer)
 {
-#if 0
-    ui->cells->render(printer);
-#endif
-    std::unique_ptr<QTextDocument> document = std::make_unique<QTextDocument>();
-    document->setHtml(ui->cells->toHtml());
-    document->print(printer);
+    paintCells(ui->cells, *printer);
+}
+
+bool SheetView::paintPdf(QPdfWriter& writer)
+{
+    paintCells(ui->cells, writer);
+    return true;
 }
 
 /**

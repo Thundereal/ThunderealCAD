@@ -31,6 +31,7 @@
 
 
 QT_BEGIN_NAMESPACE
+class QPdfWriter;
 class QPrinter;
 QT_END_NAMESPACE
 
@@ -138,6 +139,13 @@ public:
      * wrong is thrown. A file that is there is replaced once the new one is whole
      */
     virtual void exportPdf(const QString& filename);
+    /** The view as a PDF in \a filename on a sheet upright or across, where the view
+     * has no page of its own. No printer is asked for: a QPrinter asks the print
+     * system for its printers as it is made, a minute's wait where that gives no
+     * answer (1554). Only a view that has no paintPdf() needs one. What goes wrong
+     * is thrown.
+     */
+    virtual void printToPdf(const QString& filename, bool landscape);
     /** Show a preview dialog */
     virtual void printPreview();
     /// Whether a file asked for by the user can be written; a box with the
@@ -153,7 +161,13 @@ protected:
     /// The view as a PDF, for printPdf() and exportPdf(): by print(QPrinter*) on a page
     /// upright, or as the view has it
     virtual void writePdf(const QString& filename);
-    void printToPdf(const QString& filename, bool landscape);
+    /** Paint the view as print(QPrinter*) does, for printToPdf(): the page is laid
+     * out, and has the window's title unless another is set here. False, with nothing painted, for a view that can only be given a
+     * QPrinter (one made in Python).
+     */
+    virtual bool paintPdf(QPdfWriter& writer);
+    /// Begin to paint a PDF; throws if that does not start
+    static void beginPdf(QPainter& painter, QPdfWriter& writer);
 
 public:
     //@}

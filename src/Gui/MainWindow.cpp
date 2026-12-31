@@ -147,6 +147,7 @@
 #include "View3DInventorViewer.h"
 #include "ViewArea.h"
 #include "ViewWorkbench.h"
+#include "StrayFocus.h"
 #include <App/SaveTrigger.h>
 #include "DlgObjectSelection.h"
 #include "Tools.h"
@@ -771,6 +772,7 @@ MainWindow::MainWindow(QWidget * parent, Qt::WindowFlags f)
         onSetActiveSubWindow(qobject_cast<QWidget*>(object));
     });
 #endif
+    new StrayFocus(d->mdiArea);  // the area's child
     connect(d->mdiArea, &QMdiArea::subWindowActivated,
             this, &MainWindow::onWindowActivated);
 

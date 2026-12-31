@@ -33,7 +33,6 @@
 #include "BitmapFactory.h"
 #include "DockWindowManager.h"
 #include "Document.h"
-#include "MainWindow.h"
 #include "PropertyView.h"
 #include "Tree.h"
 
@@ -105,14 +104,6 @@ bool ComboView::hasTreeView() const
     return tree != nullptr;
 }
 
-static inline void checkFocus()
-{
-#ifdef FC_OS_MACOSX
-    // Prevent undesired view switch
-    getMainWindow()->setFocus();
-#endif
-}
-
 void ComboView::setShowModel(bool showModel)
 {
     setWindowTitle(showModel ? tr("Combo View") : tr("Task View"));
@@ -174,8 +165,6 @@ void ComboView::onSplitterMoved()
 
 void ComboView::showDialog(Gui::TaskView::TaskDialog *dlg)
 {
-    checkFocus();
-
     // set the dialog. The Tasks tab is switched to when its page comes
     // up (onDialogShown): at once for the view being worked in, later
     // for another.
@@ -210,32 +199,22 @@ void ComboView::onShownDialogClosed()
 void ComboView::closeDialog(Gui::TaskView::TaskDialog *dlg)
 {
     // close the dialog
-    checkFocus();
     if (dlg)
         taskPanel->removeDialog(dlg);
     else
         taskPanel->removeDialog();
 }
 
-void ComboView::closedDialog()
-{
-    checkFocus();
-}
-
 void ComboView::showTreeView()
 {
     if (modelIndex < 0)
         return;
-    checkFocus();
-
     // switch to the tree view
     tabs->setCurrentIndex(modelIndex);
 }
 
 void ComboView::showTaskView()
 {
-    checkFocus();
-
     // switch to the task view
     tabs->setCurrentIndex(taskIndex);
 }

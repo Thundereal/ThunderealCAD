@@ -108,7 +108,6 @@ protected:
     void showDialog(Gui::TaskView::TaskDialog *dlg);
     /// Close \a dlg, or with null the dialog the task view takes for it
     void closeDialog(Gui::TaskView::TaskDialog *dlg = nullptr);
-    void closedDialog();
     void changeEvent(QEvent *e) override;
 
 private:

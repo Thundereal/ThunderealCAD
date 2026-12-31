@@ -431,9 +431,10 @@ class TestPad(unittest.TestCase):
         pad.Profile = sketch
         return pad
 
-    def _padFromWallTo(self, target, chosen, profile):
+    def _padFromWallTo(self, target, chosen, profile, refused=None):
         """The volume a pad adds, from a wall that ends at x = 10 to the chosen
-        faces of another shape; the profile's circles lie round (10, 10, 25)"""
+        faces of another shape; the profile's circles lie round (10, 10, 25).
+        Or the pad is refused, and says so."""
         wall = self.Doc.addObject("Part::Feature", "Wall")
         wall.Shape = Part.makeBox(10, 20, 40)
         other = self.Doc.addObject("Part::Feature", "Other")
@@ -453,8 +454,13 @@ class TestPad(unittest.TestCase):
         pad.Type = "UpToShape"
         pad.UpToShape = [(other, chosen)]
         self.Doc.recompute()
-        self.assertNotIn("Invalid", pad.State)
-        added = pad.Shape.Volume - wall.Shape.Volume
+        if refused:
+            self.assertIn("Invalid", pad.State)
+            self.assertIn(refused, pad.getStatusString())
+            added = None
+        else:
+            self.assertNotIn("Invalid", pad.State)
+            added = pad.Shape.Volume - wall.Shape.Volume
         name = self.Doc.Name
         FreeCAD.closeDocument(name)
         self.Doc = FreeCAD.newDocument(name)
@@ -524,11 +530,10 @@ class TestPad(unittest.TestCase):
             added = self._padFromWallTo(bar, chosen, (3,))
             self.assertAlmostEqual(added, expected, 3, chosen)
 
-    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
-    def testPadUpToABallOfManySmallFaces(self):
-        """A ball of 480 triangles, whole: many a line from the profile meets
-        it close to an edge (1597)."""
-        count = 16
+    @staticmethod
+    def _ballOfTriangles(count):
+        """A ball of 2 * count * (count - 1) triangles, a point of it towards the
+        wall"""
 
         def point(i, j):
             along, around = math.pi * i / count, 2 * math.pi * (j % count) / count
@@ -547,9 +552,12 @@ class TestPad(unittest.TestCase):
                         [corners[0], corners[2], corners[3], corners[0]])))
         shell = Part.makeShell(faces)
         shell.sewShape()
-        ball = Part.Solid(shell)
+        return Part.Solid(shell)
+
+    def _padUpToTheBall(self, count, faces):
+        ball = self._ballOfTriangles(count)
         self.assertTrue(ball.isValid())
-        self.assertEqual(len(ball.Faces), 480)
+        self.assertEqual(len(ball.Faces), faces)
         start, along = FreeCAD.Vector(10, 10, 25), FreeCAD.Vector(1, 0, 0)
         for profile in ((3,), (6, 4)):
             rod = Part.makeCylinder(profile[0], 35, start, along)
@@ -558,6 +566,24 @@ class TestPad(unittest.TestCase):
             expected = min(rod.cut(ball).Solids, key=lambda s: s.BoundBox.XMin).Volume
             added = self._padFromWallTo(ball, [""], profile)
             self.assertAlmostEqual(added, expected, 3, profile)
+
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testPadUpToABallOfManySmallFaces(self):
+        """A ball of 480 triangles, whole: many a line from the profile meets
+        it close to an edge (1597)."""
+        self._padUpToTheBall(16, 480)
+
+    def testPadUpToABallOfThousandsOfFaces(self):
+        """A ball of 3960 triangles, whole: it ended the program, the stack full
+        (1600)."""
+        self._padUpToTheBall(45, 3960)
+
+    def testPadBesideABallOfThousandsOfFaces(self):
+        """The ball beside the profile's middle, only a part of the profile over
+        it: refused, not a crash (1600)."""
+        ball = self._ballOfTriangles(45)
+        ball.translate(FreeCAD.Vector(0, 14, 0))
+        self._padFromWallTo(ball, [""], (3,), refused="Unable to reach the selected shape")
 
     @needsOCCTFork("BRepFeat_Form's empty result up to a face")
     def testPadUpToFacesThatDoNotStopItIsRefused(self):

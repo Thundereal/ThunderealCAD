@@ -7031,7 +7031,7 @@ fc_add_gui_test(GuiCommandsKeepTheOpenDocument_tests_run commands-keep-the-open-
                 --timeout 180)
 
 # register 1548: a change made while a file's view providers are being built counts as one
-fc_add_gui_test(GuiChangeWhileViewsAreBuilt_tests_run change-while-views-are-built.py --timeout 400)
+fc_add_gui_test(GuiChangeWhileViewsAreBuilt_tests_run change-while-views-are-built.py --timeout 700)
 
 # register 1395: a document open in part cannot be saved, and whoever tries is told
 fc_add_gui_test(GuiOpenInPartIsNotSaved_tests_run open-in-part-is-not-saved.py --timeout 180)

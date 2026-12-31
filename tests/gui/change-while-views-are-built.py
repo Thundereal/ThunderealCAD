@@ -14,7 +14,9 @@ that a host links to and that is open in part:
   4. changed and undone: what the window says is what the document says;
   5. changed, and all is closed before they are built: the question comes and names it.
 And for one opened by itself: changed before, it is marked after; saved before, it is not; only
-opened, it is not, nor is an older file, whose looks are taken over as the views are built.
+opened, it is not, nor is an older file, whose looks are taken over as the views are built. While
+they are not built it says so too, to all who ask: closing all names it, Save All saves it, and
+saving an assembly saves its changed part.
 """
 import os
 import time
@@ -52,7 +54,11 @@ def close_boxes():
     for w in QtWidgets.QApplication.topLevelWidgets():
         if isinstance(w, QtWidgets.QMessageBox) and w.isVisible():
             STATE["boxes"].append(w.text())
-            w.done(int(QtWidgets.QMessageBox.Discard))
+            yes = w.button(QtWidgets.QMessageBox.Yes)
+            if yes:
+                yes.click()
+            else:
+                w.done(int(QtWidgets.QMessageBox.Discard))
     if not STATE["done"]:
         QtCore.QTimer.singleShot(200, close_boxes)
 
@@ -154,6 +160,44 @@ def by_itself(ext, far):
     check(ext + " by itself: only opened, it is not", length == 12 and not marked(doc), length)
 
 
+def before_they_are_built(ext, far, host):
+    """What is asked while the views of documents open whole are not built"""
+    close_all()
+    doc = FreeCAD.openDocument(far)
+    before = marked(doc)
+    doc.Target.Length = 13
+    check(ext + " whole: marked at once when changed, not before", marked(doc) and not before,
+          (before, marked(doc)))
+    label = doc.Label
+    STATE["boxes"] = []
+    FreeCADGui.runCommand("Std_CloseAllWindows")
+    settle(1)
+    check(ext + " whole: closing all names it", any("'%s'" % label in t for t in STATE["boxes"]),
+          STATE["boxes"])
+
+    def stored():
+        close_all()
+        # What is saved from the window is a .TStd, beside a file of the format before
+        return FreeCAD.openDocument(far[:-len(ext)] + ".TStd").Target.Length.Value
+
+    close_all()
+    STATE["boxes"] = []
+    FreeCAD.openDocument(far).Target.Length = 14
+    FreeCADGui.runCommand("Std_SaveAll")
+    length = stored()
+    check(ext + " whole: Save All saves it", length == 14, (length, STATE["boxes"]))
+    close_all()
+    STATE["boxes"] = []
+    part = FreeCAD.openDocument(far)
+    assembly = FreeCAD.openDocument(host)
+    part.Target.Length = 15
+    FreeCAD.setActiveDocument(assembly.Name)
+    FreeCADGui.runCommand("Std_Save")
+    length = stored()
+    check(ext + " whole: saving the assembly saves its changed part", length == 15,
+          (length, STATE["boxes"]))
+
+
 def older():
     folder = os.path.dirname(os.path.abspath(os.environ.get("GT_SCRIPT") or __file__))
     for name in ("LooksByUpstream114", "LooksByFork2025"):
@@ -177,6 +221,7 @@ def run():
             VIEW.SetInt("TestDrainHoldMS", HOLD)
             in_part(ext, far, host)
             by_itself(ext, far)
+            before_they_are_built(ext, far, host)
         older()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

@@ -201,10 +201,19 @@ def work(doc):
 
 
 def ready(doc):
-    """The views built and nothing more to come"""
-    for _ in range(40):
+    """The views built and nothing more to come
+
+    A command is refused while a file is still being filled in, which on a busy
+    machine takes longer than any fixed time: ask until twice in a row there is
+    nothing left to build.
+    """
+    still = 0
+    for _ in range(480):
         settle(250)
-        if not Gui.getDocument(doc.Name).ActiveView is None and not doc.Restoring:
+        busy = (Gui.getDocument(doc.Name).ActiveView is None or doc.Restoring
+                or doc.LiveImport or Gui.isBuildingVisuals())
+        still = 0 if busy else still + 1
+        if still == 2:
             break
     settle(1500)
 

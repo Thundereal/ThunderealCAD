@@ -5375,6 +5375,14 @@ set_property(TEST GuiUnitMenu_tests_run APPEND PROPERTY ENVIRONMENT
 fc_add_gui_test(GuiUnitMaterial_tests_run unit-module-suite.py --timeout 300)
 set_property(TEST GuiUnitMaterial_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_UT_WB=MaterialWorkbench" "GT_UT_MOD=TestMaterialsGui")
+# An object whose own file in a folder cannot be read: three of these claims are of the
+# window's files, and are skipped where the console runs them (register 1607, 1612).
+fc_add_gui_test(GuiUnitUnreadObject_tests_run unit-module-suite.py --timeout 600)
+set_property(TEST GuiUnitUnreadObject_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=" "GT_UT_MOD=parttests.UnreadObjectTest")
+fc_add_gui_test(GuiUnitUnreadFileKept_tests_run unit-module-suite.py --timeout 600)
+set_property(TEST GuiUnitUnreadFileKept_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=" "GT_UT_MOD=parttests.UnreadFileKeptTest")
 
 # The animation timeline driven as a user drives it (docs/Animation.md 3.9,
 # 6): scrub, drag and delete keys, the key menu, Play / Pause / Stop, the

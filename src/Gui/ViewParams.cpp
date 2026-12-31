@@ -3053,13 +3053,10 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
         .setTransparency(true),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "ViewDirectionStep", "ViewDirectionStep", App::ParamInfo::Float, 7.5)
         .setTitle("Step of the view direction")
-        .setDoc("How far one press of an arrow in the View Direction panel turns\n"
-"the 3D view, in degrees. The panel keeps what was set there last."),
+        .setDoc("How far one press of an arrow in the View Direction panel turns the 3D view, in degrees. The panel keeps what was set there last."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "ViewDirectionCenter", "ViewDirectionCenter", App::ParamInfo::Int, 0)
         .setTitle("Center of the view direction")
-        .setDoc("What the View Direction panel turns the 3D view about: 0 the\n"
-"middle of the 3D view, 1 the middle of the part, 2 the selected.\n"
-"The panel keeps what was chosen there last."),
+        .setDoc("What the View Direction panel turns the 3D view about: 0 the middle of the 3D view, 1 the middle of the part, 2 the selected. The panel keeps what was chosen there last."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "NewDocumentCameraOrientation", "NewDocumentCameraOrientation", App::ParamInfo::String, "Trimetric")
         .setTitle("Default camera orientation")
         .setDoc("Camera orientation of a new document: Isometric, Dimetric,\n"
@@ -10114,8 +10111,7 @@ void ViewParams::removeRotationCenterColor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docViewDirectionStep() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"How far one press of an arrow in the View Direction panel turns\n"
-"the 3D view, in degrees. The panel keeps what was set there last.");
+"How far one press of an arrow in the View Direction panel turns the 3D view, in degrees. The panel keeps what was set there last.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -10143,9 +10139,7 @@ void ViewParams::removeViewDirectionStep() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docViewDirectionCenter() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"What the View Direction panel turns the 3D view about: 0 the\n"
-"middle of the 3D view, 1 the middle of the part, 2 the selected.\n"
-"The panel keeps what was chosen there last.");
+"What the View Direction panel turns the 3D view about: 0 the middle of the 3D view, 1 the middle of the part, 2 the selected. The panel keeps what was chosen there last.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

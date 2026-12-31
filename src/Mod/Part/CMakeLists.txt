@@ -99,6 +99,7 @@ set(Part_tests
     parttests/FolderValuesTest.py
     parttests/HeldAtTheOpenTest.py
     parttests/UnreadFileKeptTest.py
+    parttests/UnreadObjectTest.py
     parttests/UnreadPieceTest.py
     parttests/LostFileReadersTest.py
     parttests/OtherLanguageTest.py

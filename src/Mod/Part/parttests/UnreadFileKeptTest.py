@@ -12,7 +12,10 @@ of this build and of another, with a history of the document and without:
   - so it is where the object was hidden or got another name;
   - saved to another folder, the file and the shape go along;
   - with the end tag put back, it is read whole;
-  - given a value, what the object has is saved, and is read again;
+  - given a value, what the object has is saved, and is read again; that undone, before the
+    save, its file is as it was;
+  - given two in two steps, the second undone, the first is saved; both undone, the file is as it
+    was, and a new name given before them is told as one that is not saved;
   - deleted, its file is gone.
 """
 
@@ -160,6 +163,95 @@ class UnreadFileKeptTest(unittest.TestCase):
             self.assertNotEqual(content(os.path.join(path, name + ".xml")), damaged)
             doc = FreeCAD.openDocument(path)
             self.assertAlmostEqual(doc.getObject(name).Shape.Volume, 5)
+
+    def testGivenAValueAndTakenBack(self):
+        for name, path, damaged, whole in self.cases():
+            doc = FreeCAD.openDocument(path)
+            doc.UndoMode = 1
+            obj = doc.getObject(name)
+            for recomputed in (False, True):
+                doc.openTransaction("Give")
+                if name == "Box":
+                    obj.Length = 5
+                else:
+                    obj.Shape = Part.makeBox(1, 1, 5)
+                if recomputed:
+                    doc.recompute()
+                doc.commitTransaction()
+                doc.undo()
+                doc.After.String = "after %s" % recomputed
+                doc.save()
+                self.assertEqual(content(os.path.join(path, name + ".xml")), damaged, recomputed)
+            doc.redo()
+            FreeCAD.closeDocument(doc.Name)
+            self.assertKept(path, name, damaged, whole)
+
+    def steps(self, name):
+        """Two values for it, each what a step sets"""
+        if name == "Box":
+            return ("Length", 5), ("Width", 7)
+        return (("Shape", Part.makeBox(1, 1, 5)),
+                ("Placement", FreeCAD.Placement(FreeCAD.Vector(1, 2, 3), FreeCAD.Rotation())))
+
+    def twoSteps(self, name, path, recomputed):
+        """Opened, with another name and then the two values, each in a step"""
+        doc = FreeCAD.openDocument(path)
+        doc.UndoMode = 1
+        obj = doc.getObject(name)
+        for prop, value in (("Label", "Mine"),) + self.steps(name):
+            doc.openTransaction("Set " + prop)
+            setattr(obj, prop, value)
+            if recomputed and prop != "Label":
+                doc.recompute()
+            doc.commitTransaction()
+        return doc, obj
+
+    def testTwoValuesAndTheSecondTakenBack(self):
+        for name, path, damaged, _whole in self.cases():
+            for recomputed in (False, True):
+                look = self.place()
+                shutil.rmtree(look)
+                shutil.copytree(path, look)
+                doc, obj = self.twoSteps(name, look, recomputed)
+                doc.undo()
+                doc.recompute()
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                self.assertNotEqual(content(os.path.join(look, name + ".xml")), damaged)
+                doc = FreeCAD.openDocument(look)
+                obj = doc.getObject(name)
+                self.assertEqual(obj.Label, "Mine")
+                if name == "Box":
+                    self.assertAlmostEqual(obj.Length.Value, 5)
+                    self.assertNotAlmostEqual(obj.Width.Value, 7)
+                else:
+                    self.assertAlmostEqual(obj.Shape.Volume, 5)
+                    self.assertEqual(obj.Placement.Base.Length, 0)
+                self.assertNotIn("cannot be read", obj.getStatusString())
+                FreeCAD.closeDocument(doc.Name)
+
+    def testTwoValuesAndBothTakenBack(self):
+        for name, path, damaged, whole in self.cases():
+            for recomputed in (False, True):
+                doc, _obj = self.twoSteps(name, path, recomputed)
+                doc.undo()
+                doc.undo()
+                said = []
+
+                def told(_who, text, level):
+                    if str(level) == "Warning" and "is not saved" in text:
+                        said.append(text)
+
+                FreeCAD.Console.AttachObserver(told)
+                try:
+                    doc.save()
+                finally:
+                    FreeCAD.Console.DetachObserver(told)
+                self.assertEqual(content(os.path.join(path, name + ".xml")), damaged, recomputed)
+                self.assertEqual(len(said), 1, said)
+                self.assertIn("Mine", said[0])
+                FreeCAD.closeDocument(doc.Name)
+            self.assertKept(path, name, damaged, whole)
 
     def testDeleted(self):
         for name, path, _damaged, _whole in self.cases():

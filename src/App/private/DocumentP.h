@@ -376,6 +376,9 @@ struct DocumentP
      * before it: the undo of the first of them alone brings one back.
      */
     UnreadObject* unreadObject(const DocumentObject* obj);
+    /// There was one at the open: the document has no log as long as it is open, as none
+    /// has a state of it to begin with
+    bool withoutLog {false};
     /// By such a file whose it is, while the document is read
     std::map<std::string, long> objectFiles;
     /// Of those of views, what the file has (Document::keepUnreadViews())

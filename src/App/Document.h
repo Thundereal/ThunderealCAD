@@ -611,6 +611,8 @@ public:
     /// An entry of what the document is being read from, once more; empty where it
     /// cannot be had, and once the document is read
     std::string readSourceAgain(const std::string& entry) const;
+    /// The file or the folder it is being read from, empty once it is read
+    const std::string& getReadSource() const;
     /// Whether \a obj still has a parked entry.
     bool hasDeferredFile(const Base::Persistence *obj) const;
     /// Whether anything at all is still parked, i.e. whether this document
@@ -625,6 +627,8 @@ public:
      * and one into a file is refused. Empty for any other.
      */
     std::string whyUnread(const App::DocumentObject& obj) const;
+    /// Whether there is such an object now: a deleted one is none
+    bool hasUnreadObjects() const;
     /// What a file of this document that is no XML has and names, held for the saves that
     /// write it again (App::keptFile()); the views' files are kept by this too. `id`: of
     /// the object it is of, `view`: of its view
@@ -1712,8 +1716,6 @@ public:
     /// Throws where one of them could not be read as a whole, for what has no place for
     /// its file as it is: a document of one file, a copy
     void refuseUnreadObjects(const std::vector<App::DocumentObject*>& objs) const;
-    /// Whether there is one now: a deleted one is none
-    bool hasUnreadObjects() const;
     /// Looks again for the file of such an object, which may be back
     void findUnreadFiles() const;
     /// Adds to it what a disk did not give of the file the document was read from

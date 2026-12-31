@@ -266,6 +266,12 @@ public:
     void keepUnreadViews(const Base::Reader &reader);
     /// The file of this object's view as it was found, where that is what a save writes
     const Base::LostDocFile *unreadViewFile(const App::DocumentObject *obj) const;
+    /// Reads the files of the views in a folder whose GuiDocument.xml, which lists them,
+    /// is no XML or is not there
+    void readUnlistedViewFiles();
+    /// For a folder with a file for each view: every one is made now, as they are read
+    /// within the open
+    void makeViewsNow();
     /// Gives each view what was kept of such a value, once every record is in
     void markUnreadViews();
     //@}

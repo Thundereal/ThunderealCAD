@@ -153,7 +153,9 @@ void AutoSaver::saveDocument(const std::string& name, AutoSaveProperty& saver)
     // and an autosave of that state would "recover" a truncated file.
     if (doc && !doc->testStatus(App::Document::PartialDoc)
             && !doc->testStatus(App::Document::TempDoc)
-            && !doc->testStatus(App::Document::Restoring))
+            && !doc->testStatus(App::Document::Restoring)
+            // It would be one without such an object: said at the open (register 1607)
+            && !doc->hasUnreadObjects())
     {
         // Set the document's current transient directory
         std::string dirName = doc->TransientDir.getValue();

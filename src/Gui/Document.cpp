@@ -74,6 +74,7 @@
 #include <App/TransactionStore.h>
 #include <App/Transactions.h>
 #include <App/ElementNamingUtils.h>
+#include <App/Sentence.h>
 #include <App/UnreadPiece.h>
 #include <Base/Console.h>
 #include <Base/Sequencer.h>
@@ -4834,8 +4835,73 @@ void Document::keepUnreadViews(const Base::Reader &reader)
     });
 }
 
+void Document::makeViewsNow()
+{
+    d->_deferVPs = false;
+    Base::StateLocker guard(d->_deferApplying);
+    for (auto obj : getDocument()->getObjects()) {
+        if (!getViewProvider(obj))
+            slotNewObject(*obj);
+    }
+    for (auto &v : d->_ViewProviderMap) {
+        v.second->startRestoring();
+        v.second->setStatus(Gui::isRestoring, true);
+    }
+}
+
+void Document::readUnlistedViewFiles()
+{
+    const std::string folder = d->_pcDocument->getReadSource();
+    if (folder.empty() || !Base::FileInfo(folder).isDir())
+        return;
+    // A folder that was saved without the window has none, and nothing is wrong with it
+    bool lost = Base::FileInfo(folder + "/GuiDocument.xml").exists();
+    bool first = true;
+    for (auto obj : getDocument()->getObjects()) {
+        // The name a save asks for it (SaveDocFile())
+        const std::string name = Base::Writer::portableEntryName(
+            (std::string(obj->getNameInDocument()) + FC_XML_GUI_POSTFIX).c_str());
+        const Base::FileInfo own(folder + "/" + name);
+        // Those of the list that were read before it broke off are read as ever
+        // isFile() says yes to what is not there
+        if (d->_viewFiles.count(name) || !own.exists() || !own.isFile())
+            continue;
+        if (first) {
+            first = false;
+            if (d->_deferVPs)
+                makeViewsNow();
+        }
+        lost = true;
+        d->_viewFiles[name] = obj->getNameInDocument();
+        try {
+            Base::FileReader reader(own, name);
+            RestoreDocFile(reader);
+        }
+        catch (const Base::MemoryException &) {
+            throw;
+        }
+        catch (const Base::Exception &e) {
+            e.ReportException();
+            docFileNotThere(Base::LostDocFile(name, Base::FileReader(own).storedEntry()));
+        }
+    }
+    if (lost) {
+        const std::string label = d->_pcDocument->Label.getStrValue();
+        const std::string text = App::sentence(
+            QT_TRANSLATE_NOOP("App", "The file with the camera and the layout of the views of '%1' "
+                              "could not be read. They are as those of a new document; the "
+                              "colours of the objects are read from their own files."),
+            {label});
+        Base::Console().translatedUserWarning(label, "%s\n", text.c_str());
+    }
+}
+
 void Document::docFileNotThere(const Base::LostDocFile &file)
 {
+    if (file.name == "GuiDocument.xml") {
+        readUnlistedViewFiles();
+        return;
+    }
     auto of = d->_viewFiles.find(file.name);
     auto obj = of != d->_viewFiles.end() ? d->_pcDocument->getObject(of->second.c_str()) : nullptr;
     if (!obj)
@@ -4971,16 +5037,7 @@ void Document::RestoreDocFile(Base::Reader &reader)
             // the document is still restoring, so this is the eager path
             // arriving one pass later -- and put them in the state the
             // eager Restore() put them in before the files are read.
-            d->_deferVPs = false;
-            Base::StateLocker guard(d->_deferApplying);
-            for (auto obj : getDocument()->getObjects()) {
-                if (!getViewProvider(obj))
-                    slotNewObject(*obj);
-            }
-            for (auto &v : d->_ViewProviderMap) {
-                v.second->startRestoring();
-                v.second->setStatus(Gui::isRestoring, true);
-            }
+            makeViewsNow();
         }
 
         if(!split) {

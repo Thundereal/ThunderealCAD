@@ -11501,6 +11501,11 @@ std::vector<Property*> keepUnreadPieces(const Document& doc, const std::string& 
 }
 }  // namespace
 
+const std::string& Document::getReadSource() const
+{
+    return d->restoreSource;
+}
+
 std::string Document::readSourceAgain(const std::string& entry) const
 {
     std::string bytes;
@@ -11886,6 +11891,7 @@ void Document::restore(Base::XMLReader &reader,
     d->unreadViews.clear();
     d->unreadObjects.clear();
     d->objectFiles.clear();
+    d->withoutLog = false;
     d->incompleteWhy.clear();
     d->incompleteThrown = nullptr;
     const auto incomplete = [this](const std::string& why) {
@@ -12006,6 +12012,32 @@ void Document::restore(Base::XMLReader &reader,
         reader.setEntrySink(nullptr);
         d->restoreDocXml.clear();
         d->fileEntries.clear();
+    }
+    if (!d->unreadObjects.empty()) {
+        d->withoutLog = true;
+        if (d->transactionLog && !d->joinedHistory) {
+            // Nor the one there is, with nothing in it: the next start would offer it
+            d->transactionLog.reset();
+            d->history->logCore().reset();
+            const std::string log = getFileHistory().directory() + "/history/log.db";
+            for (const char* end : {"", "-wal", "-shm"}) {
+                Base::FileInfo(log + end).deleteFile();
+            }
+        }
+        std::string names;
+        for (const auto& each : d->unreadObjects) {
+            if (auto obj = getObjectByID(each.first)) {
+                names += (names.empty() ? "" : ", ") + whyUnread(*obj);
+            }
+        }
+        const std::string text = sentence(
+            QT_TRANSLATE_NOOP("App", "Not all of '%1' could be read. %2. What could not be read is "
+                              "not made anew, and a save into the folder leaves its files as they "
+                              "are, until it is given a value. Until they are put right and the "
+                              "document is opened again there is no automatic save of it, and no "
+                              "recovery after a crash."),
+            {Label.getStrValue(), names});
+        Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
     }
     if (d->restoreTapped) {
         d->restoreTapped = false;
@@ -23519,6 +23551,10 @@ long Document::resolveSchemaVersion(const Base::Writer &writer) const
 
 TransactionLog* Document::getTransactionLog() const
 {
+    // An object of it could not be read: a log of its steps, begun with no state of
+    // the document, would be offered after a crash as all there is (register 1607)
+    if (d->withoutLog)
+        return nullptr;
     // Mode 0 costs one bool test per commit. The log is made lazily so a
     // document opened before the preference was set still gets one on
     // its next commit -- and so the transient directory exists by then.

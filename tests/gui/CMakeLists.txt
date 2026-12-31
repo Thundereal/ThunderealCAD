@@ -5374,6 +5374,12 @@ fc_add_gui_test(GuiPMIReferenceList_tests_run pmi-reference-list.py --timeout 30
 fc_add_gui_test(GuiPMIListLights_tests_run pmi-list-lights.py --timeout 200)
 # A document closed, or its view undocked, whose view has shown a task panel
 fc_add_gui_test(GuiViewGoneAfterItsPanel_tests_run view-gone-after-its-panel.py --timeout 120)
+# Another document's tab, or the Start page, does not come to the front by itself, where a
+# panel changes its tab or a dock is closed that has the keyboard (register 1543). The tree and
+# the task panel are tabs of one dock, as the main window is built: from a user.cfg
+fc_add_gui_test(GuiDocumentTabsStay_tests_run document-tabs-stay.py --timeout 540)
+set_property(TEST GuiDocumentTabsStay_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/document-tabs-stay.user.cfg")
 # The key the system deletes with, Backspace on macOS, takes a line out of the list that
 # has the keyboard and not the object selected (1536)
 fc_add_gui_test(GuiDeleteKeyOfTheSystem_tests_run delete-key-of-the-system.py --timeout 300)

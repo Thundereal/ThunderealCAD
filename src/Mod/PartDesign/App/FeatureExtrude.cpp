@@ -77,14 +77,14 @@ const char* FeatureExtrude::SideTypeEnums[] = {"One side", "Two sides", "Symmetr
 
 namespace {
 
-/// Up to more faces than this the prism is not BRepFeat_MakePrism's. A main
-/// program's stack holds the calls for some three thousand on Linux, and may be
-/// an eighth of that elsewhere.
+/// Up to more faces than this the prism is not BRepFeat_MakePrism's: a program's
+/// main stack of 8 MB holds the kernel's calls for some three thousand only.
 constexpr std::size_t manyFaces = 200;
-/// So many flat faces did not fill the stack in LocOpe_BuildShape: 8 MB on
-/// Linux, one MB of a program's main thread on Windows; macOS is not measured
+/// So many flat faces do not fill the main stack of 8 MB in LocOpe_BuildShape.
+/// The console passed 3120 on Windows and 3280 on macOS, at some 2.5 KB a face;
+/// a window has its event loop, a panel and Python on the stack as well
 #if defined(FC_OS_WIN32) || defined(FC_OS_MACOSX)
-constexpr std::size_t facesForTheStack = 350;
+constexpr std::size_t facesForTheStack = 2000;
 #else
 constexpr std::size_t facesForTheStack = 3000;
 #endif

@@ -828,12 +828,8 @@ Document::Document(App::Document* pcDocument,Application * app)
         flushDeferredRestore();
         setModified(true);
     });
-    // One changed while its view providers are parked has no mark yet, and was
-    // taken for unchanged: read again over the change (register 1548)
     d->connectAskChanged = pcDocument->signalAskChanged.connect(
-        [this](const App::Document&, bool& changed) {
-            changed = isModified() || d->_deferEdited;
-        });
+        [this](const App::Document&, bool& changed) { changed = isModified(); });
     // So is a branch made, moved, merged or let go (sec 35.18): a set's
     // import gives a file of it a branch in that file's history, which only
     // its save writes -- closed unsaved, the branch was gone with no word.
@@ -2976,14 +2972,23 @@ void Document::setModified(bool b)
     // document that was only opened -- from inside a slice, if that is
     // where the event ran, where Save wrote the file without the view
     // providers the drain had not reached.
-    // What is changed meanwhile by anybody else is kept for that end.
-    if (d->_deferVPs && !d->_deferApplying)
-        d->_deferEdited = b;
-    if (b && d->_deferVPs)
+    // What anybody else changes meanwhile is a change like any other: it was
+    // lost to that end once, and the document read again over it (register
+    // 1548).
+    const bool was = isModified();
+    if (!d->_deferVPs) {
+        d->_isModified = b;
+        d->_deferEdited = false;
+    }
+    else {
+        if (!d->_deferApplying)
+            d->_deferEdited = b;
+        if (!b)
+            d->_isModified = false;
+    }
+    b = isModified();
+    if (b == was)
         return;
-    if(d->_isModified == b)
-        return;
-    d->_isModified = b;
 
     std::list<MDIView*> mdis = getMDIViews();
     for (auto & mdi : mdis) {
@@ -2995,7 +3000,7 @@ void Document::setModified(bool b)
 
 bool Document::isModified() const
 {
-    return d->_isModified;
+    return d->_isModified || d->_deferEdited;
 }
 
 
@@ -5219,9 +5224,9 @@ void Document::slotFinishRestoreDocument(const App::Document& doc)
     else if (!d->_deferVPs)
         openRecordedObjectViews();
 
-    // reset modified flag; what the load has done is nobody's change
-    setModified(doc.testStatus(App::Document::LinkStampChanged));
-    d->_deferEdited = false;
+    // reset modified flag; with the view providers parked
+    // finishDeferredRestore() sets what the load has left
+    setModified(!d->_deferVPs && doc.testStatus(App::Document::LinkStampChanged));
 
     // The load is out of the way; hand the parked view providers to the
     // event loop. Also with nothing parked: the drain's finish pass is
@@ -6171,7 +6176,7 @@ void Document::runDeferredServeSlice()
 
 void Document::finishDeferredRestore()
 {
-    const bool edited = std::exchange(d->_deferEdited, false);
+    const bool edited = d->_deferEdited;
     d->_deferSeq.reset();
     d->_deferReader.reset();
     d->_deferStream.reset();

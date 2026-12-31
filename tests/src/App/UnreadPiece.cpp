@@ -419,6 +419,38 @@ TEST_P(UnreadPieceFiles, areWrittenWithIt)
     expectWhole(_path, "First");
 }
 
+TEST_P(UnreadPieceFiles, noneIsMadeForOneThatIsGone)
+{
+    if (*GetParam()) {
+        GTEST_SKIP() << "an archive is asked for its entries by their names";
+    }
+    auto doc = App::GetApplication().openDocument(_path.c_str());
+    object(doc, "Second")->Value.set({"the first", "the other"}, {}, {});
+    doc->save();
+    App::GetApplication().closeDocument(doc->getName());
+    std::string gone;
+    for (const auto& each : Base::FileInfo(_path).getDirectoryContent()) {
+        if (each.isDir()) {
+            continue;
+        }
+        Base::ifstream file(each, std::ios::in | std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(file)),
+                               std::istreambuf_iterator<char>());
+        file.close();
+        if (text == "the other") {
+            gone = each.fileName();
+            Base::FileInfo(each.filePath()).deleteFile();
+        }
+    }
+    ASSERT_FALSE(gone.empty());
+    // Not asked for, as its reading ends at the first
+    doc = openRefused("Second");
+    ASSERT_NE(object(doc, "Second")->Value.unreadPiece(), nullptr);
+    const std::string other = place("other");
+    doc->saveCopy(other.c_str());
+    EXPECT_FALSE(Base::FileInfo(other + "/" + gone).exists()) << gone;
+}
+
 TEST_P(UnreadPieceFiles, underAnotherNameWhereItsIsTaken)
 {
     auto doc = openRefused("Second");

@@ -11418,11 +11418,15 @@ void findPieceFile(const std::string& source, std::shared_ptr<Base::ZipFileReade
     if (Base::FileInfo(source).isDir()) {
         Base::InnerFolder folder(source);
         const std::string kept = Base::StoredEntry::folderName(file.name);
-        const Base::FileInfo own(source + "/" + file.name);
-        if (own.isFile() && folder.has(file.name)) {
-            stored = Base::FileReader(own).storedEntry();
+        // isFile() says yes to what is not there
+        const auto isThere = [&source, &folder](const std::string& name) {
+            const Base::FileInfo own(source + "/" + name);
+            return own.exists() && own.isFile() && folder.has(name);
+        };
+        if (isThere(file.name)) {
+            stored = Base::FileReader(Base::FileInfo(source + "/" + file.name)).storedEntry();
         }
-        else if (Base::FileInfo(source + "/" + kept).isFile() && folder.has(kept)) {
+        else if (isThere(kept)) {
             // One that was damaged when it was saved
             stored = Base::ZipFileReader(source + "/" + kept).storedEntry(file.name);
             whole = false;

@@ -106,7 +106,6 @@ void QGVNavStyleTouchpad::setAnchor()
     //it: about the middle, as the 3D view's is. The wheel and PageUp/PageDown follow Zoom at
     //cursor (QGVNavStyle::zoomAt).
     if (m_viewer) {
-        m_viewer->setResizeAnchor(QGraphicsView::AnchorViewCenter);
         m_viewer->setTransformationAnchor(QGraphicsView::AnchorViewCenter);
     }
 }

@@ -11209,6 +11209,9 @@ std::vector<Property*> keepUnreadPieces(const Document& doc, const std::string& 
                             pieceFilesOf(doc, source)};
     for (auto& each : all) {
         auto& piece = each.second;
+        if (piece.empty()) {
+            continue;
+        }
         const auto& to = wanted.at(each.first);
         if (Base::Type::fromName(piece.type.c_str()) == to.prop->getTypeId()) {
             piece.type.clear();
@@ -11274,7 +11277,7 @@ void Document::keepUnreadViews(const std::function<std::string()>& text)
     for (auto& each : wanted) {
         // Not in this text: of another file of the views, or of a record that is
         // read later
-        if (!each.second.found) {
+        if (!each.second.found || each.second.empty()) {
             continue;
         }
         auto& value = *values.at(each.first);

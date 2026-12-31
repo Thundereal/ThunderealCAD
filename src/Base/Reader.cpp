@@ -405,7 +405,10 @@ void Base::XMLReader::readElement(const char* ElementName, int *guard)
         if (ReadType == EndElement && currentName == LocalName && currentLevel >= Level) {
             // we have reached the end of the element when calling this method
             // thus we must stop reading on.
-            if(ElementName && currentName!=ElementName) {
+            if(ElementName && currentName!=ElementName && !_sawElement) {
+                FC_LOG("Nothing in " << _ReaderContext);
+            }
+            else if(ElementName && currentName!=ElementName) {
                 // Missing element. Consider this as non-fatal
                 FC_ERR("Document XML element '" << (ElementName?ElementName:"") << "' not found\n"
                         << "In context: " << _ReaderContext);
@@ -428,6 +431,8 @@ void Base::XMLReader::readElement(const char* ElementName, int *guard)
         if(Guards.size() && ReadType == EndElement && Level == *Guards.back())
             _FC_READER_THROW(Base::XMLOverrunError, "It ends before '"
                     << (ElementName?ElementName:"an element") << "'");
+
+        _sawElement = _sawElement || ReadType == StartElement || ReadType == StartEndElement;
 
     } while ((ReadType != StartElement && ReadType != StartEndElement)
              || (ElementName && LocalName != ElementName));
@@ -1067,9 +1072,16 @@ void Base::XMLReader::clearPartialRestoreDocumentObject()
     setStatus(PartialRestoreInObject, false);
 }
 
+void Base::XMLReader::watchMissed()
+{
+    _missed = {};
+    _foundElement = _sawElement = false;
+}
+
 Base::XMLReader::Missed Base::XMLReader::takeMissed()
 {
-    _foundElement = false;
+    // For what this was a part of, there was something
+    _foundElement = _sawElement = true;
     return std::exchange(_missed, {});
 }
 

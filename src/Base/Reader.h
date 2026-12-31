@@ -493,9 +493,14 @@ public:
         std::string element;       ///< the first of them, empty for none
         bool afterOthers {false};  ///< and something it was asked for was found before
     };
-    /** Since this was asked last: it says so and goes on, and whoever asked for it
-     * reads a value without it, empty or a part of it (register 1602).
+    /** From here on, and to the end of what is read now, up to takeMissed(). It says
+     * so and goes on, and whoever asked for it reads a value without it, empty or a
+     * part of it (register 1602).
+     *
+     * Not where there is no element at all: who wrote that had nothing to write, as
+     * FreeCAD a filter without a result, and nothing is missing.
      */
+    void watchMissed();
     Missed takeMissed();
     void clearPartialRestoreObject();
 
@@ -572,7 +577,9 @@ protected:
     std::vector<Attribute> AttrStore;
     std::size_t AttrCount {0};
     Missed _missed;
-    bool _foundElement {false};
+    /// Whether one was found, and whether there was any, since watchMissed()
+    bool _foundElement {true};
+    bool _sawElement {true};
     const std::string *findAttribute(const char *AttrName) const;
 
     /** Where captureChildren() is diverting the SAX events, if anywhere.

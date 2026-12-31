@@ -27,6 +27,11 @@ struct UnreadPiece
     bool found {false};
     std::string type;  ///< the property's in the file, which it is read as
     std::string text;  ///< all between `<Property name="...">` and its end
+    /// Whether it was written with nothing in it: there is nothing to be lost
+    bool empty() const
+    {
+        return found && text.find_first_not_of(" \t\r\n") == std::string::npos;
+    }
 };
 
 /// By the object's name, empty for the document itself, and the property's

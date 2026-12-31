@@ -783,7 +783,7 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
         Base::ReaderContext rctx(PropName);
         std::string TypeName = reader.getAttribute("type");
         const bool unread = reader.hasAttribute("unread");
-        reader.takeMissed();
+        reader.watchMissed();
         // NOTE: We must also check the type of the current property because a
         // subclass of PropertyContainer might change the type of a property but
         // not its name. In this case we would force to read-in a wrong property
@@ -951,6 +951,7 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
             ++propertiesNotRead();
         }
 #endif
+        reader.takeMissed();
         reader.readEndElement("Property",&guard);
     }
     reader.readEndElement("Properties");

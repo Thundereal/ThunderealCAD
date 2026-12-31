@@ -323,6 +323,26 @@ class UnreadPieceTest(_Base):
         self.assertEqual(got[:3] + got[4:], [1.5, float("inf"), float("-inf"), 5e-324, 2.5])
         self.assertNotEqual(got[3], got[3])
 
+    def testAGeometryOfANewerProgram(self):
+        """A list takes nothing but its own kind: the sketch is in error, and all that is
+        there of its geometry stays"""
+        doc = FreeCAD.newDocument("Newer")
+        held = doc.addObject("Sketcher::SketchObject", "Held")
+        held.addGeometry(Part.LineSegment(FreeCAD.Vector(3, 4), FreeCAD.Vector(5, 6)))
+        held.addGeometry(Part.Point(FreeCAD.Vector(7, 8)))
+        doc.recompute()
+        path = self.path("newer.TStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        self.withDamage(path, "Held", 'type="Part::GeomPoint"', 'type="Part::GeomNewer"')
+        had = self.piece(path, "Geometry")
+        doc = FreeCAD.openDocument(path)
+        self.assertIn("cannot be read", doc.Held.getStatusString())
+        doc.Held.Label = "Renamed"
+        doc.recompute()
+        doc.save()
+        self.assertEqual(self.piece(path, "Geometry"), had)
+
     def testASketchKeepsItsNumbersTogether(self):
         """A line of it is read in part; its constraints go by the numbers of what was read"""
         import Sketcher

@@ -27,6 +27,10 @@ of the test's own, a second after the event.
 
   With 'Wait': the first four again, and the frames of a spin wait.
 
+  And the claims on drained copies are asked of something: over two sizes
+  in consecutive frames 'Pipelined' has the first one's copy under way at
+  the second, drains it and says so, and the test hears it.
+
   Between the modes: a spin waits more per frame in 'Wait' than in either
   pipelined mode. What a copy costs is the GPU's (0.1 to 0.4 ms on the
   Windows box), so no claim is a number of milliseconds; and a report line
@@ -41,6 +45,8 @@ and the rest hold whatever the mode. Where the report says "route shared"
 (direct sharing, docs/DeviceAdoption.md section 16: Vulkan with a GL that
 imports its textures) every copy lands in the frame that made it, so no
 mode waits: the spins claim that, and the modes are not compared.
+GT_RENDER_TYPE names another backend than the default: Linux draws with
+OpenGL under Xvfb, and the row is run on Vulkan beside it, with the copy.
 
 Scored against the tree before the change: see the commit message.
 """
@@ -66,6 +72,8 @@ RENDER = "User parameter:BaseApp/Preferences/View/Render"
 MODES = {0: "Wait", 1: "Pipelined while animating", 2: "Pipelined"}
 # each mode's wait per frame over its spin (ms), for the claim between modes
 SPIN_WAIT = {}
+# how many copies each mode drained over two sizes in consecutive frames
+TWO_SIZES = {}
 REPORT = re.compile(r"render readback composite \(ms/frame\):.*?wait ([0-9.]+) .*?-- (\d+) frames")
 
 
@@ -413,6 +421,8 @@ def two_sizes(view, tag):
     lines = drains()[before:]
     if not drawn:
         note("NOTE %s: no frame was drawn between the two sizes" % tag)
+    else:
+        TWO_SIZES[tag] = len(lines)
     note("NOTE %s two sizes: %d frames, the longest %.1f ms (%s); drains: %s" % (
         tag, frames, max(ms) if ms else 0.0, ", ".join("%.1f" % m for m in ms),
         "; ".join(lines) if lines else "none"))
@@ -517,6 +527,8 @@ def run():
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetBool("ShowNaviCube", False)
         params = FreeCAD.ParamGet(RENDER)
         params.SetBool("DebugTiming", True)
+        if os.environ.get("GT_RENDER_TYPE"):
+            params.SetString("Type", os.environ["GT_RENDER_TYPE"])
         mode = params.GetInt("ReadbackFrameMode", 1)
         check("the default is 'Pipelined while animating'", mode == 1, MODES.get(mode, mode))
         doc = FreeCAD.newDocument(DOC)
@@ -565,6 +577,14 @@ def run():
                 steady.pop("three resizes")
             check("%s: no copy is drained where the view keeps its size or takes one" % tag,
                   not any(steady.values()), steady)
+        # None heard is a claim only of one who can hear (register 1506)
+        if not report():
+            note("NOTE no frame is read back here, so no copy is drained and none is heard")
+        elif shared_route():
+            note("NOTE direct sharing: no copy is under way at a new size, none is drained")
+        elif "mode2" in TWO_SIZES:
+            check("mode2: the copy under way at the second of two sizes is drained, and that is"
+                  " heard", TWO_SIZES["mode2"] >= 1, TWO_SIZES)
         # Between the modes, whatever a frame's copy costs on this GPU: a
         # spin in 'Wait' waits more per frame than one in either pipelined mode
         if len(SPIN_WAIT) == 3 and shared_route():
@@ -582,6 +602,8 @@ def run():
     finally:
         try:
             FreeCAD.ParamGet(RENDER).RemInt("ReadbackFrameMode")
+            if os.environ.get("GT_RENDER_TYPE"):
+                FreeCAD.ParamGet(RENDER).RemString("Type")
             FreeCAD.closeDocument(DOC)
         except Exception:
             pass

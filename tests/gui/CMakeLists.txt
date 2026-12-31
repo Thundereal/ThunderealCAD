@@ -3929,6 +3929,13 @@ fc_add_gui_test(GuiTreeItemsInSlices_tests_run tree-items-in-slices.py --timeout
 fc_add_gui_test(GuiReadbackFrameMode_tests_run
                 readback-frame-mode.py
                 --timeout 300)
+# The same on Vulkan, whose frame is copied back: OpenGL's, the default under Xvfb, is not, and
+# half of the claims are not asked there. Without Vulkan it is the row above once more
+if(UNIX AND NOT APPLE)
+    fc_add_gui_test(GuiReadbackFrameModeVulkan_tests_run readback-frame-mode.py --timeout 300)
+    set_property(TEST GuiReadbackFrameModeVulkan_tests_run APPEND PROPERTY
+                 ENVIRONMENT "GT_RENDER_TYPE=bgfx - Vulkan" "FC_BGFX_READBACK_SHARE=0")
+endif()
 # A Vulkan view whose widget GL can import its textures shares them instead
 # of copying (docs/DeviceAdoption.md section 16): the report says so, and a
 # still view, a new size and a stopped spin each hold the backend's picture.

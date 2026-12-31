@@ -2,9 +2,24 @@
 
 #include "PreCompiled.h"
 
+#include <system_error>
+
 #include <QCoreApplication>
 
+#include <Base/Writer.h>
+
 #include "Sentence.h"
+
+std::string App::whyNotWhole(int error)
+{
+    const std::string english = Base::whyNotWhole(error);
+    // What the system says of the error is in its own language
+    const std::string system = std::generic_category().message(error);
+    if (english == "it could not be written whole (" + system + ")") {
+        return sentence(QT_TRANSLATE_NOOP("App", "it could not be written whole (%1)"), {system});
+    }
+    return sentence(english.c_str());
+}
 
 std::string App::sentence(const char* text, const std::vector<std::string>& values, int count)
 {

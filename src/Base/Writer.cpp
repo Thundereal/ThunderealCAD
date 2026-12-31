@@ -804,19 +804,22 @@ Writer::~Writer() = default;
 
 // ----------------------------------------------------------------------------
 
+// In English, marked for the translators: App::whyNotWhole() has it for the user
 std::string Base::whyNotWhole(int error)
 {
     switch (error) {
         case ENOSPC:
-            return "the disk is full";
+            return QT_TRANSLATE_NOOP("App", "the disk is full");
 #ifdef EDQUOT
         case EDQUOT:
-            return "the space you may use on that disk is full";
+            return QT_TRANSLATE_NOOP("App", "the space you may use on that disk is full");
 #endif
         case EFBIG:
-            return "the file is larger than that disk, or a limit set here, allows";
+            return QT_TRANSLATE_NOOP(
+                "App", "the file is larger than that disk, or a limit set here, allows");
         case 0:
-            return "it could not be written whole, the disk may be full";
+            return QT_TRANSLATE_NOOP(
+                "App", "it could not be written whole, the disk may be full");
         default:
             return "it could not be written whole (" + std::generic_category().message(error)
                 + ")";

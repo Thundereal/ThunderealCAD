@@ -2670,7 +2670,8 @@ void FileBlobManager::rewriteArchive(
         writer.writeFiles();
         int error = 0;
         if (!writer.closeWhole(file, out, error)) {
-            const std::string what = "Not written: " + Base::whyNotWhole(error) + ". File";
+            const std::string what = sentence(QT_TRANSLATE_NOOP("App", "Not written: %1. File"),
+                                              {App::whyNotWhole(error)});
             THROWM(Base::FileException, what.c_str(), out);
         }
     }

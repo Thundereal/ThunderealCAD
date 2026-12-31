@@ -37,6 +37,7 @@
 #include <App/DocumentObject.h>
 #include <App/DocumentParams.h>
 #include <App/FileBlobManager.h>
+#include <App/Sentence.h>
 #include <Base/Console.h>
 #include <Base/FileInfo.h>
 #include <Base/Stream.h>
@@ -223,7 +224,7 @@ void AutoSaver::saveDocument(const std::string& name, AutoSaveProperty& saver)
                 writer.writeFiles();
                 writer.close();
                 if (!writer.brokenFile().empty()) {
-                    THROWM(Base::FileException, Base::whyNotWhole(writer.brokenError()).c_str())
+                    THROWM(Base::FileException, App::whyNotWhole(writer.brokenError()).c_str())
                 }
             }
             // only create the file if something has changed
@@ -260,7 +261,7 @@ void AutoSaver::saveDocument(const std::string& name, AutoSaveProperty& saver)
                     writer.writeFiles();
                     int error = 0;
                     if (!writer.closeWhole(file, tmp, error)) {
-                        THROWM(Base::FileException, Base::whyNotWhole(error).c_str())
+                        THROWM(Base::FileException, App::whyNotWhole(error).c_str())
                     }
                 }
             }
@@ -282,8 +283,10 @@ void AutoSaver::timerEvent(QTimerEvent * event)
                 break;
             }
             catch (const Base::Exception& e) {
-                Base::Console().Error("Failed to auto-save document '%s': %s\n",
-                                      it.first.c_str(), e.what());
+                Base::Console().Error(
+                    "%s\n",
+                    App::sentence(QT_TRANSLATE_NOOP("App", "Failed to auto-save document '%1': %2"),
+                                  {it.first, e.what()}).c_str());
             }
             catch (...) {
                 Base::Console().Error("Failed to auto-save document '%s'\n", it.first.c_str());
@@ -399,9 +402,10 @@ public:
         // Part of it does not take the place of what the last save wrote
         // (register 933)
         if (!writer.brokenFile().empty()) {
-            Base::Console().Error("Auto-save: '%s' was not written: %s\n",
-                                  fileName.toUtf8().constData(),
-                                  Base::whyNotWhole(writer.brokenError()).c_str());
+            const std::string text = App::sentence(
+                QT_TRANSLATE_NOOP("App", "Auto-save: '%1' was not written: %2"),
+                {fileName.toStdString(), App::whyNotWhole(writer.brokenError())});
+            Base::Console().Error("%s\n", text.c_str());
             QFile::remove(dirName + QLatin1Char('/') + tmpName);
             return;
         }

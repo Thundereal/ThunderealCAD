@@ -60,6 +60,7 @@
 #include "Property.h"
 #include "PropertyLinks.h"
 #include "PropertyPythonObject.h"
+#include "Sentence.h"
 #include "Transactions.h"
 #include "private/Unpack.h"
 #include <Base/Parameter.h>
@@ -3435,7 +3436,9 @@ bool TransactionLog::isOpen() const
 std::string TransactionLog::plainReason(const std::string& what,
                                         const std::vector<std::string>& dirs)
 {
-    if (what.find("disk is full") != std::string::npos) {
+    // As the database says it, or a file that was not written whole
+    if (what.find("disk is full") != std::string::npos
+        || what.find(App::whyNotWhole(ENOSPC)) != std::string::npos) {
         std::string least;
         qint64 room = -1;
         for (const auto& dir : dirs) {
@@ -3446,10 +3449,12 @@ std::string TransactionLog::plainReason(const std::string& what,
             }
         }
         if (least.empty())
-            return "the disk is full";
+            return App::whyNotWhole(ENOSPC);
         // The first is the document's place among the temporary files
-        return (least == dirs.front() ? "the disk of the temporary folder is full ("
-                                      : "the disk is full (") + least + ")";
+        return least == dirs.front()
+            ? sentence(QT_TRANSLATE_NOOP("App", "the disk of the temporary folder is full (%1)"),
+                       {least})
+            : sentence(QT_TRANSLATE_NOOP("App", "the disk is full (%1)"), {least});
     }
     std::string why = what;
     const std::string mine = "Transaction log: ";
@@ -3470,13 +3475,13 @@ void TransactionLog::sayNotRead(const std::string& name, const std::string& what
     const QStorageInfo disk(QString::fromUtf8(dir.c_str()));
     const bool full = disk.isValid() && disk.bytesAvailable() < static_cast<qint64>(need);
     const std::string why = plainReason(full ? "disk is full" : what, {dir});
-    Base::Console().userWarning(
-        name,
-        "The history of '%s' could not be read: %s. The document is open, and its history stays "
-        "in it: saving keeps it as it is. The steps of this session are not added to it. To go on "
-        "with the history, close the document and open it again when that is mended.\n",
-        name.c_str(),
-        why.c_str());
+    const std::string text = sentence(
+        QT_TRANSLATE_NOOP("App", "The history of '%1' could not be read: %2. The document is open, "
+                          "and its history stays in it: saving keeps it as it is. The steps of this "
+                          "session are not added to it. To go on with the history, close the "
+                          "document and open it again when that is mended."),
+        {name, why});
+    Base::Console().translatedUserWarning(name, "%s\n", text.c_str());
 }
 
 void TransactionLog::deleteStore(const std::string& path)

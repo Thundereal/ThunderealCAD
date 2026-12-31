@@ -25,6 +25,9 @@ namespace App
 AppExport std::string sentence(const char* text, const std::vector<std::string>& values = {},
                                int count = -1);
 
+/// Base::whyNotWhole() for the user, in their language
+AppExport std::string whyNotWhole(int error);
+
 }  // namespace App
 
 #endif  // APP_SENTENCE_H

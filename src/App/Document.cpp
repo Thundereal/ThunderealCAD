@@ -4514,13 +4514,13 @@ std::string tooDeep(const std::string& dir, std::size_t tail)
     if (!limit || dir.size() + tail <= limit) {
         return {};
     }
-    std::ostringstream s;
-    s << "the folder FreeCAD keeps it in while it is open, " << dir
-      << ", is too deep for Windows: the files there need paths longer than " << limit
-      << " characters, which Windows allows only with long paths turned on (the policy"
-         " 'Enable Win32 long paths', LongPathsEnabled in the registry), or from a"
-         " shorter temporary folder (FREECAD_USER_TEMP)";
-    return s.str();
+    return sentence(QT_TRANSLATE_NOOP(
+                        "App", "the folder FreeCAD keeps it in while it is open, %1, is too deep "
+                        "for Windows: the files there need paths longer than %2 characters, which "
+                        "Windows allows only with long paths turned on (the policy 'Enable Win32 "
+                        "long paths', LongPathsEnabled in the registry), or from a shorter "
+                        "temporary folder (FREECAD_USER_TEMP)"),
+                    {dir, std::to_string(limit)});
 }
 }  // namespace
 
@@ -4626,14 +4626,15 @@ void Document::onChanged(const Property* prop)
                         d->saidNoTransientDir = true;
                         std::string why = tooDeep(new_dir, folderTail);
                         if (why.empty()) {
-                            why = sentence(QT_TRANSLATE_NOOP("App", "'%1' cannot be made"), {new_dir});
+                            why = sentence(QT_TRANSLATE_NOOP("App", "'%1' cannot be made"),
+                                           {new_dir});
                         }
-                        Base::Console().userWarning(
-                            Label.getValue(),
-                            "'%s' has no folder of its own while it is open: %s. Its history "
-                            "is not kept, nor anything it would store there.\n",
-                            Label.getValue(),
-                            why.c_str());
+                        const std::string text = sentence(
+                            QT_TRANSLATE_NOOP("App", "'%1' has no folder of its own while it is "
+                                              "open: %2. Its history is not kept, nor anything it "
+                                              "would store there."),
+                            {Label.getStrValue(), why});
+                        Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
                     }
                 }
                 else {
@@ -8146,10 +8147,18 @@ void Document::refuseNotRead() const
     constexpr std::size_t most = 5;
     for (std::size_t i = 0; i < std::min(files.size(), most); ++i)
         text += (i ? ", '" : "'") + files[i].name + "' (" + owner(files[i]) + ")";
-    if (files.size() > most)
-        text += " and " + std::to_string(files.size() - most) + " more";
-    if (d->filesNotRead.older)
-        text += (text.empty() ? "" : "; and ") + older;
+    if (files.size() > most) {
+        text = sentence(QT_TRANSLATE_N_NOOP("App", "%1 and %n more"), {text},
+                        static_cast<int>(files.size() - most));
+    }
+    if (const int count = static_cast<int>(d->filesNotRead.older)) {
+        const std::string states = count == 1
+            ? sentence(QT_TRANSLATE_NOOP("App", "1 file of older states in its history"))
+            : sentence(QT_TRANSLATE_N_NOOP("App", "%n files of older states in its history"), {},
+                       count);
+        text = text.empty() ? states
+                            : sentence(QT_TRANSLATE_NOOP("App", "%1; and %2"), {text, states});
+    }
     THROWM(Base::FileSystemError,
            d->filesNotRead.archive
                ? sentence(QT_TRANSLATE_NOOP(
@@ -8667,6 +8676,13 @@ std::map<std::string, SavedHere>& savesHere()
 }
 std::uint64_t saveCount {0};
 
+/// A save that waited in vain for the one of `holder`
+std::string beingSaved(const std::string& file, const std::string& holder)
+{
+    return sentence(QT_TRANSLATE_NOOP("App", "'%1' is being saved by %2; nothing was written"),
+                    {file, holder});
+}
+
 /// A file that could not be written whole for `reason`: what is left there
 std::string notWritten(const std::string& reason, const std::string& path)
 {
@@ -8806,9 +8822,7 @@ bool Document::save ()
             lock = std::make_unique<SaveLock>(file);
             std::string holder;
             if (!lock->lock(60000, &holder))
-                THROWM(Base::FileException, ("'" + file + "' is being saved by " + holder
-                                             + "; nothing was written").c_str(),
-                       Base::FileInfo(file));
+                THROWM(Base::FileException, beingSaved(file, holder).c_str(), Base::FileInfo(file));
         }
         // Another process's save of the folder cut short is finished or thrown
         // away first: the look below is at what the folder is (sec 38).
@@ -10003,8 +10017,7 @@ bool Document::saveToFile(const char* filename) const
             folderLock = std::make_unique<SaveLock>(filename);
             std::string holder;
             if (!folderLock->lock(60000, &holder))
-                THROWM(Base::FileException, ("'" + std::string(filename) + "' is being saved by "
-                                             + holder + "; nothing was written").c_str(),
+                THROWM(Base::FileException, beingSaved(filename, holder).c_str(),
                        Base::FileInfo(filename));
         }
         stage = FolderSave::freshStage(nativePath);
@@ -10112,7 +10125,7 @@ bool Document::saveToFile(const char* filename) const
                 const std::string what = notWritten(
                     error == EACCES || error == EPERM || error == EROFS
                         ? sentence(QT_TRANSLATE_NOOP("App", "you may not write there"))
-                        : Base::whyNotWhole(error),
+                        : App::whyNotWhole(error),
                     nativePath);
                 THROWM(Base::FileException, what.c_str(), Base::FileInfo(nativePath));
             }
@@ -10169,7 +10182,7 @@ bool Document::saveToFile(const char* filename) const
                     ? sentence(QT_TRANSLATE_NOOP(
                           "App", "one of its files is larger than 4 GB, which a document of one "
                           "file cannot hold; \"Save as Directory...\" in the File menu can"))
-                    : Base::whyNotWhole(error);
+                    : App::whyNotWhole(error);
                 const std::string what = beside
                     ? notWritten(reason, nativePath)
                     : sentence(QT_TRANSLATE_NOOP(
@@ -10197,7 +10210,7 @@ bool Document::saveToFile(const char* filename) const
                 const std::string what = sentence(
                     QT_TRANSLATE_NOOP("App", "Not saved: %1 ('%2'). The folder is as it was, and "
                                       "the document is still open with its changes. Folder"),
-                    {Base::whyNotWhole(folderWriter->brokenError()), folderWriter->brokenFile()});
+                    {App::whyNotWhole(folderWriter->brokenError()), folderWriter->brokenFile()});
                 THROWM(Base::FileException, what.c_str(), Base::FileInfo(nativePath));
             }
         }
@@ -11789,7 +11802,9 @@ void Document::restore(Base::XMLReader &reader,
     if (!d->logNotOpen.empty() || (d->historyNotRead && !d->transactionLog)) {
         if (d->historyNotRead)
             sayHistoryNotRead(*d, *this,
-                              d->logNotOpen.empty() ? "no log can be opened for it" : d->logNotOpen,
+                              d->logNotOpen.empty()
+                                  ? sentence(QT_TRANSLATE_NOOP("App", "no log can be opened for it"))
+                                  : d->logNotOpen,
                               0);
         else
             sayLogNotOpen(d->logNotOpen);
@@ -11870,14 +11885,18 @@ void Document::embedHistory(bool archive, Base::FileWriter* folder)
                                                           : d->historyPlace;
         d->historyAnew = true;
         history->setValue({}, {}, {});
-        Base::Console().userWarning(
-            Label.getValue(),
-            "The history '%s' had when it was opened could not be saved with it: '%s', the file "
-            "that had it, %s. Its history starts anew where the document was opened.\n",
-            Label.getValue(),
-            Base::FileInfo(place).fileName().c_str(),
-            Base::FileInfo(place).exists() ? "was changed since and does not have it any more"
-                                           : "is not there any more");
+        const std::string text = Base::FileInfo(place).exists()
+            ? sentence(QT_TRANSLATE_NOOP(
+                           "App", "The history '%1' had when it was opened could not be saved with "
+                           "it: '%2', the file that had it, was changed since and does not have it "
+                           "any more. Its history starts anew where the document was opened."),
+                       {Label.getStrValue(), Base::FileInfo(place).fileName()})
+            : sentence(QT_TRANSLATE_NOOP(
+                           "App", "The history '%1' had when it was opened could not be saved with "
+                           "it: '%2', the file that had it, is not there any more. Its history "
+                           "starts anew where the document was opened."),
+                       {Label.getStrValue(), Base::FileInfo(place).fileName()});
+        Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
     }
     // What changed is recorded for a folder's next save with its history
     // (sec 38.9), and for nothing else.
@@ -11934,11 +11953,12 @@ void Document::embedHistory(bool archive, Base::FileWriter* folder)
     if (d->historyDamaged) {
         // The open said so, which may be hours ago
         d->historyDamaged = false;
-        Base::Console().userWarning(
-            Label.getValue(),
-            "The history in the file of '%s' is damaged and cannot be read. This save puts a new "
-            "one in its place, which starts where the document was opened.\n",
-            Label.getValue());
+        const std::string text = sentence(
+            QT_TRANSLATE_NOOP("App", "The history in the file of '%1' is damaged and cannot be "
+                              "read. This save puts a new one in its place, which starts where the "
+                              "document was opened."),
+            {Label.getStrValue()});
+        Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
     }
     try {
         // A folder keeps its copy as a file of its own beside Document.xml,
@@ -12026,13 +12046,14 @@ void Document::embedHistory(bool archive, Base::FileWriter* folder)
             if (keepHistory(folder, why)) {
                 if (!d->saidHistoryNotSaved) {
                     d->saidHistoryNotSaved = true;
-                    Base::Console().userWarning(
-                        Label.getValue(),
-                        "'%s' was saved, but what was done since its last save could not be added "
-                        "to its history: %s. The document itself is saved, with the history it had "
-                        "before; the next save that can write it brings the history up to date.\n",
-                        Label.getValue(),
-                        why.c_str());
+                    const std::string text = sentence(
+                        QT_TRANSLATE_NOOP("App", "'%1' was saved, but what was done since its last "
+                                          "save could not be added to its history: %2. The document "
+                                          "itself is saved, with the history it had before; the "
+                                          "next save that can write it brings the history up to "
+                                          "date."),
+                        {Label.getStrValue(), why});
+                    Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
                 }
                 return;
             }
@@ -12048,13 +12069,13 @@ void Document::embedHistory(bool archive, Base::FileWriter* folder)
             if (why.empty()) {
                 why = TransactionLog::plainReason(e.what(), {TransientDir.getStrValue(), place});
             }
-            Base::Console().userWarning(
-                Label.getValue(),
-                "'%s' was saved, but its history (its versions and the steps it records) could "
-                "not be written into the file: %s. The document itself is saved; its history "
-                "will be missing when it is opened again.\n",
-                Label.getValue(),
-                why.c_str());
+            const std::string text = sentence(
+                QT_TRANSLATE_NOOP("App", "'%1' was saved, but its history (its versions and the "
+                                  "steps it records) could not be written into the file: %2. The "
+                                  "document itself is saved; its history will be missing when it "
+                                  "is opened again."),
+                {Label.getStrValue(), why});
+            Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
         }
     }
 }
@@ -12257,13 +12278,14 @@ bool Document::adoptEmbeddedHistory()
         return false;
     auto sayDamaged = [this](const std::string& what) {
         FC_ERR("the embedded history of " << getName() << " is damaged: " << what);
-        Base::Console().userWarning(
-            Label.getValue(),
-            "The history of '%s' is damaged and cannot be read: %s. The document itself is open. "
-            "Saving it puts a new history that starts now in the place of the damaged one: keep a "
-            "copy of the file if you need it.\n",
-            Label.getValue(),
-            TransactionLog::plainReason(what, {TransientDir.getStrValue()}).c_str());
+        const std::string text = sentence(
+            QT_TRANSLATE_NOOP("App", "The history of '%1' is damaged and cannot be read: %2. The "
+                              "document itself is open. Saving it puts a new history that starts "
+                              "now in the place of the damaged one: keep a copy of the file if you "
+                              "need it."),
+            {Label.getStrValue(),
+             TransactionLog::plainReason(what, {TransientDir.getStrValue()})});
+        Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
     };
     const std::string hash = history->getEntries().front().hash;
     if (history->isEmpty()) {
@@ -12274,11 +12296,14 @@ bool Document::adoptEmbeddedHistory()
         if (blobOfFile(d->historyPlace, hash, bytes)) {
             d->historyNotRead = true;
             FC_ERR("the embedded history of " << getName() << " could not be read out of its file");
-            sayHistoryNotRead(*d, *this, "it could not be copied out of the file", bytes.size());
+            sayHistoryNotRead(*d, *this,
+                              sentence(QT_TRANSLATE_NOOP(
+                                  "App", "it could not be copied out of the file")),
+                              bytes.size());
         }
         else {
             d->historyDamaged = true;
-            sayDamaged("the file does not have it whole");
+            sayDamaged(sentence(QT_TRANSLATE_NOOP("App", "the file does not have it whole")));
         }
         return false;
     }
@@ -14270,9 +14295,7 @@ void Document::_saveFolderHistory(const std::string& file, std::string xml,
         lock = std::make_unique<SaveLock>(file);
         std::string holder;
         if (!lock->lock(60000, &holder))
-            THROWM(Base::FileException, ("'" + file + "' is being saved by " + holder
-                                         + "; nothing was written").c_str(),
-                   Base::FileInfo(file));
+            THROWM(Base::FileException, beingSaved(file, holder).c_str(), Base::FileInfo(file));
     }
     const std::string native = FileHistory::canonicalPath(file);
     const std::string stage = FolderSave::freshStage(native);
@@ -14409,15 +14432,17 @@ int64_t Document::saveToLog(const char* name)
     const bool folder = !file.empty() && fi.isDir();
     if (file.empty() || (!fi.isFile() && !folder))
         THROWM(Base::RuntimeError,
-               "'" + Label.getStrValue() + "' has no file to save its history into");
+               sentence(QT_TRANSLATE_NOOP("App", "'%1' has no file to save its history into"),
+                        {Label.getStrValue()}));
     if (DocumentParams::getTransactionLog() != 2 && log->store().getMeta("pins").empty()
             && PropertyXLink::getPinsTo(file).empty())
         THROWM(Base::RuntimeError,
-               "the file does not carry its history: saving to the history alone would lose it");
+               sentence(QT_TRANSLATE_NOOP("App", "the file does not carry its history: saving to "
+                                          "the history alone would lose it")));
     if (d->historyNotRead || log->notAdopted())
         THROWM(Base::RuntimeError,
-               "the history of the file could not be opened with it, and saving the one there is "
-               "now would lose it");
+               sentence(QT_TRANSLATE_NOOP("App", "the history of the file could not be opened with "
+                                          "it, and saving the one there is now would lose it")));
 
     // From the read of the file to its rewrite under the save lock, as a
     // save is (sec 38.21 F5): another process's save in between would be
@@ -14429,9 +14454,7 @@ int64_t Document::saveToLog(const char* name)
         lock = std::make_unique<SaveLock>(file);
         std::string holder;
         if (!lock->lock(60000, &holder))
-            THROWM(Base::FileException, ("'" + file + "' is being saved by " + holder
-                                         + "; nothing was written").c_str(),
-                   Base::FileInfo(file));
+            THROWM(Base::FileException, beingSaved(file, holder).c_str(), Base::FileInfo(file));
     }
     if (folder)
         FolderSave::recover(file);
@@ -14440,7 +14463,8 @@ int64_t Document::saveToLog(const char* name)
     // document says it was saved with (sec 16.4).
     std::string xml;
     if (!FileBlobManager::readArchiveMember(file, "Document.xml", xml))
-        THROWM(Base::FileException, ("cannot read the document of '" + file + "'").c_str());
+        THROWM(Base::FileException,
+               sentence(QT_TRANSLATE_NOOP("App", "cannot read the document of '%1'"), {file}).c_str());
     // As a save writes it now (register 987)
     xml = xmlWithoutFolders(xml);
     std::string saveId;
@@ -14452,11 +14476,15 @@ int64_t Document::saveToLog(const char* name)
     const std::string saveDate = documentString(xml, "LastModifiedDate");
     size_t hFrom = 0, hTo = 0;
     if (saveId.empty() || !findHistoryElement(xml, hFrom, hTo))
-        THROWM(Base::RuntimeError, "the file carries no history: save it with its history first");
+        THROWM(Base::RuntimeError,
+               sentence(QT_TRANSLATE_NOOP(
+                   "App", "the file carries no history: save it with its history first")));
     // A folder saved before its history was a file of its own (38.9)
     // carries it as a blob: a save of the folder makes it one.
     if (folder && xml.substr(hFrom, hTo - hFrom).find(" file=\"") == std::string::npos)
-        THROWM(Base::RuntimeError, "the folder keeps its history as a blob: save it once first");
+        THROWM(Base::RuntimeError,
+               sentence(QT_TRANSLATE_NOOP(
+                   "App", "the folder keeps its history as a blob: save it once first")));
 
     // Nothing of any document of the file may still be parked in the
     // archive being replaced (as for a save, saveToFile()).
@@ -14468,7 +14496,9 @@ int64_t Document::saveToLog(const char* name)
     log->takeBranch();
     const int64_t num = _snapshotToLog("history", "user");
     if (!num)
-        THROWM(Base::RuntimeError, "'" + Label.getStrValue() + "' cannot be saved to the log now");
+        THROWM(Base::RuntimeError,
+               sentence(QT_TRANSLATE_NOOP("App", "'%1' cannot be saved to the log now"),
+                        {Label.getStrValue()}));
     // Kept: a version the file does not hold must travel in its history.
     log->store().nameVersion(num, name && name[0] ? name : "Saved to history");
 
@@ -23219,12 +23249,11 @@ TransactionLog* Document::getTransactionLog() const
 
 void Document::sayLogNotOpen(const std::string& why) const
 {
-    Base::Console().userWarning(
-        Label.getValue(),
-        "'%s' keeps no history while it is open: its transaction log cannot be opened: "
-        "%s. The document works and saves as before.\n",
-        Label.getValue(),
-        why.c_str());
+    const std::string text = sentence(
+        QT_TRANSLATE_NOOP("App", "'%1' keeps no history while it is open: its transaction log "
+                          "cannot be opened: %2. The document works and saves as before."),
+        {Label.getStrValue(), why});
+    Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
 }
 
 FileBlobManager& Document::getFileBlobManager() const

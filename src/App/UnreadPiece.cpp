@@ -297,7 +297,8 @@ std::shared_ptr<const Base::Persistence> App::pieceContent(FileBlobManager& blob
     return std::make_shared<PieceContent>(std::move(blob), std::move(bytes));
 }
 
-Base::LostDocFile App::keptPiece(UnreadPiece piece, const PieceSource& from, std::string& why)
+Base::LostDocFile App::keptPiece(UnreadPiece piece, const PieceSource& from, std::string& why,
+                                 bool file)
 {
     Base::LostDocFile lost;
     lost.inXml = true;
@@ -346,7 +347,7 @@ Base::LostDocFile App::keptPiece(UnreadPiece piece, const PieceSource& from, std
             }
         }
     });
-    if (otherTable) {
+    if (otherTable && !file) {
         why = "its names are of another table of strings";
         return lost;
     }

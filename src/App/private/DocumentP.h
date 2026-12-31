@@ -356,6 +356,26 @@ struct DocumentP
     std::string incompleteWhy;
     /// What of the file is not as it was saved: Document::noteNotRead()
     std::vector<NotRestored> notRead;
+    /// The file of an object of a folder that could not be read, as it was found: written
+    /// again by a save into a folder, until the object is changed (register 1607)
+    struct UnreadFile
+    {
+        std::string entry;
+        Base::LostDocFile file;
+        std::string why;          ///< the error it is not made anew with
+        bool changed {false};     ///< by the user, since the open
+        bool relabelled {false};  ///< that alone keeps the file
+    };
+    std::map<long, UnreadFile> unreadFiles;
+    /// While a save writes a file for each object
+    bool keepsUnreadFiles {false};
+    /// The file that such a save writes for the object as it was found, or null
+    const UnreadFile* keptFile(const DocumentObject& obj) const
+    {
+        const auto it = keepsUnreadFiles ? unreadFiles.find(obj.getID()) : unreadFiles.end();
+        return it != unreadFiles.end() && it->second.file.xml && !it->second.changed
+            ? &it->second : nullptr;
+    }
     /// Of those of views, what the file has (Document::keepUnreadViews())
     std::vector<Document::UnreadView> unreadViews;
     /// What ended the reading, where the file is not read to its end: an

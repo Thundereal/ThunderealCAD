@@ -86,10 +86,11 @@ AppExport std::shared_ptr<const Base::Persistence> pieceContent(FileBlobManager&
                                                                 std::string bytes);
 
 /** A piece with all it names, for Property::keepUnread(). Without its text, and
- * `why` says so, where it was found but is no good in this document.
+ * `why` says so, where it was found but is no good in this document. `file`: it is all
+ * of an object's file, which has the tables of strings of its own in it.
  */
 AppExport Base::LostDocFile keptPiece(UnreadPiece piece, const PieceSource& from,
-                                      std::string& why);
+                                      std::string& why, bool file = false);
 
 /** What an object is made of, or a view shows its object by, that and what the
  * object is made of: a hash of the values, but for those read in part and its

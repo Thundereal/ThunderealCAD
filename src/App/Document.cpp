@@ -4693,6 +4693,18 @@ void Document::onBeforeChangeProperty(const TransactionalObject *Who, const Prop
     // A value the file does not hold changes nothing in it (sec 38.14).
     if (fx & WriteEffect::Dirty)
         noteSavedChange(Who);
+    if (!d->unreadFiles.empty() && !testStatus(Restoring) && !d->rollback
+        && (fx & WriteEffect::Dirty) && (fx & WriteEffect::Undo)) {
+        auto obj = Base::freecad_dynamic_cast<const DocumentObject>(Who);
+        auto it = obj ? d->unreadFiles.find(obj->getID()) : d->unreadFiles.end();
+        if (it != d->unreadFiles.end()) {
+            // Another name, or hidden, is no reason to write what it shows over its file
+            if (What == &obj->Label || What == &obj->Label2)
+                it->second.relabelled = true;
+            else if (What != &obj->Visibility)
+                it->second.changed = true;
+        }
+    }
     // Bookkeeping -- a compatibility name put on an object (sec 36.7) --
     // is no step and in no step that is open.
     if(!d->rollback && (fx & WriteEffect::Undo)) {
@@ -5175,6 +5187,11 @@ void Document::Save (Base::Writer &writer) const
         }
         if (o->isPreview())
             continue;
+        if (const auto unread = d->keptFile(*o)) {
+            // Nothing of what it shows is written
+            markPiece(unread->file);
+            continue;
+        }
         if (!folderIds) {
             o->beforeSave(writer);
             continue;
@@ -6736,7 +6753,11 @@ void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
         // Nor one that only says that a value could not be read just then
         // (register 1431)
         const auto notNow = d->notReadNow.find((*it)->getID());
-        const bool passing = desc && notNow != d->notReadNow.end() && notNow->second == desc;
+        const auto noFile = d->unreadFiles.find((*it)->getID());
+        const bool passing = desc
+            && ((notNow != d->notReadNow.end() && notNow->second == desc)
+                // Nor that its file could not, which the next open finds by itself
+                || (noFile != d->unreadFiles.end() && noFile->second.why == desc));
         if ((*it)->testStatus(ObjectStatus::Error) && !passing
             && !(desc && (*it)->whyLost() == desc)) {
             writer.Stream() << "Invalid=\"1\" ";
@@ -6974,6 +6995,13 @@ void Document::SaveDocFile(Base::Writer &writer) const {
         : getObject(fi.fileNamePure().c_str());
     if(!obj)
         FC_ERR("Cannot find object " << fi.fileNamePure());
+    else if (const auto unread = d->keptFile(*obj)) {
+        // As it was found, which is no XML
+        BlobReferrer referrer;
+        referrer.id = obj->getID();
+        referrer.name = obj->getNameInDocument();
+        writePiece(unread->file, writer, getFileBlobManager(), referrer);
+    }
     else {
         writer.Stream() << "<?xml version='1.0' encoding='utf-8'?>\n"
                         << "<!-- FreeCAD DocumentObject -->\n"
@@ -7009,6 +7037,23 @@ void Document::SaveDocFile(Base::Writer &writer) const {
 }
 
 void Document::RestoreDocFile(Base::Reader &reader) {
+    // An object's file that is not read to its end is kept (keepUnreadFiles())
+    struct Unread
+    {
+        DocumentP& d;
+        const std::string file;
+        const int before {std::uncaught_exceptions()};
+        ~Unread()
+        {
+            if (std::uncaught_exceptions() <= before) {
+                return;
+            }
+            const auto it = d.folderRead.entries.find(file.substr(file.rfind('/') + 1));
+            if (it != d.folderRead.entries.end()) {
+                d.unreadFiles[it->second].entry = it->first;
+            }
+        }
+    } unread {*d, reader.getFileName()};
     Base::XMLReader xmlReader(reader);
     xmlReader.readElement("Document");
     xmlReader.DocumentSchema = xmlReader.getAttributeAsInteger("SchemaVersion","");
@@ -10359,6 +10404,17 @@ bool Document::saveToFile(const char* filename) const
             {Label.getStrValue(), names});
         Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
     }
+    for (const auto& each : d->unreadFiles) {
+        const auto obj = getObjectByID(each.first);
+        if (!archive && SplitXML.getValue() && obj && each.second.relabelled
+            && !each.second.changed) {
+            const std::string text = sentence(
+                QT_TRANSLATE_NOOP("App", "'%1' could not be read, and its file stays as it is: "
+                                  "what was changed of it since is not saved."),
+                {obj->Label.getStrValue()});
+            Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
+        }
+    }
 
     signalFinishSave(*this, filename);
 
@@ -10460,6 +10516,7 @@ void Document::save(Base::Writer &writer, bool archive) const {
     const_cast<Document*>(this)->embedHistory(
         getFileBlobManager().blobFormat() == FileBlobManager::BlobFormat::Entries,
         archive ? nullptr : dynamic_cast<Base::FileWriter*>(&writer));
+    const Base::StateLocker keeping(d->keepsUnreadFiles, writer.isSplitXML());
     collectFileBlobs();
     getFileBlobManager().checkTaken();
     // Once each value has noted what it needs (Save())
@@ -11294,6 +11351,42 @@ std::vector<Property*> keepUnreadPieces(const Document& doc, const std::string& 
 }
 }  // namespace
 
+namespace
+{
+/** The files of objects that could not be read are kept as they are (register 1607).
+ *
+ * Else a save writes what such an object shows, its type's own values, over the file: at
+ * once where another build of the program saved the folder, as nothing of that is kept
+ * then. While the document is read, once its files are.
+ */
+void keepUnreadFiles(Document& doc, DocumentP& d)
+{
+    if (d.unreadFiles.empty()) {
+        return;
+    }
+    const PieceSource from {doc.getFileBlobManager(), &*doc.getHasher(),
+                            pieceFilesOf(doc, d.restoreSource)};
+    for (auto it = d.unreadFiles.begin(); it != d.unreadFiles.end();) {
+        auto& unread = it->second;
+        auto obj = doc.getObjectByID(it->first);
+        std::string text = doc.readSourceAgain(unread.entry);
+        if (!obj || text.empty()) {
+            it = d.unreadFiles.erase(it);
+            continue;
+        }
+        // Its reading was broken off, and is over: a change of it is one
+        obj->setStatus(ObjectStatus::Restore, false);
+        std::string why;
+        unread.file = keptPiece({true, {}, std::move(text)}, from, why, true);
+        unread.why =
+            obj->Label.getStrValue() + ": its file '" + unread.entry + "' cannot be read";
+        d.notReadWhole = true;
+        Document::noteNotRead(*obj, {}, unread.why, false, true);
+        ++it;
+    }
+}
+}  // namespace
+
 std::string Document::readSourceAgain(const std::string& entry) const
 {
     std::string bytes;
@@ -11640,6 +11733,7 @@ void Document::restore(Base::XMLReader &reader,
     setStatus(Document::RestoreError, false);
     d->notRead.clear();
     d->unreadViews.clear();
+    d->unreadFiles.clear();
     d->incompleteWhy.clear();
     d->incompleteThrown = nullptr;
     const auto incomplete = [this](const std::string& why) {
@@ -11696,6 +11790,7 @@ void Document::restore(Base::XMLReader &reader,
     // -- take theirs straight from the store, which holds it until
     // afterRestore() lets go.
     getFileBlobManager().dispatchPending();
+    keepUnreadFiles(*this, *d);
     for (auto prop : keepUnreadPieces(*this, std::exchange(d->restoreSource, {}),
                                       d->restoreDocXml, d->notRead)) {
         // It may have asked for a file before it failed, to be read in later
@@ -23464,6 +23559,16 @@ void Document::collectFileBlobs(const std::vector<App::DocumentObject*>& objs) c
         }
         if (obj && obj->isPreview())
             continue;
+        if (const auto unread = obj ? d->keptFile(*obj) : nullptr) {
+            // What its file names, and not what it shows
+            if (!manager.takingOutsideEdits()) {
+                BlobReferrer referrer;
+                referrer.id = obj->getID();
+                referrer.name = obj->getNameInDocument();
+                notePiece(unread->file, manager, referrer);
+            }
+            continue;
+        }
         // Said, or a save would be without it and nobody told (register 1290)
         const Property* lost = collect(obj);
         if (lost && d->lostContentSaid.insert(obj->getID()).second) {
@@ -24709,6 +24814,14 @@ int Document::_recomputeFeature(DocumentObject* Feat)
         const std::string why = input->whyLost();
         FC_ERR("Not recomputed " << Feat->getFullName() << ": " << why);
         d->addRecomputeLog(why, Feat);
+        return 1;
+    }
+    // Nor of what shows in place of a file that could not be read, before somebody has
+    // given it values
+    const auto noFile = d->unreadFiles.find(Feat->getID());
+    if (noFile != d->unreadFiles.end() && !noFile->second.changed) {
+        FC_ERR("Not recomputed " << Feat->getFullName() << ": " << noFile->second.why);
+        d->addRecomputeLog(noFile->second.why, Feat);
         return 1;
     }
 

@@ -1248,10 +1248,7 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setDoc("How far from a centre mark's cross, in screen pixels, the pointer still highlights and picks it. The same at any zoom. Larger makes marks easier to hit but may cover what lies next to them. Range 1 to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which was a width on the paper: a stored Mark Fuzz is converted once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageActivatesWorkbench", "PageActivatesWorkbench", App::ParamInfo::Bool, true)
         .setTitle("Switch to TechDraw with a page")
-        .setDoc("Working on a drawing page brings up the TechDraw workbench, and any\n"
-"other view brings back the workbench used there before, also side by\n"
-"side in one tab. Nothing changes during an edit, with a task panel\n"
-"open or while a tool runs. Off, the workbench stays as you set it."),
+        .setDoc("Working on a drawing page brings up the TechDraw workbench, and any other view brings back the workbench used there before, also side by side in one tab. Nothing changes during an edit, with a task panel open or while a tool runs. Off, the workbench stays as you set it."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PickByKind", "PickByKind", App::ParamInfo::Bool, true)
         .setTitle("Pick By Kind")
         .setDoc("When several things lie under the pointer on a page, highlights and picks a point first (vertex, cosmetic vertex or centre mark), then an edge, then a leader line or arrow, then a label (dimension text, balloon or annotation), then a face; the nearest of one kind. A label over an edge is then grabbed beside the edge, not on it. Turn off to pick what is drawn on top. Applies at once."),
@@ -2310,10 +2307,7 @@ void TechDrawParams::removeMarkPickRadius() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docPageActivatesWorkbench() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Working on a drawing page brings up the TechDraw workbench, and any\n"
-"other view brings back the workbench used there before, also side by\n"
-"side in one tab. Nothing changes during an edit, with a task panel\n"
-"open or while a tool runs. Off, the workbench stays as you set it.");
+"Working on a drawing page brings up the TechDraw workbench, and any other view brings back the workbench used there before, also side by side in one tab. Nothing changes during an edit, with a task panel open or while a tool runs. Off, the workbench stays as you set it.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

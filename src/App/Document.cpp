@@ -9180,6 +9180,7 @@ WrittenBy writtenBy(const std::string& stated)
  * without knowing that it does (register 1379). Empty for the same version, an
  * older one, and where the file does not say. Development builds of one version
  * go by the revision; another program's versions say nothing against this one's.
+ * In English, marked: sentence() where it is shown.
  */
 std::string writtenByStranger(const std::string& stated)
 {
@@ -9189,7 +9190,7 @@ std::string writtenByStranger(const std::string& stated)
     const WrittenBy theirs = writtenBy(stated);
     const WrittenBy ours = writtenBy(own);
     if (theirs.version.empty())
-        return sentence(QT_TRANSLATE_NOOP("App", "another program"));
+        return QT_TRANSLATE_NOOP("App", "another program");
     if (theirs.product != ours.product) {
         std::string name = theirs.product.empty() ? "FreeCAD" : theirs.product;
         for (std::size_t i = 0; i < theirs.version.size(); ++i)
@@ -9199,8 +9200,7 @@ std::string writtenByStranger(const std::string& stated)
     const bool newer = theirs.version != ours.version
         ? theirs.version > ours.version
         : ours.revision && theirs.revision > ours.revision;
-    return newer ? sentence(QT_TRANSLATE_NOOP("App", "a newer version of the program"))
-                 : std::string();
+    return newer ? QT_TRANSLATE_NOOP("App", "a newer version of the program") : "";
 }
 }  // namespace
 
@@ -9248,7 +9248,7 @@ void Document::_pullFromDisk(const std::string& file)
                               "hold what this program does not know. The file was left as it is. "
                               "'%3' is still open with your changes: save it under another name. "
                               "File"),
-            {fi.fileName(), stranger, Label.getStrValue()});
+            {fi.fileName(), sentence(stranger.c_str()), Label.getStrValue()});
         THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
     }
     d->pullCopy = copy;
@@ -16561,8 +16561,8 @@ bool pathBetween(TransactionStore& store, const std::vector<LogVersion>& version
         }
     }
     if (path.meet < 0) {
-        why = sentence(QT_TRANSLATE_NOOP("App", "rows %1 and %2 share no history in the log's rows"),
-                       {std::to_string(from), std::to_string(to)});
+        why = "rows " + std::to_string(from) + " and " + std::to_string(to)
+            + " share no history in the log's rows";
         return false;
     }
     const int64_t meet = path.meet;
@@ -16578,15 +16578,15 @@ bool pathBetween(TransactionStore& store, const std::vector<LogVersion>& version
     };
     if (!tail(path.fromChain, from, path.back)
             || (to != meet && !tail(path.toChain, to, path.forward))) {
-        why = sentence(QT_TRANSLATE_NOOP("App", "the rows between %1 and %2 are not all in the log"),
-                       {std::to_string(from), std::to_string(to)});
+        why = "the rows between " + std::to_string(from) + " and " + std::to_string(to)
+            + " are not all in the log";
         return false;
     }
     if (meet == 0 && !path.fromChain.empty() && !path.toChain.empty()
             && zeroStateOf(store, versions, path.fromChain)
                    != zeroStateOf(store, versions, path.toChain)) {
-        why = sentence(QT_TRANSLATE_NOOP("App", "rows %1 and %2 start from different files"),
-                       {std::to_string(from), std::to_string(to)});
+        why = "rows " + std::to_string(from) + " and " + std::to_string(to)
+            + " start from different files";
         return false;
     }
     return true;
@@ -16602,8 +16602,7 @@ bool diffRows(TransactionStore& store, const std::vector<LogVersion>& versions, 
     if (!pathBetween(store, versions, from, to, path, why))
         return false;
     auto jumped = [&](const LogTransaction& t) {
-        why = sentence(QT_TRANSLATE_NOOP("App", "row %1 opened a file that is not its history's"),
-                       {std::to_string(t.seq)});
+        why = "row " + std::to_string(t.seq) + " opened a file that is not its history's";
         return false;
     };
     for (auto it = path.back.rbegin(); it != path.back.rend(); ++it) {

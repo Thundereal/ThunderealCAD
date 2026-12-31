@@ -483,8 +483,12 @@ public:
     /// The name of its file in the folder and what became of it, for a blob
     /// that does not hold(); what to do about it with `advice`.
     static std::string changedText(const FileBlob& blob, bool advice);
-    /// "'blobs/<name>' cannot be read now", and what to do
+    /// "'blobs/<name>' cannot be read now", and what to do. In English, as
+    /// changedText(): both can become an object's error, which is kept and
+    /// compared (register 1472)
     static std::string refusedText(const FileBlob& blob);
+    /// The same of a save that it stops, in the user's language
+    static std::string notSavedText(const FileBlob& blob);
     /// Noticed at a read or a path given: the documents of the file take the
     /// edit once the event loop turns; without one, their next save does.
     void changedOutside();

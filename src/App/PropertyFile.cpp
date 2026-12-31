@@ -42,7 +42,6 @@
 #include "ExpressionSecurityRuntime.h"
 #include "FileBlobManager.h"
 #include "PropertyContainer.h"
-#include "Sentence.h"
 
 
 using namespace App;
@@ -604,8 +603,7 @@ void PropertyFileIncluded::SaveDocFile (Base::Writer &writer) const
     const std::string path = _blob ? _blob->path() : std::string();
     Base::ifstream from(Base::FileInfo(path), std::ios::in | std::ios::binary);
     if (!from && _blob && _blob->inPlace()) {
-        THROWM(Base::FileSystemError,
-               sentence(QT_TRANSLATE_NOOP("App", "Not saved: %1"), {FileBlobManager::refusedText(*_blob)}))
+        THROWM(Base::FileSystemError, FileBlobManager::notSavedText(*_blob))
     }
     if (!from) {
         std::stringstream str;

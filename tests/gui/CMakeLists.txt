@@ -332,6 +332,10 @@ fc_add_gui_test(GuiSketch3DConstraintIcons_tests_run sketch3d-constraint-icons.p
 # dimension's kind in its entry, the manipulator's angle after a ring turn.
 fc_add_gui_test(GuiSketch3DTypedValues_tests_run sketch3d-typed-values.py
                 --timeout 180)
+# ... and with a locale that has a decimal comma, which a script can set (1558)
+fc_add_gui_test(GuiSketch3DTypedValuesDecimalComma_tests_run
+                sketch3d-typed-values-decimal-comma.py
+                --timeout 180)
 # Its edit from a browser (S4), over a real socket: the edit op, a tool by
 # the command op, clicks, a typed length, a drag, its own commands on the
 # browser allowlist, resetEdit -- and no 3D view made for any of it.

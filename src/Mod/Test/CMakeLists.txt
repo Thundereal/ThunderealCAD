@@ -21,6 +21,7 @@ SET(Test_SRCS
     CrashRecovery.py
     PreviewObjects.py
     FileBlobs.py
+    NumbersInAnyLocale.py
     InputProperty.py
     ShapeStorage.py
     Metadata.py

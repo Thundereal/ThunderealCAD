@@ -36,6 +36,7 @@ FreeCAD.__unit_test__ += [
     "CrashRecovery",
     "PreviewObjects",
     "FileBlobs",
+    "NumbersInAnyLocale",
     "InputProperty",
     "ShapeStorage",
     "Metadata",

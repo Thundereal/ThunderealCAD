@@ -750,6 +750,7 @@ SET(Document_CPP_SRCS
     LinkBaseExtensionPyImp.cpp
     ExpressionPyImp.cpp
     SavedView.cpp
+    Sentence.cpp
     Animation.cpp
     AnimationPyImp.cpp
     AnimationWorkers.cpp
@@ -859,6 +860,7 @@ SET(Document_HPP_SRCS
     Pattern.h
     PatternExtension.h
     SavedView.h
+    Sentence.h
     Animation.h
     AnimationWorkers.h
     WorkerCrash.h

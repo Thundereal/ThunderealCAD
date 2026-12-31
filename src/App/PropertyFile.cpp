@@ -42,6 +42,7 @@
 #include "ExpressionSecurityRuntime.h"
 #include "FileBlobManager.h"
 #include "PropertyContainer.h"
+#include "Sentence.h"
 
 
 using namespace App;
@@ -121,8 +122,10 @@ void App::checkFileGiven(const Property& prop, const std::string& path)
         // Refused to a document's own code, whatever the user says: what
         // they can do about it is told with it
         if (!e.isPromptable() && prop.hasName()) {
-            e.setMessage(std::string(e.what()) + ". Set the file in the property '"
-                         + prop.getName() + "' itself, without a formula.");
+            e.setMessage(std::string(e.what()) + ". "
+                         + sentence(QT_TRANSLATE_NOOP("App", "Set the file in the property '%1' "
+                                                      "itself, without a formula."),
+                                    {prop.getName()}));
         }
         throw;
     }
@@ -603,7 +606,8 @@ void PropertyFileIncluded::SaveDocFile (Base::Writer &writer) const
     const std::string path = _blob ? _blob->path() : std::string();
     Base::ifstream from(Base::FileInfo(path), std::ios::in | std::ios::binary);
     if (!from && _blob && _blob->inPlace()) {
-        THROWM(Base::FileSystemError, "Not saved: " + FileBlobManager::refusedText(*_blob))
+        THROWM(Base::FileSystemError,
+               sentence(QT_TRANSLATE_NOOP("App", "Not saved: %1"), {FileBlobManager::refusedText(*_blob)}))
     }
     if (!from) {
         std::stringstream str;

@@ -82,6 +82,7 @@
 #include "PropertyFile.h"
 #include "PropertyHistory.h"
 #include "private/Unpack.h"
+#include "Sentence.h"
 #include <Base/Parameter.h>
 
 FC_LOG_LEVEL_INIT("App", true, 2, true)
@@ -2075,7 +2076,8 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
         for (const auto& blob : collected()) {
             if (blob->inPlace() && blob->_path.compare(0, own.size(), own) == 0
                 && names.count(blob->_path.substr(own.size())) && blob->isRefused()) {
-                THROWM(Base::FileSystemError, "Not saved: " + refusedText(*blob))
+                THROWM(Base::FileSystemError,
+                       sentence(QT_TRANSLATE_NOOP("App", "Not saved: %1"), {refusedText(*blob)}))
             }
         }
     }
@@ -2164,7 +2166,8 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
             from.open(Base::FileInfo(entry.blob->path()), std::ios::in | std::ios::binary);
         }
         if (!from && entry.blob->inPlace()) {
-            THROWM(Base::FileSystemError, "Not saved: " + refusedText(*entry.blob))
+            THROWM(Base::FileSystemError,
+                   sentence(QT_TRANSLATE_NOOP("App", "Not saved: %1"), {refusedText(*entry.blob)}))
         }
         if (!from) {
             std::stringstream str;
@@ -3021,20 +3024,29 @@ std::string FileBlobManager::changedText(const FileBlob& blob, bool advice)
 {
     // As it stands in the folder: blobs/<name>
     const Base::FileInfo file(blob._path);
-    std::string text = "'" + (archivePrefix() + file.fileName()) + "' was "
-        + (file.exists() ? "changed" : "removed") + " by another program";
-    if (advice) {
-        text += ": what it was is no longer to be had. Put the older file back there, from git for "
-                "one, and try again";
+    const std::string name = archivePrefix() + file.fileName();
+    if (!advice) {
+        return file.exists()
+            ? sentence(QT_TRANSLATE_NOOP("App", "'%1' was changed by another program"), {name})
+            : sentence(QT_TRANSLATE_NOOP("App", "'%1' was removed by another program"), {name});
     }
-    return text;
+    return file.exists()
+        ? sentence(QT_TRANSLATE_NOOP(
+                       "App", "'%1' was changed by another program: what it was is no longer to be "
+                       "had. Put the older file back there, from git for one, and try again"),
+                   {name})
+        : sentence(QT_TRANSLATE_NOOP(
+                       "App", "'%1' was removed by another program: what it was is no longer to be "
+                       "had. Put the older file back there, from git for one, and try again"),
+                   {name});
 }
 
 std::string FileBlobManager::refusedText(const FileBlob& blob)
 {
-    return "'" + (archivePrefix() + Base::FileInfo(blob._path).fileName())
-        + "' cannot be read now: another program may have it open, or the folder is not to be "
-          "reached. Try again once it can be read";
+    return sentence(QT_TRANSLATE_NOOP(
+                        "App", "'%1' cannot be read now: another program may have it open, or the "
+                        "folder is not to be reached. Try again once it can be read"),
+                    {archivePrefix() + Base::FileInfo(blob._path).fileName()});
 }
 
 namespace
@@ -3246,9 +3258,10 @@ void FileBlobManager::checkTaken()
         }
         changedOutside();
         THROWM(Base::RuntimeError,
-               "Not saved: " + changedText(*blob, false)
-                   + ", and the document cannot take that in while it is recomputed, or while a "
-                     "step of it is closed or undone. Save it again after that")
+               sentence(QT_TRANSLATE_NOOP(
+                            "App", "Not saved: %1, and the document cannot take that in while it is "
+                            "recomputed, or while a step of it is closed or undone. Save it again "
+                            "after that"), {changedText(*blob, false)}))
     }
 }
 
@@ -3262,7 +3275,8 @@ void FileBlobManager::dropChanged(const std::string& own)
         if (blob->holds()) {
             // One of this folder stays where it is
             if (!here && blob->isRefused()) {
-                THROWM(Base::FileSystemError, "Not saved: " + refusedText(*blob))
+                THROWM(Base::FileSystemError,
+                       sentence(QT_TRANSLATE_NOOP("App", "Not saved: %1"), {refusedText(*blob)}))
             }
             continue;
         }

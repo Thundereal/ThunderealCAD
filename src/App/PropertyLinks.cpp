@@ -59,6 +59,7 @@
 #include "Link.h"
 #include "ObjectIdentifier.h"
 #include "RecomputeHook.h"
+#include "Sentence.h"
 
 
 FC_LOG_LEVEL_INIT("App",true,true)
@@ -5780,11 +5781,14 @@ std::string PropertyXLink::notLoadedAdvice() const
         return {};
     auto owner = Base::freecad_dynamic_cast<DocumentObject>(getContainer());
     const std::string label = doc->Label.getStrValue();
-    std::string advice = "'" + label + "' is open in part and has changes, so '" + objectName
-        + "' was not loaded from it. Close '" + label + "'";
-    if (owner && owner->getDocument())
-        advice += " and '" + owner->getDocument()->Label.getStrValue() + "', and open that again";
-    return advice + ".";
+    if (owner && owner->getDocument()) {
+        return sentence(QT_TRANSLATE_NOOP(
+                            "App", "'%1' is open in part and has changes, so '%2' was not loaded "
+                            "from it. Close '%1' and '%3', and open that again."),
+                        {label, objectName, owner->getDocument()->Label.getStrValue()});
+    }
+    return sentence(QT_TRANSLATE_NOOP("App", "'%1' is open in part and has changes, so '%2' was "
+                                      "not loaded from it. Close '%1'."), {label, objectName});
 }
 
 int PropertyXLink::checkRestore(std::string *msg) const {

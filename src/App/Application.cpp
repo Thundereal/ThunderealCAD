@@ -172,6 +172,7 @@
 #include "TextDocument.h"
 #include "VarSet.h"
 #include "ExpressionLibrary.h"
+#include "Sentence.h"
 #include "Transactions.h"
 #include "VRMLObject.h"
 
@@ -1506,7 +1507,8 @@ Document* Application::openDocumentPrivate(const char * FileName,
     // where nobody is there to be shown it
     catch (...) {
         if (Document::KeepIncomplete::active())
-            newDoc->setIncomplete("the reading ended with an error");
+            newDoc->setIncomplete(
+                sentence(QT_TRANSLATE_NOOP("App", "the reading ended with an error")));
         else
             closeDocument(newDoc->getName());
         throw;
@@ -1671,13 +1673,14 @@ Document* Application::recoverDocument(const char* transientDir, bool createView
     std::string why;
     try {
         if (!doc->getTransactionLog()) {
-            why = "the new document could not be given a folder of its own";
+            why = sentence(QT_TRANSLATE_NOOP(
+                "App", "the new document could not be given a folder of its own"));
         }
         else if (doc->recoverFromLog(dir)) {
             settleRecovered(*doc);
         }
         else {
-            why = "the report view says why";
+            why = sentence(QT_TRANSLATE_NOOP("App", "the report view says why"));
         }
     }
     catch (const Base::Exception& e) {
@@ -1687,7 +1690,7 @@ Document* Application::recoverDocument(const char* transientDir, bool createView
         why = e.what();
     }
     catch (...) {
-        why = "an unknown error";
+        why = sentence(QT_TRANSLATE_NOOP("App", "an unknown error"));
     }
     if (!why.empty()) {
         const std::string text = notRecovered(dir, why);

@@ -410,6 +410,9 @@ void Base::XMLReader::readElement(const char* ElementName, int *guard)
                 FC_ERR("Document XML element '" << (ElementName?ElementName:"") << "' not found\n"
                         << "In context: " << _ReaderContext);
                 AttrCount = 0;
+                if (_missedElement.empty()) {
+                    _missedElement = ElementName;
+                }
             }
             break;
         }
@@ -1055,6 +1058,11 @@ void Base::XMLReader::clearPartialRestoreDocumentObject()
     setStatus(PartialRestoreInDocumentObject, false);
     setStatus(PartialRestoreInProperty, false);
     setStatus(PartialRestoreInObject, false);
+}
+
+std::string Base::XMLReader::takeMissedElement()
+{
+    return std::exchange(_missedElement, {});
 }
 
 void Base::XMLReader::clearPartialRestoreProperty()

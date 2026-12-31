@@ -765,6 +765,7 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
         Base::ReaderContext rctx(PropName);
         std::string TypeName = reader.getAttribute("type");
         const bool unread = reader.hasAttribute("unread");
+        reader.takeMissedElement();
         // NOTE: We must also check the type of the current property because a
         // subclass of PropertyContainer might change the type of a property but
         // not its name. In this case we would force to read-in a wrong property
@@ -859,6 +860,13 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
             else {
                 ++restoreStats.unmatched;
                 handleChangedPropertyName(reader, TypeName.c_str(), PropName.c_str());
+            }
+            // An element that is not there under its name, damaged or a newer program's:
+            // what was read without it is not the value (register 1602)
+            const std::string missed = reader.takeMissedElement();
+            if (prop && !missed.empty()) {
+                Document::noteNotRead(*this, PropName, "its element '" + missed
+                                      + "' is not there");
             }
             if (prop && unread) {
                 // It was lost before this was saved, and what was read is the default

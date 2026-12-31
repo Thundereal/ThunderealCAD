@@ -6639,6 +6639,32 @@ void Document::applyDefaults(DocumentObject *obj)
     }
 }
 
+namespace
+{
+/** Whether an object's error is no more than that a value of it is lost
+ * (Property::whyLost()), or of what it links to. It names the object as it was called
+ * then: one that was given another name since is the same.
+ */
+bool saysLost(const std::string& error, const DocumentObject& obj)
+{
+    if (!Property::anyLost()) {
+        return false;
+    }
+    const auto what = [](const std::string& text) {
+        const std::size_t at = text.rfind(": its stored ");
+        return at == std::string::npos ? text : text.substr(at);
+    };
+    const std::string said = what(error);
+    std::vector<Property*> props;
+    obj.getPropertyList(props);
+    return std::any_of(props.begin(), props.end(),
+                       [&](const Property* prop) {
+                           return prop->lostDocFile() && what(prop->whyLost()) == said;
+                       })
+        || what(obj.whyLost()) == said;
+}
+}  // namespace
+
 void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
                             Base::Writer &writer) const
 {
@@ -6754,7 +6780,7 @@ void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
         const bool passing = d->unreadObject(*it)
             || (desc && notNow != d->notReadNow.end() && notNow->second == desc);
         if ((*it)->testStatus(ObjectStatus::Error) && !passing
-            && !(desc && (*it)->whyLost() == desc)) {
+            && !(desc && saysLost(desc, **it))) {
             writer.Stream() << "Invalid=\"1\" ";
             if(desc)
                 writer.Stream() << "Error=\"" << Property::encodeAttribute(withoutFolders(desc))

@@ -1541,7 +1541,8 @@ std::string PropertyComplexGeoData::lostValueName() const
     const std::string name = getName() ? getName() : "";
     return name == "Shape" ? "shape"
         : name == "Mesh" || name == "FemMesh" ? "mesh"
-        : name == "Points" ? "points" : "value";
+        : name == "Points" ? "points"
+        : name.empty() ? "value" : name;
 }
 
 void PropertyComplexGeoData::afterRestore()

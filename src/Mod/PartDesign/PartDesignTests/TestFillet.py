@@ -526,6 +526,58 @@ class TestFilletPastFeatures(unittest.TestCase):
         boss = Part.makeCylinder(1, 1, FreeCAD.Vector(10, 2, 10))
         self.check(('boss', boss), 2.0, lambda made: made.fuse(boss))
 
+    def checkThrough(self, tool, sizes=(3.0, 5.0), fillet=True):
+        """The block less `tool`, holes right through it, its front top edge
+        chamfered, and filleted where the kernel refuses that by itself: as
+        the whole block's, the holes made after"""
+        base, shape, edge, plain, front = self.block(('pocket', tool))
+        for size in sizes:
+            chamfer = self.Body.newObject('PartDesign::Chamfer', 'Chamfer')
+            chamfer.Base = (base, [edge])
+            chamfer.Size = size
+            features = [(chamfer, plain.makeChamfer(size, [front]).cut(tool))]
+            if fillet:
+                feature = self.Body.newObject('PartDesign::Fillet', 'Fillet')
+                feature.Base = (base, [edge])
+                feature.Radius = size
+                features.append((feature, plain.makeFillet(size, [front]).cut(tool)))
+            self.Doc.recompute()
+            for feature, expected in features:
+                with self.subTest(feature=feature.Name, size=size):
+                    self.assertTrue(feature.isValid(), feature.getStatusString())
+                    self.assertFalse(feature.FailedEdges)
+                    self.assertTrue(feature.Shape.isValid())
+                    self.assertEqual(len(feature.Shape.Solids), 1)
+                    self.assertAlmostEqual(feature.Shape.Volume, expected.Volume, places=5)
+
+    def testSquareHoleRightThrough(self):
+        # a hole 4x4 through the block, 2 from the edge: it opens on the
+        # bottom, which is not a part of it
+        self.checkThrough(Part.makeBox(4, 4, 12, FreeCAD.Vector(8, 2, -1)))
+
+    def testRoundHoleRightThrough(self):
+        # a fillet beside a round hole the kernel makes itself, along the rim
+        self.checkThrough(Part.makeCylinder(2, 12, FreeCAD.Vector(10, 4, -1)), fillet=False)
+
+    def testHolesRightThroughInARow(self):
+        holes = [Part.makeCylinder(1, 12, FreeCAD.Vector(x, 3, -1)) for x in (3, 8, 13)]
+        self.checkThrough(holes[0].multiFuse(holes[1:]), fillet=False)
+
+    def testHoleWithItsFarRimDressed(self):
+        # the hole's far rim chamfered by 1: a cone more, taken out with it
+        V = FreeCAD.Vector
+        hole = Part.makeCylinder(2, 12, V(10, 4, -1))
+        self.checkThrough(hole.fuse(Part.makeCone(3, 2, 1, V(10, 4, 0))), fillet=False)
+
+    def testHoleCrossedByAnother(self):
+        # a hole along the block through the hole, open on both ends
+        V = FreeCAD.Vector
+        hole = Part.makeCylinder(2, 12, V(10, 4, -1))
+        for radius in (1, 2):
+            with self.subTest(radius=radius):
+                self.checkThrough(hole.fuse(Part.makeCylinder(radius, 22, V(-1, 4, 3), V(1, 0, 0))),
+                                  sizes=(3.0,), fillet=False)
+
 
 
 def _ribBlock(profile):

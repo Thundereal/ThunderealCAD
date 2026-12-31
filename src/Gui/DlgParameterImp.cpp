@@ -35,6 +35,7 @@
 #endif
 
 #include <iomanip>
+#include <limits>
 #include <boost/regex.hpp>
 #include <boost/algorithm/string/predicate.hpp>
 
@@ -63,6 +64,44 @@
 
 namespace sp = std::placeholders;
 using namespace Gui::Dialog;
+
+namespace {
+
+/// A float as the value list shows it: the fewest digits that read back as the same number
+QString textOfFloat(double value)
+{
+    std::string text;
+    for (int digits = 15; digits <= 17; ++digits) {
+        text = Base::StringUtils::printDouble('g', digits, value);
+        if (Base::StringUtils::toDouble(text.c_str()) == value)
+            break;
+    }
+    return QString::fromStdString(text);
+}
+
+/// Asks for a float, with the decimals a preference is written with. False if it was
+/// cancelled. \a changed: whether another number is in the field than it began with, which
+/// is not \a value itself where that has more decimals.
+bool askForFloat(QWidget *parent, const QString &title, double &value, bool *changed = nullptr)
+{
+    constexpr double most = std::numeric_limits<double>::max();
+    QInputDialog dlg(parent, Qt::MSWindowsFixedSizeDialogHint);
+    dlg.setWindowTitle(title);
+    dlg.setLabelText(QObject::tr("Enter your number:"));
+    dlg.setInputMode(QInputDialog::DoubleInput);
+    dlg.setDoubleDecimals(12);
+    dlg.setDoubleRange(-most, most);
+    dlg.setDoubleValue(value);
+    const double before = dlg.doubleValue();
+    if (dlg.exec() != QDialog::Accepted)
+        return false;
+    value = dlg.doubleValue();
+    if (changed)
+        *changed = value != before;
+    return true;
+}
+
+}  // namespace
 
 static QByteArray _LastParameterSet;
 
@@ -1190,7 +1229,10 @@ void DlgParameterImp::slotParamChanged(ParameterGrp *Param,
             else
                 Value = "false";
         }
-        item->setText(2, QString::fromUtf8(Value));
+        if (Type == ParameterGrp::ParamType::FCFloat)
+            item->setText(2, textOfFloat(Base::StringUtils::toDouble(Value)));
+        else
+            item->setText(2, QString::fromUtf8(Value));
         setValueItemState(item, Qt::Checked);
         paramValue->scrollToItem(item);
     } else if (Name) {
@@ -1816,9 +1858,8 @@ void ParameterValue::onCreateFloatItem()
         }
     }
 
-    double val = QInputDialog::getDouble(this, QObject::tr("New float item"), QObject::tr("Enter your number:"),
-                                         0, -2147483647, 2147483647, 12, &ok, Qt::MSWindowsFixedSizeDialogHint);
-    if ( ok )
+    double val = 0;
+    if ( askForFloat(this, QObject::tr("New float item"), val) )
     {
         ParameterValueItem *pcItem;
         pcItem = new ParameterFloat(this,name,val, _hcGrp);
@@ -2121,19 +2162,18 @@ ParameterFloat::ParameterFloat ( ParameterValue * parent, QString label, double 
     setIcon(0, BitmapFactory().iconFromTheme("Param_Float") );
     setText(0, label);
     setText(1, QStringLiteral("Float"));
-    setText(2, QStringLiteral("%1").arg(value));
+    setText(2, textOfFloat(value));
 }
 
 ParameterFloat::~ParameterFloat() = default;
 
 void ParameterFloat::changeValue()
 {
-    bool ok;
-    double num = QInputDialog::getDouble(treeWidget(), QObject::tr("Change value"), QObject::tr("Enter your number:"),
-                                         text(2).toDouble(), -2147483647, 2147483647, 12, &ok, Qt::MSWindowsFixedSizeDialogHint);
-    if ( ok )
+    double num = text(2).toDouble();
+    bool changed = false;
+    if ( askForFloat(treeWidget(), QObject::tr("Change value"), num, &changed) && changed )
     {
-        setText(2, QStringLiteral("%1").arg(num));
+        setText(2, textOfFloat(num));
         _hcGrp->SetFloat(text(0).toUtf8(), num);
     }
 }

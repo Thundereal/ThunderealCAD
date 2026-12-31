@@ -7512,6 +7512,14 @@ int Document::spellNamesByContent()
     return marked;
 }
 
+namespace
+{
+// Below, beside what it is made of
+std::vector<Property*> keepUnreadPieces(const Document& doc, const std::string& source,
+                                        const std::string& docXml,
+                                        std::vector<NotRestored>& values, std::size_t first = 0);
+}  // namespace
+
 std::vector<App::DocumentObject*>
 Document::importObjects(Base::XMLReader& reader)
 {
@@ -7577,6 +7585,7 @@ Document::_importObjects(Base::XMLReader& reader)
     getFileBlobManager().beginRestore(reader);
 
     Base::ReaderContext rctx(getName());
+    const std::size_t unreadBefore = d->notRead.size();
     std::vector<App::DocumentObject*> objs = readObjects(reader);
     for(auto o : objs) {
         if(o && o->isAttachedToDocument()) {
@@ -7593,6 +7602,8 @@ Document::_importObjects(Base::XMLReader& reader)
     // the time it returns and the importing properties can be served.
     signalImportObjects(objs, reader);
     getFileBlobManager().dispatchPending();
+    // Its text is not at hand, and has the numbers of another table of strings
+    keepUnreadPieces(*this, {}, {}, d->notRead, unreadBefore);
 
     // See restore(): nothing refers to the stand-ins once the files are in.
     d->restoreDefaults.clear();
@@ -11055,6 +11066,45 @@ std::vector<NotRestored> Document::notRead() const
 
 namespace
 {
+/** The entry a piece names, out of what the document was read from: its content,
+ * or what there is of one that is damaged or cannot be read now.
+ */
+void findPieceFile(const std::string& source, std::shared_ptr<Base::ZipFileReader>& archive,
+                   FileBlobManager& blobs, PieceFile& file)
+{
+    if (!Base::isInnerName(file.name)) {
+        return;    // a link's document, or none of this one
+    }
+    std::shared_ptr<const Base::StoredEntry> stored;
+    bool whole = true;
+    if (Base::FileInfo(source).isDir()) {
+        Base::InnerFolder folder(source);
+        const std::string kept = Base::StoredEntry::folderName(file.name);
+        const Base::FileInfo own(source + "/" + file.name);
+        if (own.isFile() && folder.has(file.name)) {
+            stored = Base::FileReader(own).storedEntry();
+        }
+        else if (Base::FileInfo(source + "/" + kept).isFile() && folder.has(kept)) {
+            // One that was damaged when it was saved
+            stored = Base::ZipFileReader(source + "/" + kept).storedEntry(file.name);
+            whole = false;
+        }
+    }
+    else {
+        if (!archive) {
+            archive = std::make_shared<Base::ZipFileReader>(source);
+        }
+        stored = archive->storedEntry(file.name);
+    }
+    std::string bytes;
+    if (stored && whole && stored->fetch() && FileBlobManager::decodeEntry(*stored, bytes)) {
+        file.content = pieceContent(blobs, std::move(bytes));
+    }
+    else {
+        file.stored = std::move(stored);
+    }
+}
+
 /** Of each value of `values` that stands in the XML and could not be read, what is
  * there is kept, and written again by a save (register 1587).
  *
@@ -11062,11 +11112,16 @@ namespace
  * could read, by none. `source`: what the document was read from, and nothing
  * else, as another state of it has other values under the same names; `docXml` is
  * its Document.xml, where that is at hand. The piece is of the schema it was read
- * in, also where a save writes another.
+ * in, also where a save writes another. One that cannot be had, as in an import,
+ * is no value either: nothing is made of the default that shows.
+ *
+ * Gives those that are lost by it.
  */
-void keepUnreadPieces(const Document& doc, const std::string& source, const std::string& docXml,
-                      std::vector<NotRestored>& values)
+std::vector<Property*> keepUnreadPieces(const Document& doc, const std::string& source,
+                                        const std::string& docXml,
+                                        std::vector<NotRestored>& values, std::size_t first)
 {
+    std::vector<Property*> marked;
     struct Wanted
     {
         NotRestored* value;
@@ -11076,7 +11131,8 @@ void keepUnreadPieces(const Document& doc, const std::string& source, const std:
     // An object has a file of its own in a folder; each text is gone over once
     std::map<std::string, UnreadPieces> own;
     UnreadPieces all;
-    for (auto& value : values) {
+    for (std::size_t i = first; i < values.size(); ++i) {
+        auto& value = values[i];
         // A link has what it names still, one that is lost has its file kept, and
         // what was read of one read in part is there to be worked with
         if (value.link || value.kept || value.part || value.view || value.property.empty()) {
@@ -11102,7 +11158,7 @@ void keepUnreadPieces(const Document& doc, const std::string& source, const std:
         }
     }
     if (wanted.empty()) {
-        return;
+        return marked;
     }
     const auto read = [&source](const std::string& entry) {
         std::string bytes;
@@ -11128,30 +11184,37 @@ void keepUnreadPieces(const Document& doc, const std::string& source, const std:
         }
     }
     findUnreadPieces(docXml.empty() ? read("Document.xml") : docXml, all);
+    auto& blobs = doc.getFileBlobManager();
+    std::shared_ptr<Base::ZipFileReader> archive;
+    PieceSource from {blobs, source.empty() ? nullptr : &*doc.getHasher(), {}};
+    from.file = [&](PieceFile& file) {
+        try {
+            findPieceFile(source, archive, blobs, file);
+        }
+        catch (const Base::MemoryException&) {
+            throw;
+        }
+        catch (const Base::Exception& e) {
+            FC_WARN("'" << file.name << "' of " << source << " is not read again: " << e.what());
+        }
+    };
     for (auto& each : all) {
         auto& piece = each.second;
-        if (!piece.found) {
-            continue;
-        }
         const auto& to = wanted.at(each.first);
-        const char* why = nullptr;
-        if (namesAFile(piece.text)) {
-            why = "it names a file";
-        }
-        else if (leansOnStrings(piece.text)) {
-            why = "it has numbers of the strings of the file";
-        }
-        if (why) {
-            FC_WARN(to.prop->getFullName() << " could not be read, and is not kept as it was, as "
-                    << why << ": a save writes what it shows");
-            continue;
-        }
         if (Base::Type::fromName(piece.type.c_str()) == to.prop->getTypeId()) {
             piece.type.clear();
         }
-        to.prop->keepUnread(std::move(piece.text), std::move(piece.type));
-        to.value->kept = true;
+        std::string why;
+        auto lost = keptPiece(std::move(piece), from, why);
+        if (!why.empty()) {
+            FC_WARN(to.prop->getFullName() << " could not be read, nor be kept as it was, as "
+                    << why << ": nothing is made of it until it is given a value");
+        }
+        to.value->kept = lost.xml != nullptr;
+        to.prop->keepUnread(std::move(lost));
+        marked.push_back(to.prop);
     }
+    return marked;
 }
 }  // namespace
 
@@ -11502,7 +11565,11 @@ void Document::restore(Base::XMLReader &reader,
     // -- take theirs straight from the store, which holds it until
     // afterRestore() lets go.
     getFileBlobManager().dispatchPending();
-    keepUnreadPieces(*this, std::exchange(d->restoreSource, {}), d->restoreDocXml, d->notRead);
+    for (auto prop : keepUnreadPieces(*this, std::exchange(d->restoreSource, {}),
+                                      d->restoreDocXml, d->notRead)) {
+        // It may have asked for a file before it failed, to be read in later
+        cancelDeferredFile(prop);
+    }
     // The file is read: what changes from here on is not what it holds
     // (sec 38.14).
     d->restoreWatch = true;
@@ -12794,10 +12861,19 @@ void Document::_putValue(Property& prop, const CapturedValue& value, const Captu
         catch (const Base::Exception& e) {
             // An undo back to a value nobody could read: that one, and not the
             // default its type is left with
-            if (!value.attachments.empty() || namesAFile(value.fragment))
-                throw;
             FC_ERR(prop.getFullName() << " could not be read: " << e.what());
-            prop.keepUnread(value.fragment);
+            auto& blobs = getFileBlobManager();
+            PieceSource from {blobs, &*getHasher(), {}};
+            from.file = [&](PieceFile& file) {
+                for (const auto& each : value.attachments) {
+                    if (each.name == file.name) {
+                        file.content = pieceContent(blobs, each.bytes);
+                        return;
+                    }
+                }
+            };
+            std::string why;
+            prop.keepUnread(keptPiece({true, {}, value.fragment}, from, why));
         }
         return;
     }
@@ -23197,6 +23273,11 @@ void Document::collectFileBlobs(const std::vector<App::DocumentObject*>& objs) c
                 manager.visit(*owner, nullptr);
                 if (!lost && owner->namesLostContent())
                     lost = prop;
+            }
+            // And one kept as it was found, whatever its type
+            const auto unread = prop->lostDocFile();
+            if (unread && unread->xml && !manager.takingOutsideEdits()) {
+                notePiece(*unread, manager, FileBlobManager::referrerOf(prop));
             }
         }
         return lost;

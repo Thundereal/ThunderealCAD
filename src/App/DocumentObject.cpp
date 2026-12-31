@@ -265,9 +265,11 @@ const Property* DocumentObject::unreadInput() const
     getPropertyList(props);
     for (auto prop : props) {
         const auto lost = prop->lostDocFile();
-        if (!lost || !lost->xml || prop->testStatus(Property::Output)
+        if (!lost || !lost->inXml || prop->testStatus(Property::Output)
                 || prop->testStatus(Property::PropOutput) || prop->testStatus(Property::ReadOnly)
                 || prop->testStatus(Property::PropReadOnly)
+                || prop->testStatus(Property::NoRecompute)
+                || prop->testStatus(Property::PropNoRecompute)
                 || prop->isDerivedFrom(PropertyComplexGeoData::getClassTypeId()))
             continue;
         const auto bound = ExpressionEngine.getExpressions();

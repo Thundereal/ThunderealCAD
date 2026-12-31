@@ -48,6 +48,7 @@
 #include "PropertyExpressionEngine.h"
 #include "PropertyRestoreMark.h"
 #include "StringHasher.h"
+#include "UnreadPiece.h"
 
 FC_LOG_LEVEL_INIT("App", true, true)
 
@@ -161,7 +162,8 @@ CapturedValue App::captureValue(const CaptureConfig& config, const Base::Persist
         // shows (Property::keepUnread())
         const Base::LostDocFile* lost = what.lostDocFile();
         if (lost && lost->xml) {
-            writer.Stream() << *lost->xml;
+            writePiece(*lost, writer, *(config.blobs ? config.blobs
+                                                     : &FileBlobManager::managerFor(nullptr)), {});
         }
         else {
             what.Save(writer);

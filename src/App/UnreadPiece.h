@@ -3,11 +3,18 @@
 #ifndef APP_UNREAD_PIECE_H
 #define APP_UNREAD_PIECE_H
 
+#include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include <Base/Persistence.h>
 #include <FCGlobal.h>
+
+#include "FileBlob.h"
+#include "StringHasher.h"
 
 namespace App
 {
@@ -32,12 +39,60 @@ using UnreadPieces = std::map<std::pair<std::string, std::string>, UnreadPiece>;
  */
 AppExport void findUnreadPieces(const std::string& xml, UnreadPieces& wanted);
 
-/// Whether a piece names a file beside it, which it is nothing without
-AppExport bool namesAFile(const std::string& piece);
+/// An entry of the document that a piece names
+struct PieceFile
+{
+    std::string name;
+    /// Its content, written into an entry again; or what there is of it, where it
+    /// is damaged or cannot be read now (Writer::addLostFile())
+    std::shared_ptr<const Base::Persistence> content;
+    std::shared_ptr<const Base::StoredEntry> stored;
+};
 
-/// Whether a piece may have numbers of the document's string table in it (`#1f`),
-/// which a save writes anew with the strings in use, and other numbers
-AppExport bool leansOnStrings(const std::string& piece);
+/** What a piece names and is nothing without, held for the saves that write it
+ * (Base::LostDocFile::xmlNeeds).
+ */
+struct PieceNeeds
+{
+    std::vector<PieceFile> files;
+    /// Of the document's store, by their hashes, and those that cannot be read
+    std::vector<FileBlobHandle> contents;
+    std::vector<std::pair<std::string, std::shared_ptr<const Base::StoredEntry>>> unread;
+    /// Of the document's table, by the numbers in it (`#1f`): held, as a table
+    /// drops the strings nobody has
+    std::vector<StringIDRef> strings;
+};
+
+/// Where a piece was read, and what it names there
+struct PieceSource
+{
+    FileBlobManager& blobs;
+    /// The table its numbers are of; null where the document has other numbers
+    const StringHasher* strings {nullptr};
+    /// Finds the entry of that name: leaves it empty where there is none
+    std::function<void(PieceFile& file)> file;
+};
+
+/// The content of an entry held for a piece
+AppExport std::shared_ptr<const Base::Persistence> pieceContent(FileBlobManager& blobs,
+                                                                std::string bytes);
+
+/** A piece with all it names, for Property::keepUnread(). Without its text, and
+ * `why` says so, where it was found but is no good in this document.
+ */
+AppExport Base::LostDocFile keptPiece(UnreadPiece piece, const PieceSource& from,
+                                      std::string& why);
+
+/// Before the string table is written: the strings the piece has are in use
+AppExport void markPiece(const Base::LostDocFile& lost);
+/// Notes what the piece names in the store for the save in progress
+AppExport void notePiece(const Base::LostDocFile& lost, FileBlobManager& blobs,
+                         const BlobReferrer& referrer);
+/** Writes it, as it was found but for the name of an entry that is taken, and what
+ * it names with it.
+ */
+AppExport void writePiece(const Base::LostDocFile& lost, Base::Writer& writer,
+                          FileBlobManager& blobs, const BlobReferrer& referrer);
 
 }  // namespace App
 

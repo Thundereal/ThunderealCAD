@@ -31,7 +31,9 @@
 #include "Document.h"
 #include "Property.h"
 #include "PropertyContainer.h"
+#include "FileBlobManager.h"
 #include "TransactionValue.h"
+#include "UnreadPiece.h"
 
 
 FC_LOG_LEVEL_INIT("App",true,true)
@@ -365,6 +367,9 @@ void PropertyContainer::beforeSave(Base::Writer &writer) const
             it = Map.erase(it);
         } else {
             prop->beforeSave(writer);
+            if (const auto lost = prop->lostDocFile()) {
+                markPiece(*lost);
+            }
             ++it;
         }
     }
@@ -541,9 +546,14 @@ void PropertyContainer::Save (Base::Writer &writer) const
                 // means to proceed instead of aborting the write operation.
                 if (lost && lost->xml) {
                     // As it was found: this program could not read it
-                    writer.Stream() << *lost->xml;
+                    writePiece(*lost, writer, FileBlobManager::managerFor(this),
+                               FileBlobManager::referrerOf(it.second));
                 }
                 else {
+                    if (lost && lost->inXml && !writer.isCapturing()) {
+                        FC_WARN(it.second->getFullName() << " could not be read, nor be kept as "
+                                "it was: what is saved has it as it shows");
+                    }
                     it.second->Save(writer);
                 }
             }

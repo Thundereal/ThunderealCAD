@@ -497,16 +497,16 @@ std::string Property::lostValueName() const
     return hasName() ? getName() : "value";
 }
 
-void Property::keepUnread(std::string xml, std::string type)
+void Property::keepUnread(Base::LostDocFile piece)
 {
-    Base::LostDocFile lost(hasName() ? getName() : "value",
-                           std::shared_ptr<const Base::StoredEntry>());
-    lost.xml = std::make_shared<const std::string>(std::move(xml));
-    lost.xmlType = std::move(type);
+    Base::LostDocFile lost = std::move(piece);
+    lost.name = hasName() ? getName() : "value";
+    lost.unreadable = true;
+    lost.inXml = true;
     // What was read of it before it failed is not the value: a type that has a file
     // of its own empties itself
     docFileNotThere(lost);
-    if (!_lostDocFile || !_lostDocFile->xml) {
+    if (!_lostDocFile || !_lostDocFile->inXml) {
         setLostDocFile(lost);
     }
 }

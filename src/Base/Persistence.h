@@ -115,11 +115,15 @@ struct LostDocFile
     bool unreadable {false};
     /// Then what is there, if that could be had
     std::shared_ptr<const StoredEntry> stored;
-    /// Of a value that has no file, and stands in the XML itself: what is there,
-    /// all inside its `<Property>`. A save writes that (register 1587)
+    /// It is no file: the value stands in the XML itself (register 1587)
+    bool inXml {false};
+    /// Then what is there, all inside its `<Property>`, which a save writes. Null
+    /// where that could not be kept
     std::shared_ptr<const std::string> xml;
     /// The type `xml` has there, where the value is of another one now
     std::string xmlType;
+    /// What `xml` names and is nothing without: files, strings (App::PieceNeeds)
+    std::shared_ptr<const void> xmlNeeds;
 };
 
 /// Persistence class and root of the type system

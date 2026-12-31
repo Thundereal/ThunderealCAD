@@ -3748,6 +3748,37 @@ void FileBlobManager::unreadRestored(const std::string& name, const std::string&
     file.stored = std::move(stored);
 }
 
+bool FileBlobManager::decodeEntry(const Base::StoredEntry& entry, std::string& bytes)
+{
+    BlobRawMember member;
+    member.method = entry.method;
+    member.crc = entry.crc;
+    member.size = entry.size;
+    member.data = entry.data;
+    return decodeMember(member, bytes)
+        && entry.crc
+            == static_cast<std::uint32_t>(
+                   crc32_z(0, reinterpret_cast<const Bytef*>(bytes.data()), bytes.size()));
+}
+
+FileBlobHandle FileBlobManager::contentNamed(const std::string& hash,
+                                             std::shared_ptr<const Base::StoredEntry>& unread)
+{
+    auto blob = find(hash);
+    if (!blob && _source) {
+        blob = _source(hash);
+    }
+    if (!blob) {
+        readUntold();
+        blob = untold(hash);
+    }
+    if (!blob) {
+        unread = lostFile(hash).stored;
+        noteLost(hash);
+    }
+    return blob;
+}
+
 std::shared_ptr<const Base::StoredEntry>
 FileBlobManager::storedEntry(const FileBlobHandle& blob) const
 {

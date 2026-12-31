@@ -290,6 +290,8 @@ public:
      */
     static bool readArchiveMember(const std::string& path, const std::string& name,
                                   std::string& bytes);
+    /// The content of an entry as an archive has it; false where it is damaged
+    static bool decodeEntry(const Base::StoredEntry& entry, std::string& bytes);
     /** Every blob member of the archive, by member name (without the
      * prefix): its hash and referrers as the archive's content index lists
      * them. A member the index does not list -- or every member, when there
@@ -377,6 +379,13 @@ public:
      */
     void noteUnread(const std::string& hash, std::shared_ptr<const Base::StoredEntry> stored,
                     const BlobReferrer& referrer);
+    /** The content of this hash that the document read, for one that names it and
+     * is no referrer the store serves. Null where it cannot be read, then `unread`
+     * is what there is of it, or is not in the document: a file of a folder that
+     * has the hash stays there.
+     */
+    FileBlobHandle contentNamed(const std::string& hash,
+                                std::shared_ptr<const Base::StoredEntry>& unread);
     /// A blob's file as an archive has it; null when it cannot be read
     std::shared_ptr<const Base::StoredEntry> storedEntry(const FileBlobHandle& blob) const;
     /** Take back a reference noted for the save in progress.

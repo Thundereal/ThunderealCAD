@@ -519,11 +519,11 @@ public:
      */
     virtual void takeLostDocFile(const Property &from);
     /** The value stands in the XML and could not be read: it is lost, as one whose
-     * file is, and `xml` is what a save writes for it, until it is given one.
-     * `type`: under that one, as a property's is changed by a newer program, which
-     * reads the old one its own way.
+     * file is, until it is given one, and `piece` is what a save writes for it
+     * (App::keptPiece()). One without its text, where that could not be kept, is
+     * lost all the same: nothing is made of the default it shows.
      */
-    void keepUnread(std::string xml, std::string type = {});
+    void keepUnread(Base::LostDocFile piece);
     /// Whose value is lost, and that it is, for who sees the document
     std::string whyLost() const;
     /// Whether any value ever was, in this process: what asks each object first

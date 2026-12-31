@@ -90,14 +90,24 @@ def preselected():
         return ""
 
 
-def under(at, wait=12):
+def until(done, most=0.5):
+    """Until it is so, `most` seconds at the longest"""
+    end = time.monotonic() + most
+    while not done() and time.monotonic() < end:
+        pump(1)
+
+
+def under(at, want=""):
     """What is preselected with the pointer at a point of the main window, come
-    to from well off it"""
+    to from well off it; `want`, or anything, is waited for. A pick follows the
+    one before after 0.1 s at the earliest (View/PreSelectionDelay), and so does
+    the end of what was lit: that is waited for first"""
     win = mw().windowHandle()
     QtTest.QTest.mouseMove(win, QtCore.QPoint(at.x() + 70, at.y() + 70))
     pump(4)
+    until(lambda: not preselected())
     QtTest.QTest.mouseMove(win, at)
-    pump(wait)
+    until(lambda: preselected() and want.lower() in preselected().lower())
     return preselected()
 
 
@@ -111,7 +121,7 @@ def places(at, way, reach):
 def width(at, way, want, reach=16):
     """At how many points in a row across `at` the pointer has `want` lit"""
     # in a sketch being edited an element is preselected as "edge1"
-    hits = [want.lower() in under(p).lower() for p in places(at, way, reach)]
+    hits = [want.lower() in under(p, want).lower() for p in places(at, way, reach)]
     if True not in hits:
         return 0, hits
     first, last = hits.index(True), len(hits) - 1 - hits[::-1].index(True)

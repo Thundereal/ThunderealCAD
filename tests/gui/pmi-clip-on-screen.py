@@ -203,6 +203,8 @@ def grab(gview, at, direction, kind):
     x0, y0 = gview.getPointOnViewport(at)
     x1, y1 = gview.getPointOnViewport(at + direction * 10)
     n = math.hypot(x1 - x0, y1 - y0)
+    # as far as a whole point may be off; none where a point is a pixel, the arrow is thin
+    rim = math.ceil(2 * (gview.graphicsView().devicePixelRatioF() - 1))
     ux, uy = (x1 - x0) / n, (y1 - y0) / n
     best = []
     for r in range(100, 14, -1):
@@ -210,7 +212,7 @@ def grab(gview, at, direction, kind):
             x, y = x0 + r * ux - a * uy, y0 + r * uy + a * ux
             x, y = int(round(x)), int(round(y))
             if all(dragger_at(gview, x + i, y + j) == kind
-                   for i, j in ((0, 0), (-2, 0), (2, 0), (0, -2), (0, 2))):
+                   for i, j in ((0, 0), (-rim, 0), (rim, 0), (0, -rim), (0, rim))):
                 best.append((abs(a), -r, x, y))
     return min(best)[2:] if best else None
 

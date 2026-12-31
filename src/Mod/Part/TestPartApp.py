@@ -76,6 +76,7 @@ from parttests.EntryLengthTest import EntryLengthTest
 from parttests.LostFileSaveTest import LostFileSaveTest
 from parttests.FolderValuesTest import FolderValuesTest
 from parttests.HeldAtTheOpenTest import HeldAtTheOpenTest
+from parttests.UnreadPieceTest import UnreadPieceTest
 from parttests.LostFileReadersTest import LostFileReadersTest
 from parttests.OtherLanguageTest import OtherLanguageTest
 from parttests.UnreadFileTest import UnreadFileTest

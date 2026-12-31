@@ -15,7 +15,13 @@ frame:
   - cleared, and changed again after: not lit; another box lit instead: the
     first not, whichever changes;
   - lit and hidden, lit and deleted: nothing lit is left, and no crash;
-  - selected and changed: in the selection's colour still.
+  - selected and changed: in the selection's colour still;
+  - the pointer resting on an ordinary box's own line in the tree while a script
+    changes it: lit still, with the keyboard in the tree as well (register 1552:
+    the tree is hidden and shown again when it is brought up to date, and that
+    was taken for the pointer coming to it);
+  - the pointer going from the view to the tree, and a panel coming up under the
+    resting pointer: what the view had lit is lit no more.
 
   scripts/gui-test.sh tests/gui/lit-from-tree-stays-lit.py /tmp/lit-from-tree
 """
@@ -191,6 +197,80 @@ def ordinary(kind):
     settle(0.4)
 
 
+def lit_now():
+    return Gui.Selection.getPreselection().ObjectName
+
+
+def own_line(kind):
+    """The pointer rests on the box's line in the tree"""
+    doc = App.newDocument("TreeLine" + kind)
+    a = doc.addObject("Part::Box", "OwnLine")
+    a.ViewObject.LineWidth = 3
+    a.ViewObject.LineColor = (0.6, 0.0, 0.0)
+    doc.recompute()
+    look()
+    Gui.ActiveDocument.ActiveView.getCameraNode().height.setValue(70)
+    away()
+
+    def lit():
+        return lit_now() == a.Name and same(colour(edge_of(a, 0)), LIT)
+
+    def state():
+        return lit_now(), colour(edge_of(a, 0))
+
+    on_line(a.Label)
+    if not check("%s: the pointer on a box's line in the tree lights it" % kind, lit(), state()):
+        return
+    a.ViewObject.LineWidth = 4
+    settle(0.8)
+    check("%s: ... still when a script changed its line width" % kind, lit(), state())
+    on_line(a.Label)
+    a.Placement.Base = V(5, 0, 0)
+    doc.recompute()
+    settle(0.8)
+    check("%s: ... still when a script moved it" % kind, lit(), state())
+    tree, _at = tree_point(a.Label)
+    Gui.getMainWindow().activateWindow()
+    tree.setFocus()
+    on_line(a.Label)
+    had = tree.hasFocus()
+    a.ViewObject.LineWidth = 3
+    settle(0.8)
+    check("%s: ... still with the keyboard in the tree, which has it after" % kind,
+          had and lit() and tree.hasFocus(), (had, tree.hasFocus()) + state())
+    QtGui.QCursor.setPos(port().mapToGlobal(QtCore.QPoint(40, port().height() - 40)))
+    away()
+    check("%s: the pointer out of the tree: not lit" % kind, not lit_now(), state())
+
+    def over_the_box():
+        at = V(10, 5, 10)
+        QtGui.QCursor.setPos(port().mapToGlobal(pixel(at)))
+        hover(at)
+        settle(0.5)
+        return lit_now()
+
+    first = over_the_box()
+    off_line(a.Label)
+    check("%s: from the view to the tree: what the view lit is lit no more" % kind,
+          first == a.Name and not lit_now(), (first, lit_now()))
+    first = over_the_box()
+    main = Gui.getMainWindow()
+    panel = QtWidgets.QFrame(main)
+    panel.setAutoFillBackground(True)
+    at = main.mapFromGlobal(QtGui.QCursor.pos())
+    panel.setGeometry(at.x() - 40, at.y() - 40, 80, 80)
+    panel.show()
+    panel.raise_()
+    settle(0.5)
+    check("%s: a panel comes up under the resting pointer: lit no more" % kind,
+          first == a.Name and not lit_now(), (first, lit_now()))
+    panel.hide()
+    panel.deleteLater()
+    away()
+    App.closeDocument(doc.Name)
+    settle(0.4)
+
+
 def run():
     saved = (RENDER.GetString("Type", "Default"), VIEW.GetInt("AntiAliasing", 3))
     try:
@@ -207,6 +287,7 @@ def run():
             settle(0.5)
             dimension(kind)
             ordinary(kind)
+            own_line(kind)
         check("nothing was reported as an error", not reported, reported[:3])
     except Exception:
         note("FAIL exception | " + traceback.format_exc().replace("\n", " | "))

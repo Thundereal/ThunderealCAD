@@ -511,7 +511,8 @@ public:
               const int arrays,
               const intptr_t * offsets = NULL,
               const int32_t * counts = NULL,
-              int32_t drawcount = 0);
+              int32_t drawcount = 0,
+              GLenum target = 0);
 
   void renderImmediate(const cc_glglue * glue,
                        const GLint * indices,
@@ -1668,6 +1669,13 @@ SoFCVertexCacheP::render(SoState *state,
   intptr_t offset;
   int32_t count;
 
+  // GL's line stipple begins anew at each segment of GL_LINES
+  if (indexer->getTarget() == GL_LINES && glIsEnabled(GL_LINE_STIPPLE)
+      && indexer->getLineStrip(part, offset, count)) {
+    render(state, indexer, arrays, &offset, &count, 1, GL_LINE_STRIP);
+    return;
+  }
+
   if (!indexer->getNumParts()) {
     count = unit;
     if ((part+1) * unit > indexer->getNumIndices())
@@ -1700,7 +1708,8 @@ SoFCVertexCacheP::render(SoState * state,
                          const int arrays,
                          const intptr_t * offsets,
                          const int32_t * counts,
-                         int32_t drawcount)
+                         int32_t drawcount,
+                         GLenum target)
 {
   if (!indexer || !indexer->getNumIndices()) return;
   if (!this->vertexarray) return;
@@ -1742,7 +1751,7 @@ SoFCVertexCacheP::render(SoState * state,
   int vnum = this->vertexarray.getLength();
   if (SoFCVBO::shouldCreateVBO(state, contextid, vnum)) {
     this->enableVBOs(state, glue, contextid, color, normal, texture, enabled, lastenabled);
-    indexer->render(state, glue, true, contextid, offsets, counts, drawcount);
+    indexer->render(state, glue, true, contextid, offsets, counts, drawcount, target);
     this->disableVBOs(glue, color, normal, texture, enabled, lastenabled);
   } else if (SoFCVBO::shouldRenderAsVertexArrays(state, contextid, vnum)) {
     this->enableArrays(glue, color, normal, texture, enabled, lastenabled);
@@ -1754,14 +1763,14 @@ SoFCVertexCacheP::render(SoState * state,
         int32_t count = counts[i];
         intptr_t offset = offsets[i] >> typeshift;
         offset = (intptr_t)(indexer->getIndices() + offset);
-        indexer->render(state, glue, false, contextid, &offset, &count, 1);
+        indexer->render(state, glue, false, contextid, &offset, &count, 1, target);
       }
     }
     this->disableArrays(glue, color, normal, texture, enabled, lastenabled);
   }
   else {
     // fall back to immediate mode rendering
-    glBegin(indexer->getTarget());
+    glBegin(target ? target : indexer->getTarget());
     if (!drawcount) {
       this->renderImmediate(glue,
                             indexer->getIndices(),

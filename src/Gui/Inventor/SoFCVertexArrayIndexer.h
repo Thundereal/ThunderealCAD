@@ -95,7 +95,8 @@ public:
               uint32_t vbocontextid,
               const intptr_t * offsets = NULL,
               const int32_t * counts = NULL,
-              int32_t draw_count = 0);
+              int32_t draw_count = 0,
+              GLenum target = 0);
 
   const IndexArray & getIndexArray() const { return indexarray; }
 
@@ -107,6 +108,10 @@ public:
 
   int getNumParts(void) const;
   const int * getPartOffsets(void) const;
+
+  /// Where a line part is kept as one GL_LINE_STRIP, see sort_lines(): the
+  /// offset in bytes. False if no part of this shape is a poly line.
+  bool getLineStrip(int part, intptr_t & offset, int32_t & count) const;
 
   GLenum getTarget(void) const {return this->target;}
 

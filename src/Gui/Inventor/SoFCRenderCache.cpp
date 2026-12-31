@@ -2994,6 +2994,19 @@ SoFCRenderCache::buildHighlightCache(SbFCMap<int, VertexCachePtr> &sharedcache,
 
       VertexCacheEntry newentry(ventry);
 
+      // One edge is drawn as a range of the shape's own cache. A cache for
+      // each of the edges selected had every backend keep the whole shape's
+      // vertices once more: 15 GB for the 6000 edges of a plate with 2000
+      // holes (register 1551)
+      auto setLinePart = [&newentry](int line) {
+        if (newentry.cache->getPartialLineParts().empty()) {
+          newentry.partidx = line;
+          return;
+        }
+        newentry.cache = new SoFCVertexCache(*newentry.cache);
+        newentry.cache->addLines(SbFCVector<int>(1, line));
+      };
+
       auto addWholeOnTop = [&](bool partial = false) {
         if (!wholeontop)
           return;
@@ -3112,20 +3125,17 @@ SoFCRenderCache::buildHighlightCache(SbFCMap<int, VertexCachePtr> &sharedcache,
         }
         else if (ld) {
           addWholeOnTop();
-          if (ld->getLineIndex() >= 0) {
-            // Because of possible line strip, we do not use partidx for
-            // partial rendering
-            //
-            // newentry.partidx = ld->getLineIndex();
-            newentry.cache = new SoFCVertexCache(*newentry.cache);
-            newentry.cache->addLines(SbFCVector<int>(1, ld->getLineIndex()));
-          } else
+          if (ld->getLineIndex() >= 0)
+            setLinePart(ld->getLineIndex());
+          else
             continue;
         }
         else if (d) {
           addWholeOnTop();
           const auto & indices = d->getIndices(SoFCDetail::Edge);
-          if (indices.size() && *indices.begin()>=0) {
+          if (indices.size() == 1 && *indices.begin() >= 0) {
+            setLinePart(*indices.begin());
+          } else if (indices.size() && *indices.begin()>=0) {
             newentry.cache = new SoFCVertexCache(*newentry.cache);
             newentry.cache->addLines(indices);
           } else

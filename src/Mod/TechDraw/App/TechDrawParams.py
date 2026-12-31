@@ -130,9 +130,9 @@ Params = [
               "was a width on the paper: a stored Mark Fuzz is converted once."),
     ParamBool('PageActivatesWorkbench', True, subpath='General',
         title = "Switch to TechDraw with a page",
-        doc = "Working on a drawing page brings up the TechDraw workbench, and any\n"
-              "other view brings back the workbench used there before, also side by\n"
-              "side in one tab. Nothing changes during an edit, with a task panel\n"
+        doc = "Working on a drawing page brings up the TechDraw workbench, and any "
+              "other view brings back the workbench used there before, also side by "
+              "side in one tab. Nothing changes during an edit, with a task panel "
               "open or while a tool runs. Off, the workbench stays as you set it."),
     ParamBool('PickByKind', True, subpath='General',
         title = "Pick By Kind",

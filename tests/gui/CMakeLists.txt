@@ -6215,6 +6215,9 @@ fc_add_gui_test(GuiRecoveryWithoutAPart_tests_run
                 recovery-without-a-part.py
                 --timeout 180)
 
+# A drawing page stays where it is as its view gets another size, with the pointer over it
+fc_add_gui_test(GuiTdPageStaysInItsView_tests_run td-page-stays-in-its-view.py --timeout 120)
+
 # A drawing page exported where the file cannot be written -- read-only, held by
 # another program, no such folder -- says so and leaves what was there; as PDF
 # it was drawn on a painter that had not started (registers 902, 910)

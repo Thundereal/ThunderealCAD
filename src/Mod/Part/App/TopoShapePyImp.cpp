@@ -75,6 +75,7 @@
 
 #include <App/PropertyStandard.h>
 #include <Base/FileInfo.h>
+#include <Base/PyText.h>
 #include <Base/GeometryPyCXX.h>
 #include <Base/MatrixPy.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
@@ -2336,7 +2337,7 @@ PyObject* TopoShapePy::makeHLR(PyObject *args, PyObject *kwds) const
                 throw Py::ValueError("Unknown edge type: " + name);
         };
         if (PyUnicode_Check(pTypes)) {
-            addType(PyUnicode_AsUTF8(pTypes));
+            addType(Base::pyUtf8(pTypes));
         }
         else {
             Py::Sequence seq(pTypes);

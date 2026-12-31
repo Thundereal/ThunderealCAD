@@ -37,6 +37,7 @@
 #endif
 
 #include <Base/Interpreter.h>
+#include <Base/PyText.h>
 #include <Base/QtTools.h>
 #include <App/Color.h>
 
@@ -506,8 +507,8 @@ PythonConsole::PythonConsole(QWidget *parent)
         PySys_SetObject("stdin", d->_stdinPy);
     }
 
-    const char* version  = PyUnicode_AsUTF8(PySys_GetObject("version"));
-    const char* platform = PyUnicode_AsUTF8(PySys_GetObject("platform"));
+    const char* version  = Base::pyUtf8(PySys_GetObject("version"));
+    const char* platform = Base::pyUtf8(PySys_GetObject("platform"));
     d->info = QStringLiteral("Python %1 on %2\n"
     "Type 'help', 'copyright', 'credits' or 'license' for more information.")
     .arg(QString::fromUtf8(version), QString::fromUtf8(platform));

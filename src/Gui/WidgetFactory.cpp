@@ -38,6 +38,7 @@
 
 #include <App/Application.h>
 #include <Base/Console.h>
+#include <Base/PyText.h>
 #include <Base/Exception.h>
 #include <Base/Interpreter.h>
 
@@ -636,7 +637,7 @@ Py::Object PyResource::setValue(const Py::Tuple& args)
 
     QVariant v;
     if (PyUnicode_Check(psValue)) {
-        v = QString::fromUtf8(PyUnicode_AsUTF8(psValue));
+        v = QString::fromUtf8(Base::pyUtf8(psValue));
 
     }
     else if (PyLong_Check(psValue)) {
@@ -653,7 +654,7 @@ Py::Object PyResource::setValue(const Py::Tuple& args)
             PyObject* item = PyList_GetItem(psValue, i);
             if (!PyUnicode_Check(item))
                 continue;
-            const char* pItem = PyUnicode_AsUTF8(item);
+            const char* pItem = Base::pyUtf8(item);
             str.append(QString::fromUtf8(pItem));
         }
 

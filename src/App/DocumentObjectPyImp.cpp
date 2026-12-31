@@ -25,6 +25,7 @@
 #include <boost/algorithm/string/predicate.hpp>
 
 #include <Base/GeometryPyCXX.h>
+#include <Base/PyText.h>
 #include <Base/MatrixPy.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 
@@ -115,7 +116,7 @@ PyObject*  DocumentObjectPy::addProperty(PyObject *args, PyObject *kwd)
         if (enumVals && PySequence_Check(enumVals)) {
             std::vector<std::string> enumValsAsVector;
             for (Py_ssize_t i = 0; i < PySequence_Length(enumVals); ++i) {
-                enumValsAsVector.emplace_back(PyUnicode_AsUTF8(PySequence_GetItem(enumVals,i)));
+                enumValsAsVector.emplace_back(Base::pyUtf8(PySequence_GetItem(enumVals,i)));
             }
             propEnum->setEnums(enumValsAsVector);
         }
@@ -384,7 +385,7 @@ PyObject*  DocumentObjectPy::setExpression(PyObject * args)
         Py_Return;
     }
     else if (PyUnicode_Check(expr)) {
-        const char * exprStr = PyUnicode_AsUTF8(expr);
+        const char * exprStr = Base::pyUtf8(expr);
         std::shared_ptr<Expression> shared_expr(Expression::parse(getDocumentObjectPtr(), exprStr));
         if (shared_expr && comment)
             shared_expr->comment = comment;
@@ -641,7 +642,7 @@ PyObject* DocumentObjectPy::getSubObject(PyObject *args, PyObject *keywds)
     bool single = true;
 
     if (PyUnicode_Check(obj)) {
-        subs.emplace_back(PyUnicode_AsUTF8(obj));
+        subs.emplace_back(Base::pyUtf8(obj));
     }
     else if (PySequence_Check(obj)) {
         single = false;
@@ -649,7 +650,7 @@ PyObject* DocumentObjectPy::getSubObject(PyObject *args, PyObject *keywds)
         for (Py::Sequence::iterator it = shapeSeq.begin(); it != shapeSeq.end(); ++it) {
             Py::Object item(*it);
             if (PyUnicode_Check(item.ptr())) {
-                subs.emplace_back(PyUnicode_AsUTF8(item.ptr()));
+                subs.emplace_back(Base::pyUtf8(item.ptr()));
             }
             else {
                 PyErr_SetString(PyExc_TypeError, "non-string object in sequence");

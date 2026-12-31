@@ -24,6 +24,7 @@
 
 #include <App/DocumentObjectPy.h>
 #include <Base/QuantityPy.h>
+#include <Base/PyText.h>
 #include <Base/Tools.h>
 #include <Base/VectorPy.h>
 #include <Mod/Part/App/GeometryPy.h>
@@ -56,7 +57,7 @@ int constraintIndex(const Sketch3DObject* sketch, PyObject* key)
         return i;
     }
     if (PyUnicode_Check(key)) {
-        std::string name = PyUnicode_AsUTF8(key);
+        std::string name = Base::pyUtf8(key);
         const auto& vals = sketch->Constraints.getValues();
         for (std::size_t i = 0; i < vals.size(); ++i) {
             if (PropertyConstraintList::getConstraintName(vals[i]->Name, static_cast<int>(i))

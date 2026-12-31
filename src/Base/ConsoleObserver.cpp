@@ -34,6 +34,7 @@
 #include <frameobject.h>
 
 #include "ConsoleObserver.h"
+#include "PyText.h"
 #include "Interpreter.h"
 
 
@@ -357,7 +358,7 @@ std::stringstream& LogLevel::prefix(std::stringstream& str, const char* src, int
         if (frame) {
             int pyline = PyFrame_GetLineNumber(frame);
 #if PY_VERSION_HEX < 0x030b0000
-            pysrc = PyUnicode_AsUTF8(frame->f_code->co_filename);
+            pysrc = Base::pyUtf8(frame->f_code->co_filename);
 #else
             PyCodeObject* code = PyFrame_GetCode(frame);
             pysrc = PyUnicode_AsUTF8(code->co_filename);
@@ -440,7 +441,7 @@ const char *LogLevel::checkPyFrame(int level, const char *msg, std::string &buf)
     if (frame) {
         int line = PyFrame_GetLineNumber(frame);
 #if PY_VERSION_HEX < 0x030b0000
-        buf = PyUnicode_AsUTF8(frame->f_code->co_filename);
+        buf = Base::pyUtf8(frame->f_code->co_filename);
 #else
         PyCodeObject* code = PyFrame_GetCode(frame);
         buf = PyUnicode_AsUTF8(code->co_filename);

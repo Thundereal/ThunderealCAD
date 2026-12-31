@@ -24,6 +24,7 @@
 #include "PreCompiled.h"
 
 #include <Base/Console.h>
+#include <Base/PyText.h>
 #include <Base/FileInfo.h>
 #include <Base/Interpreter.h>
 #include <Base/Stream.h>
@@ -96,7 +97,7 @@ PyObject*  DocumentPy::addProperty(PyObject *args, PyObject *kwd)
         if (enumVals && PySequence_Check(enumVals)) {
             std::vector<std::string> enumValsAsVector;
             for (Py_ssize_t i = 0; i < PySequence_Length(enumVals); ++i) {
-                enumValsAsVector.emplace_back(PyUnicode_AsUTF8(PySequence_GetItem(enumVals,i)));
+                enumValsAsVector.emplace_back(Base::pyUtf8(PySequence_GetItem(enumVals,i)));
             }
             propEnum->setEnums(enumValsAsVector);
         }
@@ -562,7 +563,7 @@ PyObject*  DocumentPy::removeObjects(PyObject *args)
             PyErr_SetString(PyExc_TypeError, errmsg);
             return nullptr;
         }
-        names.push_back(PyUnicode_AsUTF8(seq[i].ptr()));
+        names.push_back(Base::pyUtf8(seq[i].ptr()));
     }
     getDocumentPtr()->removeObjects(names);
     Py_Return;
@@ -681,7 +682,7 @@ PyObject*  DocumentPy::openTransaction(PyObject *args)
         cmd = "<empty>";
     }
     else if (PyUnicode_Check(value)) {
-        cmd = PyUnicode_AsUTF8(value);
+        cmd = Base::pyUtf8(value);
     }
     else {
         PyErr_SetString(PyExc_TypeError, "string or unicode expected");
@@ -3000,7 +3001,7 @@ PyObject* DocumentPy::getTempFileName(PyObject *args)
 
     std::string string;
     if (PyUnicode_Check(value)) {
-        string = PyUnicode_AsUTF8(value);
+        string = Base::pyUtf8(value);
     }
     else {
         std::string error = std::string("type must be a string!");

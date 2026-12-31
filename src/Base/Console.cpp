@@ -39,6 +39,7 @@
 #endif
 
 #include "Interpreter.h"
+#include "PyText.h"
 #include "Console.h"
 #include "Exception.h"
 #include "PyObjectBase.h"
@@ -700,12 +701,12 @@ PyObject* FC_PYCONSOLE_MSG(std::function<void(const char*, const char*)> func, P
         const char* outstr = nullptr;
 
         if (PyUnicode_Check(pystr)) {
-            outstr = PyUnicode_AsUTF8(pystr);
+            outstr = Base::pyUtf8(pystr);
         }
         else {
             unicode = PyObject_Str(pystr);
             if (unicode) {
-                outstr = PyUnicode_AsUTF8(unicode);
+                outstr = Base::pyUtf8(unicode);
             }
         }
         Py_XDECREF(unicode);

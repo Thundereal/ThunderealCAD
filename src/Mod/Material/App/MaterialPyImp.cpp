@@ -25,6 +25,7 @@
 #include <QMetaType>
 
 #include <Base/Quantity.h>
+#include <Base/PyText.h>
 #include <Base/QuantityPy.h>
 #include <CXX/Objects.hxx>
 #include <Gui/MetaTypes.h>
@@ -566,7 +567,7 @@ PyObject* MaterialPy::setAppearanceValue(PyObject* args)
 
     if (PyUnicode_Check(value)) {
         getMaterialPtr()->setAppearanceValue(QString::fromStdString(name),
-                                             QString::fromUtf8(PyUnicode_AsUTF8(value)));
+                                             QString::fromUtf8(Base::pyUtf8(value)));
     }
     else if (PyList_Check(value) || PyTuple_Check(value)) {
         // A List, FileList or ImageList property: the shader graph's names

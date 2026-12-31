@@ -31,6 +31,7 @@
 #include <vector>
 
 #include <Base/Console.h>
+#include <Base/PyText.h>
 
 #include <Base/Interpreter.h>
 
@@ -120,7 +121,7 @@ PyObject* guestProxyRepr(PyObject* self)
 {
     auto* o = reinterpret_cast<GuestProxyObject*>(self);
     PyObject* mod = PyObject_GetAttrString(self, "__module__");
-    const char* modName = mod && PyUnicode_Check(mod) ? PyUnicode_AsUTF8(mod) : "?";
+    const char* modName = mod && PyUnicode_Check(mod) ? Base::pyUtf8(mod) : "?";
     PyObject* r = PyUnicode_FromFormat("<guest proxy %s.%s #%llu>", modName,
                                        Py_TYPE(self)->tp_name,
                                        static_cast<unsigned long long>(o->id));

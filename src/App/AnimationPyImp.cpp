@@ -16,6 +16,7 @@
 #include <array>
 
 #include <Base/PyWrapParseTupleAndKeywords.h>
+#include <Base/PyText.h>
 
 #include "Animation.h"
 #include "Document.h"
@@ -35,7 +36,7 @@ Anim::Easing easingOf(PyObject* obj)
 {
     Anim::Easing e;
     if (PyUnicode_Check(obj)) {
-        Anim::fromName(PyUnicode_AsUTF8(obj), e.type);
+        Anim::fromName(Base::pyUtf8(obj), e.type);
         return e;
     }
     Py::Sequence seq(obj);
@@ -237,7 +238,7 @@ bool handleOf(PyObject* arg, const Anim::Handle& now, std::size_t size, Anim::Ha
 {
     out = now;
     if (PyUnicode_Check(arg)) {
-        Anim::fromName(PyUnicode_AsUTF8(arg), out.type);
+        Anim::fromName(Base::pyUtf8(arg), out.type);
         return false;
     }
     Py::Sequence seq(arg);
@@ -472,7 +473,7 @@ PyObject* AnimationPy::setTrack(PyObject* args, PyObject* kwds)
         }
         if (extrap != Py_None) {
             if (PyUnicode_Check(extrap)) {
-                Anim::fromName(PyUnicode_AsUTF8(extrap), o.before);
+                Anim::fromName(Base::pyUtf8(extrap), o.before);
                 o.after = o.before;
             }
             else {
@@ -639,7 +640,7 @@ Animation* childOf(Animation* anim, PyObject* obj)
         o = static_cast<DocumentObjectPy*>(obj)->getDocumentObjectPtr();
     }
     else if (PyUnicode_Check(obj)) {
-        o = anim->getDocument()->getObject(PyUnicode_AsUTF8(obj));
+        o = anim->getDocument()->getObject(Base::pyUtf8(obj));
     }
     auto child = freecad_dynamic_cast<Animation>(o);
     if (!child) {

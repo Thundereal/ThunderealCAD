@@ -35,6 +35,7 @@
 #include <sstream>
 
 #include <Base/Console.h>
+#include <Base/PyText.h>
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
 #include <Base/Interpreter.h>
@@ -556,7 +557,7 @@ PyObject* Application::sLoadFile(PyObject * /*self*/, PyObject *args)
             // therefore use its representation in the Python code string
             PyObject *pathObj = PyUnicode_FromString(path);
             PyObject *pathReprObj = PyObject_Repr(pathObj);
-            const char *pathRepr = PyUnicode_AsUTF8(pathReprObj);
+            const char *pathRepr = Base::pyUtf8(pathReprObj);
 
             str << "import " << module << std::endl;
             if (fi.hasExtension("FCStd") || fi.hasExtension("TStd"))
@@ -1558,7 +1559,7 @@ PyObject *Application::sSetLogLevel(PyObject * /*self*/, PyObject *args)
             Py_Return;
         }
         if (PyUnicode_Check(pcObj)) {
-            const char *pstr = PyUnicode_AsUTF8(pcObj);
+            const char *pstr = Base::pyUtf8(pcObj);
             if(strcmp(pstr,"Log") == 0)
                 l = FC_LOGLEVEL_LOG;
             else if(strcmp(pstr,"Warning") == 0)
@@ -2179,7 +2180,7 @@ App::Document* libraryDocArg(PyObject* pyDoc)
     if (PyObject_TypeCheck(pyDoc, &DocumentPy::Type))
         return static_cast<DocumentPy*>(pyDoc)->getDocumentPtr();
     if (PyUnicode_Check(pyDoc)) {
-        if (auto doc = GetApplication().getDocument(PyUnicode_AsUTF8(pyDoc)))
+        if (auto doc = GetApplication().getDocument(Base::pyUtf8(pyDoc)))
             return doc;
         THROWM(Base::ValueError, "No such document");
     }

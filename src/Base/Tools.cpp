@@ -36,6 +36,7 @@
 #endif
 
 #include "PyExport.h"
+#include "PyText.h"
 #include "Interpreter.h"
 #include "Tools.h"
 
@@ -458,7 +459,7 @@ std::string Base::Tools::escapedUnicodeToUtf8(const std::string& s)
         return string;
     }
     if (PyUnicode_Check(unicode)) {
-        string = PyUnicode_AsUTF8(unicode);
+        string = Base::pyUtf8(unicode);
     }
     Py_DECREF(unicode);
     return string;

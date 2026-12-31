@@ -25,6 +25,7 @@
 #include <Python.h>
 
 #include <Base/Exception.h>
+#include <Base/PyText.h>
 #include <Base/Parameter.h>
 #include <Base/PyObjectBase.h>
 
@@ -321,7 +322,7 @@ PyObject* proxyInfoFunc(PyObject*, PyObject* args)
     Py::Dict info;
     info.setItem("id", Py::Long(static_cast<unsigned long long>(ExpressionSandbox::guestProxyId(obj))));
     PyObject* mod = PyObject_GetAttrString(obj, "__module__");
-    info.setItem("module", Py::String(mod && PyUnicode_Check(mod) ? PyUnicode_AsUTF8(mod) : ""));
+    info.setItem("module", Py::String(mod && PyUnicode_Check(mod) ? Base::pyUtf8(mod) : ""));
     Py_XDECREF(mod);
     if (PyErr_Occurred())
         PyErr_Clear();

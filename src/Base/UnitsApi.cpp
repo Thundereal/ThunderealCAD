@@ -31,6 +31,7 @@
 #include <QCoreApplication>
 #include <QString>
 #include "Exception.h"
+#include "PyText.h"
 
 #include "UnitsApi.h"
 #include "UnitsSchemas.h"
@@ -311,7 +312,7 @@ double UnitsApi::toDouble(PyObject* args, const Base::Unit& u)
 {
     if (PyUnicode_Check(args)) {
         // Parse the string
-        Quantity q = Quantity::parse(PyUnicode_AsUTF8(args));
+        Quantity q = Quantity::parse(Base::pyUtf8(args));
         if (q.getUnit() == u) {
             return q.getValue();
         }
@@ -332,7 +333,7 @@ Quantity UnitsApi::toQuantity(PyObject* args, const Base::Unit& u)
     double d {};
     if (PyUnicode_Check(args)) {
         // Parse the string
-        Quantity q = Quantity::parse(PyUnicode_AsUTF8(args));
+        Quantity q = Quantity::parse(Base::pyUtf8(args));
         d = q.getValue();
     }
     else if (PyFloat_Check(args)) {

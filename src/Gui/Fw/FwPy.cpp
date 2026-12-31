@@ -26,6 +26,7 @@
 
 #include <CXX/Objects.hxx>
 #include <Base/Interpreter.h>
+#include <Base/PyText.h>
 
 #include "Control.h"
 #include "Fw/FwPy.h"
@@ -116,7 +117,7 @@ QVariant Gui::Fw::pyToVariant(PyObject* obj)
     if (PyFloat_Check(obj))
         return QVariant(PyFloat_AsDouble(obj));
     if (PyUnicode_Check(obj))
-        return QVariant(QString::fromUtf8(PyUnicode_AsUTF8(obj)));
+        return QVariant(QString::fromUtf8(Base::pyUtf8(obj)));
     if (PyBytes_Check(obj))
         return QVariant(QString::fromUtf8(PyBytes_AsString(obj)));
     if (PyList_Check(obj) || PyTuple_Check(obj)) {
@@ -145,7 +146,7 @@ QVariant Gui::Fw::pyToVariant(PyObject* obj)
         while (PyDict_Next(obj, &pos, &key, &value)) {
             if (!PyUnicode_Check(key))
                 continue;
-            out.insert(QString::fromUtf8(PyUnicode_AsUTF8(key)), pyToVariant(value));
+            out.insert(QString::fromUtf8(Base::pyUtf8(key)), pyToVariant(value));
         }
         return QVariant(out);
     }

@@ -27,6 +27,7 @@
 #include <string>
 
 #include <Base/BoundBoxPy.h>
+#include <Base/PyText.h>
 #include <Base/Exception.h>
 #include <Base/Interpreter.h>
 #include <Base/MatrixPy.h>
@@ -264,7 +265,7 @@ static bool boundDeclaredMethod(PyObject* obj, PyObject** self, std::string& nam
         PyObject* fn = PyMethod_GET_FUNCTION(obj);
         PyObject* n = fn ? PyObject_GetAttrString(fn, "__name__") : nullptr;
         if (n && PyUnicode_Check(n))
-            name = PyUnicode_AsUTF8(n);
+            name = Base::pyUtf8(n);
         Py_XDECREF(n);
         PyErr_Clear();
     }
@@ -743,7 +744,7 @@ json encodeHostValue(HandleTable& table, PyObject* obj)
                 allStringKeys = false;
                 break;
             }
-            map[PyUnicode_AsUTF8(key)] = encodeHostValue(table, value);
+            map[Base::pyUtf8(key)] = encodeHostValue(table, value);
         }
         if (allStringKeys)
             return map;
@@ -1056,7 +1057,7 @@ static std::string callableName(PyObject* obj)
     if (!mod)
         PyErr_Clear();
     else if (PyUnicode_Check(mod))
-        name = PyUnicode_AsUTF8(mod);
+        name = Base::pyUtf8(mod);
     Py_XDECREF(mod);
     PyObject* qn = PyObject_GetAttrString(obj, "__qualname__");
     if (!qn)
@@ -1064,7 +1065,7 @@ static std::string callableName(PyObject* obj)
     else if (PyUnicode_Check(qn)) {
         if (!name.empty())
             name += ".";
-        name += PyUnicode_AsUTF8(qn);
+        name += Base::pyUtf8(qn);
     }
     Py_XDECREF(qn);
     if (name.empty())

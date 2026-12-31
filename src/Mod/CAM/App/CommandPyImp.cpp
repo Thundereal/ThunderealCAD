@@ -25,6 +25,7 @@
 
 
 #include <Base/Exception.h>
+#include <Base/PyText.h>
 #include <Base/PlacementPy.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 
@@ -102,7 +103,7 @@ int CommandPy::PyInit(PyObject* args, PyObject* kwd)
         while (parameters && PyDict_Next(parameters, &pos, &key, &value)) {
             std::string ckey;
             if (PyUnicode_Check(key)) {
-                ckey = PyUnicode_AsUTF8(key);
+                ckey = Base::pyUtf8(key);
             }
             else {
                 PyErr_SetString(PyExc_TypeError, "The dictionary can only contain string keys");
@@ -129,7 +130,7 @@ int CommandPy::PyInit(PyObject* args, PyObject* kwd)
         while (annotations && PyDict_Next(annotations, &pos, &key, &value)) {
             std::string ckey;
             if (PyUnicode_Check(key)) {
-                ckey = PyUnicode_AsUTF8(key);
+                ckey = Base::pyUtf8(key);
             }
             else {
                 PyErr_SetString(
@@ -140,7 +141,7 @@ int CommandPy::PyInit(PyObject* args, PyObject* kwd)
             }
 
             if (PyUnicode_Check(value)) {
-                std::string cvalue = PyUnicode_AsUTF8(value);
+                std::string cvalue = Base::pyUtf8(value);
                 getCommandPtr()->setAnnotation(ckey, cvalue);
             }
             else if (PyObject_TypeCheck(value, &(PyLong_Type))) {
@@ -230,7 +231,7 @@ void CommandPy::setParameters(Py::Dict arg)
     while (PyDict_Next(dict_copy, &pos, &key, &value)) {
         std::string ckey;
         if (PyUnicode_Check(key)) {
-            ckey = PyUnicode_AsUTF8(key);
+            ckey = Base::pyUtf8(key);
         }
         else {
             throw Py::TypeError("The dictionary can only contain string keys");
@@ -276,11 +277,11 @@ void CommandPy::setAnnotations(Py::Dict arg)
     while (PyDict_Next(arg.ptr(), &pos, &key, &value)) {
         std::string ckey;
         if (PyUnicode_Check(key)) {
-            ckey = PyUnicode_AsUTF8(key);
+            ckey = Base::pyUtf8(key);
 
             if (PyUnicode_Check(value)) {
                 // String value
-                std::string cvalue = PyUnicode_AsUTF8(value);
+                std::string cvalue = Base::pyUtf8(value);
                 getCommandPtr()->Annotations[ckey] = cvalue;
             }
             else if (PyFloat_Check(value)) {
@@ -377,8 +378,8 @@ PyObject* CommandPy::addAnnotations(PyObject* args)
             while (PyDict_Next(annotationsObj, &pos, &key, &value)) {
                 std::string ckey, cvalue;
                 if (PyUnicode_Check(key) && PyUnicode_Check(value)) {
-                    ckey = PyUnicode_AsUTF8(key);
-                    cvalue = PyUnicode_AsUTF8(value);
+                    ckey = Base::pyUtf8(key);
+                    cvalue = Base::pyUtf8(value);
                     getCommandPtr()->setAnnotation(ckey, cvalue);
                 }
                 else {
@@ -389,7 +390,7 @@ PyObject* CommandPy::addAnnotations(PyObject* args)
         }
         else if (PyUnicode_Check(annotationsObj)) {
             // Handle string input like "xyz:abc test:1234"
-            std::string annotationString = PyUnicode_AsUTF8(annotationsObj);
+            std::string annotationString = Base::pyUtf8(annotationsObj);
             getCommandPtr()->setAnnotations(annotationString);
         }
         else {

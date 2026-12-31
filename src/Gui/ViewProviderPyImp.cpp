@@ -33,6 +33,7 @@
 #endif
 
 #include <Base/BoundBoxPy.h>
+#include <Base/PyText.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 #include <App/MaterialPy.h>
 #include <App/PropertyStandard.h>
@@ -104,7 +105,7 @@ PyObject*  ViewProviderPy::addProperty(PyObject *args, PyObject *kwd)
         if (enumVals && PySequence_Check(enumVals)) {
             std::vector<std::string> enumValsAsVector;
             for (Py_ssize_t i = 0; i < PySequence_Length(enumVals); ++i) {
-                enumValsAsVector.emplace_back(PyUnicode_AsUTF8(PySequence_GetItem(enumVals, i)));
+                enumValsAsVector.emplace_back(Base::pyUtf8(PySequence_GetItem(enumVals, i)));
             }
             propEnum->setEnums(enumValsAsVector);
         }
@@ -599,7 +600,7 @@ PyObject* ViewProviderPy::partialRender(PyObject* args)
             if(value)
                 item = PySequence_GetItem(value, i);
             if (PyUnicode_Check(item)) {
-                values[i] = PyUnicode_AsUTF8(item);
+                values[i] = Base::pyUtf8(item);
             }
             else {
                 std::string error = std::string("type must be str");

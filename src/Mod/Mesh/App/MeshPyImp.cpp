@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #include <Base/Converter.h>
+#include <Base/PyText.h>
 #include <Base/GeometryPyCXX.h>
 #include <Base/MatrixPy.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
@@ -101,7 +102,7 @@ int MeshPy::PyInit(PyObject* args, PyObject*)
             }
         }
         else if (PyUnicode_Check(pcObj)) {
-            getMeshObjectPtr()->load(PyUnicode_AsUTF8(pcObj));
+            getMeshObjectPtr()->load(Base::pyFileName(pcObj));
         }
         else {
             PyErr_Format(PyExc_TypeError,

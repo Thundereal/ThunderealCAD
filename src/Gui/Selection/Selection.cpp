@@ -38,6 +38,7 @@
 #include <App/DocumentObserver.h>
 #include <App/GeoFeature.h>
 #include <Base/Console.h>
+#include <Base/PyText.h>
 #include <Base/Exception.h>
 #include <Base/Interpreter.h>
 #include <Base/Tools.h>
@@ -2948,7 +2949,7 @@ PyObject *SelectionSingleton::sAddSelections(PyObject * /*self*/, PyObject *args
                 PyErr_SetString(PyExc_TypeError, errmsg);
                 return nullptr;
             }
-            subname = PyUnicode_AsUTF8(item[1].ptr());
+            subname = Base::pyUtf8(item[1].ptr());
         }
         if (!PyObject_TypeCheck(pyObj, &App::DocumentObjectPy::Type)) {
             PyErr_SetString(PyExc_TypeError, errmsg);

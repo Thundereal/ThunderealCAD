@@ -48,6 +48,7 @@
 #include <App/AutoTransaction.h>
 #include <App/ExpressionSecurityRuntime.h>
 #include <Base/Console.h>
+#include <Base/PyText.h>
 #include <Base/Exception.h>
 #include <Base/Interpreter.h>
 #include <Base/PyObjectBase.h>
@@ -1779,7 +1780,7 @@ const char* PythonCommand::getResource(const char* sName) const
         THROWM(Base::TypeError, "PythonCommand::getResource(): Method GetResources() of the Python "
                                 "command object returns a dictionary which holds not only strings");
     }
-    return PyUnicode_AsUTF8(pcTemp);
+    return Base::pyUtf8(pcTemp);
 }
 
 void PythonCommand::activated(int iMsg)
@@ -1848,7 +1849,7 @@ const char* PythonCommand::getHelpUrl() const
         return "";
     if (! PyUnicode_Check(pcTemp) )
         THROWM(Base::TypeError, "PythonCommand::CmdHelpURL(): Method CmdHelpURL() of the Python command object returns no string")
-    return PyUnicode_AsUTF8(pcTemp);
+    return Base::pyUtf8(pcTemp);
 }
 
 Action * PythonCommand::createAction()
@@ -2087,7 +2088,7 @@ const char* PythonGroupCommand::getResource(const char* sName) const
         THROWM(Base::ValueError, "PythonGroupCommand::getResource(): Method GetResources() of the Python "
                                  "group command object returns a dictionary which holds not only strings");
     }
-    return PyUnicode_AsUTF8(pcTemp);
+    return Base::pyUtf8(pcTemp);
 }
 
 const char* PythonGroupCommand::getWhatsThis() const

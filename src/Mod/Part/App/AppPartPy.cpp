@@ -83,6 +83,7 @@
 #include <App/ExpressionParser.h>
 #include <App/ElementNamingUtils.h>
 #include <Base/Console.h>
+#include <Base/PyText.h>
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
 #include <Base/GeometryPyCXX.h>
@@ -2910,10 +2911,10 @@ private:
             if (PyFrameObject *frame = PyEval_GetFrame()) {
                 line = PyFrame_GetLineNumber(frame);
 #if PY_VERSION_HEX < 0x030b0000
-                src = PyUnicode_AsUTF8(frame->f_code->co_filename);
+                src = Base::pyUtf8(frame->f_code->co_filename);
 #else
                 PyCodeObject *code = PyFrame_GetCode(frame);
-                src = PyUnicode_AsUTF8(code->co_filename);
+                src = Base::pyUtf8(code->co_filename);
                 Py_DECREF(code);
 #endif
             }

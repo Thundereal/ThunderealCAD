@@ -94,6 +94,7 @@
 #include <App/UnitsParams.h>
 #include <App/ExpressionSecurityRuntime.h>
 #include <Base/Console.h>
+#include <Base/PyText.h>
 #include <Base/Interpreter.h>
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
@@ -2829,7 +2830,7 @@ QStringList Application::workbenches() const
     // insert all items
     while (PyDict_Next(_pcWorkbenchDictionary, &pos, &key, &value)) {
         /* do something interesting with the values... */
-        const char* wbName = PyUnicode_AsUTF8(key);
+        const char* wbName = Base::pyUtf8(key);
         // add only allowed workbenches
         bool ok = true;
         if (!extra.isEmpty()&&ok) {

@@ -30,6 +30,7 @@
 
 /// Here the FreeCAD includes sorted by Base,App,Gui......
 #include "Type.h"
+#include "PyText.h"
 #include "Exception.h"
 #include "Interpreter.h"
 #include "Console.h"
@@ -213,7 +214,7 @@ std::vector<std::string> specLocations(PyObject* spec)
     std::vector<std::string> locations;
     PyObject* origin = PyObject_GetAttrString(spec, "origin");
     if (origin && PyUnicode_Check(origin)) {
-        locations.emplace_back(PyUnicode_AsUTF8(origin));
+        locations.emplace_back(Base::pyUtf8(origin));
     }
     Py_XDECREF(origin);
     PyObject* dirs = PyObject_GetAttrString(spec, "submodule_search_locations");
@@ -223,7 +224,7 @@ std::vector<std::string> specLocations(PyObject* spec)
             for (Py_ssize_t i = 0; i < PySequence_Fast_GET_SIZE(seq); ++i) {
                 PyObject* d = PySequence_Fast_GET_ITEM(seq, i);
                 if (PyUnicode_Check(d)) {
-                    locations.emplace_back(PyUnicode_AsUTF8(d));
+                    locations.emplace_back(Base::pyUtf8(d));
                 }
             }
             Py_DECREF(seq);
@@ -251,7 +252,7 @@ std::string loaderHome(PyObject* spec)
             if (mod) {
                 PyObject* file = PyObject_GetAttrString(mod, "__file__");
                 if (file && PyUnicode_Check(file)) {
-                    home = PyUnicode_AsUTF8(file);
+                    home = Base::pyUtf8(file);
                 }
                 Py_XDECREF(file);
             }

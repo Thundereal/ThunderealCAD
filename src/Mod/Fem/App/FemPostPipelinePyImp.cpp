@@ -23,6 +23,7 @@
 #include <Python.h>
 
 #include <Base/FileInfo.h>
+#include <Base/PyText.h>
 #include <Base/UnitPy.h>
 
 #include "FemPostPipeline.h"
@@ -56,7 +57,7 @@ PyObject* FemPostPipelinePy::read(PyObject* args)
                 PyErr_SetString(PyExc_TypeError, "argument must be file path");
                 return nullptr;
             }
-            const char* path = PyUnicode_AsUTF8(files);
+            const char* path = Base::pyFileName(files);
             getFemPostPipelinePtr()->read(Base::FileInfo(path));
             Py_Return;
         }

@@ -31,6 +31,7 @@
 #endif
 
 #include <Base/Console.h>
+#include <Base/PyText.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 #include <Base/Vector3D.h>
 #include <Base/VectorPy.h>
@@ -764,7 +765,7 @@ PyObject* DrawViewPartPy::makeCenterLine(PyObject *args)
     for ( ; i < size; i++) {
         PyObject* po = PyList_GetItem(pSubs, i);
         if (PyUnicode_Check(po)) {
-            std::string s = PyUnicode_AsUTF8(po);
+            std::string s = Base::pyUtf8(po);
             subs.push_back(s);
         }
         else {

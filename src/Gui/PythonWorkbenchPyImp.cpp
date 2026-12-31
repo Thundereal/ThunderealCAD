@@ -21,6 +21,7 @@
  ***************************************************************************/
 
 #include "PreCompiled.h"
+#include <Base/PyText.h>
 
 // inclusion of the generated files (generated out of PythonWorkbenchPy.xml)
 #include "PythonWorkbenchPy.h"
@@ -61,14 +62,14 @@ PyObject*  PythonWorkbenchPy::appendMenu(PyObject *args)
             for (int j=0; j<nDepth;++j) {
                 PyObject* item = PyList_GetItem(pPath, j);
                 if (PyUnicode_Check(item)) {
-                    const char* pItem = PyUnicode_AsUTF8(item);
+                    const char* pItem = Base::pyUtf8(item);
                     path.emplace_back(pItem);
                 } else {
                     continue;
                 }
             }
         } else if (PyUnicode_Check(pPath)) {
-            const char* pItem = PyUnicode_AsUTF8(pPath);
+            const char* pItem = Base::pyUtf8(pPath);
             path.emplace_back(pItem);
         } else {
             PyErr_SetString(PyExc_AssertionError, "Expected either a string or a stringlist as first argument");
@@ -82,14 +83,14 @@ PyObject*  PythonWorkbenchPy::appendMenu(PyObject *args)
             for (int i=0; i<nItems;++i) {
                 PyObject* item = PyList_GetItem(pItems, i);
                 if (PyUnicode_Check(item)) {
-                    const char* pItem = PyUnicode_AsUTF8(item);
+                    const char* pItem = Base::pyUtf8(item);
                     items.emplace_back(pItem);
                 } else {
                     continue;
                 }
             }
         } else if (PyUnicode_Check(pItems)) {
-            const char* pItem = PyUnicode_AsUTF8(pItems);
+            const char* pItem = Base::pyUtf8(pItems);
             items.emplace_back(pItem);
         } else {
             PyErr_SetString(PyExc_AssertionError, "Expected either a string or a stringlist as first argument");
@@ -131,14 +132,14 @@ PyObject*  PythonWorkbenchPy::appendContextMenu(PyObject *args)
             for (int j=0; j<nDepth;++j) {
                 PyObject* item = PyList_GetItem(pPath, j);
                 if (PyUnicode_Check(item)) {
-                    const char* pItem = PyUnicode_AsUTF8(item);
+                    const char* pItem = Base::pyUtf8(item);
                     path.emplace_back(pItem);
                 } else {
                     continue;
                 }
             }
         } else if (PyUnicode_Check(pPath)) {
-            const char* pItem = PyUnicode_AsUTF8(pPath);
+            const char* pItem = Base::pyUtf8(pPath);
             path.emplace_back(pItem);
         } else {
             PyErr_SetString(PyExc_AssertionError, "Expected either a string or a stringlist as first argument");
@@ -152,14 +153,14 @@ PyObject*  PythonWorkbenchPy::appendContextMenu(PyObject *args)
             for (int i=0; i<nItems;++i) {
                 PyObject* item = PyList_GetItem(pItems, i);
                 if (PyUnicode_Check(item)) {
-                    const char* pItem = PyUnicode_AsUTF8(item);
+                    const char* pItem = Base::pyUtf8(item);
                     items.emplace_back(pItem);
                 } else {
                     continue;
                 }
             }
         } else if (PyUnicode_Check(pItems)) {
-            const char* pItem = PyUnicode_AsUTF8(pItems);
+            const char* pItem = Base::pyUtf8(pItems);
             items.emplace_back(pItem);
         } else {
             PyErr_SetString(PyExc_AssertionError, "Expected either a string or a stringlist as first argument");
@@ -203,7 +204,7 @@ PyObject*  PythonWorkbenchPy::appendToolbar(PyObject *args)
         for (int i=0; i<nSize;++i) {
             PyObject* item = PyList_GetItem(pObject, i);
             if (PyUnicode_Check(item)) {
-                const char* pItem = PyUnicode_AsUTF8(item);
+                const char* pItem = Base::pyUtf8(item);
                 items.emplace_back(pItem);
             } else {
                 continue;
@@ -246,7 +247,7 @@ PyObject*  PythonWorkbenchPy::appendCommandbar(PyObject *args)
         for (int i=0; i<nSize;++i) {
             PyObject* item = PyList_GetItem(pObject, i);
             if (PyUnicode_Check(item)) {
-                const char* pItem = PyUnicode_AsUTF8(item);
+                const char* pItem = Base::pyUtf8(item);
                 items.emplace_back(pItem);
             } else {
                 continue;

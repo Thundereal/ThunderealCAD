@@ -26,6 +26,7 @@
 #endif
 
 #include <Base/Console.h>
+#include <Base/PyText.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 
 #include "CenterLinePy.h"
@@ -249,7 +250,7 @@ static std::vector<std::string> setGeom(const Py::List& arg)
     std::vector<std::string> temp;
     for (const auto& it: arg) {
         if (PyUnicode_Check(it.ptr())) {
-            temp.push_back(PyUnicode_AsUTF8(it.ptr()));
+            temp.push_back(Base::pyUtf8(it.ptr()));
         }
         else {
             std::string error = "Type in list must be str, not " + std::string(Py_TYPE(it.ptr())->tp_name);

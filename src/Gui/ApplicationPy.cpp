@@ -43,6 +43,7 @@
 #include <App/ExpressionParser.h>
 #include <App/PropertyFile.h>
 #include <Base/Interpreter.h>
+#include <Base/PyText.h>
 #include <Base/Console.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 #include <CXX/Objects.hxx>
@@ -1834,7 +1835,7 @@ static PyObject* sServeSetClientMode(PyObject * /*self*/, PyObject *args)
         return nullptr;
     Render::ClientAccess access = Render::ClientAccess::Edit;
     if (PyUnicode_Check(mode)) {
-        if (!Render::clientAccessFromName(PyUnicode_AsUTF8(mode), access)) {
+        if (!Render::clientAccessFromName(Base::pyUtf8(mode), access)) {
             PyErr_SetString(PyExc_ValueError, "mode is 'view', 'edit' or 'host'");
             return nullptr;
         }

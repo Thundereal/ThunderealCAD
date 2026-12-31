@@ -30,6 +30,7 @@
 #endif
 
 #include <Base/Interpreter.h>
+#include <Base/PyText.h>
 #include <Base/Exception.h>
 
 #include "OnlineDocumentation.h"
@@ -158,7 +159,7 @@ QByteArray PythonOnlineHelp::loadResource(const QString& filename) const
         if (result) {
             Py_DECREF(result);
             result = PyDict_GetItemString(dict, "htmldocument");
-            const char* contents = PyUnicode_AsUTF8(result);
+            const char* contents = Base::pyUtf8(result);
             res.append("HTTP/1.0 200 OK\n");
             res.append("Content-type: text/html\n");
             res.append(contents);
@@ -189,7 +190,7 @@ QByteArray PythonOnlineHelp::loadResource(const QString& filename) const
         if (result) {
             Py_DECREF(result);
             result = PyDict_GetItemString(dict, "page");
-            const char* page = PyUnicode_AsUTF8(result);
+            const char* page = Base::pyUtf8(result);
             res.append("HTTP/1.0 200 OK\n");
             res.append("Content-type: text/html\n");
             res.append(page);

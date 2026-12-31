@@ -21,6 +21,7 @@
  ****************************************************************************/
 
 #include "PreCompiled.h"
+#include <Base/PyText.h>
 
 #ifndef _PreComp_
 # include <sstream>
@@ -53,7 +54,7 @@ static bool getProperty(const LinkBaseExtension *ext, PropTmpMap &props,
         PyErr_SetString(PyExc_TypeError, "key must be a unicode string");
         return false;
     }
-    const char *keyStr = PyUnicode_AsUTF8(key);
+    const char *keyStr = Base::pyUtf8(key);
     auto it = infoMap.find(keyStr);
     if(it == infoMap.end()){
         str << "unknown key '" << keyStr << "'";
@@ -69,7 +70,7 @@ static bool getProperty(const LinkBaseExtension *ext, PropTmpMap &props,
             PyErr_SetString(PyExc_TypeError, "value must be unicode string");
             return false;
         }
-        valStr = PyUnicode_AsUTF8(value);
+        valStr = Base::pyUtf8(value);
     }
 
     App::Property *prop = nullptr;

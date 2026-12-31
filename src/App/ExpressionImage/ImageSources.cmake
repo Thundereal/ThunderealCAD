@@ -35,6 +35,7 @@ set(FCX_BASE_SLICE
     ${FC_SRC}/Base/Unit.cpp
     ${FC_SRC}/Base/Exception.cpp
     ${FC_SRC}/Base/PyObjectBase.cpp
+    ${FC_SRC}/Base/PyText.cpp
     ${FC_SRC}/Base/GeometryPyCXX.cpp
     ${FC_SRC}/Base/BaseClassPyImp.cpp
     ${FC_SRC}/Base/VectorPyImp.cpp

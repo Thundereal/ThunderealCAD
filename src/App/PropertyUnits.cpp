@@ -26,6 +26,7 @@
 #endif
 
 #include <Base/QuantityPy.h>
+#include <Base/PyText.h>
 #include <Base/UnitPy.h>
 #include "ExpressionParser.h"
 #include "PropertyUnits.h"
@@ -94,7 +95,7 @@ Base::Quantity PropertyQuantity::createQuantityFromPy(PyObject *value)
     Base::Quantity quant;
 
     if (PyUnicode_Check(value)){
-        quant = Quantity::parse(PyUnicode_AsUTF8(value));
+        quant = Quantity::parse(Base::pyUtf8(value));
     }
     else if (PyFloat_Check(value))
         quant = Quantity(PyFloat_AsDouble(value),_Unit);

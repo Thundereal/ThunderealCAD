@@ -261,6 +261,7 @@ SET(FreeCADBase_CPP_SRCS
     ProgressIndicatorPy.cpp
     PyExport.cpp
     PyObjectBase.cpp
+    PyText.cpp
     PythonTypeExt.cpp
     QtTools.cpp
     Reader.cpp
@@ -348,6 +349,7 @@ SET(FreeCADBase_HPP_SRCS
     PyExport.h
     PyObjectBase.h
     PyWrapParseTupleAndKeywords.h
+    PyText.h
     PythonTypeExt.h
     QtTools.h
     Reader.h

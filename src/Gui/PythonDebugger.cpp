@@ -28,6 +28,7 @@
 
 #include <App/ExpressionSecurityRuntime.h>
 #include <Base/Console.h>
+#include <Base/PyText.h>
 #include <Base/Interpreter.h>
 
 #include "PythonDebugger.h"
@@ -569,7 +570,7 @@ int PythonDebugger::tracer_callback(PyObject *obj, PyFrameObject *frame, int wha
         PyErr_SetInterrupt();
     QCoreApplication::processEvents();
     PyCodeObject* code = PyFrame_GetCode(frame);
-    QString file = QString::fromUtf8(PyUnicode_AsUTF8(code->co_filename));
+    QString file = QString::fromUtf8(Base::pyUtf8(code->co_filename));
     Py_DECREF(code);
     switch (what) {
     case PyTrace_CALL:

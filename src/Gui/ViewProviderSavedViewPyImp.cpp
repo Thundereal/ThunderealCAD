@@ -21,6 +21,7 @@
  ****************************************************************************/
 
 #include "PreCompiled.h"
+#include <Base/PyText.h>
 
 #ifndef _PreComp_
 # include <sstream>
@@ -66,7 +67,7 @@ static bool getOptions(PyObject *tuple, ViewProviderSavedView::CaptureOptions &o
             for (auto it = seq.begin(); it != seq.end(); ++it) {
                 Py::Object item(*it);
                 if (PyUnicode_Check(item.ptr())) {
-                    opts.push_back(PyUnicode_AsUTF8(item.ptr()));
+                    opts.push_back(Base::pyUtf8(item.ptr()));
                 }else{
                     PyErr_SetString(PyExc_TypeError, "non-string object in sequence");
                     return false;

@@ -35,6 +35,7 @@
 #include "DocumentParams.h"
 
 #include <Base/Base64.h>
+#include <Base/PyText.h>
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
 #include <Base/Reader.h>
@@ -678,7 +679,7 @@ void PropertyPythonObject::Restore(Base::XMLReader &reader)
             if (value) {
                 PyObject* n = PyObject_GetAttrString(value, "name");
                 if (n && PyUnicode_Check(n))
-                    name = PyUnicode_AsUTF8(n);
+                    name = Base::pyUtf8(n);
                 Py_XDECREF(n);
                 PyErr_Clear();
             }

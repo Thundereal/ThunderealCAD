@@ -69,6 +69,7 @@
 #include <Base/Interpreter.h>
 #include <Base/MatrixPy.h>
 #include <Base/PlacementPy.h>
+#include <Base/PyText.h>
 #include <Base/QuantityPy.h>
 #include <Base/RotationPy.h>
 #ifndef FC_EXPR_IMAGE
@@ -4714,7 +4715,7 @@ Py::Object CallableExpression::evaluate(PyObject *pyargs, PyObject *pykwds) {
             Py_ssize_t pos = 0;
             while (PyDict_Next(globals, &pos, &key, &value)) {
                 if (PyUnicode_Check(key))
-                    *moduleFrame->getVar(this, PyUnicode_AsUTF8(key), BindLocalOnly) =
+                    *moduleFrame->getVar(this, Base::pyUtf8(key), BindLocalOnly) =
                         Py::Object(value);
             }
             base = moduleFrame.get();

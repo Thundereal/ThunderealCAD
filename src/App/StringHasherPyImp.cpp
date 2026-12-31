@@ -27,6 +27,7 @@
 #include "StringHasherPy.h"
 #include "StringHasherPy.cpp"
 #include <Base/PyWrapParseTupleAndKeywords.h>
+#include <Base/PyText.h>
 
 using namespace App;
 
@@ -149,7 +150,7 @@ PyObject* StringHasherPy::getID(PyObject *args)
     PyObject *base64 = Py_False;
     if (PyArg_ParseTuple(args, "O!|O!", &PyUnicode_Type, &value, &PyBool_Type, &base64)) {
         PY_TRY {
-            std::string txt = PyUnicode_AsUTF8(value);
+            std::string txt = Base::pyUtf8(value);
             QByteArray data;
             StringIDRef sid;
             if (PyObject_IsTrue(base64)) {

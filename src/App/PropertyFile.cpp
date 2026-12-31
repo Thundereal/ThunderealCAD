@@ -28,6 +28,7 @@
 #include <QDir>
 
 #include <Base/Console.h>
+#include <Base/PyText.h>
 #include <Base/PyObjectBase.h>
 #include <Base/Reader.h>
 #include <Base/Stream.h>
@@ -356,7 +357,7 @@ void PropertyFileIncluded::setGiven(const std::string& path, const char* name)
 void PropertyFileIncluded::setPyObject(PyObject *value)
 {
     if (PyUnicode_Check(value)) {
-        std::string string = PyUnicode_AsUTF8(value);
+        std::string string = Base::pyFileName(value);
         setGiven(string);
     }
     else if (PyBytes_Check(value)) {
@@ -376,7 +377,7 @@ void PropertyFileIncluded::setPyObject(PyObject *value)
         // decoding file
         std::string fileStr;
         if (PyUnicode_Check(file)) {
-            fileStr = PyUnicode_AsUTF8(file);
+            fileStr = Base::pyFileName(file);
         }
         else if (PyBytes_Check(file)) {
             fileStr = PyBytes_AsString(file);
@@ -393,7 +394,7 @@ void PropertyFileIncluded::setPyObject(PyObject *value)
         // decoding name
         std::string nameStr;
         if (PyUnicode_Check(name)) {
-            nameStr = PyUnicode_AsUTF8(name);
+            nameStr = Base::pyFileName(name);
         }
         else if (PyBytes_Check(name)) {
             nameStr = PyBytes_AsString(name);
@@ -1347,11 +1348,11 @@ void PropertyFileIncludedList::setPyObject(PyObject *value)
             THROWM(Base::TypeError, error)
         }
         Entry file;
-        file.name = PyUnicode_AsUTF8(key);
+        file.name = Base::pyFileName(key);
         if (file.name.empty()) {
             THROWM(Base::ValueError, "An included file needs a name")
         }
-        const std::string path = PyUnicode_AsUTF8(item);
+        const std::string path = Base::pyFileName(item);
         file.original = path;
         if (!path.empty()) {
             file.blob = blobManager().insertFile(

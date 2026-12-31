@@ -29,6 +29,7 @@
 #endif
 
 #include "PyObjectBase.h"
+#include "PyText.h"
 #include <CXX/Extensions.hxx>
 #include "Console.h"
 #include "Interpreter.h"
@@ -300,7 +301,7 @@ PyMethodDef PyObjectBase::Methods[] = {
 PyObject* PyObjectBase::__getattro(PyObject * obj, PyObject *attro)
 {
     const char *attr{};
-    attr = PyUnicode_AsUTF8(attro);
+    attr = Base::pyUtf8(attro);
 
     // For the __class__ attribute get it directly as with
     // ExtensionContainerPy::getCustomAttributes we may get
@@ -366,7 +367,7 @@ PyObject* PyObjectBase::__getattro(PyObject * obj, PyObject *attro)
 int PyObjectBase::__setattro(PyObject *obj, PyObject *attro, PyObject *value)
 {
     const char *attr{};
-    attr = PyUnicode_AsUTF8(attro);
+    attr = Base::pyUtf8(attro);
 
     //Hint: In general we don't allow to delete attributes (i.e. value=0). However, if we want to allow
     //we must check then in _setattr() of all subclasses whether value is 0.

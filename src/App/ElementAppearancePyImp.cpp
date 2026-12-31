@@ -25,6 +25,7 @@
 #include <sstream>
 
 #include <Base/Interpreter.h>
+#include <Base/PyText.h>
 
 #include "AppearanceList.h"
 #include "DocumentObject.h"
@@ -299,7 +300,7 @@ PyObject *ElementAppearancePy::setLook(PyObject *args)
         if (own != Py_None) {
             std::vector<std::string> names;
             if (PyUnicode_Check(own)) {
-                names.emplace_back(PyUnicode_AsUTF8(own));
+                names.emplace_back(Base::pyUtf8(own));
             }
             else {
                 Py::Sequence seq(own);
@@ -421,7 +422,7 @@ PyObject *ElementAppearancePy::remove(PyObject *args)
     PY_TRY
     {
         if (PyUnicode_Check(key)) {
-            return Py::new_reference_to(Py::Boolean(prop->removeLook(PyUnicode_AsUTF8(key))));
+            return Py::new_reference_to(Py::Boolean(prop->removeLook(Base::pyUtf8(key))));
         }
         Kind kind = PropertyElementAppearance::KindCount;
         int index = -1;
@@ -646,7 +647,7 @@ int ElementAppearancePy::mapping_ass_subscript(PyObject *self, PyObject *key, Py
         }
         bool removed = false;
         if (PyUnicode_Check(key)) {
-            removed = prop->removeLook(PyUnicode_AsUTF8(key));
+            removed = prop->removeLook(Base::pyUtf8(key));
         }
         else {
             Kind kind = PropertyElementAppearance::KindCount;

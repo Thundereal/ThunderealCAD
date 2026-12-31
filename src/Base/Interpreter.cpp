@@ -31,6 +31,7 @@
 #include <csignal>  // SIGPIPE, in a build with precompiled headers too
 
 #include "Interpreter.h"
+#include "PyText.h"
 #include "Console.h"
 #include "CrashWatchdog.h"
 #include "ExceptionFactory.h"
@@ -301,7 +302,7 @@ std::string InterpreterSingleton::runString(const char* sCmd)
     PyObject* repr = PyObject_Repr(presult);
     Py_DECREF(presult);
     if (repr) {
-        std::string ret(PyUnicode_AsUTF8(repr));
+        std::string ret(Base::pyUtf8(repr));
         Py_DECREF(repr);
         return ret;
     }
@@ -464,7 +465,7 @@ void InterpreterSingleton::runInteractiveString(const char* sCmd)
         RuntimeError exc("");  // do not use PyException since this clears the error indicator
         if (errdata) {
             if (PyUnicode_Check(errdata)) {
-                exc.setMessage(PyUnicode_AsUTF8(errdata));
+                exc.setMessage(Base::pyUtf8(errdata));
             }
         }
         PyErr_Restore(errobj, errdata, errtraceback);

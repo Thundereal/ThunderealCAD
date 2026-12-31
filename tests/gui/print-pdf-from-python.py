@@ -149,7 +149,8 @@ def run():
         claims("spreadsheet", gdoc.mdiViewsOfType("SpreadsheetGui::SheetView")[0])
         main = FreeCADGui.getMainWindow()
         seen = dialogs_of(lambda: (FreeCADGui.runCommand("Std_DependencyGraph"), settle(3.0)))
-        if [w for w in main.findChildren(QtWidgets.QWidget)
+        # without Graphviz a box says so, and the view opens all the same, empty
+        if not seen and [w for w in main.findChildren(QtWidgets.QWidget)
                 if w.metaObject().className() == "Gui::GraphvizView"]:
             claims("graph", main.getActiveWindow(), False)
         else:

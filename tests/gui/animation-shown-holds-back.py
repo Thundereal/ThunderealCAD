@@ -256,6 +256,9 @@ def run():
 
         # From disk: read no further than what is drawn
         group.SetInt("CacheLimitBytes", 1)
+        # Another frame first: a busy machine had come no further than t1 when it was
+        # paused, and a Time set to what it is moves no frame to the disk
+        anim.Time = times[0]
         anim.Time = t1
         loaded = anim.cacheInfo()["Loaded"]
         ondisk = len(anim.cacheInfo()["OnDisk"])

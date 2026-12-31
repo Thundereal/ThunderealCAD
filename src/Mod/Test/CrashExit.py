@@ -23,12 +23,15 @@ The child is given its parameter files by name (-u, -s) in the scratch
 folder as well as FREECAD_USER_HOME (see UserPaths.py): it never touches the
 profile of whoever runs it.
 """
+import ctypes
 import glob
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -166,6 +169,51 @@ class CrashExit(unittest.TestCase):
         code, took, home, out = self.crash("os.abort()", hang=True)
         self.assertEqual(code, ABORT_EXIT, "exit code %#x\n%s" % (code, out))
         self.assertLeftItsRecord(home, out, log=False)
+
+
+@unittest.skipUnless(sys.platform == "win32", "the stack is the system's own setting elsewhere")
+class StackRoom(unittest.TestCase):
+    """The programs have the stack they have on Linux, 8 MB (register 1603).
+
+    With the linker's 1 MB a pad up to a solid of 420 small faces ended the
+    program: the kernel calls itself for face after face.
+    """
+
+    ROOM = 8 * 1024 * 1024
+
+    def testOfThePrograms(self):
+        exe = consoleExe()
+        if not exe:
+            self.skipTest("no FreeCADCmd beside this build")
+        folder, name = os.path.split(exe)
+        named = name[:-len("Cmd.exe")]
+        for name in (named + ".exe", named + "Cmd.exe"):
+            path = os.path.join(folder, name)
+            if name == named + ".exe" and not os.path.isfile(path):
+                continue  # built without the GUI
+            with open(path, "rb") as f:
+                head = f.read(4096)
+            start = struct.unpack_from("<I", head, 0x3C)[0]
+            self.assertEqual(head[start:start + 4], b"PE\0\0", name)
+            # SizeOfStackReserve of a 64 bit program's optional header
+            self.assertEqual(struct.unpack_from("<H", head, start + 24)[0], 0x20B, name)
+            reserve = struct.unpack_from("<Q", head, start + 24 + 72)[0]
+            self.assertGreaterEqual(reserve, self.ROOM, name)
+
+    def testOfASideThread(self):
+        """One that asks for no stack of its own is given the program's"""
+        found = []
+
+        def measure():
+            low, high = ctypes.c_size_t(), ctypes.c_size_t()
+            ctypes.windll.kernel32.GetCurrentThreadStackLimits(
+                ctypes.byref(low), ctypes.byref(high))
+            found.append(high.value - low.value)
+
+        thread = threading.Thread(target=measure)
+        thread.start()
+        thread.join()
+        self.assertGreaterEqual(found[0], self.ROOM - 65536)
 
 
 if __name__ == "__main__":

@@ -3676,8 +3676,9 @@ QString Document::nameInQuestions() const
             || parts.branch.empty())
         return label;
     // The label ends as the name does, in the branch and the version
-    const QString tail = QStringLiteral("@%1@v%2").arg(QString::fromUtf8(parts.branch.c_str()))
-                             .arg(parts.version);
+    const QString tail = QStringLiteral("@%1@v%2")
+                             .arg(QString::fromUtf8(parts.branch.c_str()),
+                                  QString::number(parts.version));
     return QObject::tr("%1, branch %2")
         .arg(label.endsWith(tail) ? label.chopped(tail.size()) : label,
              QString::fromUtf8(parts.branch.c_str()));

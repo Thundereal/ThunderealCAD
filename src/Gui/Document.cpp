@@ -3067,8 +3067,47 @@ App::Document* Document::getDocument() const
     return d->_pcDocument;
 }
 
+namespace
+{
+/// The first save after a recovery, where parts of the document did not come
+/// back: whether to go on without them (register 1492)
+bool saveWithoutLost(const App::Document* doc, bool inPlace)
+{
+    const auto lost = doc->getLostInRecovery();
+    if (lost.empty())
+        return true;
+    constexpr int most = 5;
+    QStringList names;
+    for (const auto& name : lost) {
+        if (names.size() < most)
+            names << QString::fromUtf8(name.c_str());
+    }
+    QString named = names.join(QStringLiteral(", "));
+    if (const int more = static_cast<int>(lost.size()) - most; more > 0)
+        named = QObject::tr("%1 and %n more", "objects", more).arg(named);
+    QMessageBox box(QMessageBox::Warning, QObject::tr("Save without these parts?"),
+                    QObject::tr("These came back from the crash without a part that could not be "
+                                "read: %1").arg(named),
+                    QMessageBox::Save | QMessageBox::Cancel, getMainWindow());
+    box.setTextFormat(Qt::PlainText);
+    QString text = QObject::tr("What you save will be without these parts. Nothing was saved yet.");
+    if (inPlace && Base::FileInfo(doc->FileName.getValue()).exists())
+        text += QStringLiteral("\n\n")
+            + QObject::tr("To keep the original file as it is, cancel and save under another name.");
+    box.setInformativeText(text);
+    box.setDefaultButton(QMessageBox::Cancel);
+    box.setEscapeButton(QMessageBox::Cancel);
+    if (box.exec() == QMessageBox::Save)
+        return true;
+    getMainWindow()->showMessage(QObject::tr("Saving aborted"), 2000);
+    return false;
+}
+}  // namespace
+
 bool Document::runSave(const App::Document* doc, const std::string& call, bool hasParameters)
 {
+    if (!saveWithoutLost(doc, call.find(").save(") != std::string::npos))
+        return false;
     try {
         Command::doCommand(Command::Doc, "%s)", call.c_str());
         return true;

@@ -524,6 +524,11 @@ public:
     /// What the last save was refused for, as it could not be read; empty for a
     /// save that went through, or failed for something else
     const FilesNotRead& getFilesNotRead() const;
+    /** The objects, by label, that a recovery from a crash left without a part
+     * of theirs: it could not be read, and the file it was in is gone. The next
+     * save is the first without it; empty once that has been made and said so
+     */
+    std::vector<std::string> getLostInRecovery() const;
 
     /** @name Saving by a script (register 1220)
      *

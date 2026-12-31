@@ -8051,8 +8051,28 @@ const FilesNotRead& Document::getFilesNotRead() const
     return d->filesNotRead;
 }
 
+std::vector<std::string> Document::getLostInRecovery() const
+{
+    std::vector<std::string> names;
+    for (const auto& lost : d->lostInRecovery) {
+        // Gone since, or given another value
+        const auto obj = getObjectByID(lost.first);
+        const auto prop = obj ? obj->getPropertyByName(lost.second.c_str()) : nullptr;
+        if (!prop || !prop->lostDocFile())
+            continue;
+        const std::string label = obj->Label.getStrValue();
+        if (std::find(names.begin(), names.end(), label) == names.end())
+            names.push_back(label);
+    }
+    return names;
+}
+
 void Document::checkFilesRead(const std::string& folder) const
 {
+    for (const auto& name : getLostInRecovery()) {
+        FC_WARN(name << ": a part of it could not be read before the crash and did not come back "
+                "with the recovery; what is saved is without it");
+    }
     d->filesNotRead = getFileBlobManager().findNotRead(folder, d->leaveOutUnread);
     noteNotGiven();
     refuseNotRead();
@@ -8844,6 +8864,7 @@ bool Document::save ()
                     << beside << ", which is left as it was");
         d->fileSchema = getSaveSchemaVersion();
         ++saveCount;
+        d->lostInRecovery.clear();
         _noteDiskState(file);
         if (TransactionLog* log = getTransactionLog())
             log->noteFileState(d->diskState());
@@ -13025,6 +13046,17 @@ bool Document::recoverFromLog(const std::string& oldDir)
     }
     _rebuildUndoFromLog();
     tUndo = split();
+    // Nothing is left of these to write: the next save is to say so
+    d->lostInRecovery.clear();
+    for (const auto obj : d->objectArray) {
+        std::vector<Property*> props;
+        obj->getPropertyList(props);
+        for (const auto prop : props) {
+            const Base::LostDocFile* lost = prop->lostDocFile();
+            if (lost && !lost->stored && prop->getName())
+                d->lostInRecovery.emplace_back(obj->getID(), prop->getName());
+        }
+    }
     // The file as it is now is what the next save compares (sec 29.8), and
     // this process has it open (sec 39, D2). A save this history made is
     // where it was left. One without a history says nothing of who saved it:

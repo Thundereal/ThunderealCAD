@@ -2169,7 +2169,10 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
                 std::string msg("Failed to open ");
                 msg += fi.filePath();
                 FC_ERR(msg);
-                entry.Object->SetRestoreError(msg.c_str());
+                // By its name in the document: the folder may be one of a
+                // recovery, gone in a moment (register 1492)
+                entry.Object->SetRestoreError(
+                    ("Its file " + entry.FileName + " is missing in the document").c_str());
                 XMLReader::fileNotThere(entry);
             } else
                 xmlReader.serveEntry(freader, entry.Object, entry.FileName);

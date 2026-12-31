@@ -556,6 +556,17 @@ public:
      * content under whatever it was first stored as (register 1280).
      */
     void setSource(std::function<FileBlobHandle(const std::string& hash)> source);
+    /** The file a crashed session had open, till endRecovery(): asked for what
+     * neither its store nor its log has, by the recovery and by the restore in
+     * it, after setSource(). The log does not have what could not be read of
+     * the file, for one. Content that is whole there is taken; of any other
+     * the bytes are kept for the saves, as from an open (register 1492). The
+     * file's index says what is whose, and only what has the hash is taken.
+     * For the thread that restores, as setSource(); the file is open for a
+     * look alone.
+     */
+    void setOriginal(const std::string& archive);
+    FileBlobHandle fromOriginal(const std::string& hash);
     /** Which content the restores since the last call left properties
      * without, and which properties: by hash, each as Object.Property. One
      * that had something to stand in for it is not listed
@@ -841,6 +852,16 @@ private:
                         std::shared_ptr<const Base::StoredEntry> stored);
     /// setSource(), used by the thread that restores
     std::function<FileBlobHandle(const std::string&)> _source;
+    /// setOriginal(): opened as it is first asked, and what its index says
+    struct Original
+    {
+        std::string path;
+        bool looked {false};
+        std::shared_ptr<BlobArchive> archive;
+        /// Its entries by the hash each should have
+        std::map<std::string, std::size_t> entries;
+    };
+    std::unique_ptr<Original> _original;
     /// takeUnserved(), under _mutex.
     std::map<std::string, std::vector<std::string>> _unserved;
     /// What each of them is, for the ones nothing gets to name: the

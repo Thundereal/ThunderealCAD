@@ -2839,12 +2839,18 @@ bool TransactionLog::recover(const std::string& oldDir, RecoverInfo& info)
     const std::string file = _c._store->getMeta("file");
     if (!file.empty() && Base::FileInfo(file).isDir())
         manager.holdFolderBlobs(file);
+    // One in an archive has what was saved, and could not be read then
+    // (register 1492)
+    manager.setOriginal(file);
     _c._blobs.clear();
     _c._sourced.clear();
     size_t missing = 0;
     for (const auto& hash : _c._store->entitiesStoredAs("file")) {
         if (auto blob = manager.recovered(hash)) {
             _c._blobs[hash] = blob;
+        }
+        else if (auto saved = manager.fromOriginal(hash)) {
+            _c._blobs[hash] = saved;
         }
         else {
             ++missing;

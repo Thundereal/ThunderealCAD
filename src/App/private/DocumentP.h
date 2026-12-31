@@ -403,6 +403,9 @@ struct DocumentP
     DiskStamp mayReplace;
     /// Document::LeaveOutUnread is in force
     bool leaveOutUnread {false};
+    /// The values a recovery from a crash left without their part, till a save
+    /// said so: by object and property (Document::getLostInRecovery())
+    std::vector<std::pair<long, std::string>> lostInRecovery;
     /// What the last save was refused for (Document::getFilesNotRead())
     FilesNotRead filesNotRead;
     /// Said already what a standard file of this document does not hold

@@ -2652,6 +2652,116 @@ void FileBlobManager::rewriteArchive(
     archive.close();
 }
 
+namespace
+{
+/// What there is of an entry that is not the content it should be, for the
+/// saves to write as it was; `there`: `member` is its bytes
+std::shared_ptr<const Base::StoredEntry> storedAsItIs(const std::string& source,
+                                                      const std::string& name, bool there,
+                                                      BlobRawMember& member)
+{
+    if (there) {
+        auto raw = std::make_shared<Base::StoredEntry>();
+        raw->method = member.method;
+        raw->crc = member.crc;
+        raw->size = member.size;
+        raw->data = std::move(member.data);
+        return raw;
+    }
+    // Its own header is damaged, and the data behind it may be whole: a save
+    // writes them with a sound one (register 1341)
+    try {
+        return Base::ZipFileReader(source).storedEntry(name);
+    }
+    catch (const Base::MemoryException&) {
+        throw;
+    }
+    catch (const Base::Exception& e) {
+        // Its list was read a moment ago
+        e.ReportException();
+        return Base::ZipFileReader::laterEntry(source, name);
+    }
+}
+}  // namespace
+
+void FileBlobManager::setOriginal(const std::string& archive)
+{
+    _original.reset();
+    if (!archive.empty() && Base::FileInfo(archive).isFile()) {
+        _original = std::make_unique<Original>();
+        _original->path = archive;
+    }
+}
+
+FileBlobHandle FileBlobManager::fromOriginal(const std::string& hash)
+{
+    if (!_original) {
+        return {};
+    }
+    auto& from = *_original;
+    // Not held open from one look to the next: Windows replaces no file that is
+    struct Close
+    {
+        Original& from;
+        ~Close()
+        {
+            if (from.archive) {
+                from.archive->close();
+            }
+        }
+    } close {from};
+    const std::string prefix = archivePrefix();
+    if (!from.looked) {
+        from.looked = true;
+        try {
+            from.archive = std::make_shared<BlobArchive>(from.path, false);
+        }
+        catch (const Base::MemoryException&) {
+            throw;
+        }
+        catch (const Base::Exception& e) {
+            FC_WARN("Cannot look for included files in " << from.path << " (" << e.what() << ")");
+        }
+        const std::string index = prefix + indexName();
+        std::map<std::string, std::size_t> places;
+        std::string bytes;
+        std::map<std::string, BlobIndexEntry> listed;
+        const std::size_t count = from.archive ? from.archive->entries().size() : 0;
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto& name = from.archive->entries()[i].name;
+            if (name == index && from.archive->read(i, bytes)) {
+                std::istringstream in(bytes);
+                listed = readIndex(in, from.path + "/" + index);
+            }
+            else if (name.compare(0, prefix.size(), prefix) == 0) {
+                places[name.substr(prefix.size())] = i;
+            }
+        }
+        for (const auto& entry : listed) {
+            const auto place = places.find(entry.first);
+            if (place != places.end()) {
+                from.entries.emplace(entry.second.hash, place->second);
+            }
+        }
+    }
+    const auto entry = from.entries.find(hash);
+    // Who asks again is told the same (lostFile())
+    if (entry == from.entries.end() || lostFile(hash).unreadable) {
+        return {};
+    }
+    const std::string name = from.archive->entries()[entry->second].name;
+    auto member = std::make_shared<BlobRawMember>();
+    std::string bytes;
+    const bool there = from.archive->readRaw(entry->second, *member);
+    if (there && decodeMember(*member, bytes) && hashBytes(bytes) == hash) {
+        return adoptBytes(bytes, Base::FileInfo(name).extension().c_str());
+    }
+    FC_ERR("Failed to read included file " << name << " from " << from.path);
+    unreadRestored(name.substr(prefix.size()), hash,
+                   storedAsItIs(from.path, name, there, *member));
+    return {};
+}
+
 bool FileBlobManager::restoreFromArchive(const std::string& source)
 {
     FC_TIME_INIT(tSplit);
@@ -2700,31 +2810,8 @@ bool FileBlobManager::restoreFromArchive(const std::string& source)
         if (!decoded || (should != listed.end() && should->second.hash != hash)) {
             FC_ERR("Failed to read included file " << entry.name << " from " << source);
             if (should != listed.end()) {
-                std::shared_ptr<const Base::StoredEntry> stored;
-                if (there) {
-                    auto raw = std::make_shared<Base::StoredEntry>();
-                    raw->method = member->method;
-                    raw->crc = member->crc;
-                    raw->size = member->size;
-                    raw->data = std::move(member->data);
-                    stored = std::move(raw);
-                }
-                else {
-                    // Its own header is damaged, and the data behind it may be
-                    // whole: a save writes them with a sound one (register 1341)
-                    try {
-                        stored = Base::ZipFileReader(source).storedEntry(entry.name);
-                    }
-                    catch (const Base::MemoryException&) {
-                        throw;
-                    }
-                    catch (const Base::Exception& e) {
-                        // Its list was read a moment ago
-                        e.ReportException();
-                        stored = Base::ZipFileReader::laterEntry(source, entry.name);
-                    }
-                }
-                unreadRestored(should->first, should->second.hash, std::move(stored));
+                unreadRestored(should->first, should->second.hash,
+                               storedAsItIs(source, entry.name, there, *member));
             }
             continue;
         }
@@ -3516,6 +3603,9 @@ void FileBlobManager::addPendingReferrer(const std::string& hash, BlobReferrerPr
     auto blob = find(hash);
     if (!blob && _source) {
         blob = _source(hash);
+    }
+    if (!blob) {
+        blob = fromOriginal(hash);
     }
     if (blob) {
         if (_restoreClosed && !CrashRecovery::running() && !blob->holds()) {
@@ -4919,6 +5009,7 @@ FileBlobHandle FileBlobManager::recovered(const std::string& hash)
 
 void FileBlobManager::endRecovery()
 {
+    _original.reset();
     std::unordered_map<std::string, std::pair<std::string, uint64_t>> left;
     {
         std::lock_guard<std::mutex> guard(_mutex);

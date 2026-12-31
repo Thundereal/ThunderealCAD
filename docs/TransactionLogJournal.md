@@ -4119,6 +4119,29 @@ from the state the document had it in. A log without the note is as before.
 Tests: `CrashRecovery` (`testTheDocumentIsSavedInItsPlace`,
 `testAFileAnotherSavedMeanwhileIsNotWrittenOver`).
 
+### 25.11 What the document's file still has (register 1492, 2026-12-31)
+
+A log does not have what could not be read of the file as it was opened, and a crashed
+session's store may have lost a file of its own. The document came back without either,
+and the first save wrote the damaged part out of the file without a word -- over a sound
+copy as well that had been put in its place. After an ordinary session its bytes are kept
+(sec 38.27).
+
+- **The file is asked, by the hash** (`FileBlobManager::setOriginal()`, `fromOriginal()`),
+  for what the store left behind has not and for what a value names in vain. Its index says
+  which entry should have that content. One that has it is taken; of any other the bytes are
+  kept for the saves, as from an open.
+- **With the file gone too the first save says so**: the window asks once for the whole
+  document, naming the objects (`Document::getLostInRecovery()`), Cancel the default; a
+  script is told in the report view.
+- A folder has its files where they were, damaged or not, and needed nothing.
+- Not done: an `.FCStd`, whose parts have names and no hash. Its original stays as it is:
+  the save after a recovery goes beside it.
+
+Tests: `CrashRecovery` (`testAPartThatCannotBeReadIsStillInTheFile`,
+`testASoundCopyOfTheFileGivesThePartBack`, `testAPartThatIsGoneIsToldAtTheFirstSave`,
+`testAnAttachedFileThatCannotBeReadIsNamed`), `tests/gui/recovery-without-a-part.py`.
+
 ## 26. Phase 4, the rest: branches (design, 2026-09-25)
 
 Section 15's phase 4 is named versions, embedding, branches and trimming.

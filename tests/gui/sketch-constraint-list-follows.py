@@ -27,6 +27,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 ONLY = os.environ.get("ONLY", "")
 Qt = QtCore.Qt
 V = App.Vector
+RUNNING = []    # what later() has begun
 
 
 def note(msg):
@@ -40,7 +41,14 @@ def check(name, good, detail=""):
 
 
 def later(what, *args):
-    QtCore.QTimer.singleShot(0, lambda: what(*args))
+    """`what` from the event loop; the next step waits until it has ended"""
+    def go():
+        try:
+            what(*args)
+        finally:
+            RUNNING.remove(go)
+    RUNNING.append(go)
+    QtCore.QTimer.singleShot(0, go)
 
 
 def rows():
@@ -212,6 +220,11 @@ RUN = steps()
 
 
 def turn():
+    # A moved pointer turns the event loop: on a slow machine the next step
+    # came in the middle of use() and took the list from under it
+    if RUNNING:
+        QtCore.QTimer.singleShot(50, turn)
+        return
     try:
         wait = next(RUN)
     except StopIteration:

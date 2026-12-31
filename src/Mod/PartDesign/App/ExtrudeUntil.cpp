@@ -28,6 +28,7 @@
 #include <cmath>
 #include <list>
 
+#include <BOPTools_AlgoTools3D.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepBuilderAPI_Copy.hxx>
 #include <BRepBuilderAPI_MakeVertex.hxx>
@@ -40,8 +41,10 @@
 #include <Bnd_Box.hxx>
 #include <GProp_GProps.hxx>
 #include <IntCurvesFace_ShapeIntersector.hxx>
+#include <IntTools_Context.hxx>
 #include <Poly_Triangulation.hxx>
 #include <Precision.hxx>
+#include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>
 
@@ -243,6 +246,25 @@ bool isEnough(std::size_t wrong, std::size_t lines)
     return wrong >= 2 || (wrong == 1 && lines == 1);
 }
 
+/// A face of a piece of the long extrusion: on the profile, at the far end, or
+/// neither
+enum class Place { Start, FarEnd, Between };
+
+Place placeOf(const TopoDS_Shape &face, const TopoShape &profile, const gp_Vec &length)
+{
+    gp_Pnt point;
+    gp_Pnt2d uv;
+    if (BOPTools_AlgoTools3D::PointInFace(TopoDS::Face(face), point, uv, new IntTools_Context) != 0)
+        return Place::Between;
+    auto isOnProfile = [&](const gp_Pnt &p) {
+        BRepExtrema_DistShapeShape dist(BRepBuilderAPI_MakeVertex(p).Vertex(), profile.getShape());
+        return dist.IsDone() && dist.Value() < 10 * Precision::Confusion();
+    };
+    if (isOnProfile(point))
+        return Place::Start;
+    return isOnProfile(point.Translated(-length)) ? Place::FarEnd : Place::Between;
+}
+
 } // anonymous namespace
 
 ExtrusionEnd::ExtrusionEnd(const TopoShape &profile, const TopoShape &faces, const gp_Dir &dir)
@@ -342,4 +364,55 @@ bool ExtrusionEnd::isRight(const TopoShape &base, const TopoShape &result) const
             ++wrong;
     }
     return !isEnough(wrong, lines.size());
+}
+
+TopoShape PartDesign::extrudeAndSplit(const TopoShape &profile,
+                                      const TopoShape &faces,
+                                      const gp_Dir &dir,
+                                      const App::StringHasherRef &hasher)
+{
+    const gp_Vec length = lengthBeyond(profile, faces, dir);
+    if (length.Magnitude() <= 0)
+        return TopoShape();
+    const TopoShape prism = TopoShape(0, hasher).makEPrism(profile, length);
+    std::vector<TopoShape> sources = prism.getSubTopoShapes(TopAbs_SOLID);
+    const std::size_t solids = sources.size();
+    if (solids == 0)
+        return TopoShape();
+
+    // copies, for they may be the base's own
+    for (const auto &face : facesInReach(profile, faces, length))
+        sources.push_back(face.makECopy());
+    if (sources.size() == solids)
+        return TopoShape();
+
+    std::vector<std::vector<TopoShape>> images;
+    TopoShape(0, hasher).makEGeneralFuse(sources, images);
+    std::vector<TopoShape> pieces;
+    for (std::size_t i = 0; i < solids; ++i) {
+        if (images[i].empty())
+            return TopoShape(); // not cut at all
+        for (const auto &image : images[i]) {
+            bool stands = false;
+            bool ends = true;
+            for (TopExp_Explorer xp(image.getShape(), TopAbs_FACE); xp.More(); xp.Next()) {
+                if (xp.Current().Orientation() == TopAbs_INTERNAL
+                        || xp.Current().Orientation() == TopAbs_EXTERNAL) {
+                    ends = false;
+                    continue;
+                }
+                const Place place = placeOf(xp.Current(), profile, length);
+                stands = stands || place == Place::Start;
+                ends = ends && place != Place::FarEnd;
+            }
+            if (!stands)
+                continue;
+            if (!ends)
+                return TopoShape();
+            pieces.push_back(image);
+        }
+    }
+    if (pieces.empty())
+        return TopoShape();
+    return pieces.size() == 1 ? pieces.front() : TopoShape(0, hasher).makEFuse(pieces);
 }

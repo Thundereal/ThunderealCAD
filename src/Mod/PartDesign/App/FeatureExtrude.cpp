@@ -914,6 +914,17 @@ TopoShape FeatureExtrude::makePrismUntil(const TopoShape &base,
         if (!prism.isNull())
             return prism;
     }
+    // Then a longer one, cut off by the faces themselves
+    TopoShape prism = attempt([&]() {
+        const auto &hasher = getDocument()->getStringHasher();
+        TopoShape res = extrudeAndSplit(profile, several.all, dir, hasher);
+        if (res.isNull() || !end.isRight(res))
+            return TopoShape();
+        return mode == TopoShape::PrismMode::CutFromBase ? TopoShape(0, hasher).makECut({base, res})
+                                                         : res;
+    });
+    if (!prism.isNull())
+        return prism;
     if (several.wholeObject)
         THROWM(Base::CADKernelError, QT_TRANSLATE_NOOP("Exception",
                "Unable to reach the selected shape, please select faces"))

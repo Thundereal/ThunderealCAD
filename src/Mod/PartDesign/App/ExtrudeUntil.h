@@ -60,6 +60,17 @@ private:
     std::vector<Line> lines;
 };
 
+/** The profile extruded beyond the faces, split by them, and of the pieces
+ * those that stand on the profile
+ *
+ * Null where the faces do not cut such a piece off: it still reaches the far
+ * end, or a face ends within it.
+ */
+Part::TopoShape extrudeAndSplit(const Part::TopoShape &profile,
+                                const Part::TopoShape &faces,
+                                const gp_Dir &dir,
+                                const App::StringHasherRef &hasher);
+
 } // namespace PartDesign
 
 #endif // PARTDESIGN_EXTRUDE_UNTIL_H

@@ -1,0 +1,102 @@
+# Names that names-asked-for.py does not find in the program, each read and found
+# harmless: a name, or the beginning of one with a star, then why.
+
+# --- known only to a file or a library at work
+in:src/Mod/BIM/importers/ entities of an IFC file have what their schema gives them
+in:src/Mod/BIM/nativeifc/ entities of an IFC file have what their schema gives them
+in:src/Mod/Assembly/Assembly3/ its solvers are modules of their own, not here
+in:src/Ext/freecad/videoexport.py PyAV, where it is installed
+*.directionS a field of a Coin node, made with it
+*.directionT a field of a Coin node, made with it
+*.param_name a generated parameter class has it
+*.value_step a generated parameter class has it
+*.levelno a record of logging has it
+*.orig_exc an error of lark has it
+*.terminals a parser of lark has it
+*._cont_handler a parser of xml.sax has it
+*.USE_WORLD_COORDS the settings of ifcopenshell have it
+*.GetConsoleWindow kernel32, by ctypes
+*.CreateSymbolicLinkW kernel32, by ctypes
+os.chown not on Windows, tried
+
+# --- asked for only where it is there, or for an older or newer version
+warnings.deprecated Python 3.13, tried
+pyparsing.upcaseTokens an older pyparsing, tried
+vtkmodules.vtkInfovisCore.vtkDataObjectToTable VTK before 9.3
+ifcopenshell.schema_identifier after hasattr()
+urllib.quote_plus Python 2
+PySide.QtGui.QRegExpValidator Qt 5
+PySide.QtCore.QRegExp Qt 5
+*.setRegExp Qt 5
+*.setFilterRegExp Qt 5
+*.filterRegExp Qt 5
+PySide.QtCore.QString Qt 4, tried
+PySide.QtGui.QApplication.UnicodeUTF8 Qt 4, tried
+PySide.QtWidgets.QApplication.UnicodeUTF8 Qt 4, tried
+FreeCADGui.draftToolBar.widthButton Draft before 0.19, after hasattr()
+FreeCADGui.draftToolBar.fontsizeButton Draft before 0.19, after hasattr()
+ArchComponent.IfcRoles where the module ArchIFC is not there
+ArchComponent.SimplePropertyTypes where the module ArchIFC is not there
+ArchComponent.MeasurePropertyTypes where the module ArchIFC is not there
+importers.importIFC.getScaling where the module importIFCHelper does not have it
+ArchSketchObject.* of the addon SketchArch, tried
+*.ArrowHeads upstream's placement indicator, asked for with getattr() first
+*.OriginIndicator upstream's placement indicator, asked for with getattr() first
+FreeCAD.ApplicationDirectories upstream's, CAM asks for it with getattr() first
+*.isVersionedPath of upstream's ApplicationDirectories
+*.usingCurrentVersionConfig of upstream's ApplicationDirectories
+*.versionStringForPath of upstream's ApplicationDirectories
+*.migrateAllPaths of upstream's ApplicationDirectories
+*.mostRecentConfigFromBase of upstream's ApplicationDirectories
+*.getQImage of an offscreen renderer, tried
+*.FloorHeight tried, and the object itself taken otherwise
+
+# --- made by another way than the script can follow
+*.buttonAddLevel set by its name with setattr()
+*.buttonAddProxy set by its name with setattr()
+*.buttonSaveView set by its name with setattr()
+*.buttonSaveVisibility set by its name with setattr()
+*._genIntAttr set by its name with setattr()
+*._genFloatAttr set by its name with setattr()
+*._genBoolAttr set by its name with setattr()
+*._genStrAttr set by its name with setattr()
+FreeCAD.SketchArchPl set by a command's text one line before
+FreeCADGui.TaskPlacement().* the panel answers for them itself (TaskPlacementPy.cpp)
+FreeCADGui.QuantitySpinBox a note of a type inside a function, not looked up
+Part.PartFeature a note of a type, for a type checker alone
+Path.setter Path is a property of that class there
+
+# --- never reached: nothing calls it
+in:src/Ext/freecad/fc_cadquery/ parts of CadQuery that nothing here uses
+in:src/Mod/BIM/Dice3DS/ the reader of 3DS files, left as it came
+in:src/Mod/Import/App/SCL/ the generator's own library
+Draft.getWire importIFClegacy.py, loaded by nothing
+time.clock CadQuery's, nothing here uses it
+numpy.int the reader of 3DS files, left as it came
+PySide.QtGui.qApp TemplatePyMod, an example
+PySide.QtGui.QFormLayout().ExpandingFieldsGrow the sprocket's own dialog, opened by nothing
+PySide.QtGui.QPixmap.grabWidget in a branch marked as not used
+*.getDefaultValues ArchWall.mergeShapes() returns before it
+*.region_element_set gmshtools.get_region_data(), called by nothing
+*.ele_length_list gmshtools.get_region_data(), called by nothing
+*.set_notes the tab of a tool's notes is hidden
+*.updateTool the tool bit's own panel, which nothing opens
+*.ToolType the simulator's cut by solids, never chosen
+DraftVecUtils.intersect circles.findHomotheticCenterOfCircles(), called by nothing
+*.workaroundforissue128needed OpenSCAD/prototype.py, loaded by nothing
+FreeCAD.Console.ErrorMessage OpenSCAD/prototype.py, loaded by nothing
+
+# --- real, and known: left for now
+*.LabeLtext the old Draft DXF writer, for a label (register 1511)
+importDXF.layers the old DXF reader's list, which it does not give away
+DraftGeomUtils.findProjection the reader of OCA files
+DraftVecUtils.new the reader of OCA files
+Path.Main.Gui.Camotics tried; its simulation is not offered without it
+Path.Post.Command.buildPostList Camotics
+Path.Post.Command.CommandPathPost().exportObjectsWith Camotics
+Path.Op.ProfileEdges the Heidenhain post-processor, told in TestNamesNoFolder.py
+PySide.QtGui.QMessageBox().Information the shaft wizard
+numpy.linalg.linalg the shaft wizard
+*.peopleTableWidget the Addon Manager's developer mode, which has to be switched on
+*.licensesTableWidget the Addon Manager's developer mode, which has to be switched on
+FreeCAD.Base.RuntimeError the Addon Manager's developer mode, which has to be switched on

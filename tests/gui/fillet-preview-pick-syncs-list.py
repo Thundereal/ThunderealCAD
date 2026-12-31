@@ -131,7 +131,12 @@ def to_window(x, y):
 
 
 def move_to(x, y):
+    """The pointer there. The real one rests, and the program is told so: over the
+    rim of the view, which is no part of it, what was lit goes out only when the
+    pointer has come from elsewhere (1552)"""
     win = mw().windowHandle()
+    at = win.mapToGlobal(to_window(x + 1, y))
+    FreeCADGui._setOverlayTestPointer(at.x(), at.y())
     QtTest.QTest.mouseMove(win, to_window(x, y))
     pump(10)
     QtTest.QTest.mouseMove(win, to_window(x + 1, y))

@@ -236,6 +236,33 @@ class FolderValuesTest(_Base):
             FreeCAD.closeDocument(self.compared(path, form + ", edited and saved").Name)
         self.assertEqual(self.without - WITHOUT, set(), "types without a value here")
 
+    def testAFolderFromBeforeIsRead(self):
+        """It has nothing for a mesh's material: that one is lost, what follows is not"""
+        mods = modules()
+        if "Mesh" not in mods:
+            self.skipTest("made without Mesh")
+        doc = self.document()
+        told = samples(self, doc, mods)
+        held = doc.addObject("App::FeaturePython", "Held")
+        for kind, name in (("Mesh::PropertyMaterial", "Look"), ("App::PropertyInteger", "Next"),
+                           ("App::PropertyAppearance", "Paint")):
+            held.addProperty(kind, name)
+            setattr(held, name, told[kind])
+        path = self.path("before")
+        os.makedirs(path)
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        file = os.path.join(path, "Held.xml")
+        with open(file, encoding="utf-8", newline="") as text:
+            had = text.read()
+        left = re.sub(r"<Material file=[^>]*/>", "", had)
+        self.assertNotEqual(left, had)
+        with open(file, "w", encoding="utf-8", newline="") as text:
+            text.write(left)
+        held = FreeCAD.openDocument(path).Held
+        self.assertEqual((held.Look["binding"], held.Next, says(held, "Paint")),
+                         (0, 7, [(0.2, 0.4, 0.6, 1.0)]))
+
     def testAMeshOfAnotherSystemIsRead(self):
         """The lines of a UNV file end as they do where it was written"""
         try:

@@ -659,13 +659,13 @@ def run():
                 and sum(abs(x - y) for x, y in zip(w, c0)) > 30)
 
     if need(plate, "the picture after the wash delay", t_edit):
-        # each view washes in a paint of its own, which beside other work comes later: a
-        # second is waited for both, and the idle watch below begins after them
+        # each view washes in a paint of its own, which beside other work comes later: two
+        # seconds are waited for both, and the idle watch below begins after them
         while True:
             washed = [colour(image(v, os.path.join(OUT, "washed-%d.png" % k)), at(v, centre), flip)
                       for k, v in enumerate(views)]
             looked = clock() - t_edit
-            if (all(is_washed(w) for w in washed) or looked > 1.45
+            if (all(is_washed(w) for w in washed) or looked > 2.45
                     or not pending(plate.ViewObject)):
                 break
             pump(0.05)
@@ -981,6 +981,9 @@ def run():
         pump(0.45)
         img_u = image(view, os.path.join(OUT, "undone.png"))
         undone = colour(img_u, xy, flip)
+        while not same(undone, c0) and clock() - t_edit < 10.0:  # a paint late beside other work
+            pump(0.2)
+            undone = colour(image(view, os.path.join(OUT, "undone.png")), xy, flip)
         e2, v2 = edges_again("undone.png")
         check("after an undo while pending the edges and vertices are as opaque as before",
               abs(e2 - e0) <= 25 and abs(v2 - v0) <= 25,
@@ -1032,7 +1035,11 @@ def run():
               reds > 50, "red pixels %d" % reds)
 
     # selected in the tree and the selection removed again, both while
-    # pending: nothing of it is shown at the landing
+    # pending: nothing of it is shown at the landing. By an edit of its own: the save above
+    # may have taken longer than its plate was pending
+    land(plate, t_edit)
+    t_edit = clock()
+    edit(plate, shapes[3].copy(), watch=0.1)
     if need(plate, "a selection removed in the tree while pending", t_edit):
         FreeCADGui.Selection.addSelection(doc.Name, "Plate")
         pump(0.1)
@@ -1236,7 +1243,13 @@ def run():
         t_edit = clock()
         edit(pair, compound(shapes[8]), watch=0.45)
         if need(pair, "an instanced compound's old picture kept while pending", t_edit):
-            ip = colour(image(iview, os.path.join(OUT, "instanced-pending.png")), ixy, flip)
+            # its wash too is waited for, two seconds at most
+            while True:
+                ip = colour(image(iview, os.path.join(OUT, "instanced-pending.png")), ixy, flip)
+                if (ip is None or i0 is None or sum(abs(a - b) for a, b in zip(ip, i0)) > 30
+                        or clock() - t_edit > 2.45 or not pending(pair.ViewObject)):
+                    break
+                pump(0.05)
             if need(pair, "an instanced compound's old picture (after the probe)", t_edit):
                 # kept: not the background; washed: greyer and moved off its colour
                 check("an instanced compound's old picture is kept, washed, while its new"

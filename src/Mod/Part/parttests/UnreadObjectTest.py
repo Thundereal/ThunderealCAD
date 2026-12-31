@@ -196,6 +196,85 @@ class UnreadObjectTest(unittest.TestCase):
             doc.save()
             self.assertEqual(self.state(path, name), (None, {}))
 
+    def testNoLogIsBegunWithoutIt(self):
+        """The next start after a crash would offer it for the document, and what that has were
+        steps of nothing"""
+        for how, name in self.cases():
+            path, _whole = self.broken(how, name)
+            doc = FreeCAD.openDocument(path)
+            log = os.path.join(doc.TransientDir, "history", "log.db")
+            self.assertFalse(os.path.exists(log), "opened")
+            doc.UndoMode = 1
+            for text in ("one", "two"):
+                doc.openTransaction(text)
+                doc.After.String = text
+                doc.commitTransaction()
+            doc.undo()
+            self.assertEqual(doc.After.String, "one")
+            doc.redo()
+            self.assertEqual(doc.After.String, "two")
+            doc.save()
+            self.assertFalse(os.path.exists(log), "edited and saved")
+
+    def settle(self, doc):
+        """The views of a document may be made after its open, in slices"""
+        import time
+        from PySide import QtWidgets
+
+        end = time.time() + 30
+        while doc.Loading and time.time() < end:
+            QtWidgets.QApplication.processEvents()
+            time.sleep(0.01)
+
+    @unittest.skipUnless(FreeCAD.GuiUp, "the views' files are written with the GUI")
+    def testTheListOfTheViewsFiles(self):
+        """It is no XML, or gone: the files of the views are read all the same, and a save
+        does not write new ones over them (register 1612)"""
+        for how in ("damaged", "gone"):
+            with self.subTest(how=how):
+                path = self.made()
+                doc = FreeCAD.openDocument(path)
+                self.settle(doc)
+                doc.Imported.ViewObject.LineWidth = 7
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                file = os.path.join(path, "GuiDocument.xml")
+                text = content(file)
+                if how == "gone":
+                    os.remove(file)
+                else:
+                    with open(file, "wb") as out:
+                        out.write(text[:len(text) // 3])
+                for step in ("opened", "saved and opened"):
+                    doc = FreeCAD.openDocument(path)
+                    self.settle(doc)
+                    self.assertEqual(doc.Imported.ViewObject.LineWidth, 7, step)
+                    doc.After.String = "edited"
+                    doc.save()
+                    FreeCAD.closeDocument(doc.Name)
+
+    @unittest.skipUnless(FreeCAD.GuiUp, "the views' files are read with the GUI")
+    def testAFolderSavedWithoutTheWindow(self):
+        """It has no files of views at all, and nothing is wrong with it: nothing is said"""
+        path = self.made()
+        for name in os.listdir(path):
+            if name == "GuiDocument.xml" or name.endswith(".Gui.xml"):
+                os.remove(os.path.join(path, name))
+        said = []
+
+        def told(_who, text, level):
+            if level in ("Warning", "Error"):
+                said.append(text)
+
+        FreeCAD.Console.AttachObserver(told)
+        try:
+            doc = FreeCAD.openDocument(path)
+            self.settle(doc)
+        finally:
+            FreeCAD.Console.DetachObserver(told)
+        self.assertEqual([text for text in said if "camera" in text or "colours" in text], [])
+        self.assertAlmostEqual(doc.Imported.Shape.Volume, Part.makeCylinder(3, 7).Volume)
+
     @unittest.skipUnless(FreeCAD.GuiUp, "the views' files are written with the GUI")
     def testTheFileOfItsView(self):
         path = self.made()
@@ -206,6 +285,7 @@ class UnreadObjectTest(unittest.TestCase):
         with open(file, "wb") as out:
             out.write(broken)
         doc = FreeCAD.openDocument(path)
+        self.settle(doc)
         doc.After.String = "edited"
         doc.save()
         self.assertEqual(content(file), broken)

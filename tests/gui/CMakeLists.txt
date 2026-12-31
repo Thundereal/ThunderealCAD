@@ -3662,8 +3662,9 @@ fc_add_gui_test(GuiBoxesOutOfViewTurn_tests_run boxes-out-of-view-turn.py
 # other filled in, the earlier load built 24 to 33 visuals while the later
 # opened built its 20, and with the earlier one's view active it was
 # still through last.
+# Alone it takes four minutes on one computer, and ten and a half on another.
 fc_add_gui_test(GuiHoldPerDocument_tests_run hold-per-document.py
-                --timeout 600)
+                --timeout 1200)
 
 # An addon's module that calls FreeCADGui at import loads in a worker, and
 # what a worker cannot make faithfully is made here, said in the Report view

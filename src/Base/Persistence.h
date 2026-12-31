@@ -264,7 +264,9 @@ public:
     /// Called by reader to set restoring error
     virtual void SetRestoreError(const char *) {}
 
-    /// Encodes an attribute upon saving.
+    /** Encodes an attribute upon saving. What an XML has no room for, a control
+     * character or what is no UTF-8, is replaced (Base::inPlaceOf()).
+     */
     static std::string encodeAttribute(const std::string&);
 
     // dump the binary persistence data into into the stream

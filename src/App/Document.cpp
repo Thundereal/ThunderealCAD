@@ -9830,6 +9830,7 @@ bool Document::saveToFile(const char* filename) const
     ExpressionBlocker::check();
     // What the file holds is what the log has committed.
     const_cast<Document*>(this)->commitImplicitTransaction();
+    d->replacedTexts.clear();
 
     // Nothing may still be parked once this returns: the source archive is
     // renamed to a backup or deleted below, and an entry served afterwards
@@ -10335,6 +10336,27 @@ bool Document::saveToFile(const char* filename) const
                 }
             }
         }
+    }
+
+    if (!d->replacedTexts.empty()) {
+        constexpr std::size_t most = 5;
+        std::string names;
+        std::size_t count = 0;
+        for (const auto& name : d->replacedTexts) {
+            if (count++ < most) {
+                names += (names.empty() ? "" : ", ") + name;
+            }
+        }
+        if (count > most) {
+            names = sentence(QT_TRANSLATE_N_NOOP("App", "%1 and %n more"), {names},
+                             static_cast<int>(count - most));
+        }
+        const std::string text = sentence(
+            QT_TRANSLATE_NOOP("App", "'%1' was saved. Some characters in its texts have no room in "
+                              "a document: a line's end, a blank or a mark stands for each in "
+                              "what is saved, in %2."),
+            {Label.getStrValue(), names});
+        Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
     }
 
     signalFinishSave(*this, filename);
@@ -11061,6 +11083,22 @@ void Document::tellLost(DocumentObject *obj)
         objs[i]->_enforceRecompute = true;
         GetApplication().signalLostValue(*objs[i]);
     }
+}
+
+void Document::noteReplacedText(const PropertyContainer& container, const std::string& property)
+{
+    const Document* doc = container.getOwnerDocument();
+    if (!doc) {
+        return;    // a copy, for the history or to compare with
+    }
+    auto obj = freecad_cast<const DocumentObject*>(&container);
+    if (!obj) {
+        if (auto view = freecad_cast<const TransactionalObject*>(&container)) {
+            obj = view->getTransactionOwner();
+        }
+    }
+    doc->d->replacedTexts.insert((obj ? obj->Label.getStrValue() + "." : std::string())
+                                 + property);
 }
 
 std::vector<NotRestored> Document::notRead() const

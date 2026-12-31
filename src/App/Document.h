@@ -621,6 +621,9 @@ public:
     void cancelDeferredFile(Base::Persistence *obj);
     /// Serve every parked entry, e.g. before the archive is rewritten.
     void flushDeferredFiles();
+    /// For the end of the save in progress, which says it: a text of this property has
+    /// characters that a document has no room for (Base::inPlaceOf())
+    static void noteReplacedText(const PropertyContainer& container, const std::string& property);
     /// Serve parked entries for up to \a budgetSeconds; true while more
     /// remain. The progressive-load drain calls this in slices before it
     /// builds any visuals, so shapes arrive through the same property

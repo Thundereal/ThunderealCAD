@@ -49,6 +49,7 @@
 #include "Sequencer.h"
 #include "Stream.h"
 #include "Tools.h"
+#include "XmlText.h"
 
 #include <boost/iostreams/filtering_stream.hpp>
 
@@ -123,39 +124,83 @@ bool Base::writerAlphaIsOpacity()
     return opacity;
 }
 
-// boost iostream filter to escape ']]>' in text file saved into CDATA section.
-// It does not check if the character is valid utf8 or not.
+// boost iostream filter to escape ']]>' in text file saved into CDATA section, and
+// to replace what an XML has no room for (Base::inPlaceOf()).
 struct cdata_filter
 {
 
     using char_type = char;
-    using category = boost::iostreams::output_filter_tag;
+    struct category: boost::iostreams::output_filter_tag, boost::iostreams::closable_tag
+    {
+    };
 
     template<typename Device>
     inline bool put(Device& dev, char ch)
     {
-        switch (state) {
-            case 0:
-            case 1:
-                if (ch == ']') {
-                    ++state;
-                }
-                else {
-                    state = 0;
-                }
+        const auto byte = static_cast<unsigned char>(ch);
+        if (begun.empty() && ((byte >= 0x20 && byte < 0x80) || ch == '\n')) {
+            return write(dev, ch);
+        }
+        begun += ch;
+        return writeBegun(dev, false);
+    }
+
+    template<typename Device>
+    void close(Device& dev)
+    {
+        writeBegun(dev, true);
+        brackets = 0;
+    }
+
+private:
+    /// The bytes of a character that has not all of them yet. `last`: no more come
+    template<typename Device>
+    bool writeBegun(Device& dev, bool last)
+    {
+        while (!begun.empty()) {
+            const char* const at = begun.data();
+            bool cut = false;
+            const std::size_t length = Base::utf8Character(at, at + begun.size(), &cut);
+            if (cut && !last) {
                 break;
-            case 2:
-                if (ch == '>') {
-                    static const char escape[] = "]]><![CDATA[";
-                    boost::iostreams::write(dev, escape, sizeof(escape) - 1);
+            }
+            std::string one = begun.substr(0, length);
+            if (!Base::fitsXml(at, length)) {
+                one = Base::inPlaceOf(at);
+                if (one == "\n") {
+                    // Some texts say how many lines they have, ahead of them (OutputStream)
+                    one = " ";
                 }
-                state = 0;
-                break;
+            }
+            begun.erase(0, length ? length : 1);
+            for (char ch : one) {
+                if (!write(dev, ch)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    template<typename Device>
+    bool write(Device& dev, char ch)
+    {
+        if (ch == ']') {
+            // The last two count, however many there are
+            brackets = brackets < 2 ? brackets + 1 : 2;
+        }
+        else {
+            if (ch == '>' && brackets == 2) {
+                static const char escape[] = "]]><![CDATA[";
+                boost::iostreams::write(dev, escape, sizeof(escape) - 1);
+            }
+            brackets = 0;
         }
         return boost::iostreams::put(dev, ch);
     }
 
-    int state = 0;
+    std::string begun;
+    int brackets = 0;
 };
 
 // ---------------------------------------------------------------------------

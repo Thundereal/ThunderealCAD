@@ -56,6 +56,8 @@ public:
     // -----------------------------------------------------------------------
     XMLFilePos curPos() const override;
     XMLSize_t readBytes(XMLByte* const toFill, const XMLSize_t maxToRead) override;
+    /// What it is of, to name where a text in it has to be made readable
+    void setName(const std::string& name);
     const XMLCh* getContentType() const override
     {
         return nullptr;

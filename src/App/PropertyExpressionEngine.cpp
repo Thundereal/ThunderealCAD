@@ -37,6 +37,7 @@
 #include <Base/Stream.h>
 #include <Base/Tools.h>
 #include <Base/Writer.h>
+#include <Base/XmlText.h>
 #include <CXX/Objects.hxx>
 
 #include "ExpressionEvaluator.h"
@@ -492,6 +493,20 @@ static void saveElementPathIds(Base::Writer &writer, const DocumentObject *owner
     writer.Stream() << writer.ind() << "</ExpressionIds>\n";
 }
 
+/// A text of an expression in an attribute. A vertical tab and a form feed are blanks,
+/// as where the expressions are a text block: in place of a line's end, which they are in
+/// other attributes, the expression is not parsed at the open (register 1608)
+static std::string encodeExpression(std::string text)
+{
+    for (char& c : text) {
+        if (c == '\v' || c == '\f') {
+            Base::inPlaceOf(&c);  // counted, so that the save says it
+            c = ' ';
+        }
+    }
+    return Property::encodeAttribute(text);
+}
+
 void PropertyExpressionEngine::Save(Base::Writer &writer) const
 {
     writer.Stream() << writer.ind() << "<ExpressionEngine count=\"";
@@ -546,8 +561,8 @@ void PropertyExpressionEngine::Save(Base::Writer &writer) const
             if (key.size() && key[0] == '.')
                 key.erase(key.begin());
             writer.Stream() << writer.ind() << "<Expression path=\"" 
-                << Property::encodeAttribute(key) <<"\" expression=\"" 
-                << Property::encodeAttribute(it->second.expression->toString(true)) << "\"";
+                << encodeExpression(key) <<"\" expression=\"" 
+                << encodeExpression(it->second.expression->toString(true)) << "\"";
             if (it->second.expression->comment.size() > 0)
                 writer.Stream() << " comment=\"" 
                     << Property::encodeAttribute(it->second.expression->comment) << "\"";

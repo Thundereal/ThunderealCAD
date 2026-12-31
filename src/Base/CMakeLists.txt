@@ -290,6 +290,7 @@ SET(FreeCADBase_CPP_SRCS
     WriteWhole.cpp
     Writer.cpp
     XMLTools.cpp
+    XmlText.cpp
     ZipHeader.cpp
 )
 
@@ -374,6 +375,7 @@ SET(FreeCADBase_HPP_SRCS
     WriteWhole.h
     Writer.h
     XMLTools.h
+    XmlText.h
     ZipHeader.h
 )
 

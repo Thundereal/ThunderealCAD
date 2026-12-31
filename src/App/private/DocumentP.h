@@ -749,6 +749,8 @@ struct DocumentP
     /// not be read just then (Base::NotReadNowError). Not what is wrong with the object: it
     /// goes into no file, and goes once the value is read (Document::readAfterAll())
     std::map<long, std::string> notReadNow;
+    /// Whose texts were not saved as they are (Document::noteReplacedText())
+    std::set<std::string> replacedTexts;
 
     void clearRecomputeLog(const App::DocumentObject *obj=nullptr) {
         if(!obj)

@@ -29,6 +29,7 @@
 #include <Base/Exception.h>
 #include <Base/Reader.h>
 #include <Base/Writer.h>
+#include <Base/XmlText.h>
 
 #include "Document.h"
 #include "Property.h"
@@ -504,6 +505,7 @@ void PropertyContainer::Save (Base::Writer &writer) const
     std::optional<std::string> others;
     for (const auto& it : Map)
     {
+        const std::size_t replaced = Base::replacedInXml();
         const bool transient = it.second->testStatus(Property::Transient)
                 || it.second->getType() & Prop_Transient;
         // A part for the capture (23.3): the wrapper, then the body, then
@@ -599,6 +601,9 @@ void PropertyContainer::Save (Base::Writer &writer) const
         writer.Stream() << writer.ind() << "</Property>\n";
         writer.decInd(); // indentation for 'Property name'
         writer.endPart();
+        if (replaced != Base::replacedInXml()) {
+            Document::noteReplacedText(*this, it.first);
+        }
     }
     writer.Stream() << writer.ind() << "</Properties>\n";
     writer.decInd(); // indentation for 'Properties Count'

@@ -26,6 +26,7 @@
 #ifndef _PreComp_
 #include <cassert>
 #endif
+#include <cstring>
 
 #include "Exception.h"
 #include "Reader.h"
@@ -33,6 +34,7 @@
 
 /// Here the FreeCAD includes sorted by Base,App,Gui......
 #include "Persistence.h"
+#include "XmlText.h"
 
 namespace
 {
@@ -121,33 +123,40 @@ void Persistence::RestoreDocFile(Reader& /*reader*/)
 std::string Persistence::encodeAttribute(const std::string& str)
 {
     std::string tmp;
-    for (char it : str) {
-        if (it == '<') {
-            tmp += "&lt;";
-        }
-        else if (it == '\"') {
-            tmp += "&quot;";
-        }
-        else if (it == '\'') {
-            tmp += "&apos;";
-        }
-        else if (it == '&') {
-            tmp += "&amp;";
-        }
-        else if (it == '>') {
-            tmp += "&gt;";
-        }
-        else if (it == '\r') {
-            tmp += "&#13;";
-        }
-        else if (it == '\n') {
-            tmp += "&#10;";
-        }
-        else if (it == '\t') {
-            tmp += "&#9;";
-        }
-        else {
-            tmp += it;
+    tmp.reserve(str.size());
+    const char* const end = str.data() + str.size();
+    for (const char* at = str.data(); at != end;) {
+        const std::size_t length = utf8Character(at, end);
+        const char* const one = fitsXml(at, length) ? at : inPlaceOf(at);
+        const std::size_t size = one == at ? length : std::strlen(one);
+        at += length ? length : 1;
+        switch (*one) {
+            case '<':
+                tmp += "&lt;";
+                break;
+            case '\"':
+                tmp += "&quot;";
+                break;
+            case '\'':
+                tmp += "&apos;";
+                break;
+            case '&':
+                tmp += "&amp;";
+                break;
+            case '>':
+                tmp += "&gt;";
+                break;
+            case '\r':
+                tmp += "&#13;";
+                break;
+            case '\n':
+                tmp += "&#10;";
+                break;
+            case '\t':
+                tmp += "&#9;";
+                break;
+            default:
+                tmp.append(one, size);
         }
     }
 

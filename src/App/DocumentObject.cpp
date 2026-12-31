@@ -247,6 +247,11 @@ std::string DocumentObject::whyLost() const
 {
     if (!Property::anyLost())
         return {};
+    if (auto doc = getDocument()) {
+        std::string whole = doc->whyUnread(*this);
+        if (!whole.empty())
+            return whole;
+    }
     std::vector<Property*> props;
     getPropertyList(props);
     for (auto prop : props) {

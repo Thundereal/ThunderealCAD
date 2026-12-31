@@ -543,6 +543,9 @@ public:
      * open (App::inputsDigest()), compared by the save, so that an undo is one.
      */
     void keepPart(Base::LostDocFile piece);
+    /// Puts on or takes off the mark of a value that is lost with all of its object, and
+    /// changes nothing else
+    void markLost(bool lost);
     void notePartOf(const std::string &others);
     /// Whose value is lost, and that it is, for who sees the document
     std::string whyLost() const;

@@ -440,6 +440,10 @@ struct DocumentP
      * always the name an object has. See App::Document's own map.
      */
     std::map<std::string, const App::DocumentObject*> _splitXmlEntries;
+    /// By the file of a view in a folder the name of its object, as they are read
+    std::map<std::string, std::string> _viewFiles;
+    /// By the object's id the files of those that are no XML (register 1607)
+    std::map<long, Base::LostDocFile> _unreadViewFiles;
     std::map<SoSeparator *,ViewProviderDocumentObject*> _CoinMap;
     std::map<std::string,ViewProvider*> _ViewProviderMapAnnotation;
     std::vector<const App::DocumentObject*> _redoObjects;
@@ -4517,7 +4521,13 @@ void Document::collectFiles(App::FileBlobManager &manager,
 
     if (objs.empty()) {
         for (const auto &v : d->_ViewProviderMap) {
-            if (!v.first->isPreview()) {
+            if (auto unread = unreadViewFile(v.first)) {
+                App::BlobReferrer referrer;
+                referrer.id = v.first->getID();
+                referrer.name = std::string(v.first->getNameInDocument()) + ".ViewObject";
+                App::notePiece(*unread, manager, referrer);
+            }
+            else if (!v.first->isPreview()) {
                 collect(v.second, v.first);
             }
         }
@@ -4824,8 +4834,35 @@ void Document::keepUnreadViews(const Base::Reader &reader)
     });
 }
 
+void Document::docFileNotThere(const Base::LostDocFile &file)
+{
+    auto of = d->_viewFiles.find(file.name);
+    auto obj = of != d->_viewFiles.end() ? d->_pcDocument->getObject(of->second.c_str()) : nullptr;
+    if (!obj)
+        return;
+    auto kept = d->_pcDocument->keepFile(file, obj->getID(), true);
+    // One that is not there leaves nothing to keep: its object is shown as a new one is
+    if (kept.xml)
+        d->_unreadViewFiles[obj->getID()] = std::move(kept);
+}
+
+const Base::LostDocFile *Document::unreadViewFile(const App::DocumentObject *obj) const
+{
+    auto it = obj ? d->_unreadViewFiles.find(obj->getID()) : d->_unreadViewFiles.end();
+    if (it == d->_unreadViewFiles.end())
+        return nullptr;
+    auto vp = getViewProvider(obj);
+    // Changed since, that is what is to be saved
+    return vp && !it->second.partOf.empty()
+            && it->second.partOf == App::inputsDigest(*vp, true) ? &it->second : nullptr;
+}
+
 void Document::markUnreadViews()
 {
+    for (auto &each : d->_unreadViewFiles) {
+        if (auto vp = getViewProvider(d->_pcDocument->getObjectByID(each.first)))
+            each.second.partOf = App::inputsDigest(*vp, true);
+    }
     std::map<ViewProvider*, std::vector<App::Property*>> parts;
     for (auto &each : d->_pcDocument->takeUnreadViews()) {
         auto obj = d->_pcDocument->getObjectByID(each.id);
@@ -5022,7 +5059,9 @@ void Document::RestoreDocFile(Base::Reader &reader)
             const int count = xmlReader.getAttributeAsInteger("Count");
             for (int i = 0; i < count; ++i) {
                 xmlReader.readElement("File");
-                xmlReader.addFile(xmlReader.getAttribute("name"),this);
+                const std::string file = xmlReader.getAttribute("name");
+                d->_viewFiles[file] = xmlReader.getAttribute("obj", "");
+                xmlReader.addFile(file.c_str(), this);
             }
             xmlReader.readEndElement("ViewProviderFiles");
         } else {
@@ -5143,6 +5182,8 @@ void Document::slotStartRestoreDocument(const App::Document& doc)
     d->_deferLoad = ++loads;
     d->_deferScheduled = false;
     d->_objectViewRecords = false;
+    d->_viewFiles.clear();
+    d->_unreadViewFiles.clear();
     d->_deferRecordsRead = false;
     d->_deferLateChanges.clear();
     d->_deferBuf.clear();
@@ -6524,6 +6565,15 @@ void Document::snapshotOnTopObjects()
 
 void Document::SaveDocFile (Base::Writer &writer) const
 {
+    auto of = d->_splitXmlEntries.find(writer.getCurrentFileName());
+    if (auto unread = of != d->_splitXmlEntries.end() ? unreadViewFile(of->second) : nullptr) {
+        // As it was found, which is no XML
+        App::BlobReferrer referrer;
+        referrer.id = of->second->getID();
+        referrer.name = std::string(of->second->getNameInDocument()) + ".ViewObject";
+        App::writePiece(*unread, writer, d->_pcDocument->getFileBlobManager(), referrer);
+        return;
+    }
     writer.Stream() << "<?xml version='1.0' encoding='utf-8'?>\n"
                     << "<!--\n"
                     << " FreeCAD Document, see http://www.freecad.org for more information...\n"

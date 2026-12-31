@@ -356,26 +356,28 @@ struct DocumentP
     std::string incompleteWhy;
     /// What of the file is not as it was saved: Document::noteNotRead()
     std::vector<NotRestored> notRead;
-    /// The file of an object of a folder that could not be read, as it was found: written
-    /// again by a save into a folder, until the object is changed (register 1607)
-    struct UnreadFile
+    /// An object of a folder whose own file is no XML, or is not there: nothing is known
+    /// of it but its name and its type (register 1607)
+    struct UnreadObject
     {
-        std::string entry;
-        Base::LostDocFile file;
-        std::string why;          ///< the error it is not made anew with
-        bool changed {false};     ///< by the user, since the open
-        bool relabelled {false};  ///< that alone keeps the file
+        std::string entry;       ///< that file
+        bool missing {false};    ///< it is not there
+        Base::LostDocFile file;  ///< its text, where there is one, and all that names
+        /// Somebody has given it a value since: it is what it shows
+        bool given {false};
+        /// Its name, where that had been changed before: not marked again
+        std::set<const Property*> renamed;
     };
-    std::map<long, UnreadFile> unreadFiles;
-    /// While a save writes a file for each object
-    bool keepsUnreadFiles {false};
-    /// The file that such a save writes for the object as it was found, or null
-    const UnreadFile* keptFile(const DocumentObject& obj) const
-    {
-        const auto it = keepsUnreadFiles ? unreadFiles.find(obj.getID()) : unreadFiles.end();
-        return it != unreadFiles.end() && it->second.file.xml && !it->second.changed
-            ? &it->second : nullptr;
-    }
+    std::map<long, UnreadObject> unreadObjects;
+    /** The record of an object that is one of these, null for all others. Each of its
+     * values is marked as lost: one that is not any more was given, and what the object
+     * has is its own from then on, until an undo brings a mark back. Asked before each
+     * change too, so that a step has the marks as they are without the values given
+     * before it: the undo of the first of them alone brings one back.
+     */
+    UnreadObject* unreadObject(const DocumentObject* obj);
+    /// By such a file whose it is, while the document is read
+    std::map<std::string, long> objectFiles;
     /// Of those of views, what the file has (Document::keepUnreadViews())
     std::vector<Document::UnreadView> unreadViews;
     /// What ended the reading, where the file is not read to its end: an

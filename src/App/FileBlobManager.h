@@ -386,6 +386,12 @@ public:
      */
     FileBlobHandle contentNamed(const std::string& hash,
                                 std::shared_ptr<const Base::StoredEntry>& unread);
+    /** The contents that the index of a folder has as those of object `id`, and the
+     * names it has them under, without `blobs/` and the extension: for one whose own
+     * file, which names them, cannot be read.
+     */
+    std::vector<std::pair<FileBlobHandle, std::string>> contentsOf(const std::string& folder,
+                                                                   long id);
     /// A blob's file as an archive has it; null when it cannot be read
     std::shared_ptr<const Base::StoredEntry> storedEntry(const FileBlobHandle& blob) const;
     /** Take back a reference noted for the save in progress.

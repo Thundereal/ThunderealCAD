@@ -4693,17 +4693,9 @@ void Document::onBeforeChangeProperty(const TransactionalObject *Who, const Prop
     // A value the file does not hold changes nothing in it (sec 38.14).
     if (fx & WriteEffect::Dirty)
         noteSavedChange(Who);
-    if (!d->unreadFiles.empty() && !testStatus(Restoring) && !d->rollback
-        && (fx & WriteEffect::Dirty) && (fx & WriteEffect::Undo)) {
-        auto obj = Base::freecad_dynamic_cast<const DocumentObject>(Who);
-        auto it = obj ? d->unreadFiles.find(obj->getID()) : d->unreadFiles.end();
-        if (it != d->unreadFiles.end()) {
-            // Another name, or hidden, is no reason to write what it shows over its file
-            if (What == &obj->Label || What == &obj->Label2)
-                it->second.relabelled = true;
-            else if (What != &obj->Visibility)
-                it->second.changed = true;
-        }
+    if (!d->unreadObjects.empty() && !d->rollback && !isPerformingTransaction()) {
+        // Settled before a step takes its copy of the value
+        d->unreadObject(Base::freecad_dynamic_cast<const DocumentObject>(Who));
     }
     // Bookkeeping -- a compatibility name put on an object (sec 36.7) --
     // is no step and in no step that is open.
@@ -5187,8 +5179,8 @@ void Document::Save (Base::Writer &writer) const
         }
         if (o->isPreview())
             continue;
-        if (const auto unread = d->keptFile(*o)) {
-            // Nothing of what it shows is written
+        if (const auto unread = d->unreadObject(o)) {
+            // Nothing of what it shows is written, a shape's file least of all
             markPiece(unread->file);
             continue;
         }
@@ -5976,6 +5968,7 @@ Document::withoutPreviews(const std::vector<DocumentObject*>& objs)
 void Document::exportObjects(const std::vector<App::DocumentObject*>& all, std::ostream& out) {
 
     const auto obj = withoutPreviews(all);
+    refuseUnreadObjects(obj);
 
     // Links into a document never saved name its snapshot, set before the
     // objects are marked (docs/LibraryPaths.md sec 12). No file written
@@ -6649,6 +6642,10 @@ void Document::applyDefaults(DocumentObject *obj)
 void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
                             Base::Writer &writer) const
 {
+    if (!writer.isSplitXML()) {
+        // There is no place in it for a file as it is
+        refuseUnreadObjects(obj);
+    }
     auto passClock = std::chrono::steady_clock::now();
     auto passSplit = [&passClock]() {
         auto now = std::chrono::steady_clock::now();
@@ -6753,11 +6750,9 @@ void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
         // Nor one that only says that a value could not be read just then
         // (register 1431)
         const auto notNow = d->notReadNow.find((*it)->getID());
-        const auto noFile = d->unreadFiles.find((*it)->getID());
-        const bool passing = desc
-            && ((notNow != d->notReadNow.end() && notNow->second == desc)
-                // Nor that its file could not, which the next open finds by itself
-                || (noFile != d->unreadFiles.end() && noFile->second.why == desc));
+        // nor that its file could not, which the next open finds by itself
+        const bool passing = d->unreadObject(*it)
+            || (desc && notNow != d->notReadNow.end() && notNow->second == desc);
         if ((*it)->testStatus(ObjectStatus::Error) && !passing
             && !(desc && (*it)->whyLost() == desc)) {
             writer.Stream() << "Invalid=\"1\" ";
@@ -6788,6 +6783,17 @@ void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
             // here because SaveDocFile is handed a file name and has to
             // answer with the object it is for -- reading the name back out
             // of it was what left a long-named object writing nothing.
+            const auto unread = d->unreadObject(*it);
+            if (unread && !unread->file.xml) {
+                // Its place stays, and no file is made for it: one that is there cannot
+                // be read now, which refuses the save (Writer::addLostFile())
+                Base::LostDocFile lost(unread->entry);
+                lost.stored = unread->file.stored;
+                writer.Stream() << "file=\""
+                                << Property::encodeAttribute(writer.addLostFile(lost.name, lost))
+                                << "\" />\n";
+                continue;
+            }
             const std::string& entry = writer.addFile(name+".xml",this);
             d->splitXmlEntries[Base::FileInfo(entry).fileNamePure()] = *it;
             // S2b (docs/TransactionLogJournal.md sec 38.12): an object nothing
@@ -6993,9 +6999,10 @@ void Document::SaveDocFile(Base::Writer &writer) const {
     auto obj = known != d->splitXmlEntries.end()
         ? known->second
         : getObject(fi.fileNamePure().c_str());
+    const auto unread = d->unreadObject(obj);
     if(!obj)
         FC_ERR("Cannot find object " << fi.fileNamePure());
-    else if (const auto unread = d->keptFile(*obj)) {
+    else if (unread && unread->file.xml) {
         // As it was found, which is no XML
         BlobReferrer referrer;
         referrer.id = obj->getID();
@@ -7037,23 +7044,6 @@ void Document::SaveDocFile(Base::Writer &writer) const {
 }
 
 void Document::RestoreDocFile(Base::Reader &reader) {
-    // An object's file that is not read to its end is kept (keepUnreadFiles())
-    struct Unread
-    {
-        DocumentP& d;
-        const std::string file;
-        const int before {std::uncaught_exceptions()};
-        ~Unread()
-        {
-            if (std::uncaught_exceptions() <= before) {
-                return;
-            }
-            const auto it = d.folderRead.entries.find(file.substr(file.rfind('/') + 1));
-            if (it != d.folderRead.entries.end()) {
-                d.unreadFiles[it->second].entry = it->first;
-            }
-        }
-    } unread {*d, reader.getFileName()};
     Base::XMLReader xmlReader(reader);
     xmlReader.readElement("Document");
     xmlReader.DocumentSchema = xmlReader.getAttributeAsInteger("SchemaVersion","");
@@ -7078,6 +7068,158 @@ void Document::RestoreDocFile(Base::Reader &reader) {
         ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
         d->folderRead.mapIds[obj->getID()] = std::move(ids);
     }
+}
+
+namespace
+{
+/// All an object's own file has of it
+std::vector<Property*> valuesOfFile(const DocumentObject& obj)
+{
+    std::vector<Property*> props;
+    obj.getPropertyList(props);
+    props.erase(std::remove_if(props.begin(), props.end(),
+                               [&obj](const Property* prop) {
+                                   return prop->getContainer() != &obj
+                                       || prop->testStatus(Property::Transient)
+                                       || prop->testStatus(Property::PropTransient)
+                                       || prop->testStatus(Property::PropNoPersist);
+                               }),
+                props.end());
+    return props;
+}
+}  // namespace
+
+DocumentP::UnreadObject* DocumentP::unreadObject(const DocumentObject* obj)
+{
+    const auto it = obj ? unreadObjects.find(obj->getID()) : unreadObjects.end();
+    if (it == unreadObjects.end()) {
+        return nullptr;
+    }
+    auto& unread = it->second;
+    // What the program sets while it is read is nobody's
+    if (obj->getDocument() && !obj->getDocument()->testStatus(Document::Restoring)) {
+        const auto values = valuesOfFile(*obj);
+        bool marked = false;
+        bool given = false;
+        for (const auto prop : values) {
+            // Another name, or hidden, is no reason to write what it shows over its file
+            if (prop != &obj->Label && prop != &obj->Label2 && prop != &obj->Visibility) {
+                (prop->lostDocFile() ? marked : given) = true;
+            }
+        }
+        if (unread.given ? marked : given) {
+            unread.given = !unread.given;
+            if (unread.given) {
+                unread.renamed.clear();
+            }
+            for (const auto prop : values) {
+                if (!unread.given && !prop->lostDocFile() && !unread.renamed.count(prop)) {
+                    prop->markLost(true);
+                }
+                else if (unread.given && prop->lostDocFile()) {
+                    prop->markLost(false);
+                }
+                else if (unread.given && (prop == &obj->Label || prop == &obj->Label2)) {
+                    unread.renamed.insert(prop);
+                }
+            }
+        }
+    }
+    return unread.given ? nullptr : &unread;
+}
+
+void Document::docFileNotThere(const Base::LostDocFile& file)
+{
+    const auto of = d->objectFiles.find(file.name);
+    auto obj = of != d->objectFiles.end() ? getObjectByID(of->second) : nullptr;
+    if (!obj) {
+        return;
+    }
+    auto& unread = d->unreadObjects[obj->getID()];
+    unread.entry = file.name;
+    unread.missing = !file.unreadable;
+    unread.file = keepFile(file, obj->getID(), false);
+    obj->setStatus(ObjectStatus::Restore, false);
+    d->notReadWhole = true;
+    // Its label is in that file: without it, it goes by its name
+    if (obj->Label.getStrValue() == "Unnamed") {
+        obj->Label.setValue(obj->getNameInDocument());
+    }
+    // What it has are its type's values, or some that were read before the damage:
+    // nothing is made of them
+    for (auto prop : valuesOfFile(*obj)) {
+        if (!prop->lostDocFile()) {
+            prop->keepUnread({});
+        }
+    }
+    FC_ERR(obj->getFullName() << ": " << whyUnread(*obj));
+}
+
+bool Document::hasUnreadObjects() const
+{
+    return std::any_of(d->unreadObjects.begin(), d->unreadObjects.end(),
+                       [this](const auto& each) {
+                           return d->unreadObject(getObjectByID(each.first)) != nullptr;
+                       });
+}
+
+std::string Document::whyUnread(const DocumentObject& obj) const
+{
+    const auto unread = obj.getDocument() == this ? d->unreadObject(&obj) : nullptr;
+    if (!unread) {
+        return {};
+    }
+    return obj.Label.getStrValue() + ": its file '" + unread->entry
+        + (unread->missing ? "' is not there" : "' cannot be read");
+}
+
+void Document::findUnreadFiles() const
+{
+    for (auto& each : d->unreadObjects) {
+        auto& unread = each.second;
+        if (unread.file.xml || !d->unreadObject(getObjectByID(each.first))) {
+            continue;
+        }
+        const Base::FileInfo own(FileName.getStrValue() + "/" + unread.entry);
+        // isFile() says yes to what is not there
+        if (!own.exists() || !own.isFile()) {
+            continue;
+        }
+        // Back, or free again: it goes with the save as it is, for the next open to read
+        const Base::LostDocFile now(unread.entry, Base::FileReader(own).storedEntry());
+        unread.file = keepFile(now, each.first, false);
+    }
+}
+
+void Document::refuseUnreadObjects(const std::vector<App::DocumentObject*>& objs) const
+{
+    constexpr std::size_t most = 5;
+    std::size_t count = 0;
+    std::string names;
+    for (auto obj : objs) {
+        const auto doc = obj ? obj->getDocument() : nullptr;
+        if (!doc || doc->whyUnread(*obj).empty()) {
+            continue;
+        }
+        if (count++ < most) {
+            names += (names.empty() ? "'" : ", '") + obj->Label.getStrValue() + "' ("
+                + doc->d->unreadObjects[obj->getID()].entry + ")";
+        }
+    }
+    if (!count) {
+        return;
+    }
+    if (count > most) {
+        names = sentence(QT_TRANSLATE_N_NOOP("App", "%1 and %n more"), {names},
+                         static_cast<int>(count - most));
+    }
+    THROWM(Base::FileSystemError,
+           sentence(QT_TRANSLATE_NOOP(
+                        "App", "Not saved: what is saved so would be without %1, as its file in "
+                        "the document's folder cannot be read. Put that file right and open the "
+                        "document again, or delete the object. A save into a folder keeps it as "
+                        "it is"),
+                    {names}));
 }
 
 void Document::readObject(Base::XMLReader &reader) {
@@ -7373,6 +7515,8 @@ Document::readObjects(Base::XMLReader& reader)
             const char *file = reader.getAttribute("file","");
             if(file && file[0]) {
                 reader.addFile(file, this);
+                if (obj)
+                    d->objectFiles[file] = obj->getID();
                 if (obj && !testStatus(Status::Importing))
                     d->folderRead.entries[file] = obj->getID();
             }
@@ -9954,6 +10098,21 @@ bool Document::saveToFile(const char* filename) const
     // (register 933)
     bool beside = archive;
     const bool policy = archive && DocumentParams::getBackupPolicy();
+    findUnreadFiles();
+    if (archive || !SplitXML.getValue()) {
+        refuseUnreadObjects(d->objectArray);
+    }
+    for (const auto& each : d->unreadObjects) {
+        const auto obj = getObjectByID(each.first);
+        // One that was given a value is written as it is now
+        if (d->unreadObject(obj) && !(obj->Label.lostDocFile() && obj->Label2.lostDocFile())) {
+            const std::string text = sentence(
+                QT_TRANSLATE_NOOP("App", "'%1' could not be read, and its file stays as it is: "
+                                  "what was changed of it since is not saved."),
+                {obj->Label.getStrValue()});
+            Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
+        }
+    }
 
     auto canonical_path = [](const char* filename) {
         try {
@@ -10404,17 +10563,6 @@ bool Document::saveToFile(const char* filename) const
             {Label.getStrValue(), names});
         Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
     }
-    for (const auto& each : d->unreadFiles) {
-        const auto obj = getObjectByID(each.first);
-        if (!archive && SplitXML.getValue() && obj && each.second.relabelled
-            && !each.second.changed) {
-            const std::string text = sentence(
-                QT_TRANSLATE_NOOP("App", "'%1' could not be read, and its file stays as it is: "
-                                  "what was changed of it since is not saved."),
-                {obj->Label.getStrValue()});
-            Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
-        }
-    }
 
     signalFinishSave(*this, filename);
 
@@ -10516,7 +10664,6 @@ void Document::save(Base::Writer &writer, bool archive) const {
     const_cast<Document*>(this)->embedHistory(
         getFileBlobManager().blobFormat() == FileBlobManager::BlobFormat::Entries,
         archive ? nullptr : dynamic_cast<Base::FileWriter*>(&writer));
-    const Base::StateLocker keeping(d->keepsUnreadFiles, writer.isSplitXML());
     collectFileBlobs();
     getFileBlobManager().checkTaken();
     // Once each value has noted what it needs (Save())
@@ -10550,7 +10697,10 @@ void Document::save(Base::Writer &writer, bool archive) const {
     // sink claims nothing, the file is what it is. Not below the current
     // schema: the log holds no other, and saveToFile() records that save's
     // version as a snapshot of its own (sec 27.62).
-    TransactionLog* log = writer.getSchemaVersion() >= getCurrentSchemaVersion()
+    // Nor of a document with an object nobody could read, whose file is no XML to
+    // take apart.
+    TransactionLog* log =
+        writer.getSchemaVersion() >= getCurrentSchemaVersion() && !hasUnreadObjects()
         ? getTransactionLog() : nullptr;
     // The string table as a member of its own from schema 5 on, where the
     // content is archive entries (docs/TransactionLogJournal.md sec 27.50 item 1).
@@ -11351,42 +11501,6 @@ std::vector<Property*> keepUnreadPieces(const Document& doc, const std::string& 
 }
 }  // namespace
 
-namespace
-{
-/** The files of objects that could not be read are kept as they are (register 1607).
- *
- * Else a save writes what such an object shows, its type's own values, over the file: at
- * once where another build of the program saved the folder, as nothing of that is kept
- * then. While the document is read, once its files are.
- */
-void keepUnreadFiles(Document& doc, DocumentP& d)
-{
-    if (d.unreadFiles.empty()) {
-        return;
-    }
-    const PieceSource from {doc.getFileBlobManager(), &*doc.getHasher(),
-                            pieceFilesOf(doc, d.restoreSource)};
-    for (auto it = d.unreadFiles.begin(); it != d.unreadFiles.end();) {
-        auto& unread = it->second;
-        auto obj = doc.getObjectByID(it->first);
-        std::string text = doc.readSourceAgain(unread.entry);
-        if (!obj || text.empty()) {
-            it = d.unreadFiles.erase(it);
-            continue;
-        }
-        // Its reading was broken off, and is over: a change of it is one
-        obj->setStatus(ObjectStatus::Restore, false);
-        std::string why;
-        unread.file = keptPiece({true, {}, std::move(text)}, from, why, true);
-        unread.why =
-            obj->Label.getStrValue() + ": its file '" + unread.entry + "' cannot be read";
-        d.notReadWhole = true;
-        Document::noteNotRead(*obj, {}, unread.why, false, true);
-        ++it;
-    }
-}
-}  // namespace
-
 std::string Document::readSourceAgain(const std::string& entry) const
 {
     std::string bytes;
@@ -11434,6 +11548,33 @@ void Document::keepUnreadViews(const std::function<std::string()>& text)
             d->unreadViews.push_back({value.id, value.property, std::move(piece)});
         }
     }
+}
+
+Base::LostDocFile Document::keepFile(const Base::LostDocFile& file, long id, bool view) const
+{
+    std::string text;
+    if (file.stored && file.stored->fetch()) {
+        FileBlobManager::decodeEntry(*file.stored, text);
+    }
+    auto& blobs = getFileBlobManager();
+    const std::string folder =
+        d->restoreSource.empty() ? FileName.getStrValue() : d->restoreSource;
+    std::vector<std::pair<FileBlobHandle, std::string>> named;
+    if (Base::FileInfo(folder).isDir()) {
+        named = blobs.contentsOf(folder, id);
+        // An object's view has its own under the same id (Property::getFileName())
+        named.erase(std::remove_if(named.begin(), named.end(),
+                                   [view](const auto& each) {
+                                       return view
+                                           != (each.second.find(".ViewObject.")
+                                               != std::string::npos);
+                                   }),
+                    named.end());
+    }
+    const PieceSource from {blobs, &*getHasher(), pieceFilesOf(*this, folder)};
+    auto kept = keptFile(std::move(text), std::move(named), from);
+    kept.stored = file.stored;
+    return kept;
 }
 
 std::vector<Document::UnreadView> Document::takeUnreadViews()
@@ -11484,6 +11625,16 @@ std::vector<NotRestored> Document::lostValues() const
         return lost;
     std::vector<Property*> props;
     for (auto obj : d->objectArray) {
+        const std::string whole = whyUnread(*obj);
+        if (!whole.empty()) {
+            NotRestored one;
+            one.id = obj->getID();
+            one.object = obj->getNameInDocument();
+            one.label = obj->Label.getStrValue();
+            one.why = whole;
+            lost.push_back(std::move(one));
+            continue;
+        }
         props.clear();
         obj->getPropertyList(props);
         for (auto prop : props) {
@@ -11733,7 +11884,8 @@ void Document::restore(Base::XMLReader &reader,
     setStatus(Document::RestoreError, false);
     d->notRead.clear();
     d->unreadViews.clear();
-    d->unreadFiles.clear();
+    d->unreadObjects.clear();
+    d->objectFiles.clear();
     d->incompleteWhy.clear();
     d->incompleteThrown = nullptr;
     const auto incomplete = [this](const std::string& why) {
@@ -11790,7 +11942,6 @@ void Document::restore(Base::XMLReader &reader,
     // -- take theirs straight from the store, which holds it until
     // afterRestore() lets go.
     getFileBlobManager().dispatchPending();
-    keepUnreadFiles(*this, *d);
     for (auto prop : keepUnreadPieces(*this, std::exchange(d->restoreSource, {}),
                                       d->restoreDocXml, d->notRead)) {
         // It may have asked for a file before it failed, to be read in later
@@ -11862,7 +12013,22 @@ void Document::restore(Base::XMLReader &reader,
         // A history embedded in the file continues here when the guard
         // agrees; the snapshot below then becomes the version it expects.
         // Whatever is wrong with it, the document opens (register 1008).
-        if (!testStatus(Document::RestoreError)) {
+        const bool wholeRead = d->unreadObjects.empty();
+        if (!wholeRead) {
+            // What such an object shows is not to become a state of it: the history
+            // stays as it is, and none goes on from it (register 1607)
+            auto history =
+                Base::freecad_dynamic_cast<PropertyHistory>(getPropertyByName("History"));
+            if (history && !history->getEntries().empty()
+                && DocumentParams::getTransactionLog() != 0 && !d->noLog && !testStatus(TempDoc)) {
+                d->historyNotRead = true;
+                sayHistoryNotRead(*d, *this,
+                                  sentence(QT_TRANSLATE_NOOP(
+                                      "App", "an object of the document could not be read")),
+                                  0);
+            }
+        }
+        if (!testStatus(Document::RestoreError) && wholeRead) {
             std::string what;
             try {
                 adoptEmbeddedHistory();
@@ -11887,7 +12053,8 @@ void Document::restore(Base::XMLReader &reader,
         for (auto& e : d->fileEntries)
             entries.push_back(std::move(e));
         d->fileEntries.clear();
-        TransactionLog* log = testStatus(Document::RestoreError) ? nullptr : getTransactionLog();
+        TransactionLog* log =
+            testStatus(Document::RestoreError) || !wholeRead ? nullptr : getTransactionLog();
         if (log && reader.DocumentSchema < getCurrentSchemaVersion()) {
             // An older format is not what the log keeps (sec 27.62): the file
             // as found is recorded once the restore is over, serialised at
@@ -12668,6 +12835,9 @@ int64_t Document::_snapshotToLog(const char* kind, const char* cause)
     TransactionLog* log = getTransactionLog();
     if (!log || d->snapshotting || testStatus(PartialDoc) || testStatus(Restoring)
             || isPerformingTransaction() || d->activeUndoTransaction)
+        return 0;
+    // Nor of a document with an object nobody could read: it would be one without it
+    if (hasUnreadObjects())
         return 0;
     Base::FlagToggler<> guard(d->snapshotting);
     // Set for the workers' copy alone (toggled when `kind` is "workers")
@@ -23065,6 +23235,14 @@ bool Document::afterRestore(bool checkPartial) {
     // reload path above, which still has a restore ahead of it. A partial
     // document keeps it: what it restored may borrow from it.
     getFileBlobManager().endRestore(testStatus(Document::PartialDoc));
+    for (auto& each : d->unreadObjects) {
+        const auto obj = getObjectByID(each.first);
+        for (auto prop : obj ? valuesOfFile(*obj) : std::vector<Property*>()) {
+            if (!prop->lostDocFile()) {
+                prop->markLost(true);
+            }
+        }
+    }
     // What was read in part goes with the rest as the open leaves it
     std::map<const PropertyContainer*, std::vector<Property*>> parts;
     for (const auto& value : d->notRead) {
@@ -23559,8 +23737,8 @@ void Document::collectFileBlobs(const std::vector<App::DocumentObject*>& objs) c
         }
         if (obj && obj->isPreview())
             continue;
-        if (const auto unread = obj ? d->keptFile(*obj) : nullptr) {
-            // What its file names, and not what it shows
+        const auto unread = obj && obj->getDocument() == this ? d->unreadObject(obj) : nullptr;
+        if (unread) {
             if (!manager.takingOutsideEdits()) {
                 BlobReferrer referrer;
                 referrer.id = obj->getID();
@@ -24810,18 +24988,12 @@ int Document::_recomputeFeature(DocumentObject* Feat)
 
     // Made of a value nobody could read, it would be made of the default that
     // shows instead, over what the file has of it, which is whole
-    if (const Property* input = Feat->unreadInput()) {
-        const std::string why = input->whyLost();
+    const std::string whole = whyUnread(*Feat);
+    const Property* input = Feat->unreadInput();
+    if (input || !whole.empty()) {
+        const std::string why = whole.empty() ? input->whyLost() : whole;
         FC_ERR("Not recomputed " << Feat->getFullName() << ": " << why);
         d->addRecomputeLog(why, Feat);
-        return 1;
-    }
-    // Nor of what shows in place of a file that could not be read, before somebody has
-    // given it values
-    const auto noFile = d->unreadFiles.find(Feat->getID());
-    if (noFile != d->unreadFiles.end() && !noFile->second.changed) {
-        FC_ERR("Not recomputed " << Feat->getFullName() << ": " << noFile->second.why);
-        d->addRecomputeLog(noFile->second.why, Feat);
         return 1;
     }
 

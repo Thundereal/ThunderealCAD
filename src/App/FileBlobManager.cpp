@@ -3780,6 +3780,25 @@ FileBlobHandle FileBlobManager::contentNamed(const std::string& hash,
     return blob;
 }
 
+std::vector<std::pair<FileBlobHandle, std::string>>
+FileBlobManager::contentsOf(const std::string& folder, long id)
+{
+    std::vector<std::pair<FileBlobHandle, std::string>> found;
+    const std::string mark = std::to_string(id) + ":";
+    for (const auto& file : readIndex(folder + "/" + archivePrefix() + indexName())) {
+        for (const auto& referrer : file.second.referrers) {
+            if (referrer.compare(0, mark.size(), mark) != 0) {
+                continue;
+            }
+            std::shared_ptr<const Base::StoredEntry> unread;
+            if (auto blob = contentNamed(file.second.hash, unread)) {
+                found.emplace_back(std::move(blob), referrer.substr(mark.size()));
+            }
+        }
+    }
+    return found;
+}
+
 std::shared_ptr<const Base::StoredEntry>
 FileBlobManager::storedEntry(const FileBlobHandle& blob) const
 {

@@ -619,6 +619,16 @@ public:
     /// Drop \a obj's parked entry unserved -- its value was overwritten
     /// before anything asked for the archived one.
     void cancelDeferredFile(Base::Persistence *obj);
+    /** Why an object of a folder could not be read as a whole: its own file there is no
+     * XML, or is not there (register 1607). It is in error with that, in English, and is
+     * not made anew; a save into a folder leaves its file and all that names as they are,
+     * and one into a file is refused. Empty for any other.
+     */
+    std::string whyUnread(const App::DocumentObject& obj) const;
+    /// What a file of this document that is no XML has and names, held for the saves that
+    /// write it again (App::keptFile()); the views' files are kept by this too. `id`: of
+    /// the object it is of, `view`: of its view
+    Base::LostDocFile keepFile(const Base::LostDocFile& file, long id, bool view) const;
     /// Serve every parked entry, e.g. before the archive is rewritten.
     void flushDeferredFiles();
     /// For the end of the save in progress, which says it: a text of this property has
@@ -1699,6 +1709,13 @@ public:
     /// The same of what is in getFilesNotRead(): thrown, or said where the save goes
     /// without them
     void refuseNotRead() const;
+    /// Throws where one of them could not be read as a whole, for what has no place for
+    /// its file as it is: a document of one file, a copy
+    void refuseUnreadObjects(const std::vector<App::DocumentObject*>& objs) const;
+    /// Whether there is one now: a deleted one is none
+    bool hasUnreadObjects() const;
+    /// Looks again for the file of such an object, which may be back
+    void findUnreadFiles() const;
     /// Adds to it what a disk did not give of the file the document was read from
     void noteNotGiven() const;
     /// A value of \a obj that could not be read at the open has been read since: the error
@@ -1820,6 +1837,9 @@ public:
     void Restore(Base::XMLReader &reader) override;
     void SaveDocFile(Base::Writer &writer) const override;
     void RestoreDocFile(Base::Reader &reader) override;
+    /// The file of one object is no XML, or is not there: it could not be read as a
+    /// whole (whyUnread())
+    void docFileNotThere(const Base::LostDocFile &file) override;
 
     bool removeDynamicProperty(const char* prop) override;
     App::Property* addDynamicProperty(

@@ -230,6 +230,9 @@ public:
     void SaveDocFile (Base::Writer &writer) const override;
     /// This method is used to restore large amounts of data from a binary file.
     void RestoreDocFile(Base::Reader &reader) override;
+    /// The file of one view in a folder is no XML: it is kept as it is by a save, as long
+    /// as nobody changes the view (App::Document::keepFile())
+    void docFileNotThere(const Base::LostDocFile &file) override;
     void exportObjects(const std::vector<App::DocumentObject*>&, Base::Writer&);
     void importObjects(const std::vector<App::DocumentObject*>&, Base::Reader&,
                        const std::map<std::string, std::string>& nameMapping);
@@ -261,6 +264,8 @@ public:
     /// Of values of the views that could not be read, what the entry `reader` reads
     /// has (App::Document::keepUnreadViews())
     void keepUnreadViews(const Base::Reader &reader);
+    /// The file of this object's view as it was found, where that is what a save writes
+    const Base::LostDocFile *unreadViewFile(const App::DocumentObject *obj) const;
     /// Gives each view what was kept of such a value, once every record is in
     void markUnreadViews();
     //@}

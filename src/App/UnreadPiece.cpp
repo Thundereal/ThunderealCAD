@@ -297,19 +297,29 @@ std::shared_ptr<const Base::Persistence> App::pieceContent(FileBlobManager& blob
     return std::make_shared<PieceContent>(std::move(blob), std::move(bytes));
 }
 
-Base::LostDocFile App::keptPiece(UnreadPiece piece, const PieceSource& from, std::string& why,
-                                 bool file)
+namespace
 {
-    Base::LostDocFile lost;
-    lost.inXml = true;
-    if (!piece.found) {
-        why = "it is not found again in the file";
-        return lost;
-    }
-    auto needs = std::make_shared<PieceNeeds>();
+/// Finds all that `text` names. `otherTable`: a shape's names in it are of a table of
+/// their own
+void findNeeds(const std::string& text, const PieceSource& from, PieceNeeds& needs,
+               bool& otherTable)
+{
     std::set<std::string> seen;
-    bool otherTable = false;
-    forAttributes(piece.text, [&](const Attribute& attribute, const std::string& value) {
+    for (const auto& each : needs.named) {
+        seen.insert(each.first->hash());
+    }
+    // A shape may be read from others, which it borrows of
+    for (const auto& each : needs.named) {
+        for (const auto& source : each.first->sources()) {
+            std::shared_ptr<const Base::StoredEntry> none;
+            auto blob = seen.insert(source).second ? from.blobs.contentNamed(source, none)
+                                                   : FileBlobHandle();
+            if (blob) {
+                needs.contents.push_back(std::move(blob));
+            }
+        }
+    }
+    forAttributes(text, [&](const Attribute& attribute, const std::string& value) {
         // A shape's names may be of a table of their own, which another has in it
         otherTable = otherTable || (attribute.name == "HasherIndex" && value != "0");
         if (value.empty() || !seen.insert(value).second) {
@@ -322,9 +332,9 @@ Base::LostDocFile App::keptPiece(UnreadPiece piece, const PieceSource& from, std
                 // With what its content is read from, a shape that borrows
                 std::vector<FileBlobHandle> open {std::move(blob)};
                 while (!open.empty()) {
-                    needs->contents.push_back(std::move(open.back()));
+                    needs.contents.push_back(std::move(open.back()));
                     open.pop_back();
-                    for (const auto& source : needs->contents.back()->sources()) {
+                    for (const auto& source : needs.contents.back()->sources()) {
                         std::shared_ptr<const Base::StoredEntry> none;
                         auto next = seen.insert(source).second
                             ? from.blobs.contentNamed(source, none) : FileBlobHandle();
@@ -335,7 +345,7 @@ Base::LostDocFile App::keptPiece(UnreadPiece piece, const PieceSource& from, std
                 }
             }
             else if (unread) {
-                needs->unread.emplace_back(hash, std::move(unread));
+                needs.unread.emplace_back(hash, std::move(unread));
             }
         }
         else if (attribute.name == "file" && from.file) {
@@ -343,16 +353,30 @@ Base::LostDocFile App::keptPiece(UnreadPiece piece, const PieceSource& from, std
             PieceFile file {value, {}, {}};
             from.file(file);
             if (file.content || file.stored) {
-                needs->files.push_back(std::move(file));
+                needs.files.push_back(std::move(file));
             }
         }
     });
-    if (otherTable && !file) {
-        why = "its names are of another table of strings";
+    if (from.strings) {
+        findStrings(text, *from.strings, needs.strings);
+    }
+}
+}  // namespace
+
+Base::LostDocFile App::keptPiece(UnreadPiece piece, const PieceSource& from, std::string& why)
+{
+    Base::LostDocFile lost;
+    lost.inXml = true;
+    if (!piece.found) {
+        why = "it is not found again in the file";
         return lost;
     }
-    if (from.strings) {
-        findStrings(piece.text, *from.strings, needs->strings);
+    auto needs = std::make_shared<PieceNeeds>();
+    bool otherTable = false;
+    findNeeds(piece.text, from, *needs, otherTable);
+    if (otherTable) {
+        why = "its names are of another table of strings";
+        return lost;
     }
     lost.xml = std::make_shared<const std::string>(std::move(piece.text));
     lost.xmlType = std::move(piece.type);
@@ -363,7 +387,25 @@ Base::LostDocFile App::keptPiece(UnreadPiece piece, const PieceSource& from, std
     return lost;
 }
 
-std::string App::inputsDigest(const PropertyContainer& owner)
+Base::LostDocFile App::keptFile(std::string text,
+                                std::vector<std::pair<FileBlobHandle, std::string>> named,
+                                const PieceSource& from)
+{
+    Base::LostDocFile lost;
+    lost.inXml = true;
+    auto needs = std::make_shared<PieceNeeds>();
+    needs->named = std::move(named);
+    if (!text.empty()) {
+        // Of whichever table: that goes with the files of the others
+        bool otherTable = false;
+        findNeeds(text, from, *needs, otherTable);
+        lost.xml = std::make_shared<const std::string>(std::move(text));
+    }
+    lost.xmlNeeds = std::move(needs);
+    return lost;
+}
+
+std::string App::inputsDigest(const PropertyContainer& owner, bool ownOnly)
 {
     const Document* doc = owner.getOwnerDocument();
     if (!doc) {
@@ -383,6 +425,8 @@ std::string App::inputsDigest(const PropertyContainer& owner)
             || is(Property::NoRecompute) || is(Property::PropNoRecompute)
             || is(Property::Transient) || is(Property::PropTransient)
             || is(Property::PropNoPersist)
+            // Shown and hidden is no edit of a view
+            || (ownOnly && each.first == "Visibility")
             || prop.isDerivedFrom(PropertyComplexGeoData::getClassTypeId())) {
             continue;
         }
@@ -395,6 +439,9 @@ std::string App::inputsDigest(const PropertyContainer& owner)
         for (const auto& file : value.attachments) {
             add(file.bytes);
         }
+    }
+    if (ownOnly) {
+        return FileBlobManager::hashBytes(all);
     }
     if (const auto view = Base::freecad_dynamic_cast<const TransactionalObject>(&owner)) {
         const DocumentObject* object = view->getTransactionOwner();
@@ -420,6 +467,16 @@ void App::notePiece(const Base::LostDocFile& lost, FileBlobManager& blobs,
     const auto needs = needsOf(lost);
     if (!needs) {
         return;
+    }
+    for (const auto& each : needs->named) {
+        if (!each.first->isNowhere()) {
+            BlobReferrer own;
+            own.id = referrer.id;
+            own.name = each.second;
+            const std::string ext = each.first->extension();
+            own.ext = ext.empty() ? std::string() : "." + ext;
+            blobs.noteReferenced(each.first, own);
+        }
     }
     for (const auto& blob : needs->contents) {
         // One waited for since the open may turn out not to be there

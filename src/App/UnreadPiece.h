@@ -65,6 +65,8 @@ struct PieceNeeds
     std::vector<PieceFile> files;
     /// Of the document's store, by their hashes, and those that cannot be read
     std::vector<FileBlobHandle> contents;
+    /// And those the folder's index names as its own, by the names it has
+    std::vector<std::pair<FileBlobHandle, std::string>> named;
     std::vector<std::pair<std::string, std::shared_ptr<const Base::StoredEntry>>> unread;
     /// Of the document's table, by the numbers in it (`#1f`): held, as a table
     /// drops the strings nobody has
@@ -86,19 +88,25 @@ AppExport std::shared_ptr<const Base::Persistence> pieceContent(FileBlobManager&
                                                                 std::string bytes);
 
 /** A piece with all it names, for Property::keepUnread(). Without its text, and
- * `why` says so, where it was found but is no good in this document. `file`: it is all
- * of an object's file, which has the tables of strings of its own in it.
+ * `why` says so, where it was found but is no good in this document.
  */
 AppExport Base::LostDocFile keptPiece(UnreadPiece piece, const PieceSource& from,
-                                      std::string& why, bool file = false);
+                                      std::string& why);
 
 /** What an object is made of, or a view shows its object by, that and what the
  * object is made of: a hash of the values, but for those read in part and its
  * outputs. One that is only read by the user is in it, as a sketch's external
  * geometry. For whether they are as they were when one was read in part
- * (Property::keepPart()). Serialises them all.
+ * (Property::keepPart()). `ownOnly`: of a view without its object. Serialises them all.
  */
-AppExport std::string inputsDigest(const PropertyContainer& owner);
+AppExport std::string inputsDigest(const PropertyContainer& owner, bool ownOnly = false);
+
+/** A whole file of a folder that is no XML, or is not there: `text`, empty for none, with
+ * all it names. `named`: what the folder's index has for it (FileBlobManager::contentsOf())
+ */
+AppExport Base::LostDocFile
+keptFile(std::string text, std::vector<std::pair<FileBlobHandle, std::string>> named,
+         const PieceSource& from);
 
 /// Before the string table is written: the strings the piece has are in use
 AppExport void markPiece(const Base::LostDocFile& lost);

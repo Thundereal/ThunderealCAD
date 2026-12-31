@@ -515,6 +515,17 @@ void Property::keepUnread(Base::LostDocFile piece)
     }
 }
 
+void Property::markLost(bool lost)
+{
+    Base::LostDocFile file;
+    if (lost) {
+        file.name = lostValueName();
+        file.unreadable = true;
+        file.inXml = true;
+    }
+    setLostDocFile(file);
+}
+
 void Property::keepPart(Base::LostDocFile piece)
 {
     // Not lost: neither told nor asked for as one that is

@@ -84,8 +84,9 @@ public:
             // Given back by Qt with a window that came forward: only once the user works
             // in it (eventFilter()). Not a view that is new: on macOS a window of its own
             // is brought forward by the system as it opens, and its first focus looks the
-            // same
-            waitsForInput = givenBack && view && view->property(KnownKey).toBool();
+            // same. Nor where the one before has gone, as a window closed on Linux has
+            // by then: there is nothing to come back to
+            waitsForInput = givenBack && view && view->property(KnownKey).toBool() && onShow(last);
             if (!waitsForInput) {
                 // The first press in the tree brings the object's view forward, and a
                 // second one begins an edit: with the workbench of that at once
@@ -114,10 +115,9 @@ protected:
     {
         switch (event->type()) {
             case QEvent::Hide:
-                // The view the workbench is of goes, once another has been activated for
-                // it: there is nothing to come back to
+                // It goes only once another has been activated for it, on macOS: looked at
+                // again
                 if (waitsForInput && !event->spontaneous() && watched == last.data()) {
-                    waitsForInput = false;
                     look(0);
                 }
                 break;
@@ -153,6 +153,13 @@ protected:
     }
 
 private:
+    /// Whether the user sees it: one drawn on the canvas its tab shares is hidden itself
+    static bool onShow(const MDIView* view)
+    {
+        auto cell = view ? qobject_cast<const ViewAreaCell*>(view->parentWidget()) : nullptr;
+        return view && (view->isVisible() || (cell && cell->isVisible()));
+    }
+
     static bool inTree(const QWidget* widget)
     {
         for (; widget && !widget->isWindow(); widget = widget->parentWidget()) {
@@ -187,7 +194,7 @@ private:
             return;    // looked at again as it is shown
         }
         MDIView* view = window->activeWindow();
-        if (waitsForInput && last && last != view && last->isVisible()) {
+        if (waitsForInput && last != view && onShow(last)) {
             return;
         }
         const QString own = view ? view->ownWorkbench() : QString();
@@ -245,6 +252,7 @@ private:
             }
         }
         last = view;
+        waitsForInput = false;
         if (view) {
             view->setProperty(KnownKey, true);
         }
@@ -260,7 +268,7 @@ public:
         const bool inside = view && isThere(view->ownWorkbench());
         forgetIfOff();
         if (!view || (view == last && inside == wasInside)
-            || (waitsForInput && last && last->isVisible())) {
+            || (waitsForInput && onShow(last))) {
             return before;
         }
         return settle(view, inside, before);

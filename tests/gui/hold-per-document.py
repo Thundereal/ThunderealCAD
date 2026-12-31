@@ -237,19 +237,21 @@ def start_sequence():
     state["t0"] = time.monotonic()
 
 
-def refine_sequence(key, old_active, then, tries=4):
+def refine_sequence(key, old_active, then, tries=4, older="Old"):
     """Old settles its drain, New is opened; who refines while New fills in.
     Done again as left_over_sequence is, where a busy box opened New so late
-    that most of Old's had landed."""
+    that most of Old's had landed; then with the file More for Old, which has
+    four times as many to land."""
     start_sequence()
-    old = FreeCAD.openDocument(path("Old")).Name
+    old = FreeCAD.openDocument(path(older)).Name
+    letter = FILES[older][0]
     run = {}
 
     def old_drained():
         return drained(old) is not None
 
     def open_new():
-        run["landed_before"] = count("landing", "A", 0.0, 1e9)
+        run["landed_before"] = count("landing", letter, 0.0, 1e9)
         run["t_new"] = now()
         run["new"] = FreeCAD.openDocument(path("New")).Name
         if old_active:
@@ -271,24 +273,24 @@ def refine_sequence(key, old_active, then, tries=4):
         t0, t1 = run["t_new"], run["t_new_drained"]
         run["t_fill"] = min([t for t, k, n in state["events"] if k == "build" and n == "B"]
                             or [0.0])
-        run["old_during"] = count("landing", "A", t0, t1)
+        run["old_during"] = count("landing", letter, t0, t1)
         # From New's first visual on: before it New has none left to build,
         # and nothing holds Old -- a file read that takes 3 s (the Windows
         # box) lets Old land several there, all before New built a thing.
-        run["old_filling"] = count("landing", "A", run["t_fill"] or t0, t1)
-        run["old_after"] = count("landing", "A", t1, 1e9)
+        run["old_filling"] = count("landing", letter, run["t_fill"] or t0, t1)
+        run["old_after"] = count("landing", letter, t1, 1e9)
         run["new_during"] = count("landing", "B", t0, t1)
         run["new_after"] = count("landing", "B", t1, 1e9)
         run["old_is_active"] = run["active"] == old
         state["results"][key] = run
         note("INFO %s: New opened %.2f s, built visuals from %.2f to %.2f s, active view's "
-             "document %s | Old's refinements landed: %d before New was opened, %d while New "
-             "loaded, %d after | New's: %d while it loaded, %d after"
+             "document %s | Old's refinements (%d solids) landed: %d before New was opened, "
+             "%d while New loaded, %d after | New's: %d while it loaded, %d after"
              % (key, t0, run["t_fill"], t1, "Old" if run["old_is_active"] else "New",
-                run["landed_before"],
+                FILES[older][1], run["landed_before"],
                 run["old_during"], run["old_after"], run["new_during"], run["new_after"]))
         if run["old_during"] + run["old_after"] < LEFT and tries > 1:
-            refine_sequence(key, old_active, then, tries - 1)
+            refine_sequence(key, old_active, then, tries - 1, "More")
         else:
             then()
 

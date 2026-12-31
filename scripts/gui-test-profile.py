@@ -88,6 +88,15 @@ they all move.
     computer, and the pointer is theirs. GT_PARK_POINTER=1 parks it there
     too, for a computer nobody is at (docs/Testing.md, "The GUI tests").
 
+  - QTest.mouseMove() on a widget sets the real pointer where no button is
+    held, and lets the system tell the widget. On macOS, for the same reason,
+    such a move goes to the window the widget is in, at the same place: the
+    widget gets it, and the pointer stays where it is. With a button held
+    QTest sends the move to the widget itself, there as here. A test that
+    asks where the pointer is still hears of the real one, which did not
+    move, and one that wants it moved calls QCursor.setPos(). Not with
+    GT_PARK_POINTER=1.
+
 Only what is not stored yet is set. scripts/gui-test.sh starts every run
 from a fresh profile, so that is what a test sees unless a --user-cfg is
 handed over by some other means.
@@ -231,3 +240,50 @@ def _park_the_pointer():
 
 
 _park_the_pointer()
+
+
+def _moves_go_to_the_window():
+    if sys.platform != "darwin" or os.environ.get("GT_PARK_POINTER") == "1":
+        return
+    from PySide6 import QtTest, QtWidgets
+
+    test = QtTest.QTest
+    own = {name: getattr(test, name) for name in (
+        "mouseMove", "mousePress", "mouseRelease", "mouseClick", "mouseDClick")}
+    # The buttons QTest holds down, as it counts them itself: with one held a
+    # move goes to the widget as it is and sets no pointer
+    held = set()
+
+    def counted(name, holds):
+        def call(target, button, *args, **kwargs):
+            if holds(target):
+                held.add(button)
+            else:
+                held.discard(button)
+            return own[name](target, button, *args, **kwargs)
+        return call
+
+    def mouse_move(target, pos=None, delay=-1):
+        if isinstance(target, QtWidgets.QWidget) and not held:
+            top = target.window()
+            if pos is None or pos.isNull():
+                pos = target.rect().center()  # as QTest has it
+            pos = top.mapFromGlobal(target.mapToGlobal(pos))
+            top.winId()  # it has a handle from here on
+            target = top.windowHandle()
+        if pos is None:
+            return own["mouseMove"](target)
+        return own["mouseMove"](target, pos, delay)
+
+    test.mousePress = staticmethod(counted("mousePress", lambda target: True))
+    test.mouseRelease = staticmethod(counted("mouseRelease", lambda target: False))
+    test.mouseClick = staticmethod(counted("mouseClick", lambda target: False))
+    # on a widget it is the second press alone
+    test.mouseDClick = staticmethod(
+        counted("mouseDClick", lambda target: isinstance(target, QtWidgets.QWidget)))
+    test.mouseMove = staticmethod(mouse_move)
+    FreeCAD.Console.PrintMessage(
+        "gui-test-profile: QTest.mouseMove() leaves the real pointer where it is\n")
+
+
+_moves_go_to_the_window()

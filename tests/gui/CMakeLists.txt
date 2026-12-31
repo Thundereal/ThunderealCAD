@@ -8277,6 +8277,12 @@ if(BUILD_FEM AND BUILD_DRAFT AND BUILD_BIM)
                     --timeout 300)
 endif()
 
+# A document saved at once after a change stays as saved when the big shape's picture comes, and a
+# colour set still marks it (register 1546)
+if(BUILD_PART)
+    fc_add_gui_test(GuiSavedStaysSaved_tests_run saved-stays-saved.py --timeout 200)
+endif()
+
 # A shape a view draws in less detail for want of memory gets the rest once there is memory, the
 # view untouched, one shape after another (register 1541). Its machine is a made one.
 if(BUILD_PART)

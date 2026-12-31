@@ -420,7 +420,7 @@ void PropertyContainer::Save (Base::Writer &writer) const
                        || prop.testStatus(Property::PropDynamic)
                        || mustSave(prop)
                        // It has a value nobody could read, not the default it shows
-                       || (prop.lostDocFile() && prop.lostDocFile()->xml)) {
+                       || (prop.lostDocFile() && prop.lostDocFile()->inXml)) {
                 ++it;
                 continue;
             }
@@ -525,6 +525,10 @@ void PropertyContainer::Save (Base::Writer &writer) const
         auto status = savedStatus(*it.second);
         if(status)
             writer.Stream() << "\" status=\"" << status;
+        // Lost, and what the file had could not be kept: the default that follows is
+        // not its value. A program that does not know it reads that
+        if (lost && lost->inXml && !lost->xml && !transient)
+            writer.Stream() << "\" unread=\"1";
         writer.Stream() << "\">";
 
         if (transient)
@@ -552,7 +556,7 @@ void PropertyContainer::Save (Base::Writer &writer) const
                 else {
                     if (lost && lost->inXml && !writer.isCapturing()) {
                         FC_WARN(it.second->getFullName() << " could not be read, nor be kept as "
-                                "it was: what is saved has it as it shows");
+                                "it was: what is saved is without it, and says so");
                     }
                     it.second->Save(writer);
                 }
@@ -760,6 +764,7 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
         std::string PropName = reader.getAttribute("name");
         Base::ReaderContext rctx(PropName);
         std::string TypeName = reader.getAttribute("type");
+        const bool unread = reader.hasAttribute("unread");
         // NOTE: We must also check the type of the current property because a
         // subclass of PropertyContainer might change the type of a property but
         // not its name. In this case we would force to read-in a wrong property
@@ -854,6 +859,11 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
             else {
                 ++restoreStats.unmatched;
                 handleChangedPropertyName(reader, TypeName.c_str(), PropName.c_str());
+            }
+            if (prop && unread) {
+                // It was lost before this was saved, and what was read is the default
+                FC_ERR(getFullName() << '.' << PropName << " was lost before this was saved");
+                prop->keepUnread({});
             }
 
             if (reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestoreInProperty)) {

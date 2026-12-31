@@ -521,7 +521,8 @@ public:
     /** The value stands in the XML and could not be read: it is lost, as one whose
      * file is, until it is given one, and `piece` is what a save writes for it
      * (App::keptPiece()). One without its text, where that could not be kept, is
-     * lost all the same: nothing is made of the default it shows.
+     * lost all the same: nothing is made of the default it shows, and a save says
+     * so in the file (`unread` on its `<Property>`).
      */
     void keepUnread(Base::LostDocFile piece);
     /// Whose value is lost, and that it is, for who sees the document

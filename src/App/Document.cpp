@@ -159,6 +159,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 #include "Sentence.h"
 #include <Base/InnerName.h>
 #include "TransactionLog.h"
+#include "ViewObjectRequest.h"
 #include "WorkerPool.h"
 #include "WorkerRecompute.h"
 
@@ -13161,6 +13162,13 @@ size_t Document::_replayLog(int64_t after, int64_t& last, int64_t head, bool* wh
     // Folded, not applied row by row: the end state of every object,
     // dynamic property and value the tail touched, then applied in the
     // passes of a cold undo (sec 24.3), forward.
+    //
+    // The views the read of the document parked are made first
+    // (ViewObjectRequest.h). A value of a view that is not there has nowhere
+    // to go, and the views' own records, read after the replay, would be
+    // the last word on what is shown.
+    if (!d->objectArray.empty())
+        requestViewObject(*d->objectArray.front());
     TransactionLog* log = getTransactionLog();
     auto& store = log->store();
     using Key = std::tuple<std::string, long, std::string>;   // ckind, cid, prop

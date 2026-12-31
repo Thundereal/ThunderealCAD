@@ -283,6 +283,12 @@ def animated(gview):
     gview.setAnimationEnabled(False)
 
 
+def on_window(w, at):
+    """For QTest: the window and the place in it. Given a widget its mouseMove() takes the
+    desktop's own pointer along"""
+    return w.window().windowHandle(), w.window().mapFromGlobal(w.mapToGlobal(at))
+
+
 def cube_menu(gview):
     """The menu of the navigation cube, from the button at its lower right corner"""
     w = gview.graphicsView()
@@ -292,9 +298,10 @@ def cube_menu(gview):
     for y in range(60, 180, 10):
         for x in range(w.width() - 90, w.width() - 4, 10):
             at = QtCore.QPoint(x, y)
-            QtTest.QTest.mouseMove(w, at)
-            QtTest.QTest.mousePress(w, Qt.LeftButton, Qt.NoModifier, at)
-            QtTest.QTest.mouseRelease(w, Qt.LeftButton, Qt.NoModifier, at)
+            window, at = on_window(w, at)
+            QtTest.QTest.mouseMove(window, at)
+            QtTest.QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, at)
+            QtTest.QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, at)
             settle(0.03)
             menu = QtWidgets.QApplication.activePopupWidget()
             if menu:
@@ -313,18 +320,18 @@ def with_the_mouse(gview):
     w = gview.graphicsView()
     if hasattr(w, "viewport"):
         w = w.viewport()
-    at = QtCore.QPoint(w.width() // 4, w.height() * 3 // 4)
+    window, at = on_window(w, QtCore.QPoint(w.width() // 4, w.height() * 3 // 4))
     held = mark(gview)
-    QtTest.QTest.mouseMove(w, at)
+    QtTest.QTest.mouseMove(window, at)
     settle(0.05)
-    QtTest.QTest.mousePress(w, Qt.LeftButton, Qt.NoModifier, at)
+    QtTest.QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, at)
     settle(0.05)
     for i in range(1, 9):
-        QtTest.QTest.mouseMove(w, at + QtCore.QPoint(6 * i, 3 * i))
+        QtTest.QTest.mouseMove(window, at + QtCore.QPoint(6 * i, 3 * i))
         settle(0.03)
     # Held still, so that it does not go on by itself
     settle(0.4)
-    QtTest.QTest.mouseRelease(w, Qt.LeftButton, Qt.NoModifier, at + QtCore.QPoint(48, 24))
+    QtTest.QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, at + QtCore.QPoint(48, 24))
     settle(0.3)
     now = values()
     check("the mouse turning the 3D view changes the fields",

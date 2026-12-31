@@ -84,12 +84,16 @@ they all move.
     bottom overlay (SeeThrough failed 8 reads from there). A test that needs
     the pointer somewhere puts it there itself. Each run says where it was
     and whether it moved ("gui-test-profile: pointer parked at ...").
+    NOT ON macOS: the runs there are on the screen of whoever sits at the
+    computer, and the pointer is theirs. GT_PARK_POINTER=1 parks it there
+    too, for a computer nobody is at (docs/Testing.md, "The GUI tests").
 
 Only what is not stored yet is set. scripts/gui-test.sh starts every run
 from a fresh profile, so that is what a test sees unless a --user-cfg is
 handed over by some other means.
 """
 import os
+import sys
 
 import FreeCAD
 
@@ -182,7 +186,11 @@ def _park_the_pointer():
     central area and dock areas, and on the Mac the status bar was found
     under the bottom overlay), and a pointer resting there opens nothing and
     shows no tooltip. A test that needs the pointer somewhere puts it there
-    itself."""
+    itself. Not on macOS, where it is the pointer of whoever is at the
+    computer, unless GT_PARK_POINTER=1 says that nobody is."""
+    if sys.platform == "darwin" and os.environ.get("GT_PARK_POINTER") != "1":
+        FreeCAD.Console.PrintMessage("gui-test-profile: pointer left where it is (macOS)\n")
+        return
     try:
         import FreeCADGui
         from PySide import QtCore, QtGui

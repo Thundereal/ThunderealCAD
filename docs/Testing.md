@@ -1361,6 +1361,16 @@ line. They are for the class of defect a gtest binary cannot reach: the
 event loop, the tree widget, a command's guard scope and a document
 being filled, all live at once.
 
+**The pointer (2026-12-31).** Before each test the harness puts the real
+pointer on the menu bar, where it lies over nothing
+(`scripts/gui-test-profile.py`): a test left it where the next one started.
+Under xvfb and on Windows' hidden desktop it is nobody's. On macOS the tests
+run on the screen of whoever is at the computer, and it is left where it is;
+`GT_PARK_POINTER=1` puts it on the menu bar there too, for a computer nobody
+is at. A test that is red by where the pointer lies is to be mended itself:
+it sends its mouse to the window's handle, and does not ask where the pointer
+is.
+
 **What a made profile does not move (2026-12-04).** The program itself
 keeps nothing in Qt's native settings any more -- the registry, a plist
 under `~/Library/Preferences`, `~/.config/<vendor>/<name>.conf`: the cache

@@ -5174,9 +5174,15 @@ void ViewProviderPartExt::applyNewShapeColors()
     // object (ViewObject, the HostOnlyView gate): each recompute of a
     // shape said it three times, to every observer of the document
     {
+        // Those that take their colours from this object make them after all
+        // of it, once, and what they write is theirs: a change as any other
+        Gui::ColorUpdater others;
         Base::StateLocker lock(mirroringAppearance);
         const bool hostOnly = testStatus(Gui::HostOnlyView);
         setStatus(Gui::HostOnlyView, true);
+        // Nor is it an edit: it can come after a save, with a big shape's
+        // picture, and the document is as it was saved (register 1546)
+        const App::WriteScope derived(App::WriteCause::ViewFit);
         DiffuseColor.touch();
         LineColorArray.touch();
         PointColorArray.touch();

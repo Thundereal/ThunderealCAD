@@ -89,6 +89,13 @@ def move(x, y):
     pump(0.15)
 
 
+def away():
+    """The pointer to an empty place of the view. Not into its corner: a zone that
+    splits the view lies there, and the light goes out over it for a real pointer
+    alone (1552), where this one is only told of to the window"""
+    move(60, 60)
+
+
 def glide(a, b, steps=10):
     for i in range(1, steps + 1):
         move(a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps)
@@ -288,7 +295,7 @@ def find_plane():
         len(hits), (min(xs), min(ys)), (max(xs), max(ys)), STATE["middle"],
         picked(*STATE["middle"])))
     FreeCADGui.Selection.clearSelection()
-    move(5, 5)
+    away()
     STATE["rest"] = dump("0-rest")
     box = img_box()
     note("INFO the plane drawn at rest: %s in %s; picked %s" % (
@@ -388,7 +395,7 @@ def click():
     pump(0.5)
     sel = [o.Name for o in FreeCADGui.Selection.getSelection()]
     check("clicked, it is selected", any(n.startswith("XY_Plane") for n in sel), sel)
-    move(5, 5)
+    away()
     pump(0.5)
     img = dump("2-selected")
     box = img_box()
@@ -407,7 +414,7 @@ def click():
 def axis():
     """The X axis: hovered, then clicked, coloured along its length"""
     FreeCADGui.Selection.clearSelection()
-    move(5, 5)
+    away()
     width, height = view().getSize()
     hits = [(x, y) for y in range(0, height, 2) for x in range(0, width, 2)
             if (picked(x, y) or "").startswith("X_Axis")]
@@ -429,7 +436,7 @@ def axis():
     # the axis as it is drawn at rest, in its own red, near its row: the
     # part clear of the side-on XZ plane's edge, which lies on it to the
     # plane's corner and is drawn over it on both renderers
-    move(5, 5)
+    away()
     rest = dump("5-axis-rest")
     hr = rest.height()
     red = [x for x in range(rest.width())
@@ -482,7 +489,7 @@ def axis():
     win = mw().windowHandle()
     QtTest.QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, to_window(*spot))
     pump(0.5)
-    move(5, 5)
+    away()
     pump(0.5)
     sel = [o.Name for o in FreeCADGui.Selection.getSelection()]
     check("clicked, the X axis is selected", any(n.startswith("X_Axis") for n in sel), sel)
@@ -505,7 +512,7 @@ def axis():
     lit, n = along(img, hl, red + under)
     check("selected and preselected: the preselection colour over the selection's",
           n > 0 and lit >= 0.9 * n, "%d of %d columns" % (lit, n))
-    move(5, 5)
+    away()
     FreeCADGui.Selection.clearSelection()
 
 
@@ -522,7 +529,7 @@ def box_face():
     p = to_window(*spot)
     QtTest.QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, p)
     pump(0.5)
-    move(5, 5)
+    away()
     pump(0.5)
     img2 = dump("4-box-selected")
     h = img.height()

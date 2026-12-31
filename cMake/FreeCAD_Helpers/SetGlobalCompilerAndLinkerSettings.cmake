@@ -109,6 +109,12 @@ macro(SetGlobalCompilerAndLinkerSettings)
             set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} /MP")
         endif()
 
+        # The linker gives a program's main thread 1 MB of stack where it has 8 on Linux,
+        # and the kernel calls itself face by face: a pad up to a solid of 420 small
+        # faces ended the program (register 1603). A program's threads are given as much
+        # where none asks for its own. It is address room; memory is taken as it is used.
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /STACK:8388608")
+
         # Mark 32 bit executables large address aware so they can use > 2GB address space
         # NOTE: This setting only has an effect on machines with at least 3GB of RAM, although it sets the linker option it doesn't set the linker switch 'Enable Large Addresses'
         if(CMAKE_SIZEOF_VOID_P EQUAL 4)

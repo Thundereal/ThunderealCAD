@@ -20,8 +20,11 @@
  *                                                                          *
  ****************************************************************************/
 
+#include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <thread>
 #include <type_traits>
 #if defined(__unix__) || defined(__APPLE__)
 #include <unistd.h>  // close(), for descriptors the direct sharing does not import
@@ -41,7 +44,6 @@
 #include <OpenGL/OpenGL.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
-#include <thread>
 #endif
 
 #include "BGFXRendererP.h"
@@ -2226,9 +2228,150 @@ bool BGFXView::readbackCompositeActive() const
 bool BGFXView::readbackInFlight() const
 {
     for (const auto &slot : readbackSlots)
+        if (slot.readyFrame || slot.ticket)
+            return true;
+    return false;
+}
+
+bool BGFXView::readbackFrameInFlight() const
+{
+    for (const auto &slot : readbackSlots)
         if (slot.readyFrame)
             return true;
     return false;
+}
+
+bool BGFXView::readbackPolledInFlight() const
+{
+    for (const auto &slot : readbackSlots)
+        if (slot.ticket)
+            return true;
+    return false;
+}
+
+bool BGFXView::slotLanded(const ReadbackSlot &slot, uint32_t frameNum, bool poll)
+{
+    return slotState(slot, frameNum, poll) != 0;
+}
+
+int BGFXView::slotState(const ReadbackSlot &slot, uint32_t frameNum, bool poll)
+{
+    if (slot.ticket) {
+        bool written = true;
+        if (!bgfx::readbackLanded(slot.ticket, &written, poll))
+            return 0;
+        return written ? 1 : 2;
+    }
+    return slot.readyFrame && frameNum >= slot.readyFrame ? 1 : 0;
+}
+
+bool BGFXView::readbackPolledFailed() const
+{
+    const ReadbackSlot *newest = nullptr;
+    for (const auto &slot : readbackSlots)
+        if (slot.ticket && (!newest || slot.queuedFrame > newest->queuedFrame))
+            newest = &slot;
+    return newest && slotState(*newest, 0) == 2;
+}
+
+bool BGFXView::readbackPolledLanded(bool poll)
+{
+    // The newest copy on its way: an older one landing first shows the
+    // screen nothing new to catch up to, and the newest is what a present
+    // shows (blitReadback picks the newest landed).
+    const ReadbackSlot *newest = nullptr;
+    for (const auto &slot : readbackSlots)
+        if (slot.ticket && (!newest || slot.queuedFrame > newest->queuedFrame))
+            newest = &slot;
+    if (!newest)
+        return false;
+    if (slotLanded(*newest, 0, poll))
+        return true;
+    if (readbackPolledSince) {
+        const double ms = 1000.0 * double(bx::getHPCounter() - readbackPolledSince)
+            / double(bx::getHPFrequency());
+        static bool warned = false;
+        if (ms > 2000.0 && !warned) {
+            warned = true;
+            RENDER_WARN("readback composite: the graphics card took more than 2 seconds"
+                        " to copy a frame of the 3D view back; the view shows the"
+                        " previous frame until it is done, and keeps responding");
+        }
+    }
+    return false;
+}
+
+double BGFXView::readbackAwaitMs()
+{
+    static const double ms = [] {
+        const char *v = getenv("FC_BGFX_READBACK_WAIT_MS");
+        return v && *v ? std::max(0.0, atof(v)) : 10.0;
+    }();
+    return ms;
+}
+
+namespace {
+
+/// Sleeps half a millisecond or little more. Sleep() and what stands on it go by the
+/// system's timer, 15.6 ms where no program asked for a finer one.
+void napHalfMs()
+{
+#ifdef _WIN32
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
+    // Windows 10 1803 and later; kept for the life of the program
+    static HANDLE timer = CreateWaitableTimerExW(
+        nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    LARGE_INTEGER due;
+    due.QuadPart = -5000;  // from now, in 100 ns
+    if (timer && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) {
+        WaitForSingleObject(timer, 5);
+        return;
+    }
+    Sleep(1);
+#else
+    std::this_thread::sleep_for(std::chrono::microseconds(500));
+#endif
+}
+
+}  // namespace
+
+bool BGFXView::awaitReadback(double ms)
+{
+    const ReadbackSlot *own = nullptr;
+    for (const auto &slot : readbackSlots)
+        if (slot.ticket && (!own || slot.queuedFrame > own->queuedFrame))
+            own = &slot;
+    if (!own || !lastCopyQueued)
+        return false;
+    const int64_t t0 = bx::getHPCounter();
+    const auto spent = [t0]() {
+        return 1000.0 * double(bx::getHPCounter() - t0) / double(bx::getHPFrequency());
+    };
+    // Asking lands every copy that is done, and sends this one to the GPU
+    bool here = slotLanded(*own, 0, true);
+    if (ms <= 0.0)
+        return here;
+    if (!here)
+        for (const auto &slot : readbackSlots)
+            if (slot.ticket && &slot != own && !slotLanded(slot, 0)) {
+                ++readbackStats.awaitBehind;
+                return false;
+            }
+    while (!here && spent() < ms) {
+        napHalfMs();
+        here = slotLanded(*own, 0, true);
+    }
+    const double took = spent();
+    readbackStats.waitMs += took;
+    if (here) {
+        ++readbackStats.awaitCame;
+        readbackStats.awaitMostMs = std::max(readbackStats.awaitMostMs, took);
+    }
+    else
+        ++readbackStats.awaitLate;
+    return here;
 }
 
 bool BGFXView::ensureReadbackTarget()
@@ -2260,15 +2403,22 @@ bool BGFXView::ensureReadbackTarget()
     // freeing it here would hand that thread a dangling pointer. The
     // frames that follow drain the ring and one of them rebuilds it --
     // or, for a frame that waits, drainReadback does it at once.
-    if (readbackInFlight()) {
+    // A copy left to land outside the paint has its buffer retired instead
+    // (register 800): kept until its read lands, nothing waiting for it,
+    // and the ring made again at once.
+    if (readbackFrameInFlight()) {
         readbackDeferred = true;
         return false;
     }
     for (auto &slot : readbackSlots) {
+        if (slot.ticket && !slotLanded(slot, 0))
+            _BGFXLib.retireRead(slot.ticket, std::move(slot.pixels));
+        slot.ticket = 0;
         interopDropGL(slot);
         if (bgfx::isValid(slot.tex))
             bgfx::destroy(slot.tex);
     }
+    readbackPolledSince = 0;
     readbackSlots.clear();
     readbackSlots.resize(size_t(slots));
     readbackShown = -1;
@@ -2290,6 +2440,7 @@ bool BGFXView::ensureReadbackTarget()
             slot.pixels.assign(size_t(width) * height * texel, 0);
     }
     readbackNextSlot = 0;
+    readbackShownQueued = 0;
     readbackW = width;
     readbackH = height;
     readbackFormat = want;
@@ -2302,10 +2453,11 @@ bool BGFXView::ensureReadbackTarget()
     return true;
 }
 
-void BGFXView::queueReadbackComposite()
+void BGFXView::queueReadbackComposite(bool polled)
 {
     const int64_t t0 = bx::getHPCounter();
     readbackDeferred = false;
+    lastCopyQueued = false;
     if (!ensureReadbackTarget())
         return;
     // A free slot, or none -- the ring is sized so that the steady
@@ -2318,9 +2470,24 @@ void BGFXView::queueReadbackComposite()
         const ReadbackSlot &s = readbackSlots[size_t(idx)];
         // A slot GL still shows is not free under direct sharing: it is
         // the picture on screen until a newer one replaces it.
-        if (!s.readyFrame && !s.held) {
+        if (!s.readyFrame && !s.ticket && !s.held) {
             pick = idx;
             break;
+        }
+    }
+    // A full ring of copies left to land outside the paint: those that have
+    // landed, not shown yet, are older than this frame, whose copy shows
+    // instead -- taken back, so that it can be queued (register 800). A frame
+    // with its copy unqueued would leave the screen at an older one.
+    if (pick < 0) {
+        for (int i = 0; i < n; ++i) {
+            ReadbackSlot &s = readbackSlots[size_t(i)];
+            if (s.ticket && !s.held && slotLanded(s, 0)) {
+                s.ticket = 0;
+                s.queuedFrame = 0;
+                if (pick < 0)
+                    pick = i;
+            }
         }
     }
     if (pick < 0)
@@ -2343,11 +2510,21 @@ void BGFXView::queueReadbackComposite()
         // What `ready` reaches on Direct3D 11's fence route (interopWait).
         ++slot.writes;
     }
+    else if (polled) {
+        // Left to land outside the paint (register 800): no frame boundary
+        // waits for it, and its own ticket says when it is here.
+        slot.ticket = bgfx::readTexturePolled(slot.tex, slot.pixels.data());
+        if (!slot.ticket)
+            return;
+        if (!readbackPolledSince)
+            readbackPolledSince = bx::getHPCounter();
+    }
     else {
         slot.readyFrame = bgfx::readTexture(slot.tex, slot.pixels.data());
     }
-    if (!slot.readyFrame)
+    if (!slot.readyFrame && !slot.ticket)
         return;
+    lastCopyQueued = true;
     // Stamped by noteReadbackFrame once the boundary has run: the frame
     // this blit EXECUTES in is the one bgfx::frame() is about to
     // return, and that is what the latency is measured from.
@@ -2360,7 +2537,7 @@ void BGFXView::queueReadbackComposite()
 void BGFXView::noteReadbackFrame(uint32_t frameNum)
 {
     for (auto &slot : readbackSlots)
-        if (slot.readyFrame && !slot.queuedFrame) {
+        if ((slot.readyFrame || slot.ticket) && !slot.queuedFrame) {
             slot.queuedFrame = frameNum;
             if (readbackRingShared)
                 slot.readyFrame = frameNum;
@@ -2470,8 +2647,12 @@ uint32_t BGFXView::drainReadback(uint32_t frameNum, bool report,
         return frameNum;
     }
     // Landed: bgfx writes to none of these buffers any more. Unread --
-    // a picture at the old size is not what this frame shows.
+    // a picture at the old size is not what this frame shows. A copy left
+    // to land outside the paint is left to it: the ring's rebuild retires
+    // its buffer (ensureReadbackTarget).
     for (auto &slot : readbackSlots) {
+        if (slot.ticket)
+            continue;
         slot.readyFrame = 0;
         slot.queuedFrame = 0;
     }
@@ -2519,6 +2700,15 @@ void BGFXView::freeReadbackTargets()
     // after its ceiling (a fault elsewhere) keep their buffers, handed to
     // the library until bgfx is shut down. A shared ring has no buffer:
     // its readyFrame only marks the slot busy.
+    // A copy left to land outside the paint is not waited for: its buffer
+    // is retired, kept until the read lands (register 800).
+    for (auto &slot : readbackSlots)
+        if (slot.ticket) {
+            if (!slotLanded(slot, 0))
+                _BGFXLib.retireRead(slot.ticket, std::move(slot.pixels));
+            slot.ticket = 0;
+        }
+    readbackPolledSince = 0;
     uint32_t want = 0;
     if (!readbackRingShared)
         for (const auto &slot : readbackSlots)
@@ -3828,13 +4018,20 @@ void BGFXView::blitReadback(uint32_t frameNum, int dstX, int dstY,
         // screen trails the scene by a frame or two, and that lag is as
         // much its cost as the milliseconds are. A frame that waited
         // (syncReadback) finds its own copy here and trails nothing.
+        // Landed once, here, for the whole frame: a polled copy landing
+        // between two looks would be handed back to the ring unshown.
+        // A copy that landed failed (the device lost) holds nothing of its
+        // frame: it goes back to the ring unshown, as a landed one does.
+        std::vector<char> landed(readbackSlots.size(), 0);
+        for (size_t i = 0; i < readbackSlots.size(); ++i)
+            landed[i] = char(slotState(readbackSlots[i], frameNum));
         int fresh = -1;
         for (int i = 0; i < int(readbackSlots.size()); ++i) {
             ReadbackSlot &slot = readbackSlots[size_t(i)];
-            if (!slot.readyFrame || frameNum < slot.readyFrame)
+            if (landed[size_t(i)] != 1)
                 continue;
             if (fresh < 0
-                    || slot.readyFrame > readbackSlots[size_t(fresh)].readyFrame)
+                    || slot.queuedFrame > readbackSlots[size_t(fresh)].queuedFrame)
                 fresh = i;
         }
         // The hold (FC_BGFX_READBACK_DELAY) pretends nothing has landed, so
@@ -3842,12 +4039,20 @@ void BGFXView::blitReadback(uint32_t frameNum, int dstX, int dstY,
         if (fresh >= 0 && readbackDelayFrames() > 0
                 && int(readbackStats.frames) <= readbackDelayFrames())
             fresh = -1;
+        // Older than what the screen shows already: not shown (it is freed
+        // with the other landed ones below)
+        if (fresh >= 0 && readbackShownQueued
+                && readbackSlots[size_t(fresh)].queuedFrame
+                && readbackSlots[size_t(fresh)].queuedFrame <= readbackShownQueued)
+            fresh = -1;
         if (fresh >= 0) {
+            if (readbackSlots[size_t(fresh)].queuedFrame)
+                readbackShownQueued = readbackSlots[size_t(fresh)].queuedFrame;
             ++readbackStats.landed;
             ReadbackSlot &slot = readbackSlots[size_t(fresh)];
             if (slot.queuedFrame)
-                readbackStats.latencySum +=
-                    uint32_t(slot.readyFrame - slot.queuedFrame);
+                readbackStats.latencySum += uint32_t(
+                    (slot.ticket ? frameNum : slot.readyFrame) - slot.queuedFrame);
 
             const unsigned char *rgba = slot.pixels.data();
             if (readbackFormat == bgfx::TextureFormat::RGBA16F) {
@@ -3940,12 +4145,16 @@ void BGFXView::blitReadback(uint32_t frameNum, int dstX, int dstY,
             ++readbackStats.stale;
         }
         // Every landed slot goes back to the ring, read or skipped.
-        for (auto &slot : readbackSlots) {
-            if (slot.readyFrame && frameNum >= slot.readyFrame) {
+        for (size_t i = 0; i < readbackSlots.size(); ++i) {
+            if (landed[i]) {
+                ReadbackSlot &slot = readbackSlots[i];
                 slot.readyFrame = 0;
                 slot.queuedFrame = 0;
+                slot.ticket = 0;
             }
         }
+        if (!readbackPolledInFlight())
+            readbackPolledSince = 0;
         drawTex = readbackGLTex;
         haveImage = readbackGLFilled;
     }

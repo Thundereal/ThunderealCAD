@@ -865,6 +865,8 @@ struct View3DInventorViewer::Private
         ,pickMatrixAction(SbViewportRegion())
         ,framePacer([owner]() {
             owner->getSoRenderManager()->scheduleRedraw();
+        }, [owner]() {
+            return owner->getExternalRenderer();
         })
     {
         throttleClock.start();

@@ -75,9 +75,11 @@ def faceset(obj):
 
 def drawn(obj):
     """How high the picture that is there reaches"""
-    box = coin.SoGetBoundingBoxAction(coin.SbViewportRegion(100, 100))
-    box.apply(obj.ViewObject.RootNode)
-    return round(box.getBoundingBox().getMax()[2] - obj.Placement.Base.z, 2)
+    action = coin.SoGetBoundingBoxAction(coin.SbViewportRegion(100, 100))
+    action.apply(obj.ViewObject.RootNode)
+    # held: getMax() points into it, and reads 0 on macOS once it is let go
+    box = action.getBoundingBox()
+    return round(box.getMax()[2] - obj.Placement.Base.z, 2)
 
 
 def triangles(obj):

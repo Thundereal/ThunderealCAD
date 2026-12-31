@@ -88,10 +88,6 @@ public:
             // by then: there is nothing to come back to
             waitsForInput = givenBack && view && view->property(KnownKey).toBool() && onShow(last);
             if (!waitsForInput) {
-                // The first press in the tree brings the object's view forward, and a
-                // second one begins an edit: with the workbench of that at once
-                secondPress.setRemainingTime(pressInTree ? QApplication::doubleClickInterval()
-                                                         : 0);
                 look(0);
             }
         });
@@ -117,8 +113,13 @@ protected:
             case QEvent::Hide:
                 // It goes only once another has been activated for it, on macOS: looked at
                 // again
-                if (waitsForInput && !event->spontaneous() && watched == last.data()) {
-                    look(0);
+                if (!event->spontaneous() && watched == last.data()) {
+                    // while it can still be asked: one that is closed is gone by the time
+                    // of follow()
+                    forgetIfOff();
+                    if (waitsForInput) {
+                        look(0);
+                    }
                 }
                 break;
             case QEvent::FocusIn:
@@ -130,11 +131,15 @@ protected:
                 break;
             case QEvent::MouseButtonPress:
             case QEvent::KeyPress:
-                if (event->type() == QEvent::MouseButtonPress && watched->isWidgetType()) {
-                    pressInTree = inTree(static_cast<QWidget*>(watched));
-                    if (!pressInTree) {
-                        secondPress.setRemainingTime(0);
-                    }
+                // The first press in the tree brings the object's view forward, and a second
+                // one begins an edit: with the workbench of that at once
+                if (event->type() == QEvent::KeyPress) {
+                    secondPress.setRemainingTime(0);
+                }
+                else if (watched->isWidgetType()) {
+                    secondPress.setRemainingTime(inTree(static_cast<QWidget*>(watched))
+                                                     ? QApplication::doubleClickInterval()
+                                                     : 0);
                 }
                 givenBack = false;    // what is activated by this is the user's choice
                 if (waitsForInput) {
@@ -267,7 +272,7 @@ public:
         MDIView* view = window ? window->activeWindow() : nullptr;
         const bool inside = view && isThere(view->ownWorkbench());
         forgetIfOff();
-        if (!view || (view == last && inside == wasInside)
+        if (!view || holds > 0 || (view == last && inside == wasInside)
             || (waitsForInput && onShow(last))) {
             return before;
         }
@@ -306,9 +311,7 @@ private:
     /// The last focus was Qt's to give back, and so was the view's activation
     bool givenBack {false};
     bool waitsForInput {false};
-    /// The last press of a mouse button was in a tree of the model
-    bool pressInTree {false};
-    /// Until when a second one may follow the press that brought a view forward
+    /// Until when a second press may follow one in a tree of the model
     QDeadlineTimer secondPress;
 };
 

@@ -7275,6 +7275,10 @@ fc_add_gui_test(GuiEditParametersFloatDigits_tests_run edit-parameters-float-dig
                 --timeout 180)
 set_property(TEST GuiEditParametersFloatDigits_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/edit-parameters-float-digits.user.cfg")
+# ... and a key renamed there keeps its line, with Monitor on too, which deleted it
+# while it was being renamed (1563)
+fc_add_gui_test(GuiEditParametersRenameKey_tests_run edit-parameters-rename-key.py
+                --timeout 180)
 
 # The Section View panel's direction dial reads in every look: its ink stands
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette

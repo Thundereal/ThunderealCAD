@@ -185,7 +185,9 @@ TEST(StreamNumbers, theLocaleOfTheProcessIsNotAsked)
         }
     } back;
     bool comma = false;
-    for (const char* name : {"de_DE.UTF-8", "de_DE.utf8", "fr_FR.UTF-8", "fr_FR.utf8", "de-DE"}) {
+    // en_DK: the one with a comma where a Linux system has only the English ones
+    for (const char* name : {"de_DE.UTF-8", "de_DE.utf8", "fr_FR.UTF-8", "fr_FR.utf8",
+                             "en_DK.UTF-8", "en_DK.utf8", "de-DE"}) {
         if (std::setlocale(LC_NUMERIC, name) && std::strtod("1,5", nullptr) == 1.5) {
             comma = true;
             break;

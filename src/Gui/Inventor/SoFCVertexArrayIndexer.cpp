@@ -185,6 +185,16 @@ SoFCVertexArrayIndexer::getNumParts(void) const
   return static_cast<int>(this->partarray.size());
 }
 
+bool
+SoFCVertexArrayIndexer::getLineStrip(int part, intptr_t & offset, int32_t & count) const
+{
+  if (part < 0 || part >= static_cast<int>(this->linestripoffsets.size()))
+    return false;
+  offset = this->linestripoffsets[part];
+  count = this->linestripcounts[part];
+  return true;
+}
+
 inline void 
 SoFCVertexArrayIndexer::addIndex(int32_t i) 
 {
@@ -292,7 +302,8 @@ SoFCVertexArrayIndexer::render(SoState * state,
                                uint32_t contextid,
                                const intptr_t * offsets,
                                const int32_t * counts,
-                               int32_t drawcount)
+                               int32_t drawcount,
+                               GLenum mode)
 {
   if (!this->indexarray) return;
 
@@ -308,7 +319,7 @@ SoFCVertexArrayIndexer::render(SoState * state,
     this->indexarray.bindBuffer(state, contextid);
   }
 
-  GLenum drawtarget = this->target;
+  GLenum drawtarget = mode ? mode : this->target;
 
   if (!drawcount && !this->linestripoffsets.empty() && glIsEnabled(GL_LINE_STIPPLE)) {
     if (this->partialindices.empty()) {

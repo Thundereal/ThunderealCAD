@@ -4842,6 +4842,9 @@ bool BGFXRenderer::Private::render(const QColor &col,
     auto isTriangle = [](const Render::DrawCall &d) {
         return d.material.type == Render::Material::Triangle;
     };
+    auto isOnePoint = [](const Render::DrawCall &d) {
+        return d.material.type == Render::Material::Point && d.partIndex >= 0;
+    };
     auto isTransp = [](const Render::DrawCall &d) {
         return d.material.transparent
             || (d.material.pervertexcolor
@@ -6647,7 +6650,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
             }
             if (hlWholeOnTop) {
                 for (const auto &draw : highlight) {
-                    if (!isTriangle(draw) && draw.partIndex < 0)
+                    if (!isTriangle(draw) && !isOnePoint(draw))
                         view->submit(draw, viewMat, pass);
                 }
             }
@@ -6742,7 +6745,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
         // "preselection higher then selection")
         if (hlWholeOnTop) {
             for (const auto &draw : highlight) {
-                if (!isTriangle(draw) && draw.partIndex < 0
+                if (!isTriangle(draw) && !isOnePoint(draw)
                         && draw.material.ontoplayer == 0)
                     view->submit(draw, viewMat, BGFXView::PassLineSolid);
             }
@@ -6766,12 +6769,12 @@ bool BGFXRenderer::Private::render(const QColor &col,
     view->selPass = false;
 
     // 7. Preselection highlight: whole-on-top fills/lines were handled
-    // above, only its single-part lines/points remain; otherwise draw
+    // above, only its single points remain; otherwise draw
     // everything here, fills first.
     view->ontop = true;
     if (hlWholeOnTop) {
         for (const auto &draw : highlight) {
-            if (!isTriangle(draw) && draw.partIndex >= 0)
+            if (isOnePoint(draw))
                 view->submit(draw, viewMat);
         }
     } else {

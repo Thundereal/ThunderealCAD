@@ -63,6 +63,7 @@ from parttests.UndoOutOfErrorTest import UndoOutOfErrorTest
 from parttests.ShapeDiffTest import ShapeDiffTest, ShapeAtAStateTest, KeptShapesTest
 from parttests.ShapeDiffTest import ShapeMaterialTest
 from parttests.ShapeDiffTest import MergedResultTest
+from parttests.TextOutOfPythonTest import TextOutOfPythonTest
 from parttests.TopoShapeListTest import TopoShapeListTest
 from parttests.FilletCornerTest import FilletCornerTest
 from parttests.OffsetFixLevelTest import OffsetFixLevelTest

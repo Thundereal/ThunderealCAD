@@ -89,6 +89,7 @@ set(Part_tests
     parttests/DeferredShapeUndoTest.py
     parttests/UndoOutOfErrorTest.py
     parttests/ShapeDiffTest.py
+    parttests/TextOutOfPythonTest.py
     parttests/TopoShapeListTest.py
     parttests/ColorPerFaceTest.py
     parttests/ElementAppearanceTest.py

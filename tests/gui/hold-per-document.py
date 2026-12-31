@@ -24,7 +24,8 @@ for its exact mesh, six times over:
      is opened and Old's view made the active one again. Old's refinements
      are landing while New fills in.
   2. The same, New's view left active: Old's refinements wait, as before.
-  3. `New` is opened and `Small` (20) right after it, Small's view active:
+  3. New (here the file `More`, 160: enough of it is left to build when the other
+     one is open) is opened and `Small` (20) right after it, Small's view active:
      both fill in at once, Small the later opened.
   4. The same, and New's view made the active one: the active document
      goes ahead of the later opened.
@@ -98,12 +99,13 @@ from PySide import QtCore
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
-FILES = {"Old": ("A", 40), "New": ("B", 80), "Small": ("C", 20), "Many": ("D", 300)}
+FILES = {"Old": ("A", 40), "New": ("B", 80), "Small": ("C", 20), "Many": ("D", 300),
+         "More": ("E", 160)}
 # Each file's solids its own: identical geometry is held once across
 # documents (one TShape, docs/DocumentLoad.md sec 18.19), so Small's 20
 # were New's first 20 and were meshed as New's -- what the order sequences
 # measured was then not the order at all
-RADIUS = {"A": 30.0, "B": 31.0, "C": 32.0, "D": 33.0}
+RADIUS = {"A": 30.0, "B": 31.0, "C": 32.0, "D": 33.0, "E": 34.0}
 QUIET = 4.0
 # Of the refinements of the document behind, or in front, left as New is opened
 # or builds its first visual: twice what may be rebuilt while it builds
@@ -112,6 +114,8 @@ LEFT = 10
 # on a Mac of 8 GB with 2.0 to 2.3 GB free 11 to 16 did, and Small was through
 # first by 0.3 s or more, six times of six
 WAITS_MOST = 16
+# Visuals New builds with its view the active one: fewer, and the order shows nothing
+BUILT_LEAST = 30
 
 VISUAL = re.compile(r"progressive load (\S+): (\d+) of (\d+) visuals in (\d+) slices")
 BUILD = re.compile(r"slow visual build: \S+#([A-Z])\d+\.ViewObject .* drain (\d) pump (\d)")
@@ -390,12 +394,15 @@ def free_mb():
         return 0
 
 
-def order_sequence(key, new_active, then):
-    """New and Small fill in at once; whose visuals are built first."""
+def order_sequence(key, new_active, then, tries=3):
+    """New and Small fill in at once; whose visuals are built first. Done again where
+    New had built most of its visuals before its view was the active one. New is the file
+    More here: Small's open took 5 to 10 s on a busy machine, and 28 to 63 of 80 visuals
+    were built in it."""
     start_sequence()
     waited = Part.meshServiceInfo()["Waited"]
     free = [free_mb()]
-    new = FreeCAD.openDocument(path("New")).Name
+    new = FreeCAD.openDocument(path("More")).Name
     small = FreeCAD.openDocument(path("Small")).Name
     if new_active:
         activate(new)
@@ -410,13 +417,18 @@ def order_sequence(key, new_active, then):
         first_small = min([t for t, k, n in state["events"] if k == "build" and n == "C"] or [0.0])
         run["t_new"], run["t_small"] = t_new, t_small
         # While Small was filling in, from its first visual to its last
-        run["new_while_small"] = count("build", "B", first_small, t_small)
+        run["new_while_small"] = count("build", "E", first_small, t_small)
         run["small_built"] = count("build", "C", 0.0, 1e9)
         # While New was filling in, from the moment its view was the active one
         run["small_while_new"] = count("build", "C", run["t_active"], t_new)
-        run["new_while_new"] = count("build", "B", run["t_active"], t_new)
+        run["new_while_new"] = count("build", "E", run["t_active"], t_new)
         run["new_is_active"] = run["active"] == new
         run["waited"] = Part.meshServiceInfo()["Waited"] - waited
+        if new_active and run["new_while_new"] < BUILT_LEAST and tries > 1:
+            note("INFO %s: again, New had only %d visuals left to build with its view active"
+                 % (key, run["new_while_new"]))
+            order_sequence(key, new_active, then, tries - 1)
+            return
         state["results"][key] = run
         note("INFO %s: %d MB free at the start, %d at the least; %d calls waited for memory"
              % (key, free[0], min(free), run["waited"]))
@@ -473,7 +485,7 @@ def verdict():
                   r["t_small"] <= alone + margin, later)
         r = res["4"]
         check("4 the case arose: New's view is the active one, and it built visuals as such",
-              r["new_is_active"] and r["new_while_new"] >= 30, r["new_while_new"])
+              r["new_is_active"] and r["new_while_new"] >= BUILT_LEAST, r["new_while_new"])
         check("4 the active view's document goes ahead of the later opened one",
               r["t_new"] < r["t_small"] and r["small_while_new"] < FILES["Small"][1],
               "Small built %d of its %d visuals while New built its %d; New filled in by %.2f s, "

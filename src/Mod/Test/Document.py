@@ -36,6 +36,21 @@ import subprocess
 _temp_folder = None
 
 
+def _windowTurn():
+    """With the window a turn of its event loop, which closes the step that a
+    write outside any transaction has begun (a view's own properties are in it);
+    without one there is nothing to wait for"""
+    if FreeCAD.GuiUp:
+        import time
+
+        from PySide import QtCore
+
+        end = time.monotonic() + 0.3
+        while time.monotonic() < end:
+            QtCore.QCoreApplication.processEvents()
+            time.sleep(0.01)
+
+
 def _tempdir():
     global _temp_folder
     if _temp_folder is None:
@@ -2602,6 +2617,7 @@ class DocumentGroupCases(unittest.TestCase):
             child.Visibility = False
             self.assertEqual(writes.seen, [{"Child": ""}])
             self.assertEqual(dict(group.HiddenChildren), {"Child": ""})
+            _windowTurn()
             self.assertFalse(self.Doc.HasPendingTransaction)
             self.assertEqual(self.Doc.UndoCount, undos)
             # Hidden again: nothing
@@ -2610,6 +2626,7 @@ class DocumentGroupCases(unittest.TestCase):
             # Shown: mirrored, as quietly
             child.Visibility = True
             self.assertEqual(writes.seen[-1], {})
+            _windowTurn()
             self.assertFalse(self.Doc.HasPendingTransaction)
             self.assertEqual(self.Doc.UndoCount, undos)
         finally:
@@ -3384,6 +3401,17 @@ class DocumentObserverCases(unittest.TestCase):
         self.assertEqual(self.Obs.parameter2.pop(), self.Doc1.FileName)
         FreeCAD.closeDocument(self.Doc1.Name)
 
+    def viewsProperties(self):
+        """The window makes a new document's view first, and tells of each
+        property it is given, before the document is told of as active"""
+        added = 0
+        while self.Obs.signal and self.Obs.signal[0] == "ObjAddDynProp":
+            self.Obs.signal.pop(0)
+            holder, name = self.Obs.parameter.pop(0), self.Obs.parameter2.pop(0)
+            self.assertIn(name, holder.PropertiesList)
+            added += 1
+        self.assertGreater(added, 0)
+
     def testDocument(self):
         # in case another document already exists then the tests cannot
         # be done reliably
@@ -3393,6 +3421,7 @@ class DocumentObserverCases(unittest.TestCase):
         # testing document level signals
         self.Doc1 = FreeCAD.newDocument("Observer1")
         if FreeCAD.GuiUp:
+            self.viewsProperties()
             self.assertEqual(self.Obs.signal.pop(0), "DocActivated")
             self.assertTrue(self.Obs.parameter.pop(0) is self.Doc1)
         self.assertEqual(self.Obs.signal.pop(0), "DocCreated")
@@ -3409,6 +3438,7 @@ class DocumentObserverCases(unittest.TestCase):
 
         self.Doc2 = FreeCAD.newDocument("Observer2")
         if FreeCAD.GuiUp:
+            self.viewsProperties()
             self.assertEqual(self.Obs.signal.pop(0), "DocActivated")
             self.assertTrue(self.Obs.parameter.pop(0) is self.Doc2)
         self.assertEqual(self.Obs.signal.pop(0), "DocCreated")
@@ -4852,6 +4882,7 @@ class TransactionBranchCases(unittest.TestCase):
             asm.openTransaction("unpin")
             link.unpinLink("LinkedObject")
             asm.commitTransaction()
+            _windowTurn()   # the window closes it then
             self.assertNotIn(name, FreeCAD.listDocuments())
             # Undone: pinned again, and the version opened again for it.
             asm.undo()
@@ -4875,6 +4906,7 @@ class TransactionBranchCases(unittest.TestCase):
             asm.openTransaction("delete")
             asm.removeObject("M")
             asm.commitTransaction()
+            _windowTurn()
             self.assertNotIn(name, FreeCAD.listDocuments())
 
             # The linking document closed: closed with it.
@@ -4883,6 +4915,7 @@ class TransactionBranchCases(unittest.TestCase):
             asm.commitTransaction()
             name = frozenName()
             FreeCAD.closeDocument(asm.Name)
+            _windowTurn()
             self.assertNotIn(name, FreeCAD.listDocuments())
             self.assertIn(part.Name, FreeCAD.listDocuments())
             # Each version took its directory with it: one the undo opened
@@ -12732,7 +12765,8 @@ class TransactionBranchCases(unittest.TestCase):
         creates = [
             (o["cid"], o["cname"])
             for o in doc.getTransactionOps(merges[0]["seq"])
-            if o["op"] == "create"
+            # With the window its view is made in the same row
+            if o["op"] == "create" and o["ckind"] == "obj"
         ]
         self.assertEqual(creates, [(ourIds["Mine"], "Mine")])
 
@@ -22447,6 +22481,7 @@ class TransactionAuditCases(unittest.TestCase):
 
         self.assertEqual(visibility(doc.snapshotTransactionLog()), 'true"')
         doc.Obj.Visibility = False   # in no transaction
+        _windowTurn()
         self.assertEqual(visibility(doc.snapshotTransactionLog()), 'false"')
 
     def testAComputedValueAHandWriteReplacedOutlivesTheCacheBudget(self):

@@ -128,7 +128,6 @@ def clear(when):
     seen = areas()
     names = [cls(w) for w, _ in seen]
     check(when + "setup: the console and the Report view are seen", set(NAMED) <= set(names), names)
-    own = [w.style() for w, _ in seen]
     found = []
     for style in (PLAIN, FILLS):
         for w, _ in seen:
@@ -143,8 +142,10 @@ def clear(when):
         elif "Transaction" in name and w.frameWidth():
             check(when + name + " shows where it ends", has_an_edge(w))
         check(when + name + " is as clear with a filled frame", plain == filled, (plain, filled))
-    for (w, _), style in zip(seen, own):
-        w.setStyle(style)
+    # the program's own again, whichever that is: one kept from before a change of
+    # theme is deleted by now
+    for w, _ in seen:
+        w.setStyle(None)
     check(when + "setup: some are clear", found[0].count(0) >= 2, found[0])
 
 

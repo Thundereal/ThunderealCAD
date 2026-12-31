@@ -504,6 +504,8 @@ namespace {
 // A theme saved by the user has no such file, by a name of its own or with none
 // recorded, and its sheet is Dark's or Light's: so are its parameters then, by the
 // colour scheme (register 1595). Without a sheet, as Classic, it needs none.
+// The scheme is the one the theme wrote: Qt's, which isDarkTheme() asks, may still be
+// the one before when the sheet is read, as on Linux.
 std::string styleParametersFilePath()
 {
     const auto hGrp = App::GetApplication().GetParameterGroupByPath(
@@ -516,7 +518,12 @@ std::string styleParametersFilePath()
     if (hGrp->GetASCII("StyleSheet").empty() || QFile::exists(QString::fromStdString(own))) {
         return own;
     }
-    return Application::isDarkTheme() ? "qss:parameters/Dark.yaml" : "qss:parameters/Light.yaml";
+    const std::string scheme =
+        hGrp->GetASCII("ColorScheme", MainWindowParams::defaultColorScheme().c_str());
+    const bool named = !hGrp->GetBool("ThemeAuto", false)
+        && (scheme == "Dark" || scheme == "Light");
+    const bool dark = named ? scheme == "Dark" : Application::isDarkTheme();
+    return dark ? "qss:parameters/Dark.yaml" : "qss:parameters/Light.yaml";
 }
 
 }  // anonymous namespace

@@ -93,6 +93,22 @@ void statedSizes( const ZipLocalEntry &entry, unsigned long long &size,
   }
 }
 
+/** Whether the next record of the archive stands where it is at, which stays */
+bool isRecordNext( streambuf &archive ) {
+  const std::streamoff at = archive.pubseekoff( 0, ios::cur, ios::in ) ;
+  char sign[ 4 ] = {} ;
+  const std::streamsize got = archive.sgetn( sign, 4 ) ;
+  archive.pubseekoff( at, ios::beg, ios::in ) ;
+  // An entry, the archive's list, its end, with 64 bits, what is signed
+  static const char *const signs[] =
+    { "\3\4", "\1\2", "\5\6", "\6\6", "\6\7", "\6\10" } ;
+  if ( got == 4 && sign[ 0 ] == 'P' && sign[ 1 ] == 'K' )
+    for ( const char *known : signs )
+      if ( sign[ 2 ] == known[ 0 ] && sign[ 3 ] == known[ 1 ] )
+	return true ;
+  return false ;
+}
+
 } // namespace
 
 
@@ -107,13 +123,15 @@ ConstEntryPointer ZipInputStreambuf::getNextEntry() {
   _got_crc = crc32( 0, Z_NULL, 0 ) ;
   _got_size = 0 ;
   _at_end = _damaged = false ;
-  // Neither: written by what could not go back to say it
+  // Not stated: written by what could not go back to say it, and marked as such.
+  // Any other entry is as long as its header says
   _stated = false ;
   _packed = 0 ;
   if ( _curr_entry.isValid() ) {
     statedSizes( _curr_entry, _stated_size, _packed ) ;
     _stated_crc = _curr_entry.getCrc() ;
-    _stated = _stated_crc != 0 || _stated_size != 0 ;
+    _stated = _stated_crc != 0 || _stated_size != 0
+      || ! _curr_entry.trailingDataDescriptor() ;
   }
   if ( _curr_entry.isValid() ) {
     _data_start = _inbuf->pubseekoff(0, ios::cur,
@@ -155,8 +173,19 @@ ConstEntryPointer ZipInputStreambuf::getNextEntry() {
     _open_entry = false ;
   }
 
-  // (one with its length after it is read where the archive's list says that,
-  // see expect(), and is for the caller to refuse where not: isLengthUnknown())
+  if ( _open_entry && ! _stated ) {
+    // Its length is written after it: it is read where the archive's list has
+    // it, see expect(). The first of an archive is for the caller to refuse
+    // where not: isLengthUnknown()
+    _damaged = true ;
+  }
+  else if ( _open_entry && _stated_size == 0 && _stated_crc == 0 && _packed == 0 ) {
+    // Empty, with the next record right behind it. Else of a save that ended
+    // before it was: the sizes are written last, and no archive ends here
+    _at_end = isRecordNext( *_inbuf ) ;
+    _damaged = ! _at_end ;
+  }
+
   return new ZipLocalEntry( _curr_entry ) ;
 }
 
@@ -175,8 +204,11 @@ void ZipInputStreambuf::expect( uint32 crc, unsigned long long size,
   _stated_crc = crc ;
   _stated_size = size ;
   _packed = packed ;
-  if ( _got_size == 0 && _curr_entry.getMethod() != DEFLATED )
-    _remain = static_cast< long long >( packed ) ;
+  if ( _got_size == 0 ) {
+    _at_end = _damaged = false ; // by its own header alone
+    if ( _curr_entry.getMethod() != DEFLATED )
+      _remain = static_cast< long long >( packed ) ;
+  }
 }
 
 

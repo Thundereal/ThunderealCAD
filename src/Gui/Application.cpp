@@ -505,8 +505,6 @@ namespace {
 // A theme saved by the user has no such file, by a name of its own or with none
 // recorded, and its sheet is Dark's or Light's: so are its parameters then, by the
 // colour scheme (register 1595). Without a sheet, as Classic, it needs none.
-// The scheme is the one the theme wrote: Qt's, which isDarkTheme() asks, may still be
-// the one before when the sheet is read, as on Linux.
 std::string styleParametersFilePath()
 {
     const auto hGrp = App::GetApplication().GetParameterGroupByPath(
@@ -519,12 +517,7 @@ std::string styleParametersFilePath()
     if (hGrp->GetASCII("StyleSheet").empty() || QFile::exists(QString::fromStdString(own))) {
         return own;
     }
-    const std::string scheme =
-        hGrp->GetASCII("ColorScheme", MainWindowParams::defaultColorScheme().c_str());
-    const bool named = !hGrp->GetBool("ThemeAuto", false)
-        && (scheme == "Dark" || scheme == "Light");
-    const bool dark = named ? scheme == "Dark" : Application::isDarkTheme();
-    return dark ? "qss:parameters/Dark.yaml" : "qss:parameters/Light.yaml";
+    return Application::isDarkTheme() ? "qss:parameters/Dark.yaml" : "qss:parameters/Light.yaml";
 }
 
 }  // anonymous namespace
@@ -4752,16 +4745,13 @@ bool Application::isDarkTheme()
     // when the theme follows it. Never unset here -- unlike
     // systemPrefersDarkScheme(), the pin is exactly what is being asked.
     if (qGuiApp) {
-        const Qt::ColorScheme scheme = qGuiApp->styleHints()->colorScheme();
-        if (scheme != Qt::ColorScheme::Unknown) {
-            return scheme == Qt::ColorScheme::Dark;
-        }
-        // A platform that cannot take the pin answers Unknown whatever was
-        // asked -- xcb with no desktop theme plugin, the Linux box with no
-        // GNOME or KDE around it -- and the Dark theme's title buttons came
-        // out black on its dark bars. Then the pin itself, as the theme
-        // wrote it (read as applyColorScheme() reads it), and with none --
-        // the desktop deciding -- how dark the palette's ground is.
+        // The pin as the theme wrote it (read as applyColorScheme() reads it),
+        // and not as Qt has it: Qt may take it over with its next events only,
+        // as on Linux, and whoever asked while a theme was being applied had
+        // the one before (register 1595). A platform that cannot take
+        // it, xcb with no desktop theme plugin, answers Unknown whatever was
+        // asked, and the Dark theme's title buttons came out black on its dark
+        // bars.
         auto hGrp = App::GetApplication().GetParameterGroupByPath(
             "User parameter:BaseApp/Preferences/MainWindow");
         if (!hGrp->GetBool("ThemeAuto", false)) {
@@ -4770,6 +4760,12 @@ bool Application::isDarkTheme()
             if (pinned == "Dark" || pinned == "Light") {
                 return pinned == "Dark";
             }
+        }
+        // The desktop decides; where it does not say, how dark the palette's
+        // ground is
+        const Qt::ColorScheme scheme = qGuiApp->styleHints()->colorScheme();
+        if (scheme != Qt::ColorScheme::Unknown) {
+            return scheme == Qt::ColorScheme::Dark;
         }
         return QGuiApplication::palette().color(QPalette::Window).lightness() < 128;
     }

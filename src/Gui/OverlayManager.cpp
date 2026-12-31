@@ -41,7 +41,6 @@
 # include <QTimerEvent>
 # include <QToolTip>
 # include <QScrollBar>
-# include <QStyleHints>
 #endif
 
 #include <QGroupBox>
@@ -678,7 +677,7 @@ private:
         if (qApp) {
             // The scheme in effect: what MainWindow/ColorScheme pinned, or the
             // desktop's own setting when nothing is pinned.
-            return qApp->styleHints()->colorScheme() == Qt::ColorScheme::Light;
+            return !Application::isDarkTheme();
         }
 #endif
         // Nothing to ask: a theme carrying no stylesheet is the classic light one.

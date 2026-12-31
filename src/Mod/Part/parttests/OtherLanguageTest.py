@@ -8,10 +8,16 @@ English whatever the program does. So the reason stays as it is; what is only sh
 A language is made up for it: every text of the App's, in double angle brackets.
 """
 
+import ctypes
+import glob
+import os
 import re
+import sys
+import unittest
 import zipfile
 
 import FreeCAD
+import Part
 from PySide import QtCore
 
 from .LostFileReadersTest import LostFileReadersTest as _Base
@@ -72,6 +78,59 @@ class OtherLanguageTest(_Base):
         self.assertEqual((info["Applied"], info["Failed"]), (1, 0), info)
         self.assertEqual(doc.PlainCut.getStatusString(), "Plain: " + SHAPE)
         self.assertKeptApart(doc, "Plain")
+
+
+    @unittest.skipUnless(sys.platform == "win32", "no file can be kept from us here")
+    def testAShapeThatCannotBeReadNowSaysSo(self):
+        """An object's error too, and in English; the save it stops says it to the user"""
+        made = FreeCAD.newDocument("Folder")
+        self.addCleanup(self.closed, made.Name)
+        made.addObject("Part::Feature", "Plain").Shape = Part.makeBox(1, 2, 3)
+        made.recompute()
+        folder = self.path("folder")
+        os.makedirs(folder)
+        made.saveCopy(folder)
+        # It would hand its own shape over
+        FreeCAD.closeDocument(made.Name)
+        # The shape's own; the index of the files says that it is there
+        handles = self.held(glob.glob(os.path.join(folder, "blobs", "*.brp"))
+                            + glob.glob(os.path.join(folder, "blobs", "*.bin")))
+        doc = FreeCAD.openDocument(folder)
+        self.addCleanup(self.closed, doc.Name)
+        try:
+            said = str(doc.Plain.Shape.Volume)
+        except Exception as error:
+            said = str(error)
+        said += " | " + doc.Plain.getStatusString()
+        self.assertIn("cannot be read now: another program may have it open", said)
+        self.assertNotIn("<<", said)
+        # Into its own folder it needs no reading, elsewhere it does
+        with self.assertRaises(Exception) as ctx:
+            doc.saveCopy(self.path("elsewhere.TStd"))
+        text = str(ctx.exception)
+        self.assertIn("<<Not saved: ", text)
+        self.assertNotRegex(text, "<<[^>]*<<", "one text made of two")
+        for handle in handles:
+            ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(handle))
+        del handles[:]
+        self.assertAlmostEqual(doc.Plain.Shape.Volume, 6)
+
+    def closed(self, name):
+        if name in FreeCAD.listDocuments():
+            FreeCAD.closeDocument(name)
+
+    def held(self, paths):
+        """Opened with nothing shared: nobody else reads them"""
+        kernel = ctypes.windll.kernel32
+        kernel.CreateFileW.restype = ctypes.c_void_p
+        handles = []
+        for path in paths:
+            read = ctypes.c_uint(0x80000000)
+            handles.append(kernel.CreateFileW(path, read, 0, None, 3, 0x80, None))
+        self.assertTrue(handles)
+        self.assertNotIn(ctypes.c_void_p(-1).value, handles)
+        self.addCleanup(lambda: [kernel.CloseHandle(ctypes.c_void_p(h)) for h in handles])
+        return handles
 
 
 # The cases of the class it is made from run there

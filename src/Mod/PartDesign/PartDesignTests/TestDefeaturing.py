@@ -115,5 +115,49 @@ class TestDefeaturing(unittest.TestCase):
         self.assertAlmostEqual(healed.Volume, 1000, places=6)
         self.assertGreater(healed.ElementMapSize, 0)
 
+    def testWhatCannotBeRemovedIsSaid(self):
+        """The sides of a box never meet above its top: the kernel left it, warned, and the
+        box came back as if all was well (register 1574)"""
+        top = self.faceWhere(self.Box, lambda f: abs(f.CenterOfMass.z - 10) < 1e-6)
+        defeat = self.Body.newObject("PartDesign::Defeaturing", "Defeaturing")
+        defeat.Base = (self.Box, [top])
+        self.Doc.recompute()
+        self.assertIn("Invalid", defeat.State)
+        self.assertIn("Nothing was removed", defeat.getStatusString())
+        self.assertIn(top, defeat.getStatusString())
+        with self.assertRaisesRegex(Exception, "Nothing was removed.*" + top):
+            self.Box.Shape.defeaturing([self.Box.Shape.getElement(top)])
+
+    def testWhatIsLeftBesideWhatIsRemovedIsSaid(self):
+        """A blind hole goes, the bottom of the box cannot: the shape without the hole, and a
+        warning that names the face"""
+        hole = self.Body.newObject("PartDesign::SubtractiveCylinder", "Hole")
+        hole.Radius = 2
+        hole.Height = 4
+        hole.Placement.Base = FreeCAD.Vector(5, 5, 6)
+        self.Doc.recompute()
+        side = self.faceWhere(hole, lambda f: f.Surface.TypeId == "Part::GeomCylinder")
+        end = self.faceWhere(hole, lambda f: abs(f.CenterOfMass.z - 6) < 1e-6)
+        bottom = self.faceWhere(hole, lambda f: abs(f.CenterOfMass.z) < 1e-6)
+        said = []
+
+        def told(_who, text, level):
+            if level == "Warning":
+                said.append(text)
+
+        FreeCAD.Console.AttachObserver(told)
+        try:
+            defeat = self.Body.newObject("PartDesign::Defeaturing", "Defeaturing")
+            defeat.Base = (hole, [side, end, bottom])
+            self.Doc.recompute()
+        finally:
+            FreeCAD.Console.DetachObserver(told)
+        self.assertNotIn("Invalid", defeat.State)
+        self.assertAlmostEqual(defeat.Shape.Volume, 1000, places=6)
+        mine = [text for text in said if "Not removed" in text]
+        self.assertEqual(len(mine), 1, said)
+        self.assertIn(bottom, mine[0])
+        self.assertNotIn(side, mine[0])
+
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestDefeaturing")

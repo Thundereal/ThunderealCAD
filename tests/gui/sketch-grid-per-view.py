@@ -23,9 +23,9 @@ model units.
   2. A draws A's step;
   3. B draws B's step, along a row of its frame away from the middle (before:
      A's lattice, a patch 1.5 times A's view, at B's middle);
-  4. a point placed in B, 6 mm off a node of B's grid in x and y, snaps to that
-     node: B's step. On A's step it would go to a node of its own near by, or
-     stay where it was put.
+  4. a point placed in B, a tenth of B's step off a node of its grid in x and y,
+     snaps to that node: B's step. On A's step it would go to a node of its own
+     near by, or stay where it was put.
 
 Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout); registered in ctest by tests/gui/CMakeLists.txt.
@@ -285,8 +285,10 @@ def run():
         check("view B draws its own camera's step (%g mm) across its frame" % want["B"],
               got["B"][0] is not None and abs(got["B"][0] - want["B"]) <= 0.15 * want["B"],
               (want["B"], got["B"]))
-        # snap: 6 mm off B's node (100, 200), within a fifth of a step of 50 or 100
-        landed = place_point(b, sk, V(106, 194, 0))
+        # snap: a tenth of the step off B's node (100, 200), be the step 20, 50 or 100. A
+        # fifth of it is what snaps, and in a small view a pixel is 2 mm of that
+        off = want["B"] / 10
+        landed = place_point(b, sk, V(100 + off, 200 - off, 0))
         note("INFO the point placed in view B landed at %r" % (landed,))
         check("a point placed in view B snaps to B's grid: (100, 200)",
               landed == (100.0, 200.0), landed)

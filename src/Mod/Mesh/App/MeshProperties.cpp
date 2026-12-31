@@ -435,11 +435,10 @@ void PropertyMaterial::setPyObject(PyObject* obj)
 
 void PropertyMaterial::Save(Base::Writer& writer) const
 {
-    // Of one that is lost: what there is of its file
-    if (!writer.isForceXML() || lostDocFile()) {
-        writer.Stream() << writer.ind() << "<Material file=\"" << writer.addFile(getName(), this)
-                        << "\"/>" << std::endl;
-    }
+    // In a folder too: it has no form as text, and nothing was written there
+    // (register 1587). Of one that is lost: what there is of its file
+    writer.Stream() << writer.ind() << "<Material file=\"" << writer.addFile(getName(), this)
+                    << "\"/>" << std::endl;
 }
 
 void PropertyMaterial::Restore(Base::XMLReader& reader)
@@ -750,7 +749,9 @@ void PropertyMeshKernel::Save(Base::Writer& writer) const
 void PropertyMeshKernel::Restore(Base::XMLReader& reader)
 {
     reader.readElement("Mesh");
-    std::string file(reader.getAttribute("file"));
+    // Not there where the mesh is in the XML itself, as in a folder: asked for
+    // outright it threw, and the mesh was empty after the open (register 1587)
+    std::string file(reader.getAttribute("file", ""));
 
     if (file.empty()) {
         // read XML

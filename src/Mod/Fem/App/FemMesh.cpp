@@ -1659,6 +1659,52 @@ void needMED(const Base::FileInfo& fi)
     }
 }
 
+/** Reads a UNV file, whichever system's line ends it has.
+ *
+ * The library reads this system's alone. On Windows it goes back in a text file,
+ * which does not find its place where the lines end in a line feed only: it read no
+ * mesh, or the same lines for ever. A folder has the mesh as text in its XML, and
+ * XML gives line feeds (register 1587); another system's document has its own.
+ */
+void readUNV(SMESH_Mesh& mesh, const Base::FileInfo& file)
+{
+    std::string text;
+    {
+        Base::ifstream from(file, std::ios::in | std::ios::binary);
+        std::ostringstream all;
+        all << from.rdbuf();
+        text = std::move(all).str();
+    }
+    std::string own;
+    own.reserve(text.size() + text.size() / 16);
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '\r' && i + 1 < text.size() && text[i + 1] == '\n') {
+            continue;
+        }
+#ifdef _WIN32
+        if (text[i] == '\n') {
+            own += '\r';
+        }
+#endif
+        own += text[i];
+    }
+    if (own == text) {
+        mesh.UNVToMesh(file.filePath().c_str());
+        return;
+    }
+    text = {};
+    Base::FileInfo copy(App::Application::getTempFileName(), true);
+    {
+        Base::ofstream to(copy, std::ios::out | std::ios::binary | std::ios::trunc);
+        to.write(own.data(), static_cast<std::streamsize>(own.size()));
+        to.close();
+        if (!to) {
+            THROWM(Base::FileException, "Cannot write a copy of the mesh to read", copy);
+        }
+    }
+    mesh.UNVToMesh(copy.filePath().c_str());
+}
+
 }  // namespace
 
 void FemMesh::read(const char* FileName)
@@ -1673,7 +1719,7 @@ void FemMesh::read(const char* FileName)
 
     if (File.hasExtension("unv")) {
         // read UNV file
-        myMesh->UNVToMesh(File.filePath().c_str());
+        readUNV(*myMesh, File);
     }
     else if (File.hasExtension("med")) {
         needMED(File);
@@ -2611,7 +2657,7 @@ void FemMesh::restore(std::istream& s)
     _unread.reset();
 
     // read the shape from the temp file
-    myMesh->UNVToMesh(fi.filePath().c_str());
+    readUNV(*myMesh, fi);
 }
 
 void FemMesh::transformGeometry(const Base::Matrix4D& rclTrf)

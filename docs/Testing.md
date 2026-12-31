@@ -1369,7 +1369,8 @@ run on the screen of whoever is at the computer, and it is left where it is;
 `GT_PARK_POINTER=1` puts it on the menu bar there too, for a computer nobody
 is at. A test that is red by where the pointer lies is to be mended itself:
 it sends its mouse to the window's handle, and does not ask where the pointer
-is.
+is. `QTest.mouseMove()` on a widget is the one call of QTest that sets the real
+pointer; on macOS the profile script sends it to the widget's window instead.
 
 **What a made profile does not move (2026-12-04).** The program itself
 keeps nothing in Qt's native settings any more -- the registry, a plist

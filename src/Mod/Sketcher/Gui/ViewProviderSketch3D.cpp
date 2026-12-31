@@ -87,6 +87,7 @@
 #include <Mod/Part/App/PartFeature.h>
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
+#include <Base/StringUtils.h>
 #include <Base/Tools.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
@@ -1866,11 +1867,16 @@ bool ViewProviderSketch3D::mouseButtonPressed(int button,
 namespace
 {
 
+// A number of a command. snprintf would write it as the locale of the process has it, and
+// a comma makes two numbers of it
+std::string pyNum(double v, int digits = 17)
+{
+    return Base::StringUtils::printDouble('g', digits, v);
+}
+
 std::string pyVec(const Base::Vector3d& v)
 {
-    char buf[192];
-    snprintf(buf, sizeof(buf), "App.Vector(%.17g, %.17g, %.17g)", v.x, v.y, v.z);
-    return buf;
+    return "App.Vector(" + pyNum(v.x) + ", " + pyNum(v.y) + ", " + pyNum(v.z) + ")";
 }
 
 std::string pyVecs(const std::vector<Base::Vector3d>& pts)
@@ -2353,10 +2359,10 @@ void ViewProviderSketch3D::addPlaced(const Placed& placed)
             if (edit->typedLength > 0.) {
                 snprintf(typed,
                          sizeof(typed),
-                         "%s.addConstraint(Sketcher.Constraint('Distance', %d, %.15g))",
+                         "%s.addConstraint(Sketcher.Constraint('Distance', %d, %s))",
                          obj.c_str(),
                          id,
-                         edit->typedLength);
+                         pyNum(edit->typedLength, 15).c_str());
                 run(typed);
             }
             else if (edit->typedOffsetSet && edit->rotation.isIdentity()) {
@@ -2366,12 +2372,12 @@ void ViewProviderSketch3D::addPlaced(const Placed& placed)
                     if (std::fabs(v[k]) > Precision::Confusion()) {
                         snprintf(typed,
                                  sizeof(typed),
-                                 "%s.addConstraint(Sketcher.Constraint('%s', %d, 1, %d, 2, %.15g))",
+                                 "%s.addConstraint(Sketcher.Constraint('%s', %d, 1, %d, 2, %s))",
                                  obj.c_str(),
                                  names[k],
                                  id,
                                  id,
-                                 v[k]);
+                                 pyNum(v[k], 15).c_str());
                         run(typed);
                     }
                 }
@@ -2617,8 +2623,7 @@ bool ViewProviderSketch3D::makeCircular()
     const char* cons = construction ? "True" : "False";
     const auto& placed = edit->placed;
     int id = sketch->Geometry.getSize();
-    char radius[64];
-    snprintf(radius, sizeof(radius), "%.17g", cir.radius);
+    const std::string radius = pyNum(cir.radius);
     std::string geo;
     if (cir.closed) {
         geo = "Part.Circle(" + pyVec(cir.centre) + ", " + pyVec(cir.normal) + ", " + radius + ")";
@@ -2722,15 +2727,9 @@ bool ViewProviderSketch3D::makeSplineOnFace()
         uvs.emplace_back(u, v);
     }
     std::string list = "[";
-    char buf[96];
     for (std::size_t i = 0; i < uvs.size(); ++i) {
-        snprintf(buf,
-                 sizeof(buf),
-                 "%sApp.Base.Vector2d(%.17g, %.17g)",
-                 i ? ", " : "",
-                 uvs[i].X(),
-                 uvs[i].Y());
-        list += buf;
+        list += i ? ", " : "";
+        list += "App.Base.Vector2d(" + pyNum(uvs[i].X()) + ", " + pyNum(uvs[i].Y()) + ")";
     }
     list += "]";
     int id = sketch->Geometry.getSize();
@@ -3376,9 +3375,7 @@ bool ViewProviderSketch3D::constrainSelection(Sketcher::ConstraintType type, QSt
         made.push_back("Sketcher.Constraint(" + args + ")");
     };
     auto num = [](double v) {
-        char buf[64];
-        snprintf(buf, sizeof(buf), "%.15g", v);
-        return std::string(buf);
+        return pyNum(v, 15);
     };
     auto id = [](const Element& e) {
         return std::to_string(e.geoId);

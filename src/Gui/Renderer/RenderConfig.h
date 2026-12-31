@@ -1104,6 +1104,9 @@ struct RenderStats {
     long long renderTargetMemory = -1;
     long long gpuMemoryUsed = -1;
     long long gpuMemoryMax = -1;
+    /// Bytes of geometry the backend has handed over and not taken back, by
+    /// its own count, so on every API alike. Process-wide like the pools.
+    long long geometryMemory = -1;
     /// Jittered samples averaged into the idle temporal accumulation as
     /// of this frame (0 = not accumulating, -1 = the backend has no such
     /// stage). The one number that separates "converged" from "never

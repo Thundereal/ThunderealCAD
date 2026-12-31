@@ -1362,6 +1362,8 @@ PyObject* View3DInventorPy::getRenderStats(PyObject *args, PyObject *kwds)
                      Py::Long(long(stats.gpuMemoryUsed)));
         dict.setItem("gpuMemoryMax",
                      Py::Long(long(stats.gpuMemoryMax)));
+        dict.setItem("geometryMemory",
+                     Py::Long(long(stats.geometryMemory)));
         dict.setItem("temporalSamples", Py::Long(stats.temporalSamples));
         return Py::new_reference_to(dict);
     } PY_CATCH

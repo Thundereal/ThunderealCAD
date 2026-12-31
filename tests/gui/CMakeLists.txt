@@ -5567,6 +5567,11 @@ fc_add_gui_test(GuiClipPlaneHandlePicking_tests_run clip-plane-handle-picking.py
 # view and by number beside it (1306)
 fc_add_gui_test(GuiPMIClipOnScreen_tests_run pmi-clip-on-screen.py --timeout 240)
 
+# Many selected elements of one shape share its vertices: the geometry handed to the
+# graphics side grows with their number, not with their number times the shape (1551)
+fc_add_gui_test(GuiSelectedElementsShareTheShape_tests_run
+                selected-elements-share-the-shape.py --timeout 400)
+
 # View Direction: where a 3D view looks from, set by angles and about a chosen point, and
 # saved into a PMI view (1497)
 fc_add_gui_test(GuiViewDirectionPanel_tests_run view-direction-panel.py --timeout 240)

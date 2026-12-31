@@ -87,6 +87,16 @@ ADD_CUSTOM_TARGET(FluidScripts ALL
 
 fc_copy_sources(FluidScripts "${CMAKE_BINARY_DIR}/Mod/Fluid" ${all_files})
 
+# Its translations lie beside the scripts, for InitGui.py to name the folder
+if(BUILD_GUI)
+    qt_find_and_add_translation(Fluid_QM_SRCS "Resources/translations/Fluid_*.ts"
+        ${CMAKE_BINARY_DIR}/Mod/Fluid/Resources/translations)
+    if(Fluid_QM_SRCS)
+        add_custom_target(FluidTranslations ALL DEPENDS ${Fluid_QM_SRCS})
+        INSTALL(FILES ${Fluid_QM_SRCS} DESTINATION Mod/Fluid/Resources/translations)
+    endif()
+endif()
+
 INSTALL(
     FILES
     ${Fluid_Scripts}

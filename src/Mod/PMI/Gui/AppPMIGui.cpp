@@ -28,6 +28,7 @@
 #include <Base/Interpreter.h>
 #include <Base/PyObjectBase.h>
 #include <Gui/Application.h>
+#include <Gui/Language/Translator.h>
 #include <Gui/ToolContext.h>
 #include <Mod/Part/App/BodyBase.h>
 
@@ -44,6 +45,8 @@ void CreatePMICommands();
 void loadPMIResource()
 {
     Q_INIT_RESOURCE(PMI);
+    Q_INIT_RESOURCE(PMI_translation);
+    Gui::Translator::instance()->refresh();
 }
 
 namespace PMIGui

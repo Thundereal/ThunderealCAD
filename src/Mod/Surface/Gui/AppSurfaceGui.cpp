@@ -28,6 +28,7 @@
 #include <Base/PyObjectBase.h>
 #include <Gui/ActiveObjectList.h>
 #include <Gui/Application.h>
+#include <Gui/Language/Translator.h>
 #include <Gui/ToolContext.h>
 #include <Mod/Part/App/BodyBase.h>
 
@@ -111,6 +112,9 @@ PyMOD_INIT_FUNC(SurfaceGui)
     surfaces.menuText = "Surface";
     surfaces.icon = "Surface_Workbench";
     Gui::ToolContext::add(std::move(surfaces));
+
+    // the translations this module carries
+    Gui::Translator::instance()->refresh();
 
     PyObject* mod = SurfaceGui::initModule();
     Base::Console().Log("Loading GUI of Surface module... done\n");

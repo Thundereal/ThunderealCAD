@@ -27,6 +27,7 @@
 #include <Base/Interpreter.h>
 #include <Base/PyObjectBase.h>
 #include <Gui/Application.h>
+#include <Gui/Language/Translator.h>
 
 #include "Workbench.h"
 
@@ -54,6 +55,9 @@ PyMOD_INIT_FUNC(ImportGui)
         PyErr_SetString(PyExc_ImportError, e.what());
         PyMOD_Return(nullptr);
     }
+
+    // the translations this module carries
+    Gui::Translator::instance()->refresh();
 
     PyObject* mod = ImportGui::initModule();
     Base::Console().Log("Loading GUI of Import module... done\n");

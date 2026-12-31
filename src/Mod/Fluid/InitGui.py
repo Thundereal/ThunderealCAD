@@ -16,8 +16,14 @@ class FluidWorkbench(Workbench):
     def Initialize(self):
         from PySide.QtCore import QT_TRANSLATE_NOOP
 
+        import os
+
         import FluidApp
         import FluidCommands
+        import FluidPlayback
+
+        icons = os.path.dirname(FluidPlayback.iconPath("FluidWorkbench.svg"))
+        Gui.addLanguagePath(os.path.join(os.path.dirname(icons), "translations"))
 
         commands = [
             "Fluid_CreateStudy",

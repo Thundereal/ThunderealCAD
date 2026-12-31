@@ -18,7 +18,11 @@ set(PMIGui_LIBS
     FreeCADGui
 )
 
-qt_add_resources(PMIGui_QRC_SRCS Resources/PMI.qrc)
+set(PMI_TR_QRC ${CMAKE_CURRENT_BINARY_DIR}/Resources/PMI_translation.qrc)
+qt_find_and_add_translation(QM_SRCS "Resources/translations/PMI_*.ts"
+    ${CMAKE_CURRENT_BINARY_DIR}/Resources/translations)
+qt_create_resource_file(${PMI_TR_QRC} ${QM_SRCS})
+qt_add_resources(PMIGui_QRC_SRCS Resources/PMI.qrc ${PMI_TR_QRC})
 
 # What the workbench remembers of the user's way of working (974), generated
 # at build time: nothing of the class is committed

@@ -18,7 +18,11 @@ set(SurfaceGui_LIBS
     FreeCADGui
 )
 
-qt_add_resources(SurfaceGui_QRC_SRCS Resources/Surface.qrc)
+set(Surface_TR_QRC ${CMAKE_CURRENT_BINARY_DIR}/Resources/Surface_translation.qrc)
+qt_find_and_add_translation(QM_SRCS "Resources/translations/Surface_*.ts"
+    ${CMAKE_CURRENT_BINARY_DIR}/Resources/translations)
+qt_create_resource_file(${Surface_TR_QRC} ${QM_SRCS})
+qt_add_resources(SurfaceGui_QRC_SRCS Resources/Surface.qrc ${Surface_TR_QRC})
 
 SET(SurfaceGui_UIC_SRCS
     TaskFilling.ui

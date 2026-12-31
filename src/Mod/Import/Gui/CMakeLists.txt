@@ -40,7 +40,13 @@ SET(ImportGui_SRCS
     Workbench.h
 )
 
-add_library(ImportGui SHARED ${ImportGui_SRCS})
+set(Import_TR_QRC ${CMAKE_CURRENT_BINARY_DIR}/Resources/Import_translation.qrc)
+qt_find_and_add_translation(QM_SRCS "../Resources/translations/Import_*.ts"
+    ${CMAKE_CURRENT_BINARY_DIR}/Resources/translations)
+qt_create_resource_file(${Import_TR_QRC} ${QM_SRCS})
+qt_add_resources(ImportGui_QRC_SRCS ${Import_TR_QRC})
+
+add_library(ImportGui SHARED ${ImportGui_SRCS} ${ImportGui_QRC_SRCS})
 target_link_libraries(ImportGui ${ImportGui_LIBS})
 
 

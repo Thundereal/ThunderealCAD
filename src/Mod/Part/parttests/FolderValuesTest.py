@@ -30,6 +30,7 @@ WITHOUT = {
     "Fem::PropertyPostDataObject", "Materials::PropertyMaterial", "Mesh::PropertyCurvatureList",
     "Part::PropertyChamferEdges", "Part::PropertyFilletCorners", "Part::PropertyFilletSegments",
     "Part::PropertyShapeCache", "Part::PropertyShapeHistory", "Part::PropertyShapeStore",
+    "PartDesign::PropertySheetModel",
     "Points::PropertyCurvatureList", "Robot::PropertyTrajectory",
     "TechDraw::PropertyCenterLineList", "TechDraw::PropertyCosmeticEdgeList",
     "TechDraw::PropertyCosmeticVertexList", "TechDraw::PropertyGeomFormatList",
@@ -94,6 +95,8 @@ def samples(test, doc, mods):
             told[name] = face
         elif re.match(r"App::PropertyX?LinkSubList", name):
             told[name] = [face, (doc.Other, ["Edge1"])]
+    # Known where something else has loaded its module, as in the whole suite
+    told["Inspection::PropertyDistanceList"] = [1.5, 2.5]
     if "Mesh" in mods:
         told["Mesh::PropertyMeshKernel"] = mods["Mesh"].createBox(1, 2, 3)
         told["Mesh::PropertyMaterial"] = {

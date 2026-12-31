@@ -2,8 +2,9 @@
 """What a drawing has of its own is the same after a save, in a file and in a folder (1587).
 
 Cosmetic vertices, lines and circles, centre lines, formats of edges, a hatch and a geometric
-hatch with the files they bring along, and the projection a view keeps. Saved, opened, edited and
-saved again: each says what it said before, the files are there byte for byte, and nothing is said.
+hatch with the files they bring along, the projection a view keeps, and a section with its
+hatches. Saved, opened, edited and saved again: each says what it said before, the files are there
+byte for byte, and nothing is said.
 """
 
 import os
@@ -85,6 +86,17 @@ class FolderDrawingTest(unittest.TestCase):
         lines.FilePattern = pattern
         lines.NamePattern = "Own"
         lines.ScalePattern = 1.5
+        section = doc.addObject("TechDraw::DrawViewSection", "Section")
+        page.addView(section)
+        section.Source = [source]
+        section.BaseView = view
+        section.Direction = section.SectionNormal = (0.0, 1.0, 0.0)
+        section.SectionOrigin = (5.0, 10.0, 15.0)
+        section.CutSurfaceDisplay = "PatHatch"
+        section.FileHatchPattern = hatch.HatchPattern
+        section.FileGeomPattern = pattern
+        section.NameGeomPattern = "Own"
+        section.HatchScale = 1.5
         doc.addObject("App::FeatureTest", "After").String = "after"
         doc.recompute()
         return doc
@@ -103,6 +115,11 @@ class FolderDrawingTest(unittest.TestCase):
             "lines' file": content(doc.Lines.PatIncluded),
             "lines": (doc.Lines.NamePattern, doc.Lines.ScalePattern, doc.Lines.Source[1],
                       doc.Lines.TrimmedLines),
+            "section's file": content(doc.Section.PatIncluded),
+            "section's picture": content(doc.Section.SvgIncluded),
+            "section": (doc.Section.CutSurfaceDisplay, doc.Section.NameGeomPattern,
+                        doc.Section.HatchScale, doc.Section.CutHatchLines,
+                        tuple(doc.Section.ProjectedGeometry)),
         }
 
     def testItIsTheSame(self):
@@ -127,7 +144,7 @@ class FolderDrawingTest(unittest.TestCase):
                     now = self.says(doc)
                     for kind in had:
                         self.assertEqual(now[kind], had[kind], (step, kind))
-                    for name in ("View", "Hatch", "Lines"):
+                    for name in ("View", "Hatch", "Lines", "Section"):
                         self.assertNotIn("cannot be read", doc.getObject(name).getStatusString())
                         doc.getObject(name).Label2 = "edited"
                     doc.save()

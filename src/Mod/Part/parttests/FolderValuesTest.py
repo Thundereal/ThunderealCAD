@@ -24,15 +24,15 @@ V = FreeCAD.Vector
 MODULES = ("Mesh", "Points", "Fem", "Path", "Sketcher", "TechDraw", "Spreadsheet", "Materials",
            "Robot")
 # Not looked at here: made by the program alone, or by objects of their own. A drawing's are in
-# TDTest/FolderDrawingTest.py, results in femtest/app/test_results_in_a_folder.py
+# TDTest/FolderDrawingTest.py, results in femtest/app/test_results_in_a_folder.py, curvatures,
+# which Python does not set, in tests/src/Mod/Mesh and Points
 WITHOUT = {
     "App::PropertyAnimationTracks", "App::PropertyElementAppearance",
     "App::PropertyExpressionEngine", "App::PropertyHistory", "App::PropertyPersistentObject",
     "Fem::PropertyPostDataObject", "Materials::PropertyMaterial", "Mesh::PropertyCurvatureList",
-    "Part::PropertyChamferEdges", "Part::PropertyFilletCorners", "Part::PropertyFilletSegments",
     "Part::PropertyShapeCache", "Part::PropertyShapeHistory", "Part::PropertyShapeStore",
     "PartDesign::PropertySheetModel",
-    "Points::PropertyCurvatureList", "Robot::PropertyTrajectory",
+    "Points::PropertyCurvatureList",
     "TechDraw::PropertyCenterLineList", "TechDraw::PropertyCosmeticEdgeList",
     "TechDraw::PropertyCosmeticVertexList", "TechDraw::PropertyGeomFormatList",
     "TechDraw::PropertyHatchLines", "TechDraw::PropertyProjectedGeometry",
@@ -86,6 +86,9 @@ def samples(test, doc, mods):
         "Part::PropertyPartShape": box, "Part::PropertyTopoShapeList": [box, Part.makeSphere(2)],
         "Part::PropertyGeometryList": [Part.LineSegment(V(), V(1, 2, 0)), Part.Circle()],
         "Part::PropertyFilletEdges": [(1, 1.0, 1.5)],
+        "Part::PropertyFilletSegments": [("Edge1", [(0.25, 1.5, 0.5), (0.75, 2.5, 0.0)])],
+        "Part::PropertyChamferEdges": [("Edge1", 1.0, 2.0), ("Edge2", 1.5)],
+        "Part::PropertyFilletCorners": {"Vertex1": (0.5, {"Edge1": 1.5})},
     }
     for name in doc.Target.supportedProperties():
         if re.match(r"App::Property(X?Link|Placement)(Child|Global|Hidden|Link)?$", name):
@@ -116,6 +119,10 @@ def samples(test, doc, mods):
         told["Fem::PropertyFemMesh"] = mesh
     if "Path" in mods:
         told["Path::PropertyPath"] = mods["Path"].Path("G0 X1 Y2\nG1 X3 Y4 F100")
+    if "Robot" in mods:
+        told["Robot::PropertyTrajectory"] = mods["Robot"].Trajectory([
+            mods["Robot"].Waypoint(place, "LIN", 'the "first"'),
+            mods["Robot"].Waypoint(FreeCAD.Placement(V(7, 8, 9), FreeCAD.Rotation()), "PTP", "P2")])
     if "Sketcher" in mods:
         told["Sketcher::PropertyConstraintList"] = [
             mods["Sketcher"].Constraint("DistanceX", 0, 2.5)]
@@ -139,6 +146,9 @@ def says(obj, name):
         return sorted((n, tuple(p)) for n, p in value.Nodes.items()), value.VolumeCount
     if kind == "Path::PropertyPath":
         return value.toGCode()
+    if kind == "Robot::PropertyTrajectory":
+        return [(p.Name, p.Type, tuple(round(x, 5) for x in p.Pos.Base),
+                 round(p.Pos.Rotation.Angle, 5)) for p in value.Waypoints]
     if kind in ("App::PropertyFileIncluded",):
         with open(value, "rb") as file:
             return file.read()

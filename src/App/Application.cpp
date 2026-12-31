@@ -1610,13 +1610,20 @@ void settleRecovered(Document& doc)
 /// What to say of a document recovered but not whole, empty for one that is:
 /// what is `lost`, and the attached files there is no room to write out.
 std::string notWhole(const Document& doc, const std::string& dir,
-                     const std::vector<std::string>& lost)
+                     const std::vector<std::string>& lost, const std::string& held)
 {
     std::string text;
     if (!lost.empty()) {
         text = "'" + doc.Label.getStrValue() + "' was recovered, but not all of it. This could "
                "not be read: " + named(lost) + ". The session it comes from is kept in the folder '"
             + dir + "', and is offered again at the next start.";
+        if (!held.empty()) {
+            text += " " + sentence(
+                QT_TRANSLATE_NOOP("App", "It may be in '%1', which cannot be read now: another "
+                                  "program may have it open. Close it there, and recover the "
+                                  "session again before you save."),
+                {held});
+        }
     }
     std::vector<std::string> unwritten;
     std::uintmax_t size = 0;
@@ -1698,7 +1705,7 @@ Document* Application::recoverDocument(const char* transientDir, bool createView
         THROWM(Base::RuntimeError, text)
     }
     const std::vector<std::string> lost = run.lost();
-    const std::string notice = notWhole(*doc, dir, lost);
+    const std::string notice = notWhole(*doc, dir, lost, run.heldFile());
     CrashRecovery::setLastNotice(notice);
     if (!notice.empty()) {
         Base::Console().userWarning(doc->Label.getStrValue(), "%s\n", notice.c_str());

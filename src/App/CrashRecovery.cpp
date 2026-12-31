@@ -211,6 +211,13 @@ void CrashRecovery::lacking(const std::string& hash)
     }
 }
 
+void CrashRecovery::held(const std::string& file)
+{
+    if (current) {
+        current->file = file;
+    }
+}
+
 void CrashRecovery::missing(const std::string& what, const std::string& hash)
 {
     if (current) {

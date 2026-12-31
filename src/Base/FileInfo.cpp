@@ -539,29 +539,18 @@ bool FileInfo::setPermissions(Permissions perms)
 
 bool FileInfo::isFile() const
 {
-    if (exists()) {
-#ifdef FC_OS_WIN32
-
-        std::wstring wstr = toStdWString();
-        FILE* fd = _wfopen(wstr.c_str(), L"rb");
-        bool ok = (fd != 0);
-        if (fd) {
-            fclose(fd);
-        }
-        return ok;
+    // The system is asked for the kind, and the file is not opened: one that another
+    // program holds is a file, and nothing is none (register 1622)
+#if defined(FC_OS_WIN32)
+    std::wstring wstr = toStdWString();
+    struct _stat64 st {};
+    return _wstat64(wstr.c_str(), &st) == 0 && (st.st_mode & _S_IFREG) != 0;
 #else
-        // clang-format off
-        struct stat st {};
-        // clang-format on
-        if (stat(FileName.c_str(), &st) != 0) {
-            return false;
-        }
-        return S_ISREG(st.st_mode);
+    // clang-format off
+    struct stat st {};
+    // clang-format on
+    return stat(FileName.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 #endif
-    }
-
-    // TODO: Check for valid file name
-    return true;
 }
 
 bool FileInfo::isDir() const

@@ -7181,8 +7181,7 @@ void Document::findUnreadFiles() const
             continue;
         }
         const Base::FileInfo own(FileName.getStrValue() + "/" + unread.entry);
-        // isFile() says yes to what is not there
-        if (!own.exists() || !own.isFile()) {
+        if (!own.isFile()) {
             continue;
         }
         // Back, or free again: it goes with the save as it is, for the next open to read
@@ -11422,10 +11421,8 @@ void findPieceFile(const std::string& source, std::shared_ptr<Base::ZipFileReade
     if (Base::FileInfo(source).isDir()) {
         Base::InnerFolder folder(source);
         const std::string kept = Base::StoredEntry::folderName(file.name);
-        // isFile() says yes to what is not there
         const auto isThere = [&source, &folder](const std::string& name) {
-            const Base::FileInfo own(source + "/" + name);
-            return own.exists() && own.isFile() && folder.has(name);
+            return Base::FileInfo(source + "/" + name).isFile() && folder.has(name);
         };
         if (isThere(file.name)) {
             stored = Base::FileReader(Base::FileInfo(source + "/" + file.name)).storedEntry();

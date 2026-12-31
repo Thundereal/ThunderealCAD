@@ -2863,7 +2863,7 @@ bool TransactionLog::recover(const std::string& oldDir, RecoverInfo& info)
     manager.setOriginal(file);
     _c._blobs.clear();
     _c._sourced.clear();
-    size_t missing = 0;
+    std::vector<std::string> absent;
     for (const auto& hash : _c._store->entitiesStoredAs("file")) {
         if (auto blob = manager.recovered(hash)) {
             _c._blobs[hash] = blob;
@@ -2872,9 +2872,19 @@ bool TransactionLog::recover(const std::string& oldDir, RecoverInfo& info)
             _c._blobs[hash] = saved;
         }
         else {
-            ++missing;
-            CrashRecovery::lacking(hash);
+            absent.push_back(hash);
         }
+    }
+    size_t missing = 0;
+    for (const auto& hash : absent) {
+        // Those that were asked for while another program had the file: it may have
+        // let go of it since
+        if (auto saved = manager.fromOriginal(hash)) {
+            _c._blobs[hash] = saved;
+            continue;
+        }
+        ++missing;
+        CrashRecovery::lacking(hash);
     }
     if (missing)
         FC_WARN("recovery of " << _doc.getName() << ": " << missing

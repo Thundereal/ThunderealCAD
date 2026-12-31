@@ -120,7 +120,8 @@ public:
     bool isWritable() const;
     /// Tries to set the file permission
     bool setPermissions(Permissions);
-    /// Checks if it is a file (not a directory)
+    /// Checks if it exists and is a file (not a directory), also one that cannot be opened
+    /// now, as another program holds it
     bool isFile() const;
     /// Checks if it is a directory (not a file)
     bool isDir() const;

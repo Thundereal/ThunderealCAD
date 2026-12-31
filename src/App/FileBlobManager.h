@@ -588,6 +588,9 @@ public:
      */
     void setOriginal(const std::string& archive);
     FileBlobHandle fromOriginal(const std::string& hash);
+    /// Whether another program held that file when it was last asked: what it has may
+    /// be had a moment later
+    bool isOriginalHeld() const;
     /** Which content the restores since the last call left properties
      * without, and which properties: by hash, each as Object.Property. One
      * that had something to stand in for it is not listed
@@ -911,6 +914,8 @@ private:
     {
         std::string path;
         bool looked {false};
+        /// Another program had it the last time it was asked
+        bool held {false};
         std::shared_ptr<BlobArchive> archive;
         /// Its entries by the hash each should have
         std::map<std::string, std::size_t> entries;

@@ -2719,12 +2719,39 @@ void FileBlobManager::setOriginal(const std::string& archive)
     }
 }
 
+bool FileBlobManager::isOriginalHeld() const
+{
+    return _original && _original->held;
+}
+
 FileBlobHandle FileBlobManager::fromOriginal(const std::string& hash)
 {
     if (!_original) {
         return {};
     }
     auto& from = *_original;
+    // A scanner looks at files just after a crash. Waited for as any other, and asked
+    // again with the next content: only what was read is known (register 1622)
+    const auto isHeld = [&from]() {
+        const Base::FileInfo file(from.path);
+        const auto opens = [&file]() {
+            return bool(Base::ifstream(file, std::ios::in | std::ios::binary));
+        };
+        bool free = opens();
+        for (HoldWait wait; !free && file.exists() && wait.again();) {
+            free = opens();
+        }
+        const bool held = !free && file.exists();
+        if (held && !from.held) {
+            FC_WARN("'" << from.path << "' cannot be read now: another program may have it open");
+            CrashRecovery::held(from.path);
+        }
+        else if (!held && from.held) {
+            CrashRecovery::held({});
+        }
+        from.held = held;
+        return held;
+    };
     // Not held open from one look to the next: Windows replaces no file that is
     struct Close
     {
@@ -2737,6 +2764,10 @@ FileBlobHandle FileBlobManager::fromOriginal(const std::string& hash)
         }
     } close {from};
     const std::string prefix = archivePrefix();
+    // Also one that was looked at, and held since: let go, what it has is there again
+    if ((!from.looked || from.held) && isHeld()) {
+        return {};
+    }
     if (!from.looked) {
         from.looked = true;
         try {
@@ -2778,7 +2809,13 @@ FileBlobHandle FileBlobManager::fromOriginal(const std::string& hash)
     const std::string name = from.archive->entries()[entry->second].name;
     auto member = std::make_shared<BlobRawMember>();
     std::string bytes;
-    const bool there = from.archive->readRaw(entry->second, *member);
+    bool there = from.archive->readRaw(entry->second, *member);
+    if (!there) {
+        if (isHeld()) {
+            return {};
+        }
+        there = from.archive->readRaw(entry->second, *member);
+    }
     if (there && decodeMember(*member, bytes) && hashBytes(bytes) == hash) {
         return adoptBytes(bytes, Base::FileInfo(name).extension().c_str());
     }
@@ -3736,8 +3773,13 @@ Base::LostDocFile FileBlobManager::lostFile(const std::string& hash) const
 {
     std::lock_guard<std::mutex> guard(_mutex);
     auto it = _unread.find(hash);
-    return it == _unread.end() ? Base::LostDocFile(hash)
-                               : Base::LostDocFile(hash, it->second.stored);
+    if (it != _unread.end()) {
+        return Base::LostDocFile(hash, it->second.stored);
+    }
+    Base::LostDocFile file(hash);
+    // It may be there: nobody could look
+    file.unreadable = isOriginalHeld();
+    return file;
 }
 
 void FileBlobManager::unreadRestored(const std::string& name, const std::string& hash,

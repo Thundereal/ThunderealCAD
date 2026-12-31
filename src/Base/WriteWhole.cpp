@@ -102,7 +102,8 @@ Put writeOver(const Base::FileInfo& file, const Base::FileInfo& written)
     }
     // A copy that stops part way is no error to the stream with GCC's library,
     // which still reads as good after the close: what the disk has is asked
-    if (file.isFile() && file.size() != written.size()) {
+    // -- and that it is there at all; what is no file, as a pipe, has no size
+    if ((!file.exists() || file.isFile()) && file.size() != written.size()) {
         return Put::Broken;
     }
     return Put::Done;

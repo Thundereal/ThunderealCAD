@@ -4863,8 +4863,7 @@ void Document::readUnlistedViewFiles()
             (std::string(obj->getNameInDocument()) + FC_XML_GUI_POSTFIX).c_str());
         const Base::FileInfo own(folder + "/" + name);
         // Those of the list that were read before it broke off are read as ever
-        // isFile() says yes to what is not there
-        if (d->_viewFiles.count(name) || !own.exists() || !own.isFile())
+        if (d->_viewFiles.count(name) || !own.isFile())
             continue;
         if (first) {
             first = false;

@@ -84,6 +84,11 @@ void lacking(const std::string& hash);
 /// hash where that is what is missing. Nothing when no recovery runs.
 void missing(const std::string& what, const std::string& hash = std::string());
 
+/// The document's own file, which has what the session had not, is held by another
+/// program: said to the user with what is missing. Empty once it is let go. Nothing
+/// when no recovery runs.
+void held(const std::string& file);
+
 /// Whether a recovery runs on this thread: what cannot be read is then said
 /// by missing() and gone past, where it would else be an error
 bool running();
@@ -101,12 +106,16 @@ public:
     /// lacking() named that nothing in the document asked for, which only an
     /// undo or an older version would
     std::vector<std::string> lost() const;
+    /// What held() said, empty for nothing
+    const std::string& heldFile() const { return file; }
 
 private:
     friend void lacking(const std::string& hash);
     friend void missing(const std::string& what, const std::string& hash);
+    friend void held(const std::string& file);
 
     Run* outer;
+    std::string file;
     std::vector<std::string> named;
     std::set<std::string> contents;
 };

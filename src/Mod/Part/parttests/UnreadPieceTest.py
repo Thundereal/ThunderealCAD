@@ -269,6 +269,44 @@ class UnreadPieceTest(_Base):
                 FreeCAD.closeDocument(doc.Name)
                 self.assertEqual(self.piece(path, name), other)
 
+    def testAListWithSomeOfItsItems(self):
+        """It says how many it has and has fewer: words, which have an element each, and
+        numbers, which are read out of one stream. It could not be read, and all that is
+        there of it stays"""
+        for form in ("file", "folder"):
+            for name, value, item in (
+                    ("Names", ["a", "b", "c", "d", "e"], '<String value="d"/>'),
+                    ("Lengths", [1.5, 2.5, 3.5, 47.8125, 5.5], "47.8125")):
+                with self.subTest(form=form, name=name):
+                    doc = FreeCAD.newDocument("Short")
+                    held = doc.addObject("App::FeaturePython", "Held")
+                    held.addProperty("App::PropertyStringList", "Names")
+                    held.addProperty("App::PropertyFloatList", "Lengths")
+                    held.addProperty("App::PropertyString", "Zlast")
+                    held.Zlast = "last"
+                    setattr(held, name, value)
+                    doc.recompute()
+                    path = self.path("short%s" % name + (".TStd" if form == "file" else ""))
+                    if form == "folder":
+                        os.makedirs(path)
+                    doc.saveAs(path)
+                    FreeCAD.closeDocument(doc.Name)
+                    self.withDamage(path, "Held", item, "")
+                    had = self.piece(path, name)
+                    doc = FreeCAD.openDocument(path)
+                    self.assertIn("cannot be read", doc.Held.getStatusString())
+                    self.assertEqual(doc.Held.Zlast, "last")
+                    doc.Held.Zlast = "edited"
+                    doc.recompute()
+                    doc.save()
+                    self.assertEqual(self.piece(path, name), had)
+                    setattr(doc.Held, name, value[:1])
+                    doc.recompute()
+                    self.assertTrue(doc.Held.isValid(), doc.Held.getStatusString())
+                    doc.save()
+                    self.assertNotEqual(self.piece(path, name), had)
+                    FreeCAD.closeDocument(doc.Name)
+
     def tails(self, path, name, had, other):
         """What follows the name in its tag up to the end of its piece, and that with `other`"""
         text = self.text(path)

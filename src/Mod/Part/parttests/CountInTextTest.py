@@ -31,8 +31,8 @@ NUMBERS = [1.5, math.nan, -math.inf, 5e-324, -2.2e-310, math.inf, 1e-20, 1.7e308
 # are lines of one element: one that is not read is told, and the rest of the document is.
 # A .FCStd has them in entries of their own, whatever their size (Property.cpp)
 IN_LINES = ("Floats", "Vectors", "Places", "Matrices", "Colors", "Fillets")
-# Of these each item is an element. The next one is looked for past the end of the list:
-# the document is not whole then, and the open says so
+# Of these each item is an element. The next one is looked for to the end of the property,
+# and no further: that value is told, and the rest of the document is read (register 1602)
 IN_ELEMENTS = ("Integers", "Chosen", "Texts", "Linked", "Faces", "Kind")
 
 
@@ -121,25 +121,20 @@ class CountInTextTest(_Base):
                     for each in list(FreeCAD.listDocuments()):
                         FreeCAD.closeDocument(each)
 
-    def testMoreLinesThanThereAre(self):
-        def check(name, file, had):
-            with _Heard() as heard:
-                now = self.values(FreeCAD.openDocument(file))
-            self.assertTrue(any(name in line for line in heard.lines), heard.lines)
-            for value in had:
-                if value != "Held." + name:
-                    self.assertEqual(now[value], had[value], value)
+    def checkOneIsTold(self, name, file, had):
+        """The value is told, and all the others are read"""
+        with _Heard() as heard:
+            now = self.values(FreeCAD.openDocument(file))
+        self.assertTrue(any(name in line for line in heard.lines), heard.lines)
+        for value in had:
+            if value != "Held." + name:
+                self.assertEqual(now[value], had[value], value)
 
-        self.moreThanThereAre((".TStd",), IN_LINES, check)
+    def testMoreLinesThanThereAre(self):
+        self.moreThanThereAre((".TStd",), IN_LINES, self.checkOneIsTold)
 
     def testMoreElementsThanThereAre(self):
-        def check(name, file, _had):
-            with self.assertRaises(Exception) as told:
-                FreeCAD.openDocument(file)
-            self.assertNotIsInstance(told.exception, MemoryError)
-            self.assertIn("Held|" + name, str(told.exception))
-
-        self.moreThanThereAre(FORMATS, IN_ELEMENTS, check)
+        self.moreThanThereAre(FORMATS, IN_ELEMENTS, self.checkOneIsTold)
 
     def testEveryCountOfTheText(self):
         """Also those a document cannot be opened with: then it says so"""

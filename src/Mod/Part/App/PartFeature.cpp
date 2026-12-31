@@ -3545,9 +3545,13 @@ std::vector<Part::cutFaces> Part::findAllFacesCutBy(
     // Find the centre of gravity of the face
     GProp_GProps props;
     BRepGProp::SurfaceProperties(face.getShape(),props);
-    gp_Pnt cog = props.CentreOfMass();
+    return findAllFacesCutBy(shape, props.CentreOfMass(), dir);
+}
 
-    // create a line through the centre of gravity
+std::vector<Part::cutFaces> Part::findAllFacesCutBy(
+        const TopoShape& shape, const gp_Pnt& cog, const gp_Dir& dir)
+{
+    // create a line through the point
     gp_Lin line = gce_MakeLin(cog, dir);
 
     // Find intersection of line with all faces of the shape

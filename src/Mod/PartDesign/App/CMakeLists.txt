@@ -102,6 +102,8 @@ SET(FeaturesDressUp_SRCS
 SOURCE_GROUP("DressUpFeatures" FILES ${FeaturesDressUp_SRCS})
 
 SET(FeaturesSketchBased_SRCS
+    ExtrudeUntil.cpp
+    ExtrudeUntil.h
     FeatureExtrude.cpp
     FeatureExtrude.h
     FeatureSketchBased.cpp

@@ -160,6 +160,13 @@ protected:
         double offset;
     };
 
+    /// What the shape to extrude up to is made of, where it is not one face
+    struct SeveralFaces {
+        TopoShape all;      ///< the nearest and what is joined to it, or null
+        TopoShape nearest;  ///< the nearest alone, or null
+        bool wholeObject = false;
+    };
+
     /**
       * The shape to extrude up to, for one side: the face, the faces or the
       * shape, moved into the feature's placement, offset for a single face.
@@ -170,7 +177,20 @@ protected:
                      const TopoShape &base,
                      const TopoShape &sketchshape,
                      const TopLoc_Location &invObjLoc,
-                     gp_Dir &dir);
+                     gp_Dir &dir,
+                     SeveralFaces &several);
+
+    /**
+      * The profile extruded up to what getUpToShape() gave. Several faces are
+      * reached, or it throws.
+      */
+    TopoShape makePrismUntil(const TopoShape &base,
+                             const TopoShape &profile,
+                             const TopoShape &supportface,
+                             const TopoShape &upToShape,
+                             const SeveralFaces &several,
+                             const gp_Dir &dir,
+                             TopoShape::PrismMode mode) const;
 
     /// One side extruded along \a dir, by a length or up to a shape
     TopoShape makeSide(const UpToSide &side,

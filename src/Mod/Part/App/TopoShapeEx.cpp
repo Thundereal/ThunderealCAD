@@ -2674,6 +2674,20 @@ TopoShape &TopoShape::makEPrismUntil(const TopoShape &_base,
     }
     const TopoShape initialBase(base);
 
+    // Asked for the prism alone, BRepFeat_MakePrism ends it at the up to shape
+    // only where that is no part of the base it was given. At the base's own
+    // faces it gave its whole tool, twice the base's size long. A copy lies in
+    // the same place and is no part of the base.
+    if (!base.isNull()) {
+        for (const auto &face : _uptoface.getSubShapes(TopAbs_FACE)) {
+            if (base.findShape(face)) {
+                _uptoface = _uptoface.makECopy();
+                uptoface = _uptoface;
+                break;
+            }
+        }
+    }
+
     BRepFeat_MakePrism PrismMaker;
 
     if (checkLimits && isFace

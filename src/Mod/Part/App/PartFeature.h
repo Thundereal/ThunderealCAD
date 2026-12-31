@@ -688,6 +688,11 @@ PartExport
 std::vector<cutFaces> findAllFacesCutBy(const TopoShape& shape,
                                         const TopoShape& face, const gp_Dir& dir);
 
+/// The same with the line through a given point
+PartExport
+std::vector<cutFaces> findAllFacesCutBy(const TopoShape& shape,
+                                        const gp_Pnt& start, const gp_Dir& dir);
+
 /**
  * Find all faces cut by the circle the centre of gravity of a given face runs
  * on around an axis, for the "up to face" options of a revolution. distsq is

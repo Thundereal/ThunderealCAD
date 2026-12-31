@@ -23,11 +23,17 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+# include <BOPTools_AlgoTools3D.hxx>
+# include <BRepGProp.hxx>
 # include <BRepPrimAPI_MakePrism.hxx>
+# include <GProp_GProps.hxx>
+# include <IntTools_Context.hxx>
 # include <gp_Dir.hxx>
 # include <Precision.hxx>
+# include <Standard_OutOfMemory.hxx>
 # include <TopExp.hxx>
 # include <TopExp_Explorer.hxx>
+# include <TopoDS.hxx>
 # include <TopoDS_Compound.hxx>
 # include <TopoDS_Face.hxx>
 # include <TopoDS_Shape.hxx>
@@ -45,9 +51,12 @@
 #include <Base/Console.h>
 #include <Base/Tools.h>
 #include <Mod/Part/App/ExtrusionHelper.h>
+#include <Mod/Part/App/OCCTFork.h>
 #include <Mod/Part/App/PartParams.h>
+#include <Mod/Part/App/PropertyTopoShape.h>
 #include <Mod/Part/App/TopoShapeOpCode.h>
 
+#include "ExtrudeUntil.h"
 #include "FeatureExtrude.h"
 
 FC_LOG_LEVEL_INIT("PartDesign", true, true)
@@ -500,15 +509,16 @@ App::DocumentObjectExecReturn *FeatureExtrude::buildExtrusion(ExtrudeOptions opt
             // nothing is chosen
             TopoShape upToFace;
             UpToSide side{method, UpToFace, UpToShape, Offset.getValue()};
-            int faceCount = getUpToShape(upToFace, side, base, sketchshape, invObjLoc, dir);
+            SeveralFaces several;
+            getUpToShape(upToFace, side, base, sketchshape, invObjLoc, dir, several);
 
             if (!supportface.hasSubShape(TopAbs_WIRE))
                 supportface = TopoShape();
             if (legacyPocket) {
                 auto mode = base.isNull() ? TopoShape::PrismMode::None
                                           : TopoShape::PrismMode::CutFromBase;
-                prism = base.makEPrismUntil(sketchshape, supportface, upToFace,
-                        dir, mode, CheckUpToFaceLimits.getValue());
+                prism = makePrismUntil(base, sketchshape, supportface, upToFace, several,
+                        dir, mode);
                 // DO NOT assign id to the generated prism, because this prism is
                 // actually the final result. We obtain the subtracted shape by cut
                 // this prism with the original base. Assigning a minus self id here
@@ -544,16 +554,8 @@ App::DocumentObjectExecReturn *FeatureExtrude::buildExtrusion(ExtrudeOptions opt
                 this->Shape.setValue(getSolid(prism));
                 return App::DocumentObject::StdReturn;
             }
-            try {
-                prism.makEPrismUntil(base, sketchshape, supportface, upToFace,
-                        dir, TopoShape::PrismMode::None, CheckUpToFaceLimits.getValue());
-            }
-            catch (const Base::Exception &) {
-                if (faceCount > 1)
-                    return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception",
-                        "Unable to reach the selected shape, please select faces"));
-                throw;
-            }
+            prism = makePrismUntil(base, sketchshape, supportface, upToFace, several,
+                    dir, TopoShape::PrismMode::None);
         } else if (upTo) {
             // A side up to a shape with another side: each is made on its own
             // and the two combined. Symmetric, the other side is the first
@@ -728,7 +730,8 @@ int FeatureExtrude::getUpToShape(TopoShape &upToShape,
                                  const TopoShape &base,
                                  const TopoShape &sketchshape,
                                  const TopLoc_Location &invObjLoc,
-                                 gp_Dir &dir)
+                                 gp_Dir &dir,
+                                 SeveralFaces &several)
 {
     int faceCount = 1;
     // UpToFace holds a single face, as it always did; anything else is in
@@ -762,16 +765,40 @@ int FeatureExtrude::getUpToShape(TopoShape &upToShape,
     // Several faces, a whole shape: without the face furthest along the
     // extrusion the shell is open, and the prism stops at the nearest
     // (upstream 8b9f5bdc4f). Given all of them it ran on.
-    std::vector<Part::cutFaces> cfaces = Part::findAllFacesCutBy(upToShape, sketchshape, dir);
+    GProp_GProps props;
+    BRepGProp::SurfaceProperties(sketchshape.getShape(), props);
+    gp_Pnt start = props.CentreOfMass();
+    std::vector<Part::cutFaces> cfaces = Part::findAllFacesCutBy(upToShape, start, dir);
+    // The middle of a ring lies in its hole, and may look past the shape
+    // through a hole of that: then from a point within the profile
+    auto lookFromWithin = [&]() {
+        for (const auto &face : sketchshape.getSubShapes(TopAbs_FACE)) {
+            gp_Pnt point;
+            gp_Pnt2d uv;
+            if (!cfaces.empty())
+                return;
+            if (BOPTools_AlgoTools3D::PointInFace(TopoDS::Face(face), point, uv, new IntTools_Context) != 0)
+                continue;
+            cfaces = Part::findAllFacesCutBy(upToShape, point, dir);
+            if (!cfaces.empty())
+                start = point;
+        }
+    };
+    lookFromWithin();
     if (cfaces.empty()) {
         // The shape is behind: extrude towards it, as a single face does in
         // getUpToFace() (upstream 17ac7dab3d). Only looking the other way
         // left the prism running away from it.
         dir.Reverse();
-        cfaces = Part::findAllFacesCutBy(upToShape, sketchshape, dir);
+        cfaces = Part::findAllFacesCutBy(upToShape, start, dir);
+        lookFromWithin();
     }
-    if (cfaces.empty())
+    several.wholeObject = faceCount == 0
+        || (side.method == "UpToShape" && isWholeObject(side.upToShape.getSubValues()));
+    if (cfaces.empty()) {
+        several.all = upToShape;
         return faceCount;
+    }
 
     // Only the faces joined to the nearest one it reaches stop the prism.
     // Faces that do not touch (a box's top and bottom, a plane beyond) are
@@ -805,15 +832,93 @@ int FeatureExtrude::getUpToShape(TopoShape &upToShape,
             farFace = &cface;
     }
     std::vector<TopoShape> faces;
+    std::vector<TopoShape> all;
     for (auto &face : upToShape.getSubTopoShapes(TopAbs_FACE)) {
-        if (joined.Contains(face.getShape())
-                && (farFace == nearFace || !face.getShape().IsSame(farFace->face.getShape())))
+        if (!joined.Contains(face.getShape()))
+            continue;
+        all.push_back(face);
+        if (farFace == nearFace || !face.getShape().IsSame(farFace->face.getShape()))
             faces.push_back(face);
     }
+    // The near and the far face may be the walls of a step, that both stop
+    // the prism, or one and the same round face
+    several.all.makECompound(all);
+    several.nearest = nearFace->face;
     // One face left is given as the face: a compound of one face does not
     // stop the prism, which ran through all
     upToShape = faces.size() == 1 ? faces.front() : TopoShape().makECompound(faces);
     return faceCount;
+}
+
+TopoShape FeatureExtrude::makePrismUntil(const TopoShape &base,
+                                         const TopoShape &profile,
+                                         const TopoShape &supportface,
+                                         const TopoShape &upToShape,
+                                         const SeveralFaces &several,
+                                         const gp_Dir &dir,
+                                         TopoShape::PrismMode mode) const
+{
+    auto make = [&](const TopoShape &until) {
+        TopoShape prism(0, getDocument()->getStringHasher());
+        return prism.makEPrismUntil(base, profile, supportface, until, dir, mode,
+                                    CheckUpToFaceLimits.getValue());
+    };
+    if (several.all.isNull())
+        return make(upToShape);
+
+    // Up to several faces BRepFeat_MakePrism may give a prism that goes on
+    // behind them, or a loose piece of it, and call that done. So it is looked
+    // at where the prism ends. If not at the faces, it is made with all of
+    // them, then with the nearest alone, and refused last (1597).
+    const ExtrusionEnd end(profile, several.all, dir);
+    // A way that fails leaves it to the next. Not one that was broken off, or
+    // had no memory, nor one that met a frozen input: the feature is made
+    // again on copies then (Part::Feature::recompute())
+    auto attempt = [&](const std::function<TopoShape()> &way) {
+        const unsigned int refused = Part::raisedOCCTLockedShapes();
+        auto goesOn = [&](const char *what) {
+            FC_LOG("Up to several faces: " << what);
+            return Part::ThawInputs::active() || Part::raisedOCCTLockedShapes() == refused;
+        };
+        try {
+            return way();
+        }
+        catch (const Base::AbortException &) {
+            throw;
+        }
+        catch (const Base::MemoryException &) {
+            throw;
+        }
+        catch (const Standard_OutOfMemory &) {
+            throw;
+        }
+        catch (const Base::Exception &e) {
+            if (!goesOn(e.what()))
+                throw;
+        }
+        catch (const Standard_Failure &e) {
+            if (!goesOn(e.GetMessageString()))
+                throw;
+        }
+        return TopoShape();
+    };
+    for (const TopoShape *until : {&upToShape, &several.all, &several.nearest}) {
+        if (until->isNull())
+            continue;
+        TopoShape prism = attempt([&]() {
+            TopoShape res = make(*until);
+            const bool right = mode == TopoShape::PrismMode::CutFromBase ? end.isRight(base, res)
+                                                                        : end.isRight(res);
+            return right ? res : TopoShape();
+        });
+        if (!prism.isNull())
+            return prism;
+    }
+    if (several.wholeObject)
+        THROWM(Base::CADKernelError, QT_TRANSLATE_NOOP("Exception",
+               "Unable to reach the selected shape, please select faces"))
+    THROWM(Base::CADKernelError, QT_TRANSLATE_NOOP("Exception",
+           "The result does not end at the selected faces. Select a single face, or faces that cover the whole profile."))
 }
 
 TopoShape FeatureExtrude::makeSide(const UpToSide &side,
@@ -830,16 +935,10 @@ TopoShape FeatureExtrude::makeSide(const UpToSide &side,
     TopoShape prism(0,getDocument()->getStringHasher());
     if (isUpToMethod(side.method)) {
         TopoShape upToShape;
-        int faceCount = getUpToShape(upToShape, side, base, sketchshape, invObjLoc, dir);
-        try {
-            prism.makEPrismUntil(base, sketchshape, supportface, upToShape,
-                    dir, TopoShape::PrismMode::None, CheckUpToFaceLimits.getValue());
-        }
-        catch (const Base::Exception &) {
-            if (faceCount > 1)
-                THROWM(Base::RuntimeError, "Unable to reach the selected shape, please select faces")
-            throw;
-        }
+        SeveralFaces several;
+        getUpToShape(upToShape, side, base, sketchshape, invObjLoc, dir, several);
+        prism = makePrismUntil(base, sketchshape, supportface, upToShape, several,
+                               dir, TopoShape::PrismMode::None);
         return prism;
     }
 

@@ -2192,6 +2192,13 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
             seq.next();
             continue;
         }
+        if (!fi.exists() && entry.FileName == "GuiDocument.xml") {
+            // A folder saved without the window has none, and nothing is wrong with it
+            FC_LOG("No " << fi.filePath());
+            XMLReader::fileNotThere(entry);
+            seq.next();
+            continue;
+        }
         try {
             Base::FileReader freader(fi, dirname+'/'+entry.FileName, &xmlReader);
             if(!freader._stream.is_open()) {

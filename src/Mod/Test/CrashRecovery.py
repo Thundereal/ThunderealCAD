@@ -39,6 +39,10 @@ at that step, kill:<step> ends the process there. Claims:
   - the document recovered is saved in its place, its file holding a history or none, and
     touched or not; a file that another program saved meanwhile is not written over
     (register 1549);
+  - a part of its file that could not be read is asked of that file again: its bytes are in
+    what is saved after the recovery, as after any other session, and a sound copy of the
+    file put in its place gives the part back. With the file gone the first save says which
+    objects are without a part, once (register 1492);
   - on a volume that fills up, whatever the recovery says, no attached file is lost: this
     one needs a small volume of its own, FC_TEST_SMALL_VOLUME=<an empty folder on a volume
     of at most 200 MB>, which it fills; without it, skipped.
@@ -55,6 +59,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 import FreeCAD
 
@@ -279,6 +284,95 @@ os._exit(0)
 """
 
 
+# The same with a part damaged: what each step told, and what became of the part
+PART = r"""
+import FreeCAD, json, os, pathlib, sqlite3, time
+E = os.environ
+FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("TransactionLog", 2)
+out = {"steps": []}
+told = []
+def tell(who, text, level):
+    if level in ("Warning", "Error"):
+        told.append(text)
+FreeCAD.Console.AttachObserver(tell)
+def step(name, what):
+    del told[:]
+    what()
+    out["steps"].append([name, list(told)])
+def change(name, length):
+    doc.UndoMode = 1
+    doc.openTransaction(name)
+    doc.Box.Length = length
+    doc.recompute()
+    doc.commitTransaction()
+def state():
+    return [len(doc.Many.Shape.Faces), doc.Many.getStatusString()]
+path = E["CR_FILE"]
+try:
+    if E["CR_DO"] == "make":
+        import Part
+        doc = FreeCAD.newDocument("Place")
+        doc.addObject("Part::Box", "Box")
+        doc.addObject("Part::Feature", "Many").Shape = Part.makeCompound(
+            [Part.makeBox(1, 1, 1 + i / 10, FreeCAD.Vector(2 * i, 0, 0)) for i in range(40)])
+        doc.recompute()
+        doc.saveAs(path)
+    elif E["CR_DO"] == "crash":
+        doc = FreeCAD.openDocument(path)
+        out["state"] = state()
+        if E["CR_SAVE"]:
+            change("first", 22)
+            doc.save()
+        change("last", 33)
+        log = pathlib.Path(doc.TransientDir, "history", "log.db").as_uri() + "?mode=ro"
+        end = time.monotonic() + 120
+        found = None
+        while not found and time.monotonic() < end:
+            db = sqlite3.connect(log, uri=True)
+            try:
+                found = db.execute("SELECT 1 FROM txn WHERE name = 'last'").fetchone()
+            except sqlite3.OperationalError:
+                pass    # being written
+            finally:
+                db.close()
+            time.sleep(0.05)
+        time.sleep(1)
+        out["dir"] = doc.TransientDir
+    elif E["CR_DO"] == "recover":
+        def recover():
+            global doc
+            doc = FreeCAD.recoverDocument(E["CR_DIR"])
+        step("recover", recover)
+        out["state"] = state()
+        out["length"] = doc.Box.Length.Value
+        step("first", lambda: doc.saveAs(E["CR_AS"]) if E["CR_AS"] else doc.save())
+        change("again", 55)
+        step("second", doc.save)
+        out["file"] = doc.FileName
+except Exception as e:
+    out["error"] = str(e)
+with open(E["CR_OUT"], "w") as f:
+    json.dump(out, f)
+os._exit(0)
+"""
+
+
+def part(path, put=None):
+    """The bytes of the largest shape in the archive as they are stored; `put` in their place"""
+    with zipfile.ZipFile(path) as z:
+        shapes = [i for i in z.infolist() if i.filename.endswith(".brp")]
+        big = max(shapes, key=lambda i: i.compress_size)
+    with open(path, "r+b" if put else "rb") as f:
+        f.seek(big.header_offset + 26)
+        lengths = f.read(4)
+        f.seek(big.header_offset + 30 + int.from_bytes(lengths[:2], "little")
+               + int.from_bytes(lengths[2:], "little"))
+        if put:
+            f.write(put * big.compress_size)
+            return put * big.compress_size
+        return f.read(big.compress_size)
+
+
 def consoleExe():
     ext = ".exe" if sys.platform == "win32" else ""
     base = os.path.splitext(os.path.basename(sys.executable))[0]
@@ -383,9 +477,9 @@ class CrashRecovery(unittest.TestCase):
         with open(out) as f:
             self.assertEqual(json.load(f), texts)
 
-    def place(self, do, path, log, **env):
+    def place(self, do, path, log, code=PLACE, **env):
         out = os.path.join(self.dir, "place%d.json" % self.runs)
-        self.child(PLACE, os.path.join(self.dir, "placetemp"), CR_DO=do, CR_FILE=path,
+        self.child(code, os.path.join(self.dir, "placetemp"), CR_DO=do, CR_FILE=path,
                    CR_LOG=str(log), CR_OUT=out, **env)
         self.assertTrue(os.path.exists(out), self.said)
         with open(out) as f:
@@ -428,6 +522,63 @@ class CrashRecovery(unittest.TestCase):
                 self.assertIn("conflict", got.get("error", ""))
                 with open(path, "rb") as f:
                     self.assertEqual(f.read(), theirs)
+
+    def damaged(self, name, saved=""):
+        """A session on a file with a damaged part, crashed: the file, its directory, the bytes"""
+        path = os.path.join(self.dir, name)
+        self.assertNotIn("error", self.place("make", path, 2, PART))
+        shutil.copyfile(path, path + ".sound")
+        bad = part(path, b"\xff")
+        left = self.place("crash", path, 2, PART, CR_SAVE=saved)
+        self.assertNotIn("error", left)
+        self.assertEqual(left["state"][0], 0)
+        self.assertIn("cannot be read", left["state"][1])
+        return path, left["dir"], bad
+
+    def told(self, got, step):
+        """What that step told of the object without its part"""
+        return [t for name, lines in got["steps"] for t in lines
+                if name == step and "Many" in t and "saved" in t]
+
+    def testAPartThatCannotBeReadIsStillInTheFile(self):
+        """Register 1492: the save after a recovery left it out without a word"""
+        for name, saved, other in (("kept.TStd", "", ""), ("keptsaved.TStd", "1", ""),
+                                   ("keptother.TStd", "", "other.TStd")):
+            with self.subTest(name=name):
+                path, left, bad = self.damaged(name, saved)
+                other = other and os.path.join(self.dir, other)
+                got = self.place("recover", path, 2, PART, CR_DIR=left, CR_AS=other)
+                self.assertNotIn("error", got)
+                self.assertEqual(got["length"], 33)
+                self.assertTrue(part(got["file"]) == bad, "the part is not in the file saved")
+                self.assertEqual(got["state"][0], 0)
+                self.assertIn("cannot be read", got["state"][1])
+                self.assertEqual(self.told(got, "first") + self.told(got, "second"), [])
+
+    def testASoundCopyOfTheFileGivesThePartBack(self):
+        """Register 1492: and was written over, without the part"""
+        path, left, _ = self.damaged("sound.TStd")
+        shutil.copyfile(path + ".sound", path)
+        good = part(path)
+        got = self.place("recover", path, 2, PART, CR_DIR=left, CR_AS="")
+        self.assertNotIn("error", got)
+        self.assertEqual((got["length"], got["state"][0]), (33, 240))
+        self.assertEqual(len(part(got["file"])), len(good))
+        self.assertEqual(self.told(got, "first"), [])
+
+    def testAPartThatIsGoneIsToldAtTheFirstSave(self):
+        """Register 1492: the file it was in is not there any more"""
+        for name in ("gone.TStd", "gone.FCStd"):
+            with self.subTest(name=name):
+                path, left, _ = self.damaged(name)
+                os.remove(path)
+                got = self.place("recover", path, 2, PART, CR_DIR=left, CR_AS="")
+                self.assertNotIn("error", got)
+                self.assertEqual(got["state"][0], 0)
+                self.assertEqual(len(self.told(got, "first")), 1, got)
+                self.assertEqual(self.told(got, "second"), [])
+                # nor a folder that is gone in a minute
+                self.assertNotIn(os.path.basename(left).split("_")[0] + "_Doc_", got["state"][1])
 
     def testAFailureAtAnyStepLosesNothing(self):
         crashed, made = self.session()
@@ -481,15 +632,27 @@ class CrashRecovery(unittest.TestCase):
                      "needs a file its owner may not read")
     def testAnAttachedFileThatCannotBeReadIsNamed(self):
         crashed, made = self.session()
+
+        def store(old, which):
+            blobs = os.path.join(old, "blobs")
+            return os.path.join(blobs, which((n for n in os.listdir(blobs)
+                                              if n.startswith("seg-")),
+                                             key=lambda n: int(n[4:].split(".")[0])))
+
+        # What was saved is in the document's file as well, and comes from there (register 1492)
+        temp = os.path.join(self.dir, "unreadable-saved")
+        old = self.copyOf(crashed, temp)
+        os.chmod(store(old, min), 0)
+        got = self.recover(old, temp)
+        self.assertEqual(got.get("found"), made, got.get("error"))
+        self.assertEqual([t for t in got["told"] if "not all of it" in t], [])
+        os.remove(os.path.join(self.dir, "work", "Session.TStd"))
         # the first holds what the save's version has, the last what came after
         for which in (min, max):
             with self.subTest(which=which.__name__):
                 temp = os.path.join(self.dir, "unreadable-" + which.__name__)
                 old = self.copyOf(crashed, temp)
-                blobs = os.path.join(old, "blobs")
-                file = os.path.join(blobs, which((n for n in os.listdir(blobs)
-                                                  if n.startswith("seg-")),
-                                                 key=lambda n: int(n[4:].split(".")[0])))
+                file = store(old, which)
                 os.chmod(file, 0)
                 if which is max:
                     # nor can the note of it be left there: no matter
@@ -625,9 +788,13 @@ class CrashRecovery(unittest.TestCase):
 
     def testNoAttachedFilesAreNotAnEmptySession(self):
         crashed, made = self.session()
-        for how in ("emptied", "gone"):
-            with self.subTest(blobs=how):
-                temp = os.path.join(self.dir, how)
+        saved = os.path.join(self.dir, "work", "Session.TStd")
+        # With the document's file there, what was saved comes from it (register 1492)
+        for how, there in (("emptied", True), ("emptied", False), ("gone", False)):
+            with self.subTest(blobs=how, saved=there):
+                if not there and os.path.exists(saved):
+                    os.remove(saved)
+                temp = os.path.join(self.dir, "%s%d" % (how, there))
                 old = self.copyOf(crashed, temp)
                 blobs = os.path.join(old, "blobs")
                 for name in os.listdir(blobs):
@@ -640,8 +807,9 @@ class CrashRecovery(unittest.TestCase):
                 self.assertNotIn("error", got)
                 told = [t for t in got["told"] if "was recovered, but not all of it" in t]
                 self.assertEqual(len(told), 1, got["told"])
-                for name in made:
-                    self.assertIn(name, told[0])
+                back = sorted(made)[:self.COUNT // 2] if there else []
+                self.assertEqual([n for n in sorted(made) if got["found"][n] == made[n]], back)
+                self.assertEqual([n for n in sorted(made) if n not in told[0]], back)
                 self.assertTrue(os.path.exists(os.path.join(old, "history", "log.db")))
 
     @unittest.skipIf(sys.platform == "win32" or not hasattr(os, "geteuid") or os.geteuid() == 0,

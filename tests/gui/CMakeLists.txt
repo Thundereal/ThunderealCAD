@@ -6201,6 +6201,10 @@ fc_add_gui_test(GuiRecoveryFileKeepsALostName_tests_run
 fc_add_gui_test(GuiRecoveryDialogTells_tests_run
                 recovery-dialog-tells.py
                 --timeout 180)
+# One without parts that could not be read asks once before a save leaves them out (1492).
+fc_add_gui_test(GuiRecoveryWithoutAPart_tests_run
+                recovery-without-a-part.py
+                --timeout 180)
 
 # A drawing page exported where the file cannot be written -- read-only, held by
 # another program, no such folder -- says so and leaves what was there; as PDF

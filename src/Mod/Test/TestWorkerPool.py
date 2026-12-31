@@ -49,8 +49,18 @@ def _echo(doc, inputs, out):
     return {"Echo": inputs, "Pid": os.getpid(), "Document": doc.Name if doc else ""}
 
 
+def _stay(inputs, seconds):
+    """Stays in the job for its "Seconds", or until the file "Until" is there, a minute at most"""
+    if "Until" not in inputs:
+        time.sleep(inputs.get("Seconds", seconds))
+        return
+    end = time.time() + 60
+    while not os.path.exists(inputs["Until"]) and time.time() < end:
+        time.sleep(0.02)
+
+
 def _sleep(doc, inputs, out):
-    time.sleep(inputs.get("Seconds", 0.2))
+    _stay(inputs, 0.2)
     return {"Pid": os.getpid()}
 
 
@@ -124,7 +134,7 @@ def _read(doc, inputs, out):
 
 
 def _sleepRead(doc, inputs, out):
-    time.sleep(inputs.get("Seconds", 0.2))
+    _stay(inputs, 0.2)
     return _read(doc, inputs, out)
 
 
@@ -139,7 +149,7 @@ def _say(doc, inputs, out):
         thread.join()
     if inputs.get("Unfit"):
         raise worker.Unfit("not here")
-    time.sleep(inputs.get("Seconds", 0))
+    _stay(inputs, 0)
     return {}
 
 
@@ -833,6 +843,13 @@ class TestWorkerPool(unittest.TestCase):
         job = self.pool.submit(kind, inputs or {}, module=MODULE, tag=tag)
         self.assertGreater(job, 0, self.pool.info()["Reason"])
         return job
+
+    def held(self, **inputs):
+        """What a job that stays running until it is let go is given, and what lets it go: one of
+        half a second can be over, on a busy box, before the test has seen it running and does
+        what it is about (register 1479)"""
+        gate = os.path.join(_temp.mkdtemp(prefix="fc-held-"), "go")
+        return dict(inputs, Until=gate), lambda: open(gate, "w").close()
 
     def waitFor(self, condition, seconds=60):
         end = time.time() + seconds
@@ -2024,11 +2041,13 @@ class TestWorkerPool(unittest.TestCase):
         """Cancelled before it ran past EndAfter: the worker finishes it, and
         is there for the next"""
         pid = self.readyWorker()
-        job = self.submit("test.sleep", {"Seconds": 1.0}, tag="short")
+        inputs, letGo = self.held()
+        job = self.submit("test.sleep", inputs, tag="short")
         self.assertTrue(self.waitFor(lambda: self.pool.state(job) == "Running"))
         self.assertEqual(self.pool.cancel("short"), 1)
         self.assertEqual(self.pool.info()["Ended"], 0)
         self.assertEqual(self.pool.info()["Busy"], 1)
+        letGo()
         after = self.submit("test.echo")
         self.assertTrue(self.pool.wait(120))
         self.assertEqual(self.pool.result(after)["Output"]["Pid"], pid)
@@ -2123,11 +2142,12 @@ class TestWorkerPool(unittest.TestCase):
         heard = self.listen()
         self.settings(1)
         self.assertTrue(self.pool.start())
-        job = self.submit("test.say", {"Say": [["Warning", "careful"]], "Seconds": 0.5},
-                          tag="t")
+        inputs, letGo = self.held(Say=[["Warning", "careful"]])
+        job = self.submit("test.say", inputs, tag="t")
         self.assertTrue(self.waitFor(lambda: self.pool.state(job) == "Running"))
         self.pool.poll(200)  # what it said came
         self.assertEqual(self.pool.cancel("t"), 1)
+        letGo()
         self.assertTrue(self.pool.wait(120))
         self.assertIsNone(self.pool.result(job))
         self.assertEqual(self.pool.info()["Ended"], 0)
@@ -2138,10 +2158,12 @@ class TestWorkerPool(unittest.TestCase):
         with when `change` is made to the document"""
         self.settings(1)
         self.assertTrue(self.pool.start())
-        job = self.submit("test.sleep", {"Seconds": 0.5})
+        inputs, letGo = self.held()
+        job = self.submit("test.sleep", inputs)
         self.assertTrue(self.waitFor(lambda: self.pool.state(job) == "Running"))
         change()
         result = self.pool.result(job)
+        letGo()
         self.assertTrue(self.pool.wait(120))
         return result["Status"], result["Error"]
 
@@ -2178,10 +2200,12 @@ class TestWorkerPool(unittest.TestCase):
                     "App::PropertyInteger", "Kept", "", "", App.PropertyType.Prop_NoPersist)),
                 ("removed", lambda: self.obj.removeProperty("Kept"))):
             with self.subTest(what):
-                job = self.submit("test.sleep", {"Seconds": 0.5})
+                inputs, letGo = self.held()
+                job = self.submit("test.sleep", inputs)
                 self.assertTrue(self.waitFor(lambda: self.pool.state(job) == "Running"))
                 change()
                 self.assertEqual(self.pool.state(job), "Running")
+                letGo()
                 self.assertTrue(self.pool.wait(120))
                 result = self.pool.result(job)
                 self.assertEqual((result["Status"], result["Error"]), ("Done", ""))
@@ -2195,11 +2219,13 @@ class TestWorkerPool(unittest.TestCase):
         pids = self.pool.info()["Pids"]
         copy = self.pool.info()["Copy"]
         self.assertTrue(os.path.isdir(copy))
-        jobs = [self.submit("test.sleep", {"Seconds": 0.3}) for _ in range(3)]
+        inputs, letGo = self.held()
+        jobs = [self.submit("test.sleep", inputs) for _ in range(3)]
         self.assertTrue(self.waitFor(lambda: self.pool.state(jobs[0]) == "Running"))
         self.doc.openTransaction("Edit")
         self.obj.Integer = 7  # the design changed
         self.doc.commitTransaction()
+        letGo()
         info = self.pool.info()
         self.assertTrue(info["Started"])
         self.assertTrue(info["Stale"])
@@ -2253,9 +2279,8 @@ class TestWorkerPool(unittest.TestCase):
         self.settings(1)
         self.assertTrue(self.pool.start())
         copy = self.pool.info()["Copy"]
-        pinned = self.pool.submit("test.sleepread",
-                                  {"Seconds": 1.0, "Object": "Feature", "Property": "Integer"},
-                                  module=MODULE, pinned=True)
+        inputs, letGo = self.held(Object="Feature", Property="Integer")
+        pinned = self.pool.submit("test.sleepread", inputs, module=MODULE, pinned=True)
         self.assertGreater(pinned, 0)
         self.assertTrue(self.waitFor(lambda: self.pool.state(pinned) == "Running"))
         self.doc.openTransaction("Edit")
@@ -2266,6 +2291,7 @@ class TestWorkerPool(unittest.TestCase):
         after = self.submit("test.read", {"Object": "Feature", "Property": "Integer"})
         self.assertNotEqual(self.pool.info()["Copy"], copy)
         self.assertTrue(os.path.isdir(copy))  # the pinned job is made there
+        letGo()
         self.assertTrue(self.pool.wait(120))
         result = self.pool.result(pinned)
         self.assertEqual(result["Status"], "Done", result)

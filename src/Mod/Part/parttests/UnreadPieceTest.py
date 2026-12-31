@@ -307,6 +307,30 @@ class UnreadPieceTest(_Base):
                     self.assertNotEqual(self.piece(path, name), had)
                     FreeCAD.closeDocument(doc.Name)
 
+    def testAPropertyWithNothingInIt(self):
+        """Who wrote it had nothing to write: it is empty, and nothing is said or kept"""
+        path = self.saved("file")
+        had = self.piece(path, "Numbers")
+        self.write(path, self.text(path).replace(had, ""))
+        said = []
+
+        def told(_who, text, level):
+            if level in ("Warning", "Error"):
+                said.append(text)
+
+        FreeCAD.Console.AttachObserver(told)
+        try:
+            doc = FreeCAD.openDocument(path)
+        finally:
+            FreeCAD.Console.DetachObserver(told)
+        self.assertEqual([text for text in said if "Numbers" in text or "not found" in text], [])
+        self.assertEqual(list(doc.Held.Numbers), [])
+        self.assertTrue(doc.Held.isValid(), doc.Held.getStatusString())
+        self.assertEqual(doc.Held.Zlast, "last")
+        doc.Held.Zlast = "edited"
+        doc.save()
+        self.assertNotEqual(self.piece(path, "Numbers"), "")
+
     def testAGoodListOfOddNumbers(self):
         """Without an end or none at all: it is read whole, and nothing is said"""
         doc = FreeCAD.newDocument("Odd")

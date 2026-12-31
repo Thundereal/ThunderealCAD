@@ -133,7 +133,25 @@ class TestObjectOpen(unittest.TestCase):
         # FreeCAD --run-test "femtest.app.test_object.TestObjectCreate.test_femobjects_make"
         fcc_print("load old document objects")
         FreeCAD.closeDocument(self.document.Name)  # close the empty document from setUp first
-        self.document = FreeCAD.open(join(self.test_file_dir, "all_objects_de9b3fb438.FCStd"))
+        said = []
+
+        def told(_who, text, level):
+            if level in ("Warning", "Error"):
+                said.append(text)
+
+        FreeCAD.Console.AttachObserver(told)
+        try:
+            self.document = FreeCAD.open(join(self.test_file_dir, "all_objects_de9b3fb438.FCStd"))
+        finally:
+            FreeCAD.Console.DetachObserver(told)
+
+        # A filter without a result was written with nothing in its Data: it is empty, and
+        # that is no loss (register 1602)
+        self.assertEqual([text for text in said if "not found" in text], [])
+        for name in ("ClipRegion", "ClipScalar", "CutFunction", "Warp"):
+            vtk_filter = self.document.getObject("VtkFilter" + name)
+            if vtk_filter:
+                self.assertNotIn("cannot be read", vtk_filter.getStatusString())
 
         # C++ objects
         self.compare_cpp_objs(self.document)

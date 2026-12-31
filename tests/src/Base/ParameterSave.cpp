@@ -334,6 +334,61 @@ TEST(ParameterSave, aFailedWriteLeavesTheOldFile)
     EXPECT_TRUE(fs::is_directory(blocked)) << "what was in the way is not the save's to remove";
 }
 
+// A pasted text or a name may have a character that no XML has room for: the save threw at it
+// and wrote nothing, and the program ended with that at its exit (register 1610)
+TEST(ParameterSave, aTextWithoutRoomInAnXmlCostsNoSetting)
+{
+    tests::TempDirectory dir {"paramsave"};
+    const fs::path file = dir.path() / "user.cfg";
+    {
+        auto mgr = made(3);
+        auto grp = mgr->GetGroup("BaseApp/Preferences/ParameterSave");
+        grp->SetASCII("Odd", "one\vtwo\x01three\xEF\xBF\xBF");
+        grp->SetASCII("Smile", "\xF0\x9F\x98\x80 <&>");
+        grp->SetInt("Odd\x01Name", 5);
+        grp->SetBool("Odd\vFlag", true);
+        mgr->GetGroup("BaseApp/Preferences/Odd\x01Group")->SetInt("Inside", 6);
+        mgr->GetGroup("BaseApp/Preferences/Zlast")->SetInt("After", 7);
+        EXPECT_NO_THROW(mgr->SaveDocument(file.string().c_str()));
+    }
+    auto back = ParameterManager::Create();
+    EXPECT_EQ(back->LoadDocument(file.string().c_str()), 1);
+    auto grp = back->GetGroup("BaseApp/Preferences/ParameterSave");
+    EXPECT_EQ(grp->GetASCII("Odd"), "one\ntwo\xEF\xBF\xBDthree\xEF\xBF\xBD");
+    EXPECT_EQ(grp->GetASCII("Smile"), "\xF0\x9F\x98\x80 <&>");
+    EXPECT_EQ(grp->GetInt("Odd Name", 0), 5);
+    EXPECT_TRUE(grp->GetBool("Odd Flag", false));
+    EXPECT_EQ(back->GetGroup("BaseApp/Preferences/Odd Group")->GetInt("Inside", 0), 6);
+    EXPECT_EQ(grp->GetASCII("Value2"), std::string(40, 'c'));
+    EXPECT_EQ(back->GetGroup("BaseApp/Preferences/Zlast")->GetInt("After", 0), 7);
+}
+
+TEST(ParameterSave, aFileThatHasSuchATextIsReadWhole)
+{
+    tests::TempDirectory dir {"paramsave"};
+    const fs::path file = dir.path() / "user.cfg";
+    {
+        auto mgr = made(3);
+        mgr->GetGroup("BaseApp/Preferences/ParameterSave")->SetASCII("Odd", "oneXtwo");
+        mgr->GetGroup("BaseApp/Preferences/Zlast")->SetInt("After", 7);
+        mgr->SaveDocument(file.string().c_str());
+    }
+    std::string text = readAll(file);
+    const auto at = text.find("oneXtwo");
+    ASSERT_NE(at, std::string::npos);
+    text[at + 3] = '\v';
+    {
+        std::ofstream out(file, std::ios::binary | std::ios::trunc);
+        out << text;
+    }
+    Said said;
+    auto back = ParameterManager::Create();
+    EXPECT_EQ(back->LoadDocument(file.string().c_str()), 1);
+    EXPECT_EQ(back->GetGroup("BaseApp/Preferences/ParameterSave")->GetASCII("Odd"), "one two");
+    EXPECT_EQ(back->GetGroup("BaseApp/Preferences/Zlast")->GetInt("After", 0), 7);
+    EXPECT_TRUE(said.about("no such file can have"));
+}
+
 TEST(ParameterSave, aFileCutShortIsKeptAsideAndSaid)
 {
     tests::TempDirectory dir {"paramsave"};

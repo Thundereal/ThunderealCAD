@@ -3,7 +3,7 @@
 the pairs it shares with DAE (register 913), BIM's OBJ import and its .mtl,
 OpenSCAD's CSG export (register 914), BIM's DAE export and what else takes its
 facets, IFC's and removeCurves() (register 1016). A real box and a small file
-each."""
+each. And a reader that is made with a file it cannot read (register 1559)."""
 
 import os
 import shutil
@@ -53,6 +53,21 @@ class ExportersWork(unittest.TestCase):
             b = part.BoundBox
             found.append((round(b.XMin), round(b.YMin), round(b.ZMin)))
         return sorted(found)
+
+    def testMadeWithAFileThatCannotBeRead(self):
+        """It raises what a script can catch. It went past every except and ended the script"""
+        import Import
+        import Points
+
+        other = os.path.join(self.dir, "other.txt")
+        with open(other, "w", encoding="ascii") as out:
+            out.write("no points, no shape\n")
+        for made in (Points.Points, Import.StepShape):
+            for file in (other, os.path.join(self.dir, "none.txt")):
+                with self.subTest(made=made.__name__, file=os.path.basename(file)):
+                    with self.assertRaises(Exception) as told:
+                        made(file)
+                    self.assertTrue(str(told.exception))
 
     def testObjOfABox(self):
         self.assertEqual(self.boxes(self.box), [(100, 0, 0)])

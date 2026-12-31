@@ -11105,6 +11105,27 @@ void findPieceFile(const std::string& source, std::shared_ptr<Base::ZipFileReade
     }
 }
 
+/// Finds the entries a piece names in what the document was read from
+std::function<void(PieceFile&)> pieceFilesOf(const Document& doc, const std::string& source)
+{
+    if (source.empty()) {
+        return {};
+    }
+    auto& blobs = doc.getFileBlobManager();
+    return [&blobs, source, archive = std::shared_ptr<Base::ZipFileReader>()](
+               PieceFile& file) mutable {
+        try {
+            findPieceFile(source, archive, blobs, file);
+        }
+        catch (const Base::MemoryException&) {
+            throw;
+        }
+        catch (const Base::Exception& e) {
+            FC_WARN("'" << file.name << "' of " << source << " is not read again: " << e.what());
+        }
+    };
+}
+
 /** Of each value of `values` that stands in the XML and could not be read, what is
  * there is kept, and written again by a save (register 1587).
  *
@@ -11184,20 +11205,9 @@ std::vector<Property*> keepUnreadPieces(const Document& doc, const std::string& 
         }
     }
     findUnreadPieces(docXml.empty() ? read("Document.xml") : docXml, all);
-    auto& blobs = doc.getFileBlobManager();
-    std::shared_ptr<Base::ZipFileReader> archive;
-    PieceSource from {blobs, source.empty() ? nullptr : &*doc.getHasher(), {}};
-    from.file = [&](PieceFile& file) {
-        try {
-            findPieceFile(source, archive, blobs, file);
-        }
-        catch (const Base::MemoryException&) {
-            throw;
-        }
-        catch (const Base::Exception& e) {
-            FC_WARN("'" << file.name << "' of " << source << " is not read again: " << e.what());
-        }
-    };
+    const PieceSource from {doc.getFileBlobManager(),
+                            source.empty() ? nullptr : &*doc.getHasher(),
+                            pieceFilesOf(doc, source)};
     for (auto& each : all) {
         auto& piece = each.second;
         const auto& to = wanted.at(each.first);
@@ -11217,6 +11227,59 @@ std::vector<Property*> keepUnreadPieces(const Document& doc, const std::string& 
     return marked;
 }
 }  // namespace
+
+std::string Document::readSourceAgain(const std::string& entry) const
+{
+    std::string bytes;
+    try {
+        if (!d->restoreSource.empty()) {
+            FileBlobManager::readArchiveMember(d->restoreSource, entry, bytes);
+        }
+    }
+    catch (const Base::Exception& e) {
+        FC_LOG(entry << " of " << d->restoreSource << " is not read again: " << e.what());
+        bytes.clear();
+    }
+    return bytes;
+}
+
+void Document::keepUnreadViews(const std::function<std::string()>& text)
+{
+    UnreadPieces wanted;
+    std::map<std::pair<std::string, std::string>, NotRestored*> values;
+    for (auto& value : d->notRead) {
+        if (value.view && !value.link && !value.kept && !value.part && !value.property.empty()) {
+            const auto key = std::make_pair(value.object, value.property);
+            wanted[key];
+            values[key] = &value;
+        }
+    }
+    if (wanted.empty()) {
+        return;
+    }
+    findUnreadPieces(text(), wanted);
+    const PieceSource from {getFileBlobManager(), &*getHasher(),
+                            pieceFilesOf(*this, d->restoreSource)};
+    for (auto& each : wanted) {
+        // Not in this text: of another file of the views, or of a record that is
+        // read later
+        if (!each.second.found) {
+            continue;
+        }
+        auto& value = *values.at(each.first);
+        std::string why;
+        auto piece = keptPiece(std::move(each.second), from, why);
+        if (piece.xml) {
+            value.kept = true;
+            d->unreadViews.push_back({value.id, value.property, std::move(piece)});
+        }
+    }
+}
+
+std::vector<Document::UnreadView> Document::takeUnreadViews()
+{
+    return std::exchange(d->unreadViews, {});
+}
 
 void Document::noteNotRead(const PropertyContainer& container, const std::string& property,
                            const std::string& why, bool link, bool kept, bool part)
@@ -11509,6 +11572,7 @@ void Document::restore(Base::XMLReader &reader,
     // told that there is more in it (setIncomplete(), register 1363)
     setStatus(Document::RestoreError, false);
     d->notRead.clear();
+    d->unreadViews.clear();
     d->incompleteWhy.clear();
     d->incompleteThrown = nullptr;
     const auto incomplete = [this](const std::string& why) {

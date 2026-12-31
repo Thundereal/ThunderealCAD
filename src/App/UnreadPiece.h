@@ -31,7 +31,8 @@ struct UnreadPiece
 using UnreadPieces = std::map<std::pair<std::string, std::string>, UnreadPiece>;
 
 /** Finds what `xml` has of each of `wanted`, in one pass over it: Document.xml, or
- * the file an object has of its own in a folder.
+ * the file an object has of its own in a folder; or the records of the views, by
+ * the names of their objects.
  *
  * They are looked for in the text, not parsed, so that a value nobody can read is
  * had byte for byte (register 1587). One that is not there is not found, nor is

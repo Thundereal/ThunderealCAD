@@ -231,7 +231,7 @@ void App::findUnreadPieces(const std::string& xml, UnreadPieces& wanted)
             continue;
         }
         Open here {tag.element, false, {}};
-        if (tag.element == "Object") {
+        if (tag.element == "Object" || tag.element == "ViewProvider") {
             here.object = valueOf(xml, tag, "name");
             here.holds = !here.object.empty();
         }

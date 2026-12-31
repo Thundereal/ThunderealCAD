@@ -592,6 +592,25 @@ public:
     static void noteNotRead(const PropertyContainer& container, const std::string& property,
                             const std::string& why, bool link = false, bool kept = false,
                             bool part = false);
+    /// A value of a view that could not be read, and what the file has of it
+    /// (Property::keepUnread())
+    struct UnreadView
+    {
+        long id {0};
+        std::string property;
+        Base::LostDocFile piece;
+    };
+    /** Once records of views were read, some of whose values could not be: keeps what
+     * the file has of those (register 1587). `text` gives the records, and is asked
+     * only then. What they name beside it is found as long as the document is being
+     * read. A view's value may be set again until the last record is in, so they are
+     * given to takeUnreadViews() for that.
+     */
+    void keepUnreadViews(const std::function<std::string()>& text);
+    std::vector<UnreadView> takeUnreadViews();
+    /// An entry of what the document is being read from, once more; empty where it
+    /// cannot be had, and once the document is read
+    std::string readSourceAgain(const std::string& entry) const;
     /// Whether \a obj still has a parked entry.
     bool hasDeferredFile(const Base::Persistence *obj) const;
     /// Whether anything at all is still parked, i.e. whether this document

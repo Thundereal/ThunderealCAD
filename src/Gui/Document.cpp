@@ -4811,6 +4811,34 @@ void Document::applyDefaults(ViewProvider *vp)
 /**
  * Restores the properties of the view providers.
  */
+void Document::keepUnreadViews(const Base::Reader &reader)
+{
+    d->_pcDocument->keepUnreadViews([this, &reader] {
+        // Without the folder's name, which a folder's reader puts before it
+        std::string entry = reader.getFileName();
+        const auto slash = entry.find('/');
+        if (!reader.getDirectory().empty() && slash != std::string::npos)
+            entry.erase(0, slash + 1);
+        return d->_pcDocument->readSourceAgain(entry);
+    });
+}
+
+void Document::markUnreadViews()
+{
+    for (auto &each : d->_pcDocument->takeUnreadViews()) {
+        auto obj = d->_pcDocument->getObjectByID(each.id);
+        auto vp = obj ? getViewProvider(obj) : nullptr;
+        auto prop = vp ? vp->getPropertyByName(each.property.c_str()) : nullptr;
+        if (!prop)
+            continue;
+        if (Base::Type::fromName(each.piece.xmlType.c_str()) == prop->getTypeId())
+            each.piece.xmlType.clear();
+        prop->keepUnread(std::move(each.piece));
+        // It may have asked for a file before it failed, to be read in later
+        d->_pcDocument->cancelDeferredFile(prop);
+    }
+}
+
 void Document::RestoreDocFile(Base::Reader &reader)
 {
     // What the user is without, where this cannot be read: its reader names the
@@ -4870,6 +4898,7 @@ void Document::RestoreDocFile(Base::Reader &reader)
                 entry.erase(0, slash + 1);
             d->_pcDocument->viewFileRead(vp->getObject(), entry, head);
         }
+        keepUnreadViews(reader);
         return;
     }
 
@@ -5073,6 +5102,9 @@ void Document::RestoreDocFile(Base::Reader &reader)
     if (!d->_deferVPs)
         d->_restoreDefaults.clear();
 
+    // Of the parked records none was read yet: the drain does the same with them
+    keepUnreadViews(reader);
+
     // reset modified flag
     setModified(false);
 }
@@ -5165,6 +5197,7 @@ void Document::slotFinishRestoreDocument(const App::Document& doc)
     // With the view providers parked there is nothing to refresh yet; the
     // drain runs this same refresh once, after the last of them exists.
     if (!d->_deferVPs) {
+        markUnreadViews();
         slotFinishImportObjects(doc.getObjects());
         // No drain to carry the serve phase (shape parking and the view
         // provider drain are separate preferences, and either can be off
@@ -6115,6 +6148,10 @@ void Document::runDeferredRestoreSlice()
         // stale visibility, which the link machinery only corrects once
         // the whole web is restored.
         if (!d->_deferCount) {
+            if (d->_deferStream) {
+                d->_pcDocument->keepUnreadViews([this] { return d->_deferStream->str(); });
+            }
+            markUnreadViews();
             d->_deferReader.reset();
             d->_deferStream.reset();
             while (auto obj = d->_deferFinish.next(d->_pcDocument)) {

@@ -356,6 +356,8 @@ struct DocumentP
     std::string incompleteWhy;
     /// What of the file is not as it was saved: Document::noteNotRead()
     std::vector<NotRestored> notRead;
+    /// Of those of views, what the file has (Document::keepUnreadViews())
+    std::vector<Document::UnreadView> unreadViews;
     /// What ended the reading, where the file is not read to its end: an
     /// open tells who asked for it, but for the window
     std::exception_ptr incompleteThrown;

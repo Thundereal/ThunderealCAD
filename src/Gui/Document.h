@@ -258,6 +258,11 @@ public:
     void restoreDefaults(Base::XMLReader &reader, int count, int schemaVersion);
     /// Put that difference on one view provider, before its own properties.
     void applyDefaults(ViewProvider *vp);
+    /// Of values of the views that could not be read, what the entry `reader` reads
+    /// has (App::Document::keepUnreadViews())
+    void keepUnreadViews(const Base::Reader &reader);
+    /// Gives each view what was kept of such a value, once every record is in
+    void markUnreadViews();
     //@}
 
     /** @name Deferred view provider restore (progressive load) */

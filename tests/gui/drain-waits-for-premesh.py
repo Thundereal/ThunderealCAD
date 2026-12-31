@@ -64,7 +64,8 @@ PATH = os.path.join(OUT, "drain-waits-%d.TStd")
 PLATES = int(os.environ.get("GT_PLATES", "2"))
 HOLES = int(os.environ.get("GT_HOLES", "0"))  # 0: looked for
 MOST_HOLES = 30000
-WAIT = 0.8  # s, looked for; 0.4 are asked for
+WAIT = 0.8  # s, looked for
+SHORT = 0.4  # s, asked for
 SPHERES = int(os.environ.get("GT_SPHERES", "20"))
 COUNT = PLATES + SPHERES
 LOADS = 2  # judged
@@ -174,14 +175,20 @@ def loaded():
 
 def weigh(cur):
     """The first load warms up, those after it look for the number of holes,
-    and once it is found they are judged"""
+    and once it is found they are judged. One of these that is too short to be
+    judged says that the number was found on a busy moment of the machine: it is
+    looked for anew, from there"""
     if not state["warm"]:
         state["warm"] = True
-    elif state["found"]:
+        return
+    can_grow = not HOLES and state["holes"] < MOST_HOLES
+    if state["found"] and (cur["wall"] >= SHORT or not can_grow):
         state["runs"].append(cur)
-    elif cur["wall"] >= 0.8 * WAIT or state["holes"] >= MOST_HOLES:
+    elif not state["found"] and (cur["wall"] >= 0.8 * WAIT or not can_grow):
         state["found"] = True
     else:
+        state["found"] = False
+        del state["runs"][:]
         grow = min(max(WAIT / max(cur["wall"], 0.001), 1.2), 3.0)
         state["holes"] = min(int(state["holes"] * grow), MOST_HOLES)
 
@@ -193,7 +200,7 @@ def verdict():
             asked = run["putback"] if run["putback"] is not None else run["popped"] - run["built"]
             check(tag + "a visual was asked for with its shape in flight", asked >= 1,
                   "%d put back" % asked)
-            check(tag + "the drain took long enough for a wait to show", run["wall"] >= 0.4,
+            check(tag + "the drain took long enough for a wait to show", run["wall"] >= SHORT,
                   "%.2f s from the submit to its end" % run["wall"])
             check(tag + "every visual is counted once",
                   run["built"] == COUNT and run["popped"] == COUNT,

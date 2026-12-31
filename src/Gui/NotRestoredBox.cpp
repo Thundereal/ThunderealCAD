@@ -188,6 +188,7 @@ private:
 
     struct Kinds
     {
+        bool whole {false};  ///< objects whose own file could not be read
         bool kept {false};   ///< stored values that are missing or damaged
         bool links {false};  ///< links that do not find what they name
         bool part {false};   ///< values that were read in part, the file's kept
@@ -198,6 +199,13 @@ private:
     static QString whatOfIt(const Kinds& kinds)
     {
         QStringList parts;
+        if (kinds.whole) {
+            parts << QObject::tr("An object whose own file could not be read is not made again, "
+                                 "and saving keeps that file as it is until you give the object "
+                                 "a value. Until the file is put right and the document is opened "
+                                 "again, the document is not saved automatically for recovery, "
+                                 "and a crash loses what was done since the last save.");
+        }
         if (kinds.kept) {
             parts << QObject::tr("A stored value that is missing or damaged is made again at the "
                                  "next recompute if it can be. Otherwise it stays empty, and "
@@ -213,7 +221,7 @@ private:
                                  "has, as long as its object is not changed.");
         }
         if (kinds.gone) {
-            const bool others = kinds.kept || kinds.links || kinds.part;
+            const bool others = kinds.whole || kinds.kept || kinds.links || kinds.part;
             parts << (others
                           ? QObject::tr("Everything else that is listed is saved as it is now. "
                                         "Keep a copy of the file before you save.")
@@ -238,16 +246,12 @@ private:
                 continue;
             }
             auto lost = doc->lostValues();
-            kinds.kept = kinds.kept || !lost.empty();
+            for (auto& each : lost) {
+                each.kept = true;
+            }
             // One that is a part of its file says so in a box of its own
             if (doc->incompleteOf().empty()) {
                 const auto more = doc->notRead();
-                for (const auto& each : more) {
-                    (each.link                   ? kinds.links
-                         : each.kept && each.part ? kinds.part
-                         : each.kept              ? kinds.kept
-                                                  : kinds.gone) = true;
-                }
                 lost.insert(lost.end(), more.begin(), more.end());
             }
             auto& told = _told[name];
@@ -256,6 +260,15 @@ private:
                                           return !told.emplace(each.id, each.property).second;
                                       }),
                        lost.end());
+            for (const auto& each : lost) {
+                const auto obj = each.property.empty() ? doc->getObjectByID(each.id) : nullptr;
+                const bool whole = obj && !doc->whyUnread(*obj).empty();
+                (whole                        ? kinds.whole
+                     : each.link              ? kinds.links
+                     : each.kept && each.part ? kinds.part
+                     : each.kept              ? kinds.kept
+                                              : kinds.gone) = true;
+            }
             names += notRestoredNames(*doc, lost);
         }
         if (names.isEmpty()) {

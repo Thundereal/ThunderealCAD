@@ -1224,7 +1224,9 @@ public:
     size_t flushUntil(std::chrono::steady_clock::time_point deadline);
     /// Every live log's flushUntil(deadline); the jobs left in all of them.
     static size_t flushLiveLogs(std::chrono::steady_clock::time_point deadline);
-    void stopWorker();
+    /// `endingBy`: from an exit handler, where Windows has ended the worker, or
+    /// is about to: it is waited for no longer than that
+    void stopWorker(const std::chrono::steady_clock::time_point* endingBy = nullptr);
     void retire(std::shared_ptr<const Property>&& copy);
     void releaseRetired();
     /// The logs alive in the process; `core` null stops every one's worker,

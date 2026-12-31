@@ -1278,13 +1278,11 @@ private:
         endingNow() = true;
 #ifdef FC_OS_WIN32
         // Windows ends every other thread before the exit handlers of a DLL
-        // run: this one may be gone already, perhaps holding its lock
-        if (WaitForSingleObject(static_cast<HANDLE>(worker.native_handle()), 0)
-            == WAIT_OBJECT_0) {
-            worker.detach();
-            return;
-        }
-#endif
+        // run: this one is gone, perhaps holding its lock, or going as soon as
+        // the disk is done with what it was writing (register 1611)
+        WaitForSingleObject(static_cast<HANDLE>(worker.native_handle()), 5000);
+        worker.detach();
+#else
         std::unique_lock<std::mutex> lock(mutex);
         stopping = true;
         // What is still queued is left as it is: each is a copy whose pool,
@@ -1307,6 +1305,7 @@ private:
         else {
             worker.detach();
         }
+#endif
     }
 
     std::thread worker;

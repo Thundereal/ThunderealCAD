@@ -216,5 +216,62 @@ class StackRoom(unittest.TestCase):
         self.assertGreaterEqual(found[0], self.ROOM - 65536)
 
 
+LEAVES = """
+import os
+import time
+import FreeCAD
+
+doc = FreeCAD.newDocument("Leaves")
+doc.UndoMode = 1
+holder = doc.addObject("App::FeaturePython", "Holder")
+holder.addProperty("App::PropertyString", "Text")
+for i in range(6):
+    doc.openTransaction("change%d" % i)
+    holder.Text = os.urandom(6000000).hex()
+    doc.commitTransaction()
+time.sleep(float(os.environ["LATE"]))
+print("before the end", flush=True)
+os._exit(0)
+"""
+
+
+class ExitWhileTheLogWrites(unittest.TestCase):
+    """A process that ends while its change log is writing ends (register 1611).
+
+    Windows ends every other thread before the exit handlers run, but one in the
+    middle of a write only as the disk is done with it. The log's writer was asked
+    at once whether it is gone, passed for alive, and was waited for for ever: 4 of
+    12 such processes stayed.
+    """
+
+    RUNS = 12
+
+    def testItEnds(self):
+        exe = consoleExe()
+        if not exe:
+            self.skipTest("no FreeCADCmd beside this build")
+        root = tempfile.mkdtemp(prefix="fc-leaves-")
+        self.addCleanup(shutil.rmtree, root, True)
+        script = os.path.join(root, "leaves.py")
+        with open(script, "w") as f:
+            f.write(LEAVES)
+        for run in range(self.RUNS):
+            home = os.path.join(root, "run%d" % run)
+            temp = os.path.join(home, "temp")
+            os.makedirs(temp)
+            env = dict(os.environ, FREECAD_USER_HOME=home, FREECAD_USER_TEMP=temp,
+                       LATE=str(run * 0.05))
+            env.pop("FREECAD_USER_DATA", None)
+            with self.subTest(late=env["LATE"]):
+                try:
+                    done = subprocess.run([exe, script], env=env, capture_output=True,
+                                          stdin=subprocess.DEVNULL, timeout=LIMIT)
+                except subprocess.TimeoutExpired as e:
+                    self.fail("still there after %d s, it had said %r" % (LIMIT, e.stdout))
+                self.assertIn(b"before the end", done.stdout)
+                self.assertEqual(done.returncode, 0)
+            shutil.rmtree(home, True)
+
+
 if __name__ == "__main__":
     unittest.main()

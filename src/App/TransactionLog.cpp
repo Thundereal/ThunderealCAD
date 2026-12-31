@@ -1011,8 +1011,10 @@ void TransactionLogCore::liveLogs(TransactionLogCore* core, bool add)
         }
         all.assign(live.logs.begin(), live.logs.end());
     }
+    // one bound for them all: their workers were ended at once
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     for (auto l : all)
-        l->stopWorker();
+        l->stopWorker(&deadline);
 }
 
 size_t TransactionLogCore::flushLiveLogs(std::chrono::steady_clock::time_point deadline)
@@ -1051,7 +1053,8 @@ size_t TransactionLog::flushLiveLogs(double seconds)
     return left;
 }
 
-void TransactionLogCore::stopWorker()
+void TransactionLogCore::stopWorker(
+    [[maybe_unused]] const std::chrono::steady_clock::time_point* endingBy)
 {
 #ifdef FC_OS_WIN32
     // Windows ends every other thread before the exit handlers of a DLL
@@ -1059,9 +1062,23 @@ void TransactionLogCore::stopWorker()
     // whatever it had not written, and a wait for it never returns. What is
     // left of the queue is dropped; a document closed before the process
     // ends has its log ended by ~TransactionLogCore, the worker alive.
-    if (_worker.joinable()
-            && WaitForSingleObject(static_cast<HANDLE>(_worker.native_handle()), 0)
-                == WAIT_OBJECT_0) {
+    // One that was writing is ended a little later, as the disk is done: it is
+    // waited for here, or it would pass for alive and be waited for for ever
+    // (register 1611).
+    DWORD wait = 0;
+    if (endingBy) {
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+            *endingBy - std::chrono::steady_clock::now());
+        wait = static_cast<DWORD>(std::max<int64_t>(0, left.count()));
+    }
+    const DWORD ended = _worker.joinable()
+        ? WaitForSingleObject(static_cast<HANDLE>(_worker.native_handle()), wait)
+        : WAIT_FAILED;
+    if (endingBy && ended == WAIT_TIMEOUT) {
+        _worker.detach();
+        return;
+    }
+    if (ended == WAIT_OBJECT_0) {
         std::unique_lock<std::mutex> lock(_mutex, std::try_to_lock);
         if (!lock) {
             // ended holding the lock: nothing here can be waited for

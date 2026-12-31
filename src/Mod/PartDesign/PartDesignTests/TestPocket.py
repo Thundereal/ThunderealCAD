@@ -23,6 +23,7 @@ import unittest
 import ArchiveMembers
 
 import FreeCAD
+import Part
 from parttests.occt_fork import needsOCCTFork
 import math
 import TestSketcherApp
@@ -308,6 +309,56 @@ class TestPocket(unittest.TestCase):
         self.assertNotIn("Invalid", pocket.State)
         # down to the plate's top at z = 15
         self.assertAlmostEqual(box.Shape.Volume - pocket.Shape.Volume, 10 * 10 * 25)
+
+    # needs the fork's BRepFeat_Form, as testPocketUpToShape
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testPocketUpToSeveralFacesOfThePartItself(self):
+        """Up to several faces of a slot in the part: the pocket went on
+        through all that lies behind the slot, and was valid (1597)."""
+        shape = Part.makeBox(80, 20, 40).cut([
+            Part.makeBox(20, 20, 10, FreeCAD.Vector(40, 0, 10)),
+            Part.makeBox(30, 20, 10, FreeCAD.Vector(30, 0, 20)),
+        ])
+        block = self.Doc.addObject("Part::Feature", "Block")
+        block.Shape = shape
+        self.Body = self.Doc.addObject("PartDesign::Body", "Body")
+        self.Body.BaseFeature = block
+        self.Doc.recompute()
+        base = self.Body.Group[0]
+        # the near walls of the stepped slot, at x = 30 above z = 20 and at 40
+        # below, and the step between them
+        faces = []
+        for i, face in enumerate(base.Shape.Faces, 1):
+            center = face.CenterOfMass
+            if abs(center.x - 30) < 1e-6 or abs(center.x - 40) < 1e-6 and abs(center.z - 15) < 1e-6:
+                faces.append("Face%d" % i)
+            elif abs(center.x - 35) < 1e-6 and abs(center.z - 20) < 1e-6:
+                faces.append("Face%d" % i)
+        self.assertEqual(len(faces), 3)
+        for z in (17, 15.5, 18.5):
+            sketch = self.Body.newObject("Sketcher::SketchObject", "SketchPocket")
+            sketch.MapMode = "Deactivated"
+            # on the block's near end, its X along the block's Y, its Y up
+            sketch.Placement = FreeCAD.Placement(
+                FreeCAD.Vector(0, 0, 0), FreeCAD.Rotation(FreeCAD.Vector(1, 1, 1), 120))
+            TestSketcherApp.CreateRectangleSketch(sketch, (7, z), (6, 6))
+            self.Doc.recompute()
+            pocket = self.Body.newObject("PartDesign::Pocket", "Pocket")
+            pocket.Profile = sketch
+            pocket.Type = "UpToShape"
+            above = min(max(z + 6 - 20, 0), 6)
+            expected = 6 * (above * 30 + (6 - above) * 40)
+            for reversed_ in (False, True):
+                pocket.UpToShape = [(base, faces)]
+                pocket.Reversed = reversed_
+                self.Doc.recompute()
+                self.assertNotIn("Invalid", pocket.State, (z, reversed_))
+                self.assertAlmostEqual(
+                    base.Shape.Volume - pocket.Shape.Volume, expected, 4, (z, reversed_))
+            self.Body.removeObject(pocket)
+            self.Doc.removeObject(pocket.Name)
+            self.Body.removeObject(sketch)
+            self.Doc.removeObject(sketch.Name)
 
     def testUpstreamOperationCommon(self):
         # Upstream 4a71de647d saves the boolean as Operation, "Subtraction"

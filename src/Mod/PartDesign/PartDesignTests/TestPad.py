@@ -391,6 +391,298 @@ class TestPad(unittest.TestCase):
         self.assertNotIn("Invalid", pad.State)
         self.assertAlmostEqual(pad.Shape.BoundBox.ZMax, 31)
 
+    @staticmethod
+    def _planes(shape, axis, *places):
+        """The names of the flat faces that lie across the axis at the places"""
+        names = []
+        for i, face in enumerate(shape.Faces, 1):
+            if abs(abs(getattr(face.normalAt(0, 0), axis)) - 1) < 1e-9 and any(
+                abs(getattr(face.CenterOfMass, axis) - place) < 1e-6 for place in places
+            ):
+                names.append("Face%d" % i)
+        return names
+
+    def _wallsWithStep(self):
+        """A floor with a wall at each end, 40 apart, the far one with a step
+        of 10 in it up to z = 25"""
+        shape = Part.makeBox(60, 20, 10).fuse([
+            Part.makeBox(10, 20, 40),
+            Part.makeBox(10, 20, 40, FreeCAD.Vector(50, 0, 0)),
+            Part.makeBox(10, 20, 15, FreeCAD.Vector(40, 0, 10)),
+        ]).removeSplitter()
+        base = self.Doc.addObject("Part::Feature", "Walls")
+        base.Shape = shape
+        self.Body = self.Doc.addObject("PartDesign::Body", "Body")
+        self.Body.BaseFeature = base
+        self.Doc.recompute()
+        return self.Body.Group[0]
+
+    def _barFromWall(self, walls, z, across=(7, 6)):
+        """A pad's sketch on the near wall: from z to z + 6, and across from
+        and how wide"""
+        sketch = self.Body.newObject("Sketcher::SketchObject", "SketchBar")
+        sketch.MapMode = "Deactivated"
+        # its X along the walls' Y, its Y up
+        sketch.Placement = FreeCAD.Placement(
+            FreeCAD.Vector(10, 0, 0), FreeCAD.Rotation(FreeCAD.Vector(1, 1, 1), 120))
+        TestSketcherApp.CreateRectangleSketch(sketch, (across[0], z), (across[1], 6))
+        self.Doc.recompute()
+        pad = self.Body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        return pad
+
+    def _padFromWallTo(self, target, chosen, profile):
+        """The volume a pad adds, from a wall that ends at x = 10 to the chosen
+        faces of another shape; the profile's circles lie round (10, 10, 25)"""
+        wall = self.Doc.addObject("Part::Feature", "Wall")
+        wall.Shape = Part.makeBox(10, 20, 40)
+        other = self.Doc.addObject("Part::Feature", "Other")
+        other.Shape = target
+        self.Body = self.Doc.addObject("PartDesign::Body", "Body")
+        self.Body.BaseFeature = wall
+        sketch = self.Body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.MapMode = "Deactivated"
+        sketch.Placement = FreeCAD.Placement(
+            FreeCAD.Vector(10, 10, 25), FreeCAD.Rotation(FreeCAD.Vector(1, 1, 1), 120))
+        for radius in profile:
+            sketch.addGeometry(Part.Circle(
+                FreeCAD.Vector(), FreeCAD.Vector(0, 0, 1), radius), False)
+        self.Doc.recompute()
+        pad = self.Body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Type = "UpToShape"
+        pad.UpToShape = [(other, chosen)]
+        self.Doc.recompute()
+        self.assertNotIn("Invalid", pad.State)
+        added = pad.Shape.Volume - wall.Shape.Volume
+        name = self.Doc.Name
+        FreeCAD.closeDocument(name)
+        self.Doc = FreeCAD.newDocument(name)
+        return added
+
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testPadUpToTheTwoSidesOfASlab(self):
+        """The near side stops the pad, whether its middle meets the slab or
+        looks through a hole in it (1597)."""
+        slab = Part.makeBox(5, 40, 60, FreeCAD.Vector(30, -10, 0))
+        holed = slab.cut(Part.makeCylinder(
+            2, 60, FreeCAD.Vector(0, 10, 25), FreeCAD.Vector(1, 0, 0)))
+        for name, target, profile in (("disc", slab, (3,)), ("ring", slab, (5, 3)),
+                                      ("ring over a hole", holed, (5, 3))):
+            area = math.pi * (profile[0] ** 2 - sum(r ** 2 for r in profile[1:]))
+            sides = self._planes(target, "x", 30, 35) + self._planes(target, "y", 30)
+            self.assertEqual(len(sides), 3)
+            for chosen in (sides, [""]):
+                added = self._padFromWallTo(target, chosen, profile)
+                self.assertAlmostEqual(added, area * 20, 4, (name, chosen))
+
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testPadUpToThreeWallsThatMeetAtItsMiddle(self):
+        """The pad's middle meets the walls at x = 30, 40 and 55 in the one
+        point they have in common: each stops its part of the pad (1597)."""
+        target = Part.makeBox(10, 40, 60, FreeCAD.Vector(55, -10, 0)).fuse([
+            Part.makeBox(25, 40, 25, FreeCAD.Vector(30, -10, 0)),
+            Part.makeBox(15, 20, 35, FreeCAD.Vector(40, -10, 25)),
+        ]).removeSplitter()
+        chosen = (self._planes(target, "x", 30, 40, 55) + self._planes(target, "z", 25)
+                  + self._planes(target, "y", 10))
+        self.assertEqual(len(chosen), 5)
+        added = self._padFromWallTo(target, chosen, (3,))
+        self.assertAlmostEqual(added, 9 * math.pi * (20 / 2 + 30 / 4 + 45 / 4), 4)
+
+    @staticmethod
+    def _channel(near, far):
+        """A floor with a wall across it at x = 30, 5 thick, from y = near to
+        far, and one at x = 50 over its whole width"""
+        return Part.makeBox(40, 40, 10, FreeCAD.Vector(25, -10, 0)).fuse([
+            Part.makeBox(5, far - near, 50, FreeCAD.Vector(30, near, 10)),
+            Part.makeBox(10, 40, 50, FreeCAD.Vector(50, -10, 10)),
+        ]).removeSplitter()
+
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testPadUpToTheFirstOfTwoWalls(self):
+        """The pad's middle goes into the first wall, out of it and into the
+        second, all chosen with the floor between: it ends at the first, as wide
+        as the channel or not (1597)."""
+        for near, far in ((-10, 30), (4, 16)):
+            target = self._channel(near, far)
+            chosen = (self._planes(target, "x", 30, 50) + self._planes(target, "x", 35)
+                      + self._planes(target, "z", 10))
+            added = self._padFromWallTo(target, chosen, (3,))
+            self.assertAlmostEqual(added, 9 * math.pi * 20, 4, (near, far))
+
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testPadUpToABarAcrossTheWay(self):
+        """A round bar, whole, by its round face, or with one end of it chosen
+        too: the middle meets the one face twice (1597, 1598)."""
+        bar = Part.makeCylinder(5, 40, FreeCAD.Vector(35, -10, 25), FreeCAD.Vector(0, 1, 0))
+        disc = Part.makeCylinder(3, 25, FreeCAD.Vector(10, 10, 25), FreeCAD.Vector(1, 0, 0))
+        expected = min(disc.cut(bar).Solids, key=lambda s: s.BoundBox.XMin).Volume
+        around = ["Face%d" % i for i, face in enumerate(bar.Faces, 1)
+                  if isinstance(face.Surface, Part.Cylinder)]
+        for chosen in (around, around + self._planes(bar, "y", 30), [""]):
+            added = self._padFromWallTo(bar, chosen, (3,))
+            self.assertAlmostEqual(added, expected, 3, chosen)
+
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testPadUpToABallOfManySmallFaces(self):
+        """A ball of 480 triangles, whole: many a line from the profile meets
+        it close to an edge (1597)."""
+        count = 16
+
+        def point(i, j):
+            along, around = math.pi * i / count, 2 * math.pi * (j % count) / count
+            return FreeCAD.Vector(45, 10, 25) + 12 * FreeCAD.Vector(
+                math.cos(along), math.sin(along) * math.cos(around),
+                math.sin(along) * math.sin(around))
+
+        faces = []
+        for i in range(count):
+            for j in range(count):
+                corners = [point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)]
+                if i < count - 1:
+                    faces.append(Part.Face(Part.makePolygon(corners[:3] + corners[:1])))
+                if i > 0:
+                    faces.append(Part.Face(Part.makePolygon(
+                        [corners[0], corners[2], corners[3], corners[0]])))
+        shell = Part.makeShell(faces)
+        shell.sewShape()
+        ball = Part.Solid(shell)
+        self.assertTrue(ball.isValid())
+        self.assertEqual(len(ball.Faces), 480)
+        start, along = FreeCAD.Vector(10, 10, 25), FreeCAD.Vector(1, 0, 0)
+        for profile in ((3,), (6, 4)):
+            rod = Part.makeCylinder(profile[0], 35, start, along)
+            for radius in profile[1:]:
+                rod = rod.cut(Part.makeCylinder(radius, 35, start, along))
+            expected = min(rod.cut(ball).Solids, key=lambda s: s.BoundBox.XMin).Volume
+            added = self._padFromWallTo(ball, [""], profile)
+            self.assertAlmostEqual(added, expected, 3, profile)
+
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testPadUpToFacesThatDoNotStopItIsRefused(self):
+        """Up to faces that leave a part of the profile without an end the pad
+        says so; up to a single face it is right again (1597)."""
+        wall = self.Doc.addObject("Part::Feature", "Wall")
+        wall.Shape = Part.makeBox(10, 20, 40)
+        target = self._channel(4, 16)
+        other = self.Doc.addObject("Part::Feature", "Other")
+        other.Shape = target
+        self.Body = self.Doc.addObject("PartDesign::Body", "Body")
+        self.Body.BaseFeature = wall
+        # wider than the first wall, whose sides are not chosen
+        pad = self._barFromWall(wall, 22, (2, 16))
+        pad.Type = "UpToShape"
+        chosen = (self._planes(target, "x", 30, 50) + self._planes(target, "x", 35)
+                  + self._planes(target, "z", 10))
+        pad.UpToShape = [(other, chosen)]
+        self.Doc.recompute()
+        self.assertIn("Invalid", pad.State)
+        self.assertIn("does not end at the selected faces", pad.getStatusString())
+        self.assertNotIn("\n", pad.getStatusString())
+        pad.UpToShape = [(other, self._planes(target, "x", 30))]
+        self.Doc.recompute()
+        self.assertNotIn("Invalid", pad.State)
+        self.assertAlmostEqual(pad.Shape.Volume - wall.Shape.Volume, 16 * 6 * 20, 4)
+        # with the sides too nothing closes the way round behind the wall
+        pad.UpToShape = [(other, chosen + self._planes(target, "y", 4, 16))]
+        self.Doc.recompute()
+        self.assertIn("Invalid", pad.State)
+
+    # needs the fork's BRepFeat_Form, as testPadUpToShape
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testPadUpToSeveralFacesOfThePartItself(self):
+        """Up to several faces of the part the pad stands on: the pad ran on
+        behind them, twice the part's size long, and was valid (1597)."""
+        walls = self._wallsWithStep()
+        volume = walls.Shape.Volume
+        step = self._planes(walls.Shape, "z", 25)
+        faces = self._planes(walls.Shape, "x", 40, 50) + step
+        self.assertEqual(len(faces), 3)
+        # the bar's lower and upper half end at the two walls of the step,
+        # wherever its middle lies
+        for z in (22, 23.5, 20):
+            pad = self._barFromWall(walls, z)
+            pad.Type = "UpToShape"
+            above = z + 6 - 25
+            expected = 6 * (above * 40 + (6 - above) * 30)
+            for reversed_ in (False, True):
+                pad.UpToShape = [(walls, faces)]
+                pad.Reversed = reversed_
+                self.Doc.recompute()
+                self.assertNotIn("Invalid", pad.State, (z, reversed_))
+                self.assertAlmostEqual(pad.Shape.Volume - volume, expected, 4, (z, reversed_))
+                self.assertAlmostEqual(pad.Shape.BoundBox.XMax, 60, 6, (z, reversed_))
+            # the one face it had all along
+            pad.Reversed = False
+            pad.UpToShape = [(walls, self._planes(walls.Shape, "x", 50))]
+            self.Doc.recompute()
+            self.assertAlmostEqual(pad.Shape.Volume - volume, expected, 4, z)
+            sketch = pad.Profile[0]
+            self.Body.removeObject(pad)
+            self.Doc.removeObject(pad.Name)
+            self.Body.removeObject(sketch)
+            self.Doc.removeObject(sketch.Name)
+
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testPadUpToAFaceOfThePartWithItsLimits(self):
+        """The part's own face, its limits not checked: the pad ran on behind
+        it (1597)."""
+        walls = self._wallsWithStep()
+        pad = self._barFromWall(walls, 30)
+        for type_ in ("UpToFace", "UpToShape"):
+            pad.Type = type_
+            if type_ == "UpToFace":
+                pad.UpToFace = (walls, self._planes(walls.Shape, "x", 50))
+            else:
+                pad.UpToShape = [(walls, self._planes(walls.Shape, "x", 50))]
+            for check in (True, False):
+                pad.CheckUpToFaceLimits = check
+                self.Doc.recompute()
+                self.assertNotIn("Invalid", pad.State, (type_, check))
+                self.assertAlmostEqual(
+                    pad.Shape.Volume - walls.Shape.Volume, 36 * 40, 4, (type_, check))
+
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testFilletOnTheEndOfAPadUpToSeveralFacesOfThePart(self):
+        """What hangs on an edge made where the pad ends finds it again after a
+        recompute and after opening (1597)."""
+        walls = self._wallsWithStep()
+        pad = self._barFromWall(walls, 22)
+        pad.Type = "UpToShape"
+        pad.UpToShape = [(walls, self._planes(walls.Shape, "x", 40, 50)
+                          + self._planes(walls.Shape, "z", 25))]
+        self.Doc.recompute()
+        # the bar's top edge at the far wall
+        ends = [i for i, e in enumerate(pad.Shape.Edges, 1)
+                if abs(e.CenterOfMass.x - 50) < 1e-6 and abs(e.CenterOfMass.z - 28) < 1e-6]
+        self.assertEqual(len(ends), 1)
+        fillet = self.Body.newObject("PartDesign::Fillet", "Fillet")
+        fillet.Base = (pad, ["Edge%d" % ends[0]])
+        fillet.Radius = 1
+        self.Doc.recompute()
+        self.assertNotIn("Invalid", fillet.State)
+        added = 6 * (1 - math.pi / 4)
+        self.assertAlmostEqual(fillet.Shape.Volume - pad.Shape.Volume, added, 4)
+        pad.Refine = not pad.Refine
+        self.Doc.recompute()
+        self.assertAlmostEqual(fillet.Shape.Volume - pad.Shape.Volume, added, 4)
+        folder = tempfile.mkdtemp()
+        try:
+            path = os.path.join(folder, "PartDesignTestPad.FCStd")
+            self.Doc.saveAs(path)
+            name = self.Doc.Name
+            FreeCAD.closeDocument(name)
+            self.Doc = FreeCAD.openDocument(path)
+            for obj in self.Doc.Objects:
+                obj.touch()
+            self.Doc.recompute()
+            fillet, pad = self.Doc.Fillet, self.Doc.Pad
+            self.assertNotIn("Invalid", fillet.State)
+            self.assertAlmostEqual(fillet.Shape.Volume - pad.Shape.Volume, added, 4)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
     def testTwoLengthsIgnoresMidplane(self):
         # A TwoLengths pad with Midplane left set from before goes Length up
         # and Length2 down, not centred (upstream 529779fb53, the test of the

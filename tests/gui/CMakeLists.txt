@@ -7302,6 +7302,18 @@ fc_add_gui_test(GuiEditParametersRenameKey_tests_run edit-parameters-rename-key.
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
 
+# A theme saved from Dark or Light is drawn as that is, at the start, as it is saved
+# and applied after another (register 1595). Scored against the tree before: 3 checks
+# with the first settings, the one check with the second
+fc_add_gui_test(GuiSavedThemeKeepsItsColours_tests_run saved-theme-keeps-its-colours.py
+                --timeout 420)
+set_property(TEST GuiSavedThemeKeepsItsColours_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/saved-from-dark.user.cfg")
+fc_add_gui_test(GuiSavedLightThemeKeepsItsColours_tests_run saved-theme-keeps-its-colours.py
+                --timeout 180)
+set_property(TEST GuiSavedLightThemeKeepsItsColours_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SAVED=Light" "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/saved-from-light.user.cfg")
+
 # register 477: the light and dark themes come with the overlay on and Classic
 # with it off, laid out at once; a pack saved with the main window layout
 # carries the overlay; the Auto theme following the desktop leaves the user's

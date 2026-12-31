@@ -11218,6 +11218,10 @@ std::vector<Property*> keepUnreadPieces(const Document& doc, const std::string& 
         if (to.value->part) {
             // What was read of it is there to be worked with
             if (lost.xml) {
+                FC_WARN(sentence(QT_TRANSLATE_NOOP(
+                                     "App", "Not all of %1 could be read. Saving keeps what the "
+                                     "file has, as long as its object is not changed."),
+                                 {to.prop->getFullName()}));
                 to.prop->keepPart(std::move(lost));
                 to.value->kept = true;
             }
@@ -22887,6 +22891,20 @@ bool Document::afterRestore(bool checkPartial) {
     // reload path above, which still has a restore ahead of it. A partial
     // document keeps it: what it restored may borrow from it.
     getFileBlobManager().endRestore(testStatus(Document::PartialDoc));
+    // What was read in part goes with the rest as the open leaves it
+    std::map<const PropertyContainer*, std::vector<Property*>> parts;
+    for (const auto& value : d->notRead) {
+        const auto obj = value.part && !value.view && value.id ? getObjectByID(value.id) : nullptr;
+        if (auto prop = obj ? obj->getPropertyByName(value.property.c_str()) : nullptr) {
+            parts[obj].push_back(prop);
+        }
+    }
+    for (const auto& each : parts) {
+        const std::string others = inputsDigest(*each.first);
+        for (auto prop : each.second) {
+            prop->notePartOf(others);
+        }
+    }
     // The version of a file in an older format (sec 27.62): the document as
     // it was read, view providers included, at the current schema. Undo
     // reaches back to it and no further, as to the version of any open.

@@ -19,6 +19,8 @@
 namespace App
 {
 
+class PropertyContainer;
+
 /// What the XML of a document has of one property, as it stands there
 struct UnreadPiece
 {
@@ -83,6 +85,14 @@ AppExport std::shared_ptr<const Base::Persistence> pieceContent(FileBlobManager&
  */
 AppExport Base::LostDocFile keptPiece(UnreadPiece piece, const PieceSource& from,
                                       std::string& why);
+
+/** What an object is made of, or a view shows its object by, that and what the
+ * object is made of: a hash of the values, but for those read in part and its
+ * outputs. One that is only read by the user is in it, as a sketch's external
+ * geometry. For whether they are as they were when one was read in part
+ * (Property::keepPart()). Serialises them all.
+ */
+AppExport std::string inputsDigest(const PropertyContainer& owner);
 
 /// Before the string table is written: the strings the piece has are in use
 AppExport void markPiece(const Base::LostDocFile& lost);

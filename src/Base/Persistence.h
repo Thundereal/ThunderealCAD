@@ -120,6 +120,8 @@ struct LostDocFile
     /// Some of it was read, and shows: the value is not lost, and a save writes what
     /// the file has as long as it is not changed
     bool part {false};
+    /// Then what else its owner had as it was read (App::inputsDigest())
+    std::string partOf;
     /// Then what is there, all inside its `<Property>`, which a save writes. Null
     /// where that could not be kept
     std::shared_ptr<const std::string> xml;

@@ -524,6 +524,12 @@ void Property::keepPart(Base::LostDocFile piece)
     _lostDocFile->part = true;
 }
 
+void Property::notePartOf(const std::string &others)
+{
+    if (_lostDocFile && _lostDocFile->part)
+        _lostDocFile->partOf = others;
+}
+
 std::string Property::whyLost() const
 {
     if (!isLost())

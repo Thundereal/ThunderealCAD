@@ -265,9 +265,13 @@ const Property* DocumentObject::unreadInput() const
     getPropertyList(props);
     for (auto prop : props) {
         const auto lost = prop->lostDocFile();
-        if (!lost || !lost->inXml || prop->testStatus(Property::Output)
-                || prop->testStatus(Property::PropOutput) || prop->testStatus(Property::ReadOnly)
-                || prop->testStatus(Property::PropReadOnly)
+        // What the user may not write it writes itself, but for a link: a sketch's
+        // external geometry
+        const bool own = (prop->testStatus(Property::ReadOnly)
+                          || prop->testStatus(Property::PropReadOnly))
+            && !prop->isDerivedFrom(PropertyLinkBase::getClassTypeId());
+        if (!lost || !lost->inXml || own || prop->testStatus(Property::Output)
+                || prop->testStatus(Property::PropOutput)
                 || prop->testStatus(Property::NoRecompute)
                 || prop->testStatus(Property::PropNoRecompute)
                 || prop->isDerivedFrom(PropertyComplexGeoData::getClassTypeId()))

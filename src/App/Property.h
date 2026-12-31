@@ -536,8 +536,14 @@ public:
     void keepUnread(Base::LostDocFile piece);
     /** Of the value some was read, and that is there, to be seen and worked with. As
      * long as it is not changed a save writes `piece`, all that the file has.
+     *
+     * Nor may anything else its owner is made of have changed: lists go by each
+     * other's numbers, as a sketch's constraints by its geometry, and those counted
+     * in what was read are wrong beside all of it. `others` is what that was at the
+     * open (App::inputsDigest()), compared by the save, so that an undo is one.
      */
     void keepPart(Base::LostDocFile piece);
+    void notePartOf(const std::string &others);
     /// Whose value is lost, and that it is, for who sees the document
     std::string whyLost() const;
     /// Whether any value ever was, in this process: what asks each object first

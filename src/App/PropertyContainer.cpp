@@ -23,6 +23,8 @@
 
 #include "PreCompiled.h"
 
+#include <optional>
+
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/Reader.h>
@@ -499,6 +501,7 @@ void PropertyContainer::Save (Base::Writer &writer) const
 
     // Now store normal properties
     static const std::string noElide;
+    std::optional<std::string> others;
     for (const auto& it : Map)
     {
         const bool transient = it.second->testStatus(Property::Transient)
@@ -513,6 +516,19 @@ void PropertyContainer::Save (Base::Writer &writer) const
         }
         writer.incInd(); // indentation for 'Property name'
         const Base::LostDocFile* piece = it.second->unreadPiece();
+        if (piece && piece->part) {
+            // All that the file had, where nothing that may count in it has changed
+            if (!others) {
+                others = inputsDigest(*this);
+            }
+            if (others->empty() || *others != piece->partOf) {
+                piece = nullptr;
+                if (!writer.isCapturing()) {
+                    FC_WARN(it.second->getFullName() << " was read in part, and its owner was "
+                            "changed: what is saved is what was read");
+                }
+            }
+        }
         const Base::LostDocFile* lost = piece ? piece : it.second->lostDocFile();
         writer.Stream() << writer.ind() << "<Property name=\"" << it.first << "\" type=\"";
         if (lost && lost->xml && !lost->xmlType.empty()) {

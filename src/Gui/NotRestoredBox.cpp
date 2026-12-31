@@ -159,6 +159,7 @@ private:
     {
         bool kept {false};   ///< stored values that are missing or damaged
         bool links {false};  ///< links that do not find what they name
+        bool part {false};   ///< values that were read in part, the file's kept
         bool gone {false};   ///< values that are other than they were
     };
 
@@ -176,11 +177,17 @@ private:
                                  "It finds it again when that is back and the document is opened "
                                  "anew.");
         }
+        if (kinds.part) {
+            parts << QObject::tr("Of a value that was read in part, saving keeps all that the file "
+                                 "has, as long as its object is not changed.");
+        }
         if (kinds.gone) {
-            parts << (kinds.kept || kinds.links ? QObject::tr("Everything else that is listed is saved as it is now. "
-                                         "Keep a copy of the file before you save.")
-                           : QObject::tr("It is saved as it is now. Keep a copy of the file before "
-                                         "you save."));
+            const bool others = kinds.kept || kinds.links || kinds.part;
+            parts << (others
+                          ? QObject::tr("Everything else that is listed is saved as it is now. "
+                                        "Keep a copy of the file before you save.")
+                          : QObject::tr("It is saved as it is now. Keep a copy of the file before "
+                                        "you save."));
         }
         parts << QObject::tr("The report view says more.");
         return parts.join(QStringLiteral("\n\n"));
@@ -206,7 +213,10 @@ private:
             if (byWindow.count(name) && doc->incompleteOf().empty()) {
                 const auto more = doc->notRead();
                 for (const auto& each : more) {
-                    (each.link ? kinds.links : each.kept ? kinds.kept : kinds.gone) = true;
+                    (each.link                   ? kinds.links
+                         : each.kept && each.part ? kinds.part
+                         : each.kept              ? kinds.kept
+                                                  : kinds.gone) = true;
                 }
                 lost.insert(lost.end(), more.begin(), more.end());
             }

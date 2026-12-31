@@ -11,7 +11,11 @@
 #include <Base/Exception.h>
 #include <Base/Writer.h>
 
+#include "Document.h"
+#include "DocumentObject.h"
 #include "FileBlobManager.h"
+#include "PropertyGeo.h"
+#include "TransactionValue.h"
 #include "UnreadPiece.h"
 
 FC_LOG_LEVEL_INIT("App", true, true)
@@ -356,6 +360,48 @@ Base::LostDocFile App::keptPiece(UnreadPiece piece, const PieceSource& from, std
         lost.xmlNeeds = std::move(needs);
     }
     return lost;
+}
+
+std::string App::inputsDigest(const PropertyContainer& owner)
+{
+    const Document* doc = owner.getOwnerDocument();
+    if (!doc) {
+        return {};
+    }
+    std::map<std::string, Property*> props;
+    owner.getPropertyMap(props);
+    std::string all;
+    const auto add = [&all](const std::string& text) {
+        all += std::to_string(text.size()) + ' ' + text;
+    };
+    for (const auto& each : props) {
+        const Property& prop = *each.second;
+        const auto piece = prop.unreadPiece();
+        const auto is = [&prop](Property::Status status) { return prop.testStatus(status); };
+        if ((piece && piece->part) || is(Property::Output) || is(Property::PropOutput)
+            || is(Property::NoRecompute) || is(Property::PropNoRecompute)
+            || is(Property::Transient) || is(Property::PropTransient)
+            || is(Property::PropNoPersist)
+            || prop.isDerivedFrom(PropertyComplexGeoData::getClassTypeId())) {
+            continue;
+        }
+        const CapturedValue value = captureValue(*doc, prop);
+        if (!value.ok) {
+            return {};
+        }
+        add(each.first);
+        add(value.fragment);
+        for (const auto& file : value.attachments) {
+            add(file.bytes);
+        }
+    }
+    if (const auto view = Base::freecad_dynamic_cast<const TransactionalObject>(&owner)) {
+        const DocumentObject* object = view->getTransactionOwner();
+        if (object && static_cast<const PropertyContainer*>(object) != &owner) {
+            add(inputsDigest(*object));
+        }
+    }
+    return FileBlobManager::hashBytes(all);
 }
 
 void App::markPiece(const Base::LostDocFile& lost)

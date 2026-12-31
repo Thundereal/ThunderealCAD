@@ -74,6 +74,7 @@
 #include <App/TransactionStore.h>
 #include <App/Transactions.h>
 #include <App/ElementNamingUtils.h>
+#include <App/UnreadPiece.h>
 #include <Base/Console.h>
 #include <Base/Sequencer.h>
 #include <Base/Exception.h>
@@ -4825,6 +4826,7 @@ void Document::keepUnreadViews(const Base::Reader &reader)
 
 void Document::markUnreadViews()
 {
+    std::map<ViewProvider*, std::vector<App::Property*>> parts;
     for (auto &each : d->_pcDocument->takeUnreadViews()) {
         auto obj = d->_pcDocument->getObjectByID(each.id);
         auto vp = obj ? getViewProvider(obj) : nullptr;
@@ -4835,11 +4837,17 @@ void Document::markUnreadViews()
             each.piece.xmlType.clear();
         if (each.piece.part) {
             prop->keepPart(std::move(each.piece));
+            parts[vp].push_back(prop);
             continue;
         }
         prop->keepUnread(std::move(each.piece));
         // It may have asked for a file before it failed, to be read in later
         d->_pcDocument->cancelDeferredFile(prop);
+    }
+    for (const auto &each : parts) {
+        const std::string others = App::inputsDigest(*each.first);
+        for (auto prop : each.second)
+            prop->notePartOf(others);
     }
 }
 

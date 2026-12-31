@@ -94,6 +94,7 @@ set(Part_tests
     parttests/ElementAppearanceTest.py
     parttests/ExportKeepsFileTest.py
     parttests/DamagedEntryTest.py
+    parttests/EntryLengthTest.py
     parttests/LostFileSaveTest.py
     parttests/FolderValuesTest.py
     parttests/LostFileReadersTest.py

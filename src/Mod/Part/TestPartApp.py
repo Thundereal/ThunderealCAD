@@ -72,6 +72,7 @@ from parttests.LinkInItselfTest import LinkInItselfTest
 from parttests.MeshServiceTest import MeshServiceTest
 from parttests.ExportKeepsFileTest import ExportKeepsFileTest
 from parttests.DamagedEntryTest import DamagedEntryTest
+from parttests.EntryLengthTest import EntryLengthTest
 from parttests.LostFileSaveTest import LostFileSaveTest
 from parttests.FolderValuesTest import FolderValuesTest
 from parttests.LostFileReadersTest import LostFileReadersTest

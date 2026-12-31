@@ -25,6 +25,7 @@
 #include "App/StringHasher.h"
 #include "Base/Exception.h"
 #include "Base/FileInfo.h"
+#include "Base/UnitsApi.h"
 #include "Base/Writer.h"
 #include <src/App/InitApplication.h>
 
@@ -72,6 +73,17 @@ private:
     App::Document* _doc {};
 };
 
+
+// The document's own list, which files hold, says what the menus say in English,
+// for each system there is (register 1499). No translation is loaded here
+TEST_F(DocumentTest, unitSystemsByTheirEnglishText)
+{
+    const auto texts = doc()->UnitSystem.getEnumVector();
+    ASSERT_EQ(texts.size(), static_cast<std::size_t>(Base::UnitSystem::NumUnitSystemTypes));
+    for (std::size_t i = 0; i < texts.size(); ++i) {
+        EXPECT_EQ(texts[i], Base::UnitsApi::getDescription(static_cast<Base::UnitSystem>(i)));
+    }
+}
 
 TEST_F(DocumentTest, addStringHasherIndicatesUnwrittenWhenNew)
 {

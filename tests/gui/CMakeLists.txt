@@ -4082,6 +4082,9 @@ fc_add_gui_test(GuiReportViewSettings_tests_run
                 report-view-settings.py
                 --timeout 180)
 
+# register 1499: the translations of App and Base were built into nothing
+fc_add_gui_test(GuiTranslationsAreInTheProgram_tests_run translations-are-in-the-program.py)
+
 # register 1486: the number of a Part measurement was drawn by the render engine and by Coin on top
 fc_add_gui_test(GuiPartMeasureDrawnOnce_tests_run part-measure-drawn-once.py)
 

@@ -7026,6 +7026,10 @@ set_property(TEST GuiTdPageUndoWithFrameRefresh_tests_run APPEND PROPERTY ENVIRO
 fc_add_gui_test(GuiOpenDamagedDocumentSaysSo_tests_run open-damaged-document-says-so.py
                 --timeout 180)
 
+# register 1587: a view's value that could not be read is saved as it was found
+fc_add_gui_test(GuiViewValueNotReadIsKept_tests_run view-value-not-read-is-kept.py
+                --timeout 300)
+
 # register 1342: a damaged entry costs what is in it, the view's entries too
 fc_add_gui_test(GuiDamagedEntryCostsItsValue_tests_run damaged-entry-costs-its-value.py
                 --timeout 240)

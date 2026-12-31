@@ -219,6 +219,10 @@ private:
     /// Read where it is (inPlace()); cleared, under the manager's lock and
     /// after _path, when the file is copied in.
     std::atomic<bool> _inPlace {false};
+    /// In the folder under a name nobody could tell, as the index could not be
+    /// read: asked for again whenever this is looked at
+    /// (FileBlobManager::readUntold())
+    std::atomic<bool> _untold {false};
     /// The last look at a file read in place, holds(): the file as it was,
     /// not valid before the first or where it was only just written to, and
     /// whether it held the content.

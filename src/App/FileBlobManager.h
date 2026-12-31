@@ -23,6 +23,7 @@
 #ifndef APP_FILEBLOBMANAGER_H
 #define APP_FILEBLOBMANAGER_H
 
+#include <chrono>
 #include <condition_variable>
 #include <functional>
 #include <map>
@@ -690,7 +691,9 @@ private:
     std::vector<SaveEntry> planSave(const std::map<std::string, BlobIndexEntry>& previous,
                                     const std::set<std::string>& avoid = {}) const;
     /// Parse a content index, or nothing if it is absent or unreadable.
-    static std::map<std::string, BlobIndexEntry> readIndex(const std::string& path);
+    /// `refused`: it is there, and cannot be read now
+    static std::map<std::string, BlobIndexEntry> readIndex(const std::string& path,
+                                                           bool* refused = nullptr);
     static std::map<std::string, BlobIndexEntry> readIndex(std::istream& from,
                                                            const std::string& name);
     /// One line of the content index.
@@ -803,6 +806,30 @@ private:
     /// Files another program changed that were spoken of, by their paths and
     /// what they were found to be; under _mutex
     std::set<std::string> _saidOutside;
+    /** The files of the folder that nobody could tell the content of as it was
+     * opened: another program had them, and the index (register 1586). A value that
+     * is not found meanwhile is not missing, it may be in one of these.
+     */
+    struct Untold
+    {
+        std::string dir;              ///< `blobs/` of the folder, canonical, with no slash
+        std::set<std::string> names;  ///< those not told yet
+    };
+    Untold _untold;   ///< under _mutex
+    std::chrono::steady_clock::time_point _untoldTried;   ///< all of them, under _mutex
+    /// Looks at them again. True when there are none left
+    bool readUntold();
+    /// What may be in one of them, for a value whose content nobody has: a blob that
+    /// cannot be read now. Null where there are none, or that has been found since
+    FileBlobHandle untold(const std::string& hash);
+    /// The files of the folder no save of this session takes away, by name: those
+    /// it could not read at the open; and by its hash what a value was told is lost
+    std::set<std::string> _staying;
+    std::set<std::string> _lostHashes;
+    void noteLost(const std::string& hash);
+    bool stays(const std::string& name, const std::string& hash) const;
+    /// The name in the folder `blob` is spoken of by
+    static std::string nameInFolder(const FileBlob& blob);
     /// The files read in place that were met changed, by their paths: a save
     /// does not take the index's word for them; under _mutex
     std::set<std::string> _changedFiles;

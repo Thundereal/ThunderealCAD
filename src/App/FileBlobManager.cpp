@@ -897,6 +897,14 @@ bool FileBlob::holds() const
     if (!inPlace()) {
         return true;
     }
+    if (_untold.load(std::memory_order_acquire) && _owner) {
+        _owner->readUntold();
+    }
+    if (_untold.load(std::memory_order_acquire)) {
+        std::lock_guard<std::mutex> guard(_look);
+        _refused = true;
+        return true;
+    }
     std::lock_guard<std::mutex> guard(_look);
     _refused = false;
     const DiskStamp now = DiskStamp::of(_path);
@@ -1006,6 +1014,12 @@ bool FileBlob::read(std::string& bytes) const
     bytes.clear();
     if (inArchive()) {
         return _owner && _owner->readPacked(*this, bytes);
+    }
+    if (_untold.load(std::memory_order_acquire)) {
+        holds();
+        if (_untold.load(std::memory_order_acquire)) {
+            return false;
+        }
     }
     const bool shared = inPlace();
     DiskStamp before;
@@ -1724,19 +1738,32 @@ FileBlobManager::planSave(const std::map<std::string, BlobIndexEntry>& previous,
     return entries;
 }
 
-std::map<std::string, BlobIndexEntry> FileBlobManager::readIndex(const std::string& path)
+std::map<std::string, BlobIndexEntry> FileBlobManager::readIndex(const std::string& path,
+                                                                 bool* refused)
 {
-    std::map<std::string, BlobIndexEntry> index;
+    if (refused) {
+        *refused = false;
+    }
     Base::FileInfo fi(path);
-    if (!fi.exists()) {
-        return index;
+    HoldWait wait;
+    while (fi.exists()) {
+        Base::ifstream from(fi, std::ios::in | std::ios::binary);
+        const std::string all {std::istreambuf_iterator<char>(from),
+                               std::istreambuf_iterator<char>()};
+        // A part of it is none
+        if (from.is_open() && !from.bad() && all.size() == static_cast<std::size_t>(fi.size())) {
+            std::istringstream text(all);
+            return readIndex(text, path);
+        }
+        // Another program has it, for a moment as a rule
+        if (!wait.again()) {
+            if (refused) {
+                *refused = true;
+            }
+            break;
+        }
     }
-
-    Base::ifstream from(fi, std::ios::in | std::ios::binary);
-    if (!from) {
-        return index;
-    }
-    return readIndex(from, path);
+    return {};
 }
 
 std::map<std::string, BlobIndexEntry> FileBlobManager::readIndex(std::istream& from,
@@ -1832,6 +1859,18 @@ std::string FileBlobManager::indexText(const std::map<std::string, BlobIndexEntr
     return str.str();
 }
 
+void FileBlobManager::noteLost(const std::string& hash)
+{
+    std::lock_guard<std::mutex> guard(_mutex);
+    _lostHashes.insert(hash);
+}
+
+bool FileBlobManager::stays(const std::string& name, const std::string& hash) const
+{
+    std::lock_guard<std::mutex> guard(_mutex);
+    return _staying.count(name) || _lostHashes.count(hash);
+}
+
 const std::string& FileBlobManager::historyReferrer()
 {
     // The History property is the document's, so its referrer is id 0 and
@@ -1851,7 +1890,7 @@ std::vector<std::string> FileBlobManager::pruned(const std::string& dir,
         return out;
     }
     for (const auto& entry : previous) {
-        if (kept.count(entry.first)) {
+        if (kept.count(entry.first) || stays(entry.first, entry.second.hash)) {
             continue;
         }
         for (const auto& name : {entry.first, Base::StoredEntry::folderName(entry.first)}) {
@@ -1951,7 +1990,17 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
         // somewhere else, where what is on disk is the only thing that says
         // what the names there mean. An archive has no previous state to
         // read, and rewrites every entry.
-        previous = readIndex(dir + indexName());
+        bool refused = false;
+        previous = readIndex(dir + indexName(), &refused);
+        if (refused) {
+            // What the folder has cannot be told from what it has not
+            THROWM(Base::FileSystemError,
+                   sentence(QT_TRANSLATE_NOOP(
+                                "App", "Not saved: '%1' cannot be read now: another program may "
+                                "have it open, or the folder is not to be reached. Try again once "
+                                "it can be read"),
+                            {std::string(archivePrefix()) + indexName()}))
+        }
         // Nor is any where a value could not be read (keepAll())
         alone = FileOpeners::others(fileWriter->getDirName()).empty() && !_keepAll;
         Base::InnerFolder folder(fileWriter->getDirName());
@@ -2084,9 +2133,12 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
     // A file left while another process reads the folder stays in the index
     // as it was (sec 38.9), so that the save made alone that prunes it knows
     // it is the store's.
-    if (fileWriter && !alone) {
+    // So does one this session could not read, or that a value misses: better one
+    // file too many than a shape gone (register 1586)
+    if (fileWriter) {
         for (const auto& entry : previous) {
-            if (!kept.count(entry.first) && Base::FileInfo(dir + entry.first).exists()) {
+            if (!kept.count(entry.first) && (!alone || stays(entry.first, entry.second.hash))
+                && Base::FileInfo(dir + entry.first).exists()) {
                 carried.insert(entry);
             }
         }
@@ -2827,6 +2879,10 @@ void FileBlobManager::restoreFromDirectory(const std::string& dir, bool inPlace)
     // In place (sec 38.9): the index says what each file holds, so nothing
     // is read. A file it does not name is hashed where it is.
     const auto index = readIndex(dir + indexName());
+    if (inPlace) {
+        std::lock_guard<std::mutex> guard(_mutex);
+        _untold = {};
+    }
     // Canonical, so that copyIn() and settleInPlace() compare paths as text.
     const std::string canonical = inPlace ? FileHistory::canonicalPath(dir) : std::string();
     const QFileInfo store(source.absolutePath());
@@ -2867,9 +2923,19 @@ void FileBlobManager::restoreFromDirectory(const std::string& dir, bool inPlace)
             const std::string name = info.fileName().toUtf8().constData();
             const std::string path = canonical + "/" + name;
             auto found = index.find(name);
-            std::string hash = found != index.end() ? found->second.hash : hashFile(path.c_str());
-            if (hash.empty()) {
-                FC_ERR("Failed to read included file " << name);
+            std::string hash;
+            if (found != index.end()) {
+                hash = found->second.hash;
+            }
+            else if (lookAtFile(path, hash) != FileLook::Read) {
+                // Neither it nor the index says what it is: not now, which is
+                // not to be without it
+                FC_WARN("'" << archivePrefix() << name << "' cannot be read now: another program "
+                        "may have it open");
+                std::lock_guard<std::mutex> guard(_mutex);
+                _untold.dir = canonical;
+                _untold.names.insert(name);
+                _staying.insert(name);
                 continue;
             }
             FileBlobHandle blob =
@@ -2919,6 +2985,13 @@ FileBlobHandle FileBlobManager::adoptInPlace(const std::string& path, const std:
     auto it = _blobs.find(hash);
     if (it != _blobs.end()) {
         if (auto existing = it->second.lock()) {
+            if (existing->_untold.load(std::memory_order_acquire)) {
+                existing->_path = path;
+                existing->_size = size;
+                existing->_ext = storedExtension(path);
+                existing->_untold.store(false, std::memory_order_release);
+                return existing;
+            }
             // Its own file is another one by now, and this one has the content
             if (existing->inPlace() && existing->_path != path && !existing->holds()) {
                 existing->_path = path;
@@ -2929,6 +3002,92 @@ FileBlobHandle FileBlobManager::adoptInPlace(const std::string& path, const std:
     FileBlobHandle blob = make(hash, path, size);
     blob->_inPlace.store(true, std::memory_order_release);
     return blob;
+}
+
+bool FileBlobManager::readUntold()
+{
+    Untold untold;
+    {
+        std::lock_guard<std::mutex> guard(_mutex);
+        if (_untold.names.empty()) {
+            return true;
+        }
+        untold = _untold;
+    }
+    bool refused = false;
+    const auto index = readIndex(untold.dir + "/" + indexName(), &refused);
+    if (refused) {
+        // Asked for each value there is, and each time all the files are tried
+        const auto now = std::chrono::steady_clock::now();
+        std::lock_guard<std::mutex> guard(_mutex);
+        if (now - _untoldTried < std::chrono::seconds(1)) {
+            return false;
+        }
+        _untoldTried = now;
+    }
+    std::set<std::string> left;
+    for (const auto& name : untold.names) {
+        const std::string path = untold.dir + "/" + name;
+        std::string hash;
+        auto found = index.find(name);
+        if (found != index.end()) {
+            hash = found->second.hash;
+        }
+        else {
+            const FileLook look = lookAtFile(path, hash);
+            if (look == FileLook::Gone) {
+                continue;
+            }
+            if (look == FileLook::Refused) {
+                left.insert(name);
+                continue;
+            }
+        }
+        // Held by the values that wait for it, where there are any; else the save
+        // leaves it where it is (_staying)
+        nameRestored(adoptInPlace(path, hash,
+                                  static_cast<uint64_t>(Base::FileInfo(path).size())),
+                     name);
+    }
+    std::lock_guard<std::mutex> guard(_mutex);
+    if (_untold.dir != untold.dir) {
+        return _untold.names.empty();
+    }
+    _untold.names = std::move(left);
+    if (!_untold.names.empty()) {
+        return false;
+    }
+    // All are told, and it is none of them: it is gone
+    for (auto& entry : _blobs) {
+        auto blob = entry.second.lock();
+        if (blob && blob->_untold.load(std::memory_order_acquire)) {
+            blob->_untold.store(false, std::memory_order_release);
+        }
+    }
+    return true;
+}
+
+FileBlobHandle FileBlobManager::untold(const std::string& hash)
+{
+    if (readUntold()) {
+        return find(hash);
+    }
+    if (auto blob = find(hash)) {
+        return blob;
+    }
+    std::lock_guard<std::mutex> guard(_mutex);
+    // A name no file has, and that says which it is
+    FileBlobHandle blob = make(hash, _untold.dir + "/" + hash, 0);
+    blob->_inPlace.store(true, std::memory_order_release);
+    blob->_untold.store(true, std::memory_order_release);
+    return blob;
+}
+
+std::string FileBlobManager::nameInFolder(const FileBlob& blob)
+{
+    return archivePrefix()
+        + (blob._untold.load(std::memory_order_acquire) ? std::string(indexName())
+                                                        : Base::FileInfo(blob._path).fileName());
 }
 
 void FileBlobManager::holdFolderBlobs(const std::string& folder)
@@ -3033,7 +3192,7 @@ std::string FileBlobManager::changedText(const FileBlob& blob, bool advice)
 
 std::string FileBlobManager::refusedText(const FileBlob& blob)
 {
-    return "'" + (archivePrefix() + Base::FileInfo(blob._path).fileName())
+    return "'" + nameInFolder(blob)
         + "' cannot be read now: another program may have it open, or the folder is not to be "
           "reached. Try again once it can be read";
 }
@@ -3043,7 +3202,7 @@ std::string FileBlobManager::notSavedText(const FileBlob& blob)
     return sentence(QT_TRANSLATE_NOOP(
                         "App", "Not saved: '%1' cannot be read now: another program may have it "
                         "open, or the folder is not to be reached. Try again once it can be read"),
-                    {archivePrefix() + Base::FileInfo(blob._path).fileName()});
+                    {nameInFolder(blob)});
 }
 
 namespace
@@ -3197,7 +3356,7 @@ FilesNotRead FileBlobManager::findNotRead(const std::string& folder, bool leaveO
             continue;
         }
         const std::string name = Base::FileInfo(blob->_path).fileName();
-        if (!own.empty() && blob->_path == own + name) {
+        if (!own.empty() && blob->_path == own + name && !blob->_untold) {
             // One of this folder stays where it is, and so does its line in the index
             const auto it = previous.find(name);
             if (it != previous.end() && it->second.hash == blob->hash()
@@ -3220,7 +3379,7 @@ FilesNotRead FileBlobManager::findNotRead(const std::string& folder, bool leaveO
             ++found.older;
         }
         else {
-            found.files.push_back({archivePrefix() + name, std::move(referrers)});
+            found.files.push_back({nameInFolder(*blob), std::move(referrers)});
         }
         if (leaveOut) {
             dropReferenced(blob);
@@ -3583,6 +3742,9 @@ void FileBlobManager::addPendingReferrer(const std::string& hash, BlobReferrerPr
     if (!blob) {
         blob = fromOriginal(hash);
     }
+    if (!blob && _restoreClosed) {
+        blob = untold(hash);
+    }
     if (blob) {
         if (_restoreClosed && !CrashRecovery::running() && !blob->holds()) {
             // Not the document being read in: a value out of its log, an older
@@ -3610,6 +3772,7 @@ void FileBlobManager::addPendingReferrer(const std::string& hash, BlobReferrerPr
         FC_WARN("Included file " << hash << " requested after the restore closed");
         _unserved[hash].push_back(nameOfReferrer(prop));
         guard.unlock();
+        noteLost(hash);
         prop->blobNotThere(lostFile(hash));
         return;
     }
@@ -3681,6 +3844,9 @@ void FileBlobManager::dispatchPending()
     for (const auto& entry : pending) {
         auto blob = find(entry.first);
         if (!blob) {
+            blob = untold(entry.first);
+        }
+        if (!blob) {
             // A safety net, not the way a copy should get its files: the
             // reporter, "Keep as safe net, but print warning"
             // (docs/HandsOnQueue.md entry 166). Said, so a copy that left a
@@ -3705,6 +3871,7 @@ void FileBlobManager::dispatchPending()
                 ++counts.second;
             }
             else if (!dynamic_cast<PropertyHistory*>(entry.second)) {
+                noteLost(entry.first);
                 entry.second->blobNotThere(lostFile(entry.first));
                 // Not the property that is the file's history, which a copy is
                 // without: nothing is made from it. By its type, whatever its

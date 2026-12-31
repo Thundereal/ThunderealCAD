@@ -4770,6 +4770,17 @@ fc_add_gui_test(GuiRecoveredTabs_tests_run
                 recovered-tabs.py
                 --timeout 180)
 
+# A recovered document looks as it did: what is shown, colours, line widths,
+# with the views built after the opening and during it (register 1613).
+fc_add_gui_test(GuiRecoveryKeepsTheView_tests_run
+                recovery-keeps-the-view.py
+                --timeout 420)
+
+# Undo and redo give a body and its features the look each had (1613).
+fc_add_gui_test(GuiUndoKeepsTheLookOfABody_tests_run
+                undo-keeps-the-look-of-a-body.py
+                --timeout 180)
+
 # Splitting, closing and maximizing a view by the keyboard (964).
 fc_add_gui_test(GuiViewSplitKeys_tests_run
                 view-split-keys.py

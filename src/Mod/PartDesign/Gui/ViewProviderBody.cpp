@@ -570,7 +570,9 @@ void ViewProviderBody::updateData(const App::Property* prop)
                 vp->signalChangeIcon();
         }
 
-        if (tip)
+        // An undo, or rows of the log replayed, gives the body its look back,
+        // and this tip may not have its own yet
+        if (tip && !body->getDocument()->isPerformingTransaction())
             copyColorsfromTip(tip);
 
     } else if (prop == &body->AutoGroupSolids) {
@@ -792,6 +794,13 @@ void ViewProviderBody::unifyVisualProperty(const App::Property* prop) {
     // is a change of them though the look is what it was. A look given to
     // the body object reaches the tip from updateData().
     if (mirroringAppearance) {
+        return;
+    }
+
+    // An undo, or rows of the log replayed, gives the tip its own look back.
+    // The values come one by one, and the tip may still be another feature
+    // when the body's look does.
+    if (pcObject->getDocument() && pcObject->getDocument()->isPerformingTransaction()) {
         return;
     }
 

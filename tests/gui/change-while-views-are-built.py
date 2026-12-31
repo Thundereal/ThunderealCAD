@@ -10,7 +10,7 @@ The building is held back (View/TestDrainHoldMS), so that all is done before it.
 that a host links to and that is open in part:
   1. changed, then opened by itself at once: the change is there, and the part as it was open;
   2. changed, the views built since: it is marked as changed, and opened by itself it stays;
-  3. not changed, it is not marked once they are built, and opened by itself it is whole;
+  3. not changed, neither it nor its host is marked, and opened by itself it is whole;
   4. changed and undone: what the window says is what the document says;
   5. changed, and all is closed before they are built: the question comes and names it.
 And for one opened by itself: changed before, it is marked after; saved before, it is not; only
@@ -114,8 +114,13 @@ def in_part(ext, far, host):
     check(ext + " 2. and opened by itself the change is there", again.Target.Length.Value == 8,
           again.Target.Length)
     doc = part()
+    assembly = FreeCAD.ActiveDocument
+    early = marked(doc), marked(assembly)
     built()
-    check(ext + " 3. not changed, it is not marked", not marked(doc))
+    late = marked(doc), marked(assembly)
+    check(ext + " 3. not changed, it is not marked", not early[0] and not late[0])
+    check(ext + " 3. nor is what links to it, only opened", not early[1] and not late[1],
+          (assembly.Label, early[1], late[1]))
     again = FreeCAD.openDocument(far)
     check(ext + " 3. and opened by itself it is whole",
           not again.Partial and again.getObject("Other") is not None)

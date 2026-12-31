@@ -349,6 +349,10 @@ def windows():
     front(doc, "P1")
     is_("left and come back to: TechDraw", DRAW)
     doc.P1.ViewObject.hide()
+    settle(0.5)
+    if QtWidgets.QApplication.activeWindow() is not MW:
+        # as a window manager does: a bare test display has none, and no window is active
+        MW.activateWindow()
     settle(1.0)
     is_("the page's window hidden: the one before", PART)
     show(doc, "P1")

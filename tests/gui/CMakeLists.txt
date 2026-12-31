@@ -2501,6 +2501,13 @@ set_property(TEST GuiOldCommandNames_tests_run APPEND PROPERTY ENVIRONMENT
 fc_add_gui_test(GuiStartWorkbenchAway_tests_run old-command-names.py --timeout 120)
 set_property(TEST GuiStartWorkbenchAway_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_AWAY=1" "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/start-workbench-away.user.cfg")
+# ... and a shortcut stored for a command that is not here loads no workbench for
+# it: a saved theme, applied, brought in BIM and CAM (register 1594). Scored against
+# the tree before: 2 checks, 63 and 226 commands more
+fc_add_gui_test(GuiShortcutLoadsNoWorkbench_tests_run shortcut-loads-no-workbench.py
+                --timeout 240)
+set_property(TEST GuiShortcutLoadsNoWorkbench_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/shortcuts-not-here.user.cfg")
 
 # An old file spells digests once its user accepts the migration recompute.
 fc_add_gui_test(GuiMigrationSpellsDigests_tests_run

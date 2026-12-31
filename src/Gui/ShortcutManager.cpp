@@ -135,7 +135,16 @@ void ShortcutManager::OnChange(Base::Subject<const char*> &src, const char *reas
     }
 
     Base::StateLocker lock(busy);
-    auto cmd = Application::Instance->commandManager().getCommandByName(reason);
+    // Of a command that is here. Another reads what is stored as it is made, so no
+    // workbench is loaded for it: a saved theme's 950 shortcuts brought in BIM and CAM,
+    // by the names their commands had in an older version, and took 100 s for 10
+    const auto &commands = Application::Instance->commandManager();
+    std::string name = reason ? reason : "";
+    if (!commands.isRegistered(name.c_str()))
+        name = RenamedCommands::today(name);
+    if (!commands.isRegistered(name.c_str()))
+        return;
+    auto cmd = commands.getCommandByName(name.c_str());
     if (cmd) {
         auto accel = cmd->getAccel();
         if (!accel) accel = "";

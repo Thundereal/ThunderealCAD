@@ -15,6 +15,8 @@
 
 #include <gtest/gtest.h>
 
+#include <clocale>
+#include <cstdlib>
 #include <limits>
 #include <sstream>
 #include <string>
@@ -146,6 +148,59 @@ TEST_P(StreamRoundTrip, aRunOfBytesKeepsItsPlace)
     uint32_t tail = 0;
     in >> tail;
     EXPECT_EQ(tail, 0xdeadbeefU);
+}
+
+namespace
+{
+std::vector<double> numbersOf(const std::string& text, std::size_t count)
+{
+    std::istringstream in(text);
+    std::vector<double> numbers;
+    Base::readItems(in, numbers, count, [&in](double& value) { Base::readNumber(in, value); });
+    return numbers;
+}
+}  // namespace
+
+// Register 1369. Documents were written with 16 decimals and no exponent once, which
+// makes 326 characters of the largest number.
+TEST(StreamNumbers, aNumberWrittenInFullIsRead)
+{
+    const double most = std::numeric_limits<double>::max();
+    std::ostringstream text;
+    text.precision(16);
+    text << std::fixed << 1.5 << '\n' << most << '\n' << -most << '\n' << 2.5 << '\n';
+    ASSERT_GT(text.str().size(), 650U);
+    EXPECT_EQ(numbersOf(text.str(), 4), (std::vector<double> {1.5, most, -most, 2.5}));
+}
+
+// The decimal point of a file is '.', whatever locale a script has set
+TEST(StreamNumbers, theLocaleOfTheProcessIsNotAsked)
+{
+    struct Back
+    {
+        std::string before = std::setlocale(LC_NUMERIC, nullptr);
+        ~Back()
+        {
+            std::setlocale(LC_NUMERIC, before.c_str());
+        }
+    } back;
+    bool comma = false;
+    for (const char* name : {"de_DE.UTF-8", "de_DE.utf8", "fr_FR.UTF-8", "fr_FR.utf8", "de-DE"}) {
+        if (std::setlocale(LC_NUMERIC, name) && std::strtod("1,5", nullptr) == 1.5) {
+            comma = true;
+            break;
+        }
+    }
+    if (!comma) {
+        GTEST_SKIP() << "This computer has no locale with a decimal comma";
+    }
+    EXPECT_EQ(numbersOf("1.5\n-2.25e-3\n7\n", 3), (std::vector<double> {1.5, -2.25e-3, 7}));
+    std::istringstream in("0.5 1,5");
+    float value = 0;
+    Base::readNumber(in, value);
+    EXPECT_EQ(value, 0.5F);
+    Base::readNumber(in, value);
+    EXPECT_TRUE(in.fail());
 }
 
 INSTANTIATE_TEST_SUITE_P(BothModes, StreamRoundTrip, ::testing::Values(true, false),

@@ -3250,7 +3250,10 @@ FileBlobHandle FileBlobManager::nowInPlace(const FileBlobHandle& blob, bool quie
         return blob;
     }
     if (blob->_nowhere) {
-        return {};    // no other program took it away
+        // No other program took it away. A value is told so in a pass that does
+        // (giveUpNowhere()), and is left alone in one that began too early; a
+        // shape finds it as it is read, and says so itself
+        return _givingUp || quietly ? FileBlobHandle() : blob;
     }
     const std::string path = blob->_path;
     FileBlobHandle now;
@@ -3352,6 +3355,11 @@ bool FileBlobManager::takenAtOpen()
 void FileBlobManager::takeOutsideEdits(bool on)
 {
     _taking = on;
+    if (on) {
+        // Before the first value is asked, which would find it out: it was emptied
+        // then, as if another program had taken its file away
+        readUntold();
+    }
     // Every value there is, is asked in one pass
     _givingUp = on && _someNowhere.exchange(false);
     if (on) {

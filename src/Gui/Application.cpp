@@ -501,6 +501,9 @@ namespace {
 // The parameter file the active theme reads its style parameters from:
 // an explicit override wins, otherwise the theme's own file next to the
 // stylesheets (the "qss" search path set up in initApplication()).
+// A theme saved by the user has no such file, by a name of its own or with none
+// recorded, and its sheet is Dark's or Light's: so are its parameters then, by the
+// colour scheme (register 1595). Without a sheet, as Classic, it needs none.
 std::string styleParametersFilePath()
 {
     const auto hGrp = App::GetApplication().GetParameterGroupByPath(
@@ -509,7 +512,11 @@ std::string styleParametersFilePath()
         !path.empty()) {
         return path;
     }
-    return "qss:parameters/" + hGrp->GetASCII("Theme", "Classic") + ".yaml";
+    const std::string own = "qss:parameters/" + hGrp->GetASCII("Theme", "Classic") + ".yaml";
+    if (hGrp->GetASCII("StyleSheet").empty() || QFile::exists(QString::fromStdString(own))) {
+        return own;
+    }
+    return Application::isDarkTheme() ? "qss:parameters/Dark.yaml" : "qss:parameters/Light.yaml";
 }
 
 }  // anonymous namespace

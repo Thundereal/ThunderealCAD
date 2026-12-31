@@ -6226,6 +6226,11 @@ fc_add_gui_test(GuiTdPdfExportAsksNoPrinter_tests_run
                 td-pdf-export-asks-no-printer.py
                 --timeout 300)
 
+# Nor does any other view saved as a PDF, nor Gui.export() of one (register 1554)
+fc_add_gui_test(GuiViewPdfAsksNoPrinter_tests_run
+                view-pdf-asks-no-printer.py
+                --timeout 300)
+
 # A view's printPdf() in Python opened the print preview (register 1510)
 fc_add_gui_test(GuiPrintPdfFromPython_tests_run print-pdf-from-python.py --timeout 120)
 

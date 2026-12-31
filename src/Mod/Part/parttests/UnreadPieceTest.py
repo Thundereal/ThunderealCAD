@@ -14,7 +14,8 @@ damaged in the file so that its reader throws:
 And an object that is made of such a value is not made anew of the default it shows: a box with
 its length damaged keeps its shape through every recompute and save, until it is given a length.
 A value the object makes itself is mended by a recompute. Of a type it had in an older file, it
-goes back under that one.
+goes back under that one. The same with the recompute in a worker process, and in an import.
+What a piece names beside it is in tests/src/App/UnreadPiece.cpp.
 """
 
 import os
@@ -156,6 +157,83 @@ class UnreadPieceTest(_Base):
         text = self.text(path, name)
         self.assertEqual(text.count(right), 1, right)
         self.write(path, text.replace(right, wrong), name)
+
+    def testNorByAWorker(self):
+        """The same with the recompute in worker processes: one reads a copy that has the
+        same piece in it"""
+        doc = FreeCAD.newDocument("Boxes")
+        box = doc.addObject("Part::Box", "Held")
+        box.Length, box.Width, box.Height = 77, 5, 3
+        doc.addObject("Part::Compound", "Reader").Links = [box]
+        doc.addObject("Part::Box", "Other")
+        doc.recompute()
+        path = self.path("worker.TStd")
+        doc.saveAs(path)
+        volume = box.Shape.Volume
+        FreeCAD.closeDocument(doc.Name)
+        self.withDamage(path, "Held", '<Float value="77"/>', '<Float valeu="77"/>')
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetInt("Workers", 1)
+        self.addCleanup(group.RemInt, "Workers")
+        doc = FreeCAD.openDocument(path)
+        doc.Other.Length = 4
+        doc.Held.touch()
+        doc.Reader.touch()
+        pool = FreeCAD.workerPool(doc)
+        self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+        self.assertTrue(pool.waitRecompute(120), pool.recomputeInfo())
+        info = pool.recomputeInfo()
+        self.assertEqual((info["Applied"], info["Failed"]), (1, 0), info)
+        self.assertAlmostEqual(doc.Other.Shape.Volume, 400)
+        self.assertAlmostEqual(doc.Held.Shape.Volume, volume)
+        self.assertAlmostEqual(doc.Reader.Shape.Volume, volume)
+        self.assertIn("cannot be read", doc.Held.getStatusString())
+        doc.save()
+        self.assertIn('<Float valeu="77"/>', self.text(path))
+
+    def testAnImportHasNoPieceAndIsNotMade(self):
+        """Its text is another document's: lost, and nothing is made of the default"""
+        path = self.damagedBox("source.TStd")
+        source = FreeCAD.openDocument(path)
+        volume = source.Held.Shape.Volume
+        doc = FreeCAD.newDocument("Target")
+        (held,) = doc.copyObject([source.Held])
+        held.touch()
+        doc.recompute()
+        self.assertAlmostEqual(held.Shape.Volume, volume)
+        self.assertIn("cannot be read", held.getStatusString())
+        held.Length = 2
+        doc.recompute()
+        self.assertTrue(held.isValid(), held.getStatusString())
+        self.assertAlmostEqual(held.Shape.Volume, 30)
+
+    def damagedBox(self, name):
+        doc = FreeCAD.newDocument("Boxes")
+        box = doc.addObject("Part::Box", "Held")
+        box.Length, box.Width, box.Height = 77, 5, 3
+        doc.recompute()
+        path = self.path(name)
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        self.withDamage(path, "Held", '<Float value="77"/>', '<Float valeu="77"/>')
+        return path
+
+    def testTheLabelStopsNoRecompute(self):
+        """No recompute reads it"""
+        doc = FreeCAD.newDocument("Named")
+        box = doc.addObject("Part::Box", "Held")
+        box.Label = "The one"
+        doc.recompute()
+        path = self.path("named.TStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        self.withDamage(path, "Held", '<String value="The one"/>', '<String valeu="The one"/>')
+        doc = FreeCAD.openDocument(path)
+        doc.Held.Length = 2
+        doc.recompute()
+        self.assertAlmostEqual(doc.Held.Shape.Volume, 200)
+        doc.save()
+        self.assertIn('<String valeu="The one"/>', self.text(path))
 
     def testABoxIsNotMadeOfTheDefault(self):
         for form in ("file", "folder"):

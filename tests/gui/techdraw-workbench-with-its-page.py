@@ -441,6 +441,11 @@ def double_click_in_the_tree(label):
     settle(0.2)
     port, at = tree.viewport(), tree.visualItemRect(item).center()
     left, none, kinds = QtCore.Qt.LeftButton, QtCore.Qt.NoButton, QtCore.QEvent
+    # A busy machine may take longer between the two presses than its own limit for a
+    # double click, and the program then takes the first for a click: longer for this one,
+    # and over before this returns
+    limit = QtWidgets.QApplication.doubleClickInterval()
+    QtWidgets.QApplication.setDoubleClickInterval(2000)
     for kind, held, after in ((kinds.MouseButtonPress, left, 0.07),
                               (kinds.MouseButtonRelease, none, 0.2),
                               (kinds.MouseButtonDblClick, left, 0.07),
@@ -449,6 +454,7 @@ def double_click_in_the_tree(label):
             kind, QtCore.QPointF(at), QtCore.QPointF(port.mapToGlobal(at)), left, held,
             QtCore.Qt.NoModifier))
         settle(after)
+    QtWidgets.QApplication.setDoubleClickInterval(limit)
 
 
 def one_edit(target, another, setting):

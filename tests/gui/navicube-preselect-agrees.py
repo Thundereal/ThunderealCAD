@@ -168,8 +168,9 @@ def run():
         settle(1.0)
         view3d().viewTop()
         view3d().fitAll()
-        # the box past every edge of the view
-        view3d().getCameraNode().scaleHeight(0.3)
+        # the box past every edge of the view, in a wide one too
+        w, h = gl().width(), gl().height()
+        view3d().getCameraNode().height.setValue(80.0 * min(1.0, h / w))
         settle(1.0)
         gl().setFocus()
         mid, cube, sq = middles()

@@ -10059,6 +10059,10 @@ void findSavedShort(const Document& doc, std::set<std::string>& without,
     for (const auto& each : owners) {
         const auto owner = each.first;
         const auto obj = each.second;
+        // Its own file was left as it is, and has them all (register 1607)
+        if (owner == obj && !doc.whyUnread(*obj).empty()) {
+            continue;
+        }
         std::optional<std::string> others;
         props.clear();
         owner->getPropertyList(props);

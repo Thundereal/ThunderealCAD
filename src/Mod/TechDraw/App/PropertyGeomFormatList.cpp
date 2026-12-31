@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #include <Base/Console.h>
+#include <Base/ListedObjects.h>
 #include <Base/Reader.h>
 #include <Base/Stream.h>
 #include <Base/Writer.h>
@@ -166,27 +167,23 @@ void PropertyGeomFormatList::Restore(Base::XMLReader &reader)
     reader.readElement("GeomFormatList");
     // get the value of my attribute
     int count = reader.getAttributeAsInteger("count");
-    std::vector<GeomFormat*> values;
-    values.reserve(Base::roomFor(count));
+    Base::ListedObjects<GeomFormat> values(Base::roomFor(count));
     for (int i = 0; i < count; i++) {
         reader.readElement("GeomFormat");
         const char* TypeName = reader.getAttribute("type");
-        GeomFormat *newG = static_cast<GeomFormat *>(Base::Type::fromName(TypeName).createInstance());
+        auto newG = Base::createListed<GeomFormat>(TypeName);
         newG->Restore(reader);
 
         if(reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestoreInObject)) {
             Base::Console().Error("GeomFormat \"%s\" within a PropertyGeomFormatList was subject to a partial restore.\n", reader.localName());
             if(isOrderRelevant()) {
                 // Pushes the best try by the GeomFormat class
-                values.push_back(newG);
-            }
-            else {
-                delete newG;
+                values.add(std::move(newG));
             }
             reader.clearPartialRestoreObject();
         }
         else {
-            values.push_back(newG);
+            values.add(std::move(newG));
         }
 
         reader.readEndElement("GeomFormat");
@@ -195,14 +192,10 @@ void PropertyGeomFormatList::Restore(Base::XMLReader &reader)
     reader.readEndElement("GeomFormatList");
 
     // assignment -- setValues() keeps CLONES of what it is given (the list
-    // owns its formats), so the formats made above are this function's to
-    // delete. They were not, and every restored format leaked one object,
-    // each time a page was opened (found by the macOS allocation history and
-    // heaptrack, 2026-12-05).
-    setValues(values);
-    for (GeomFormat* made : values) {
-        delete made;
-    }
+    // owns its formats), so the formats made above are deleted here. They were
+    // not, and every restored format leaked one object, each time a page was
+    // opened (found by the macOS allocation history and heaptrack, 2026-12-05).
+    setValues(values.get());
 }
 
 App::Property *PropertyGeomFormatList::Copy() const

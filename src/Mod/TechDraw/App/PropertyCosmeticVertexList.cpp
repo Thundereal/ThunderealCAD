@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #include <Base/Console.h>
+#include <Base/ListedObjects.h>
 #include <Base/Reader.h>
 #include <Base/Stream.h>
 #include <Base/Writer.h>
@@ -159,27 +160,23 @@ void PropertyCosmeticVertexList::Restore(Base::XMLReader &reader)
     reader.readElement("CosmeticVertexList");
     // get the value of my attribute
     int count = reader.getAttributeAsInteger("count");
-    std::vector<CosmeticVertex*> values;
-    values.reserve(Base::roomFor(count));
+    Base::ListedObjects<CosmeticVertex> values(Base::roomFor(count));
     for (int i = 0; i < count; i++) {
         reader.readElement("CosmeticVertex");
         const char* TypeName = reader.getAttribute("type");
-        CosmeticVertex *newG = static_cast<CosmeticVertex *>(Base::Type::fromName(TypeName).createInstance());
+        auto newG = Base::createListed<CosmeticVertex>(TypeName);
         newG->Restore(reader);
 
         if(reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestoreInObject)) {
             Base::Console().Error("CosmeticVertex \"%s\" within a PropertyCosmeticVertexList was subject to a partial restore.\n", reader.localName());
             if(isOrderRelevant()) {
                 // Pushes the best try by the CosmeticVertex class
-                values.push_back(newG);
-            }
-            else {
-                delete newG;
+                values.add(std::move(newG));
             }
             reader.clearPartialRestoreObject();
         }
         else {
-            values.push_back(newG);
+            values.add(std::move(newG));
         }
 
         reader.readEndElement("CosmeticVertex");
@@ -188,7 +185,7 @@ void PropertyCosmeticVertexList::Restore(Base::XMLReader &reader)
     reader.readEndElement("CosmeticVertexList");
 
     // assignment
-    setValues(values);
+    setValues(values.take());
 }
 
 App::Property *PropertyCosmeticVertexList::Copy() const

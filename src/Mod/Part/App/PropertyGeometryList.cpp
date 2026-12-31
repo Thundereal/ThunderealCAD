@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #include <Base/Console.h>
+#include <Base/ListedObjects.h>
 #include <Base/Reader.h>
 #include <Base/Stream.h>
 #include <Base/Writer.h>
@@ -278,27 +279,23 @@ void PropertyGeometryList::Restore(Base::XMLReader &reader)
     reader.readElement("GeometryList");
     // get the value of my attribute
     int count = reader.getAttributeAsInteger("count");
-    std::vector<const Geometry*> values;
-    values.reserve(Base::roomFor(count));
+    Base::ListedObjects<const Geometry> values(Base::roomFor(count));
     for (int i = 0; i < count; i++) {
         reader.readElement("Geometry");
         const char* TypeName = reader.getAttribute("type");
-        Geometry *newG = static_cast<Geometry *>(Base::Type::fromName(TypeName).createInstance());
-        tryRestoreGeometry(newG, reader);
+        auto newG = Base::createListed<Geometry>(TypeName);
+        tryRestoreGeometry(newG.get(), reader);
 
         if(reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestoreInObject)) {
             Base::Console().Error("Geometry \"%s\" within a PropertyGeometryList was subject to a partial restore.\n",reader.localName());
             if(isOrderRelevant()) {
                 // Pushes the best try by the Geometry class
-                values.push_back(newG);
-            }
-            else {
-                delete newG;
+                values.add(std::move(newG));
             }
             reader.clearPartialRestoreObject();
         }
         else {
-            values.push_back(newG);
+            values.add(std::move(newG));
         }
 
         reader.readEndElement("Geometry");
@@ -307,7 +304,7 @@ void PropertyGeometryList::Restore(Base::XMLReader &reader)
     reader.readEndElement("GeometryList");
 
     // assignment
-    setValues(std::move(values));
+    setValues(values.take());
 }
 
 App::Property *PropertyGeometryList::Copy() const

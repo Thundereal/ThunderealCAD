@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #include <Base/Console.h>
+#include <Base/ListedObjects.h>
 #include <Base/Reader.h>
 #include <Base/Stream.h>
 #include <Base/Writer.h>
@@ -161,27 +162,23 @@ void PropertyCosmeticEdgeList::Restore(Base::XMLReader &reader)
     reader.readElement("CosmeticEdgeList");
     // get the value of my attribute
     int count = reader.getAttributeAsInteger("count");
-    std::vector<CosmeticEdge*> values;
-    values.reserve(Base::roomFor(count));
+    Base::ListedObjects<CosmeticEdge> values(Base::roomFor(count));
     for (int i = 0; i < count; i++) {
         reader.readElement("CosmeticEdge");
         const char* TypeName = reader.getAttribute("type");
-        CosmeticEdge *newG = static_cast<CosmeticEdge *>(Base::Type::fromName(TypeName).createInstance());
+        auto newG = Base::createListed<CosmeticEdge>(TypeName);
         newG->Restore(reader);
 
         if(reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestoreInObject)) {
             Base::Console().Error("CosmeticEdge \"%s\" within a PropertyCosmeticEdgeList was subject to a partial restore.\n", reader.localName());
             if(isOrderRelevant()) {
                 // Pushes the best try by the CosmeticEdge class
-                values.push_back(newG);
-            }
-            else {
-                delete newG;
+                values.add(std::move(newG));
             }
             reader.clearPartialRestoreObject();
         }
         else {
-            values.push_back(newG);
+            values.add(std::move(newG));
         }
 
         reader.readEndElement("CosmeticEdge");
@@ -190,7 +187,7 @@ void PropertyCosmeticEdgeList::Restore(Base::XMLReader &reader)
     reader.readEndElement("CosmeticEdgeList");
 
     // assignment
-    setValues(values);
+    setValues(values.take());
 }
 
 App::Property *PropertyCosmeticEdgeList::Copy() const

@@ -324,6 +324,7 @@ SET(FreeCADBase_HPP_SRCS
     Factory.h
     FileInfo.h
     InnerName.h
+    ListedObjects.h
     FileTemplate.h
     FutureWatcherProgress.h
     GeometryPyCXX.h

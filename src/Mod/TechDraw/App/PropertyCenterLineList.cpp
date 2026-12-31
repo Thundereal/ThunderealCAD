@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #include <Base/Console.h>
+#include <Base/ListedObjects.h>
 #include <Base/Reader.h>
 #include <Base/Stream.h>
 #include <Base/Writer.h>
@@ -157,27 +158,23 @@ void PropertyCenterLineList::Restore(Base::XMLReader &reader)
     reader.readElement("CenterLineList");
     // get the value of my attribute
     int count = reader.getAttributeAsInteger("count");
-    std::vector<CenterLine*> values;
-    values.reserve(Base::roomFor(count));
+    Base::ListedObjects<CenterLine> values(Base::roomFor(count));
     for (int i = 0; i < count; i++) {
         reader.readElement("CenterLine");
         const char* TypeName = reader.getAttribute("type");
-        CenterLine *newG = static_cast<CenterLine *>(Base::Type::fromName(TypeName).createInstance());
+        auto newG = Base::createListed<CenterLine>(TypeName);
         newG->Restore(reader);
 
         if(reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestoreInObject)) {
             Base::Console().Error("CenterLine \"%s\" within a PropertyCenterLineList was subject to a partial restore.\n", reader.localName());
             if(isOrderRelevant()) {
                 // Pushes the best try by the CenterLine class
-                values.push_back(newG);
-            }
-            else {
-                delete newG;
+                values.add(std::move(newG));
             }
             reader.clearPartialRestoreObject();
         }
         else {
-            values.push_back(newG);
+            values.add(std::move(newG));
         }
 
         reader.readEndElement("CenterLine");
@@ -186,7 +183,7 @@ void PropertyCenterLineList::Restore(Base::XMLReader &reader)
     reader.readEndElement("CenterLineList");
 
     // assignment
-    setValues(values);
+    setValues(values.take());
 }
 
 App::Property *PropertyCenterLineList::Copy() const

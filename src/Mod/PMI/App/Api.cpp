@@ -39,6 +39,7 @@
 #include <TopLoc_Location.hxx>
 
 #include <Base/Exception.h>
+#include <App/Sentence.h>
 
 #include <App/Document.h>
 #include <App/GeoFeatureGroupExtension.h>
@@ -872,17 +873,17 @@ Datum* Api::moveTargets(const std::vector<DatumTarget*>& targets, Datum* datum, 
     }
     auto set = moved.empty() ? nullptr : moved.front()->getSet();
     if (!set) {
-        why = "there is no datum target of a part to move";
+        why = App::sentence(QT_TRANSLATE_NOOP("App", "there is no datum target of a part to move"));
         return nullptr;
     }
     for (auto target : moved) {
         if (target->getSet() != set || (datum && datum->getSet() != set)) {
-            why = "a target and its datum are of one part";
+            why = App::sentence(QT_TRANSLATE_NOOP("App", "a target and its datum are of one part"));
             return nullptr;
         }
         auto from = target->getDatum();
         if (target->isFreezed() || (from && from->isFreezed()) || (datum && datum->isFreezed())) {
-            why = "frozen, it is not changed";
+            why = App::sentence(QT_TRANSLATE_NOOP("App", "frozen, it is not changed"));
             return nullptr;
         }
     }
@@ -898,7 +899,7 @@ Datum* Api::moveTargets(const std::vector<DatumTarget*>& targets, Datum* datum, 
             nextDatumLetter(set, const_cast<App::DocumentObject*>(solid));
         datum = freecad_cast<Datum*>(set->getDocument()->addObject("PMI::Datum", "Datum"));
         if (!datum) {
-            why = "no datum could be made";
+            why = App::sentence(QT_TRANSLATE_NOOP("App", "no datum could be made"));
             return nullptr;
         }
         set->addObject(datum);

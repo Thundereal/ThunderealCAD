@@ -156,6 +156,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 #include "PropertyPythonObject.h"
 #include "RecomputeHook.h"
 #include "SaveBackupHook.h"
+#include "Sentence.h"
 #include <Base/InnerName.h>
 #include "TransactionLog.h"
 #include "WorkerPool.h"
@@ -4624,7 +4625,7 @@ void Document::onChanged(const Property* prop)
                         d->saidNoTransientDir = true;
                         std::string why = tooDeep(new_dir, folderTail);
                         if (why.empty()) {
-                            why = "'" + new_dir + "' cannot be made";
+                            why = sentence(QT_TRANSLATE_NOOP("App", "'%1' cannot be made"), {new_dir});
                         }
                         Base::Console().userWarning(
                             Label.getValue(),
@@ -5809,7 +5810,7 @@ void Document::_restoreStringTable(Base::XMLReader& reader, StringHasher& read)
         // How its names are spelled is behind the rows, and said by the
         // document too: a table without it has been cut there
         if (why.empty() && !hash.empty() && !asSaved && spelled && !read.getContentIds())
-            why = "it ends early";
+            why = sentence(QT_TRANSLATE_NOOP("App", "it ends early"));
     }
     catch (const Base::Exception& e) {
         if (why.empty())
@@ -7355,8 +7356,9 @@ Document::readObjects(Base::XMLReader& reader)
     std::string whyNot;
     std::set<DocumentObject*> unread(objs.begin(), objs.end());
     const auto notRead = [&](const std::string& why) {
-        const std::string text = objName.empty() ? "an object without its name: " + why
-                                                 : objName + ": " + why;
+        const std::string text = objName.empty()
+            ? sentence(QT_TRANSLATE_NOOP("App", "an object without its name: %1"), {why})
+            : objName + ": " + why;
         FC_ERR("Exception while restoring " << getName() << '.' << text);
         if (auto obj = objName.empty() ? nullptr : getObject(objName.c_str()))
             obj->setStatus(ObjectStatus::Restore, false);
@@ -7409,10 +7411,10 @@ Document::readObjects(Base::XMLReader& reader)
         const auto count = std::count_if(unread.begin(), unread.end(), [](auto obj) {
             return !obj->testStatus(App::PartialObject);
         });
-        d->incompleteWhy = whyNot + "; "
-            + (count == 1 ? std::string("one object has")
-                          : std::to_string(count) + " objects have")
-            + " only the defaults";
+        d->incompleteWhy = count == 1
+            ? sentence(QT_TRANSLATE_NOOP("App", "%1; one object has only the defaults"), {whyNot})
+            : sentence(QT_TRANSLATE_N_NOOP("App", "%1; %n objects have only the defaults"),
+                       {whyNot}, static_cast<int>(count));
         setStatus(Document::RestoreError, true);
     }
     FC_DURATION_PLUS(d->restoreTiming.data, t);
@@ -8137,13 +8139,15 @@ void Document::refuseNotRead() const
     if (d->filesNotRead.older)
         text += (text.empty() ? "" : "; and ") + older;
     THROWM(Base::FileSystemError,
-           (d->filesNotRead.archive ? "Not saved: of the document's file there cannot be read now "
-                                    : "Not saved: of the document's folder there cannot be read now ")
-               + text
-               + (d->filesNotRead.archive
-                      ? ". The disk may be failing, or another program may hold the file. Try "
-                      : ". Another program may have it open, or the folder is not to be reached. Try ")
-               + "again once it can be read, or save without it")
+           d->filesNotRead.archive
+               ? sentence(QT_TRANSLATE_NOOP(
+                              "App", "Not saved: of the document's file there cannot be read now "
+                              "%1. The disk may be failing, or another program may hold the file. "
+                              "Try again once it can be read, or save without it"), {text})
+               : sentence(QT_TRANSLATE_NOOP(
+                              "App", "Not saved: of the document's folder there cannot be read now "
+                              "%1. Another program may have it open, or the folder is not to be "
+                              "reached. Try again once it can be read, or save without it"), {text}))
 }
 
 void Document::mayReplaceOnSave(const std::string& file)
@@ -8570,9 +8574,10 @@ void Document::checkWhole() const
     if (!testStatus(PartialDoc))
         return;
     THROWM(Base::RuntimeError,
-           "Not saved: '" + Label.getStrValue()
-               + "' is open in part only, and a file of it would lack the objects that were not "
-                 "read. To change and save it, close it and open it again by itself")
+           sentence(QT_TRANSLATE_NOOP(
+                        "App", "Not saved: '%1' is open in part only, and a file of it would lack "
+                        "the objects that were not read. To change and save it, close it and open "
+                        "it again by itself"), {Label.getStrValue()}))
 }
 
 bool Document::isChanged() const
@@ -8650,13 +8655,25 @@ std::map<std::string, SavedHere>& savesHere()
 }
 std::uint64_t saveCount {0};
 
+/// A file that could not be written whole for `reason`: what is left there
+std::string notWritten(const std::string& reason, const std::string& path)
+{
+    return Base::FileInfo(path).exists()
+        ? sentence(QT_TRANSLATE_NOOP(
+                       "App", "Not saved: %1. The file that was there is as it was, and the "
+                       "document is still open with its changes. File"), {reason})
+        : sentence(QT_TRANSLATE_NOOP(
+                       "App", "Not saved: %1. There is no part of a file left, and the document is "
+                       "still open with its changes. File"), {reason});
+}
+
 /// A save over what another document has saved in the file since (1390)
 [[noreturn]] void refuseSavedByAnother(const Document& doc, const std::string& file)
 {
-    const std::string label = doc.Label.getStrValue();
-    const std::string text = "Not saved: another document has saved the file since '" + label
-        + "' took it. The file was left as it is. '" + label
-        + "' is still open with your changes: save it under another name. File";
+    const std::string text = sentence(
+        QT_TRANSLATE_NOOP("App", "Not saved: another document has saved the file since '%1' took "
+                          "it. The file was left as it is. '%1' is still open with your changes: "
+                          "save it under another name. File"), {doc.Label.getStrValue()});
     THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
 }
 }  // namespace
@@ -8666,8 +8683,9 @@ bool Document::save ()
 {
     if (!d->incompleteOf.empty() && !isSaved()) {
         THROWM(Base::RuntimeError,
-               "Not saved: only a part of '" + d->incompleteOf
-                   + "' could be read into this document. Save it under another name")
+               sentence(QT_TRANSLATE_NOOP(
+                            "App", "Not saved: only a part of '%1' could be read into this "
+                            "document. Save it under another name"), {d->incompleteOf}))
     }
     if (testStatus(Document::VersionDoc)) {
         // Read-only as a partial document is (docs/TransactionLogJournal.md sec
@@ -8738,9 +8756,11 @@ bool Document::save ()
             if (!getFileInTheWay().empty()
                     && !(allowed.path == target && allowed.valid()
                          && DiskStamp::of(target).sameAs(allowed)))
-                THROWM(Base::FileException, ("Not saved: '" + target + "' is there already, and "
-                                             "is not replaced. Use Save As to give the document "
-                                             "another name.").c_str(),
+                THROWM(Base::FileException,
+                       sentence(QT_TRANSLATE_NOOP(
+                                    "App", "Not saved: '%1' is there already, and is not replaced. "
+                                    "Use Save As to give the document another name."),
+                                {target}).c_str(),
                        Base::FileInfo(target));
             nameBack.had = FileName.getStrValue();
             nameBack.there = DiskStamp::of(target);
@@ -8787,10 +8807,11 @@ bool Document::save ()
         // its name: there is nothing in it to merge, and a save over it would
         // lose it, whether this save pulls or not (register 1059)
         if (isFileAnotherDocument()) {
-            const std::string label = Label.getValue();
-            const std::string text = "Not saved: the file there is now a different document, not a "
-                "later save of '" + label + "'. It was left as it is. '" + label
-                + "' is still open with your changes: save it under another name. File";
+            const std::string text = sentence(
+                QT_TRANSLATE_NOOP("App", "Not saved: the file there is now a different document, "
+                                  "not a later save of '%1'. It was left as it is. '%1' is still "
+                                  "open with your changes: save it under another name. File"),
+                {Label.getStrValue()});
             THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
         }
         // Nor what another document here has saved there since this one read or
@@ -8806,11 +8827,12 @@ bool Document::save ()
             const DiskStamp now = DiskStamp::of(file);
             if (!now.valid() || !now.sameAs(other->d->diskStamp) || now.sameAs(d->diskStamp))
                 continue;
-            const std::string label = Label.getValue();
-            const std::string text = "Not saved: document '" + other->Label.getStrValue()
-                + "' is open on the same file and has saved it since '" + label
-                + "' read it. The file was left as it is. '" + label
-                + "' is still open with your changes: save it under another name. File";
+            const std::string text = sentence(
+                QT_TRANSLATE_NOOP("App", "Not saved: document '%1' is open on the same file and "
+                                  "has saved it since '%2' read it. The file was left as it is. "
+                                  "'%2' is still open with your changes: save it under another "
+                                  "name. File"),
+                {other->Label.getStrValue(), Label.getStrValue()});
             THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
         }
         // Nor what one has saved there that is closed by now: a merge of the
@@ -9167,7 +9189,7 @@ std::string writtenByStranger(const std::string& stated)
     const WrittenBy theirs = writtenBy(stated);
     const WrittenBy ours = writtenBy(own);
     if (theirs.version.empty())
-        return "another program";
+        return sentence(QT_TRANSLATE_NOOP("App", "another program"));
     if (theirs.product != ours.product) {
         std::string name = theirs.product.empty() ? "FreeCAD" : theirs.product;
         for (std::size_t i = 0; i < theirs.version.size(); ++i)
@@ -9177,7 +9199,8 @@ std::string writtenByStranger(const std::string& stated)
     const bool newer = theirs.version != ours.version
         ? theirs.version > ours.version
         : ours.revision && theirs.revision > ours.revision;
-    return newer ? "a newer version of the program" : std::string();
+    return newer ? sentence(QT_TRANSLATE_NOOP("App", "a newer version of the program"))
+                 : std::string();
 }
 }  // namespace
 
@@ -9220,11 +9243,12 @@ void Document::_pullFromDisk(const std::string& file)
     if (!stranger.empty()) {
         d->lastPull.pulled = true;
         d->lastPull.stopped = "saved by " + stranger + ": " + saved.program;
-        const std::string label = Label.getValue();
-        const std::string text = "Not saved: '" + fi.fileName() + "' was saved by " + stranger
-            + " since you opened it, and may hold what this program does not know. "
-            "The file was left as it is. '" + label + "' is still open with your changes: save "
-            "it under another name. File";
+        const std::string text = sentence(
+            QT_TRANSLATE_NOOP("App", "Not saved: '%1' was saved by %2 since you opened it, and may "
+                              "hold what this program does not know. The file was left as it is. "
+                              "'%3' is still open with your changes: save it under another name. "
+                              "File"),
+            {fi.fileName(), stranger, Label.getStrValue()});
         THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
     }
     d->pullCopy = copy;
@@ -9255,11 +9279,13 @@ void Document::_pullFromDisk(const std::string& file)
     if (imported.stoppedAt) {
         d->lastPull.stopped = imported.reason;
         d->lastPull.branch = imported.branch;
-        const std::string label = Label.getValue();
-        const std::string text = "Not saved: the file was saved by another program or on another "
-            "computer since '" + label + "' read it, and what was saved there could not all be "
-            "brought in (" + imported.reason + "). The file was left as it is. '" + label
-            + "' is still open with your changes: save again, or save it under another name. File";
+        const std::string text = sentence(
+            QT_TRANSLATE_NOOP("App", "Not saved: the file was saved by another program or on "
+                              "another computer since '%1' read it, and what was saved there could "
+                              "not all be brought in (%2). The file was left as it is. '%1' is "
+                              "still open with your changes: save again, or save it under another "
+                              "name. File"),
+            {Label.getStrValue(), imported.reason});
         THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
     }
     if (!imported.branch.empty() && imported.rows) {
@@ -9452,13 +9478,16 @@ private:
             else
                 Base::FileInfo(kept).renameFile(targetname.c_str());
         }
-        std::string what = "Not saved: the new file is written, but cannot take its name. ";
+        // Whole sentences, one after the other
+        std::string what = sentence(QT_TRANSLATE_NOOP(
+            "App", "Not saved: the new file is written, but cannot take its name.")) + " ";
         if (Base::FileInfo(targetname).exists())
-            what += "The file that was there is as it was. ";
+            what += sentence(QT_TRANSLATE_NOOP("App", "The file that was there is as it was."))
+                + " ";
         // it is whole: it stays, for the user to decide
         if (Base::FileInfo(sourcename).exists())
-            what += "The new one is '" + sourcename + "'. ";
-        what += "File";
+            what += sentence(QT_TRANSLATE_NOOP("App", "The new one is '%1'."), {sourcename}) + " ";
+        what += sentence(QT_TRANSLATE_NOOP("App", "File"));
         THROWM(Base::FileException, what.c_str(), Base::FileInfo(targetname));
     }
 
@@ -9831,8 +9860,10 @@ bool Document::saveToFile(const char* filename) const
     const std::string realfile = FileHistory::linkEnd(filename);
     if (realfile.empty()) {
         THROWM(Base::FileException,
-               "Not saved: its links lead to each other and to no file. The document is still "
-               "open with its changes: save it under another name. File",
+               sentence(QT_TRANSLATE_NOOP(
+                            "App", "Not saved: its links lead to each other and to no file. The "
+                            "document is still open with its changes: save it under another name. "
+                            "File")).c_str(),
                Base::FileInfo(filename));
     }
 
@@ -9878,7 +9909,9 @@ bool Document::saveToFile(const char* filename) const
             fs::create_directories(parentPath, failed);
             if (failed)
                 THROWM(Base::FileException,
-                       "Not saved: the folder it is in is not there, and cannot be made",
+                       sentence(QT_TRANSLATE_NOOP(
+                                    "App", "Not saved: the folder it is in is not there, and "
+                                    "cannot be made")).c_str(),
                        Base::FileInfo(filename));
 
             return std::string(filename);
@@ -9927,7 +9960,10 @@ bool Document::saveToFile(const char* filename) const
     } saysMade {*this, {}};
     if (folderGone) {
         if (!Base::FileInfo(nativePath).createDirectory())
-            THROWM(Base::FileException, "Not saved: its folder is not there, and cannot be made",
+            THROWM(Base::FileException,
+                   sentence(QT_TRANSLATE_NOOP(
+                                "App", "Not saved: its folder is not there, and cannot be made"))
+                       .c_str(),
                    Base::FileInfo(nativePath));
         madeFolder.path = nativePath;
         saysMade.path = nativePath;
@@ -10061,14 +10097,11 @@ bool Document::saveToFile(const char* filename) const
                 error = file.is_open() ? 0 : errno;
             }
             if (!file.is_open()) {
-                const std::string what = "Not saved: "
-                    + (error == EACCES || error == EPERM || error == EROFS
-                           ? std::string("you may not write there")
-                           : Base::whyNotWhole(error))
-                    + (Base::FileInfo(nativePath).exists()
-                           ? ". The file that was there is as it was"
-                           : ". There is no part of a file left")
-                    + ", and the document is still open with its changes. File";
+                const std::string what = notWritten(
+                    error == EACCES || error == EPERM || error == EROFS
+                        ? sentence(QT_TRANSLATE_NOOP("App", "you may not write there"))
+                        : Base::whyNotWhole(error),
+                    nativePath);
                 THROWM(Base::FileException, what.c_str(), Base::FileInfo(nativePath));
             }
             if (beside)
@@ -10120,19 +10153,17 @@ bool Document::saveToFile(const char* filename) const
                 }
             }
             if (!whole) {
-                const std::string what = "Not saved: "
-                    + (zipwriter->entryTooLarge()
-                             ? std::string("one of its files is larger than 4 GB, which a document "
-                                           "of one file cannot hold; \"Save as Directory...\" in "
-                                           "the File menu can")
-                             : Base::whyNotWhole(error))
-                    + (beside ? std::string(Base::FileInfo(nativePath).exists()
-                                                ? ". The file that was there is as it was"
-                                                : ". There is no part of a file left")
-                                    + ", and the document is still open with its changes. File"
-                              : std::string(". No file can be made in that folder, so it was "
-                                            "written straight over, and is cut off now: save the "
-                                            "document under another name. File"));
+                const std::string reason = zipwriter->entryTooLarge()
+                    ? sentence(QT_TRANSLATE_NOOP(
+                          "App", "one of its files is larger than 4 GB, which a document of one "
+                          "file cannot hold; \"Save as Directory...\" in the File menu can"))
+                    : Base::whyNotWhole(error);
+                const std::string what = beside
+                    ? notWritten(reason, nativePath)
+                    : sentence(QT_TRANSLATE_NOOP(
+                                   "App", "Not saved: %1. No file can be made in that folder, so "
+                                   "it was written straight over, and is cut off now: save the "
+                                   "document under another name. File"), {reason});
                 THROWM(Base::FileException, what.c_str(), Base::FileInfo(nativePath));
             }
             // Said once for a file: what reads places as 32 bits with a sign
@@ -10151,10 +10182,10 @@ bool Document::saveToFile(const char* filename) const
         else {
             folderWriter->close();
             if (!folderWriter->brokenFile().empty()) {
-                const std::string what = "Not saved: " + Base::whyNotWhole(folderWriter->brokenError())
-                    + " ('" + folderWriter->brokenFile()
-                    + "'). The folder is as it was, and the document is still open with its "
-                      "changes. Folder";
+                const std::string what = sentence(
+                    QT_TRANSLATE_NOOP("App", "Not saved: %1 ('%2'). The folder is as it was, and "
+                                      "the document is still open with its changes. Folder"),
+                    {Base::whyNotWhole(folderWriter->brokenError()), folderWriter->brokenFile()});
                 THROWM(Base::FileException, what.c_str(), Base::FileInfo(nativePath));
             }
         }
@@ -10875,7 +10906,9 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
         auto stored = archive->storedEntry(name);
         if (stored && stored->isRefused()) {
             // Nor is a disk that fails: parked still, and asked for again
-            const std::string why = "'" + name + "' cannot be read now from " + archive->getFileName();
+            const std::string why = sentence(
+                QT_TRANSLATE_NOOP("App", "'%1' cannot be read now from %2"),
+                {name, archive->getFileName()});
             stillParked(why);
             THROWM(Base::NotReadNowError, why)
         }
@@ -11332,7 +11365,7 @@ void Document::restore(Base::XMLReader &reader,
         incomplete(e.what());
         d->incompleteThrown = std::current_exception();
     } catch (...) {
-        incomplete("an unknown error");
+        incomplete(sentence(QT_TRANSLATE_NOOP("App", "an unknown error")));
         d->incompleteThrown = std::current_exception();
     }
     if (propertiesNotRead() != notRead)
@@ -11815,12 +11848,18 @@ bool Document::keepHistory(Base::FileWriter* folder, const std::string& why)
 {
     auto history = Base::freecad_dynamic_cast<PropertyHistory>(getPropertyByName("History"));
     auto version = Base::freecad_dynamic_cast<PropertyString>(getPropertyByName("Version"));
-    auto refuse = [&](const std::string& what,
-                      const char* then = "Make room on the disk and save it again") {
-        const std::string text = "Not saved: the history of the document cannot be written ("
-            + why + "), and the one it has cannot be kept: " + what
-            + ". What was there is as it was, and the document is still open with its changes. "
-            + then + ". File";
+    auto refuse = [&](const std::string& what, bool elsewhere = false) {
+        const std::string text = elsewhere
+            ? sentence(QT_TRANSLATE_NOOP(
+                           "App", "Not saved: the history of the document cannot be written (%1), "
+                           "and the one it has cannot be kept: %2. What was there is as it was, and "
+                           "the document is still open with its changes. Save it under another "
+                           "name. File"), {why, what})
+            : sentence(QT_TRANSLATE_NOOP(
+                           "App", "Not saved: the history of the document cannot be written (%1), "
+                           "and the one it has cannot be kept: %2. What was there is as it was, and "
+                           "the document is still open with its changes. Make room on the disk and "
+                           "save it again. File"), {why, what});
         THROWM(Base::FileException, text.c_str(), Base::FileInfo(FileName.getValue()));
     };
     auto& manager = getFileBlobManager();
@@ -11886,16 +11925,17 @@ bool Document::keepHistory(Base::FileWriter* folder, const std::string& why)
                     || !Base::FileInfo(d->saveTarget).exists())
                     return false;
                 refuse(Base::FileInfo(d->saveTarget).isReadable()
-                           ? "the file was changed since the document was opened and does not have "
-                             "it any more"
-                           : "the file cannot be read",
-                       "Save it under another name");
+                           ? sentence(QT_TRANSLATE_NOOP(
+                                 "App", "the file was changed since the document was opened and "
+                                 "does not have it any more"))
+                           : sentence(QT_TRANSLATE_NOOP("App", "the file cannot be read")),
+                       true);
             }
             if (!folder) {
                 if (!db)
                     db = take(bytes, "db");
                 else if (!manager.putBack(db, bytes))
-                    refuse("there is no room for it either");
+                    refuse(sentence(QT_TRANSLATE_NOOP("App", "there is no room for it either")));
             }
         }
     }
@@ -11911,7 +11951,7 @@ bool Document::keepHistory(Base::FileWriter* folder, const std::string& why)
         }
         else if (!(bytes.empty() ? TransactionLog::copyStore(fileForm ? at : db->path(), staged)
                                  : writeWhole(staged, bytes))) {
-            refuse("it cannot be copied into the folder");
+            refuse(sentence(QT_TRANSLATE_NOOP("App", "it cannot be copied into the folder")));
         }
         history->setFile(name, folder->getDirName(), blobs, exts);
     }
@@ -11919,7 +11959,7 @@ bool Document::keepHistory(Base::FileWriter* folder, const std::string& why)
         if (fileForm)
             db = manager.blobInPlace(at);
         if (!db)
-            refuse("the file '" + at + "' cannot be read");
+            refuse(sentence(QT_TRANSLATE_NOOP("App", "the file '%1' cannot be read"), {at}));
         history->setValue(db, blobs, exts);
     }
     // A save of its own (sec 30.19 G2): the history does not end at it, and an
@@ -12185,17 +12225,19 @@ bool Document::nameLogVersion(int64_t num, const std::string& name)
         if (store.getVersion(num, v)) {
             const char* why = nullptr;
             if (TransactionLog::pinnedVersions(store).count(num))
-                why = "a link of another file pins it";
+                why = QT_TRANSLATE_NOOP(
+                    "App", "version %1 keeps its name: a link of another file pins it");
             for (const auto& b : store.branches()) {
                 if (!why && b.fromVersion == num)
-                    why = "a branch was made from it";
+                    why = QT_TRANSLATE_NOOP(
+                        "App", "version %1 keeps its name: a branch was made from it");
             }
             const auto at = store.transactions(v.seq, 1);
             if (!why && v.seq > 0 && (at.empty() || at.front().seq != v.seq))
-                why = "the history before it was trimmed";
+                why = QT_TRANSLATE_NOOP(
+                    "App", "version %1 keeps its name: the history before it was trimmed");
             if (why)
-                THROWM(Base::ValueError, "version " + std::to_string(num)
-                                             + " keeps its name: " + why);
+                THROWM(Base::ValueError, sentence(why, {std::to_string(num)}));
         }
     }
     if (!log->store().nameVersion(num, name))
@@ -12643,7 +12685,7 @@ void Document::_putValue(Property& prop, const CapturedValue& value, const Captu
     try {
         restoreValue(prop, value);
         if (!manager.takeUnserved().empty())
-            why = "its file is not in the document's history";
+            why = sentence(QT_TRANSLATE_NOOP("App", "its file is not in the document's history"));
     }
     catch (Base::Exception& e) {
         why = e.what();
@@ -12817,7 +12859,7 @@ void Document::_applyVersion(Document& version, bool views,
                     return;
                 if (unread.count((object.empty() ? object : object + ".")
                                  + (view ? "ViewObject." : "") + kv.first))
-                    THROWM(Base::RuntimeError, "its file is not in the document's history");
+                    THROWM(Base::RuntimeError, sentence(QT_TRANSLATE_NOOP("App", "its file is not in the document's history")));
                 CapturedValue want = captureValue(config, *kv.second);
                 if (!want.ok)
                     THROWM(Base::RuntimeError, "cannot read the version's value");
@@ -13737,8 +13779,11 @@ void Document::revert()
     }
     d->changed = true;
     signalRevertFailed(*this);
-    const std::string asItWas = "The document is as it was before, and so is the file"
-        + std::string(undos ? ". Its undo steps are gone" : "");
+    const std::string asItWas = undos
+        ? sentence(QT_TRANSLATE_NOOP("App", "The document is as it was before, and so is the file. "
+                                     "Its undo steps are gone"))
+        : sentence(QT_TRANSLATE_NOOP("App",
+                                     "The document is as it was before, and so is the file"));
     if (thrown) {
         // By its own kind, with what became of the document
         try {
@@ -13750,7 +13795,8 @@ void Document::revert()
         }
     }
     THROWM(Base::RuntimeError,
-           "only a part of the file could be read (" + why + "). " + asItWas)
+           sentence(QT_TRANSLATE_NOOP("App", "only a part of the file could be read (%1)."), {why})
+               + " " + asItWas)
 }
 
 Document* Document::_openReadVersion(int64_t num, const std::string& stem, bool active)
@@ -16515,8 +16561,8 @@ bool pathBetween(TransactionStore& store, const std::vector<LogVersion>& version
         }
     }
     if (path.meet < 0) {
-        why = "rows " + std::to_string(from) + " and " + std::to_string(to)
-            + " share no history in the log's rows";
+        why = sentence(QT_TRANSLATE_NOOP("App", "rows %1 and %2 share no history in the log's rows"),
+                       {std::to_string(from), std::to_string(to)});
         return false;
     }
     const int64_t meet = path.meet;
@@ -16532,15 +16578,15 @@ bool pathBetween(TransactionStore& store, const std::vector<LogVersion>& version
     };
     if (!tail(path.fromChain, from, path.back)
             || (to != meet && !tail(path.toChain, to, path.forward))) {
-        why = "the rows between " + std::to_string(from) + " and " + std::to_string(to)
-            + " are not all in the log";
+        why = sentence(QT_TRANSLATE_NOOP("App", "the rows between %1 and %2 are not all in the log"),
+                       {std::to_string(from), std::to_string(to)});
         return false;
     }
     if (meet == 0 && !path.fromChain.empty() && !path.toChain.empty()
             && zeroStateOf(store, versions, path.fromChain)
                    != zeroStateOf(store, versions, path.toChain)) {
-        why = "rows " + std::to_string(from) + " and " + std::to_string(to)
-            + " start from different files";
+        why = sentence(QT_TRANSLATE_NOOP("App", "rows %1 and %2 start from different files"),
+                       {std::to_string(from), std::to_string(to)});
         return false;
     }
     return true;
@@ -16556,7 +16602,8 @@ bool diffRows(TransactionStore& store, const std::vector<LogVersion>& versions, 
     if (!pathBetween(store, versions, from, to, path, why))
         return false;
     auto jumped = [&](const LogTransaction& t) {
-        why = "row " + std::to_string(t.seq) + " opened a file that is not its history's";
+        why = sentence(QT_TRANSLATE_NOOP("App", "row %1 opened a file that is not its history's"),
+                       {std::to_string(t.seq)});
         return false;
     };
     for (auto it = path.back.rbegin(); it != path.back.rend(); ++it) {
@@ -20831,8 +20878,8 @@ bool leftOut(Document& doc, const DocumentP& d)
     return !doc.lostValues().empty();
 }
 
-const char* const notAllOfIt =
-    "the file as found: this program cannot read all of it, see the report view";
+const char* const notAllOfIt = QT_TRANSLATE_NOOP(
+    "App", "the file as found: this program cannot read all of it, see the report view");
 }  // namespace
 
 Document::ImportResult Document::_importState(const std::string& path, const std::string& file,
@@ -20922,7 +20969,7 @@ Document::ImportResult Document::_importState(const std::string& path, const std
     if (opened && !d->pullLabel.empty() && leftOut(*theirs, *theirs->d)) {
         closeTheirs();
         result.stoppedAt = -1;
-        result.reason = notAllOfIt;
+        result.reason = sentence(notAllOfIt);
         return result;
     }
     Document* replay = nullptr;
@@ -21962,7 +22009,7 @@ Document::ImportResult Document::importFork(const std::string& path, const std::
             if (opened && !d->pullLabel.empty() && leftOut(*asFound, *asFound->d)) {
                 whole = false;
                 result.stoppedAt = -1;
-                result.reason = notAllOfIt;
+                result.reason = sentence(notAllOfIt);
             }
             else
                 whole = replay->_importStateRow(*asFound, fork.file, ids, names, result, nullptr,

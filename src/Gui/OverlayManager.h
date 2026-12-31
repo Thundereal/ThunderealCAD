@@ -345,6 +345,12 @@ public:
      * sets it and sends the mouse moves itself (324).
      */
     static QPoint pointerPos();
+    /** A preselection was made, or asked for again: where the pointer is now,
+     * and over what, is remembered. A widget hidden and shown again under a
+     * resting pointer is entered anew, and that does not take the preselection
+     * away (1552).
+     */
+    static void preselectionMade();
     /** The position pointerPos() gives; `set` false: the system pointer's
      * again. For tests only: nothing in the program calls it. Each call
      * refreshes the overlays, as a real pointer crossing one does through its

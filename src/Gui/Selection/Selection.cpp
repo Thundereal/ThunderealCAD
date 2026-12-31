@@ -55,6 +55,7 @@
 #include "Macro.h"
 #include "MainWindow.h"
 #include "MDIView.h"
+#include "OverlayManager.h"
 #include "SelectionFilter.h"
 #include "SelectionFilterPy.h"
 #include "SelectionObserverPython.h"
@@ -1035,6 +1036,7 @@ SelectionSingleton::setPreselect(const char* pDocName, const char* pObjectName, 
     if (!pSubName) pSubName = "";
 
     if(DocName==pDocName && FeatName==pObjectName && SubName==pSubName) {
+        OverlayManager::preselectionMade();
         if(hx!=x || hy!=y || hz!=z) {
             hx = x;
             hy = y;
@@ -1125,6 +1127,7 @@ SelectionSingleton::setPreselect(const char* pDocName, const char* pObjectName, 
                           sobjT, x, y, z, signal);
 
     CurrentPreselection = Chng;
+    OverlayManager::preselectionMade();
 
     // A process with no Gui application (a headless test over a mirror's
     // instance) has no view providers to warm.

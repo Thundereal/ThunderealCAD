@@ -4,12 +4,22 @@
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
 #include <charconv>
 #include <cctype>
+#include <clocale>
+#include <cstdio>
+#include <cstdlib>
 #include <iomanip>
 #include <limits>
 #include <locale>
 #include <sstream>
+#include <stdexcept>
+#if defined(__APPLE__)
+# include <xlocale.h>
+#elif !defined(_WIN32)
+# include <locale.h>
+#endif
 
 std::string Base::StringUtils::trimmed(std::string_view value)
 {
@@ -66,6 +76,93 @@ bool Base::StringUtils::parseBool(std::string_view value, bool& result)
         return true;
     }
     return false;
+}
+
+namespace
+{
+// Never destroyed: another thread may still read while the process exits
+#ifdef _WIN32
+_locale_t plainLocale()
+{
+    static const _locale_t plain = _create_locale(LC_ALL, "C");
+    return plain;
+}
+#else
+locale_t plainLocale()
+{
+    static const locale_t plain = newlocale(LC_ALL_MASK, "C", nullptr);
+    return plain;
+}
+#endif
+
+// What std::stod() makes of strtod()
+template<class Number>
+Number whole(const char* name,
+             const std::string& text,
+             std::size_t* length,
+             Number (*convert)(const char*, char**))
+{
+    char* end = nullptr;
+    const int before = errno;
+    errno = 0;
+    const Number number = convert(text.c_str(), &end);
+    const bool outOfRange = errno == ERANGE;
+    errno = before;
+    if (end == text.c_str()) {
+        throw std::invalid_argument(name);
+    }
+    if (outOfRange) {
+        throw std::out_of_range(name);
+    }
+    if (length) {
+        *length = static_cast<std::size_t>(end - text.c_str());
+    }
+    return number;
+}
+}  // namespace
+
+double Base::StringUtils::toDouble(const char* text, char** end)
+{
+#ifdef _WIN32
+    return _strtod_l(text, end, plainLocale());
+#else
+    return strtod_l(text, end, plainLocale());
+#endif
+}
+
+float Base::StringUtils::toFloat(const char* text, char** end)
+{
+#ifdef _WIN32
+    return _strtof_l(text, end, plainLocale());
+#else
+    return strtof_l(text, end, plainLocale());
+#endif
+}
+
+double Base::StringUtils::stringToDouble(const std::string& text, std::size_t* length)
+{
+    return whole<double>("stringToDouble", text, length, &toDouble);
+}
+
+float Base::StringUtils::stringToFloat(const std::string& text, std::size_t* length)
+{
+    return whole<float>("stringToFloat", text, length, &toFloat);
+}
+
+std::string Base::StringUtils::printDouble(char kind, int digits, double value)
+{
+    // The largest number without an exponent has 309 digits before the point
+    std::array<char, 400> buffer {};
+    const char* format = kind == 'f' ? "%.*f" : kind == 'e' ? "%.*e" : "%.*g";
+#ifdef _WIN32
+    _snprintf_l(buffer.data(), buffer.size() - 1, format, plainLocale(), digits, value);
+#else
+    // That of this thread only
+    const locale_t before = uselocale(plainLocale());
+    std::snprintf(buffer.data(), buffer.size(), format, digits, value);
+    uselocale(before);
+#endif
+    return buffer.data();
 }
 
 std::string Base::StringUtils::formatDouble(double value)

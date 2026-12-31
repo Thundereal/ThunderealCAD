@@ -31,6 +31,8 @@
 #include <Gui/BitmapFactory.h>
 #include <Mod/Sketcher/App/SketchObject.h>
 
+#include <Base/StringUtils.h>
+
 #include "TaskSketcherSolverAdvanced.h"
 #include "ViewProviderSketch.h"
 #include "ui_TaskSketcherSolverAdvanced.h"
@@ -222,10 +224,10 @@ void TaskSketcherSolverAdvanced::updateDefaultMethodParameters()
             ui->lineEditSolverParam1->setEnabled(true);
             ui->lineEditSolverParam2->setEnabled(true);
             ui->lineEditSolverParam3->setEnabled(true);
-            double eps = ::atof(hGrp->GetASCII("LM_eps", Sketcher::SketcherParams::defaultLM_eps().c_str()).c_str());
+            double eps = Base::StringUtils::toDouble(hGrp->GetASCII("LM_eps", Sketcher::SketcherParams::defaultLM_eps().c_str()).c_str());
             double eps1 =
-                ::atof(hGrp->GetASCII("LM_eps1", Sketcher::SketcherParams::defaultLM_eps1().c_str()).c_str());
-            double tau = ::atof(hGrp->GetASCII("LM_tau", Sketcher::SketcherParams::defaultLM_tau().c_str()).c_str());
+                Base::StringUtils::toDouble(hGrp->GetASCII("LM_eps1", Sketcher::SketcherParams::defaultLM_eps1().c_str()).c_str());
+            double tau = Base::StringUtils::toDouble(hGrp->GetASCII("LM_tau", Sketcher::SketcherParams::defaultLM_tau().c_str()).c_str());
             ui->lineEditSolverParam1->setText(QString::number(eps).remove(
                 QStringLiteral("+")
                     .replace(QStringLiteral("e0"), QStringLiteral("E"))
@@ -260,11 +262,11 @@ void TaskSketcherSolverAdvanced::updateDefaultMethodParameters()
             ui->lineEditSolverParam2->setEnabled(true);
             ui->lineEditSolverParam3->setEnabled(true);
             double tolg =
-                ::atof(hGrp->GetASCII("DL_tolg", Sketcher::SketcherParams::defaultDL_tolg().c_str()).c_str());
+                Base::StringUtils::toDouble(hGrp->GetASCII("DL_tolg", Sketcher::SketcherParams::defaultDL_tolg().c_str()).c_str());
             double tolx =
-                ::atof(hGrp->GetASCII("DL_tolx", Sketcher::SketcherParams::defaultDL_tolx().c_str()).c_str());
+                Base::StringUtils::toDouble(hGrp->GetASCII("DL_tolx", Sketcher::SketcherParams::defaultDL_tolx().c_str()).c_str());
             double tolf =
-                ::atof(hGrp->GetASCII("DL_tolf", Sketcher::SketcherParams::defaultDL_tolf().c_str()).c_str());
+                Base::StringUtils::toDouble(hGrp->GetASCII("DL_tolf", Sketcher::SketcherParams::defaultDL_tolf().c_str()).c_str());
             ui->lineEditSolverParam1->setText(QString::number(tolg).remove(
                 QStringLiteral("+")
                     .replace(QStringLiteral("e0"), QStringLiteral("E"))
@@ -323,11 +325,11 @@ void TaskSketcherSolverAdvanced::updateRedundantMethodParameters()
             ui->lineEditRedundantSolverParam1->setEnabled(true);
             ui->lineEditRedundantSolverParam2->setEnabled(true);
             ui->lineEditRedundantSolverParam3->setEnabled(true);
-            double eps = ::atof(
+            double eps = Base::StringUtils::toDouble(
                 hGrp->GetASCII("Redundant_LM_eps", Sketcher::SketcherParams::defaultRedundant_LM_eps().c_str()).c_str());
-            double eps1 = ::atof(
+            double eps1 = Base::StringUtils::toDouble(
                 hGrp->GetASCII("Redundant_LM_eps1", Sketcher::SketcherParams::defaultRedundant_LM_eps1().c_str()).c_str());
-            double tau = ::atof(
+            double tau = Base::StringUtils::toDouble(
                 hGrp->GetASCII("Redundant_LM_tau", Sketcher::SketcherParams::defaultRedundant_LM_tau().c_str()).c_str());
             ui->lineEditRedundantSolverParam1->setText(QString::number(eps).remove(
                 QStringLiteral("+")
@@ -357,11 +359,11 @@ void TaskSketcherSolverAdvanced::updateRedundantMethodParameters()
             ui->lineEditRedundantSolverParam1->setEnabled(true);
             ui->lineEditRedundantSolverParam2->setEnabled(true);
             ui->lineEditRedundantSolverParam3->setEnabled(true);
-            double tolg = ::atof(
+            double tolg = Base::StringUtils::toDouble(
                 hGrp->GetASCII("Redundant_DL_tolg", Sketcher::SketcherParams::defaultRedundant_DL_tolg().c_str()).c_str());
-            double tolx = ::atof(
+            double tolx = Base::StringUtils::toDouble(
                 hGrp->GetASCII("Redundant_DL_tolx", Sketcher::SketcherParams::defaultRedundant_DL_tolx().c_str()).c_str());
-            double tolf = ::atof(
+            double tolf = Base::StringUtils::toDouble(
                 hGrp->GetASCII("Redundant_DL_tolf", Sketcher::SketcherParams::defaultRedundant_DL_tolf().c_str()).c_str());
             ui->lineEditRedundantSolverParam1->setText(QString::number(tolg).remove(
                 QStringLiteral("+")

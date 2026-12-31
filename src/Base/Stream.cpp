@@ -24,14 +24,8 @@
 #include "PreCompiled.h"
 
 #include <algorithm>
-#include <clocale>
 #include <cstdlib>
 #include <string>
-#if defined(__APPLE__)
-#include <xlocale.h>
-#elif !defined(_WIN32)
-#include <locale.h>
-#endif
 
 #ifndef _PreComp_
 # include <QBuffer>
@@ -46,6 +40,7 @@
 #include <iomanip>
 #include "Exception.h"
 #include "Stream.h"
+#include "StringUtils.h"
 #include <CXX/Objects.hxx>
 
 
@@ -135,43 +130,6 @@ std::size_t Base::roomFor(long long count)
 
 namespace
 {
-// strtod asks the locale of the process for the decimal point, and a script can set one
-// where it is a comma. That of a file is '.'. Never destroyed: another thread may still
-// read while the process exits.
-#ifdef _WIN32
-_locale_t fileLocale()
-{
-    static const _locale_t plain = _create_locale(LC_ALL, "C");
-    return plain;
-}
-
-void toNumber(const char* word, char** end, double& number)
-{
-    number = _strtod_l(word, end, fileLocale());
-}
-
-void toNumber(const char* word, char** end, float& number)
-{
-    number = _strtof_l(word, end, fileLocale());
-}
-#else
-locale_t fileLocale()
-{
-    static const locale_t plain = newlocale(LC_ALL_MASK, "C", nullptr);
-    return plain;
-}
-
-void toNumber(const char* word, char** end, double& number)
-{
-    number = strtod_l(word, end, fileLocale());
-}
-
-void toNumber(const char* word, char** end, float& number)
-{
-    number = strtof_l(word, end, fileLocale());
-}
-#endif
-
 // The next word of the text, or "" with the stream failed
 template<std::size_t Size>
 const char* nextWord(std::istream& in, char (&word)[Size])
@@ -203,14 +161,13 @@ const char* nextWord(std::istream& in, char (&word)[Size])
 }
 
 template<class Number>
-void readWord(std::istream& in, Number& value)
+void readWord(std::istream& in, Number& value, Number (*convert)(const char*, char**))
 {
     // The largest number has 326 characters where it was written without an exponent
     char buffer[400];
     const char* word = nextWord(in, buffer);
     char* end = nullptr;
-    Number number = 0;
-    toNumber(word, &end, number);
+    const Number number = convert(word, &end);
     if (*word && *end == 0) {
         value = number;
     }
@@ -223,12 +180,12 @@ void readWord(std::istream& in, Number& value)
 
 void Base::readNumber(std::istream& in, double& value)
 {
-    readWord(in, value);
+    readWord(in, value, &StringUtils::toDouble);
 }
 
 void Base::readNumber(std::istream& in, float& value)
 {
-    readWord(in, value);
+    readWord(in, value, &StringUtils::toFloat);
 }
 
 void Base::throwEndsEarly(std::size_t count)

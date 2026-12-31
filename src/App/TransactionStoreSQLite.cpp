@@ -47,6 +47,7 @@
 
 #include <Base/Console.h>
 #include <Base/Exception.h>
+#include <Base/StringUtils.h>
 
 #include "CrashRecovery.h"
 #include "TransactionLog.h"
@@ -2767,7 +2768,7 @@ public:
                 if (std::strncmp(end, ",\"s\":", 5) != 0)
                     continue;
                 auto& v = sum[id];
-                v.first += std::strtod(end + 5, nullptr);
+                v.first += Base::StringUtils::toDouble(end + 5);
                 ++v.second;
             }
         }

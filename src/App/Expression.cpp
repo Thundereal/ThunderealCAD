@@ -74,6 +74,7 @@
 #ifndef FC_EXPR_IMAGE
 #include <Base/Sequencer.h>
 #endif
+#include <Base/StringUtils.h>
 #include <Base/Unit.h>
 #include <Base/VectorPy.h>
 #include "ExpressionParser.h"
@@ -7470,7 +7471,7 @@ double num_change(char* yytext,char dez_delim,char grp_delim)
     temp[i] = '\0';
 
     errno = 0;
-    ret_val = strtod( temp, nullptr );
+    ret_val = Base::StringUtils::toDouble(temp);
     if (ret_val == 0 && errno == ERANGE)
         THROWM(Base::UnderflowError, "Number underflow.")
     if (ret_val == HUGE_VAL || ret_val == -HUGE_VAL)

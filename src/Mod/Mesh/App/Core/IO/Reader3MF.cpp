@@ -33,6 +33,7 @@
 #include "Core/MeshIO.h"
 #include "Core/MeshKernel.h"
 #include <Base/InputSource.h>
+#include <Base/StringUtils.h>
 #include <Base/XMLTools.h>
 #include <Base/ZipHeader.h>
 #include <zipios++/zipfile.h>
@@ -186,18 +187,18 @@ bool Reader3MF::LoadItems(XERCES_CPP_NAMESPACE_QUALIFIER DOMNodeList* nodes)
                 std::vector<std::string> token_results;
                 token_results.assign(tokens.begin(), tokens.end());
                 if (token_results.size() == numEntries) {
-                    mat[0][0] = std::stod(token_results[0]);
-                    mat[1][0] = std::stod(token_results[1]);
-                    mat[2][0] = std::stod(token_results[2]);
-                    mat[0][1] = std::stod(token_results[3]);
-                    mat[1][1] = std::stod(token_results[4]);
-                    mat[2][1] = std::stod(token_results[5]);
-                    mat[0][2] = std::stod(token_results[6]);
-                    mat[1][2] = std::stod(token_results[7]);
-                    mat[2][2] = std::stod(token_results[8]);
-                    mat[0][3] = std::stod(token_results[9]);
-                    mat[1][3] = std::stod(token_results[10]);
-                    mat[2][3] = std::stod(token_results[11]);
+                    mat[0][0] = Base::StringUtils::stringToDouble(token_results[0]);
+                    mat[1][0] = Base::StringUtils::stringToDouble(token_results[1]);
+                    mat[2][0] = Base::StringUtils::stringToDouble(token_results[2]);
+                    mat[0][1] = Base::StringUtils::stringToDouble(token_results[3]);
+                    mat[1][1] = Base::StringUtils::stringToDouble(token_results[4]);
+                    mat[2][1] = Base::StringUtils::stringToDouble(token_results[5]);
+                    mat[0][2] = Base::StringUtils::stringToDouble(token_results[6]);
+                    mat[1][2] = Base::StringUtils::stringToDouble(token_results[7]);
+                    mat[2][2] = Base::StringUtils::stringToDouble(token_results[8]);
+                    mat[0][3] = Base::StringUtils::stringToDouble(token_results[9]);
+                    mat[1][3] = Base::StringUtils::stringToDouble(token_results[10]);
+                    mat[2][3] = Base::StringUtils::stringToDouble(token_results[11]);
 
                     try {
                         meshes.at(idValue).second = mat;
@@ -287,9 +288,9 @@ void Reader3MF::LoadVertices(XERCES_CPP_NAMESPACE_QUALIFIER DOMNodeList* nodes,
                         DOMNode* yAttr = attr->getNamedItem(XStr("y").unicodeForm());
                         DOMNode* zAttr = attr->getNamedItem(XStr("z").unicodeForm());
                         if (xAttr && yAttr && zAttr) {
-                            float x = std::stof(StrX(xAttr->getNodeValue()).c_str());
-                            float y = std::stof(StrX(yAttr->getNodeValue()).c_str());
-                            float z = std::stof(StrX(zAttr->getNodeValue()).c_str());
+                            float x = Base::StringUtils::stringToFloat(StrX(xAttr->getNodeValue()).c_str());
+                            float y = Base::StringUtils::stringToFloat(StrX(yAttr->getNodeValue()).c_str());
+                            float z = Base::StringUtils::stringToFloat(StrX(zAttr->getNodeValue()).c_str());
                             points.emplace_back(x, y, z);
                         }
                     }

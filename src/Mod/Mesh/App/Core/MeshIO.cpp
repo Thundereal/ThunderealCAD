@@ -54,6 +54,7 @@
 #include <Base/Reader.h>
 #include <Base/Sequencer.h>
 #include <Base/Stream.h>
+#include <Base/StringUtils.h>
 #include <Base/Tools.h>
 #include <Base/Writer.h>
 #include <zipios++/gzipoutputstream.h>
@@ -414,9 +415,9 @@ bool MeshInput::LoadSMF(std::istream& rstrIn)
 
     while (std::getline(rstrIn, line)) {
         if (boost::regex_match(line.c_str(), what, rx_p)) {
-            fX = (float)std::atof(what[1].first);
-            fY = (float)std::atof(what[4].first);
-            fZ = (float)std::atof(what[7].first);
+            fX = (float)Base::StringUtils::toDouble(what[1].first);
+            fY = (float)Base::StringUtils::toDouble(what[4].first);
+            fZ = (float)Base::StringUtils::toDouble(what[7].first);
             meshPoints.push_back(MeshPoint(Base::Vector3f(fX, fY, fZ)));
         }
         else if (boost::regex_match(line.c_str(), what, rx_f3)) {
@@ -1173,9 +1174,9 @@ bool MeshInput::LoadMeshNode(std::istream& rstrIn)
     while (std::getline(rstrIn, line)) {
         boost::algorithm::to_lower(line);
         if (boost::regex_match(line.c_str(), what, rx_p)) {
-            fX = (float)std::atof(what[1].first);
-            fY = (float)std::atof(what[4].first);
-            fZ = (float)std::atof(what[7].first);
+            fX = (float)Base::StringUtils::toDouble(what[1].first);
+            fY = (float)Base::StringUtils::toDouble(what[4].first);
+            fZ = (float)Base::StringUtils::toDouble(what[7].first);
             meshPoints.push_back(MeshPoint(Base::Vector3f(fX, fY, fZ)));
         }
         else if (boost::regex_match(line.c_str(), what, rx_f)) {
@@ -1255,15 +1256,15 @@ bool MeshInput::LoadAsciiSTL(std::istream& rstrIn)
     while (std::getline(rstrIn, line)) {
         boost::algorithm::to_upper(line);
         if (boost::regex_match(line.c_str(), what, rx_f)) {
-            fX = (float)std::atof(what[1].first);
-            fY = (float)std::atof(what[4].first);
-            fZ = (float)std::atof(what[7].first);
+            fX = (float)Base::StringUtils::toDouble(what[1].first);
+            fY = (float)Base::StringUtils::toDouble(what[4].first);
+            fZ = (float)Base::StringUtils::toDouble(what[7].first);
             clFacet.SetNormal(Base::Vector3f(fX, fY, fZ));
         }
         else if (boost::regex_match(line.c_str(), what, rx_p)) {
-            fX = (float)std::atof(what[1].first);
-            fY = (float)std::atof(what[4].first);
-            fZ = (float)std::atof(what[7].first);
+            fX = (float)Base::StringUtils::toDouble(what[1].first);
+            fY = (float)Base::StringUtils::toDouble(what[4].first);
+            fZ = (float)Base::StringUtils::toDouble(what[7].first);
             clFacet._aclPoints[ulVertexCt++].Set(fX, fY, fZ);
             if (ulVertexCt == 3) {
                 ulVertexCt = 0;
@@ -1558,9 +1559,9 @@ bool MeshInput::LoadNastran(std::istream& rstrIn)
             if (boost::regex_match(line.c_str(), what, rx_spaceDelimited)) {
                 // insert the read-in vertex into a map to preserve the order
                 index = std::atol(what[1].first) - 1;
-                mNode[index].x = (float)std::atof(what[2].first);
-                mNode[index].y = (float)std::atof(what[5].first);
-                mNode[index].z = (float)std::atof(what[8].first);
+                mNode[index].x = (float)Base::StringUtils::toDouble(what[2].first);
+                mNode[index].y = (float)Base::StringUtils::toDouble(what[5].first);
+                mNode[index].z = (float)Base::StringUtils::toDouble(what[8].first);
             }
             else {
                 // Classic NASTRAN uses a fixed 8 character field width:

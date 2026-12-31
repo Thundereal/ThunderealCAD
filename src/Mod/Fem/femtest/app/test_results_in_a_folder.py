@@ -107,6 +107,38 @@ class TestResultsInAFolder(unittest.TestCase):
                 found[name] = [re.findall(rb'NumberOfPoints="(\d+)"', text) for text in texts]
         return found
 
+    def testAFolderOfBeforeKeepsItsFile(self):
+        """The element closed before its text, as it was written: nothing of the object can be
+        read, and a save after another one was edited leaves the file as it is, also where
+        another build of the program saved the folder"""
+        for other in (True, False):
+            with self.subTest(other=other):
+                doc = self.made()
+                path = os.path.join(self.dir, "before%d" % other)
+                os.makedirs(path)
+                doc.saveAs(path)
+                FreeCAD.closeDocument(doc.Name)
+
+                def change(name, pattern, by):
+                    file = os.path.join(path, name)
+                    with open(file, "rb") as had:
+                        text, count = re.subn(pattern, by, had.read())
+                    self.assertEqual(count, 1, name)
+                    with open(file, "wb") as out:
+                        out.write(text)
+                    return text
+
+                had = change("Grid.xml", rb'<Data cdata="vtu">', rb'<Data cdata="vtu"/>')
+                if other:
+                    change("Document.xml", rb'(FolderOptions="[^"]*R)\d+', rb"\g<1>1")
+                doc = FreeCAD.openDocument(path)
+                for text in ("one", "two"):
+                    doc.After.String = text
+                    doc.save()
+                    with open(os.path.join(path, "Grid.xml"), "rb") as file:
+                        self.assertEqual(file.read(), had, text)
+                FreeCAD.closeDocument(doc.Name)
+
     def testWhatCannotBeReadGoesThroughAFolderToo(self):
         """Frames whose zip leads out of its folder are not unpacked and kept as they are in
         the file (register 968); through a folder they come back byte for byte"""

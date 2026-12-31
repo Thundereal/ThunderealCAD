@@ -533,6 +533,7 @@ void Property::keepPart(Base::LostDocFile piece)
     _lostDocFile->name = lostValueName();
     _lostDocFile->inXml = true;
     _lostDocFile->part = true;
+    lostSeen = true;
 }
 
 void Property::notePartOf(const std::string &others)

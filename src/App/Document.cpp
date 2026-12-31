@@ -10015,6 +10015,79 @@ private:
 };
 }
 
+namespace
+{
+/// The first few of these, for a sentence
+std::string listedNames(const std::set<std::string>& all)
+{
+    constexpr std::size_t most = 5;
+    std::string names;
+    std::size_t count = 0;
+    for (const auto& name : all) {
+        if (count++ < most) {
+            names += (names.empty() ? "" : ", ") + name;
+        }
+    }
+    if (count > most) {
+        names = sentence(QT_TRANSLATE_N_NOOP("App", "%1 and %n more"), {names},
+                         static_cast<int>(count - most));
+    }
+    return names;
+}
+
+/** Of which values a save wrote less than the file had that was opened: `without` those
+ * that could not be read nor be kept, and `partly` those read in part, whose object was
+ * changed since. Asked of the document and not of what writes it, which is the history
+ * too, and that writes only what has changed (register 1587, 1602).
+ */
+void findSavedShort(const Document& doc, std::set<std::string>& without,
+                    std::set<std::string>& partly)
+{
+    if (!Property::anyLost()) {
+        return;
+    }
+    // Each with the object it is told as: a view has the name of its own
+    std::vector<std::pair<const PropertyContainer*, const DocumentObject*>> owners;
+    owners.emplace_back(&doc, nullptr);
+    for (const auto obj : doc.getObjects()) {
+        owners.emplace_back(obj, obj);
+        if (const auto view = Document::viewOf(obj)) {
+            owners.emplace_back(view, obj);
+        }
+    }
+    std::vector<Property*> props;
+    for (const auto& each : owners) {
+        const auto owner = each.first;
+        const auto obj = each.second;
+        std::optional<std::string> others;
+        props.clear();
+        owner->getPropertyList(props);
+        for (const auto prop : props) {
+            if (prop->getContainer() != owner || prop->testStatus(Property::Transient)
+                || prop->testStatus(Property::PropTransient)) {
+                continue;
+            }
+            const auto name = [&]() {
+                return (obj ? obj->Label.getStrValue() + "." : std::string()) + prop->getName();
+            };
+            const auto piece = prop->unreadPiece();
+            const auto lost = prop->lostDocFile();
+            if (piece && piece->part) {
+                if (!others) {
+                    others = inputsDigest(*owner);
+                }
+                if (others->empty() || *others != piece->partOf) {
+                    partly.insert(name());
+                }
+            }
+            else if (lost && lost->inXml && !lost->xml) {
+                without.insert(name());
+            }
+        }
+    }
+}
+}  // namespace
+
 bool Document::saveToFile(const char* filename) const
 {
     ExpressionBlocker::check();
@@ -10544,23 +10617,29 @@ bool Document::saveToFile(const char* filename) const
     }
 
     if (!d->replacedTexts.empty()) {
-        constexpr std::size_t most = 5;
-        std::string names;
-        std::size_t count = 0;
-        for (const auto& name : d->replacedTexts) {
-            if (count++ < most) {
-                names += (names.empty() ? "" : ", ") + name;
-            }
-        }
-        if (count > most) {
-            names = sentence(QT_TRANSLATE_N_NOOP("App", "%1 and %n more"), {names},
-                             static_cast<int>(count - most));
-        }
         const std::string text = sentence(
             QT_TRANSLATE_NOOP("App", "'%1' was saved. Some characters in its texts have no room in "
                               "a document: a line's end, a blank or a mark stands for each in "
                               "what is saved, in %2."),
-            {Label.getStrValue(), names});
+            {Label.getStrValue(), listedNames(d->replacedTexts)});
+        Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
+    }
+    std::set<std::string> without;
+    std::set<std::string> partly;
+    findSavedShort(*this, without, partly);
+    if (!without.empty()) {
+        const std::string text = sentence(
+            QT_TRANSLATE_NOOP("App", "'%1' was saved without these values, which could not be "
+                              "read when it was opened, nor be kept as they were: %2."),
+            {Label.getStrValue(), listedNames(without)});
+        Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
+    }
+    if (!partly.empty()) {
+        const std::string text = sentence(
+            QT_TRANSLATE_NOOP("App", "'%1' was saved with only the part of these values that "
+                              "could be read when it was opened, as their objects were changed "
+                              "since: %2."),
+            {Label.getStrValue(), listedNames(partly)});
         Base::Console().translatedUserWarning(Label.getStrValue(), "%s\n", text.c_str());
     }
 
@@ -11547,11 +11626,17 @@ void Document::keepUnreadViews(const std::function<std::string()>& text)
         auto& value = *values.at(each.first);
         std::string why;
         auto piece = keptPiece(std::move(each.second), from, why);
-        if (piece.xml) {
-            value.kept = true;
-            piece.part = value.part;
-            d->unreadViews.push_back({value.id, value.property, std::move(piece)});
+        if (!piece.xml && value.part) {
+            continue;
         }
+        if (!why.empty()) {
+            FC_WARN(value.label << '.' << value.property << " of the view could not be read, nor "
+                    "be kept as it was, as " << why);
+        }
+        // Without its text it is lost all the same, and marked, so that a save says so
+        value.kept = piece.xml != nullptr;
+        piece.part = value.part;
+        d->unreadViews.push_back({value.id, value.property, std::move(piece)});
     }
 }
 

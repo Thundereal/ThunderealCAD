@@ -524,11 +524,8 @@ void PropertyContainer::Save (Base::Writer &writer) const
                 others = inputsDigest(*this);
             }
             if (others->empty() || *others != piece->partOf) {
+                // Said once the save is done (Document::saveToFile())
                 piece = nullptr;
-                if (!writer.isCapturing()) {
-                    FC_WARN(it.second->getFullName() << " was read in part, and its owner was "
-                            "changed: what is saved is what was read");
-                }
             }
         }
         const Base::LostDocFile* lost = piece ? piece : it.second->lostDocFile();
@@ -574,10 +571,6 @@ void PropertyContainer::Save (Base::Writer &writer) const
                                FileBlobManager::referrerOf(it.second));
                 }
                 else {
-                    if (lost && lost->inXml && !writer.isCapturing()) {
-                        FC_WARN(it.second->getFullName() << " could not be read, nor be kept as "
-                                "it was: what is saved is without it, and says so");
-                    }
                     it.second->Save(writer);
                 }
             }

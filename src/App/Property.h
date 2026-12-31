@@ -549,7 +549,8 @@ public:
     void notePartOf(const std::string &others);
     /// Whose value is lost, and that it is, for who sees the document
     std::string whyLost() const;
-    /// Whether any value ever was, in this process: what asks each object first
+    /// Whether any value ever was, or was read in part, in this process: what asks each
+    /// object first
     static bool anyLost();
     /** Asked where the value is read: throws where it is lost and the reader is
      * an object being made anew (DocumentObject::executingObject()).

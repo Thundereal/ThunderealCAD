@@ -165,6 +165,7 @@ protected:
         TopoShape all;      ///< the nearest and what is joined to it, or null
         TopoShape nearest;  ///< the nearest alone, or null
         bool wholeObject = false;
+        bool tooMany = false;   ///< more than are given to BRepFeat_MakePrism
     };
 
     /**

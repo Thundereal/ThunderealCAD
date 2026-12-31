@@ -47,6 +47,8 @@
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>
+#include <gp_Ax3.hxx>
+#include <gp_Trsf.hxx>
 
 #include <Mod/Part/App/Tools.h>
 
@@ -110,24 +112,6 @@ std::vector<std::size_t> shareLines(const std::vector<TopoDS_Shape> &faces)
         shares[i] = std::min(linesPerFace, 1 + static_cast<std::size_t>(more));
     }
     return shares;
-}
-
-/// Those of the faces an extrusion of the profile can meet
-std::vector<TopoShape> facesInReach(const TopoShape &profile, const TopoShape &faces, const gp_Vec &length)
-{
-    Bnd_Box reach;
-    BRepBndLib::Add(profile.getShape(), reach, Standard_False);
-    gp_Trsf trsf;
-    trsf.SetTranslation(length);
-    reach.Add(reach.Transformed(trsf));
-    std::vector<TopoShape> met;
-    for (const auto &face : faces.getSubTopoShapes(TopAbs_FACE)) {
-        Bnd_Box own;
-        BRepBndLib::Add(face.getShape(), own, Standard_False);
-        if (!own.IsOut(reach))
-            met.push_back(face);
-    }
-    return met;
 }
 
 /// Beyond the faces, wherever the profile is; null for a face without limits
@@ -267,6 +251,39 @@ Place placeOf(const TopoDS_Shape &face, const TopoShape &profile, const gp_Vec &
 
 } // anonymous namespace
 
+std::vector<TopoShape> PartDesign::facesInReach(const TopoShape &profile,
+                                                const TopoShape &faces,
+                                                const gp_Dir &dir)
+{
+    const std::vector<TopoShape> all = faces.getSubTopoShapes(TopAbs_FACE);
+    const gp_Vec length = lengthBeyond(profile, faces, dir);
+    if (length.Magnitude() <= 0)
+        return all;
+    // Turned so that the extrusion runs along an axis: a slanted one would
+    // have a box that holds nearly everything
+    gp_Trsf turn;
+    turn.SetTransformation(gp_Ax3(gp_Pnt(), dir));
+    const TopLoc_Location along(turn);
+    std::vector<Bnd_Box> reach;
+    for (const auto &part : profile.getSubShapes(TopAbs_FACE)) {
+        Bnd_Box box;
+        BRepBndLib::Add(part.Moved(along), box, Standard_False);
+        gp_Trsf trsf;
+        trsf.SetTranslation(gp_Vec(0, 0, length.Magnitude()));
+        box.Add(box.Transformed(trsf));
+        reach.push_back(box);
+    }
+    std::vector<TopoShape> met;
+    for (const auto &face : all) {
+        Bnd_Box own;
+        BRepBndLib::Add(face.getShape().Moved(along), own, Standard_False);
+        if (std::any_of(reach.begin(), reach.end(),
+                        [&](const Bnd_Box &box) { return !own.IsOut(box); }))
+            met.push_back(face);
+    }
+    return met;
+}
+
 ExtrusionEnd::ExtrusionEnd(const TopoShape &profile, const TopoShape &faces, const gp_Dir &dir)
 {
     const std::vector<TopoDS_Shape> parts = profile.getSubShapes(TopAbs_FACE);
@@ -275,7 +292,8 @@ ExtrusionEnd::ExtrusionEnd(const TopoShape &profile, const TopoShape &faces, con
     TopoShape met(faces);
     const gp_Vec length = lengthBeyond(profile, faces, dir);
     if (length.Magnitude() > 0) {
-        const std::vector<TopoShape> reached = facesInReach(profile, faces, length);
+        const std::vector<TopoShape> reached =
+            PartDesign::facesInReach(profile, faces, dir);
         if (reached.empty())
             return;
         met = TopoShape().makECompound(reached);
@@ -381,7 +399,7 @@ TopoShape PartDesign::extrudeAndSplit(const TopoShape &profile,
         return TopoShape();
 
     // copies, for they may be the base's own
-    for (const auto &face : facesInReach(profile, faces, length))
+    for (const auto &face : PartDesign::facesInReach(profile, faces, dir))
         sources.push_back(face.makECopy());
     if (sources.size() == solids)
         return TopoShape();

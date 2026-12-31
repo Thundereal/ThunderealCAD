@@ -71,6 +71,15 @@ Part::TopoShape extrudeAndSplit(const Part::TopoShape &profile,
                                 const gp_Dir &dir,
                                 const App::StringHasherRef &hasher);
 
+/** Of many faces those that an extrusion of the profile can meet, each part of
+ * the profile by itself
+ *
+ * All of them where one has no limits.
+ */
+std::vector<Part::TopoShape> facesInReach(const Part::TopoShape &profile,
+                                          const Part::TopoShape &faces,
+                                          const gp_Dir &dir);
+
 } // namespace PartDesign
 
 #endif // PARTDESIGN_EXTRUDE_UNTIL_H

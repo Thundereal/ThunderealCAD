@@ -22,6 +22,11 @@
 
 
 #include "PreCompiled.h"
+
+#include <algorithm>
+#include <chrono>
+#include <functional>
+#include <vector>
 #ifndef _PreComp_
 # include <BOPTools_AlgoTools3D.hxx>
 # include <BRepGProp.hxx>
@@ -71,6 +76,11 @@ App::PropertyAngle::Constraints FeatureExtrude::floatAngle = { -maxAngle, maxAng
 const char* FeatureExtrude::SideTypeEnums[] = {"One side", "Two sides", "Symmetric", nullptr};
 
 namespace {
+
+/// Up to more faces than this the prism is not BRepFeat_MakePrism's. A main
+/// program's stack holds the calls for some three thousand on Linux, and may be
+/// an eighth of that elsewhere.
+constexpr std::size_t manyFaces = 200;
 
 bool isUpToMethod(const std::string &method)
 {
@@ -792,11 +802,26 @@ int FeatureExtrude::getUpToShape(TopoShape &upToShape,
         dir.Reverse();
         cfaces = Part::findAllFacesCutBy(upToShape, start, dir);
         lookFromWithin();
+        // None that way either, but another part of the profile may meet some
+        // the way it was asked for
+        const gp_Dir asked = dir.Reversed();
+        if (cfaces.empty() && !facesInReach(sketchshape, upToShape, asked).empty())
+            dir = asked;
     }
     several.wholeObject = faceCount == 0
         || (side.method == "UpToShape" && isWholeObject(side.upToShape.getSubValues()));
+    // Of a solid of many small faces (a mesh made a solid) only what the
+    // profile can meet: BRepFeat_MakePrism takes time by faces times faces,
+    // and LocOpe_BuildShape a call within a call for each, until the stack is
+    // full (1600)
+    if (upToShape.countSubShapes(TopAbs_FACE) > manyFaces) {
+        const std::vector<TopoShape> reached = facesInReach(sketchshape, upToShape, dir);
+        if (!reached.empty())
+            upToShape = TopoShape().makECompound(reached);
+    }
     if (cfaces.empty()) {
         several.all = upToShape;
+        several.tooMany = upToShape.countSubShapes(TopAbs_FACE) > manyFaces;
         return faceCount;
     }
 
@@ -843,6 +868,7 @@ int FeatureExtrude::getUpToShape(TopoShape &upToShape,
     // The near and the far face may be the walls of a step, that both stop
     // the prism, or one and the same round face
     several.all.makECompound(all);
+    several.tooMany = all.size() > manyFaces;
     several.nearest = nearFace->face;
     // One face left is given as the face: a compound of one face does not
     // stop the prism, which ran through all
@@ -869,7 +895,7 @@ TopoShape FeatureExtrude::makePrismUntil(const TopoShape &base,
     // Up to several faces BRepFeat_MakePrism may give a prism that goes on
     // behind them, or a loose piece of it, and call that done. So it is looked
     // at where the prism ends. If not at the faces, it is made with all of
-    // them, then with the nearest alone, and refused last (1597).
+    // them, then with the nearest alone, then otherwise, and refused last (1597).
     const ExtrusionEnd end(profile, several.all, dir);
     // A way that fails leaves it to the next. Not one that was broken off, or
     // had no memory, nor one that met a frozen input: the feature is made
@@ -902,29 +928,46 @@ TopoShape FeatureExtrude::makePrismUntil(const TopoShape &base,
         }
         return TopoShape();
     };
-    for (const TopoShape *until : {&upToShape, &several.all, &several.nearest}) {
-        if (until->isNull())
-            continue;
-        TopoShape prism = attempt([&]() {
-            TopoShape res = make(*until);
-            const bool right = mode == TopoShape::PrismMode::CutFromBase ? end.isRight(base, res)
-                                                                        : end.isRight(res);
-            return right ? res : TopoShape();
-        });
-        if (!prism.isNull())
-            return prism;
-    }
-    // Then a longer one, cut off by the faces themselves
-    TopoShape prism = attempt([&]() {
+    auto upTo = [&](const TopoShape &until) {
+        TopoShape res = make(until);
+        const bool right = mode == TopoShape::PrismMode::CutFromBase ? end.isRight(base, res)
+                                                                    : end.isRight(res);
+        return right ? res : TopoShape();
+    };
+    // A longer one, cut off by the faces themselves (1598)
+    auto split = [&]() {
         const auto &hasher = getDocument()->getStringHasher();
         TopoShape res = extrudeAndSplit(profile, several.all, dir, hasher);
         if (res.isNull() || !end.isRight(res))
             return TopoShape();
         return mode == TopoShape::PrismMode::CutFromBase ? TopoShape(0, hasher).makECut({base, res})
                                                          : res;
-    });
-    if (!prism.isNull())
-        return prism;
+    };
+    std::vector<std::function<TopoShape()>> ways;
+    if (several.tooMany)
+        ways = {split, [&]() { return upTo(several.nearest); }};
+    else
+        ways = {[&]() { return upTo(upToShape); },
+                [&]() { return upTo(several.all); },
+                [&]() { return upTo(several.nearest); },
+                split};
+
+    // No more tries after ten times what the first took, but ten seconds at
+    // least and a minute at most
+    using Clock = std::chrono::steady_clock;
+    const Clock::time_point begin = Clock::now();
+    std::chrono::duration<double> limit(0);
+    for (const auto &way : ways) {
+        const std::chrono::duration<double> gone = Clock::now() - begin;
+        if (&way == &ways[1])
+            limit = std::clamp(gone * 10, std::chrono::duration<double>(10),
+                               std::chrono::duration<double>(60));
+        if (&way != &ways[0] && gone > limit)
+            break;
+        TopoShape prism = attempt(way);
+        if (!prism.isNull())
+            return prism;
+    }
     if (several.wholeObject)
         THROWM(Base::CADKernelError, QT_TRANSLATE_NOOP("Exception",
                "Unable to reach the selected shape, please select faces"))

@@ -28,6 +28,7 @@ import Mesh
 import Part
 
 from .LostFileSaveTest import LostFileSaveTest as _Base
+from .LostFileSaveTest import _Heard
 
 # By property of the object Held: the value, and in its text the damage
 VALUES = {
@@ -126,6 +127,13 @@ class UnreadPieceTest(_Base):
         self.assertTrue(doc.Held.isValid(), doc.Held.getStatusString())
         FreeCAD.closeDocument(doc.Name)
 
+    def assertTold(self, heard, what, *names):
+        """A save says `what` once, of these; without any it does not"""
+        told = [line for line in heard.lines if what in line]
+        self.assertEqual(len(told), 1 if names else 0, heard.lines)
+        for name in names:
+            self.assertIn(name, told[0])
+
     def testItIsSaidAndWhatFollowsIsRead(self):
         for form, name in self.cases():
             with self.subTest(form=form, name=name):
@@ -208,7 +216,9 @@ class UnreadPieceTest(_Base):
                 path = self.path("target" + (".TStd" if form == "file" else ""))
                 if form == "folder":
                     os.makedirs(path)
-                doc.saveCopy(path)
+                with _Heard() as heard:
+                    doc.saveCopy(path)
+                self.assertTold(heard, "was saved without", held.Label + ".Length")
                 self.assertEqual(self.text(path).count(' unread="1"'), 1)
                 again = FreeCAD.openDocument(path)
                 again.Held.touch()
@@ -218,13 +228,17 @@ class UnreadPieceTest(_Base):
                 again.Held.Width = 6
                 again.recompute()
                 self.assertAlmostEqual(again.Held.Shape.Volume, volume)
-                again.save()
+                with _Heard() as heard:
+                    again.save()
+                self.assertTold(heard, "was saved without", again.Held.Label + ".Length")
                 self.assertEqual(self.text(path).count(' unread="1"'), 1)
                 again.Held.Length = 2
                 again.recompute()
                 self.assertTrue(again.Held.isValid(), again.Held.getStatusString())
                 self.assertAlmostEqual(again.Held.Shape.Volume, 36)
-                again.save()
+                with _Heard() as heard:
+                    again.save()
+                self.assertTold(heard, "was saved without")
                 self.assertNotIn(' unread="1"', self.text(path))
                 FreeCAD.closeDocument(again.Name)
         held.Length = 2
@@ -386,16 +400,22 @@ class UnreadPieceTest(_Base):
         doc = FreeCAD.openDocument(path)
         self.assertEqual(doc.Held.GeometryCount, 2)
         doc.Held.Label = "Renamed"
-        doc.save()
+        with _Heard() as heard:
+            doc.save()
+        self.assertTold(heard, "was saved with only the part")
         self.assertEqual(self.piece(path, "Geometry"), had)
         doc.UndoMode = 1
         doc.openTransaction("Constrain")
         doc.Held.renameConstraint(0, "Width")
         doc.commitTransaction()
-        doc.save()
+        with _Heard() as heard:
+            doc.save()
+        self.assertTold(heard, "was saved with only the part", "Renamed.Geometry")
         self.assertNotEqual(self.piece(path, "Geometry"), had)
         doc.undo()
-        doc.save()
+        with _Heard() as heard:
+            doc.save()
+        self.assertTold(heard, "was saved with only the part")
         self.assertEqual(self.piece(path, "Geometry"), had, "undone")
 
     def tails(self, path, name, had, other):

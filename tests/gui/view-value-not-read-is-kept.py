@@ -8,9 +8,12 @@ A box and a cylinder, the box with a line width of its own, saved in a file and 
 the width damaged in it so that its reader throws. Opened with the views read at once and
 after the open, in slices. Claims: what follows it in the record is read; saved after an
 edit, of the view and of the object, the width stands there as it was found; that repaired,
-it is read; given a value, that one is saved, and the damaged text is gone.
+it is read; given a value, that one is saved, and the damaged text is gone. One that was lost
+before the file was saved, which says so, is told by each save, once and by name, until it is
+given a value.
 """
 import os
+import re
 import time
 import traceback
 import zipfile
@@ -103,6 +106,40 @@ def saved(path):
     closed(doc)
 
 
+def left(save):
+    """What a save says it was done without"""
+    lines = []
+
+    def hear(_who, message, level, *_rest):
+        if str(level) == "Warning" and "was saved without" in message:
+            lines.append(message.strip())
+
+    FreeCAD.Console.AttachObserver(hear)
+    try:
+        save()
+    finally:
+        FreeCAD.Console.DetachObserver(hear)
+    return lines
+
+
+def lost(label, path):
+    saved(path)
+    now, count = re.subn(r'(<Property name="LineWidth" [^>]*)>', r'\1 unread="1">', text(path),
+                         count=1)
+    if not check(label + ": the width is marked", count == 1):
+        return
+    write(path, now)
+    doc = opened(path)
+    doc.Box.ViewObject.PointSize = 5
+    lines = left(doc.save)
+    check(label + ": a save says that it is without it, once",
+          len(lines) == 1 and "Box.LineWidth" in lines[0], lines)
+    doc.Box.ViewObject.LineWidth = 3
+    lines = left(doc.save)
+    check(label + ": given a value, it says nothing", not lines, lines)
+    closed(doc)
+
+
 def one(label, path):
     saved(path)
     whole = text(path)
@@ -151,6 +188,7 @@ def run():
                 label = "%s, %s" % (form, "in slices" if progressive else "at once")
                 name = "views%d" % progressive + (".TStd" if form == "file" else "")
                 one(label, os.path.join(OUT, name))
+                lost(label, os.path.join(OUT, "lost-" + name))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

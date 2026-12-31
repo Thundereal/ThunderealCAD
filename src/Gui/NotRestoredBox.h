@@ -50,8 +50,23 @@ QStringList notRestoredNames(const App::Document& doc, const std::vector<App::No
 void showNotRestored(QWidget* parent, const QString& title, const QString& first,
                      const QStringList& names, const QString& last);
 
-/// Say it of documents that are opened, once for all that open together
+/** Say it of documents that are opened, once for all that open together: of those the
+ * user opens. One that a script opens has the report view, as nobody may be there to
+ * close a box (register 1620).
+ */
 void watchLostValues();
+
+/// While one lives, a document that is opened is opened by the user, but for one that a
+/// script opens within. As in Application::open(), which says it for itself
+class OpenedByUser
+{
+public:
+    OpenedByUser();
+    ~OpenedByUser();
+    OpenedByUser(const OpenedByUser&) = delete;
+    OpenedByUser& operator=(const OpenedByUser&) = delete;
+    static bool active();
+};
 
 }  // namespace Gui
 

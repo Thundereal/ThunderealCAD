@@ -25,6 +25,7 @@
 
 #ifndef _PreComp_
 #include <algorithm>
+#include <cstring>
 #include <map>
 #include <set>
 #include <string>
@@ -92,6 +93,29 @@ void Gui::showNotRestored(QWidget* parent, const QString& title, const QString& 
 
 namespace
 {
+int openedByUser = 0;
+}
+
+OpenedByUser::OpenedByUser()
+{
+    ++openedByUser;
+}
+
+OpenedByUser::~OpenedByUser()
+{
+    --openedByUser;
+}
+
+bool OpenedByUser::active()
+{
+    // A script among the files that the program is given opens for itself
+    return App::Document::KeepIncomplete::active()
+        || (openedByUser > 0
+            && std::strcmp(App::Application::InvocationScope::current(), "script") != 0);
+}
+
+namespace
+{
 
 /** Collects the documents that are not as they were saved, and says so once
  * nothing more comes: a shape is read when it is first drawn, after the open,
@@ -112,6 +136,13 @@ public:
         auto& app = App::GetApplication();
         app.signalFinishRestoreDocument.connect([this](const App::Document& doc) {
             _told.erase(doc.getName());
+            // Kept as long as it is open: a shape is read when it is first drawn
+            if (OpenedByUser::active()) {
+                _byUser.insert(doc.getName());
+            }
+            else {
+                _byUser.erase(doc.getName());
+            }
             note(doc);
         });
         app.signalLostValue.connect([this](const App::DocumentObject& obj) {
@@ -121,6 +152,7 @@ public:
         });
         app.signalDeleteDocument.connect([this](const App::Document& doc) {
             _told.erase(doc.getName());
+            _byUser.erase(doc.getName());
         });
         _timer.setSingleShot(true);
         QObject::connect(&_timer, &QTimer::timeout, [this]() { say(); });
@@ -129,13 +161,12 @@ public:
 private:
     void note(const App::Document& doc)
     {
-        _docs.insert(doc.getName());
-        // Whoever opens it by the window asked for it, and is told; a script
-        // has the report view
-        if (App::Document::KeepIncomplete::active()) {
-            _byWindow.insert(doc.getName());
+        // Who opens it by the window asked for it, and is told; a script has the
+        // report view
+        if (_byUser.count(doc.getName())) {
+            _docs.insert(doc.getName());
+            _timer.start(500);
         }
-        _timer.start(500);
     }
 
     /// Whether the user can get to it: it has a view, or one that has depends on it
@@ -201,7 +232,6 @@ private:
         }
         QStringList names;
         Kinds kinds;
-        const auto byWindow = std::exchange(_byWindow, {});
         for (const auto& name : std::exchange(_docs, {})) {
             auto doc = App::GetApplication().getDocument(name.c_str());
             if (!doc || !isShown(doc)) {
@@ -210,7 +240,7 @@ private:
             auto lost = doc->lostValues();
             kinds.kept = kinds.kept || !lost.empty();
             // One that is a part of its file says so in a box of its own
-            if (byWindow.count(name) && doc->incompleteOf().empty()) {
+            if (doc->incompleteOf().empty()) {
                 const auto more = doc->notRead();
                 for (const auto& each : more) {
                     (each.link                   ? kinds.links
@@ -238,7 +268,7 @@ private:
     }
 
     std::set<std::string> _docs;
-    std::set<std::string> _byWindow;
+    std::set<std::string> _byUser;
     std::map<std::string, std::set<std::pair<long, std::string>>> _told;
     QTimer _timer;
 };

@@ -116,6 +116,7 @@
 #include "DlgDocumentPermissions.h"
 #include "WorkerIndicator.h"
 #include "NotificationArea.h"
+#include "NotRestoredBox.h"
 #include "OpenEdits.h"
 #include "OverlayManager.h"
 #include "ProgressBar.h"
@@ -2731,6 +2732,7 @@ void MainWindow::processMessages(const QList<QByteArray> & msg)
             if (it.startsWith(action))
                 files.emplace_back(it.mid(action.size()).constData());
         }
+        const OpenedByUser byUser;
         files = App::Application::processFiles(files);
         for (const auto & file : files) {
             QString filename = QString::fromUtf8(file.c_str(), file.size());
@@ -2773,6 +2775,7 @@ void MainWindow::delayedStartup()
     // processing all command line files
     try {
         std::list<std::string> files = App::Application::getCmdLineFiles();
+        const OpenedByUser byUser;
         files = App::Application::processFiles(files);
         for (const auto & file : files) {
             QString filename = QString::fromUtf8(file.c_str(), file.size());

@@ -90,6 +90,7 @@
 #include "Widgets.h"
 #include "ExpressionCompleter.h"
 #include "MetaTypes.h"
+#include "NotRestoredBox.h"
 #include "Action.h"
 #include "SelectionView.h"
 #include "PieMenu.h"
@@ -4937,6 +4938,7 @@ void TreeWidget::onReloadDoc() {
     auto docitem = static_cast<DocumentItem*>(this->contextItem);
     App::Document* doc = docitem->document()->getDocument();
     std::string name = doc->FileName.getValue();
+    const OpenedByUser byUser;
     Application::Instance->reopen(doc);
     for(auto &v : DocumentMap) {
         if(name == v.first->getDocument()->FileName.getValue()) {

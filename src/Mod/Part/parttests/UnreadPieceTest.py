@@ -283,6 +283,41 @@ class UnreadPieceTest(_Base):
                 FreeCAD.closeDocument(doc.Name)
                 self.assertEqual(self.piece(path, name), other)
 
+    def testAShapeUnderAnotherName(self):
+        """Its reader asks for the end of the element too, which is not there: that is no end of
+        all that follows"""
+        for form in ("file", "folder"):
+            with self.subTest(form=form):
+                doc = FreeCAD.newDocument("Shapes")
+                held = doc.addObject("App::FeaturePython", "Held")
+                held.addProperty("Part::PropertyPartShape", "Solid")
+                held.addProperty("App::PropertyString", "Zlast")
+                held.Solid, held.Zlast = Part.makeCylinder(3, 7), "last"
+                doc.addObject("App::FeatureTest", "After").String = "after"
+                doc.recompute()
+                path = self.path("shape" + (".TStd" if form == "file" else ""))
+                if form == "folder":
+                    os.makedirs(path)
+                doc.saveAs(path)
+                FreeCAD.closeDocument(doc.Name)
+                right = self.piece(path, "Solid")
+                self.assertEqual(right.count("<Part "), 1, right)
+                wrong = right.replace("<Part ", "<NewPart ").replace("</Part>", "</NewPart>")
+                self.write(path, self.text(path).replace(right, wrong))
+                doc = FreeCAD.openDocument(path)
+                self.assertIn("stored Solid cannot be read", doc.Held.getStatusString())
+                self.assertEqual((doc.Held.Zlast, doc.After.String), ("last", "after"))
+                doc.Held.Zlast = "edited"
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                self.assertEqual(self.piece(path, "Solid"), wrong)
+                self.write(path, self.text(path).replace(wrong, right))
+                doc = FreeCAD.openDocument(path)
+                self.assertAlmostEqual(doc.Held.Solid.Volume, 9 * 7 * 3.141592653589793, 5)
+                self.assertEqual(doc.Held.Zlast, "edited")
+                self.assertTrue(doc.Held.isValid(), doc.Held.getStatusString())
+                FreeCAD.closeDocument(doc.Name)
+
     def testAListWithSomeOfItsItems(self):
         """It says how many it has and has fewer: words, which have an element each, and
         numbers, which are read out of one stream. It could not be read, and all that is

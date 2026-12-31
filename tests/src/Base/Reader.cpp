@@ -19,6 +19,7 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 #include <zipios++/zipinputstream.h>
@@ -1027,4 +1028,38 @@ TEST_F(ReaderTest, anElementThatHasEndedDoesNotEndByItsMark)
 
     // Assert
     EXPECT_THROW(Reader()->readEndElement("item", &item), Base::XMLParseException);  // NOLINT
+}
+
+// An element that is not there has no end either: looked for, it was found with another value,
+// or not before the document's end, and all that followed was lost (register 1602)
+TEST_F(ReaderTest, anElementThatIsNotThere)
+{
+    std::istringstream text("<?xml version='1.0' encoding='utf-8'?>\n<Doc>\n"
+                            "<Property name='a'>\n<New value='1'/>\n</Property>\n"
+                            "<Property name='b'/>\n"
+                            "<Property name='c'>\n<Old value='3'>\n</Old>\n</Property>\n"
+                            "</Doc>\n");
+    Base::XMLReader reader("Doc.xml", text);
+    reader.readElement("Doc");
+    int guard {};
+    for (const std::string name : {"a", "b"}) {
+        reader.readElement("Property", &guard);
+        EXPECT_EQ(std::string(reader.getAttribute("name")), name);
+        reader.watchMissed();
+        for (int i = 0; i < 2; ++i) {
+            reader.readElement("Old");
+            EXPECT_FALSE(reader.hasAttribute("value")) << name;
+        }
+        reader.readEndElement("Old");
+        // Nothing is missing where there is nothing
+        EXPECT_EQ(reader.takeMissed().element, name == "a" ? "Old" : "");
+        reader.readEndElement("Property", &guard);
+    }
+    reader.readElement("Property", &guard);
+    EXPECT_EQ(std::string(reader.getAttribute("name")), "c");
+    reader.readElement("Old");
+    EXPECT_EQ(reader.getAttributeAsInteger("value"), 3);
+    reader.readEndElement("Old");
+    reader.readEndElement("Property", &guard);
+    reader.readEndElement("Doc");
 }

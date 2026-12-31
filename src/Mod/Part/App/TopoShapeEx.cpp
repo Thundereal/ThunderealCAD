@@ -3440,12 +3440,10 @@ TopoShape &TopoShape::makEOffset2D(const TopoShape &shape, double offset, JoinTy
     return makECompound(shapesToReturn,op,forceOutputCompound);
 }
 
-namespace {
-/// An offset's failure in words, thrown as a CADKernelError
-[[noreturn]] void throwOffsetError(const char *what, BRepOffset_Error error)
+std::string Part::offsetErrorText(int error)
 {
     const char *why = nullptr;
-    switch(error) {
+    switch(static_cast<BRepOffset_Error>(error)) {
     case BRepOffset_BadNormalsOnGeometry:
         why = "a face has no normal somewhere";
         break;
@@ -3480,9 +3478,14 @@ namespace {
     default:
         break;
     }
-    if(why)
-        FC_THROWM(Base::CADKernelError, what << " failed: " << why);
-    FC_THROWM(Base::CADKernelError, what << " failed (offset error " << int(error) << ")");
+    return why ? std::string(why) : "offset error " + std::to_string(error);
+}
+
+namespace {
+/// An offset's failure in words, thrown as a CADKernelError
+[[noreturn]] void throwOffsetError(const char *what, BRepOffset_Error error)
+{
+    FC_THROWM(Base::CADKernelError, what << " failed: " << Part::offsetErrorText(int(error)));
 }
 } // anonymous namespace
 

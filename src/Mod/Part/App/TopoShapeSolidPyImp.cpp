@@ -24,6 +24,7 @@
 
 #ifndef _PreComp_
 # include <BRepBuilderAPI_MakeSolid.hxx>
+# include <BRepCheck_Analyzer.hxx>
 # include <BRepClass3d.hxx>
 # include <BRepGProp.hxx>
 # include <BRepLib.hxx>
@@ -277,16 +278,28 @@ PyObject* TopoShapeSolidPy::offsetFaces(PyObject *args) const
         xp.Next();
     }
 
+    // The builder takes a face for granted
+    const auto setOffset = [&builder](PyObject* item, double value) {
+        if (PyObject_TypeCheck(item, &(Part::TopoShapePy::Type))) {
+            const TopoDS_Shape& face = static_cast<TopoShapePy*>(item)->getTopoShapePtr()->getShape();
+            if (!face.IsNull() && face.ShapeType() == TopAbs_FACE) {
+                builder.SetOffsetOnFace(TopoDS::Face(face), value);
+                return true;
+            }
+        }
+        PyErr_SetString(PyExc_TypeError, "Only faces can be moved: something given is not a face");
+        return false;
+    };
+
     bool paramOK = false;
     if (PyArg_ParseTuple(args, "Od", &obj,&offset)) {
         paramOK = true;
         Py::Sequence list(obj);
         for (Py::Sequence::iterator it = list.begin(); it != list.end(); ++it) {
-            if (PyObject_TypeCheck((*it).ptr(), &(Part::TopoShapePy::Type))) {
-                // set offset of the requested faces
-                Py::Object pyItem(*it);
-                const TopoDS_Shape& face = static_cast<TopoShapePy*>(pyItem.ptr())->getTopoShapePtr()->getShape();
-                builder.SetOffsetOnFace(TopoDS::Face(face), offset);
+            // set offset of the requested faces
+            Py::Object pyItem(*it);
+            if (!setOffset(pyItem.ptr(), offset)) {
+                return nullptr;
             }
         }
     }
@@ -296,11 +309,10 @@ PyObject* TopoShapeSolidPy::offsetFaces(PyObject *args) const
         paramOK = true;
         Py::Dict dict(obj);
         for (Py::Dict::iterator it = dict.begin(); it != dict.end(); ++it) {
-            if (PyObject_TypeCheck((*it).first.ptr(), &(Part::TopoShapePy::Type))) {
-                // set offset of the requested faces
-                const TopoDS_Shape& face = static_cast<TopoShapePy*>((*it).first.ptr())->getTopoShapePtr()->getShape();
-                Standard_Real value = (double)Py::Float((*it).second.ptr());
-                builder.SetOffsetOnFace(TopoDS::Face(face), value);
+            // set offset of the requested faces
+            Standard_Real value = (double)Py::Float((*it).second.ptr());
+            if (!setOffset((*it).first.ptr(), value)) {
+                return nullptr;
             }
         }
     }
@@ -312,6 +324,20 @@ PyObject* TopoShapeSolidPy::offsetFaces(PyObject *args) const
 
     try {
         builder.MakeOffsetShape();
+        // Not done, there is an empty shape, or whatever it had come to (register 1624)
+        std::string why;
+        if (!builder.IsDone() || builder.Shape().IsNull()) {
+            why = offsetErrorText(int(builder.Error()));
+        }
+        else if (!BRepCheck_Analyzer(builder.Shape()).IsValid()
+                 && BRepCheck_Analyzer(shape).IsValid()) {
+            // One that was not valid before may be no worse
+            why = "what the kernel made of it is not valid";
+        }
+        if (!why.empty()) {
+            PyErr_SetString(PartExceptionOCCError, ("Moving the faces failed: " + why).c_str());
+            return nullptr;
+        }
         const TopoDS_Shape& offsetshape = builder.Shape();
 #ifndef FC_NO_ELEMENT_MAP
         TopoShape res;

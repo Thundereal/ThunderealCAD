@@ -40,6 +40,7 @@
 #include <TopLoc_Location.hxx>
 #include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
+#include <string>
 #include <vector>
 
 
@@ -246,6 +247,9 @@ public:
      */
     static bool isConcave(const TopoDS_Face& face, const gp_Pnt& pointOfView, const gp_Dir& direction);
 };
+
+/// Why the kernel did not make an offset (a BRepOffset_Error), in words
+PartExport std::string offsetErrorText(int error);
 
 } //namespace Part
 

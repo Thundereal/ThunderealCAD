@@ -309,9 +309,10 @@ void PropertyCurvatureList::restoreXML(Base::XMLReader &reader)
     auto &s = reader.beginCharStream();
     std::vector<CurvatureInfo> values;
     Base::readItems(s, values, count, [&s](CurvatureInfo &v) {
+        // In the order of saveXML(), the direction of the largest first
         for (float *value : {&v.fMaxCurvature, &v.fMinCurvature,
-                             &v.cMinCurvDir.x, &v.cMinCurvDir.y, &v.cMinCurvDir.z,
-                             &v.cMaxCurvDir.x, &v.cMaxCurvDir.y, &v.cMaxCurvDir.z})
+                             &v.cMaxCurvDir.x, &v.cMaxCurvDir.y, &v.cMaxCurvDir.z,
+                             &v.cMinCurvDir.x, &v.cMinCurvDir.y, &v.cMinCurvDir.z})
             Base::readNumber(s, *value);
     });
     reader.endCharStream();

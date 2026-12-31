@@ -36,6 +36,9 @@ at that step, kill:<step> ends the process there. Claims:
     so, for the next start that offers it;
   - the files attached are as they were in the recovered document, read-only where they
     were, the old directory gone;
+  - the document recovered is saved in its place, its file holding a history or none, and
+    touched or not; a file that another program saved meanwhile is not written over
+    (register 1549);
   - on a volume that fills up, whatever the recovery says, no attached file is lost: this
     one needs a small volume of its own, FC_TEST_SMALL_VOLUME=<an empty folder on a volume
     of at most 200 MB>, which it fills; without it, skipped.
@@ -211,6 +214,71 @@ os._exit(0)
 """
 
 
+# One step of a document of one box: made, changed and left without a save, recovered and saved
+PLACE = r"""
+import FreeCAD, json, os, pathlib, sqlite3, time
+E = os.environ
+FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
+    "TransactionLog", int(E["CR_LOG"]))
+out = {}
+path = E["CR_FILE"]
+def written(doc, name):
+    log = pathlib.Path(doc.TransientDir, "history", "log.db").as_uri() + "?mode=ro"
+    end = time.monotonic() + 120
+    while time.monotonic() < end:
+        db = sqlite3.connect(log, uri=True)
+        try:
+            if db.execute("SELECT 1 FROM txn WHERE name = ?", (name,)).fetchone():
+                return
+        except sqlite3.OperationalError:
+            pass    # being written
+        finally:
+            db.close()
+        time.sleep(0.05)
+    out["error"] = "NOT WRITTEN: " + name
+def change(doc, name, length):
+    doc.UndoMode = 1
+    doc.openTransaction(name)
+    doc.Box.Length = length
+    doc.recompute()
+    doc.commitTransaction()
+try:
+    if E["CR_DO"] == "make":
+        doc = FreeCAD.newDocument("Place")
+        doc.addObject("Part::Box", "Box")
+        doc.recompute()
+        doc.saveAs(path)
+    elif E["CR_DO"] == "crash":
+        doc = FreeCAD.openDocument(path)
+        if E["CR_SAVE"]:
+            change(doc, "first", 22)
+            doc.save()
+        change(doc, "last", 33)
+        written(doc, "last")
+        time.sleep(1)
+        out["dir"] = doc.TransientDir
+    elif E["CR_DO"] == "other":
+        doc = FreeCAD.openDocument(path)
+        change(doc, "theirs", 44)
+        doc.save()
+    elif E["CR_DO"] == "recover":
+        doc = FreeCAD.recoverDocument(E["CR_DIR"])
+        out["recovered"] = doc.Box.Length.Value
+        doc.save()
+        out["file"] = doc.FileName
+        # and once more: the file is this document's from here
+        change(doc, "again", 55)
+        doc.save()
+    elif E["CR_DO"] == "read":
+        out["length"] = FreeCAD.openDocument(path).Box.Length.Value
+except Exception as e:
+    out["error"] = str(e)
+with open(E["CR_OUT"], "w") as f:
+    json.dump(out, f)
+os._exit(0)
+"""
+
+
 def consoleExe():
     ext = ".exe" if sys.platform == "win32" else ""
     base = os.path.splitext(os.path.basename(sys.executable))[0]
@@ -314,6 +382,52 @@ class CrashRecovery(unittest.TestCase):
         self.assertTrue(os.path.exists(out), self.said)
         with open(out) as f:
             self.assertEqual(json.load(f), texts)
+
+    def place(self, do, path, log, **env):
+        out = os.path.join(self.dir, "place%d.json" % self.runs)
+        self.child(PLACE, os.path.join(self.dir, "placetemp"), CR_DO=do, CR_FILE=path,
+                   CR_LOG=str(log), CR_OUT=out, **env)
+        self.assertTrue(os.path.exists(out), self.said)
+        with open(out) as f:
+            return json.load(f)
+
+    def testTheDocumentIsSavedInItsPlace(self):
+        """Register 1549: a file without a history was taken for one another process saved"""
+        # The history's setting as the file is made, and as it is edited; a save before the crash
+        for made, edited, saved in ((1, 1, ""), (1, 1, "1"), (2, 1, ""), (2, 1, "1"),
+                                    (1, 2, ""), (2, 2, ""), (2, 2, "1")):
+            for touched in (False, True):
+                with self.subTest(made=made, edited=edited, saved=bool(saved), touched=touched):
+                    path = os.path.join(self.dir, "p%d%d%s%d.TStd" % (made, edited, saved, touched))
+                    self.assertNotIn("error", self.place("make", path, made))
+                    left = self.place("crash", path, edited, CR_SAVE=saved)
+                    self.assertNotIn("error", left)
+                    if touched:
+                        # as a program that copies it back, or syncs it, does
+                        shutil.copyfile(path, path + ".new")
+                        os.replace(path + ".new", path)
+                    got = self.place("recover", path, edited, CR_DIR=left["dir"])
+                    self.assertEqual(got.get("recovered"), 33)
+                    self.assertNotIn("error", got)
+                    self.assertTrue(os.path.samefile(got["file"], path))
+                    self.assertEqual(self.place("read", path, edited), {"length": 55})
+
+    def testAFileAnotherSavedMeanwhileIsNotWrittenOver(self):
+        """The other half of register 1549"""
+        for made, edited in ((1, 1), (2, 1), (1, 2), (2, 2)):
+            with self.subTest(made=made, edited=edited):
+                path = os.path.join(self.dir, "o%d%d.TStd" % (made, edited))
+                self.assertNotIn("error", self.place("make", path, made))
+                left = self.place("crash", path, edited, CR_SAVE="")
+                self.assertNotIn("error", left)
+                self.assertNotIn("error", self.place("other", path, edited))
+                with open(path, "rb") as f:
+                    theirs = f.read()
+                got = self.place("recover", path, edited, CR_DIR=left["dir"])
+                self.assertEqual(got.get("recovered"), 33)
+                self.assertIn("conflict", got.get("error", ""))
+                with open(path, "rb") as f:
+                    self.assertEqual(f.read(), theirs)
 
     def testAFailureAtAnyStepLosesNothing(self):
         crashed, made = self.session()

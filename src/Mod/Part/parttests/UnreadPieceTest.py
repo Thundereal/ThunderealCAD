@@ -307,6 +307,53 @@ class UnreadPieceTest(_Base):
                     self.assertNotEqual(self.piece(path, name), had)
                     FreeCAD.closeDocument(doc.Name)
 
+    def testAGoodListOfOddNumbers(self):
+        """Without an end or none at all: it is read whole, and nothing is said"""
+        doc = FreeCAD.newDocument("Odd")
+        held = doc.addObject("App::FeaturePython", "Held")
+        held.addProperty("App::PropertyFloatList", "Lengths")
+        held.Lengths = [1.5, float("inf"), float("-inf"), float("nan"), 5e-324, 2.5]
+        doc.recompute()
+        path = self.path("odd.TStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        doc = FreeCAD.openDocument(path)
+        self.assertTrue(doc.Held.isValid(), doc.Held.getStatusString())
+        got = doc.Held.Lengths
+        self.assertEqual(got[:3] + got[4:], [1.5, float("inf"), float("-inf"), 5e-324, 2.5])
+        self.assertNotEqual(got[3], got[3])
+
+    def testASketchKeepsItsNumbersTogether(self):
+        """A line of it is read in part; its constraints go by the numbers of what was read"""
+        import Sketcher
+
+        doc = FreeCAD.newDocument("Lines")
+        held = doc.addObject("Sketcher::SketchObject", "Held")
+        held.addGeometry(Part.LineSegment(FreeCAD.Vector(3, 4), FreeCAD.Vector(5, 6)))
+        held.addGeometry(Part.LineSegment(FreeCAD.Vector(11, 12), FreeCAD.Vector(17, 12)))
+        held.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 2))
+        doc.recompute()
+        path = self.path("sketch.TStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        # Both ends in one place, which a line cannot have
+        self.withDamage(path, "Held", 'EndX="17"', 'EndX="11"')
+        had = self.piece(path, "Geometry")
+        doc = FreeCAD.openDocument(path)
+        self.assertEqual(doc.Held.GeometryCount, 2)
+        doc.Held.Label = "Renamed"
+        doc.save()
+        self.assertEqual(self.piece(path, "Geometry"), had)
+        doc.UndoMode = 1
+        doc.openTransaction("Constrain")
+        doc.Held.renameConstraint(0, "Width")
+        doc.commitTransaction()
+        doc.save()
+        self.assertNotEqual(self.piece(path, "Geometry"), had)
+        doc.undo()
+        doc.save()
+        self.assertEqual(self.piece(path, "Geometry"), had, "undone")
+
     def tails(self, path, name, had, other):
         """What follows the name in its tag up to the end of its piece, and that with `other`"""
         text = self.text(path)

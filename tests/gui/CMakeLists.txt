@@ -5367,6 +5367,8 @@ fc_add_gui_test(GuiPMIReferenceList_tests_run pmi-reference-list.py --timeout 30
 # A line of that list lights its element while the pointer is on it, and never after;
 # Delete takes the line out and not the annotation (1143)
 fc_add_gui_test(GuiPMIListLights_tests_run pmi-list-lights.py --timeout 200)
+# A document closed, or its view undocked, whose view has shown a task panel
+fc_add_gui_test(GuiViewGoneAfterItsPanel_tests_run view-gone-after-its-panel.py --timeout 120)
 # The key the system deletes with, Backspace on macOS, takes a line out of the list that
 # has the keyboard and not the object selected (1536)
 fc_add_gui_test(GuiDeleteKeyOfTheSystem_tests_run delete-key-of-the-system.py --timeout 300)

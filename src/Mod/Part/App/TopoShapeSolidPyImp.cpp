@@ -23,16 +23,25 @@
 #include "PreCompiled.h"
 
 #ifndef _PreComp_
+# include <cmath>
+# include <memory>
+# include <BRepAdaptor_Surface.hxx>
 # include <BRepBuilderAPI_MakeSolid.hxx>
 # include <BRepCheck_Analyzer.hxx>
 # include <BRepClass3d.hxx>
 # include <BRepGProp.hxx>
 # include <BRepLib.hxx>
+# include <BRepOffset_Analyse.hxx>
+# include <BRepOffset_Interval.hxx>
 # include <BRepOffset_MakeOffset.hxx>
 # include <GProp_GProps.hxx>
 # include <GProp_PrincipalProps.hxx>
 # include <Precision.hxx>
+# include <TopExp.hxx>
 # include <TopExp_Explorer.hxx>
+# include <TopTools_DataMapOfShapeReal.hxx>
+# include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
+# include <TopTools_ListOfShape.hxx>
 # include <TopoDS.hxx>
 # include <TopoDS_CompSolid.hxx>
 # include <TopoDS_Shell.hxx>
@@ -262,6 +271,48 @@ PyObject* TopoShapeSolidPy::getRadiusOfGyration(PyObject *args) const
     } PY_CATCH_OCC
 }
 
+namespace
+{
+/** Whether two faces that go on into each other smoothly at a common edge are to be moved
+ * by different ways; `ways` has those given, any other is not moved. `planes`: and lie in
+ * one plane.
+ *
+ * The kernel moves such faces as one, by the way of one of them or not at all, and calls
+ * what comes of it valid (register 1624). Whether they do is what the builder asks too,
+ * of the same tolerance and the offset it is given.
+ */
+bool movesPartOfASmoothSkin(const TopoDS_Shape& solid, const TopTools_DataMapOfShapeReal& ways,
+                            bool& planes)
+{
+    const auto way = [&ways](const TopoDS_Shape& face) {
+        return ways.IsBound(face) ? ways.Find(face) : 0.0;
+    };
+    const auto isPlane = [](const TopoDS_Shape& face) {
+        return BRepAdaptor_Surface(TopoDS::Face(face), Standard_False).GetType() == GeomAbs_Plane;
+    };
+    const double angle = 4 * std::asin(Precision::Confusion() / (0.5 + Precision::Confusion()));
+    std::unique_ptr<BRepOffset_Analyse> analysis;
+    TopTools_IndexedDataMapOfShapeListOfShape edges;
+    TopExp::MapShapesAndAncestors(solid, TopAbs_EDGE, TopAbs_FACE, edges);
+    for (int i = 1; i <= edges.Extent(); ++i) {
+        const TopTools_ListOfShape& faces = edges(i);
+        if (faces.Extent() != 2
+            || std::fabs(way(faces.First()) - way(faces.Last())) <= Precision::Confusion()) {
+            continue;
+        }
+        if (!analysis) {
+            analysis = std::make_unique<BRepOffset_Analyse>(solid, angle);
+        }
+        const auto& types = analysis->Type(TopoDS::Edge(edges.FindKey(i)));
+        if (!types.IsEmpty() && types.First().Type() == ChFiDS_Tangential) {
+            planes = isPlane(faces.First()) && isPlane(faces.Last());
+            return true;
+        }
+    }
+    return false;
+}
+}  // namespace
+
 PyObject* TopoShapeSolidPy::offsetFaces(PyObject *args) const
 {
     PyObject *obj;
@@ -278,12 +329,14 @@ PyObject* TopoShapeSolidPy::offsetFaces(PyObject *args) const
         xp.Next();
     }
 
-    // The builder takes a face for granted
-    const auto setOffset = [&builder](PyObject* item, double value) {
+    // The builder takes a face for granted. Of one given twice both go by the last
+    TopTools_DataMapOfShapeReal ways;
+    const auto setOffset = [&builder, &ways](PyObject* item, double value) {
         if (PyObject_TypeCheck(item, &(Part::TopoShapePy::Type))) {
             const TopoDS_Shape& face = static_cast<TopoShapePy*>(item)->getTopoShapePtr()->getShape();
             if (!face.IsNull() && face.ShapeType() == TopAbs_FACE) {
                 builder.SetOffsetOnFace(TopoDS::Face(face), value);
+                ways.Bind(face, value);
                 return true;
             }
         }
@@ -323,6 +376,16 @@ PyObject* TopoShapeSolidPy::offsetFaces(PyObject *args) const
     }
 
     try {
+        bool planes = false;
+        if (movesPartOfASmoothSkin(shape, ways, planes)) {
+            std::string text = "Two of the faces go on into each other smoothly, and can only be "
+                               "moved together, by the same distance.";
+            if (planes) {
+                text += " Or make them one face first (Refine shape).";
+            }
+            PyErr_SetString(PartExceptionOCCError, text.c_str());
+            return nullptr;
+        }
         builder.MakeOffsetShape();
         // Not done, there is an empty shape, or whatever it had come to (register 1624)
         std::string why;

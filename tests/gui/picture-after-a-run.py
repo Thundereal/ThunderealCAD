@@ -99,10 +99,14 @@ def run():
             return QtGui.QImage(path)
 
         def paint_run():
-            """A paint for each of some changes, and no more"""
+            """A paint for each of some changes, and no more. Asked for and waited for: of several
+            repaint() in a row some machines make one paint"""
             for k in range(PAINTS):
                 put(11 + k)
-                widget.repaint()
+                before, end = paints.count, time.monotonic() + 2
+                widget.update()
+                while paints.count == before and time.monotonic() < end:
+                    QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 20)
 
         # Each place at rest, its own picture
         rest = {}

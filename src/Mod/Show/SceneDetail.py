@@ -59,6 +59,10 @@ class SceneDetail(object):
         """apply a value to scene"""
         raise NotImplementedError()
 
+    def restore_data(self, val):
+        """gives back the value from before. Override if the scene of now has a say in it"""
+        self.apply_data(val)
+
     ## Equality test. Override if data attributes can't be directly compared
     def __eq__(self, other):
         if isinstance(other, self.__class__):

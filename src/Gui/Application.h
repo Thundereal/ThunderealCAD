@@ -532,6 +532,7 @@ public:
     static PyObject* sGetWorkbenchHandler      (PyObject *self,PyObject *args); // retrieves the workbench handler
     static PyObject* sListWorkbenchHandlers    (PyObject *self,PyObject *args); // retrieves a list of all workbench handlers
     static PyObject* sActiveWorkbenchHandler   (PyObject *self,PyObject *args); // retrieves the active workbench object
+    static PyObject* sWorkbenchAfterEdit       (PyObject *self,PyObject *args);
     static PyObject* sAddResPath               (PyObject *self,PyObject *args); // adds a path where to find resources
     static PyObject* sAddLangPath              (PyObject *self,PyObject *args); // adds a path to a qm file
     static PyObject* sAddIconPath              (PyObject *self,PyObject *args); // adds a path to an icon file

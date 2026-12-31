@@ -48,6 +48,11 @@ public:
     static void start();
     /// Looked at again on the next turn of the event loop: what is shown has changed
     static void later();
+    /** What an edit that ends is to give back, where the workbench from before it was
+     * \a before: the one the active view is to have, so that it comes in one change.
+     * Else \a before.
+     */
+    static QString afterEdit(const QString& before);
 
     /// While one is there the workbench stays: a tool that runs, whatever views the user
     /// goes through with it

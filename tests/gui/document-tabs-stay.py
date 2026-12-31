@@ -301,6 +301,37 @@ def claims(docs, where, of=None):
               lambda _f: MW.setActiveWindow(view_of(other)), other)
 
 
+def next_is_a_view(docs):
+    """A field of a dock, the next after it another document's view: how that comes about by
+    itself is of the window's making, and of the platform"""
+    dock = QtWidgets.QDockWidget("Fields", MW)
+    box = QtWidgets.QWidget()
+    fields = QtWidgets.QVBoxLayout(box)
+    dock.setWidget(box)
+    MW.addDockWidget(Qt.RightDockWidgetArea, dock)
+    for doc in docs:
+        other = docs[(docs.index(doc) + 1) % len(docs)]
+        for gone, go in (("hidden", lambda w: w.hide()),
+                         ("disabled", lambda w: w.setEnabled(False))):
+            field = QtWidgets.QLineEdit()
+            fields.addWidget(field)
+            settle(0.3)
+            QtWidgets.QWidget.setTabOrder(field, viewer(view_of(other)))
+            after = field.nextInFocusChain()
+
+            def with_keyboard(_doc):
+                field.setFocus(Qt.MouseFocusReason)
+
+            stays("a field whose next is another document's view is " + gone, doc, with_keyboard,
+                  lambda: go(field))
+            check("... that view was the next, and the keyboard is in the front one's",
+                  viewer(view_of(other)) in (after, after.focusProxy()) and has_keyboard(doc),
+                  (after.metaObject().className(), who()))
+    MW.removeDockWidget(dock)
+    dock.deleteLater()
+    settle(0.3)
+
+
 def viewer(view):
     return view.graphicsView()
 
@@ -434,6 +465,7 @@ def run():
         docs = [make(name) for name in ("Aa", "Bb", "Cc")]
         check("the tree and the panel are tabs of one dock", model_and_tasks() is not None)
         claims(docs, "three documents")
+        next_is_a_view(docs)
         # The Start page is the first tab: without it, it is another document's
         start = next((s for s in AREA.subWindowList() if title(s) == "Start"), None)
         if start:

@@ -268,7 +268,7 @@ std::string PropertyPythonObject::encodeValue(const std::string& str) const
         else if (it == '&')
             tmp += "&amp;";
         else if (it == '>')
-            tmp += "&gt";
+            tmp += "&gt;";
         else if (it == '\n')
             tmp += "\\n";
         else

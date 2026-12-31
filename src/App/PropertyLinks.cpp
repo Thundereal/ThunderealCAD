@@ -6254,7 +6254,10 @@ void PropertyXLink::Save (Base::Writer &writer) const {
             path = "";
         writer.Stream() << writer.ind()
             << "<XLink file=\"" << encodeAttribute(path)
-            << "\" stamp=\"" << (docInfo&&docInfo->pcDoc?docInfo->pcDoc->LastModifiedDate.getValue():"")
+            << "\" stamp=\""
+            << (docInfo && docInfo->pcDoc
+                    ? encodeAttribute(docInfo->pcDoc->LastModifiedDate.getValue())
+                    : std::string())
             << "\" name=\"" << objectName;
 
         if (this->resolveMode != PathResolveMode::Dynamic) {

@@ -42,6 +42,20 @@ GeometryDefaultExtension<T>::GeometryDefaultExtension(const T& val, std::string 
 }
 
 
+namespace
+{
+/// As it goes into an attribute: a text escaped
+template <typename T>
+const T &asWritten(const T &value)
+{
+    return value;
+}
+std::string asWritten(const std::string &value)
+{
+    return Base::Persistence::encodeAttribute(value);
+}
+}  // namespace
+
 template <typename T>
 void GeometryDefaultExtension<T>::copyAttributes(Part::GeometryExtension * cpy) const
 {
@@ -62,7 +76,7 @@ void GeometryDefaultExtension<T>::saveAttributes(Base::Writer &writer) const
 {
     Part::GeometryPersistenceExtension::saveAttributes(writer);
 
-    writer.Stream() << "\" value=\"" << value;
+    writer.Stream() << "\" value=\"" << asWritten(value);
 }
 
 template <typename T>

@@ -85,7 +85,7 @@ unsigned int Waypoint::getMemSize() const
 void Waypoint::Save(Writer& writer) const
 {
     writer.Stream() << writer.ind() << "<Waypoint "
-                    << "name=\"" << Name << "\" "
+                    << "name=\"" << encodeAttribute(Name) << "\" "
                     << "Px=\"" << EndPos.getPosition().x << "\" "
                     << "Py=\"" << EndPos.getPosition().y << "\" "
                     << "Pz=\"" << EndPos.getPosition().z << "\" "

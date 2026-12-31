@@ -63,7 +63,7 @@ void GeometryPersistenceExtension::saveAttributes(Base::Writer &writer) const
     const std::string name = getName();
 
     if(!name.empty())
-        writer.Stream() << "\" name=\"" << name;
+        writer.Stream() << "\" name=\"" << Base::Persistence::encodeAttribute(name);
 
 }
 

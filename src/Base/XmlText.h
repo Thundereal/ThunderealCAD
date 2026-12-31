@@ -29,6 +29,20 @@ BaseExport bool fitsXml(const char* at, std::size_t length);
  */
 BaseExport const char* inPlaceOf(const char* at);
 
+/// `text` with that done for all of it, for who keeps it in an XML of its own
+BaseExport std::string fittingXml(const std::string& text);
+
+/// Whether the beginning of an XML says that it is UTF-8, or says nothing else
+BaseExport bool saysUtf8(const char* text, std::size_t size);
+
+/** Makes a block of an XML one that a parser reads, in place: another program did not
+ * look, and the parser refuses all of the text for one character. A control character
+ * becomes a blank, U+FFFE and U+FFFF the mark for such, a byte that is no UTF-8 a
+ * question mark. `size`: of the block; then without the beginning of a character at
+ * its end, which is for the next one, unless this is the `last`. Whether it replaced any.
+ */
+BaseExport bool makeReadable(char* text, std::size_t& size, bool last);
+
 /// How many inPlaceOf() has replaced on this thread
 BaseExport std::size_t replacedInXml();
 

@@ -2,6 +2,9 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
+#include <cctype>
+
 #include "XmlText.h"
 
 namespace
@@ -78,4 +81,67 @@ const char* Base::inPlaceOf(const char* at)
 std::size_t Base::replacedInXml()
 {
     return replaced;
+}
+
+std::string Base::fittingXml(const std::string& text)
+{
+    std::string fitting;
+    fitting.reserve(text.size());
+    const char* const end = text.data() + text.size();
+    for (const char* at = text.data(); at != end;) {
+        const std::size_t length = utf8Character(at, end);
+        if (fitsXml(at, length)) {
+            fitting.append(at, length);
+        }
+        else {
+            fitting += inPlaceOf(at);
+        }
+        at += length ? length : 1;
+    }
+    return fitting;
+}
+
+bool Base::saysUtf8(const char* text, std::size_t size)
+{
+    const std::string head(text, std::min<std::size_t>(size, 200));
+    if (head.compare(0, 5, "<?xml") != 0 && head.compare(0, 8, "\xEF\xBB\xBF<?xml") != 0) {
+        // None says so by saying nothing; UTF-16 has a zero or its own mark
+        return head.find('\0') == std::string::npos && head.compare(0, 2, "\xFF\xFE") != 0
+            && head.compare(0, 2, "\xFE\xFF") != 0;
+    }
+    std::string line = head.substr(0, head.find("?>"));
+    std::transform(line.begin(), line.end(), line.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return line.find("encoding") == std::string::npos || line.find("utf-8") != std::string::npos;
+}
+
+bool Base::makeReadable(char* text, std::size_t& size, bool last)
+{
+    bool changed = false;
+    char* const end = text + size;
+    for (char* at = text; at != end;) {
+        const auto byte = static_cast<unsigned char>(*at);
+        if (byte >= 0x20 && byte < 0x80) {
+            ++at;
+            continue;
+        }
+        bool cut = false;
+        const std::size_t length = utf8Character(at, end, &cut);
+        if (cut && !last) {
+            size = static_cast<std::size_t>(at - text);
+            break;
+        }
+        if (!fitsXml(at, length)) {
+            changed = true;
+            if (length == 3) {
+                at[2] = '\xBD';
+            }
+            else {
+                *at = length == 1 ? ' ' : '?';
+            }
+        }
+        at += length ? length : 1;
+    }
+    return changed;
 }

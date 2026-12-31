@@ -7265,6 +7265,11 @@ fc_add_gui_test(GuiParamImportKeepsKeys_tests_run
 set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/param-import-keeps-keys.user.cfg")
 
+# A float that is set while Tools > Edit parameters is open has one line there, a
+# float with its decimals, and a value typed there is that float's (1560)
+fc_add_gui_test(GuiEditParametersNewFloat_tests_run edit-parameters-new-float.py
+                --timeout 120)
+
 # The Section View panel's direction dial reads in every look: its ink stands
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)

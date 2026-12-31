@@ -1210,10 +1210,10 @@ void DlgParameterImp::slotParamChanged(ParameterGrp *Param,
                                     strtoul(Value, 0, 10),
                                     Param);
         else if (Type == ParameterGrp::ParamType::FCFloat)
-            item = new ParameterUInt(paramValue,
-                                    QString::fromUtf8(Name),
-                                    Base::StringUtils::toDouble(Value),
-                                    Param);
+            item = new ParameterFloat(paramValue,
+                                      QString::fromUtf8(Name),
+                                      Base::StringUtils::toDouble(Value),
+                                      Param);
         else if (Type == ParameterGrp::ParamType::FCText)
             item = new ParameterText(paramValue,
                                     QString::fromUtf8(Name),

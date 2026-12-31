@@ -4742,6 +4742,30 @@ void Document::setTransactionMode(int iMode)
     d->iTransactionMode = iMode;
 }
 
+namespace
+{
+/// The values of a document's UnitSystem, in the order of Base::UnitSystem.
+/// The texts of UnitsApi::getDescription(), but never in the user's language:
+/// the list is written into each file, and a script sets the value by its text
+/// (register 1499). DocumentTest.unitSystemsByTheirEnglishText keeps the two
+/// the same.
+std::vector<std::string> unitSystemTexts()
+{
+    return {
+        "Standard (mm, kg, s, degree)",
+        "MKS (m, kg, s, degree)",
+        "US customary (in, lb)",
+        "Imperial decimal (in, lb)",
+        "Building Euro (cm, m\xC2\xB2, m\xC2\xB3)",
+        "Building US (ft-in, sqft, cft)",
+        "Metric small parts & CNC(mm, mm/min)",
+        "Imperial for Civil Eng (ft, ft/sec)",
+        "FEM (mm, N, s)",
+        "Meter decimal (m, m\xC2\xB2, m\xC2\xB3)",
+    };
+}
+}  // namespace
+
 //--------------------------------------------------------------------------
 // constructor
 //--------------------------------------------------------------------------
@@ -4782,14 +4806,7 @@ Document::Document(const char* documentName)
                       Prop_None,
                       "Additional tag to save the name of the company");
     ADD_PROPERTY_TYPE(UnitSystem, (""), 0, Prop_None, "Unit system to use in this project");
-    // Set up the possible enum values for the unit system
-    int num = static_cast<int>(Base::UnitSystem::NumUnitSystemTypes);
-    std::vector<std::string> enumValsAsVector;
-    for (int i = 0; i < num; i++) {
-        enumValsAsVector.emplace_back(
-            Base::UnitsApi::getDescription(static_cast<Base::UnitSystem>(i)));
-    }
-    UnitSystem.setEnums(enumValsAsVector);
+    UnitSystem.setEnums(unitSystemTexts());
     // Get the preferences/General unit system as the default for a new document
     UnitSystem.setValue(UnitsParams::getUserSchema());
     ADD_PROPERTY_TYPE(Comment, (""), 0, Prop_None, "Additional tag to save a comment");

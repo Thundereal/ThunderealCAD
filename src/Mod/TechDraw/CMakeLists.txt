@@ -204,6 +204,7 @@ SET(TDTest_SRCS
     TDTest/HatchErrorKeptTest.py
     TDTest/CosmeticEraseUndoTest.py
     TDTest/CosmeticReopenTest.py
+    TDTest/FolderDrawingTest.py
     TDTest/WireJoinerFacesTest.py
     TDTest/ScaleTypePageTest.py
     TDTest/UpstreamNullGuardsTest.py

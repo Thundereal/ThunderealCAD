@@ -23,7 +23,8 @@ from .LostFileSaveTest import LostFileSaveTest as _Base
 V = FreeCAD.Vector
 MODULES = ("Mesh", "Points", "Fem", "Path", "Sketcher", "TechDraw", "Spreadsheet", "Materials",
            "Robot")
-# Not looked at here: made by the program alone, or by objects of their own
+# Not looked at here: made by the program alone, or by objects of their own. A drawing's are in
+# TDTest/FolderDrawingTest.py, results in femtest/app/test_results_in_a_folder.py
 WITHOUT = {
     "App::PropertyAnimationTracks", "App::PropertyElementAppearance",
     "App::PropertyExpressionEngine", "App::PropertyHistory", "App::PropertyPersistentObject",

@@ -44,6 +44,7 @@ from TDTest.AreaDimensionTest import AreaDimensionTest  # noqa: F401
 from TDTest.CosmeticWrapperTest import CosmeticWrapperTest  # noqa: F401
 from TDTest.CosmeticEraseUndoTest import CosmeticEraseUndoTest  # noqa: F401
 from TDTest.CosmeticReopenTest import CosmeticReopenTest  # noqa: F401
+from TDTest.FolderDrawingTest import FolderDrawingTest  # noqa: F401
 from TDTest.LandmarkDimensionTest import LandmarkDimensionTest  # noqa: F401
 from TDTest.DrawViewAnnotationTest import DrawViewAnnotationTest  # noqa: F401
 from TDTest.DrawViewBalloonTest import DrawViewBalloonTest  # noqa: F401

@@ -505,6 +505,38 @@ def edits():
                 one_edit(target, another, setting)
 
 
+def tree_pressed_long_ago():
+    """A press in the tree is waited for as long as a second may follow, and no longer"""
+    doc = make("Pressed")
+    front(doc)
+    FreeCADGui.activateWorkbench(PART)
+    show(doc, "P1")
+    front(doc)
+    is_("the 3D view, a page in another tab", PART)
+    tree = next(t for t in MW.findChildren(QtWidgets.QTreeWidget)
+                if t.metaObject().className() == "Gui::TreeWidget" and t.isVisible())
+    item = tree.findItems("Box", QtCore.Qt.MatchExactly | QtCore.Qt.MatchRecursive)[0]
+    tree.scrollToItem(item)
+    settle(0.2)
+    port, at = tree.viewport(), tree.visualItemRect(item).center()
+    left, none = QtCore.Qt.LeftButton, QtCore.Qt.NoButton
+    for kind, held in ((QtCore.QEvent.MouseButtonPress, left),
+                       (QtCore.QEvent.MouseButtonRelease, none)):
+        QtWidgets.QApplication.sendEvent(port, QtGui.QMouseEvent(
+            kind, QtCore.QPointF(at), QtCore.QPointF(port.mapToGlobal(at)), left, held,
+            QtCore.Qt.NoModifier))
+    settle(QtWidgets.QApplication.doubleClickInterval() / 1000 + 0.3)
+    began = time.monotonic()
+    MW.setActiveWindow(page_view(doc, "P1"))
+    while bench() != DRAW and time.monotonic() < began + 2:
+        QtCore.QCoreApplication.processEvents()
+    took = round((time.monotonic() - began) * 1000)
+    check("a press in the tree a while ago: the page chosen now is followed at once",
+          bench() == DRAW and took < QtWidgets.QApplication.doubleClickInterval(), took)
+    FreeCAD.closeDocument(doc.Name)
+    settle()
+
+
 def switched_off_on_the_page():
     for target in ("Tab", "Split", "Floating"):
         where = target + ", the setting switched off with the page in front: "
@@ -531,6 +563,31 @@ def switched_off_on_the_page():
             settle(1.0)
         finally:
             GENERAL.RemBool("PageActivatesWorkbench")
+        for how in ("the page deleted", "its document closed, another open"):
+            stay = make("Stays", ())
+            front(stay)
+            FreeCADGui.activateWorkbench(PART)
+            doc = make("Closed", target=target)
+            front(doc)
+            show(doc, "P1")
+            front(doc, "P1")
+            on_page = bench()
+            GENERAL.SetBool("PageActivatesWorkbench", False)
+            try:
+                settle(0.5)
+                if how == "the page deleted":
+                    doc.removeObject("P1")
+                    settle(1.5)
+                else:
+                    FreeCAD.closeDocument(doc.Name)
+                    settle(1.5)
+                check(where + how + ": the workbench stays", on_page == DRAW and bench() == DRAW,
+                      (on_page, bench()))
+            finally:
+                GENERAL.RemBool("PageActivatesWorkbench")
+            for name in list(FreeCAD.listDocuments()):
+                FreeCAD.closeDocument(name)
+            settle(1.0)
 
 
 def tool_that_runs():
@@ -556,6 +613,45 @@ def tool_that_runs():
         settle(1.0)
         check("... over: TechDraw, in one change", changes.names == [DRAW], str(changes.names))
     FreeCAD.closeDocument(doc.Name)
+    settle()
+
+
+def edit_ends_under_a_tool():
+    doc = split("Tool")
+    view = doc.addObject("TechDraw::DrawViewPart", "View")
+    doc.P1.addView(view)
+    view.Source = [doc.Box]
+    view.Direction = (0, 0, 1)
+    doc.recompute()
+    settle(1.0)
+    other = make("Other", ())
+    sketch = other.addObject("Sketcher::SketchObject", "Lines")
+    sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(5, 5, 0)))
+    other.recompute()
+    front(other)
+    FreeCADGui.activateWorkbench(PART)
+    settle()
+    FreeCADGui.getDocument(other.Name).setEdit(sketch)
+    settle(1.5)
+    front(doc)
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.Selection.addSelection(doc.Name, "Box", "Edge1")
+    with Changes() as changes:
+        FreeCADGui.runCommand("TechDraw_Dimension")
+        settle(1.0)
+        check("Dimension runs on its page, a sketch of another document in edit",
+              hasattr(MW.getActiveWindow(), "getPage") and not changes.names, changes.names)
+        FreeCADGui.getDocument(other.Name).resetEdit()
+        settle(1.0)
+        check("... the edit over under the tool: the workbench from before it, not the page's",
+              changes.names == [PART], changes.names)
+        for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+            QtWidgets.QApplication.sendEvent(page_widget(), QtGui.QKeyEvent(
+                kind, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier))
+        settle(1.0)
+        check("... the tool over: TechDraw", changes.names == [PART, DRAW], changes.names)
+    for each in (doc, other):
+        FreeCAD.closeDocument(each.Name)
     settle()
 
 
@@ -712,7 +808,8 @@ def run():
             FreeCADGui.activateWorkbench(name)
         settle()
         for part in (tabs, side_by_side, windows, given_back, not_during, edits,
-                     switched_off_on_the_page, tool_that_runs,
+                     tree_pressed_long_ago, switched_off_on_the_page, tool_that_runs,
+                     edit_ends_under_a_tool,
                      two_documents, which_page, settings, last_module):
             part()
     except Exception:

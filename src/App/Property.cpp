@@ -56,7 +56,6 @@
 #include "DocumentParams.h"
 #include "ObjectIdentifier.h"
 #include "PropertyContainer.h"
-#include "Sentence.h"
 #include "Transactions.h"
 
 using namespace App;
@@ -503,12 +502,11 @@ std::string Property::whyLost() const
     if (!_lostDocFile)
         return {};
     auto owner = Base::freecad_dynamic_cast<DocumentObject>(getContainer());
+    // In English whatever the user's language is: it is an object's error, which
+    // a save compares with this, and a worker process says it too (register 1472)
     return (owner ? owner->Label.getStrValue() + ": " : std::string())
-        + (_lostDocFile->unreadable
-               ? sentence(QT_TRANSLATE_NOOP("App", "its stored %1 cannot be read"),
-                          {lostValueName()})
-               : sentence(QT_TRANSLATE_NOOP("App", "its stored %1 is missing in the file"),
-                          {lostValueName()}));
+        + "its stored " + lostValueName()
+        + (_lostDocFile->unreadable ? " cannot be read" : " is missing in the file");
 }
 
 void Property::refuseRead(bool raise) const

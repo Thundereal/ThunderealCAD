@@ -10906,9 +10906,9 @@ bool Document::restoreDeferredFile(Base::Persistence *obj)
         auto stored = archive->storedEntry(name);
         if (stored && stored->isRefused()) {
             // Nor is a disk that fails: parked still, and asked for again
-            const std::string why = sentence(
-                QT_TRANSLATE_NOOP("App", "'%1' cannot be read now from %2"),
-                {name, archive->getFileName()});
+            // In English: compared with the object's error (d->notReadNow)
+            const std::string why = "'" + name + "' cannot be read now from "
+                + archive->getFileName();
             stillParked(why);
             THROWM(Base::NotReadNowError, why)
         }
@@ -12685,7 +12685,7 @@ void Document::_putValue(Property& prop, const CapturedValue& value, const Captu
     try {
         restoreValue(prop, value);
         if (!manager.takeUnserved().empty())
-            why = sentence(QT_TRANSLATE_NOOP("App", "its file is not in the document's history"));
+            why = "its file is not in the document's history";
     }
     catch (Base::Exception& e) {
         why = e.what();
@@ -12859,7 +12859,7 @@ void Document::_applyVersion(Document& version, bool views,
                     return;
                 if (unread.count((object.empty() ? object : object + ".")
                                  + (view ? "ViewObject." : "") + kv.first))
-                    THROWM(Base::RuntimeError, sentence(QT_TRANSLATE_NOOP("App", "its file is not in the document's history")));
+                    THROWM(Base::RuntimeError, "its file is not in the document's history");
                 CapturedValue want = captureValue(config, *kv.second);
                 if (!want.ok)
                     THROWM(Base::RuntimeError, "cannot read the version's value");
@@ -20878,8 +20878,10 @@ bool leftOut(Document& doc, const DocumentP& d)
     return !doc.lostValues().empty();
 }
 
-const char* const notAllOfIt = QT_TRANSLATE_NOOP(
-    "App", "the file as found: this program cannot read all of it, see the report view");
+// In English, as all an import stops at: it is kept in the history's row
+// (register 1472)
+const char* const notAllOfIt =
+    "the file as found: this program cannot read all of it, see the report view";
 }  // namespace
 
 Document::ImportResult Document::_importState(const std::string& path, const std::string& file,
@@ -20969,7 +20971,7 @@ Document::ImportResult Document::_importState(const std::string& path, const std
     if (opened && !d->pullLabel.empty() && leftOut(*theirs, *theirs->d)) {
         closeTheirs();
         result.stoppedAt = -1;
-        result.reason = sentence(notAllOfIt);
+        result.reason = notAllOfIt;
         return result;
     }
     Document* replay = nullptr;
@@ -22009,7 +22011,7 @@ Document::ImportResult Document::importFork(const std::string& path, const std::
             if (opened && !d->pullLabel.empty() && leftOut(*asFound, *asFound->d)) {
                 whole = false;
                 result.stoppedAt = -1;
-                result.reason = sentence(notAllOfIt);
+                result.reason = notAllOfIt;
             }
             else
                 whole = replay->_importStateRow(*asFound, fork.file, ids, names, result, nullptr,

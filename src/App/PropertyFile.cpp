@@ -122,10 +122,8 @@ void App::checkFileGiven(const Property& prop, const std::string& path)
         // Refused to a document's own code, whatever the user says: what
         // they can do about it is told with it
         if (!e.isPromptable() && prop.hasName()) {
-            e.setMessage(std::string(e.what()) + ". "
-                         + sentence(QT_TRANSLATE_NOOP("App", "Set the file in the property '%1' "
-                                                      "itself, without a formula."),
-                                    {prop.getName()}));
+            e.setMessage(std::string(e.what()) + ". Set the file in the property '"
+                         + prop.getName() + "' itself, without a formula.");
         }
         throw;
     }

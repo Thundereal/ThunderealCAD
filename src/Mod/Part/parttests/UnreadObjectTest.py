@@ -9,7 +9,8 @@ Claims, with the file damaged and with it gone, with a history of the document a
   - the object is in error, by its name and its file, and is not made anew; what is made of it is
     refused, what follows it is read;
   - a save into the folder, and one into another, leaves its file and its shape as they are, and
-    makes no file for one that is gone; put right, it is read whole;
+    makes no file for one that is gone; it does not say that it saved without its values; put
+    right, it is read whole;
   - a save into a file and a copy of the object are refused, by name;
   - deleted, it goes, and an undo brings it back as it was found;
   - the file of its view that is no XML stays as it is too (in the GUI program).
@@ -31,6 +32,22 @@ def content(path):
         return None
     with open(path, "rb") as file:
         return file.read()
+
+
+class Heard:
+    """What the report view is told, warnings and errors"""
+
+    def __enter__(self):
+        self.lines = []
+        FreeCAD.Console.AttachObserver(self.hear)
+        return self
+
+    def __exit__(self, *_):
+        FreeCAD.Console.DetachObserver(self.hear)
+
+    def hear(self, _who, text, level):
+        if level in ("Warning", "Error"):
+            self.lines.append(text)
 
 
 class UnreadObjectTest(unittest.TestCase):
@@ -140,14 +157,16 @@ class UnreadObjectTest(unittest.TestCase):
             had = self.state(path, name)
             self.assertTrue(had[1])
             doc = FreeCAD.openDocument(path)
-            for text in ("edited", "and again"):
-                doc.After.String = text
-                doc.recompute()
-                doc.save()
-                self.assertEqual(self.state(path, name), had, text)
             elsewhere = self.place()
-            doc.saveCopy(elsewhere)
+            with Heard() as heard:
+                for text in ("edited", "and again"):
+                    doc.After.String = text
+                    doc.recompute()
+                    doc.save()
+                    self.assertEqual(self.state(path, name), had, text)
+                doc.saveCopy(elsewhere)
             self.assertEqual(self.state(elsewhere, name), had, "a copy")
+            self.assertEqual([line for line in heard.lines if "saved without" in line], [])
             FreeCAD.closeDocument(doc.Name)
             doc = FreeCAD.openDocument(path)
             self.assertUnread(doc, how, name)

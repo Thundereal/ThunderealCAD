@@ -19,7 +19,9 @@ view has them. The document keeps its file.
 
 Nor is there one for a shape that is missing or damaged, or, of a folder, for an object whose
 own file cannot be read, where a script opened the document (1620): the report view names them
-and the objects are in error. Opened by the window, one box names that object.
+and the objects are in error. Opened by the window, one box names that object, and says that
+the document is not saved automatically until its file is put right (1623); it does not say
+that the next recompute makes it again, as it does of a shape.
 """
 import os
 import re
@@ -147,6 +149,8 @@ def of_the_format(ext):
                      "Shape of Part 3", "Shape of Part 4"], listed)
     check("%s: and how many more" % ext, "... and 3 more" in text, text)
     check("%s: as plain text" % ext, boxes and boxes[0][2] == QtCore.Qt.PlainText)
+    check("%s: and that a recompute makes them again" % ext,
+          "next recompute" in text and "a crash loses" not in text, text)
     for i, name in enumerate(names):
         label = doc.getObject(name).Label
         why = "its stored %s %s" % ("mesh" if name == "Net" else "shape",
@@ -269,6 +273,11 @@ def own_file_not_read():
             check("folder: one box names the object",
                   len(STATE["boxes"]) == 1 and "\nBox1\n" in STATE["boxes"][0][1],
                   STATE["boxes"])
+            text = STATE["boxes"][0][1] if STATE["boxes"] else ""
+            check("folder: and says that a crash loses what is not saved",
+                  "a crash loses" in text and "not saved automatically" in text, text)
+            check("folder: and not that a recompute makes it again",
+                  "next recompute" not in text, text)
         else:
             check("folder: by a script there is no box", STATE["boxes"] == [], STATE["boxes"])
         check("folder by the %s: the report view has its file" % how,

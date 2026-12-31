@@ -279,6 +279,7 @@ class UnreadObjectTest(unittest.TestCase):
         for name in os.listdir(path):
             if name == "GuiDocument.xml" or name.endswith(".Gui.xml"):
                 os.remove(os.path.join(path, name))
+        shutil.rmtree(os.path.join(path, "thumbnails"), True)
         said = []
 
         def told(_who, text, level):
@@ -291,7 +292,8 @@ class UnreadObjectTest(unittest.TestCase):
             self.settle(doc)
         finally:
             FreeCAD.Console.DetachObserver(told)
-        self.assertEqual([text for text in said if "camera" in text or "colours" in text], [])
+        self.assertEqual([text for text in said if "camera" in text or "colours" in text
+                          or "Thumbnail" in text or "GuiDocument" in text], [])
         self.assertAlmostEqual(doc.Imported.Shape.Volume, Part.makeCylinder(3, 7).Volume)
 
     @unittest.skipUnless(FreeCAD.GuiUp, "the views' files are written with the GUI")

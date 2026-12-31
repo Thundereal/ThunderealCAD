@@ -810,6 +810,9 @@ void BGFXRenderer::setFrameCatchUp(bool on)
 
 bool BGFXRenderer::compositeInFlight() const
 {
+#ifdef FC_RENDERER_STANDALONE
+    return false;    // no frame is read back in the browser
+#else
     // Not while a picture waits (saveImage, an export's frames): a catch-up
     // paint then is always a whole frame (a picture waiting is a doubt,
     // BGFXRenderer::Private::presentLanded), one more for every picture. The
@@ -819,16 +822,21 @@ bool BGFXRenderer::compositeInFlight() const
     auto it = _BGFXLib.views.find(pimpl->widget);
     return it != _BGFXLib.views.end() && it->second
         && it->second->readbackPolledInFlight();
+#endif
 }
 
 bool BGFXRenderer::landComposite()
 {
+#ifdef FC_RENDERER_STANDALONE
+    return false;
+#else
     _BGFXLib.pruneRetiredReads(true);
     if (pimpl->dumpPending)
         return false;
     auto it = _BGFXLib.views.find(pimpl->widget);
     return it != _BGFXLib.views.end() && it->second
         && it->second->readbackPolledLanded(true);
+#endif
 }
 
 void BGFXRenderer::setPresentOnly(bool on)

@@ -12,7 +12,8 @@ Claims, for a report of a job with a box, its stock and a tool:
   - there is no undo step more, and a saved document is not marked as changed;
   - made with a spreadsheet or a drawing in front it has them too, from the document's 3D view; and
     where there is none the page says that there is no picture;
-  - nothing about a failed picture is said.
+  - nothing about a failed picture is said;
+  - all of it in a Wayland session too, where no picture was taken at all.
 The command's own file is read as what the page says it is, UTF-8.
 """
 
@@ -27,6 +28,8 @@ import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
+# As a desktop on Wayland sets it, whichever platform the window is on
+os.environ["XDG_SESSION_TYPE"] = "wayland"
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 
 

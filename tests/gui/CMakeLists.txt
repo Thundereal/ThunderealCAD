@@ -7044,6 +7044,9 @@ fc_add_gui_test(GuiOpenAgainKeepsWhatIsOpen_tests_run open-again-keeps-what-is-o
 fc_add_gui_test(GuiCommandsKeepTheOpenDocument_tests_run commands-keep-the-open-document.py
                 --timeout 180)
 
+# register 1553: a branch or an older version opened by itself is not closed with its changes unasked
+fc_add_gui_test(GuiBranchClosedWithChanges_tests_run branch-closed-with-changes.py --timeout 500)
+
 # register 1548: a change made while a file's view providers are being built counts as one
 fc_add_gui_test(GuiChangeWhileViewsAreBuilt_tests_run change-while-views-are-built.py --timeout 700)
 

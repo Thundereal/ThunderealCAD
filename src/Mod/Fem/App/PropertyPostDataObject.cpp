@@ -382,8 +382,12 @@ void PropertyPostDataObject::Save(Base::Writer& writer) const
     };
 
     if (forceXML) {
-        writer.Stream() << writer.ind() << "<Data cdata=\"" << extension << "\"/>\n";
-        save(writer.beginCharStream() << '\n', writer);
+        // Several files are a zip, which is no text, nor may that be one which
+        // could not be read
+        const bool bytes = extension == "zip" || m_unread;
+        writer.Stream() << writer.ind() << "<Data cdata=\"" << extension
+                        << (bytes ? "\" base64=\"1\">\n" : "\">\n");
+        save(bytes ? writer.beginBase64Stream() : writer.beginCharStream(), writer);
         writer.endCharStream() << '\n' << writer.ind() << "</Data>\n";
     }
     else {
@@ -398,7 +402,8 @@ void PropertyPostDataObject::Restore(Base::XMLReader& reader)
 
     std::string ext = reader.getAttribute("cdata", "");
     if (!ext.empty()) {
-        if (!restore(reader.beginCharStream(), ext)) {
+        const bool bytes = reader.getAttributeAsInteger("base64", "0") != 0;
+        if (!restore(bytes ? reader.beginBase64Stream() : reader.beginCharStream(), ext)) {
             App::noteUnread(*this, "the result data");
         }
         return;
@@ -672,6 +677,11 @@ bool PropertyPostDataObject::restore(std::istream& reader, const std::string& ex
     while (reader
            && (got = reader.rdbuf()->sgetn(piece.data(), std::streamsize(piece.size()))) > 0) {
         data.append(piece.data(), static_cast<std::size_t>(got));
+    }
+    if (extension != "zip") {
+        // In an XML there is room before it, where VTK's own takes none, and
+        // that alone where there was nothing to write
+        data.erase(0, data.find_first_not_of(" \t\r\n"));
     }
     if (data.empty()) {
         return true;

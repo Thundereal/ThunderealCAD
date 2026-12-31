@@ -29,7 +29,10 @@ of the test's own, a second after the event.
 
   And the claims on drained copies are asked of something: over two sizes
   in consecutive frames 'Pipelined' has the first one's copy under way at
-  the second, drains it and says so, and the test hears it.
+  the second, drains it and says so, and the test hears it. Where a copy
+  is left to land outside the paint (register 800: the copy route on a
+  backend that polls its reads) nothing waits for that copy, so none is
+  drained there; FC_BGFX_READBACK_POLL=0 has the drain, in a row of its own.
 
   Between the modes: a spin waits more per frame in 'Wait' than in either
   pipelined mode. What a copy costs is the GPU's (0.1 to 0.4 ms on the
@@ -75,6 +78,9 @@ SPIN_WAIT = {}
 # how many copies each mode drained over two sizes in consecutive frames
 TWO_SIZES = {}
 REPORT = re.compile(r"render readback composite \(ms/frame\):.*?wait ([0-9.]+) .*?-- (\d+) frames")
+
+LEFT_TO_LAND = re.compile(r"bounded wait: (\d+) came, .*?, (\d+) late, (\d+) behind"
+                          r" \| present-only (\d+) taken")
 
 
 def note(msg):
@@ -228,6 +234,21 @@ def report():
     for m in REPORT.finditer(text):
         out.append((float(m.group(1)), int(m.group(2))))
     return out
+
+
+def left_to_land():
+    """Does the composite leave its copies to land outside the paint
+    (register 800)? Its report then counts frames that waited for their copy
+    with a bound, or paints that only presented one."""
+    flush_stdio()
+    text = ""
+    for name in ("run.log", "FreeCAD.log"):
+        try:
+            with open(os.path.join(OUT, name), errors="replace", encoding="utf-8") as f:
+                text += f.read()
+        except OSError:
+            pass
+    return any(any(int(n) for n in m) for m in LEFT_TO_LAND.findall(text))
 
 
 def shared_route():
@@ -582,6 +603,9 @@ def run():
             note("NOTE no frame is read back here, so no copy is drained and none is heard")
         elif shared_route():
             note("NOTE direct sharing: no copy is under way at a new size, none is drained")
+        elif "mode2" in TWO_SIZES and left_to_land():
+            check("mode2: the copy under way at the second of two sizes is left to land, not"
+                  " waited for", TWO_SIZES["mode2"] == 0, TWO_SIZES)
         elif "mode2" in TWO_SIZES:
             check("mode2: the copy under way at the second of two sizes is drained, and that is"
                   " heard", TWO_SIZES["mode2"] >= 1, TWO_SIZES)

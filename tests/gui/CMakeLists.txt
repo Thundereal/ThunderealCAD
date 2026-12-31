@@ -560,6 +560,14 @@ fc_add_gui_test(GuiCloseViewWithReadbackInFlight_tests_run
                 --timeout 300)
 set_property(TEST GuiCloseViewWithReadbackInFlight_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
+# And with every copy still on its way when the view closes, each made to take
+# 300 ms: a copy left to land outside the paint has its buffer kept until it
+# lands, not freed under it, and nothing waits for it (register 800).
+fc_add_gui_test(GuiCloseViewWithReadbackInFlight_slow_tests_run
+                close-view-with-readback-in-flight.py
+                --timeout 400)
+set_property(TEST GuiCloseViewWithReadbackInFlight_slow_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=300")
 
 # 718, found 2026-12-20: a view closed with a cull-audit readback in flight
 # (Render/DebugCullAudit) crashed the next view's frame, which landed the
@@ -3954,6 +3962,58 @@ if(UNIX AND NOT APPLE)
     set_property(TEST GuiReadbackFrameModeVulkan_tests_run APPEND PROPERTY
                  ENVIRONMENT "GT_RENDER_TYPE=bgfx - Vulkan" "FC_BGFX_READBACK_SHARE=0")
 endif()
+# And on the copy route with a GPU as slow as an Intel iGPU's can be
+# (FC_BGFX_READBACK_LATENCY_MS): the frame that settles after an animation or
+# a resize lands its picture (register 800).
+fc_add_gui_test(GuiReadbackFrameMode_copyslow_tests_run
+                readback-frame-mode.py
+                --timeout 400)
+set_property(TEST GuiReadbackFrameMode_copyslow_tests_run APPEND PROPERTY ENVIRONMENT
+             "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=200")
+# And with the polled reads off, where a copy under way at a size the view has
+# left is waited out and dropped, and the renderer says so (register 1506).
+fc_add_gui_test(GuiReadbackFrameMode_copypoll0_tests_run
+                readback-frame-mode.py
+                --timeout 400)
+set_property(TEST GuiReadbackFrameMode_copypoll0_tests_run APPEND PROPERTY ENVIRONMENT
+             "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_POLL=0")
+# On the copy route a paint waits for its frame's copy 10 ms at most; then it shows
+# the newest that is back, and a paint that only presents the copy catches the view up
+# when it lands (register 800). With each copy made to take 500 ms, well over what a
+# paint of an edit costs by itself (up to 270 ms here); as fast as they are; and with
+# the polled reads off, where the paint waits as long as the copy takes.
+fc_add_gui_test(GuiReadbackCopyNoWait_tests_run
+                readback-copy-no-wait.py --timeout 240)
+set_property(TEST GuiReadbackCopyNoWait_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=500")
+fc_add_gui_test(GuiReadbackCopyNoWait_noknob_tests_run
+                readback-copy-no-wait.py --timeout 240)
+set_property(TEST GuiReadbackCopyNoWait_noknob_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
+fc_add_gui_test(GuiReadbackCopyNoWait_poll0_tests_run
+                readback-copy-no-wait.py --timeout 240)
+set_property(TEST GuiReadbackCopyNoWait_poll0_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=500;FC_BGFX_READBACK_POLL=0;GT_EXPECT_WAIT=1")
+# ... and what must not come of it, a view one picture behind: after a stream of
+# pointer moves the last picture is there within a second, 200 times. The copies as
+# fast as they are, about as slow as the wait is long, and much slower.
+fc_add_gui_test(GuiReadbackHoverLastPicture_tests_run
+                readback-hover-last-picture.py --timeout 400)
+set_property(TEST GuiReadbackHoverLastPicture_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
+fc_add_gui_test(GuiReadbackHoverLastPicture_bound_tests_run
+                readback-hover-last-picture.py --timeout 400)
+set_property(TEST GuiReadbackHoverLastPicture_bound_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=11")
+fc_add_gui_test(GuiReadbackHoverLastPicture_slow_tests_run
+                readback-hover-last-picture.py --timeout 400)
+set_property(TEST GuiReadbackHoverLastPicture_slow_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=200")
+# A split view's canvas does not catch up, so its paint waits for its copy.
+fc_add_gui_test(GuiReadbackSplitLastPicture_tests_run
+                readback-split-last-picture.py --timeout 240)
+set_property(TEST GuiReadbackSplitLastPicture_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=200")
 # A Vulkan view whose widget GL can import its textures shares them instead
 # of copying (docs/DeviceAdoption.md section 16): the report says so, and a
 # still view, a new size and a stopped spin each hold the backend's picture.

@@ -54,14 +54,6 @@ class ImageBuilderFactory:
     def get_image_builder(file_path, **kwargs):
         if not FreeCAD.GuiUp:
             return DummyImageBuilder(file_path)
-        if (
-            os.environ.get("WAYLAND_DISPLAY")
-            or os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland"
-        ):
-            Path.Log.warning(
-                "Wayland session detected: skipping GUI image generation to avoid segfaults"
-            )
-            return DummyImageBuilder(file_path)
         try:
             return GuiImageBuilder(file_path, **kwargs)
         except Exception as e:

@@ -941,6 +941,11 @@ ViewAreaCell::ViewAreaCell(ViewArea *area)
 
 ViewAreaCell::~ViewAreaCell()
 {
+    // A task panel's host is a child as well, and lies over the view: as it is
+    // deleted the overlay manager says that what covers the views has changed,
+    // and placeChrome() would go by members that are gone
+    disconnect(OverlayManager::instance(), nullptr, this, nullptr);
+
     // The hosted view is a Qt child, and ~QWidget deletes children only
     // after this body and the member destructors have run.  The
     // destroyed-lambda hostView connects then still finds `self` alive

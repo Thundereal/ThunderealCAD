@@ -2013,7 +2013,22 @@ void ParameterValueItem::setData ( int column, int role, const QVariant & value 
         if (!Gui::validateInput(treeWidget(), newName))
             return;
 
+        // The line goes on under the new name, and has its key before the group is
+        // changed: the monitor deletes the line of a key that is removed, which was this
+        // one, in use here (register 1563). A line that had the name goes: its value is
+        // overwritten.
+        const ParamKey key(_key.type, newName);
+        delete _owner->findItem(key);
+        _owner->itemMap.erase(_key);
+        _key = key;
+        _owner->itemMap[_key] = this;
+
         replace( oldName, newName );
+
+        QTreeWidgetItem::setData(column, role, value);
+        // sorted in again, it may stand elsewhere
+        _owner->scrollToItem(this);
+        return;
     }
 
     QTreeWidgetItem::setData(column, role, value);

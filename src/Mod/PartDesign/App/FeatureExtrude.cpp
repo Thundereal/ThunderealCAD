@@ -81,6 +81,13 @@ namespace {
 /// program's stack holds the calls for some three thousand on Linux, and may be
 /// an eighth of that elsewhere.
 constexpr std::size_t manyFaces = 200;
+/// So many flat faces did not fill the stack in LocOpe_BuildShape: 8 MB on
+/// Linux, one MB of a program's main thread on Windows; macOS is not measured
+#if defined(FC_OS_WIN32) || defined(FC_OS_MACOSX)
+constexpr std::size_t facesForTheStack = 350;
+#else
+constexpr std::size_t facesForTheStack = 3000;
+#endif
 
 bool isUpToMethod(const std::string &method)
 {
@@ -814,12 +821,12 @@ int FeatureExtrude::getUpToShape(TopoShape &upToShape,
     // profile can meet: BRepFeat_MakePrism takes time by faces times faces,
     // and LocOpe_BuildShape a call within a call for each, until the stack is
     // full (1600)
-    if (upToShape.countSubShapes(TopAbs_FACE) > manyFaces) {
-        const std::vector<TopoShape> reached = facesInReach(sketchshape, upToShape, dir);
+    std::vector<TopoShape> reached;
+    if (upToShape.countSubShapes(TopAbs_FACE) > manyFaces)
+        reached = facesInReach(sketchshape, upToShape, dir);
+    if (cfaces.empty()) {
         if (!reached.empty())
             upToShape = TopoShape().makECompound(reached);
-    }
-    if (cfaces.empty()) {
         several.all = upToShape;
         several.tooMany = upToShape.countSubShapes(TopAbs_FACE) > manyFaces;
         return faceCount;
@@ -858,11 +865,17 @@ int FeatureExtrude::getUpToShape(TopoShape &upToShape,
     }
     std::vector<TopoShape> faces;
     std::vector<TopoShape> all;
-    for (auto &face : upToShape.getSubTopoShapes(TopAbs_FACE)) {
+    // Joined over the whole shape, and only then what is in reach: in front of
+    // a profile of many small parts that is patches which do not touch
+    const std::vector<TopoShape> whole = upToShape.getSubTopoShapes(TopAbs_FACE);
+    auto isFar = [&](const TopoShape &face) {
+        return farFace != nearFace && face.getShape().IsSame(farFace->face.getShape());
+    };
+    for (auto &face : reached.empty() ? whole : reached) {
         if (!joined.Contains(face.getShape()))
             continue;
         all.push_back(face);
-        if (farFace == nearFace || !face.getShape().IsSame(farFace->face.getShape()))
+        if (!isFar(face))
             faces.push_back(face);
     }
     // The near and the far face may be the walls of a step, that both stop
@@ -870,6 +883,14 @@ int FeatureExtrude::getUpToShape(TopoShape &upToShape,
     several.all.makECompound(all);
     several.tooMany = all.size() > manyFaces;
     several.nearest = nearFace->face;
+    if (several.tooMany) {
+        std::vector<TopoShape> skin;
+        for (auto &face : whole) {
+            if (joined.Contains(face.getShape()) && !isFar(face))
+                skin.push_back(face);
+        }
+        several.skin.makECompound(skin);
+    }
     // One face left is given as the face: a compound of one face does not
     // stop the prism, which ran through all
     upToShape = faces.size() == 1 ? faces.front() : TopoShape().makECompound(faces);
@@ -900,14 +921,19 @@ TopoShape FeatureExtrude::makePrismUntil(const TopoShape &base,
     // A way that fails leaves it to the next. Not one that was broken off, or
     // had no memory, nor one that met a frozen input: the feature is made
     // again on copies then (Part::Feature::recompute())
+    std::vector<std::string> reasons;
     auto attempt = [&](const std::function<TopoShape()> &way) {
         const unsigned int refused = Part::raisedOCCTLockedShapes();
         auto goesOn = [&](const char *what) {
             FC_LOG("Up to several faces: " << what);
+            reasons.emplace_back(what);
             return Part::ThawInputs::active() || Part::raisedOCCTLockedShapes() == refused;
         };
         try {
-            return way();
+            TopoShape res = way();
+            if (res.isNull())
+                reasons.emplace_back("no result that ends at the faces");
+            return res;
         }
         catch (const Base::AbortException &) {
             throw;
@@ -968,6 +994,15 @@ TopoShape FeatureExtrude::makePrismUntil(const TopoShape &base,
         if (!prism.isNull())
             return prism;
     }
+    // The whole skin, for its patches in reach alone do not stop the prism:
+    // slow up to very many, but it was right for some
+    if (!several.skin.isNull() && several.skin.countSubShapes(TopAbs_FACE) <= facesForTheStack) {
+        TopoShape prism = attempt([&]() { return upTo(several.skin); });
+        if (!prism.isNull())
+            return prism;
+    }
+    for (std::size_t i = 0; i < reasons.size(); ++i)
+        FC_WARN(getFullName() << ": up to several faces, try " << i + 1 << ": " << reasons[i]);
     if (several.wholeObject)
         THROWM(Base::CADKernelError, QT_TRANSLATE_NOOP("Exception",
                "Unable to reach the selected shape, please select faces"))

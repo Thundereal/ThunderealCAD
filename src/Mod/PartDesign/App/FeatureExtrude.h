@@ -165,6 +165,7 @@ protected:
         TopoShape all;      ///< the nearest and what is joined to it, or null
         TopoShape nearest;  ///< the nearest alone, or null
         bool wholeObject = false;
+        TopoShape skin;         ///< if too many: all that are joined, in reach or not
         bool tooMany = false;   ///< more than are given to BRepFeat_MakePrism
     };
 

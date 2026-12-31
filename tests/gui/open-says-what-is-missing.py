@@ -16,6 +16,10 @@ And (1363) an object whose properties cannot be read, and a property whose value
 are named in that box too when the window opens the document, and it says that a save
 writes them as they are now. Opened by a script there is no box for them, and the report
 view has them. The document keeps its file.
+
+Nor is there one for a shape that is missing or damaged, or, of a folder, for an object whose
+own file cannot be read, where a script opened the document (1620): the report view names them
+and the objects are in error. Opened by the window, one box names that object.
 """
 import os
 import re
@@ -155,6 +159,20 @@ def of_the_format(ext):
     check("%s: and no second box" % ext, len(STATE["boxes"]) == 1, STATE["boxes"])
     close_all()
 
+    STATE["boxes"] = []
+    with Heard() as heard:
+        doc = FreeCAD.openDocument(path)
+        settle(2.5)
+    check("%s: by a script there is no box for the shapes" % ext, STATE["boxes"] == [],
+          STATE["boxes"])
+    for i, name in enumerate(names):
+        why = doc.getObject(name).Label + ": its stored"
+        check("%s: by a script the report view has %s" % (ext, name),
+              any(why in line for line in heard.lines))
+        check("%s: by a script %s is in error" % (ext, name), not doc.getObject(name).isValid(),
+              doc.getObject(name).getStatusString())
+    close_all()
+
     # Of other shapes: a file that is missing is taken from an open document
     # that has the same
     far, near = os.path.join(OUT, "far" + ext), os.path.join(OUT, "near" + ext)
@@ -222,6 +240,45 @@ def values_not_read(ext):
     close_all()
 
 
+def own_file_not_read():
+    path = os.path.join(OUT, "folder")
+    os.makedirs(path)
+    doc = FreeCAD.newDocument("Folder")
+    for i in range(2):
+        doc.addObject("Part::Box", "Box%d" % i).Length = 21 + i
+    doc.recompute()
+    doc.saveAs(path)
+    close_all()
+    file = os.path.join(path, "Box1.xml")
+    with open(file, "rb") as had:
+        text = had.read()
+    at = text.rindex(b"</Property>")
+    with open(file, "wb") as out:
+        out.write(text[:at] + text[at + len(b"</Property>"):])
+    for how in ("window", "script"):
+        STATE["boxes"] = []
+        with Heard() as heard:
+            if how == "window":
+                FreeCADGui.loadFile(path, "FreeCAD")
+            else:
+                FreeCAD.openDocument(path)
+            settle(2.5)
+        doc = FreeCAD.ActiveDocument
+        note("INFO folder by the %s: %r" % (how, STATE["boxes"]))
+        if how == "window":
+            check("folder: one box names the object",
+                  len(STATE["boxes"]) == 1 and "\nBox1\n" in STATE["boxes"][0][1],
+                  STATE["boxes"])
+        else:
+            check("folder: by a script there is no box", STATE["boxes"] == [], STATE["boxes"])
+        check("folder by the %s: the report view has its file" % how,
+              any("'Box1.xml' cannot be read" in line for line in heard.lines), heard.lines)
+        check("folder by the %s: it is in error, and the other is not" % how,
+              not doc.Box1.isValid() and doc.Box0.isValid(),
+              (doc.Box1.getStatusString(), doc.Box0.getStatusString()))
+        close_all()
+
+
 def run():
     try:
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
@@ -229,6 +286,7 @@ def run():
         close_boxes()
         for ext in (".TStd", ".FCStd"):
             of_the_format(ext)
+        own_file_not_read()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

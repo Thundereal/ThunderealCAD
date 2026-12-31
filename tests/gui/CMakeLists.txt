@@ -7093,7 +7093,7 @@ fc_add_gui_test(GuiOpenInPartIsNotSaved_tests_run open-in-part-is-not-saved.py -
 fc_add_gui_test(GuiLateViewsAreNoChange_tests_run late-views-are-no-change.py --timeout 180)
 
 # register 1304, 1343: an open says in one box what is missing in the file or damaged
-fc_add_gui_test(GuiOpenSaysWhatIsMissing_tests_run open-says-what-is-missing.py --timeout 180)
+fc_add_gui_test(GuiOpenSaysWhatIsMissing_tests_run open-says-what-is-missing.py --timeout 240)
 
 # register 506: Insert Landmark Dimension's refusal says plainly what to
 # select, under the title the other dimension commands use

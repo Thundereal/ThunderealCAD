@@ -66,6 +66,9 @@ import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtOpenGL, QtOpenGLWidgets
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import console_lines  # before the first view, whose route line it is to hear
+
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 RENDER = "User parameter:BaseApp/Preferences/View/Render"
@@ -324,9 +327,9 @@ def run():
         quiet(view, paints)
 
         # the route as the renderer reports it, the line its first composite
-        # writes (as readback-share.py reads it)
-        # (in the log only, which on Windows is a file of its own)
-        said = ROUTE.findall(log_text() + log_text("FreeCAD.log"))
+        # writes (as readback-share.py reads it): a log line, which is not in
+        # what the program prints
+        said = ROUTE.findall(console_lines.text())
         route = said[0].strip() if said else ""
         if not check("the renderer reports the copy route", "the copy" in route,
                      route or "(no route line)"):

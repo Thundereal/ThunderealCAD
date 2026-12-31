@@ -13,6 +13,7 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/DeleteDirectory.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/DualNumber.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/DualQuaternion.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/FileKind.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/FileRetry.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Handle.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/InnerName.cpp

@@ -43,6 +43,9 @@ at that step, kill:<step> ends the process there. Claims:
     what is saved after the recovery, as after any other session, and a sound copy of the
     file put in its place gives the part back. With the file gone the first save says which
     objects are without a part, once (register 1492);
+  - that file held by another program while the session is recovered: the user is told so and
+    the session is kept; let go in the middle, or recovered again after, all is there
+    (register 1622);
   - on a volume that fills up, whatever the recovery says, no attached file is lost: this
     one needs a small volume of its own, FC_TEST_SMALL_VOLUME=<an empty folder on a volume
     of at most 200 MB>, which it fills; without it, skipped.
@@ -56,6 +59,8 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import threading
+import time
 import sys
 import tempfile
 import unittest
@@ -64,6 +69,33 @@ import zipfile
 import FreeCAD
 
 LIMIT = 300
+
+
+def hold(path):
+    """No other program can read the file until what this gives is called, once or more"""
+    if sys.platform == "win32":
+        import ctypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateFileW.restype = ctypes.c_void_p
+        kernel.CreateFileW.argtypes = [
+            ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p,
+            ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p]
+        kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+        handles = [kernel.CreateFileW(path, 0x80000000, 0, None, 3, 0x80, None)]
+        if handles[0] in (None, ctypes.c_void_p(-1).value):
+            raise OSError(ctypes.get_last_error(), path)
+
+        def release():
+            while handles:
+                kernel.CloseHandle(handles.pop())
+
+        return release
+    mode = os.stat(path).st_mode
+    os.chmod(path, 0)
+    return lambda: os.chmod(path, mode)
+
+
 KILLED = 86
 STEPS = ("blobs", "log", "taken", "restored", "replayed", "rebuilt", "durable", "retired")
 # the steps with the old directory still in use, where a failure is one
@@ -811,6 +843,59 @@ class CrashRecovery(unittest.TestCase):
                 self.assertEqual([n for n in sorted(made) if got["found"][n] == made[n]], back)
                 self.assertEqual([n for n in sorted(made) if n not in told[0]], back)
                 self.assertTrue(os.path.exists(os.path.join(old, "history", "log.db")))
+
+    @unittest.skipIf(sys.platform != "win32" and (not hasattr(os, "geteuid")
+                                                  or os.geteuid() == 0),
+                     "needs a file that cannot be read")
+    def testTheFileIsHeldByAnotherProgram(self):
+        crashed, made = self.session()
+        saved = os.path.join(self.dir, "work", "Session.TStd")
+        first = sorted(made)[:self.COUNT // 2]
+        ways = ["held"] + (["let go"] if sys.platform == "win32" else [])
+        for how in ways:
+            with self.subTest(how=how):
+                temp = os.path.join(self.dir, how.replace(" ", "-"))
+                old = self.copyOf(crashed, temp)
+                blobs = os.path.join(old, "blobs")
+                for name in os.listdir(blobs):
+                    os.chmod(os.path.join(blobs, name), 0o600)
+                shutil.rmtree(blobs)
+                os.makedirs(blobs)
+                release = hold(saved)
+                try:
+                    if how == "let go":
+                        # as soon as the recovery has begun, which waits for it
+                        def wait():
+                            end = time.monotonic() + LIMIT
+                            while time.monotonic() < end and not any(
+                                    d != os.path.basename(old)
+                                    and os.path.exists(os.path.join(temp, d, "history", "log.db"))
+                                    for d in os.listdir(temp)):
+                                time.sleep(0.02)
+                            release()
+
+                        waiter = threading.Thread(target=wait)
+                        waiter.start()
+                        got = self.recover(old, temp)
+                        waiter.join()
+                    else:
+                        got = self.recover(old, temp)
+                finally:
+                    release()
+                self.assertNotIn("error", got)
+                back = [n for n in sorted(made) if got["found"][n] == made[n]]
+                told = [t for t in got["told"] if "was recovered, but not all of it" in t]
+                self.assertEqual(len(told), 1, got["told"])
+                if how == "let go":
+                    self.assertEqual(back, first)
+                    continue
+                self.assertEqual(back, [])
+                self.assertIn("another program may have it open", told[0])
+                self.assertIn("Session.TStd", told[0])
+                self.assertTrue(os.path.exists(os.path.join(old, "history", "log.db")))
+                again = self.recover(old, temp)
+                self.assertNotIn("error", again)
+                self.assertEqual([n for n in sorted(made) if again["found"][n] == made[n]], first)
 
     @unittest.skipIf(sys.platform == "win32" or not hasattr(os, "geteuid") or os.geteuid() == 0,
                      "needs a folder its owner may not look into")

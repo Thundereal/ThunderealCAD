@@ -32,6 +32,7 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/License.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/LocalSockets.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Metadata.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/OriginalHeld.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/ParamRegistry.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/ParamThreads.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Property.cpp

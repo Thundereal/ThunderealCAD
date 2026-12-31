@@ -3566,6 +3566,12 @@ fc_add_gui_test(GuiEditRebuildPending_tests_run edit-rebuild-pending.py
 fc_add_gui_test(GuiCaptureWaitsForPendingRebuild_tests_run
                 capture-waits-for-pending-rebuild.py
                 --timeout 400)
+# Register 1588: a picture saved right after a run of paints that each had a changed scene --
+# an animation played, then paused -- is of the scene as it is, not of the last
+# one painted: scored against the tree before, 7 checks of 13, each picture the
+# last one painted
+fc_add_gui_test(GuiPictureAfterARun_tests_run picture-after-a-run.py
+                --timeout 200)
 # A pending rebuild's landing builds its new picture on the pooled fill, the
 # view pending until it applies: the landing's turn and the GUI thread's
 # build under 60 ms on a 2306-face plate; a document closed mid-fill leaves

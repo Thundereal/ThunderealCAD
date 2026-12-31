@@ -685,7 +685,9 @@ struct View3DInventorViewer::Private
     // Consecutive frames whose one-shot dump was held because the scene
     // graph had changed since the last publish (renderScene). Bounded:
     // a scene graph that changes every frame would otherwise hold a
-    // capture until pumpFrameDump gives up.
+    // capture until pumpFrameDump gives up. Counted from the request: an
+    // animation's paints, each with a changed scene, had used the bound up
+    // before a picture was asked for, and it was of the scene before.
     int staleSceneHolds = 0;
 
     // Overlay captures (raw-GL overlay Coin-ification): mirror the
@@ -5069,6 +5071,7 @@ bool View3DInventorViewer::pumpFrameDump(Render::Renderer *renderer)
 {
     if (!renderer)
         return false;
+    _pimpl->staleSceneHolds = 0;
     // Two clocks: the backend holds a dump while a user shader the
     // scene wears is still compiling (a surface drawn without its
     // material is not the picture asked for), and a cold compile of a
@@ -5118,6 +5121,7 @@ bool View3DInventorViewer::waitFrameComplete(int timeoutMs)
         QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
         return true;
     }
+    _pimpl->staleSceneHolds = 0;
     // Same two clocks as pumpFrameDump, and for the same reason: a
     // frame that builds a dozen programs on a software driver is
     // longer than any quiet timeout, so progress is a frame rendered

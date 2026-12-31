@@ -294,6 +294,19 @@ public:
     /// Observer message from the App doc
     void setModified(bool);
     bool isModified() const;
+    /** Whether closing it would lose changes that a save keeps
+     *
+     * Of a branch or an older version of a file opened by itself too: a save
+     * writes them into the file's history, on its branch. Not of a version a
+     * link pins, which cannot be changed, nor of a document open in part.
+     */
+    bool hasChangesToSave() const;
+    /// Save it as it is closed: into the file's history what is not the file's
+    /// own document
+    bool saveToClose();
+    /// What a question about it calls it: its label, and the branch it is of
+    /// where it is not the file's own document
+    QString nameInQuestions() const;
 
     /// Getter for the App Document
     App::Document*  getDocument() const;

@@ -762,7 +762,10 @@ Document::Document(App::Document* pcDocument,Application * app)
     // history a save stamps, which a saved copy stamps too (register 1291)
     d->connectChangeDocument = d->_pcDocument->signalChanged.connect(
         [this](const App::Document& doc, const App::Property& prop) {
-            if (!prop.testStatus(App::Property::NoModify))
+            // Nor what a version's own document is called, by its branch and number
+            const bool named = doc.testStatus(App::Document::VersionDoc)
+                && (&prop == &doc.Label || &prop == &doc.FileName);
+            if (!named && !prop.testStatus(App::Property::NoModify))
                 slotChangePropertyEditor(doc, prop);
         },
         fastsignals::advanced_tag {});
@@ -2976,14 +2979,18 @@ void Document::setModified(bool b)
     // lost to that end once, and the document read again over it (register
     // 1548).
     const bool was = isModified();
+    // Opening a version or a branch by itself names it, moves it to its
+    // branch's end and finds its links, after it is read (register 1553)
+    if (b && d->_pcDocument->testStatus(App::Document::VersionDoc)
+            && (App::FileHistory::isOpeningVersion() || App::GetApplication().isRestoring())) {
+        return;
+    }
     if (!d->_deferVPs) {
         d->_isModified = b;
         d->_deferEdited = false;
     }
     else {
-        // Not of a version's or a branch's own document, which no save asks
-        // for: opening it names it and moves it to its branch's end
-        if (!d->_deferApplying && !d->_pcDocument->testStatus(App::Document::VersionDoc))
+        if (!d->_deferApplying)
             d->_deferEdited = b;
         if (!b)
             d->_isModified = false;
@@ -3488,6 +3495,34 @@ std::vector<App::PropertyXLink*> linksPinnedTo(const std::string& file, int64_t 
     return links;
 }
 
+/// Save a version document into its file's history, on its branch: the file
+/// opens as it did (docs/TransactionLogJournal.md sec 27.28)
+bool saveVersionToHistory(Gui::Document* gdoc)
+{
+    try {
+        Gui::WaitCursor wc;
+        gdoc->getDocument()->saveToLog();
+    }
+    catch (const Base::Exception& e) {
+        QMessageBox::critical(getMainWindow(), QObject::tr("Saving document failed"),
+                              QString::fromUtf8(e.what()));
+        return false;
+    }
+    // Its history holds what it shows: nothing is left to save.
+    gdoc->setModified(false);
+    // Where to look for it: an older version has a branch made for it, and what
+    // the file opens as has not changed
+    App::FileHistory::NameParts parts;
+    if (App::FileHistory::parseName(gdoc->getDocument()->FileName.getStrValue(), parts)) {
+        const QString text = QObject::tr("Saved in the history of %1, on branch %2")
+            .arg(QString::fromUtf8(Base::FileInfo(parts.file).fileName().c_str()),
+                 QString::fromUtf8(parts.branch.c_str()));
+        Base::Console().Message("%s\n", text.toUtf8().constData());
+        getMainWindow()->showMessage(text);
+    }
+    return true;
+}
+
 /// Save a version document over its file, asking first, then offer to
 /// re-pin the loaded links that pin the version it was
 /// (docs/TransactionLogJournal.md sec 27.5 ruling 4, 27.16).
@@ -3571,20 +3606,8 @@ bool saveVersionDocument(Gui::Document* gdoc)
     QPushButton* toHistory = box.addButton(QObject::tr("Save to History"), QMessageBox::AcceptRole);
     box.setDefaultButton(toHistory);
     box.exec();
-    if (box.clickedButton() == toHistory) {
-        try {
-            Gui::WaitCursor wc;
-            doc->saveToLog();
-        }
-        catch (const Base::Exception& e) {
-            QMessageBox::critical(getMainWindow(), QObject::tr("Saving document failed"),
-                                  QString::fromUtf8(e.what()));
-            return false;
-        }
-        // Its history holds what it shows: nothing is left to save.
-        gdoc->setModified(false);
-        return true;
-    }
+    if (box.clickedButton() == toHistory)
+        return saveVersionToHistory(gdoc);
     if (box.clickedButton() != box.button(QMessageBox::Save))
         return false;
 
@@ -3628,6 +3651,37 @@ bool saveVersionDocument(Gui::Document* gdoc)
     return true;
 }
 }   // namespace
+
+bool Document::hasChangesToSave() const
+{
+    const App::Document* doc = getDocument();
+    return isModified() && !doc->testStatus(App::Document::PartialDoc)
+        && !doc->testStatus(App::Document::FrozenVersion)
+        && !doc->testStatus(App::Document::TempDoc);
+}
+
+bool Document::saveToClose()
+{
+    return getDocument()->testStatus(App::Document::VersionDoc) ? saveVersionToHistory(this)
+                                                                : save();
+}
+
+QString Document::nameInQuestions() const
+{
+    const App::Document* doc = getDocument();
+    const QString label = QString::fromUtf8(doc->Label.getValue());
+    App::FileHistory::NameParts parts;
+    if (!doc->testStatus(App::Document::VersionDoc)
+            || !App::FileHistory::parseName(doc->FileName.getStrValue(), parts)
+            || parts.branch.empty())
+        return label;
+    // The label ends as the name does, in the branch and the version
+    const QString tail = QStringLiteral("@%1@v%2").arg(QString::fromUtf8(parts.branch.c_str()))
+                             .arg(parts.version);
+    return QObject::tr("%1, branch %2")
+        .arg(label.endsWith(tail) ? label.chopped(tail.size()) : label,
+             QString::fromUtf8(parts.branch.c_str()));
+}
 
 void Document::slotPinsReleased(const App::Document& doc)
 {
@@ -4296,12 +4350,17 @@ void Document::saveAll()
     }), docs.end());
 
     for(auto doc : docs) {
-        if (doc->testStatus(App::Document::PartialDoc) || doc->testStatus(App::Document::VersionDoc)
+        if (doc->testStatus(App::Document::PartialDoc)
                 || doc->testStatus(App::Document::TempDoc))
             continue;
         auto gdoc = Application::Instance->getDocument(doc);
         if(!gdoc)
             continue;
+        if (doc->testStatus(App::Document::VersionDoc)) {
+            if (gdoc->hasChangesToSave() && !gdoc->saveToClose())
+                break;
+            continue;
+        }
         if(!doc->isSaved()) {
             if(!gdoc->saveAs())
                 break;
@@ -7328,9 +7387,9 @@ bool Document::canClose (bool checkModify, bool checkLink)
             && getDocument()->isChanged()) {
         ok = confirmLostInPart({QString::fromUtf8(getDocument()->Label.getValue())});
     }
-    else if (checkModify && isModified() && !getDocument()->testStatus(App::Document::PartialDoc)
-            && !getDocument()->testStatus(App::Document::VersionDoc)) {
-        const char *docName = getDocument()->Label.getValue();
+    else if (checkModify && hasChangesToSave()) {
+        const QByteArray called = nameInQuestions().toUtf8();
+        const char *docName = called.constData();
         int res = getMainWindow()->confirmSave(docName, getActiveView());
         switch (res)
         {
@@ -7341,7 +7400,7 @@ bool Document::canClose (bool checkModify, bool checkLink)
         case MainWindow::ConfirmSaveResult::Save:
             {
                 App::SaveTrigger trigger("close-confirm");
-                ok = save();
+                ok = saveToClose();
             }
             if (!ok) {
                 int ret = QMessageBox::question(

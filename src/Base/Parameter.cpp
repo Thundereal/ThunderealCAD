@@ -1276,6 +1276,27 @@ ParameterGrp::GetUnsignedMap(const char* sFilter) const
     return vrValues;
 }
 
+namespace
+{
+// Until register 1558 a number was written with the decimal separator of the locale the
+// process had, which a script can set. "2,750000000000" is no other number than that.
+double floatOf(const char* text)
+{
+    const char* const digits = "0123456789";
+    const char* const start = *text == '-' ? text + 1 : text;
+    const std::size_t before = std::strspn(start, digits);
+    if (before > 0 && start[before] == ',') {
+        const char* const after = start + before + 1;
+        if (*after && after[std::strspn(after, digits)] == 0) {
+            std::string number(text);
+            number[static_cast<std::size_t>(start - text) + before] = '.';
+            return Base::StringUtils::toDouble(number.c_str());
+        }
+    }
+    return Base::StringUtils::toDouble(text);
+}
+}  // namespace
+
 double ParameterGrp::GetFloat(const char* Name, double dPreset) const
 {
     if (!_pGroupNode) {
@@ -1289,7 +1310,7 @@ double ParameterGrp::GetFloat(const char* Name, double dPreset) const
         return dPreset;
     }
     // if yes check the value and return
-    return Base::StringUtils::toDouble(StrX(pcElem->getAttribute(XStr("Value").unicodeForm())).c_str());
+    return floatOf(StrX(pcElem->getAttribute(XStr("Value").unicodeForm())).c_str());
 }
 
 void ParameterGrp::SetFloat(const char* Name, double dValue)
@@ -1314,7 +1335,7 @@ std::vector<double> ParameterGrp::GetFloats(const char* sFilter) const
         // check on filter condition
         if (!sFilter || Name.find(sFilter) != std::string::npos) {
             vrValues.push_back(
-                Base::StringUtils::toDouble(StrX(pcTemp->getAttribute(XStr("Value").unicodeForm())).c_str()));
+                floatOf(StrX(pcTemp->getAttribute(XStr("Value").unicodeForm())).c_str()));
         }
         pcTemp = FindNextElement(pcTemp, "FCFloat");
     }
@@ -1338,7 +1359,7 @@ std::vector<std::pair<std::string, double>> ParameterGrp::GetFloatMap(const char
         if (!sFilter || Name.find(sFilter) != std::string::npos) {
             vrValues.emplace_back(
                 Name,
-                (Base::StringUtils::toDouble(StrX(pcTemp->getAttribute(XStr("Value").unicodeForm())).c_str())));
+                (floatOf(StrX(pcTemp->getAttribute(XStr("Value").unicodeForm())).c_str())));
         }
         pcTemp = FindNextElement(pcTemp, "FCFloat");
     }

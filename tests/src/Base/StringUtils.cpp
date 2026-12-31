@@ -13,16 +13,21 @@
 #include <bit>
 #include <cerrno>
 #include <clocale>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include <Base/Parameter.h>
 #include <Base/Quantity.h>
 #include <Base/StringUtils.h>
+#include <src/TempDirectory.h>
 
 // NOLINTBEGIN(readability-magic-numbers)
 
@@ -216,6 +221,64 @@ TEST_F(NumbersOfText, aQuantityIsReadAlikeInAnyLocale)
     auto check = [&cases](const char* where) {
         for (const auto& each : cases) {
             EXPECT_DOUBLE_EQ(Base::Quantity::parse(each.text).getValue(), each.value)
+                << where << each.text;
+        }
+    };
+    check("C: ");
+    if (!comma()) {
+        GTEST_SKIP() << "This computer has no locale with a decimal comma";
+    }
+    check("comma: ");
+}
+
+// A preference was written with the comma of the locale until then. It was meant, if there
+// is nothing in the text but digits around it, and everything else is read as it was. The
+// reading alone writes nothing.
+TEST_F(NumbersOfText, aPreferenceWrittenWithACommaIsReadAsItWasMeant)
+{
+    struct Case
+    {
+        const char* text;
+        double value;
+    };
+    const std::vector<Case> cases {{"2,750000000000", 2.75}, {"-0,500000000000", -0.5},
+                                   {"2.750000000000", 2.75}, {"1,2,3", 1}, {"1,5 mm", 1},
+                                   {" 1,5", 1}, {"+1,5", 1}, {"--1,5", 0}, {"1,5e3", 1}, {"1,", 1},
+                                   {",5", 0}, {"1.234,5", 1.234}, {"1,234.5", 1}, {"", 0},
+                                   {"1e3", 1000}, {"0x10", 16}, {"inf", HUGE_VAL}, {"word", 0}};
+    std::string file = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\" ?>\n"
+                       "<FCParameters>\n  <FCParamGroup Name=\"Root\">\n"
+                       "    <FCParamGroup Name=\"Numbers\">\n";
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        file += "      <FCFloat Name=\"N" + std::to_string(i) + "\" Value=\"" + cases[i].text
+            + "\"/>\n";
+    }
+    file += "    </FCParamGroup>\n  </FCParamGroup>\n</FCParameters>\n";
+    const tests::TempDirectory folder("fc-preference-numbers");
+    const std::string in = (folder.path() / "in.cfg").string();
+    const std::string out = (folder.path() / "out.cfg").string();
+    std::ofstream(in, std::ios::binary) << file;
+
+    auto check = [&](const char* where) {
+        ParameterManager::Init();
+        auto manager = ParameterManager::Create();
+        ASSERT_EQ(manager->LoadDocument(in.c_str()), 1);
+        auto group = manager->GetGroup("Numbers");
+        const auto all = group->GetFloats();
+        const auto named = group->GetFloatMap();
+        ASSERT_EQ(all.size(), cases.size());
+        ASSERT_EQ(named.size(), cases.size());
+        for (std::size_t i = 0; i < cases.size(); ++i) {
+            const std::string name = "N" + std::to_string(i);
+            EXPECT_EQ(group->GetFloat(name.c_str(), 7), cases[i].value) << where << cases[i].text;
+            EXPECT_EQ(all[i], cases[i].value) << where << cases[i].text;
+            EXPECT_EQ(named[i].second, cases[i].value) << where << cases[i].text;
+        }
+        manager->SaveDocument(out.c_str());
+        std::ifstream saved(out, std::ios::binary);
+        const std::string text {std::istreambuf_iterator<char>(saved), {}};
+        for (const auto& each : cases) {
+            EXPECT_NE(text.find("Value=\"" + std::string(each.text) + "\""), std::string::npos)
                 << where << each.text;
         }
     };

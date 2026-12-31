@@ -433,6 +433,11 @@ struct DocumentP
     std::string readContents;
     std::pair<std::string, std::string> writtenContents;
     int64_t diskSeq {0};
+    /// diskStamp, diskContents and diskSeq as the log notes them for a recovery,
+    /// and back from there: false when the text is none, or of another file
+    /// (register 1549)
+    std::string diskState() const;
+    bool diskStateFrom(const std::string& state, const std::string& file);
     /// The saves this program had made when the file was read or written (1390)
     std::uint64_t diskCount {0};
     DiskStamp readStamp;

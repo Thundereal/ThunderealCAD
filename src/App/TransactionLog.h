@@ -382,6 +382,8 @@ public:
         /// The label and file name the crashed session last recorded.
         std::string label;
         std::string fileName;
+        /// What it last noted of the file itself (noteFileState())
+        std::string fileState;
     };
     /** Crash recovery (docs/TransactionLogJournal.md sec 25.2 item 4): take over
      * the log and the blob store a crashed session left in `oldDir`, its
@@ -425,6 +427,12 @@ public:
     static std::set<int64_t> pinnedVersions(TransactionStore& store);
     /// Keep the document's label and file name in `meta` for a recovery.
     void noteIdentity();
+    /** The document's file as it was read or written, in a text of the
+     * document's own, for a recovery: a file without a history has nothing in
+     * it to be known again by (register 1549). Of this computer alone, and in
+     * no copy of the log.
+     */
+    void noteFileState(const std::string& state);
     /// Append the `recover` record (sec 25.2), `script` its JSON.
     int64_t recordRecovery(const std::string& script);
     /// Append a record with no ops on the current branch: `kind`, `name`,

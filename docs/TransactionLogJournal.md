@@ -4102,6 +4102,23 @@ recovered session that crashes again unsaved; a file that cannot be read; a
 volume that fills up, given one in `FC_TEST_SMALL_VOLUME`), GuiRecoveryDialogTells,
 and in `Tests_run` CopyTo and TransactionLogTest.aRecovery*.
 
+### 25.10 A recovered document and its file (register 1549, 2026-12-31)
+
+The recovery knew the document's file by the id of its last save (sec 29.8), which only a
+file with a history carries. Any other -- the history kept in the session alone, the
+setting 1 -- was taken for one that another process had saved: the first save pulled it,
+found the changes in conflict with themselves and was refused, each time anew.
+
+The log notes the file as the document last read or wrote it, its stamp, its contents
+(`Base::archiveContents()`) and the row it is the state of: meta `file_state`, of the live
+store alone, in no copy of it. The recovery puts that back where the save id says nothing
+(`DocumentP::diskStateFrom()`), and the next save compares as in any other session: the
+same file, or one touched, is written; one that another program saved meanwhile is pulled,
+from the state the document had it in. A log without the note is as before.
+
+Tests: `CrashRecovery` (`testTheDocumentIsSavedInItsPlace`,
+`testAFileAnotherSavedMeanwhileIsNotWrittenOver`).
+
 ## 26. Phase 4, the rest: branches (design, 2026-09-25)
 
 Section 15's phase 4 is named versions, embedding, branches and trimming.

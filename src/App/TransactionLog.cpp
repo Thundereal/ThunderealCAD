@@ -2273,6 +2273,7 @@ void TransactionLogCore::finishEmbed(TransactionStore& copyRef, TransactionLog::
     // (a folder's copy brought up to date has none: the store says where)
     const std::string file = _store->getMeta("file");
     copy->setMeta("file", std::string());
+    copy->setMeta("file_state", std::string());
     // The copy says its links from the folder of the file it goes into
     // (register 1069 step two): the one the document is saved to, or a copy
     // of it is written to. This store is said again once that save is in
@@ -2862,6 +2863,7 @@ bool TransactionLog::recover(const std::string& oldDir, RecoverInfo& info)
     }
     info.label = _c._store->getMeta("label");
     info.fileName = _c._store->getMeta("file");
+    info.fileState = _c._store->getMeta("file_state");
     // Ended in a Save As to another folder: the document recovered is the
     // one of the file the store names, and its links are said from there
     // (register 1069 step two)
@@ -2871,6 +2873,23 @@ bool TransactionLog::recover(const std::string& oldDir, RecoverInfo& info)
     FC_LOG("transaction log of " << _doc.getName() << " recovered from " << oldDir << ": seq "
            << _c._nextSeq << ", versions " << _c._nextVersion);
     return true;
+}
+
+void TransactionLog::noteFileState(const std::string& state)
+{
+    // As noteIdentity(): a version opened from the file is not the file
+    if (_doc.testStatus(Document::VersionDoc))
+        return;
+    post([this, state]() {
+        // With no room for it a recovery takes the file for another's, and asks
+        try {
+            _c._store->setMeta("file_state", state);
+        }
+        catch (const Base::Exception& e) {
+            FC_WARN("transaction log of " << _c._history.path()
+                    << ": the state of its file is not noted, " << e.what());
+        }
+    });
 }
 
 int64_t TransactionLog::recordRecovery(const std::string& script)

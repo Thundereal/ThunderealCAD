@@ -8845,6 +8845,8 @@ bool Document::save ()
         d->fileSchema = getSaveSchemaVersion();
         ++saveCount;
         _noteDiskState(file);
+        if (TransactionLog* log = getTransactionLog())
+            log->noteFileState(d->diskState());
         savesHere()[FileHistory::pathKey(file)] = {saveCount, d->diskStamp};
         d->ownStamps[FileHistory::pathKey(file)] = d->diskStamp;
         // The save into another folder is in: what the log holds of the
@@ -8871,6 +8873,38 @@ bool Document::save ()
     }
 
     return false;
+}
+
+std::string DocumentP::diskState() const
+{
+    // The path last, and whole: it may hold anything but a line's end
+    std::ostringstream out;
+    out << diskSeq << ' ' << diskStamp.size << ' ' << diskStamp.mtime << ' ' << diskStamp.inode
+        << ' ' << (diskStamp.folder ? 1 : 0) << ' ' << (diskContents.empty() ? "-" : diskContents)
+        << ' ' << diskStamp.path;
+    return out.str();
+}
+
+bool DocumentP::diskStateFrom(const std::string& state, const std::string& file)
+{
+    std::istringstream in(state);
+    DiskStamp stamp;
+    int64_t seq = 0;
+    int folder = 0;
+    std::string contents;
+    std::string path;
+    if (!(in >> seq >> stamp.size >> stamp.mtime >> stamp.inode >> folder >> contents)
+            || in.get() != ' ' || !std::getline(in, path) || !stamp.valid()
+            || !FileHistory::samePath(path, file)) {
+        return false;
+    }
+    stamp.path = file;
+    stamp.folder = folder != 0;
+    diskStamp = stamp;
+    diskContents = contents == "-" ? std::string() : contents;
+    diskSeq = seq;
+    diskSaveId.clear();
+    return true;
 }
 
 void Document::_noteDiskState(const std::string& file)
@@ -12993,8 +13027,11 @@ bool Document::recoverFromLog(const std::string& oldDir)
     tUndo = split();
     // The file as it is now is what the next save compares (sec 29.8), and
     // this process has it open (sec 39, D2). A save this history made is
-    // where it was left; any other -- another process saved meanwhile, or a
-    // copy of the file was put there -- is moved, so the first save pulls.
+    // where it was left. One without a history says nothing of who saved it:
+    // the log does, as it noted the file, and the next save compares as the
+    // crashed session's would have (register 1549). Any other -- another
+    // process saved meanwhile, or a copy of the file was put there -- is
+    // moved, so the first save pulls.
     const std::string file = FileName.getStrValue();
     if (!file.empty() && DiskStamp::of(file).valid()) {
         FileHistory::Saved saved;
@@ -13005,6 +13042,11 @@ bool Document::recoverFromLog(const std::string& oldDir)
         if (ours) {
             d->diskSeq = savedSeq;
             d->diskSaveId = saved.saveId;
+        }
+        else if (d->diskStateFrom(info.fileState, file)) {
+            // Its row may be one the replay did not come to
+            if (d->diskSeq > last)
+                d->diskSeq = haveAnchor ? anchor.seq : 0;
         }
         else {
             d->diskSeq = haveAnchor ? anchor.seq : 0;
@@ -22493,8 +22535,11 @@ bool Document::afterRestore(bool checkPartial) {
     // The file this document now is, for its saves to compare (sec 29.8):
     // a document of the file, not a version of it or a copy for a merge.
     if (d->readStamp.valid() && d->readStamp.path == FileName.getStrValue()
-            && !testStatus(PartialDoc) && !testStatus(VersionDoc) && !testStatus(TempDoc))
+            && !testStatus(PartialDoc) && !testStatus(VersionDoc) && !testStatus(TempDoc)) {
         _noteDiskState(FileName.getStrValue());
+        if (TransactionLog* log = getTransactionLog())
+            log->noteFileState(d->diskState());
+    }
     d->readStamp = DiskStamp();
     d->readContents.clear();
     // The blobs each object was handed, now that every referrer has turned up.

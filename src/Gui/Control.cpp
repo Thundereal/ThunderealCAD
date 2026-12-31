@@ -629,7 +629,6 @@ void ControlSingleton::closedDialog(Gui::TaskView::TaskDialog *dlg)
         view->releaseOwnSelection();
     if (auto pcComboView = qobject_cast<Gui::DockWnd::ComboView*>
         (Gui::DockWindowManager::instance()->getDockWindow("Combo View"))) {
-        pcComboView->closedDialog();
         // make sure that the combo view is shown
         auto dw = qobject_cast<QDockWidget*>(pcComboView->parentWidget());
         if (dw && openDialogs.empty()) {

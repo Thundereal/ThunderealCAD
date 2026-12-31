@@ -1383,6 +1383,7 @@ SET(Widget_CPP_SRCS
     EditEnd.cpp
     ModelPick.cpp
     ViewWorkbench.cpp
+    StrayFocus.cpp
     OpenEdits.cpp
     WidgetBlinker.cpp
     MainWindow.cpp
@@ -1416,6 +1417,7 @@ SET(Widget_HPP_SRCS
     EditEnd.h
     ModelPick.h
     ViewWorkbench.h
+    StrayFocus.h
     OpenEdits.h
     WidgetBlinker.h
     MainWindow.h

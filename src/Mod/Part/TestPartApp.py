@@ -74,6 +74,7 @@ from parttests.ExportKeepsFileTest import ExportKeepsFileTest
 from parttests.DamagedEntryTest import DamagedEntryTest
 from parttests.LostFileSaveTest import LostFileSaveTest
 from parttests.LostFileReadersTest import LostFileReadersTest
+from parttests.OtherLanguageTest import OtherLanguageTest
 from parttests.UnreadFileTest import UnreadFileTest
 from parttests.CountInTextTest import CountInTextTest
 from parttests.CountOfItemsTest import CountOfItemsTest

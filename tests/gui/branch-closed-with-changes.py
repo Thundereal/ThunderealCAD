@@ -88,8 +88,8 @@ def longer(doc, length):
     doc.commitTransaction()
 
 
-def made():
-    """A file of two versions, the box 10 and 12 long, and a branch "Side" of the second"""
+def made(branch="Side"):
+    """A file of two versions, the box 10 and 12 long, and a branch of the second"""
     close_all()
     STATE["count"] += 1
     path = os.path.join(OUT, "f%d.TStd" % STATE["count"]).replace("\\", "/")
@@ -102,7 +102,7 @@ def made():
     doc.saveAs(path)
     longer(doc, 12)
     doc.save()
-    doc.createTransactionBranch("Side")
+    doc.createTransactionBranch(branch)
     doc.switchTransactionBranch("main")
     doc.save()
     close_all()
@@ -226,6 +226,19 @@ def a_branch():
               not early and not late and not boxes, (early, late, boxes))
 
 
+def a_name():
+    """A branch named as a place for a value is written"""
+    path = made("50%2")
+    doc = FreeCAD.openDocument(path + "@50%2@")
+    settle(1)
+    longer(doc, 30)
+    boxes = list(by("Std_CloseActiveWindow", "Save", doc))
+    check("a branch named 50%2 is called so",
+          len(boxes) == 1 and "'f%d, branch 50%%2'" % STATE["count"] in boxes[0], boxes)
+    found = lengths(path)
+    check("and has the change", found == {"": 12, "50%2": 30}, found)
+
+
 def a_version():
     path = made()
     own = FreeCAD.openDocument(path)
@@ -303,6 +316,7 @@ def run():
         FreeCAD.Console.AttachObserver(hear)
         answer_boxes()
         a_branch()
+        a_name()
         a_version()
         not_written()
         no_window()

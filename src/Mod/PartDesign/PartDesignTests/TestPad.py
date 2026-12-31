@@ -585,6 +585,90 @@ class TestPad(unittest.TestCase):
         ball.translate(FreeCAD.Vector(0, 14, 0))
         self._padFromWallTo(ball, [""], (3,), refused="Unable to reach the selected shape")
 
+    @staticmethod
+    def _relief(count):
+        """A block from x = 100 to 120 whose near side is a relief of count
+        times count squares of 4, each two triangles"""
+        V = FreeCAD.Vector
+
+        def point(i, j):
+            return V(100 + 0.8 * math.sin(i * 0.7) * math.cos(j * 0.9), i * 4, j * 4)
+
+        def face(*points):
+            return Part.Face(Part.makePolygon(list(points) + [points[0]]))
+
+        faces = []
+        for i in range(count):
+            for j in range(count):
+                faces.append(face(point(i, j), point(i + 1, j), point(i + 1, j + 1)))
+                faces.append(face(point(i, j), point(i + 1, j + 1), point(i, j + 1)))
+        far = [V(120, 0, 0), V(120, count * 4, 0), V(120, count * 4, count * 4),
+               V(120, 0, count * 4)]
+        faces.append(face(*far))
+        steps = range(count + 1)
+        for edge, first, last in (([(i, 0) for i in steps], 0, 1),
+                                  ([(i, count) for i in steps], 3, 2),
+                                  ([(0, j) for j in steps], 0, 3),
+                                  ([(count, j) for j in steps], 1, 2)):
+            faces.append(face(*[point(i, j) for i, j in edge], far[last], far[first]))
+        shell = Part.makeShell(faces)
+        shell.sewShape()
+        return Part.Solid(shell)
+
+    def _padOfManyUpToARelief(self, count, columns, rows, first, pitch, width, height):
+        """A pad of columns times rows small rectangles up to a relief"""
+        V = FreeCAD.Vector
+        relief = self._relief(count)
+        self.assertTrue(relief.isValid())
+        size = count * 4.0
+        corners = [(first[0] + i * pitch[0], first[1] + j * pitch[1])
+                   for i in range(columns) for j in range(rows)]
+        bars = Part.makeCompound(
+            [Part.makeBox(110, width, height, V(10, y, z)) for y, z in corners])
+        # as far as x = 120 less what lies in the relief
+        expected = bars.Volume - bars.common(relief).Volume
+        self.Body = self.Doc.addObject("PartDesign::Body", "Body")
+        wall = self.Doc.addObject("Part::Feature", "Wall")
+        wall.Shape = Part.makeBox(10, size, size)
+        other = self.Doc.addObject("Part::Feature", "Other")
+        other.Shape = relief
+        self.Body.BaseFeature = wall
+        sketch = self.Body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.MapMode = "Deactivated"
+        sketch.Placement = FreeCAD.Placement(
+            V(10, 0, 0), FreeCAD.Rotation(V(1, 1, 1), 120))
+        box = bars.BoundBox
+        self.assertAlmostEqual(box.XMin, 10)
+        lines = []
+        for solid in bars.Solids:
+            b = solid.BoundBox
+            c = [V(b.YMin, b.ZMin, 0), V(b.YMax, b.ZMin, 0), V(b.YMax, b.ZMax, 0),
+                 V(b.YMin, b.ZMax, 0)]
+            lines += [Part.LineSegment(c[k], c[(k + 1) % 4]) for k in range(4)]
+        sketch.addGeometry(lines, False)
+        self.Doc.recompute()
+        pad = self.Body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Type = "UpToShape"
+        pad.UpToShape = [(other, [""])]
+        self.Doc.recompute()
+        self.assertNotIn("Invalid", pad.State, pad.getStatusString())
+        self.assertTrue(pad.Shape.isValid())
+        self.assertAlmostEqual(pad.Shape.Volume - wall.Shape.Volume, expected, 3)
+        self.assertLess(pad.Shape.BoundBox.XMax, 101)
+
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testPadOfManyPartsUpToManySmallFaces(self):
+        """Many small rectangles up to a relief of small faces: only the faces
+        next to the nearest one were kept, and the pad was refused (1597)."""
+        self._padOfManyUpToARelief(16, 9, 9, (1.4, 1.4), (7.1, 7.1), 1.6, 1.4)
+
+    @needsOCCTFork("BRepFeat_Form's empty result up to a face")
+    def testPadOfHundredsOfPartsUpToAThousandFaces(self):
+        """300 rectangles up to a relief of 1255 faces (1597)."""
+        self._padOfManyUpToARelief(
+            25, 20, 15, (0.65, 0.85), (4.8, 6.5), 1.1, 1.3)
+
     @needsOCCTFork("BRepFeat_Form's empty result up to a face")
     def testPadUpToFacesThatDoNotStopItIsRefused(self):
         """Up to faces that leave a part of the profile without an end the pad

@@ -229,7 +229,10 @@ PyMethodDef Application::Methods[] = {
      "filepath: file path to an existing file. If the file doesn't exist\n"
      "          or the file cannot be loaded an I/O exception is thrown.\n"
      "          In this case the document is kept alive.\n"
-     "hidden: whether to hide document 3D view."},
+     "hidden: whether to hide document 3D view. A macro that goes through many\n"
+     "        files opens them hidden: a window that is shown is freed only when\n"
+     "        the macro has ended, and some hundreds of them use up what Windows\n"
+     "        gives a program."},
 //  {"saveDocument",   (PyCFunction) Application::sSaveDocument, METH_VARARGS,
 //   "saveDocument(string) -- Save the document to a file."},
 //  {"saveDocumentAs", (PyCFunction) Application::sSaveDocumentAs, METH_VARARGS},

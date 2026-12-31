@@ -2981,7 +2981,9 @@ void Document::setModified(bool b)
         d->_deferEdited = false;
     }
     else {
-        if (!d->_deferApplying)
+        // Not of a version's or a branch's own document, which no save asks
+        // for: opening it names it and moves it to its branch's end
+        if (!d->_deferApplying && !d->_pcDocument->testStatus(App::Document::VersionDoc))
             d->_deferEdited = b;
         if (!b)
             d->_isModified = false;

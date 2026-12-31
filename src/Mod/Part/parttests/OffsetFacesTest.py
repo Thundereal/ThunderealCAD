@@ -4,10 +4,12 @@
 Register 1624. Where the kernel did not get to the end, what there was of it was given back: an
 empty solid, or one that is not valid, and no error.
 
-Claims: a face of a box, two of it by different ways, and the step of an L are moved, and the
-volume is right; the top of a box with a round hole through it is moved, or it is a
-Part.OCCError with a reason, and never a solid that is empty or not valid. What is no face, in a
-list or in a dictionary, is a TypeError.
+Claims: a face of a box, two of it by different ways, the step of an L and the top of a box with
+a hole are moved, and the volume is right. Of what the kernel may not manage, a face moved
+through the one behind it and one of two neighbours in one plane, comes a sound solid or a
+Part.OCCError with a reason, and never a solid that is empty or not valid. (Of the neighbours it
+may be a wrong one, another from run to run: that is the kernel's.) What is no face, in a list or
+in a dictionary, is a TypeError.
 """
 
 import math
@@ -56,12 +58,30 @@ class OffsetFacesTest(unittest.TestCase):
                         box.offsetFaces(*args)
 
     def testTheTopOfABoxWithAHole(self):
-        """The kernel refuses it today, and may do it one day"""
         cut = Part.makeBox(20, 20, 10).cut(Part.makeCylinder(3, 10, V(10, 10, 0)))
         (solid,) = cut.Solids
-        try:
-            moved = solid.offsetFaces((top(solid, 10),), 2)
-        except Part.OCCError as e:
-            self.assertRegex(str(e), "Moving the faces failed: .+")
-        else:
-            self.assertSolid(moved, (400 - 9 * math.pi) * 12)
+        for by in (2, -2):
+            self.assertSolid(solid.offsetFaces((top(solid, 10),), by),
+                             (400 - 9 * math.pi) * (10 + by))
+
+    def testWhatTheKernelMayNotManage(self):
+        box = Part.makeBox(10, 20, 30)
+        # Its top is two faces, one beside the other
+        edge = Part.makeBox(10, 10, 10, V(0, 0, 10)).Faces[4]
+        split = Part.makeBox(20, 10, 10).generalFuse([edge])[0].Solids[0]
+        tops = sorted([face for face in split.Faces if abs(face.CenterOfMass.z - 10) < 1e-6],
+                      key=lambda face: face.CenterOfMass.x)
+        self.assertEqual(len(tops), 2)
+        for name, solid, moved in (
+                ("to nothing", box, {top(box, 30): -30.0}),
+                ("through the one behind", box, {top(box, 30): -40.0}),
+                ("one of two neighbours", split, {tops[0]: 1.0}),
+                ("both by different ways", split, {tops[0]: 1.0, tops[1]: 2.0})):
+            with self.subTest(name=name):
+                try:
+                    got = solid.offsetFaces(moved)
+                except Part.OCCError as e:
+                    self.assertRegex(str(e), "Moving the faces failed: .+")
+                else:
+                    self.assertFalse(got.isNull())
+                    self.assertTrue(got.isValid())

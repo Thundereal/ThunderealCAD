@@ -91,6 +91,7 @@ using namespace Base;
 
 
 #include "XMLTools.h"
+#include "XmlText.h"
 
 //**************************************************************************
 //**************************************************************************
@@ -1384,6 +1385,11 @@ void ParameterGrp::SetASCII(const char* Name, const char* sValue)
         }
         return;
     }
+
+    // A pasted text may have characters that no XML has room for: a save throws at one,
+    // and none of the settings is written (register 1610)
+    const std::string fitting = fittingXml(sValue);
+    sValue = fitting.c_str();
 
     bool isNew = false;
     DOMElement* pcElem = FindElement(_pGroupNode, "FCText", Name);
@@ -2684,6 +2690,16 @@ int ParameterManager::LoadDocument(const char* sFileName)
                                     copies.front().filename().string().c_str());
         }
     }
+    // Written by a program that did not look: it would be read as far as such a character
+    // (register 1610)
+    if (saysUtf8(bytes.data(), bytes.size())) {
+        std::size_t length = bytes.size();
+        if (makeReadable(bytes.data(), length, true)) {
+            Base::Console().Warning("The parameter file %s has characters that no such file can "
+                                    "have; a blank or a mark stands for each\n",
+                                    file.filePath().c_str());
+        }
+    }
     int loaded = 0;
     try {
         static const char bufId[] = "parameter file";
@@ -2903,13 +2919,20 @@ void ParameterManager::SaveDocument(const char* sFileName) const
         Base::Console().Error("The parameter file %s is not saved: nothing to write\n", name);
         return;
     }
+    std::string bytes(reinterpret_cast<const char*>(buffer.getRawBuffer()), buffer.getLen());
+    // Nor is a part of them put in the place of all: what broke the writing off is said
+    if (bytes.find("</FCParameters>", bytes.size() - std::min<std::size_t>(bytes.size(), 64))
+        == std::string::npos) {
+        Base::Console().Error("The parameter file %s is not saved: its new content is not "
+                              "whole\n", name);
+        return;
+    }
 
     fs::path temp = target;
     temp += "." + std::to_string(processId()) + ".tmp";
     {
         std::ofstream out(temp, std::ios::out | std::ios::binary | std::ios::trunc);
-        out.write(reinterpret_cast<const char*>(buffer.getRawBuffer()),
-                  static_cast<std::streamsize>(buffer.getLen()));
+        out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
         out.close();
         if (!out) {
             std::error_code ignored;
@@ -2966,9 +2989,69 @@ void ParameterManager::SaveDocument(const char* sFileName) const
                           kept.filename().string().c_str());
 }
 
+namespace
+{
+
+/// Whether an XML has room for all of a text; else `fitting` is what goes in its place:
+/// a blank for a control character, U+FFFD for the others and for half a pair
+bool fitsXml(const XMLCh* text, std::basic_string<XMLCh>& fitting)
+{
+    constexpr XMLCh mark = 0xFFFD;
+    const auto isHigh = [](XMLCh c) { return c >= 0xD800 && c <= 0xDBFF; };
+    const auto isLow = [](XMLCh c) { return c >= 0xDC00 && c <= 0xDFFF; };
+    bool fits = true;
+    fitting.clear();
+    for (; text && *text; ++text) {
+        const XMLCh c = *text;
+        if (isHigh(c) && isLow(text[1])) {
+            fitting += c;
+            fitting += *++text;
+        }
+        else if (c < 0x20 && c != 0x9 && c != 0xA && c != 0xD) {
+            fitting += XMLCh(0x20);
+            fits = false;
+        }
+        else if (isHigh(c) || isLow(c) || c >= 0xFFFE) {
+            fitting += mark;
+            fits = false;
+        }
+        else {
+            fitting += c;
+        }
+    }
+    return fits;
+}
+
+/// Makes every name and text below a node one that is written: the serializer throws at
+/// a character that an XML has no room for, whoever has set it (register 1610)
+void makeFitting(DOMNode* node)
+{
+    std::basic_string<XMLCh> fitting;
+    if (DOMNamedNodeMap* attributes = node->getAttributes()) {
+        for (XMLSize_t i = 0; i < attributes->getLength(); ++i) {
+            DOMNode* attribute = attributes->item(i);
+            if (!fitsXml(attribute->getNodeValue(), fitting)) {
+                attribute->setNodeValue(fitting.c_str());
+            }
+        }
+    }
+    else if (node->getNodeType() == DOMNode::TEXT_NODE
+             && !fitsXml(node->getNodeValue(), fitting)) {
+        node->setNodeValue(fitting.c_str());
+    }
+    for (DOMNode* child = node->getFirstChild(); child; child = child->getNextSibling()) {
+        makeFitting(child);
+    }
+}
+
+}  // namespace
+
 void ParameterManager::SaveDocument(XMLFormatTarget* pFormatTarget) const
 {
     try {
+        if (_pDocument) {
+            makeFitting(_pDocument);
+        }
         std::unique_ptr<DOMPrintFilter> myFilter;
         std::unique_ptr<DOMErrorHandler> myErrorHandler;
 
@@ -3027,6 +3110,18 @@ void ParameterManager::SaveDocument(XMLFormatTarget* pFormatTarget) const
     catch (XMLException& e) {
         std::cerr << "An error occurred during creation of output transcoder. Msg is:" << std::endl
                   << StrX(e.getMessage()) << std::endl;
+    }
+    // The settings are saved as the program ends, where nobody else catches it: what has
+    // been written so far is not whole, which who asked for it sees
+    catch (const DOMException& e) {
+        Base::Console().Error("The settings cannot be written: %s\n",
+                              StrX(e.getMessage()).c_str());
+    }
+    catch (const std::bad_alloc&) {
+        throw;
+    }
+    catch (...) {
+        Base::Console().Error("The settings cannot be written\n");
     }
 }
 

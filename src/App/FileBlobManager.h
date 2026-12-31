@@ -139,7 +139,8 @@ public:
      * is read in place and another program changed its file. It holds them again
      * then, for whoever else has it. Not under _mutex.
      */
-    FileBlobHandle whole(FileBlobHandle blob, const std::string& bytes);
+    FileBlobHandle whole(FileBlobHandle blob, const std::string& bytes,
+                         const std::string& ext = {});
 
     /// Existing blob for a content hash, or null. Never creates.
     FileBlobHandle find(const std::string& hash) const;

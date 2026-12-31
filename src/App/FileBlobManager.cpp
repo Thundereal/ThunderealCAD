@@ -1156,6 +1156,7 @@ void FileBlobManager::repath(const FileBlobHandle& blob, const std::string& path
     }
     std::lock_guard<std::mutex> guard(_mutex);
     blob->_path = path;
+    blob->found();
 }
 
 std::string FileBlobManager::relocatedPath(const FileBlobHandle& blob) const
@@ -2997,11 +2998,11 @@ FileBlobHandle FileBlobManager::adoptInPlace(const std::string& path, const std:
     auto it = _blobs.find(hash);
     if (it != _blobs.end()) {
         if (auto existing = it->second.lock()) {
-            if (existing->_untold.load(std::memory_order_acquire)) {
+            if (existing->_untold.load(std::memory_order_acquire) || existing->isNowhere()) {
                 existing->_path = path;
                 existing->_size = size;
                 existing->_ext = storedExtension(path);
-                existing->_untold.store(false, std::memory_order_release);
+                existing->found();
                 return existing;
             }
             // Its own file is another one by now, and this one has the content
@@ -3492,14 +3493,23 @@ void FileBlobManager::dropChanged(const std::string& own)
     }
 }
 
-FileBlobHandle FileBlobManager::whole(FileBlobHandle blob, const std::string& bytes)
+FileBlobHandle FileBlobManager::whole(FileBlobHandle blob, const std::string& bytes,
+                                      const std::string& ext)
 {
     // Also where its file cannot be read now: the bytes are here, and a save needs
     // no file for them
     const bool refused = blob && blob->isRefused();
     if (blob && blob->inPlace() && (refused || !blob->holds())) {
-        if (!refused) {
+        if (!refused && !blob->isNowhere()) {
             noteChangedFile(blob);
+        }
+        const std::string plain = !ext.empty() && ext[0] == '.' ? ext.substr(1) : ext;
+        if (isPlainExtension(plain)) {
+            // One that was waited for has no file yet to say what it is
+            std::lock_guard<std::mutex> guard(_mutex);
+            if (blob->_ext.empty()) {
+                blob->_ext = plain;
+            }
         }
         // One thread puts it back
         std::lock_guard<std::mutex> once(_materializeMutex);
@@ -3546,12 +3556,16 @@ bool FileBlobManager::putBack(const FileBlobHandle& blob, const std::string& byt
         if (!blob->inPlace() && !blob->_path.empty())
             Base::FileInfo(blob->_path).deleteFile();
         blob->_path.clear();
+        blob->_size = bytes.size();
         blob->_inPlace.store(false, std::memory_order_release);
+        blob->found();
         return true;
     }
     std::lock_guard<std::mutex> guard(_mutex);
     blob->_path = copy;
+    blob->_size = bytes.size();
     blob->_inPlace.store(false, std::memory_order_release);
+    blob->found();
     blob->_materialized.store(true, std::memory_order_release);
     return true;
 }
@@ -4179,10 +4193,10 @@ FileBlobHandle FileBlobManager::insertFile(const char* srcPath, const char* exte
 
     if (auto existing = find(hash)) {
         // Content already stored: share it, whatever the caller calls it.
-        if (existing->inPlace() && !existing->holds()) {
+        if (existing->inPlace() && (existing->_untold || !existing->holds())) {
             std::string bytes;
             if (readWholeFile(src, bytes)) {
-                return whole(std::move(existing), bytes);
+                return whole(std::move(existing), bytes, ext);
             }
         }
         return existing;
@@ -4271,10 +4285,11 @@ FileBlobHandle FileBlobManager::adoptFile(const char* path, const char* extensio
         THROWM(Base::FileSystemError, str.str())
     }
 
-    if (auto existing = find(hash); existing && existing->inPlace() && !existing->holds()) {
+    if (auto existing = find(hash);
+        existing && existing->inPlace() && (existing->_untold || !existing->holds())) {
         std::string bytes;
         if (readWholeFile(fi, bytes)) {
-            whole(std::move(existing), bytes);
+            whole(std::move(existing), bytes, ext);
         }
     }
     std::lock_guard<std::mutex> guard(_mutex);
@@ -4380,7 +4395,7 @@ FileBlobHandle FileBlobManager::adoptMember(const std::string& hash,
         }
     }
     if (live) {
-        return whole(std::move(live), bytes);
+        return whole(std::move(live), bytes, ext);
     }
     // Compressed outside the lock, once in the content's life (sec 15.7).
     if (!member) {

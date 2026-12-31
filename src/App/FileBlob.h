@@ -230,6 +230,12 @@ private:
     /// for it is without it, as if the open had found that
     /// (FileBlobManager::giveUpNowhere())
     std::atomic<bool> _nowhere {false};
+    /// It has a file, or its content, by now
+    void found()
+    {
+        _untold.store(false, std::memory_order_release);
+        _nowhere.store(false, std::memory_order_release);
+    }
     /// The last look at a file read in place, holds(): the file as it was,
     /// not valid before the first or where it was only just written to, and
     /// whether it held the content.

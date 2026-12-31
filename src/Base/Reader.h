@@ -502,6 +502,12 @@ public:
      */
     void watchMissed();
     Missed takeMissed();
+
+private:
+    /// Whether this is the end of the element that is guarded: what comes next is not in it
+    bool isAtGuardedEnd() const;
+
+public:
     void clearPartialRestoreObject();
 
     /// return the status bits
@@ -634,7 +640,14 @@ protected:
     EntrySink _entrySink;
     std::vector<std::string> FileNames;
 
-    std::vector<int*> Guards;
+    /// An element begun with a guard, by whose variable: that is compared and not looked
+    /// at, as it may be of a function that threw and is gone
+    struct Guarded
+    {
+        int* by;
+        int level;
+    };
+    std::vector<Guarded> Guards;
 
     std::bitset<32> StatusBits;
 

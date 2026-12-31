@@ -392,11 +392,29 @@ void Base::XMLReader::read()
     }
 }
 
+bool Base::XMLReader::isAtGuardedEnd() const
+{
+    return !Guards.empty() && (ReadType == EndElement || ReadType == StartEndElement)
+        && Level == Guards.back().level;
+}
+
 void Base::XMLReader::readElement(const char* ElementName, int *guard)
 {
     endCharStream();
 
     AttrCount = 0;
+
+    if (ElementName && !guard && isAtGuardedEnd()) {
+        // Asked for one more after one that was not there, or in an element with nothing in
+        // it. The next one of that name is another's (register 1602)
+        // Said once: a damaged count may ask for millions
+        if (_missed.element.empty() && _sawElement) {
+            FC_ERR("Document XML element '" << ElementName << "' not found\n"
+                    << "In context: " << _ReaderContext);
+            _missed = {ElementName, _foundElement};
+        }
+        return;
+    }
 
     int currentLevel = Level;
     std::string currentName = LocalName;
@@ -424,11 +442,11 @@ void Base::XMLReader::readElement(const char* ElementName, int *guard)
             FC_READER_THROW("End of document reached");
         }
 
-        if(Guards.size() && Level < *Guards.back())
+        if(Guards.size() && Level < Guards.back().level)
             FC_READER_THROW("Document parsing error");
         // The end of what is guarded: read on, the values behind it were gone with it,
         // a list that has fewer items than it says cost the document (register 1602)
-        if(Guards.size() && ReadType == EndElement && Level == *Guards.back())
+        if(Guards.size() && ReadType == EndElement && Level == Guards.back().level)
             _FC_READER_THROW(Base::XMLOverrunError, "It ends before '"
                     << (ElementName?ElementName:"an element") << "'");
 
@@ -444,7 +462,7 @@ void Base::XMLReader::readElement(const char* ElementName, int *guard)
             *guard = Level;
         else
             *guard = Level-1;
-        Guards.push_back(guard);
+        Guards.push_back({guard, *guard});
     }
 }
 
@@ -494,7 +512,8 @@ void Base::XMLReader::readEndElement(const char* ElementName, int *guard)
     if(guard) {
         // The marks of what was begun in this element and not ended, by a reader
         // that threw: those are gone, and are not to be looked at again
-        const auto mine = std::find(Guards.rbegin(), Guards.rend(), guard);
+        const auto mine = std::find_if(Guards.rbegin(), Guards.rend(),
+                                       [guard](const Guarded& each) { return each.by == guard; });
         if(mine != Guards.rend())
             Guards.erase(mine.base(), Guards.end());
     }
@@ -502,8 +521,9 @@ void Base::XMLReader::readEndElement(const char* ElementName, int *guard)
 
     int level = -1;
     if(guard) {
-        level = *guard;
-        if(Guards.empty() || Guards.back()!=guard || Level < level)
+        if(!Guards.empty() && Guards.back().by == guard)
+            level = Guards.back().level;
+        if(Guards.empty() || Guards.back().by!=guard || Level < level)
             FC_READER_THROW("Parsing error while reading end element '"
                     << (ElementName?ElementName:"?") << "'");
     }
@@ -518,6 +538,11 @@ void Base::XMLReader::readEndElement(const char* ElementName, int *guard)
             Guards.pop_back();
         return;
     }
+    else if (ElementName && !guard && isAtGuardedEnd()) {
+        // The element was not there (readElement()), and so its end is not. Looked for, all
+        // that follows was gone over, to the end of the document (register 1602)
+        return;
+    }
     else if (ReadType == EndDocument) {
         // the end of the document has been reached but we still try to continue on reading
         FC_READER_THROW("End of document reached while reading end element '"
@@ -527,6 +552,9 @@ void Base::XMLReader::readEndElement(const char* ElementName, int *guard)
     do {
         read();
         if (ReadType == EndDocument) {
+            break;
+        }
+        if (ElementName && !guard && LocalName != ElementName && isAtGuardedEnd()) {
             break;
         }
     } while (ReadType != EndElement
@@ -952,8 +980,8 @@ void Base::XMLReader::endElement(const XMLCh* const /*uri*/,
         ReadType = EndElement;
     }
 
-    if(Guards.size() && Level<*Guards.back()) {
-        *Guards.back() = INT_MAX;
+    if(Guards.size() && Level<Guards.back().level) {
+        Guards.back().level = INT_MAX;
     }
 }
 

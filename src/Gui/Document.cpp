@@ -4833,6 +4833,10 @@ void Document::markUnreadViews()
             continue;
         if (Base::Type::fromName(each.piece.xmlType.c_str()) == prop->getTypeId())
             each.piece.xmlType.clear();
+        if (each.piece.part) {
+            prop->keepPart(std::move(each.piece));
+            continue;
+        }
         prop->keepUnread(std::move(each.piece));
         // It may have asked for a file before it failed, to be read in later
         d->_pcDocument->cancelDeferredFile(prop);

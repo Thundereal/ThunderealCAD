@@ -160,8 +160,9 @@ CapturedValue App::captureValue(const CaptureConfig& config, const Base::Persist
     try {
         // One nobody could read is what the file had of it, not the default that
         // shows (Property::keepUnread())
-        const Base::LostDocFile* lost = what.lostDocFile();
-        if (lost && lost->xml) {
+        const auto prop = dynamic_cast<const Property*>(&what);
+        const Base::LostDocFile* lost = prop ? prop->unreadPiece() : nullptr;
+        if (lost) {
             writePiece(*lost, writer, *(config.blobs ? config.blobs
                                                      : &FileBlobManager::managerFor(nullptr)), {});
         }

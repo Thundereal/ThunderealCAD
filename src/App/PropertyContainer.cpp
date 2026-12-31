@@ -367,8 +367,8 @@ void PropertyContainer::beforeSave(Base::Writer &writer) const
             it = Map.erase(it);
         } else {
             prop->beforeSave(writer);
-            if (const auto lost = prop->lostDocFile()) {
-                markPiece(*lost);
+            if (const auto piece = prop->unreadPiece()) {
+                markPiece(*piece);
             }
             ++it;
         }
@@ -420,6 +420,7 @@ void PropertyContainer::Save (Base::Writer &writer) const
                        || prop.testStatus(Property::PropDynamic)
                        || mustSave(prop)
                        // It has a value nobody could read, not the default it shows
+                       || prop.unreadPiece()
                        || (prop.lostDocFile() && prop.lostDocFile()->inXml)) {
                 ++it;
                 continue;
@@ -511,7 +512,8 @@ void PropertyContainer::Save (Base::Writer &writer) const
                                       e != elidable.end() ? *e->second : noElide);
         }
         writer.incInd(); // indentation for 'Property name'
-        const Base::LostDocFile* lost = it.second->lostDocFile();
+        const Base::LostDocFile* piece = it.second->unreadPiece();
+        const Base::LostDocFile* lost = piece ? piece : it.second->lostDocFile();
         writer.Stream() << writer.ind() << "<Property name=\"" << it.first << "\" type=\"";
         if (lost && lost->xml && !lost->xmlType.empty()) {
             writer.Stream() << lost->xmlType;
@@ -765,7 +767,7 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
         Base::ReaderContext rctx(PropName);
         std::string TypeName = reader.getAttribute("type");
         const bool unread = reader.hasAttribute("unread");
-        reader.takeMissedElement();
+        reader.takeMissed();
         // NOTE: We must also check the type of the current property because a
         // subclass of PropertyContainer might change the type of a property but
         // not its name. In this case we would force to read-in a wrong property
@@ -863,10 +865,11 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
             }
             // An element that is not there under its name, damaged or a newer program's:
             // what was read without it is not the value (register 1602)
-            const std::string missed = reader.takeMissedElement();
-            if (prop && !missed.empty()) {
-                Document::noteNotRead(*this, PropName, "its element '" + missed
-                                      + "' is not there");
+            const auto missed = reader.takeMissed();
+            if (prop && !missed.element.empty()) {
+                // With something found before it, as some items of a list, that is there
+                Document::noteNotRead(*this, PropName, "its element '" + missed.element
+                                      + "' is not there", false, false, missed.afterOthers);
             }
             if (prop && unread) {
                 // It was lost before this was saved, and what was read is the default
@@ -880,6 +883,13 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
                 Document::noteNotRead(*this, PropName, "not all of it could be read", false, false,
                                       true);
             }
+        }
+        catch (const Base::XMLOverrunError &e) {
+            // It has less in it than it says; what follows is read
+            e.ReportException();
+            FC_ERR(getFullName() << '.' << PropName << " (" << TypeName
+                    << ") restore error.");
+            Document::noteNotRead(*this, PropName, e.what());
         }
         catch (Base::XMLParseException &e) {
             FC_ERR(e.what() << " while parsing " << getFullName() << '.' << PropName);

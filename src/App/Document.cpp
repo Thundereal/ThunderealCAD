@@ -11154,9 +11154,8 @@ std::vector<Property*> keepUnreadPieces(const Document& doc, const std::string& 
     UnreadPieces all;
     for (std::size_t i = first; i < values.size(); ++i) {
         auto& value = values[i];
-        // A link has what it names still, one that is lost has its file kept, and
-        // what was read of one read in part is there to be worked with
-        if (value.link || value.kept || value.part || value.view || value.property.empty()) {
+        // A link has what it names still, and one that is lost has its file kept
+        if (value.link || value.kept || value.view || value.property.empty()) {
             continue;
         }
         const auto obj = value.id ? doc.getObjectByID(value.id) : nullptr;
@@ -11168,7 +11167,7 @@ std::vector<Property*> keepUnreadPieces(const Document& doc, const std::string& 
             owner = &doc;
         }
         Property* prop = owner->getPropertyByName(value.property.c_str());
-        if (!prop || prop->getContainer() != owner || prop->lostDocFile()) {
+        if (!prop || prop->getContainer() != owner || prop->lostDocFile() || prop->unreadPiece()) {
             continue;
         }
         const auto key = std::make_pair(obj ? value.object : std::string(), value.property);
@@ -11216,6 +11215,14 @@ std::vector<Property*> keepUnreadPieces(const Document& doc, const std::string& 
         }
         std::string why;
         auto lost = keptPiece(std::move(piece), from, why);
+        if (to.value->part) {
+            // What was read of it is there to be worked with
+            if (lost.xml) {
+                to.prop->keepPart(std::move(lost));
+                to.value->kept = true;
+            }
+            continue;
+        }
         if (!why.empty()) {
             FC_WARN(to.prop->getFullName() << " could not be read, nor be kept as it was, as "
                     << why << ": nothing is made of it until it is given a value");
@@ -11248,7 +11255,7 @@ void Document::keepUnreadViews(const std::function<std::string()>& text)
     UnreadPieces wanted;
     std::map<std::pair<std::string, std::string>, NotRestored*> values;
     for (auto& value : d->notRead) {
-        if (value.view && !value.link && !value.kept && !value.part && !value.property.empty()) {
+        if (value.view && !value.link && !value.kept && !value.property.empty()) {
             const auto key = std::make_pair(value.object, value.property);
             wanted[key];
             values[key] = &value;
@@ -11271,6 +11278,7 @@ void Document::keepUnreadViews(const std::function<std::string()>& text)
         auto piece = keptPiece(std::move(each.second), from, why);
         if (piece.xml) {
             value.kept = true;
+            piece.part = value.part;
             d->unreadViews.push_back({value.id, value.property, std::move(piece)});
         }
     }
@@ -23339,8 +23347,8 @@ void Document::collectFileBlobs(const std::vector<App::DocumentObject*>& objs) c
                     lost = prop;
             }
             // And one kept as it was found, whatever its type
-            const auto unread = prop->lostDocFile();
-            if (unread && unread->xml && !manager.takingOutsideEdits()) {
+            const auto unread = prop->unreadPiece();
+            if (unread && !manager.takingOutsideEdits()) {
                 notePiece(*unread, manager, FileBlobManager::referrerOf(prop));
             }
         }

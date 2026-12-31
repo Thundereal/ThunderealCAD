@@ -346,6 +346,17 @@ public:
 };
 
 /**
+ * An element was asked for that is not in the value being read, and the reader has come
+ * to the end of that value. The XML is whole, and what follows can be read.
+ */
+class BaseExport XMLOverrunError: public XMLParseException
+{
+public:
+    using XMLParseException::XMLParseException;
+    XMLOverrunError() = default;
+};
+
+/**
  * The XMLAttributeError is thrown if a requested attribute doesn't exist.
  * @author Werner Mayer
  */

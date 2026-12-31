@@ -117,6 +117,9 @@ struct LostDocFile
     std::shared_ptr<const StoredEntry> stored;
     /// It is no file: the value stands in the XML itself (register 1587)
     bool inXml {false};
+    /// Some of it was read, and shows: the value is not lost, and a save writes what
+    /// the file has as long as it is not changed
+    bool part {false};
     /// Then what is there, all inside its `<Property>`, which a save writes. Null
     /// where that could not be kept
     std::shared_ptr<const std::string> xml;

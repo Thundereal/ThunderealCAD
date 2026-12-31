@@ -513,7 +513,16 @@ public:
      * was found (Base::Writer::addFile()).
      */
     //@{
-    const Base::LostDocFile *lostDocFile() const override { return _lostDocFile.get(); }
+    const Base::LostDocFile *lostDocFile() const override
+    {
+        return isLost() ? _lostDocFile.get() : nullptr;
+    }
+    /// What a save writes in place of the value there is: that of one that could not
+    /// be read (keepUnread()), or not all of it (keepPart()); null for others
+    const Base::LostDocFile *unreadPiece() const
+    {
+        return _lostDocFile && _lostDocFile->xml ? _lostDocFile.get() : nullptr;
+    }
     /** Whether `from` is without its file goes with a value taken from it with
      * Copy() or Paste(), as an undo does: called after them.
      */
@@ -525,6 +534,10 @@ public:
      * so in the file (`unread` on its `<Property>`).
      */
     void keepUnread(Base::LostDocFile piece);
+    /** Of the value some was read, and that is there, to be seen and worked with. As
+     * long as it is not changed a save writes `piece`, all that the file has.
+     */
+    void keepPart(Base::LostDocFile piece);
     /// Whose value is lost, and that it is, for who sees the document
     std::string whyLost() const;
     /// Whether any value ever was, in this process: what asks each object first
@@ -534,7 +547,7 @@ public:
      */
     void checkRead() const
     {
-        if (_lostDocFile)
+        if (isLost())
             refuseRead(true);
     }
     /** As checkRead(), where the names of its elements are asked for: noted, and
@@ -542,7 +555,7 @@ public:
      */
     void noteRead() const
     {
-        if (_lostDocFile)
+        if (isLost())
             refuseRead(false);
     }
     //@}
@@ -639,6 +652,10 @@ private:
 
 private:
     std::unique_ptr<Base::LostDocFile> _lostDocFile;
+    bool isLost() const
+    {
+        return _lostDocFile && !_lostDocFile->part;
+    }
     PropertyContainer *father{nullptr};
     const char *myName{nullptr};
     std::unique_ptr<Property> _old;

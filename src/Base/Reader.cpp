@@ -410,8 +410,8 @@ void Base::XMLReader::readElement(const char* ElementName, int *guard)
                 FC_ERR("Document XML element '" << (ElementName?ElementName:"") << "' not found\n"
                         << "In context: " << _ReaderContext);
                 AttrCount = 0;
-                if (_missedElement.empty()) {
-                    _missedElement = ElementName;
+                if (_missed.element.empty()) {
+                    _missed = {ElementName, _foundElement};
                 }
             }
             break;
@@ -423,9 +423,16 @@ void Base::XMLReader::readElement(const char* ElementName, int *guard)
 
         if(Guards.size() && Level < *Guards.back())
             FC_READER_THROW("Document parsing error");
+        // The end of what is guarded: read on, the values behind it were gone with it,
+        // a list that has fewer items than it says cost the document (register 1602)
+        if(Guards.size() && ReadType == EndElement && Level == *Guards.back())
+            _FC_READER_THROW(Base::XMLOverrunError, "It ends before '"
+                    << (ElementName?ElementName:"an element") << "'");
 
     } while ((ReadType != StartElement && ReadType != StartEndElement)
              || (ElementName && LocalName != ElementName));
+
+    _foundElement = _foundElement || ReadType == StartElement || ReadType == StartEndElement;
 
     if(guard) {
         if(ReadType == StartEndElement)
@@ -1060,9 +1067,10 @@ void Base::XMLReader::clearPartialRestoreDocumentObject()
     setStatus(PartialRestoreInObject, false);
 }
 
-std::string Base::XMLReader::takeMissedElement()
+Base::XMLReader::Missed Base::XMLReader::takeMissed()
 {
-    return std::exchange(_missedElement, {});
+    _foundElement = false;
+    return std::exchange(_missed, {});
 }
 
 void Base::XMLReader::clearPartialRestoreProperty()

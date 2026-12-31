@@ -489,6 +489,10 @@ bool Property::anyLost()
 void Property::takeLostDocFile(const Property &from)
 {
     const Base::LostDocFile *lost = from.lostDocFile();
+    if (!lost && from._lostDocFile && from._lostDocFile->part) {
+        keepPart(*from._lostDocFile);
+        return;
+    }
     setLostDocFile(lost ? *lost : Base::LostDocFile());
 }
 
@@ -511,9 +515,18 @@ void Property::keepUnread(Base::LostDocFile piece)
     }
 }
 
+void Property::keepPart(Base::LostDocFile piece)
+{
+    // Not lost: neither told nor asked for as one that is
+    _lostDocFile = std::make_unique<Base::LostDocFile>(std::move(piece));
+    _lostDocFile->name = lostValueName();
+    _lostDocFile->inXml = true;
+    _lostDocFile->part = true;
+}
+
 std::string Property::whyLost() const
 {
-    if (!_lostDocFile)
+    if (!isLost())
         return {};
     auto owner = Base::freecad_dynamic_cast<DocumentObject>(getContainer());
     // In English whatever the user's language is: it is an object's error, which

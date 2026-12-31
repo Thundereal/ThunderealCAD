@@ -487,11 +487,16 @@ public:
 
     void clearPartialRestoreDocumentObject();
     void clearPartialRestoreProperty();
-    /** The element readElement() did not find since this was asked last, empty for
-     * none: it says so and goes on, and whoever asked for it reads a value without
-     * it as empty (register 1602).
+    /// What readElement() was asked for and did not find
+    struct Missed
+    {
+        std::string element;       ///< the first of them, empty for none
+        bool afterOthers {false};  ///< and something it was asked for was found before
+    };
+    /** Since this was asked last: it says so and goes on, and whoever asked for it
+     * reads a value without it, empty or a part of it (register 1602).
      */
-    std::string takeMissedElement();
+    Missed takeMissed();
     void clearPartialRestoreObject();
 
     /// return the status bits
@@ -566,7 +571,8 @@ protected:
     };
     std::vector<Attribute> AttrStore;
     std::size_t AttrCount {0};
-    std::string _missedElement;
+    Missed _missed;
+    bool _foundElement {false};
     const std::string *findAttribute(const char *AttrName) const;
 
     /** Where captureChildren() is diverting the SAX events, if anywhere.

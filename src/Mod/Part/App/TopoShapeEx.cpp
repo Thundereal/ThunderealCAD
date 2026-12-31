@@ -44,6 +44,8 @@
 # include <BRepAlgoAPI_Common.hxx>
 # include <BRepAlgoAPI_Cut.hxx>
 # include <BRepAlgoAPI_Defeaturing.hxx>
+# include <BOPAlgo_Alerts.hxx>
+# include <Message_Report.hxx>
 # include <BRepAlgoAPI_Fuse.hxx>
 # include <BRepAlgoAPI_Section.hxx>
 # include <BRepBndLib.hxx>
@@ -219,6 +221,7 @@
 #include <App/MappedElement.h>
 #include <App/Application.h>
 #include <App/Document.h>
+#include <App/Sentence.h>
 #include "PartFeature.h"
 #include "PropertyTopoShape.h"
 
@@ -6763,6 +6766,22 @@ TopoShape &TopoShape::makEDraft(const TopoShape &shape, const std::vector<TopoSh
     return makEShape(mkDraft,shape,op);
 }
 
+/// The faces of `shape`, by their numbers, that `made` warns it could not remove
+static std::set<int> facesNotRemoved(const TopoShape &shape, const BRepAlgoAPI_Defeaturing &made)
+{
+    std::set<int> left;
+    for(const auto &alert : made.GetReport()->GetAlerts(Message_Warning)) {
+        auto feature = Handle(BOPAlgo_AlertUnableToRemoveTheFeature)::DownCast(alert);
+        if(feature.IsNull())
+            continue;
+        for(TopExp_Explorer xp(feature->GetShape(), TopAbs_FACE); xp.More(); xp.Next()) {
+            if(int index = shape.findShape(xp.Current()))
+                left.insert(index);
+        }
+    }
+    return left;
+}
+
 TopoShape &TopoShape::makEDefeaturing(const TopoShape &shape,
                                       const std::vector<TopoShape> &faces,
                                       const char *op)
@@ -6793,6 +6812,25 @@ TopoShape &TopoShape::makEDefeaturing(const TopoShape &shape,
     }
     if(mkDefeaturing.Shape().IsNull())
         HANDLE_NULL_SHAPE;
+
+    // The kernel leaves those whose gap the faces around cannot close, warns, and is
+    // done: the shape as it was came back as if they had been removed (register 1574)
+    const std::set<int> left = facesNotRemoved(shape, mkDefeaturing);
+    if(!left.empty()) {
+        std::string names;
+        for(int index : left)
+            names += (names.empty() ? "Face" : ", Face") + std::to_string(index);
+        std::set<int> asked;
+        for(const auto &face : faces)
+            asked.insert(shape.findShape(face.getShape()));
+        // In English, as it is kept with the object
+        if(std::includes(left.begin(), left.end(), asked.begin(), asked.end()))
+            FC_THROWM(Base::CADKernelError, "Nothing was removed: the faces around do not meet to "
+                                            "close the gap that is left by " << names);
+        FC_WARN(App::sentence(QT_TRANSLATE_NOOP("App", "Not removed, as the faces around do not "
+                                                "meet to close the gap that is left: %1"),
+                              {names}));
+    }
     return makEShape(mkDefeaturing,shape,op);
 }
 

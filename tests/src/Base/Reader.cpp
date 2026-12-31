@@ -72,6 +72,32 @@ private:
     std::ifstream inputStream;
 };
 
+// Written by a program that did not look: the parser refuses the document for it, with all
+// that is in it (register 1608)
+TEST_F(ReaderTest, whatAnXmlHasNoRoomFor)
+{
+    givenDataAsXMLStream("<text one=\"a\vb\x01\" two=\"\xEF\xBF\xBF\xEF\xBF\xBE\" "
+                         "three=\"\xE4 \xC3\xA4\"/><after/>");
+    Reader()->readElement("text");
+    EXPECT_STREQ(Reader()->getAttribute("one"), "a b ");
+    EXPECT_STREQ(Reader()->getAttribute("two"), "\xEF\xBF\xBD\xEF\xBF\xBD");
+    EXPECT_STREQ(Reader()->getAttribute("three"), "? \xC3\xA4");
+    Reader()->readElement("after");
+}
+
+// The text comes in blocks, and one may end within a character
+TEST_F(ReaderTest, aCharacterOverTheEndOfABlock)
+{
+    std::string text;
+    while (text.size() < 1000000) {
+        // Of two, three and four bytes, at every place there is
+        text += "a\xC3\xA4\xE2\x82\xAC\xF0\x9F\x98\x80";
+    }
+    givenDataAsXMLStream("<text value=\"" + text + "\v" + text + "\"/>");
+    Reader()->readElement("text");
+    EXPECT_EQ(std::string(Reader()->getAttribute("value")), text + " " + text);
+}
+
 TEST_F(ReaderTest, beginCharStreamNormal)
 {
     // Arrange

@@ -4,6 +4,7 @@
 
 #include "Base/Exception.h"
 #include "Base/FileInfo.h"
+#include "Base/Persistence.h"
 #include "Base/Stream.h"
 #include "Base/Writer.h"
 #include <src/TempDirectory.h>
@@ -57,8 +58,8 @@ TEST_F(WriterTest, insertTextNeedsEscape)
 
 TEST_F(WriterTest, insertNonAsciiData)
 {
-    // Arrange
-    std::string testData {"\x01\x02\x03\x04\u0001F450😀"};
+    // Arrange: a character of four bytes, and one written as itself
+    std::string testData {"\U0001F450 \xF0\x9F\x98\x80"};
     std::string expectedResult {"<![CDATA[" + testData + "]]>"};
 
     // Act
@@ -66,6 +67,41 @@ TEST_F(WriterTest, insertNonAsciiData)
 
     // Assert
     EXPECT_EQ(expectedResult, _writer.getString());
+}
+
+// An XML has no room for them, and no parser reads a document that has one (register 1608)
+TEST_F(WriterTest, insertTextWithoutRoomInAnXml)
+{
+    const std::string mark {"\xEF\xBF\xBD"};
+    _writer.insertText(std::string("a\x01\vb\fc\td\ne\xFF\xEF\xBF\xBF\xED\xA0\x80 \xC3\xA4\xC3"));
+    EXPECT_EQ("<![CDATA[a" + mark + " b c\td\ne" + mark + mark + mark + mark + mark + " \xC3\xA4"
+                  + mark + "]]>",
+              _writer.getString());
+}
+
+TEST_F(WriterTest, insertTextWithMoreBracketsThanTheMark)
+{
+    _writer.insertText("x[y[z[0]]]>1 ]]]]> ]] >");
+    EXPECT_EQ("<![CDATA[x[y[z[0]]]]]><![CDATA[>1 ]]]]]]><![CDATA[> ]] >]]>", _writer.getString());
+}
+
+TEST(EncodeAttribute, whatAnXmlHasNoRoomFor)
+{
+    using Base::Persistence;
+    const std::string mark {"\xEF\xBF\xBD"};
+    EXPECT_EQ(Persistence::encodeAttribute("a<b>&\"'\r\n\t"),
+              "a&lt;b&gt;&amp;&quot;&apos;&#13;&#10;&#9;");
+    EXPECT_EQ(Persistence::encodeAttribute("one\vtwo\fthree"), "one&#10;two&#10;three");
+    EXPECT_EQ(Persistence::encodeAttribute(std::string("a\0b\x1F", 4)), "a" + mark + "b" + mark);
+    // U+FFFE, U+FFFF; U+FFFD and the last character of all are characters
+    EXPECT_EQ(Persistence::encodeAttribute("\xEF\xBF\xBE\xEF\xBF\xBF"), mark + mark);
+    const std::string last {"\xF4\x8F\xBF\xBF"};
+    EXPECT_EQ(Persistence::encodeAttribute(mark + last), mark + last);
+    // No UTF-8: a byte of another code, a longer form than needed, half a pair, cut off
+    EXPECT_EQ(Persistence::encodeAttribute("\xE4 "), mark + " ");
+    EXPECT_EQ(Persistence::encodeAttribute("\xC0\xAF"), mark + mark);
+    EXPECT_EQ(Persistence::encodeAttribute("\xED\xA0\x80"), mark + mark + mark);
+    EXPECT_EQ(Persistence::encodeAttribute("\xF0\x9F\x98"), mark + mark + mark);
 }
 
 TEST_F(WriterTest, beginCharStream)

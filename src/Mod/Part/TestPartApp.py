@@ -40,6 +40,7 @@ from parttests.TestLinkArray import (
     TestLinkArrayReferences,
     TestLinkArraySuppression,
 )
+from parttests.OddTextTest import OddTextTest
 from parttests.PrimitiveNamesTest import PrimitiveNamesTest, PrimitiveNamesBodyTest
 from parttests.ElementAppearanceTest import ElementAppearanceMadeTest, ElementAppearanceMergeTest, ElementAppearanceNamesTest, ElementAppearanceLinkTest, ElementAppearanceLinkMergeTest, ElementAppearanceFileTest
 from parttests.ElementNameTest import (

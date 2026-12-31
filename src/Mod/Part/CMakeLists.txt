@@ -110,6 +110,7 @@ set(Part_tests
     parttests/ElementTest.py
     parttests/ElementsPanelTest.py
     parttests/HLRProjectionTest.py
+    parttests/OddTextTest.py
     parttests/PrimitiveNamesTest.py
     parttests/TestLinkArray.py
     parttests/FilletCornerTest.py

@@ -14449,6 +14449,25 @@ int64_t Document::pinLink(PropertyXLink& link, int64_t version)
     return version;
 }
 
+namespace
+{
+int versionsOpening {0};
+
+/// As long as one is, FileHistory::isOpeningVersion()
+struct OpensVersion
+{
+    OpensVersion() { ++versionsOpening; }
+    ~OpensVersion() { --versionsOpening; }
+    OpensVersion(const OpensVersion&) = delete;
+    OpensVersion& operator=(const OpensVersion&) = delete;
+};
+}  // namespace
+
+bool FileHistory::isOpeningVersion()
+{
+    return versionsOpening > 0;
+}
+
 Document* Document::openFileBranch(const std::shared_ptr<FileHistory>& history,
                                    const std::string& branch, int64_t num, bool createView,
                                    const std::vector<std::string>& objNames)
@@ -14480,6 +14499,7 @@ Document* Document::openFileBranch(const std::shared_ptr<FileHistory>& history,
     }
     if (!haveAnchor)
         THROWM(Base::RuntimeError, "branch '" + branch + "' has no version to open");
+    const OpensVersion opening;
     // The editable instance of that version, where one is open, is reused
     // only while it is on no branch of its own: one that is another
     // branch's tip is that branch's, and is not switched from under it
@@ -14608,6 +14628,7 @@ Document* Document::_openVersionDocument(const std::shared_ptr<FileHistory>& his
                                          const Document* from, bool frozen,
                                          const std::vector<std::string>& objNames)
 {
+    const OpensVersion opening;
     TransactionLogCore& log = TransactionLogCore::of(*history);
     const int64_t num = version.num;
     const std::string dir = materialiseVersion(
@@ -22384,6 +22405,7 @@ Document* Document::openNewBranch(const std::string& name, bool createView)
     }
     if (!haveTip)
         THROWM(Base::RuntimeError, "no version to open a branch from");
+    const OpensVersion opening;
     getFileHistory();
     Document* other = _openVersionDocument(d->history, tip, createView, this, false);
     TransactionLog* olog = other->getTransactionLog();

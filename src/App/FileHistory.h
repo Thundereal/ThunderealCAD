@@ -434,6 +434,12 @@ public:
      */
     static bool findVersion(const std::string& path, int64_t num, const std::string& uuid,
                             std::shared_ptr<FileHistory>& history, std::string& reason);
+    /** Whether a version or a branch of a file is being opened as a document.
+     *
+     * What is written of it then -- its name, the way to its branch's end -- is
+     * the opening's, no change of anybody's.
+     */
+    static bool isOpeningVersion();
 
 private:
     explicit FileHistory(Document& home);

@@ -1440,14 +1440,21 @@ bool MainWindow::closeAllDocuments (bool close)
         // Changed, and no save can keep it (register 1395)
         if (doc->testStatus(App::Document::PartialDoc) && doc->isChanged())
             inPart << QString::fromUtf8(doc->Label.getValue());
-        if (!gdoc->isModified()
-                || doc->testStatus(App::Document::PartialDoc)
-                || doc->testStatus(App::Document::VersionDoc)
-                || doc->testStatus(App::Document::TempDoc))
+        if (!gdoc->hasChangesToSave())
             continue;
+        // A branch served to others has no window. With nobody before this one
+        // either, a question would hold up the leaving for good
+        if (doc->testStatus(App::Document::VersionDoc) && gdoc->getMDIViews().empty()
+                && (!isVisible()
+                    || QGuiApplication::platformName() == QLatin1String("offscreen"))) {
+            Base::Console().Warning("'%s' is closed with changes that were not saved\n",
+                                    gdoc->nameInQuestions().toUtf8().constData());
+            continue;
+        }
         bool save = saveAll;
         if (!save && checkModify) {
-            int res = confirmSave(doc->Label.getStrValue().c_str(), this, docs.size()>1);
+            int res = confirmSave(gdoc->nameInQuestions().toUtf8().constData(), this,
+                                  docs.size()>1);
             switch (res)
             {
             case ConfirmSaveResult::Cancel:
@@ -1465,7 +1472,7 @@ bool MainWindow::closeAllDocuments (bool close)
 
         if (save) {
             App::SaveTrigger trigger("close-all-confirm");
-            if (!gdoc->save())
+            if (!gdoc->saveToClose())
                 failedSaves++;
         }
     }

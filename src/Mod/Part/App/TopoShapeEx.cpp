@@ -7021,42 +7021,6 @@ bool TopoShape::makEFeatureFree(const TopoShape &shape,
     TopTools_IndexedDataMapOfShapeListOfShape edgeFaces;
     TopExp::MapShapesAndAncestors(shape.getShape(), TopAbs_EDGE, TopAbs_FACE, edgeFaces);
 
-    // The features: each face within reach grown over its neighbours, the
-    // excluded faces its border
-    std::vector<bool> seen(n + 1, false);
-    std::vector<std::vector<int>> features;
-    for (int seed = 1; seed <= n; ++seed) {
-        if (seen[seed] || excluded[seed] || distanceOf(seed) >= reach)
-            continue;
-        std::vector<int> feature, stack{seed};
-        bool small = true;
-        while (!stack.empty()) {
-            int i = stack.back();
-            stack.pop_back();
-            if (seen[i])
-                continue;
-            seen[i] = true;
-            feature.push_back(i);
-            if (static_cast<int>(feature.size()) > maxFaces || distanceOf(i) > farFactor * reach
-                    || !isElementaryAround(faces(i), edgeFaces))
-                small = false;
-            for (TopExp_Explorer xp(faces(i), TopAbs_EDGE); xp.More(); xp.Next()) {
-                const int k = edgeFaces.FindIndex(xp.Current());
-                if (!k)
-                    continue;
-                for (const auto &other : edgeFaces(k)) {
-                    const int j = faces.FindIndex(other);
-                    if (j && !seen[j] && !excluded[j])
-                        stack.push_back(j);
-                }
-            }
-        }
-        if (small)
-            features.push_back(std::move(feature));
-    }
-    if (features.empty())
-        return false;
-
     auto takeOut = [&](const std::vector<int> &which, BRepAlgoAPI_Defeaturing &mk) {
         mk.SetRunParallel(true);
         mk.SetToFillHistory(true);
@@ -7078,12 +7042,81 @@ bool TopoShape::makEFeatureFree(const TopoShape &shape,
         }
         return isMadeClean(mk.Shape(), shape.getShape());
     };
-    // each by itself, then those that come out clean together
+    // Whether an edge is on an inner outline of a face, a hole's mouth in it
+    auto onInnerWire = [&](const TopoDS_Shape &edge, const TopoDS_Shape &face) {
+        const TopoDS_Wire outer = BRepTools::OuterWire(TopoDS::Face(face));
+        for (TopExp_Explorer xp(outer, TopAbs_EDGE); xp.More(); xp.Next()) {
+            if (xp.Current().IsSame(edge))
+                return false;
+        }
+        return true;
+    };
+    // The feature of a face: the face grown over its neighbours, the excluded
+    // faces its border. With \a stop so is a face the feature opens on, in an
+    // inner outline of it: a hole right through a block would go on over the
+    // face it comes out of, and take the block for the feature. Empty when it
+    // is too large or too far to be one; \a met gets the faces gone over.
+    std::vector<bool> seen(n + 1, false);
+    auto grow = [&](int seed, bool stop, std::vector<int> &met) {
+        std::vector<int> stack{seed};
+        std::vector<bool> here(n + 1, false);
+        bool small = true;
+        met.clear();
+        while (!stack.empty()) {
+            int i = stack.back();
+            stack.pop_back();
+            if (here[i])
+                continue;
+            here[i] = true;
+            met.push_back(i);
+            if (static_cast<int>(met.size()) > maxFaces || distanceOf(i) > farFactor * reach
+                    || !isElementaryAround(faces(i), edgeFaces)) {
+                small = false;
+                if (!stop)
+                    break;
+            }
+            for (TopExp_Explorer xp(faces(i), TopAbs_EDGE); xp.More(); xp.Next()) {
+                const int k = edgeFaces.FindIndex(xp.Current());
+                if (!k)
+                    continue;
+                for (const auto &other : edgeFaces(k)) {
+                    const int j = faces.FindIndex(other);
+                    if (j && !here[j] && !seen[j] && !excluded[j]
+                            && !(stop && onInnerWire(xp.Current(), other)))
+                        stack.push_back(j);
+                }
+            }
+        }
+        return small ? met : std::vector<int>();
+    };
+
+    // The features that come out clean, each by itself: each face within
+    // reach with all it runs on into, or else up to the faces it opens on
     std::vector<int> kept;
-    for (const auto &feature : features) {
+    std::vector<std::vector<int>> failed;
+    auto comesOut = [&](std::vector<int> feature) {
+        std::sort(feature.begin(), feature.end());
+        if (feature.empty() || std::find(failed.begin(), failed.end(), feature) != failed.end())
+            return false;
         BRepAlgoAPI_Defeaturing mk;
-        if (takeOut(feature, mk))
-            kept.insert(kept.end(), feature.begin(), feature.end());
+        if (!takeOut(feature, mk)) {
+            failed.push_back(std::move(feature));
+            return false;
+        }
+        kept.insert(kept.end(), feature.begin(), feature.end());
+        return true;
+    };
+    // a fallback of many holes is not to take minutes either
+    const auto end = std::chrono::steady_clock::now()
+        + std::chrono::duration<double>(4.0 * FallbackSeconds);
+    for (int seed = 1; seed <= n && std::chrono::steady_clock::now() < end; ++seed) {
+        if (seen[seed] || excluded[seed] || distanceOf(seed) >= reach)
+            continue;
+        std::vector<int> met;
+        if (!comesOut(grow(seed, false, met)))
+            comesOut(grow(seed, true, met));
+        for (int i : met)
+            seen[i] = true;
     }
     if (kept.empty())
         return false;

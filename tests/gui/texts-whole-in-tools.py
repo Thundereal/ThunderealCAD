@@ -108,7 +108,8 @@ def viewport():
 def mouse(kind, at, button, buttons):
     w = viewport()
     p = Gui.ActiveDocument.ActiveView.getPointOnViewport(V(at[0], at[1], 0))
-    p = QtCore.QPointF(p[0], w.height() - 1 - p[1])
+    ratio = w.devicePixelRatioF()  # it counts the screen's pixels, two a point on some
+    p = QtCore.QPointF(p[0] / ratio, w.height() - 1 - p[1] / ratio)
     QtWidgets.QApplication.sendEvent(w, QtGui.QMouseEvent(
         kind, p, w.mapToGlobal(p), button, buttons, Qt.NoModifier))
     settle(150)

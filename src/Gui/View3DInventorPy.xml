@@ -372,7 +372,9 @@ multisampled view has no depth to read back, and its geometryPixels is
 The dict also carries the backend's handle-pool occupancy, each beside
 its limit: frameBuffers/maxFrameBuffers, textures/maxTextures,
 views/maxViews, plus textureMemory, renderTargetMemory, gpuMemoryUsed
-and gpuMemoryMax in bytes (-1 where the backend does not report one).
+and gpuMemoryMax in bytes (-1 where the backend does not report one),
+and geometryMemory, the bytes of vertices and indices it has handed over
+and not taken back, by its own count.
 These are PROCESS-WIDE -- every open 3D view and the scene server draw
 from the same pools -- so they answer "how many more views fit", which
 is not a question any single view can answer about itself.</UserDocu>

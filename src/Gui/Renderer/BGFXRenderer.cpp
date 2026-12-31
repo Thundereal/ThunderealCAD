@@ -704,6 +704,7 @@ bool BGFXRenderer::lastFrameLayout(FrameLayout &layout) const
 bool BGFXRenderer::getRenderStats(RenderStats &stats) const
 {
     stats = pimpl->lastStats;
+    stats.geometryMemory = (long long)s_gpuGeometryBytes.load();
     // Pool occupancy is read live rather than carried on lastStats:
     // the readback is per view and per captured frame, while these
     // are one process-wide set that every view contributes to. Taken

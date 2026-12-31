@@ -63,13 +63,13 @@ scripts has `cogapp`.
      a file for) and only where there is a translation to take. Where the module's
      `.qrc` lists its `.qm` files by name, the new file's line is put into that `.qrc`,
      behind the last one of its kind;
-   - eight modules keep compiled `.qm` files in the tree (App, AddonManager, BIM, Draft,
-     Help, Inspection, OpenSCAD, Tux). For those the `.qm` of every changed or made file
+   - six modules keep compiled `.qm` files in the tree (AddonManager, BIM, Draft, Help,
+     OpenSCAD, Tux). For those the `.qm` of every changed or made file
      is made again with `lrelease`, into the same place. The other modules compile
      their `.ts` files when FreeCAD is built.
 
    When `lrelease` is not on PATH or fails on a file, the run stops and writes nothing.
-   After changing a `.ts` of those eight modules by hand, `--qm-all` makes their `.qm`
+   After changing a `.ts` of those six modules by hand, `--qm-all` makes their `.qm`
    again.
 7. Build, run the test above, look at the program in two languages, and commit the
    language files (with their `.qm` and `.qrc`) apart from the English ones.
@@ -222,24 +222,32 @@ input changes nothing. What to look at again:
   any machine and were read for what would break there, but they were run on Linux
   only.
 
+## How the language files get into the program
+
+A C++ module's CMake file calls
+`qt_find_and_add_translation(QM_SRCS "Resources/translations/<name>_*.ts" <build folder>)`,
+which runs `lrelease` at build time into the build tree, and `qt_create_resource_file`
+writes the list of them there (`cMake/FreeCAD_Helpers/SetupQt.cmake`). The module asks
+`Gui::Translator` for a refresh when it is loaded. A new module needs its folder with the
+English file (`updatets.py` writes it), these lines, and nothing more when languages come.
+
+- **App and Base** are built with the Gui's own (`src/Gui/CMakeLists.txt`), since only the Gui
+  loads translations. Until 2026-12-31 they were in no library: App's `.qrc` was named by no
+  CMake file, and what Base's CMake file made was used by nothing, so the texts of both were
+  English in every language (register 1499). `tests/gui/translations-are-in-the-program.py`
+  asks the program for them.
+- **Fluid** is Python and has no compiled resources: its `.qm` are built into the module's
+  folder and `InitGui.py` names it to the program (`addLanguagePath`).
+
 ## Proposal: build the kept `.qm` files like the rest (not done)
 
-290 compiled `.qm` files are in the tree for eight modules. Every refresh changes most
-of them (255 were written in the trial above): binary files nobody can review, and a `.qm` that does
-not match its `.ts` shows wrong texts without a word. The other twenty (eighteen
-workbenches, the Gui and Base) have none: their CMake file calls
-`qt_find_and_add_translation(QM_SRCS "Resources/translations/*_*.ts" <build folder>)`,
-which runs `lrelease` at build time into the build tree, and `qt_create_resource_file`
-writes the list of them there (`cMake/FreeCAD_Helpers/SetupQt.cmake`). `lrelease` is a
-build requirement already.
+224 compiled `.qm` files were in the tree for six modules on 2026-12-30. Every refresh changes
+most of them: binary files nobody can review, and a `.qm` that does not match its `.ts` shows
+wrong texts without a word. App and Inspection had 33 each, and build theirs since
+2026-12-31.
 
-Read on 2026-12-30, why the eight differ, and what is left of the reason:
+Why the six differ, and what is left of the reason:
 
-- **Inspection** is a C++ Gui module like those eighteen workbenches. Its `Gui/CMakeLists.txt` only
-  has `qt_add_resources(... Resources/Inspection.qrc)`, and `Inspection.qrc` names 33
-  `.qm` files. Nothing in the module asks for that; it was never moved to the way the
-  others use. No reason is left. The three lines of, say, `Points/Gui/CMakeLists.txt`
-  do it, and the 33 files and their lines in the `.qrc` go.
 - **AddonManager, BIM, Draft, Help, OpenSCAD, Tux** are Python workbenches without a
   compiled Gui library. `PYSIDE_WRAP_RC(... Resources/<name>.qrc)`
   (`cMake/FreeCAD_Helpers/SetupShibokenAndPyside.cmake`) runs `rcc` over the `.qrc` of
@@ -251,14 +259,7 @@ Read on 2026-12-30, why the eight differ, and what is left of the reason:
   workbench imports where it imports `<name>_rc`; or a macro that gives `rcc` both
   lists for one module. Either is a small CMake change and one import line per
   workbench.
-- **App**: no CMake file names `src/App/Resources/App.qrc`; only `updatecrowdin.py`
-  does. The file lists `App_<lang>.qm` without the `translations/` folder they lie
-  in. Nothing was found that compiles or installs App's `.qm`, so the 33 files seem
-  to be loaded by nothing, and App's texts to show untranslated. This wants a look
-  in the running program first. If so, App's `.ts` can be built with the Gui's,
-  whose list has the `/translations` prefix the program reads, and `App.qrc` and
-  the `.qm` go.
 
-Proposed: do these three, one commit each, and take the 290 files out. The `.qm` step
+Proposed: do these six, and take their files out. The `.qm` step
 and the `.qrc` step of `tsmerge.py` then have nothing to do and can stay as they are.
-Until then they are what keeps the eight modules right.
+Until then they are what keeps the six modules right.

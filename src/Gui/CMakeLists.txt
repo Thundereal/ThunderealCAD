@@ -398,7 +398,13 @@ SET(Gui_UIC_SRCS
 set (FreeCAD_TR_QRC ${CMAKE_CURRENT_BINARY_DIR}/Language/FreeCAD_translation.qrc)
 qt_find_and_add_translation(QM_SRCS "Language/FreeCAD_*.ts"
     ${CMAKE_CURRENT_BINARY_DIR}/Language)
-qt_create_resource_file_prefix(${FreeCAD_TR_QRC} ${QM_SRCS})
+# App's and Base's as well: only here are translations loaded (Translator), and
+# the two make none of their own to carry
+qt_find_and_add_translation(App_QM_SRCS "../App/Resources/translations/App_*.ts"
+    ${CMAKE_CURRENT_BINARY_DIR}/Language)
+qt_find_and_add_translation(Base_QM_SRCS "../Base/Resources/translations/Base_*.ts"
+    ${CMAKE_CURRENT_BINARY_DIR}/Language)
+qt_create_resource_file_prefix(${FreeCAD_TR_QRC} ${QM_SRCS} ${App_QM_SRCS} ${Base_QM_SRCS})
 # The artwork THUNDEREAL_IDENTITY picks, under the names code and add-ons ask for.
 if(THUNDEREAL_IDENTITY)
     set(FREECAD_PACKAGE_ICON thundereal-package.svg)

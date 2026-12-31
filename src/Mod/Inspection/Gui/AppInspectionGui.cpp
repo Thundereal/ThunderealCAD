@@ -26,6 +26,7 @@
 #include <Base/Interpreter.h>
 #include <Base/PyObjectBase.h>
 #include <Gui/Application.h>
+#include <Gui/Language/Translator.h>
 
 #include "ViewProviderInspection.h"
 #include "Workbench.h"
@@ -76,6 +77,9 @@ PyMOD_INIT_FUNC(InspectionGui)
     // ADD YOUR CODE HERE
     //
     //
+
+    // the translations this module carries
+    Gui::Translator::instance()->refresh();
 
     PyObject* mod = InspectionGui::initModule();
     Base::Console().Log("Loading GUI of Inspection module... done\n");

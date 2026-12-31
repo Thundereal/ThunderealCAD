@@ -19,7 +19,11 @@ set(Dialogs_UIC_SRCS
     VisualInspection.ui
 )
 
-qt_add_resources(Inspection_QRC_SRCS Resources/Inspection.qrc)
+set(Inspection_TR_QRC ${CMAKE_CURRENT_BINARY_DIR}/Resources/Inspection_translation.qrc)
+qt_find_and_add_translation(QM_SRCS "Resources/translations/Inspection_*.ts"
+    ${CMAKE_CURRENT_BINARY_DIR}/Resources/translations)
+qt_create_resource_file(${Inspection_TR_QRC} ${QM_SRCS})
+qt_add_resources(Inspection_QRC_SRCS Resources/Inspection.qrc ${Inspection_TR_QRC})
 
 SET(Dialogs_SRCS
     ${Dialogs_UIC_HDRS}

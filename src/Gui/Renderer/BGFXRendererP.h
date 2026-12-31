@@ -11375,7 +11375,7 @@ public:
     float lastViewMat[16] = {};
     float lastProjMat[16] = {};
     bool lastMatsValid = false;
-    QRgb lastClearColor = 0;
+    uint32_t lastClearColor = 0;
     int lastWidgetW = 0;
     int lastWidgetH = 0;
     /// The catch-up paint: present the copy that landed and draw nothing,

@@ -1127,6 +1127,12 @@ public:
      * properties, or of what a link stands for, is lost. Empty if none is.
      */
     std::string whyLost() const;
+    /** One of its own properties that could not be read from the XML
+     * (Property::keepUnread()), and that it is made of: with the default such a
+     * one shows it would be made wrong. Not one it makes itself, which a recompute
+     * mends: an output, a shape or a mesh, or one an expression gives its value.
+     */
+    const Property* unreadInput() const;
     //@}
 
 protected:

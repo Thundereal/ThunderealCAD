@@ -52,9 +52,18 @@ public:
     }
 protected:
     void Restore(Base::XMLReader &reader) override;
+    void handleChangedPropertyName(Base::XMLReader &reader, const char *TypeName,
+                                   const char *PropName) override;
+    void handleChangedPropertyType(Base::XMLReader &reader, const char *TypeName,
+                                   App::Property *prop) override;
     /// get called by the container when a property has changed
     void onChanged (const App::Property* prop) override;
     //@}
+
+private:
+    struct Former;
+    /// While it is read
+    Former *_former {nullptr};
 };
 
 } //namespace Part

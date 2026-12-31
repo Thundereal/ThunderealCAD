@@ -22,6 +22,7 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+# include <cstring>
 # include <BRepPrimAPI_MakeBox.hxx>
 # include <Precision.hxx>
 #endif
@@ -83,6 +84,46 @@ App::DocumentObjectExecReturn *Box::execute()
     }
 }
 
+/// The properties a box had in former versions: x, y, z and l, h, w, then an axis and a
+/// location. As such a file is read
+struct Box::Former
+{
+    bool location_xyz = false;
+    bool location_axis = false;
+    bool distance_lhw = false;
+    App::PropertyDistance x,y,z;
+    App::PropertyDistance l,w,h;
+    App::PropertyVector Axis, Location;
+
+    /// The one of that name; null for none
+    App::Property* named(const char* name)
+    {
+        const std::string prop = name;
+        if (prop == "l" || prop == "w" || prop == "h") {
+            distance_lhw = true;
+            // by mistake w was considered as height, and h as width
+            return prop == "l" ? &l : prop == "w" ? &h : &w;
+        }
+        if (prop == "x" || prop == "y" || prop == "z") {
+            location_xyz = true;
+            return prop == "x" ? &x : prop == "y" ? &y : &z;
+        }
+        if (prop == "Axis" || prop == "Location") {
+            location_axis = true;
+            return prop == "Axis" ? &Axis : &Location;
+        }
+        return nullptr;
+    }
+
+    /// Whether the property is of the type that a file names, one from before the types
+    /// had the name of their module too
+    static bool isOf(const App::Property& prop, const char* TypeName)
+    {
+        const std::string type = prop.getTypeId().getName();
+        return type == TypeName || type == std::string("App::") + TypeName;
+    }
+};
+
 /**
  * This method was added for backward-compatibility. In former versions
  * of Box we had the properties x,y,z and l,h,w which have changed to
@@ -90,157 +131,37 @@ App::DocumentObjectExecReturn *Box::execute()
  */
 void Box::Restore(Base::XMLReader &reader)
 {
-    reader.readElement("Properties");
-    int Cnt = reader.getAttributeAsInteger("Count");
-    int transientCount = 0;
-    if(reader.hasAttribute("TransientCount"))
-        transientCount = reader.getAttributeAsUnsigned("TransientCount");
+    Former former;
+    former.Axis.setValue(0.0f,0.0f,1.0f);
+    _former = &former;
+    struct Reading
+    {
+        Former*& former;
+        ~Reading()
+        {
+            former = nullptr;
+        }
+    } reading {_former};
+    Primitive::Restore(reader);
 
-    for (int i=0;i<transientCount; ++i) {
-        reader.readElement("_Property");
-        App::Property* prop = getPropertyByName(reader.getAttribute("name"));
-        if(prop && reader.hasAttribute("status"))
-            prop->setStatusValue(reader.getAttributeAsUnsigned("status"));
+    if (former.distance_lhw) {
+        this->Length.setValue(former.l.getValue());
+        this->Height.setValue(former.h.getValue());
+        this->Width.setValue(former.w.getValue());
     }
 
-    bool location_xyz = false;
-    bool location_axis = false;
-    bool distance_lhw = false;
     Base::Placement plm;
-    App::PropertyDistance x,y,z;
-    App::PropertyDistance l,w,h;
-    App::PropertyVector Axis, Location;
-    Axis.setValue(0.0f,0.0f,1.0f);
-    for (int i=0 ;i<Cnt;i++) {
-        int guard;
-        reader.readElement("Property", &guard);
-        const char* PropName = reader.getAttribute("name");
-        const char* TypeName = reader.getAttribute("type");
-        auto prop = dynamicProps.restore(*this,PropName,TypeName,reader);
-        if(!prop)
-            prop = getPropertyByName(PropName);
-
-        std::bitset<32> status;
-        if(reader.hasAttribute("status")) {
-            status = reader.getAttributeAsUnsigned("status");
-            if(prop)
-                prop->setStatusValue(status.to_ulong());
-        }
-        // This loop is a copy of PropertyContainer::Restore, kept for the
-        // l/w/h migration below, so it needs what that one does: a property
-        // class registers its type in the Python init of the module that
-        // owns it, and a Box carries a Materials::PropertyMaterial. Without
-        // this the card is dropped, in silence, in any session that has not
-        // imported Materials -- see PropertyContainer::Restore.
-        if (prop && prop->getTypeId().isBad() && TypeName && TypeName[0]) {
-            try {
-                Base::Type::importModule(TypeName);
-            }
-            catch (const Base::Exception &) {}
-            catch (const std::exception &) {}
-        }
-        if (prop && strcmp(prop->getTypeId().getName(), TypeName) == 0) {
-            if (!prop->testStatus(App::Property::Transient)
-                    && !status.test(App::Property::Transient)
-                    && !status.test(App::Property::PropTransient)
-                    && !(getPropertyType(prop) & App::Prop_Transient))
-            {
-                // The next element that is read takes the name's place
-                const std::string name(PropName);
-                try {
-                    prop->Restore(reader);
-                }
-                catch (const Base::XMLParseException&) {
-                    throw;
-                }
-                catch (const Base::Exception& e) {
-                    // It costs this value, not all that come after it
-                    e.ReportException();
-                    Base::Console().Error("%s.%s: restore error.\n", getFullName().c_str(),
-                                          name.c_str());
-                    App::Document::noteNotRead(*this, name, e.what());
-                }
-            }
-            reader.readEndElement("Property", &guard);
-            continue;
-        }
-        if (!prop) {
-            // in case this comes from an old document we must use the new properties
-            if (strcmp(PropName, "l") == 0) {
-                distance_lhw = true;
-                prop = &l;
-            }
-            else if (strcmp(PropName, "w") == 0) {
-                distance_lhw = true;
-                prop = &h; // by mistake w was considered as height
-            }
-            else if (strcmp(PropName, "h") == 0) {
-                distance_lhw = true;
-                prop = &w; // by mistake h was considered as width
-            }
-            else if (strcmp(PropName, "x") == 0) {
-                location_xyz = true;
-                prop = &x;
-            }
-            else if (strcmp(PropName, "y") == 0) {
-                location_xyz = true;
-                prop = &y;
-            }
-            else if (strcmp(PropName, "z") == 0) {
-                location_xyz = true;
-                prop = &z;
-            }
-            else if (strcmp(PropName, "Axis") == 0) {
-                location_axis = true;
-                prop = &Axis;
-            }
-            else if (strcmp(PropName, "Location") == 0) {
-                location_axis = true;
-                prop = &Location;
-            }
-        }
-        else if (strcmp(PropName, "Length") == 0 && strcmp(TypeName,"PropertyDistance") == 0) {
-            distance_lhw = true;
-            prop = &l;
-        }
-        else if (strcmp(PropName, "Height") == 0 && strcmp(TypeName,"PropertyDistance") == 0) {
-            distance_lhw = true;
-            prop = &h;
-        }
-        else if (strcmp(PropName, "Width") == 0 && strcmp(TypeName,"PropertyDistance") == 0) {
-            distance_lhw = true;
-            prop = &w;
-        }
-
-        // NOTE: We must also check the type of the current property because a subclass
-        // of PropertyContainer might change the type of a property but not its name.
-        // In this case we would force to read-in a wrong property type and the behaviour
-        // would be undefined.
-        std::string tn = TypeName;
-        if (strcmp(TypeName,"PropertyDistance") == 0) // missing prefix App::
-            tn = std::string("App::") + tn;
-        if (prop && strcmp(prop->getTypeId().getName(), tn.c_str()) == 0)
-            prop->Restore(reader);
-
-        reader.readEndElement("Property", &guard);
-    }
-
-    if (distance_lhw) {
-        this->Length.setValue(l.getValue());
-        this->Height.setValue(h.getValue());
-        this->Width.setValue(w.getValue());
-    }
-
     // for 0.7 releases or earlier
-    if (location_xyz) {
-        plm.setPosition(Base::Vector3d(x.getValue(),y.getValue(),z.getValue()));
+    if (former.location_xyz) {
+        plm.setPosition(Base::Vector3d(former.x.getValue(),former.y.getValue(),
+                                       former.z.getValue()));
         this->Placement.setValue(this->Placement.getValue() * plm);
         this->Shape.setStatus(App::Property::User1, true); // override the shape's location later on
     }
     // for 0.8 releases
-    else if (location_axis) {
-        Base::Vector3d d = Axis.getValue();
-        Base::Vector3d p = Location.getValue();
+    else if (former.location_axis) {
+        Base::Vector3d d = former.Axis.getValue();
+        Base::Vector3d p = former.Location.getValue();
         Base::Rotation rot(Base::Vector3d(0.0,0.0,1.0),
                            Base::Vector3d(d.x,d.y,d.z));
         plm.setRotation(rot);
@@ -248,8 +169,31 @@ void Box::Restore(Base::XMLReader &reader)
         this->Placement.setValue(this->Placement.getValue() * plm);
         this->Shape.setStatus(App::Property::User1, true); // override the shape's location later on
     }
+}
 
-    reader.readEndElement("Properties");
+void Box::handleChangedPropertyName(Base::XMLReader &reader, const char *TypeName,
+                                    const char *PropName)
+{
+    App::Property* prop = _former ? _former->named(PropName) : nullptr;
+    if (!prop) {
+        Part::Primitive::handleChangedPropertyName(reader, TypeName, PropName);
+    }
+    else if (Former::isOf(*prop, TypeName)) {
+        prop->Restore(reader);
+    }
+}
+
+void Box::handleChangedPropertyType(Base::XMLReader &reader, const char *TypeName,
+                                    App::Property *prop)
+{
+    // A length was a distance once, in files from before a type had its module's name
+    if (_former && std::strcmp(TypeName, "PropertyDistance") == 0
+        && (prop == &Length || prop == &Width || prop == &Height)) {
+        _former->distance_lhw = true;
+        (prop == &Length ? _former->l : prop == &Width ? _former->w : _former->h).Restore(reader);
+        return;
+    }
+    Part::Primitive::handleChangedPropertyType(reader, TypeName, prop);
 }
 
 void Box::onChanged(const App::Property* prop)

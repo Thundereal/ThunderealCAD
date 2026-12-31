@@ -2,6 +2,7 @@
 
 #include "PreCompiled.h"
 
+#include <cctype>
 #include <cstring>
 #include <vector>
 
@@ -105,72 +106,74 @@ std::string valueOf(const std::string& xml, const Tag& tag, const std::string& a
     return {};
 }
 
-/// Whether it has `attribute` with this value, one that needs no escape: the names
-/// of objects and of properties are identifiers
-bool has(const std::string& xml, const Tag& tag, const char* attribute, const std::string& value)
-{
-    return !value.empty() && valueOf(xml, tag, attribute) == value;
-}
-
 }  // namespace
 
-bool App::unreadPiece(const std::string& xml, const std::string& object,
-                      const std::string& property, std::string& piece)
+void App::findUnreadPieces(const std::string& xml, UnreadPieces& wanted)
 {
     struct Open
     {
         std::string element;
-        bool wanted;  ///< it, and all it is in as far as that says anything
+        /// Whose properties are right in it, where it is an object or the document
+        bool holds {false};
+        std::string object;
     };
     std::vector<Open> open;
+    std::size_t left = wanted.size();
     Tag tag;
-    for (std::size_t at = 0; nextTag(xml, at, tag); at = tag.end) {
+    for (std::size_t at = 0; left && nextTag(xml, at, tag); at = tag.end) {
         if (tag.closing) {
             if (open.empty() || open.back().element != tag.element) {
-                return false;  // no whole XML
+                return;  // no whole XML
             }
             open.pop_back();
             continue;
         }
-        const std::string in = open.empty() ? std::string() : open.back().element;
-        const bool wantedIn = !open.empty() && open.back().wanted;
-        bool wanted = false;
+        Open here {tag.element, false, {}};
         if (tag.element == "Object") {
-            wanted = !object.empty() && has(xml, tag, "name", object);
+            here.object = valueOf(xml, tag, "name");
+            here.holds = !here.object.empty();
         }
         else if (tag.element == "Document") {
-            wanted = object.empty() && open.empty();
+            here.holds = open.empty();
         }
-        else if (tag.element == "Properties") {
-            wanted = wantedIn && in == (object.empty() ? "Document" : "Object");
+        else if (tag.element == "Properties" && !open.empty() && open.back().holds) {
+            here = open.back();
+            here.element = tag.element;
         }
-        else if (tag.element == "Property" && wantedIn && in == "Properties"
-                 && has(xml, tag, "name", property)) {
-            if (tag.closed) {
-                piece.clear();
-                return true;
-            }
-            // Its end: that of no property a value has inside
-            const std::size_t begin = tag.end;
-            Tag inner;
-            int depth = 1;
-            for (std::size_t from = begin; nextTag(xml, from, inner); from = inner.end) {
-                if (inner.element != "Property" || inner.closed) {
-                    continue;
+        else if (tag.element == "Property" && !open.empty() && open.back().holds
+                 && open.back().element == "Properties") {
+            const auto found = wanted.find({open.back().object, valueOf(xml, tag, "name")});
+            const bool asked = found != wanted.end() && !found->second.found;
+            UnreadPiece piece {true, asked ? valueOf(xml, tag, "type") : std::string(), {}};
+            if (!tag.closed) {
+                // Its end: that of no property a value has inside
+                const std::size_t begin = tag.end;
+                Tag inner;
+                int depth = 1;
+                std::size_t from = begin;
+                for (; depth && nextTag(xml, from, inner); from = inner.end) {
+                    if (inner.element == "Property" && !inner.closed) {
+                        depth += inner.closing ? -1 : 1;
+                    }
                 }
-                depth += inner.closing ? -1 : 1;
-                if (depth == 0) {
-                    piece = xml.substr(begin, inner.begin - begin);
-                    return true;
+                if (depth) {
+                    return;  // cut off in it
                 }
+                if (asked) {
+                    piece.text = xml.substr(begin, inner.begin - begin);
+                }
+                tag.end = inner.end;
             }
-            return false;
+            if (asked) {
+                found->second = std::move(piece);
+                --left;
+            }
+            continue;
         }
         if (!tag.closed) {
-            open.push_back({tag.element, wanted});
+            open.push_back(std::move(here));
         }
     }
-    return false;
 }
 
 bool App::namesAFile(const std::string& piece)
@@ -180,6 +183,18 @@ bool App::namesAFile(const std::string& piece)
         // An empty one names none
         if (!tag.closing
             && (!valueOf(piece, tag, "file").empty() || !valueOf(piece, tag, "hash").empty())) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool App::leansOnStrings(const std::string& piece)
+{
+    for (std::size_t at = piece.find('#'); at != std::string::npos; at = piece.find('#', at + 1)) {
+        // Not `&#10;`, a character
+        if (at + 1 < piece.size() && std::isxdigit(static_cast<unsigned char>(piece[at + 1]))
+            && (at == 0 || piece[at - 1] != '&')) {
             return true;
         }
     }

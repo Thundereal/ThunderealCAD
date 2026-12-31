@@ -118,6 +118,8 @@ struct LostDocFile
     /// Of a value that has no file, and stands in the XML itself: what is there,
     /// all inside its `<Property>`. A save writes that (register 1587)
     std::shared_ptr<const std::string> xml;
+    /// The type `xml` has there, where the value is of another one now
+    std::string xmlType;
 };
 
 /// Persistence class and root of the type system

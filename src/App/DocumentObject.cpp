@@ -257,6 +257,28 @@ std::string DocumentObject::whyLost() const
     return linked && linked != this ? linked->whyLost() : std::string();
 }
 
+const Property* DocumentObject::unreadInput() const
+{
+    if (!Property::anyLost())
+        return nullptr;
+    std::vector<Property*> props;
+    getPropertyList(props);
+    for (auto prop : props) {
+        const auto lost = prop->lostDocFile();
+        if (!lost || !lost->xml || prop->testStatus(Property::Output)
+                || prop->testStatus(Property::PropOutput) || prop->testStatus(Property::ReadOnly)
+                || prop->testStatus(Property::PropReadOnly)
+                || prop->isDerivedFrom(PropertyComplexGeoData::getClassTypeId()))
+            continue;
+        const auto bound = ExpressionEngine.getExpressions();
+        if (std::none_of(bound.begin(), bound.end(), [prop](const auto& each) {
+                return each.first.getProperty() == prop;
+            }))
+            return prop;
+    }
+    return nullptr;
+}
+
 bool DocumentObject::isExecuting()
 {
     return _executeDepth != 0;
@@ -296,6 +318,13 @@ App::DocumentObjectExecReturn *DocumentObject::recompute()
     Base::ObjectStatusLocker<ObjectStatus, DocumentObject> exe(App::Recompute, this);
     ExecuteDepthLocker depth;
     MadeAnew anew(this);
+
+    // As Document::_recomputeFeature() does, for the classes that recompute themselves as
+    // one of their values changes: nothing is made of the default that shows in place of
+    // one that could not be read (register 1587)
+    if (const Property* input = unreadInput()) {
+        return new DocumentObjectExecReturn(input->whyLost(), this);
+    }
 
     // mark the object to recompute its extensions
     this->setStatus(App::RecomputeExtension, true);

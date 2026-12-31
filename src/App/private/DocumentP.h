@@ -199,6 +199,9 @@ struct DocumentP
     /// for the log's version 1 (docs/TransactionLogJournal.md sec 16.6); empty
     /// when no tap was installed.
     std::string restoreDocXml;
+    /// The file or the folder being read, which is not always where the document
+    /// is saved to: a recovery, a version of a history
+    std::string restoreSource;
     bool restoreTapped {false};
     /// The XML entries the reader served during the restore in progress
     /// (GuiDocument.xml, split object files), through its entry sink, for

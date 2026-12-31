@@ -10620,6 +10620,7 @@ void Document::restore (const char *filename,
         }
     }
     Base::FileInfo fi(filename);
+    d->restoreSource = filename;
     const bool folder = fi.isDir();
     // A folder whose last save was cut short (docs/TransactionLogJournal.md sec
     // 38): a whole save beside it is moved in, a part of one thrown away,
@@ -11058,30 +11059,23 @@ namespace
  * there is kept, and written again by a save (register 1587).
  *
  * Else the value it shows, its type's own, is written over it: a mesh nobody
- * could read, by none. `docXml` is Document.xml, where that is at hand.
+ * could read, by none. `source`: what the document was read from, and nothing
+ * else, as another state of it has other values under the same names; `docXml` is
+ * its Document.xml, where that is at hand. The piece is of the schema it was read
+ * in, also where a save writes another.
  */
-void keepUnreadPieces(const Document& doc, const std::string& path, const std::string& docXml,
+void keepUnreadPieces(const Document& doc, const std::string& source, const std::string& docXml,
                       std::vector<NotRestored>& values)
 {
-    std::map<std::string, std::string> texts;
-    if (!docXml.empty()) {
-        texts["Document.xml"] = docXml;
-    }
-    const auto text = [&](const std::string& entry) -> const std::string& {
-        auto found = texts.find(entry);
-        if (found == texts.end()) {
-            std::string bytes;
-            try {
-                FileBlobManager::readArchiveMember(path, entry, bytes);
-            }
-            catch (const Base::Exception& e) {
-                FC_LOG(entry << " of " << path << " is not read again: " << e.what());
-                bytes.clear();
-            }
-            found = texts.emplace(entry, std::move(bytes)).first;
-        }
-        return found->second;
+    struct Wanted
+    {
+        NotRestored* value;
+        Property* prop;
     };
+    std::map<std::pair<std::string, std::string>, Wanted> wanted;
+    // An object has a file of its own in a folder; each text is gone over once
+    std::map<std::string, UnreadPieces> own;
+    UnreadPieces all;
     for (auto& value : values) {
         // A link has what it names still, one that is lost has its file kept, and
         // what was read of one read in part is there to be worked with
@@ -11100,18 +11094,63 @@ void keepUnreadPieces(const Document& doc, const std::string& path, const std::s
         if (!prop || prop->getContainer() != owner || prop->lostDocFile()) {
             continue;
         }
-        std::string piece;
-        // In a folder an object has a file of its own
-        if ((obj && unreadPiece(text(value.object + ".xml"), value.object, value.property, piece))
-            || unreadPiece(text("Document.xml"), value.object, value.property, piece)) {
-            if (namesAFile(piece)) {
-                FC_WARN(prop->getFullName() << " could not be read, and names a file: a save "
-                        "writes what it shows");
-                continue;
-            }
-            prop->keepUnread(std::move(piece));
-            value.kept = true;
+        const auto key = std::make_pair(obj ? value.object : std::string(), value.property);
+        wanted.emplace(key, Wanted {&value, prop});
+        all[key];
+        if (obj) {
+            own[value.object][key];
         }
+    }
+    if (wanted.empty()) {
+        return;
+    }
+    const auto read = [&source](const std::string& entry) {
+        std::string bytes;
+        try {
+            if (!source.empty()) {
+                FileBlobManager::readArchiveMember(source, entry, bytes);
+            }
+        }
+        catch (const Base::Exception& e) {
+            FC_LOG(entry << " of " << source << " is not read again: " << e.what());
+            bytes.clear();
+        }
+        return bytes;
+    };
+    if (!source.empty() && Base::FileInfo(source).isDir()) {
+        for (auto& each : own) {
+            findUnreadPieces(read(each.first + ".xml"), each.second);
+            for (auto& piece : each.second) {
+                if (piece.second.found) {
+                    all[piece.first] = std::move(piece.second);
+                }
+            }
+        }
+    }
+    findUnreadPieces(docXml.empty() ? read("Document.xml") : docXml, all);
+    for (auto& each : all) {
+        auto& piece = each.second;
+        if (!piece.found) {
+            continue;
+        }
+        const auto& to = wanted.at(each.first);
+        const char* why = nullptr;
+        if (namesAFile(piece.text)) {
+            why = "it names a file";
+        }
+        else if (leansOnStrings(piece.text)) {
+            why = "it has numbers of the strings of the file";
+        }
+        if (why) {
+            FC_WARN(to.prop->getFullName() << " could not be read, and is not kept as it was, as "
+                    << why << ": a save writes what it shows");
+            continue;
+        }
+        if (Base::Type::fromName(piece.type.c_str()) == to.prop->getTypeId()) {
+            piece.type.clear();
+        }
+        to.prop->keepUnread(std::move(piece.text), std::move(piece.type));
+        to.value->kept = true;
     }
 }
 }  // namespace
@@ -11463,7 +11502,7 @@ void Document::restore(Base::XMLReader &reader,
     // -- take theirs straight from the store, which holds it until
     // afterRestore() lets go.
     getFileBlobManager().dispatchPending();
-    keepUnreadPieces(*this, FileName.getStrValue(), d->restoreDocXml, d->notRead);
+    keepUnreadPieces(*this, std::exchange(d->restoreSource, {}), d->restoreDocXml, d->notRead);
     // The file is read: what changes from here on is not what it holds
     // (sec 38.14).
     d->restoreWatch = true;
@@ -12743,7 +12782,23 @@ void Document::_notRestored(const char* doing, long id, const std::string& objec
 void Document::_putValue(Property& prop, const CapturedValue& value, const CapturedValue& now)
 {
     if (!d->notRestored) {
-        restoreValue(prop, value);
+        try {
+            restoreValue(prop, value);
+        }
+        catch (const Base::AbortException&) {
+            throw;
+        }
+        catch (const Base::MemoryException&) {
+            throw;
+        }
+        catch (const Base::Exception& e) {
+            // An undo back to a value nobody could read: that one, and not the
+            // default its type is left with
+            if (!value.attachments.empty() || namesAFile(value.fragment))
+                throw;
+            FC_ERR(prop.getFullName() << " could not be read: " << e.what());
+            prop.keepUnread(value.fragment);
+        }
         return;
     }
     auto& manager = getFileBlobManager();
@@ -24398,6 +24453,15 @@ int Document::_recomputeFeature(DocumentObject* Feat)
 
     // delete recompute log
     d->clearRecomputeLog(Feat);
+
+    // Made of a value nobody could read, it would be made of the default that
+    // shows instead, over what the file has of it, which is whole
+    if (const Property* input = Feat->unreadInput()) {
+        const std::string why = input->whyLost();
+        FC_ERR("Not recomputed " << Feat->getFullName() << ": " << why);
+        d->addRecomputeLog(why, Feat);
+        return 1;
+    }
 
     // One that crashed a worker on what it reads now would crash this
     // process too: left in its error, not executed (docs/WorkerProcess.md

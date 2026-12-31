@@ -157,7 +157,15 @@ CapturedValue App::captureValue(const CaptureConfig& config, const Base::Persist
     const Document* outer = captureDocument;
     captureDocument = config.document;
     try {
-        what.Save(writer);
+        // One nobody could read is what the file had of it, not the default that
+        // shows (Property::keepUnread())
+        const Base::LostDocFile* lost = what.lostDocFile();
+        if (lost && lost->xml) {
+            writer.Stream() << *lost->xml;
+        }
+        else {
+            what.Save(writer);
+        }
         writer.writeFiles();
         v.blobs = recorder.blobs();
         v.stringIds = strings.sortedIds();

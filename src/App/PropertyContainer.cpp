@@ -506,8 +506,14 @@ void PropertyContainer::Save (Base::Writer &writer) const
                                       e != elidable.end() ? *e->second : noElide);
         }
         writer.incInd(); // indentation for 'Property name'
-        writer.Stream() << writer.ind() << "<Property name=\"" << it.first << "\" type=\""
-                        << writer.typeName(it.second->getTypeId());
+        const Base::LostDocFile* lost = it.second->lostDocFile();
+        writer.Stream() << writer.ind() << "<Property name=\"" << it.first << "\" type=\"";
+        if (lost && lost->xml && !lost->xmlType.empty()) {
+            writer.Stream() << lost->xmlType;
+        }
+        else {
+            writer.Stream() << writer.typeName(it.second->getTypeId());
+        }
 
         dynamicProps.save(it.second,writer);
 
@@ -533,7 +539,6 @@ void PropertyContainer::Save (Base::Writer &writer) const
                 // We must make sure to handle all exceptions accordingly so that
                 // the project file doesn't get invalidated. In the error case this
                 // means to proceed instead of aborting the write operation.
-                const Base::LostDocFile* lost = it.second->lostDocFile();
                 if (lost && lost->xml) {
                     // As it was found: this program could not read it
                     writer.Stream() << *lost->xml;

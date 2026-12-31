@@ -55,6 +55,9 @@ QTimer &getTimer() {
             // search for Part view providers and apply the new settings
             for (auto doc : App::GetApplication().getDocuments()) {
                 auto gdoc = Gui::Application::Instance->getDocument(doc);
+                if (!gdoc) {
+                    continue;   // one being opened or closed (register 1548)
+                }
                 for (auto vp : gdoc->getViewProvidersOfType(
                             PartGui::ViewProviderPart::getClassTypeId()))
                     static_cast<PartGui::ViewProviderPart*>(vp)->reload(applyTessellation);

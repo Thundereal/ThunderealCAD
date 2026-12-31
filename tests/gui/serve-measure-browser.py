@@ -223,7 +223,8 @@ def judge(page, name, wanted, twice=False):
         letters = len(words.replace(" ", ""))
         if twice:
             shift = coin.SoTranslation()
-            shift.translation = (0, 0, 2)
+            # More than a letter's height: letters that touch would count as one
+            shift.translation = (0, 0, 6)
             under.addChild(shift)
             under.addChild(under.getChild(under.findChild(text) + 1))
             before = page.picture(name + " twice")

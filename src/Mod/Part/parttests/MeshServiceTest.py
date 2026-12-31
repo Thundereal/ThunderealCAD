@@ -719,7 +719,11 @@ class MeshServiceTest(unittest.TestCase):
             holes = max(20, int(holes * (470.0 / max(most, 10.0)) ** 0.75))
         else:
             self.fail("no such plate was found, by holes and MB: %s" % tried)
-        res = self.withRoom(
+        # Of two the one that has grown most is ended, which is the one asked for
+        # where both get along alike, begun first. On a busy box the view's can
+        # be ahead: that one is given up and nothing is made again (register
+        # 1479), so both are begun once more
+        body = (
             self.ASKED +
             "asked, view = plate(%d), plate(%d)\n" % (holes, holes) +
             "out = []\n"
@@ -728,14 +732,19 @@ class MeshServiceTest(unittest.TestCase):
             "t.start()\n"
             "time.sleep(0.5)\n"
             "beside = t.is_alive()\n"
-            "Part.meshShape(view, 0.02, 0.1, 'worker')\n"
+            "made = bool(Part.meshShape(view, 0.02, 0.1, 'worker'))\n"
             "t.join()\n"
             "info = Part.meshServiceInfo()\n"
-            "print('RESULT ' + json.dumps({'beside': beside, 'out': out,\n"
-            "    'ended': info['MemoryEnded'], 'again': info.get('Again')}), flush=True)\n",
-            room=1100,
+            "print('RESULT ' + json.dumps({'beside': beside, 'out': out, 'view': made,\n"
+            "    'ended': info['MemoryEnded'], 'again': info.get('Again')}), flush=True)\n"
         )
-        self.assertTrue(res["beside"], "the case did not arise: %s" % res)
+        for _ in range(4):
+            res = self.withRoom(body, room=1100)
+            if res["beside"] and res["view"]:
+                break
+            # Not the case, and no fault: the one asked for is there all the same
+            self.assertEqual(res["out"][-1], ["nothing", ""], res)
+        self.assertTrue(res["beside"] and res["view"], "the case did not arise: %s" % res)
         self.assertGreaterEqual(res["ended"], 1, res)
         self.assertEqual(res["again"], 1, res)
         self.assertEqual(res["out"][-1], ["nothing", ""], res)

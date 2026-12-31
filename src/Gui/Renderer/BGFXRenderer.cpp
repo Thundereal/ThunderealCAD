@@ -803,6 +803,62 @@ bool BGFXRenderer::frameTrails() const
     return pimpl->frameTrailing;
 }
 
+void BGFXRenderer::setFrameCatchUp(bool on)
+{
+    pimpl->catchUpAsked = on;
+}
+
+bool BGFXRenderer::compositeInFlight() const
+{
+    // Not while a picture waits (saveImage, an export's frames): a catch-up
+    // paint then is always a whole frame (a picture waiting is a doubt,
+    // BGFXRenderer::Private::presentLanded), one more for every picture. The
+    // picture's own frame waits for its copy and shows it.
+    if (pimpl->dumpPending)
+        return false;
+    auto it = _BGFXLib.views.find(pimpl->widget);
+    return it != _BGFXLib.views.end() && it->second
+        && it->second->readbackPolledInFlight();
+}
+
+bool BGFXRenderer::landComposite()
+{
+    _BGFXLib.pruneRetiredReads(true);
+    if (pimpl->dumpPending)
+        return false;
+    auto it = _BGFXLib.views.find(pimpl->widget);
+    return it != _BGFXLib.views.end() && it->second
+        && it->second->readbackPolledLanded(true);
+}
+
+void BGFXRenderer::setPresentOnly(bool on)
+{
+    pimpl->presentOnlyAsked = on;
+}
+
+void BGFXRendererLibP::pruneRetiredReads(bool poll)
+{
+    for (size_t i = 0; i < retiredReads.size();) {
+        if (bgfx::readbackLanded(retiredReads[i].first, nullptr, poll)) {
+            retiredReads.erase(retiredReads.begin() + long(i));
+            continue;
+        }
+        ++i;
+    }
+}
+
+bool BGFXRendererLibP::backendPollsReads()
+{
+    switch (bgfx::getRendererType()) {
+        case bgfx::RendererType::Direct3D11:
+        case bgfx::RendererType::Vulkan:
+        case bgfx::RendererType::Metal:
+            return true;
+        default:
+            return false;
+    }
+}
+
 bool BGFXRenderer::boundBox(float &xmin, float &ymin, float &zmin,
                             float &xmax, float &ymax, float &zmax)
 {
@@ -3108,6 +3164,7 @@ void BGFXRendererLibP::shutdown()
     bgfx::shutdown();
     // bgfx is gone, and what it still owed these with it.
     strandedReadbacks.clear();
+    retiredReads.clear();
 #ifndef FC_RENDERER_STANDALONE
     context.reset();
     offscreen.reset();
@@ -3145,4 +3202,13 @@ uint32_t BGFXRendererLibP::landReads(uint32_t want, int ceiling)
         doneCurrent();
 #endif
     return frameNum;
+}
+
+bool BGFXRendererLibP::readsPolled()
+{
+    static const bool polled = [] {
+        const char *v = getenv("FC_BGFX_READBACK_POLL");
+        return !(v && *v == '0');
+    }();
+    return polled;
 }

@@ -1388,6 +1388,28 @@ public:
     /// once the pipelined ones stop coming.
     virtual bool frameTrails() const { return false; }
 
+    /// Whether a frame that is not pipelined may still leave its copy to
+    /// land outside the paint (register 800): the copy route's still frame
+    /// waits inside the paint for its own copy for a few milliseconds at most,
+    /// else shows the newest that is back, and the host catches the screen
+    /// up when that copy lands (compositeInFlight, landComposite,
+    /// setPresentOnly). Off -- the host's 'Wait' mode, or a host that does not
+    /// catch up and so does not ask, as a split view's canvas -- every such
+    /// frame waits, as before. For the next frame only.
+    virtual void setFrameCatchUp(bool on) { (void)on; }
+    /// Whether a copy the screen is still to show is on its way, left to
+    /// land outside the paint (setFrameCatchUp).
+    virtual bool compositeInFlight() const { return false; }
+    /// Whether the newest such copy has landed, so that a paint presenting
+    /// it would catch the screen up. Polls; never waits for the GPU.
+    virtual bool landComposite() { return false; }
+    /// The next frame is the host's catch-up paint (landComposite): where
+    /// nothing has changed since the last frame drawn, it only presents the
+    /// copy that landed, drawing nothing. On any doubt -- the scene, the
+    /// camera, the size or the background changed, a picture or a shader
+    /// waits, content animates -- it is a whole frame.
+    virtual void setPresentOnly(bool on) { (void)on; }
+
     /// Global hint whether the active backend supports GPU-instanced
     /// draws. Geometry producers (e.g. the Part tessellation) consult it
     /// before emitting shared-instance scene structure: without real
@@ -2082,10 +2104,20 @@ public:
     /// Move the accumulated per-phase milliseconds out, zeroing them.
     /// \a out is indexed by Phase and always fully written.
     static void drain(double *out);
+    /// The milliseconds every paint has spent in PaintPre, in all, since
+    /// the start -- counted whether the switch is on or not, and never
+    /// drained. Before a paint draws it makes the GL context current, which
+    /// waits for the window system's pacing of the swap: on a hidden desktop
+    /// with the monitor asleep, 100 to 250 ms a paint. A test that times the
+    /// event loop takes this out, so that it passes or fails by the code and
+    /// not by whether the monitor sleeps (register 800).
+    static double paintWaitMs();
+    static void addPaintWait(double ms);
 
 private:
     static std::atomic<bool> active;
     static double phaseMs[PhaseCount];
+    static double paintWaitTotalMs;
 };
 
 /// Times a scope into a FrameOutside phase. Reads the switch once, on
@@ -2107,6 +2139,8 @@ public:
 private:
     FrameOutside::Phase phase;
     bool on;
+    /// A PaintPre scope, timed for paintWaitMs() whatever the switch says
+    bool paintWait;
     int64_t t0;
 };
 

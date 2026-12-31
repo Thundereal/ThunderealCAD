@@ -2823,6 +2823,21 @@ public:
     {
         strandedReadbacks.push_back(std::make_shared<std::vector<T>>(std::move(buffer)));
     }
+    /// Buffers a polled read (bgfx::readTexturePolled) still writes into
+    /// when their owner no longer wants them -- a ring rebuilt at a new
+    /// size, a view closed -- kept until the read has landed
+    /// (pruneRetiredReads), and nothing waits for it meanwhile.
+    std::vector<std::pair<uint32_t, std::vector<unsigned char>>> retiredReads;
+    void retireRead(uint32_t ticket, std::vector<unsigned char> &&buffer)
+    {
+        retiredReads.emplace_back(ticket, std::move(buffer));
+    }
+    /// Frees the retired buffers whose reads have landed.
+    void pruneRetiredReads(bool poll = false);
+    /// Whether the backend lands reads when polled (bgfx::pollReadbacks):
+    /// Direct3D 11, Vulkan and Metal. Any other lands a polled read only at a
+    /// frame boundary, so nothing between frames would ever see it land.
+    static bool backendPollsReads();
     /// Runs bgfx frames until the frame number reaches \a want, at most
     /// \a ceiling of them, and returns the last frame's number (0 when
     /// none ran). What an owner about to free a buffer a deferred
@@ -2832,6 +2847,10 @@ public:
     /// context current, as a GL backend's frame needs; whatever was
     /// current is put back after. BGFXRenderer.cpp.
     uint32_t landReads(uint32_t want, int ceiling);
+    /// Whether a still frame may leave its copy to land outside the paint
+    /// (register 800): on, unless FC_BGFX_READBACK_POLL=0 has it wait for the
+    /// copy whatever that takes, as before, for a measurement.
+    static bool readsPolled();
     // Resolution scale of the expensive screen-space effect passes
     // (Render_EffectResolution; BGFXRenderer::setEffectResolution). A change
     // re-creates the view's scaled targets at the top of the next render().
@@ -7002,6 +7021,11 @@ public:
         std::vector<unsigned char> pixels;
         uint32_t readyFrame = 0;
         uint32_t queuedFrame = 0;
+        /// A copy left to land outside the paint (register 800): the polled
+        /// read's ticket (bgfx::readTexturePolled), which says when its
+        /// pixels are here (bgfx::readbackLanded); readyFrame stays 0. 0 for
+        /// a copy a frame boundary lands.
+        uint32_t ticket = 0;
         /// Direct sharing (readbackShare, docs/DeviceAdoption.md sec 16):
         /// the slot's texture opened in the widget's GL -- its memory,
         /// the texture over it, and the two semaphores that order the
@@ -7094,6 +7118,13 @@ public:
     /// Has the texture ever been filled? Until it has there is nothing
     /// to draw and the quad is skipped rather than showing garbage.
     bool readbackGLFilled = false;
+    /// The frame whose copy the screen shows (its queuedFrame); 0 with none.
+    /// A copy that lands after a newer one was shown is older than the
+    /// screen and is freed unshown: polled copies land one by one, not in
+    /// the order they were queued, and a catch-up paint showed an older
+    /// copy over a newer one -- the screen a frame behind for good
+    /// (register 800).
+    uint32_t readbackShownQueued = 0;
     /// FC_BGFX_READBACK_VERIFY: the nonce of the pattern uploaded THIS
     /// frame, or 0 when this is not a probe frame. The verify derives
     /// its expected texels from this number rather than from the buffer
@@ -7124,6 +7155,18 @@ public:
         uint32_t waited = 0;
         uint32_t latencySum = 0; ///< sum of (ready - queued), in frames
         uint32_t shared = 0;   ///< frames composited by direct sharing
+        /// Catch-up paints (Renderer::setPresentOnly) that only presented
+        /// the copy that had landed, and those that drew a whole frame
+        /// instead, something having changed.
+        uint32_t presentTaken = 0;
+        uint32_t presentDeclined = 0;
+        /// Frames that waited for their copy with a bound (awaitReadback):
+        /// it came in time, it did not, and those that did not wait since the
+        /// copy before was still on its way; and the longest it took to come.
+        uint32_t awaitCame = 0;
+        uint32_t awaitLate = 0;
+        uint32_t awaitBehind = 0;
+        double awaitMostMs = 0.0;
         /// FC_BGFX_READBACK_VERIFY, the synthetic-pattern probe. This
         /// is the only instrument that can say the composite DREW --
         /// readbackVerifyPeriod() records why every instrument outside
@@ -7171,15 +7214,59 @@ public:
     /// Queue the GPU->CPU copy. Must be called with the frame fully
     /// submitted and BEFORE the frame boundary, exactly like
     /// readbackCapture: the copy rides on a view id and the boundary is
-    /// what executes it.
-    void queueReadbackComposite();
+    /// what executes it. \a polled: the copy is left to land outside the
+    /// paint, and no boundary waits for it (register 800); only on the
+    /// copy route -- a shared ring has nothing to read back.
+    void queueReadbackComposite(bool polled = false);
     /// Stamp the frame the copies queued this frame execute in. The
     /// boundary is what returns that number and the queue runs before
     /// it, so this is the caller's second half of queueing.
     void noteReadbackFrame(uint32_t frameNum);
+    /// Waits for the copy the frame just drawn left to land outside the paint,
+    /// for \a ms at most, asking between short sleeps; whether it is here.
+    /// Where the GPU keeps up it is, and this paint shows it, as one that
+    /// waits for good would: left to the catch-up, every highlight came one
+    /// paint later. Not where the copy before is still on its way: the GPU is
+    /// behind, and the wait would be for nothing.
+    bool awaitReadback(double ms);
+    /// How long that is: 10 ms, or FC_BGFX_READBACK_WAIT_MS, for a measurement.
+    static double readbackAwaitMs();
     /// Is any copy still in flight? Nothing may resize or free a
     /// staging buffer while bgfx still owes it a write.
     bool readbackInFlight() const;
+    /// Is a copy a frame boundary lands still in flight -- not counting
+    /// those left to land outside the paint, which a new ring does not wait
+    /// for (their buffers are retired: BGFXRendererLibP::retireRead)?
+    bool readbackFrameInFlight() const;
+    /// Is a copy left to land outside the paint still on its way?
+    bool readbackPolledInFlight() const;
+    /// Has the newest copy left to land outside the paint landed, so that
+    /// presenting it catches the screen up? Polls, never waits. Says once,
+    /// past a 2 s ceiling, that the GPU is that slow.
+    bool readbackPolledLanded(bool poll = false);
+    /// When the oldest copy still on its way outside the paint was queued
+    /// (bx::getHPCounter), for that ceiling; 0 with none.
+    int64_t readbackPolledSince = 0;
+    /// The frame number the last frame drawn reached, for a present-only
+    /// paint's blitReadback.
+    uint32_t lastFrameNum = 0;
+    /// Whether the last frame drawn queued its copy (queueReadbackComposite).
+    /// One that found the ring full of copies still on their way did not,
+    /// and no copy that lands shows it: a catch-up paint then draws a whole
+    /// frame (BGFXRenderer::Private::presentLanded).
+    bool lastCopyQueued = false;
+    /// Whether this slot's copy has landed: its ticket's read is here, or
+    /// the frame boundary that lands it has been reached.
+    /// \a poll: ask the device too (bgfx::readbackLanded's _poll) -- only
+    /// for the catch-up poll's timer and the bounded wait (awaitReadback).
+    static bool slotLanded(const ReadbackSlot &slot, uint32_t frameNum, bool poll = false);
+    /// The same, telling a copy that landed with its pixels (1) from one
+    /// that landed failed, its pixels never written (2: the device lost),
+    /// and one still on its way (0). A failed copy is freed unshown.
+    static int slotState(const ReadbackSlot &slot, uint32_t frameNum, bool poll = false);
+    /// Whether the newest copy left to land outside the paint has landed
+    /// failed: a catch-up paint draws a whole frame instead of presenting it.
+    bool readbackPolledFailed() const;
     /// FC_BGFX_READBACK_SYNC, for a benchmark leg that has to hold one
     /// form whatever the session's setting is: 1 every on-screen frame
     /// waits for its copy, 0 none does, -1 (unset) the host decides
@@ -11271,6 +11358,31 @@ public:
     /// older one (Renderer::frameTrails). A capture leaves it alone:
     /// what it draws is not the screen.
     bool frameTrailing = false;
+    /// The host's word (Renderer::setFrameCatchUp): the next frame, still and
+    /// on the copy route, may leave its copy to land outside the paint. Off
+    /// for a host that says nothing: one that does not catch up would keep a
+    /// screen one picture behind.
+    bool catchUpAsked = false;
+    /// ... and for the frame being drawn.
+    bool frameCatchUp = false;
+    /// The next frame is the host's catch-up paint (Renderer::setPresentOnly).
+    bool presentOnlyAsked = false;
+    /// What the last frame drawn was asked for, against which a catch-up
+    /// paint decides it may only present (presentLanded): the camera's
+    /// matrices as Coin gave them, the background, the widget's size. Not
+    /// valid after anything that took a change over without drawing it on the
+    /// screen: a capture, a publish without a frame.
+    float lastViewMat[16] = {};
+    float lastProjMat[16] = {};
+    bool lastMatsValid = false;
+    QRgb lastClearColor = 0;
+    int lastWidgetW = 0;
+    int lastWidgetH = 0;
+    /// The catch-up paint: present the copy that landed and draw nothing,
+    /// where nothing has changed since the last frame drawn; false, and
+    /// counted as declined, for a whole frame instead. BGFXFrame.cpp.
+    bool presentLanded(const QColor &col, const void *viewMatrix,
+                       const void *projMatrix);
     float bboxMin[3], bboxMax[3];
     /// The camera the last frame drew with, kept for the shadow
     /// ground's camera-fitted sizing (LightConfig::groundFollowCamera).

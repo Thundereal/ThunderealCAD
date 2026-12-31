@@ -488,6 +488,11 @@ bool BGFXRenderer::Private::publishNoDraw(const QColor &col,
     feedDirty = false;
     sceneDirty = false;
     userShaderGen = _BGFXLib.userCompileGeneration;
+#ifndef FC_RENDERER_STANDALONE
+    // Taken over, not drawn: no catch-up paint may take the last frame's copy
+    // for the scene as it is (presentLanded)
+    lastMatsValid = false;
+#endif
 
     const uint32_t clearColor = (uint32_t(col.red()) << 24)
         | (uint32_t(col.green()) << 16)

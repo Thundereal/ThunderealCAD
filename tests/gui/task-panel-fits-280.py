@@ -119,10 +119,18 @@ def dock():
 
 
 def narrow(to=100):
-    """The dock as narrow as the panel lets it, or `to`: its width"""
-    Gui.getMainWindow().resizeDocks([dock()], [to], QtCore.Qt.Horizontal)
-    settle(0.8)
-    return dock().width()
+    """The dock as narrow as the panel lets it, or `to`: its width. A panel's texts are fitted to
+    the width it gets, and its least width goes down with them: one over the claim's width is pulled
+    on, as a hand on the dock's edge goes on, twice more at most and while that helps"""
+    was = None
+    for _ in range(3):
+        Gui.getMainWindow().resizeDocks([dock()], [to], QtCore.Qt.Horizontal)
+        settle(0.8)
+        now = dock().width()
+        if to >= MOST or now <= MOST + AROUND or (was is not None and now >= was):
+            break
+        was = now
+    return now
 
 
 def widest(name):

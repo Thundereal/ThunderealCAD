@@ -7329,6 +7329,11 @@ fc_add_gui_test(GuiSavedLightThemeKeepsItsColours_tests_run saved-theme-keeps-it
 set_property(TEST GuiSavedLightThemeKeepsItsColours_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SAVED=Light" "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/saved-from-light.user.cfg")
 
+# The panels laid over the 3D view, with no sheet named for them, have the one of the
+# theme's own colour scheme at once (register 1595)
+fc_add_gui_test(GuiOverlaySheetFollowsTheScheme_tests_run overlay-sheet-follows-the-scheme.py
+                --timeout 120)
+
 # register 477: the light and dark themes come with the overlay on and Classic
 # with it off, laid out at once; a pack saved with the main window layout
 # carries the overlay; the Auto theme following the desktop leaves the user's

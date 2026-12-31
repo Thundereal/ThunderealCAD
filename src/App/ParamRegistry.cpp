@@ -33,6 +33,7 @@
 #endif
 
 #include <Base/Parameter.h>
+#include <Base/StringUtils.h>
 
 #include "ParamRegistry.h"
 #include "Application.h"
@@ -68,8 +69,10 @@ ParamInfo::ParamInfo(const char* nameSpace_,
             std::snprintf(buf, sizeof(buf), "0x%08llX", static_cast<unsigned long long>(def.number));
             break;
         case Float:
-            std::snprintf(buf, sizeof(buf), "%.15g", static_cast<double>(def.number));
-            break;
+            defaultValue = def.isText
+                ? def.text
+                : Base::StringUtils::printDouble('g', 15, static_cast<double>(def.number));
+            return;
         case String:
             defaultValue = def.text;
             return;
@@ -323,7 +326,7 @@ bool parseValue(ParamInfo::Type type, const std::string& value, ParsedValue& res
             res.natural = std::strtoul(text, &end, 0);
             break;
         case ParamInfo::Float:
-            res.real = std::strtod(text, &end);
+            res.real = Base::StringUtils::toDouble(text, &end);
             break;
         case ParamInfo::String:
             return true;
@@ -358,9 +361,8 @@ std::string ParamRegistry::getValue(const ParamInfo& info) const
             return buf;
         }
         case ParamInfo::Float: {
-            double def = std::strtod(info.defaultValue.c_str(), nullptr);
-            std::snprintf(buf, sizeof(buf), "%.15g", hGrp->GetFloat(info.entry, def));
-            return buf;
+            double def = Base::StringUtils::toDouble(info.defaultValue.c_str());
+            return Base::StringUtils::printDouble('g', 15, hGrp->GetFloat(info.entry, def));
         }
         case ParamInfo::String:
             return hGrp->GetASCII(info.entry, info.defaultValue.c_str());
@@ -417,8 +419,8 @@ bool ParamRegistry::normalizeValue(ParamInfo::Type type, const std::string& valu
             std::snprintf(buf, sizeof(buf), "0x%08lX", v.natural);
             break;
         case ParamInfo::Float:
-            std::snprintf(buf, sizeof(buf), "%.15g", v.real);
-            break;
+            res = Base::StringUtils::printDouble('g', 15, v.real);
+            return true;
         case ParamInfo::String:
             res = value;
             return true;

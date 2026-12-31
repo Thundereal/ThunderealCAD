@@ -35,6 +35,7 @@
 
 #include "Quantity.h"
 #include "Exception.h"
+#include "StringUtils.h"
 #include "UnitsApi.h"
 #include <boost/math/special_functions/fpclassify.hpp>
 
@@ -511,7 +512,7 @@ double num_change(char* yytext, char dez_delim, char grp_delim)
 
     temp[iter] = '\0';
 
-    ret_val = atof(temp.data());
+    ret_val = Base::StringUtils::toDouble(temp.data());
     return ret_val;
 }
 // NOLINTEND

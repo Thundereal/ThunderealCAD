@@ -42,6 +42,7 @@
 #include <App/Property.h>
 #include <App/PropertyContainer.h>
 #include <Base/Exception.h>
+#include <Base/StringUtils.h>
 #include <Base/Type.h>
 
 #include "OmniSearch.h"
@@ -783,7 +784,7 @@ void OmniSearch::setParamEditorValue(QWidget *widget, const ParamInfo &info, con
         w->setValue(static_cast<int>(std::strtol(text, nullptr, 0)));
     }
     else if (auto w = qobject_cast<PrefDoubleSpinBox*>(widget)) {
-        w->setValue(std::strtod(text, nullptr));
+        w->setValue(Base::StringUtils::toDouble(text));
     }
     else if (auto w = qobject_cast<PrefLineEdit*>(widget)) {
         w->setText(QString::fromUtf8(text));

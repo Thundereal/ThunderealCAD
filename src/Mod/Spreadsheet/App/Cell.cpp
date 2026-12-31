@@ -45,6 +45,7 @@
 #include <Base/Parameter.h>
 #include <Base/Quantity.h>
 #include <Base/Reader.h>
+#include <Base/StringUtils.h>
 #include <Base/Tools.h>
 #include <Base/UnitsApi.h>
 #include <Base/Writer.h>
@@ -495,7 +496,7 @@ App::ExpressionPtr Cell::tryParseExpression(const char *value) const
     // check if value is just a number
     char * end;
     errno = 0;
-    const double float_value = strtod(value, &end);
+    const double float_value = Base::StringUtils::toDouble(value, &end);
     if (errno == 0) {
         const bool isEndEmpty = *end == '\0' || strspn(end, " \t\n\r") == strlen(end);
         if (isEndEmpty) {

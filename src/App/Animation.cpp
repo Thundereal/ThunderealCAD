@@ -45,6 +45,7 @@
 #include <Base/QuantityPy.h>
 #include <Base/Reader.h>
 #include <Base/Stream.h>
+#include <Base/StringUtils.h>
 #include <Base/Rotation.h>
 #include <Base/RotationPy.h>
 #include <Base/Tools.h>
@@ -108,14 +109,14 @@ const char* nameOf(const char* (&names)[N], E value)
 /// The shortest text that reads back as `v`
 std::string number(double v)
 {
-    char buf[40];
+    std::string text;
     for (int p = 15; p <= 17; ++p) {
-        std::snprintf(buf, sizeof(buf), "%.*g", p, v);
-        if (std::strtod(buf, nullptr) == v) {
+        text = Base::StringUtils::printDouble('g', p, v);
+        if (Base::StringUtils::toDouble(text.c_str()) == v) {
             break;
         }
     }
-    return buf;
+    return text;
 }
 
 std::string numbers(const std::vector<double>& v)
@@ -135,7 +136,7 @@ std::vector<double> parseNumbers(const char* s)
     std::vector<double> res;
     char* end = nullptr;
     for (;;) {
-        double d = std::strtod(s, &end);
+        double d = Base::StringUtils::toDouble(s, &end);
         if (end == s) {
             break;
         }
@@ -335,8 +336,7 @@ double pythonSpan(const DocumentObject* owner, const Key& key, double u)
     if (key.python.empty()) {
         return u;
     }
-    char number[40];
-    std::snprintf(number, sizeof(number), "%.17g", u);
+    const std::string number = Base::StringUtils::printDouble('g', 17, u);
     const std::string text = "(lambda u: (" + key.python + "))(" + number + ")";
     try {
         Base::PyGILStateLocker lock;

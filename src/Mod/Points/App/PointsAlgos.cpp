@@ -40,6 +40,7 @@
 #include <Base/FileInfo.h>
 #include <Base/Sequencer.h>
 #include <Base/Stream.h>
+#include <Base/StringUtils.h>
 
 #include "PointsAlgos.h"
 #include <E57Format.h>
@@ -99,9 +100,9 @@ void PointsAlgos::LoadAscii(PointKernel& points, const char* FileName)
         // read file
         while (std::getline(file, line)) {
             if (boost::regex_match(line.c_str(), what, rx)) {
-                pt.x = std::atof(what[1].first);
-                pt.y = std::atof(what[4].first);
-                pt.z = std::atof(what[7].first);
+                pt.x = Base::StringUtils::toDouble(what[1].first);
+                pt.y = Base::StringUtils::toDouble(what[4].first);
+                pt.z = Base::StringUtils::toDouble(what[7].first);
 
                 points.setPoint(LineCnt, pt);
                 seq.next();

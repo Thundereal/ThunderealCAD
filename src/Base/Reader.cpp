@@ -59,6 +59,7 @@
 #include "ProgramVersion.h"
 #include "Sequencer.h"
 #include "Stream.h"
+#include "StringUtils.h"
 #include "XMLTools.h"
 
 #ifdef _MSC_VER
@@ -211,7 +212,7 @@ unsigned long Base::XMLReader::getAttributeAsUnsigned(const char* AttrName, cons
 
 double Base::XMLReader::getAttributeAsFloat  (const char* AttrName, const char *def) const
 {
-    return atof(getAttribute(AttrName,def));
+    return StringUtils::toDouble(getAttribute(AttrName,def));
 }
 
 const char* Base::XMLReader::getAttribute (const char* AttrName, const char *def) const
@@ -243,7 +244,7 @@ T readerCast(const char* value)
         return std::stoul(value, nullptr);
     }
     if constexpr (std::is_same_v<T, double>) {
-        return std::stod(value, nullptr);
+        return Base::StringUtils::stringToDouble(value);
     }
     if constexpr (std::is_same_v<T, bool>) {
         // ! Upstream reads this as (value != "0") alone, which makes the

@@ -31,6 +31,7 @@ set(FCX_BASE_SLICE
     ${FC_SRC}/Base/Placement.cpp
     ${FC_SRC}/Base/DualQuaternion.cpp
     ${FC_SRC}/Base/Quantity.cpp
+    ${FC_SRC}/Base/StringUtils.cpp
     ${FC_SRC}/Base/Unit.cpp
     ${FC_SRC}/Base/Exception.cpp
     ${FC_SRC}/Base/PyObjectBase.cpp

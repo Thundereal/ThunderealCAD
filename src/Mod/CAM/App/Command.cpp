@@ -28,6 +28,7 @@
 #include <Base/Exception.h>
 #include <Base/Reader.h>
 #include <Base/Rotation.h>
+#include <Base/StringUtils.h>
 #include <Base/Vector3D.h>
 #include <Base/Writer.h>
 
@@ -215,7 +216,7 @@ void Command::setFromGCode(const std::string& str)
             }
             else if (mode == "argument") {
                 if (!key.empty() && !value.empty()) {
-                    double val = std::atof(value.c_str());
+                    double val = Base::StringUtils::toDouble(value.c_str());
                     boost::to_upper(key);
                     Parameters[key] = val;
                     key = "";
@@ -259,7 +260,7 @@ void Command::setFromGCode(const std::string& str)
             Name = cmd;
         }
         else {
-            double val = std::atof(value.c_str());
+            double val = Base::StringUtils::toDouble(value.c_str());
             boost::to_upper(key);
             Parameters[key] = val;
         }
@@ -456,7 +457,7 @@ Command& Command::setAnnotations(const std::string& annotationString)
                 // Try to parse as double, if successful store as double, otherwise as string
                 try {
                     size_t processed = 0;
-                    double numValue = std::stod(value, &processed);
+                    double numValue = Base::StringUtils::stringToDouble(value, &processed);
                     if (processed == value.length()) {
                         Annotations[key] = numValue;
                     }
@@ -536,7 +537,7 @@ void Command::Restore(Base::XMLReader& reader)
             }
             else {
                 try {
-                    double d = std::stod(value);
+                    double d = Base::StringUtils::stringToDouble(value);
                     Annotations[key] = d;
                 }
                 catch (...) {

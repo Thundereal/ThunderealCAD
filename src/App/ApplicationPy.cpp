@@ -42,6 +42,7 @@
 #include <Base/PyWrapParseTupleAndKeywords.h>
 #include <Base/Reader.h>
 #include <Base/Sequencer.h>
+#include <Base/StringUtils.h>
 #include <Base/Writer.h>
 
 #include "Application.h"
@@ -1898,9 +1899,7 @@ static bool paramDefaultFromPy(ParamInfo::Type type, PyObject *value, std::strin
         double v = PyFloat_AsDouble(value);
         if (v == -1.0 && PyErr_Occurred())
             return false;
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), "%.17g", v);
-        res = buf;
+        res = Base::StringUtils::printDouble('g', 17, v);
         return true;
     }
     case ParamInfo::String:

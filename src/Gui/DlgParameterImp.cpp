@@ -41,6 +41,7 @@
 #include <App/Application.h>
 #include <Base/Exception.h>
 #include <Base/Parameter.h>
+#include <Base/StringUtils.h>
 #include <Base/Tools.h>
 #include <Base/QtTools.h>
 
@@ -1211,7 +1212,7 @@ void DlgParameterImp::slotParamChanged(ParameterGrp *Param,
         else if (Type == ParameterGrp::ParamType::FCFloat)
             item = new ParameterUInt(paramValue,
                                     QString::fromUtf8(Name),
-                                    atof(Value),
+                                    Base::StringUtils::toDouble(Value),
                                     Param);
         else if (Type == ParameterGrp::ParamType::FCText)
             item = new ParameterText(paramValue,

@@ -30,6 +30,7 @@
 
 #include "Core/MeshIO.h"
 #include "Core/MeshKernel.h"
+#include <Base/StringUtils.h>
 #include <Base/Tools.h>
 
 #include "ReaderOBJ.h"
@@ -95,18 +96,18 @@ bool ReaderOBJ::Load(std::istream& str)
 
     while (std::getline(str, line)) {
         if (boost::regex_match(line.c_str(), what, rx_p)) {
-            fX = (float)std::atof(what[1].first);
-            fY = (float)std::atof(what[4].first);
-            fZ = (float)std::atof(what[7].first);
+            fX = (float)Base::StringUtils::toDouble(what[1].first);
+            fY = (float)Base::StringUtils::toDouble(what[4].first);
+            fZ = (float)Base::StringUtils::toDouble(what[7].first);
             meshPoints.push_back(MeshPoint(Base::Vector3f(fX, fY, fZ)));
         }
         else if (boost::regex_match(line.c_str(), what, rx_c)) {
-            fX = (float)std::atof(what[1].first);
-            fY = (float)std::atof(what[4].first);
-            fZ = (float)std::atof(what[7].first);
-            float r = std::min<int>(std::atof(what[10].first), 255) / 255.0f;
-            float g = std::min<int>(std::atof(what[11].first), 255) / 255.0f;
-            float b = std::min<int>(std::atof(what[12].first), 255) / 255.0f;
+            fX = (float)Base::StringUtils::toDouble(what[1].first);
+            fY = (float)Base::StringUtils::toDouble(what[4].first);
+            fZ = (float)Base::StringUtils::toDouble(what[7].first);
+            float r = std::min<int>(Base::StringUtils::toDouble(what[10].first), 255) / 255.0f;
+            float g = std::min<int>(Base::StringUtils::toDouble(what[11].first), 255) / 255.0f;
+            float b = std::min<int>(Base::StringUtils::toDouble(what[12].first), 255) / 255.0f;
             meshPoints.push_back(MeshPoint(Base::Vector3f(fX, fY, fZ)));
 
             App::Color c(r, g, b);
@@ -115,12 +116,12 @@ bool ReaderOBJ::Load(std::istream& str)
             rgb_value = MeshIO::PER_VERTEX;
         }
         else if (boost::regex_match(line.c_str(), what, rx_t)) {
-            fX = (float)std::atof(what[1].first);
-            fY = (float)std::atof(what[4].first);
-            fZ = (float)std::atof(what[7].first);
-            float r = static_cast<float>(std::atof(what[10].first));
-            float g = static_cast<float>(std::atof(what[13].first));
-            float b = static_cast<float>(std::atof(what[16].first));
+            fX = (float)Base::StringUtils::toDouble(what[1].first);
+            fY = (float)Base::StringUtils::toDouble(what[4].first);
+            fZ = (float)Base::StringUtils::toDouble(what[7].first);
+            float r = static_cast<float>(Base::StringUtils::toDouble(what[10].first));
+            float g = static_cast<float>(Base::StringUtils::toDouble(what[13].first));
+            float b = static_cast<float>(Base::StringUtils::toDouble(what[16].first));
             meshPoints.push_back(MeshPoint(Base::Vector3f(fX, fY, fZ)));
 
             App::Color c(r, g, b);

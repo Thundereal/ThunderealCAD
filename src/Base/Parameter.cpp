@@ -80,6 +80,7 @@
 #include "Console.h"
 #include "Exception.h"
 #include "FileInfo.h"
+#include "StringUtils.h"
 #include "Tools.h"
 
 FC_LOG_LEVEL_INIT("Parameter", true, true)
@@ -1288,14 +1289,14 @@ double ParameterGrp::GetFloat(const char* Name, double dPreset) const
         return dPreset;
     }
     // if yes check the value and return
-    return atof(StrX(pcElem->getAttribute(XStr("Value").unicodeForm())).c_str());
+    return Base::StringUtils::toDouble(StrX(pcElem->getAttribute(XStr("Value").unicodeForm())).c_str());
 }
 
 void ParameterGrp::SetFloat(const char* Name, double dValue)
 {
-    char cBuf[256];
-    sprintf(cBuf, "%.12f", dValue);  // use %.12f instead of %f to handle values < 1.0e-6
-    _SetAttribute(ParamType::FCFloat, Name, cBuf);
+    // 12 digits, not 6, for values < 1.0e-6
+    const std::string text = Base::StringUtils::printDouble('f', 12, dValue);
+    _SetAttribute(ParamType::FCFloat, Name, text.c_str());
 }
 
 std::vector<double> ParameterGrp::GetFloats(const char* sFilter) const
@@ -1313,7 +1314,7 @@ std::vector<double> ParameterGrp::GetFloats(const char* sFilter) const
         // check on filter condition
         if (!sFilter || Name.find(sFilter) != std::string::npos) {
             vrValues.push_back(
-                atof(StrX(pcTemp->getAttribute(XStr("Value").unicodeForm())).c_str()));
+                Base::StringUtils::toDouble(StrX(pcTemp->getAttribute(XStr("Value").unicodeForm())).c_str()));
         }
         pcTemp = FindNextElement(pcTemp, "FCFloat");
     }
@@ -1337,7 +1338,7 @@ std::vector<std::pair<std::string, double>> ParameterGrp::GetFloatMap(const char
         if (!sFilter || Name.find(sFilter) != std::string::npos) {
             vrValues.emplace_back(
                 Name,
-                (atof(StrX(pcTemp->getAttribute(XStr("Value").unicodeForm())).c_str())));
+                (Base::StringUtils::toDouble(StrX(pcTemp->getAttribute(XStr("Value").unicodeForm())).c_str())));
         }
         pcTemp = FindNextElement(pcTemp, "FCFloat");
     }

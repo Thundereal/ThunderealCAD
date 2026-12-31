@@ -40,6 +40,7 @@
 #include <App/TransactionValue.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
+#include <Base/StringUtils.h>
 #include <Base/Writer.h>
 #include <Mod/Part/App/Geometry.h>
 #include <Mod/Part/App/PropertyGeometryList.h>
@@ -94,8 +95,8 @@ bool sameSaved(const std::string& a, const std::string& b)
         if (va != vb) {
             char* enda = nullptr;
             char* endb = nullptr;
-            const double da = std::strtod(va.c_str(), &enda);
-            const double db = std::strtod(vb.c_str(), &endb);
+            const double da = Base::StringUtils::toDouble(va.c_str(), &enda);
+            const double db = Base::StringUtils::toDouble(vb.c_str(), &endb);
             if (va.empty() || vb.empty() || *enda || *endb)
                 return false;
             if (std::fabs(da - db) > SamePlace * std::max(1.0, std::fabs(da)))

@@ -238,14 +238,8 @@ public:
         }
         else if (strcmp(Reason, "ZoomAtCursor") == 0) {
             page->m_atCursor = rGrp.GetBool("ZoomAtCursor", Gui::ViewParams::defaultZoomAtCursor());
-            if (page->m_atCursor) {
-                page->setResizeAnchor(QGVPage::AnchorUnderMouse);
-                page->setTransformationAnchor(QGVPage::AnchorUnderMouse);
-            }
-            else {
-                page->setResizeAnchor(QGVPage::AnchorViewCenter);
-                page->setTransformationAnchor(QGVPage::AnchorViewCenter);
-            }
+            page->setTransformationAnchor(page->m_atCursor ? QGVPage::AnchorUnderMouse
+                                                           : QGVPage::AnchorViewCenter);
         }
     }
     void detach()
@@ -291,14 +285,12 @@ QGVPage::QGVPage(ViewProviderPage* vpPage, QGSPage* scenePage, QWidget* parent)
     setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
 
     d->init();
-    if (m_atCursor) {
-        setResizeAnchor(AnchorUnderMouse);
-        setTransformationAnchor(AnchorUnderMouse);
-    }
-    else {
-        setResizeAnchor(AnchorViewCenter);
-        setTransformationAnchor(AnchorViewCenter);
-    }
+    // Another size of the view keeps what is in its middle, wherever the pointer
+    // is and whatever the zoom does. Kept under a pointer that rests over the view
+    // and has not moved in it, Qt takes the scene's origin for the point, and a
+    // page slid away as the toolbars changed (register 1561)
+    setResizeAnchor(AnchorViewCenter);
+    setTransformationAnchor(m_atCursor ? AnchorUnderMouse : AnchorViewCenter);
     setAlignment(Qt::AlignCenter);
 
     //    setDragMode(ScrollHandDrag);

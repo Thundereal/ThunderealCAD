@@ -92,15 +92,10 @@ double QGVNavStyle::zoomStep()
 
 void QGVNavStyle::setAnchor()
 {
+    // The zoom's alone: a resize keeps the view's middle (QGVPage)
     if (m_viewer) {
-        if (zoomAtCursor()) {
-            m_viewer->setResizeAnchor(QGraphicsView::AnchorUnderMouse);
-            m_viewer->setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
-        }
-        else {
-            m_viewer->setResizeAnchor(QGraphicsView::AnchorViewCenter);
-            m_viewer->setTransformationAnchor(QGraphicsView::AnchorViewCenter);
-        }
+        m_viewer->setTransformationAnchor(zoomAtCursor() ? QGraphicsView::AnchorUnderMouse
+                                                         : QGraphicsView::AnchorViewCenter);
     }
 }
 

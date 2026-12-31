@@ -243,6 +243,39 @@ class UnreadPieceTest(_Base):
         self.withDamage(path, "Held", '<Float value="77"/>', '<Float valeu="77"/>')
         return path
 
+    def testAnElementOfAnotherName(self):
+        """Not found, a value was read without it: empty, and good (register 1602)"""
+        for name, (value, right, _wrong) in VALUES.items():
+            if name == "Net":
+                continue
+            element = re.match(r"<(\w+)", right).group(1)
+            with self.subTest(name=name):
+                path = self.saved("file")
+                had = self.piece(path, name)
+                other = had.replace("<" + element, "<New" + element)
+                other = other.replace("</" + element, "</New" + element)
+                self.assertNotEqual(other, had)
+                self.write(path, self.text(path).replace(
+                    *("<Property name=\"%s\"%s" % (name, tail) for tail in self.tails(
+                        path, name, had, other))))
+                self.assertEqual(self.piece(path, name), other)
+                doc = FreeCAD.openDocument(path)
+                self.assertFalse(doc.Held.isValid())
+                self.assertIn("cannot be read", doc.Held.getStatusString())
+                self.assertEqual((doc.Held.Zlast, doc.After.String), ("last", "after"))
+                doc.Held.Zlast = "edited"
+                doc.recompute()
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                self.assertEqual(self.piece(path, name), other)
+
+    def tails(self, path, name, had, other):
+        """What follows the name in its tag up to the end of its piece, and that with `other`"""
+        text = self.text(path)
+        begin = text.index('<Property name="%s"' % name) + len('<Property name="%s"' % name)
+        end = text.index(had, begin) + len(had)
+        return text[begin:end], text[begin:end].replace(had, other)
+
     def testTheLabelStopsNoRecompute(self):
         """No recompute reads it"""
         doc = FreeCAD.newDocument("Named")

@@ -11,11 +11,10 @@ one titled in letters that go below the line and one in letters that do not. Cla
   - each title is drawn over as many rows of pixels as with all the room it wants, its header
     made 60 high;
   - so it is in letters a fifth larger;
-  - in letters of the usual size the header is as high as it was: what the platform's panel
-    scheme says (headerSize in src/Gui/QSint/actionpanel), 28 on a Mac and 25 elsewhere.
+  - in letters of the usual size the header is as high as it was: what the panel scheme says
+    (headerSize in src/Gui/QSint/actionpanel), 25 on every platform, on a Mac since 1469.
 """
 import os
-import sys
 import time
 import traceback
 
@@ -26,7 +25,7 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 THEME = os.environ.get("GT_THEME", "Light")
-HEADER = 28 if sys.platform == "darwin" else 25
+HEADER = 25
 TITLES = ("Edge type, page gypqj", "Move the Box")
 
 

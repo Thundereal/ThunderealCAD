@@ -50,6 +50,7 @@ from femtest.app.test_gmsh import TestGMSHRefinements as FemTest16
 from femtest.app.test_fluidsection import TestFluidSection as FemTestFluidSection
 from femtest.app.test_postsave_whole import TestPostSaveWhole as FemTestPostSaveWhole
 from femtest.app.test_postsave_whole import TestPostOpenWhole as FemTestPostOpenWhole
+from femtest.app.test_results_in_a_folder import TestResultsInAFolder as FemTestResultsInAFolder
 from femtest.app.test_lostresult import TestLostResult as FemTestLostResult
 from femtest.app.test_solver_texts import TestGmshTexts as FemTestGmshTexts
 from femtest.app.test_solver_texts import TestElmerTexts as FemTestElmerTexts

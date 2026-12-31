@@ -7269,6 +7269,12 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # float with its decimals, and a value typed there is that float's (1560)
 fc_add_gui_test(GuiEditParametersNewFloat_tests_run edit-parameters-new-float.py
                 --timeout 120)
+# ... and a float there keeps its digits: shown, asked for, OK without a change, typed,
+# new and renamed (1562). Its floats are in the user.cfg the run starts from.
+fc_add_gui_test(GuiEditParametersFloatDigits_tests_run edit-parameters-float-digits.py
+                --timeout 180)
+set_property(TEST GuiEditParametersFloatDigits_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/edit-parameters-float-digits.user.cfg")
 
 # The Section View panel's direction dial reads in every look: its ink stands
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette

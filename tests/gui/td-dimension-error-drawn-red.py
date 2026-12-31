@@ -139,7 +139,15 @@ def picture(gv):
         note("INFO the viewport is a GL one a grab cannot read: the picture is not the page")
     port.repaint()
     pump(0.3)
-    return port.grab().toImage()
+    # Into a picture of three bytes a pixel, where Qt smooths a letter's edges in
+    # greys. The grab's own has Windows' colours at them on a white sheet, and a page
+    # without a template is one (1470): red to the left of each black stroke
+    ratio = port.devicePixelRatioF()
+    img = QtGui.QImage((QtCore.QSizeF(port.size()) * ratio).toSize(), QtGui.QImage.Format_RGB888)
+    img.setDevicePixelRatio(ratio)
+    img.fill(QtCore.Qt.white)
+    port.render(img)
+    return img
 
 
 def count(img, gv, rect, test):

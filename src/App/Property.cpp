@@ -497,6 +497,19 @@ std::string Property::lostValueName() const
     return hasName() ? getName() : "value";
 }
 
+void Property::keepUnread(std::string xml)
+{
+    Base::LostDocFile lost(hasName() ? getName() : "value",
+                           std::shared_ptr<const Base::StoredEntry>());
+    lost.xml = std::make_shared<const std::string>(std::move(xml));
+    // What was read of it before it failed is not the value: a type that has a file
+    // of its own empties itself
+    docFileNotThere(lost);
+    if (!_lostDocFile || !_lostDocFile->xml) {
+        setLostDocFile(lost);
+    }
+}
+
 std::string Property::whyLost() const
 {
     if (!_lostDocFile)
@@ -843,6 +856,11 @@ void PropertyLists::Restore(Base::XMLReader &reader)
         reader.addFile(file.c_str(),this);
     }else if(reader.hasAttribute("count")) {
         restoreXML(reader);
+    }else if(reader.getAttributeCount() && !reader.hasAttribute("file")) {
+        // An empty list says one of the two: this is a damaged one, which read as empty
+        // and was saved so (register 1587)
+        FC_THROWM(Base::XMLAttributeError,
+                  "The list '" << xmlName() << "' says neither its file nor its count");
     }else if(getSize()) {
         setSize(0);
     }

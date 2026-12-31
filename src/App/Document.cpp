@@ -159,6 +159,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 #include "Sentence.h"
 #include <Base/InnerName.h>
 #include "TransactionLog.h"
+#include "UnreadPiece.h"
 #include "WorkerPool.h"
 #include "WorkerRecompute.h"
 
@@ -11051,8 +11052,72 @@ std::vector<NotRestored> Document::notRead() const
     return list;
 }
 
+namespace
+{
+/** Of each value of `values` that stands in the XML and could not be read, what is
+ * there is kept, and written again by a save (register 1587).
+ *
+ * Else the value it shows, its type's own, is written over it: a mesh nobody
+ * could read, by none. `docXml` is Document.xml, where that is at hand.
+ */
+void keepUnreadPieces(const Document& doc, const std::string& path, const std::string& docXml,
+                      std::vector<NotRestored>& values)
+{
+    std::map<std::string, std::string> texts;
+    if (!docXml.empty()) {
+        texts["Document.xml"] = docXml;
+    }
+    const auto text = [&](const std::string& entry) -> const std::string& {
+        auto found = texts.find(entry);
+        if (found == texts.end()) {
+            std::string bytes;
+            try {
+                FileBlobManager::readArchiveMember(path, entry, bytes);
+            }
+            catch (const Base::Exception& e) {
+                FC_LOG(entry << " of " << path << " is not read again: " << e.what());
+                bytes.clear();
+            }
+            found = texts.emplace(entry, std::move(bytes)).first;
+        }
+        return found->second;
+    };
+    for (auto& value : values) {
+        // A link has what it names still, one that is lost has its file kept, and
+        // what was read of one read in part is there to be worked with
+        if (value.link || value.kept || value.part || value.view || value.property.empty()) {
+            continue;
+        }
+        const auto obj = value.id ? doc.getObjectByID(value.id) : nullptr;
+        if (value.id && !obj) {
+            continue;
+        }
+        const PropertyContainer* owner = obj;
+        if (!owner) {
+            owner = &doc;
+        }
+        Property* prop = owner->getPropertyByName(value.property.c_str());
+        if (!prop || prop->getContainer() != owner || prop->lostDocFile()) {
+            continue;
+        }
+        std::string piece;
+        // In a folder an object has a file of its own
+        if ((obj && unreadPiece(text(value.object + ".xml"), value.object, value.property, piece))
+            || unreadPiece(text("Document.xml"), value.object, value.property, piece)) {
+            if (namesAFile(piece)) {
+                FC_WARN(prop->getFullName() << " could not be read, and names a file: a save "
+                        "writes what it shows");
+                continue;
+            }
+            prop->keepUnread(std::move(piece));
+            value.kept = true;
+        }
+    }
+}
+}  // namespace
+
 void Document::noteNotRead(const PropertyContainer& container, const std::string& property,
-                           const std::string& why, bool link, bool kept)
+                           const std::string& why, bool link, bool kept, bool part)
 {
     // For a save, which writes over the file that was read (register 1379)
     ++propertiesNotRead();
@@ -11077,6 +11142,7 @@ void Document::noteNotRead(const PropertyContainer& container, const std::string
     one.view = view;
     one.link = link;
     one.kept = kept;
+    one.part = part;
     one.why = why;
     auto& list = doc->d->notRead;
     if (std::none_of(list.begin(), list.end(), [&one](const NotRestored& had) {
@@ -11397,6 +11463,7 @@ void Document::restore(Base::XMLReader &reader,
     // -- take theirs straight from the store, which holds it until
     // afterRestore() lets go.
     getFileBlobManager().dispatchPending();
+    keepUnreadPieces(*this, FileName.getStrValue(), d->restoreDocXml, d->notRead);
     // The file is read: what changes from here on is not what it holds
     // (sec 38.14).
     d->restoreWatch = true;

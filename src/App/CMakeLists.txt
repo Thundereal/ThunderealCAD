@@ -771,7 +771,9 @@ SET(Document_HPP_SRCS
     DocumentParams.h
     SaveBackupHook.h
     UnreadAtOpening.cpp
+    UnreadPiece.cpp
     UnreadAtOpening.h
+    UnreadPiece.h
     NamesOnly.cpp
     NamesOnly.h
     UnitsParams.h

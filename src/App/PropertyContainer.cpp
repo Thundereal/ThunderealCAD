@@ -413,7 +413,9 @@ void PropertyContainer::Save (Base::Writer &writer) const
             auto &prop = *it->second;
             if (!prop.canShareDefault()
                        || prop.testStatus(Property::PropDynamic)
-                       || mustSave(prop)) {
+                       || mustSave(prop)
+                       // It has a value nobody could read, not the default it shows
+                       || (prop.lostDocFile() && prop.lostDocFile()->xml)) {
                 ++it;
                 continue;
             }
@@ -531,7 +533,14 @@ void PropertyContainer::Save (Base::Writer &writer) const
                 // We must make sure to handle all exceptions accordingly so that
                 // the project file doesn't get invalidated. In the error case this
                 // means to proceed instead of aborting the write operation.
-                it.second->Save(writer);
+                const Base::LostDocFile* lost = it.second->lostDocFile();
+                if (lost && lost->xml) {
+                    // As it was found: this program could not read it
+                    writer.Stream() << *lost->xml;
+                }
+                else {
+                    it.second->Save(writer);
+                }
             }
             catch (const Base::Exception &e) {
                 Base::Console().Error("%s\n", e.what());
@@ -835,7 +844,8 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
             if (reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestoreInProperty)) {
                 Base::Console().Error("Property %s of type %s was subject to a partial restore.\n",PropName.c_str(),TypeName.c_str());
                 reader.clearPartialRestoreProperty();
-                Document::noteNotRead(*this, PropName, "not all of it could be read");
+                Document::noteNotRead(*this, PropName, "not all of it could be read", false, false,
+                                      true);
             }
         }
         catch (Base::XMLParseException &e) {
@@ -849,7 +859,15 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
             reader.clearPartialRestoreProperty();
             FC_ERR(getFullName() << '.' << PropName << " (" << TypeName
                     << "): was subject to a partial restore.");
-            Document::noteNotRead(*this, PropName, e.what());
+            Document::noteNotRead(*this, PropName, e.what(), false, false, true);
+        }
+        catch (const Base::NotReadNowError &e) {
+            // Another program has its file for a moment. The value waits for it, and a
+            // save keeps it: not one that could not be read (registers 1431, 1586)
+            e.ReportException();
+            FC_ERR(getFullName() << '.' << PropName << " (" << TypeName
+                    << ") is not read yet.");
+            Document::noteNotRead(*this, PropName, e.what(), false, true);
         }
         catch (const Base::Exception &e) {
             e.ReportException();

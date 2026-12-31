@@ -124,6 +124,7 @@ struct NotRestored
     bool view {false};     ///< the property is its view provider's
     bool link {false};     ///< a link that did not find what it names, and names it still
     bool kept {false};     ///< a save writes what the file has of it, not what is there now
+    bool part {false};     ///< some of the value was read, and is there
     std::string why;
 };
 
@@ -581,14 +582,16 @@ public:
     std::vector<NotRestored> lostValues() const;
     /** What else of the file is not as it was saved: an object or a property
      * whose restore threw, a link whose document or object is not found. Its
-     * value is what could be read, or the default, and a save writes that. In
+     * value is what could be read, or the default, and a save writes that; but
+     * where `kept`, it writes what the file has (Property::keepUnread()). In
      * the report view as it happened; the window says it in one box.
      */
     std::vector<NotRestored> notRead() const;
     /// Adds to notRead() while the file of `container`'s document is read.
     /// `property` empty: the object as a whole
     static void noteNotRead(const PropertyContainer& container, const std::string& property,
-                            const std::string& why, bool link = false, bool kept = false);
+                            const std::string& why, bool link = false, bool kept = false,
+                            bool part = false);
     /// Whether \a obj still has a parked entry.
     bool hasDeferredFile(const Base::Persistence *obj) const;
     /// Whether anything at all is still parked, i.e. whether this document

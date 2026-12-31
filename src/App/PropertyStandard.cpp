@@ -4160,6 +4160,11 @@ void PropertyAppearanceList::Restore(Base::XMLReader &reader)
     if (reader.hasAttribute("count")) {
         restoreXML(reader);
     }
+    else if (reader.getAttributeCount() && !reader.hasAttribute("file")) {
+        // As PropertyLists::Restore(): not an empty one
+        FC_THROWM(Base::XMLAttributeError,
+                  "The list '" << xmlName() << "' says neither its file nor its count");
+    }
     else {
         _list.wd().pbr = false;
         _list.wd().follow = false;

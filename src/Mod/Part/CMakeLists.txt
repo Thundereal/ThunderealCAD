@@ -96,6 +96,7 @@ set(Part_tests
     parttests/DamagedEntryTest.py
     parttests/LostFileSaveTest.py
     parttests/LostFileReadersTest.py
+    parttests/OtherLanguageTest.py
     parttests/UnreadFileTest.py
     parttests/CountInTextTest.py
     parttests/CountOfItemsTest.py

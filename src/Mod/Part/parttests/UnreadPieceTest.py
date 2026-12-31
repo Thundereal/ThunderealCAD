@@ -11,6 +11,10 @@ damaged in the file so that its reader throws:
   - saved, also where the object itself was changed, in a file and in a folder, from the one form
     into the other, what the file had stands there byte for byte; repaired there, it is read;
   - given a value, it is lost no more, and that one is saved; that undone, it is as it was found.
+And an object that is made of such a value is not made anew of the default it shows: a box with
+its length damaged keeps its shape through every recompute and save, until it is given a length.
+A value the object makes itself is mended by a recompute. Of a type it had in an older file, it
+goes back under that one.
 """
 
 import os
@@ -62,16 +66,17 @@ class UnreadPieceTest(_Base):
         FreeCAD.closeDocument(doc.Name)
         return path
 
-    def text(self, path):
+    def text(self, path, name="Held"):
         if os.path.isdir(path):
-            with open(os.path.join(path, "Held.xml"), encoding="utf-8", newline="") as file:
+            with open(os.path.join(path, name + ".xml"), encoding="utf-8", newline="") as file:
                 return file.read()
         with zipfile.ZipFile(path) as archive:
             return ArchiveMembers.read(archive, "Document.xml").decode("utf-8")
 
-    def write(self, path, text):
+    def write(self, path, text, name="Held"):
         if os.path.isdir(path):
-            with open(os.path.join(path, "Held.xml"), "w", encoding="utf-8", newline="") as file:
+            with open(os.path.join(path, name + ".xml"), "w", encoding="utf-8",
+                      newline="") as file:
                 file.write(text)
             return
         entries = list(ArchiveMembers.members(path))
@@ -146,6 +151,101 @@ class UnreadPieceTest(_Base):
                     FreeCAD.closeDocument(doc.Name)
                     self.assertEqual(self.piece(path, name), had)
                     self.assertRepaired(path, name)
+
+    def withDamage(self, path, name, right, wrong):
+        text = self.text(path, name)
+        self.assertEqual(text.count(right), 1, right)
+        self.write(path, text.replace(right, wrong), name)
+
+    def testABoxIsNotMadeOfTheDefault(self):
+        for form in ("file", "folder"):
+            with self.subTest(form=form):
+                doc = FreeCAD.newDocument("Boxes")
+                box = doc.addObject("Part::Box", "Held")
+                box.Length, box.Width, box.Height = 77, 5, 3
+                cut = doc.addObject("Part::Compound", "Reader")
+                cut.Links = [box]
+                doc.recompute()
+                path = self.path("box" + (".TStd" if form == "file" else ""))
+                if form == "folder":
+                    os.makedirs(path)
+                doc.saveAs(path)
+                volume = box.Shape.Volume
+                FreeCAD.closeDocument(doc.Name)
+                self.withDamage(path, "Held", '<Float value="77"/>', '<Float valeu="77"/>')
+                doc = FreeCAD.openDocument(path)
+                for step in range(2):
+                    for obj in doc.Objects:
+                        obj.touch()
+                    doc.recompute()
+                    self.assertAlmostEqual(doc.Held.Shape.Volume, volume)
+                    self.assertAlmostEqual(doc.Reader.Shape.Volume, volume)
+                    self.assertIn("cannot be read", doc.Held.getStatusString())
+                    doc.save()
+                    self.assertIn('<Float valeu="77"/>', self.text(path))
+                FreeCAD.closeDocument(doc.Name)
+                doc = FreeCAD.openDocument(path)
+                self.assertAlmostEqual(doc.Held.Shape.Volume, volume, msg="opened again")
+                doc.Held.Length = 2
+                doc.recompute()
+                self.assertTrue(doc.Held.isValid(), doc.Held.getStatusString())
+                self.assertAlmostEqual(doc.Held.Shape.Volume, 30)
+                self.assertAlmostEqual(doc.Reader.Shape.Volume, 30)
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                doc = FreeCAD.openDocument(path)
+                self.assertAlmostEqual(doc.Held.Shape.Volume, 30)
+                FreeCAD.closeDocument(doc.Name)
+
+    def testOfAnOlderTypeItGoesBackUnderThatOne(self):
+        """A length was a plain number once, and is read by a way of its own"""
+        doc = FreeCAD.newDocument("Older")
+        doc.addObject("Part::Box", "Held").Length = 77
+        doc.recompute()
+        volume = doc.Held.Shape.Volume
+        path = self.path("older.TStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        old = r'(<Property name="Length" type="[^"]*)PropertyLength"'
+        text, count = re.subn(old, r'\1PropertyFloat"', self.text(path))
+        self.assertEqual(count, 1)
+        self.write(path, text)
+        doc = FreeCAD.openDocument(path)
+        self.assertEqual(doc.Held.Length.Value, 77, "of the older type, whole")
+        FreeCAD.closeDocument(doc.Name)
+        self.write(path, text)
+        self.withDamage(path, "Held", '<Float value="77"/>', '<Float valeu="77"/>')
+        doc = FreeCAD.openDocument(path)
+        doc.Held.touch()
+        doc.recompute()
+        self.assertAlmostEqual(doc.Held.Shape.Volume, volume)
+        doc.save()
+        FreeCAD.closeDocument(doc.Name)
+        self.assertRegex(self.text(path), old.replace("PropertyLength", "PropertyFloat"))
+        self.withDamage(path, "Held", '<Float valeu="77"/>', '<Float value="77"/>')
+        self.assertEqual(FreeCAD.openDocument(path).Held.Length.Value, 77)
+
+    def testWhatItMakesItselfIsMended(self):
+        """An output, and one that a formula gives its value"""
+        doc = FreeCAD.newDocument("Made")
+        held = doc.addObject("App::FeatureTestColumn", "Held")
+        held.Column = "XY"
+        box = doc.addObject("Part::Box", "Bound")
+        box.setExpression("Length", "3 * 9")
+        doc.recompute()
+        made, volume = held.Value, box.Shape.Volume
+        self.assertNotEqual(made, 0)
+        path = self.path("own.TStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        self.withDamage(path, "Held", '<Integer value="%d"/>' % made, '<Integer valeu="1"/>')
+        self.withDamage(path, "Bound", '<Float value="27"/>', '<Float valeu="27"/>')
+        doc = FreeCAD.openDocument(path)
+        doc.recompute()
+        for obj in (doc.Held, doc.Bound):
+            self.assertTrue(obj.isValid(), obj.getStatusString())
+        self.assertEqual((doc.Held.Value, doc.Bound.Length.Value), (made, 27))
+        self.assertAlmostEqual(doc.Bound.Shape.Volume, volume)
 
     def testFromTheOneFormIntoTheOther(self):
         for form, name in self.cases():

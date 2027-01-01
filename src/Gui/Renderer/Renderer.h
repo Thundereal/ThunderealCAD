@@ -355,6 +355,16 @@ struct Material {
     /// gates the stencil section cap of clipped draws.
     bool solidshape = false;
 
+    /// A part nobody has given a look of its own, and by its colour which
+    /// one it is drawn with where PBRConfig::plainPartLook asks for one
+    /// (plainPartLook()).
+    enum PlainPart : uint8_t {
+        NotPlain = 0,
+        PlainGrey = 1,     ///< as aluminium
+        PlainColored = 2,  ///< as satin plastic
+    };
+    uint8_t plainpart = NotPlain;
+
     /// Per-object PBR parameters of a triangle draw (SoFCRenderMaterial,
     /// typically fed from ViewProvider Render_* properties); < 0 = unset,
     /// the frame's PBRConfig values apply. Only used while the PBR

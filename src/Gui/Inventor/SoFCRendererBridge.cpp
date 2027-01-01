@@ -38,6 +38,7 @@
 
 #include <App/Application.h>
 #include <App/Document.h>
+#include <App/MaterialAppearance.h>
 #include <App/PropertyFile.h>
 #include <App/PropertyGeo.h>
 #include <App/PropertyStandard.h>
@@ -888,6 +889,46 @@ useHighlightPass(const CoinMaterial & m, int selId, bool highlight)
     return (selId & SoFCRenderer::SelIdFull) && !m.partialhighlight;
 }
 
+/// What a part nobody has given a look is drawn as where the view asks for it
+/// (Material::plainpart). Nobody has when its appearance is the one a new part
+/// starts with, but for one colour: no material, no texture, no value of it
+/// set by hand, and no colours that differ over the part, which may carry a
+/// meaning.
+Render::Material::PlainPart
+plainPartKind(const CoinMaterial &m, const Render::Material &res)
+{
+    using Kind = Render::Material::PlainPart;
+    if (res.type != Render::Material::Triangle || !res.lighting
+            || m.pervertexcolor || m.ambients.getNum() || m.emissives.getNum()
+            || m.speculars.getNum() || m.shininesses.getNum()
+            || (m.diffuse & 0xff) != 0xff
+            || m.metallic >= 0.0f || m.roughness >= 0.0f
+            || m.metallics.getNum() || m.roughnesses.getNum()
+            || m.finish || m.textures.getNum() || m.bumpmaps.getNum()
+            || m.emissivemaps.getNum() || m.occlusionmaps.getNum()
+            || m.metallicroughnessmaps.getNum())
+        return Kind::NotPlain;
+    static const App::MaterialAppearance fresh(App::MaterialAppearance::DEFAULT);
+    auto same = [](uint32_t packed, const App::Color &color) {
+        const float c[3] = {color.r, color.g, color.b};
+        for (int i = 0; i < 3; ++i) {
+            const int level = int((packed >> (24 - 8 * i)) & 0xff);
+            if (std::abs(level - int(std::lround(c[i] * 255.0f))) > 1)
+                return false;
+        }
+        return true;
+    };
+    if (!same(m.specular, fresh.specularColor) || !same(m.ambient, fresh.ambientColor)
+            || !same(m.emissive, fresh.emissiveColor)
+            // (the scene graph has it in whole percents)
+            || std::fabs(m.shininess - fresh.shininess) > 0.0051f)
+        return Kind::NotPlain;
+    const int r = (m.diffuse >> 24) & 0xff, g = (m.diffuse >> 16) & 0xff,
+              b = (m.diffuse >> 8) & 0xff;
+    const int chroma = std::max({r, g, b}) - std::min({r, g, b});
+    return chroma <= 30 ? Kind::PlainGrey : Kind::PlainColored;
+}
+
 Render::Material
 translateMaterial(const CoinMaterial & m, int selId, bool highlight,
                   TextureImageMap & texmap, TexturePaletteMap & palmap,
@@ -1118,6 +1159,8 @@ translateMaterial(const CoinMaterial & m, int selId, bool highlight,
             }
         }
     }
+
+    res.plainpart = plainPartKind(m, res);
 
     // Shadow participation flags for the backend's shadow caster and
     // receiver routing (only consulted while a scene light is fed).
@@ -3241,6 +3284,8 @@ RendererBridge::translatePBRConfig(App::PropertyContainer * view)
     res.fromSpecular = viewParamOverride<App::PropertyBool>(
             view, "Render", "PBRFromSpecular",
             RenderParams::getPBRFromSpecular());
+    res.plainPartLook = viewParamOverride<App::PropertyBool>(
+            view, "Render", "PlainPartLook", RenderParams::getPlainPartLook());
     res.shininessMapping = int(viewParamOverride<App::PropertyEnumeration>(
             view, "Render", "ShininessMapping",
             RenderParams::getShininessMapping()));

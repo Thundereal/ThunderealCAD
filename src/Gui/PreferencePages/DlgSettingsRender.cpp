@@ -423,6 +423,17 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
 
     // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPhysicallybasedshading->addLayout(layoutRow);
+    PlainPartLook = new Gui::PrefCheckBox(this);
+    layoutRow->addWidget(PlainPartLook);
+    PlainPartLook->setChecked(Gui::RenderParams::defaultPlainPartLook());
+    PlainPartLook->setEntryName("PlainPartLook");
+    PlainPartLook->setParamGrpPath("View/Render");
+
+    // Auto generated code (Tools/params_utils.py:widgets_init)
+    layoutRow = new QHBoxLayout();
+
+    // Auto generated code (Tools/params_utils.py:widgets_init)
+    layoutPhysicallybasedshading->addLayout(layoutRow);
     labelShininessMapping = new QLabel(this);
     layoutRow->addWidget(labelShininessMapping);
     ShininessMapping = new Gui::PrefComboBox(this);
@@ -915,6 +926,7 @@ void DlgSettingsRender::saveSettings()
     PBRMetallic->onSave();
     PBRRoughness->onSave();
     PBRFromSpecular->onSave();
+    PlainPartLook->onSave();
     ShininessMapping->onSave();
     PBREnvIntensity->onSave();
     BumpScale->onSave();
@@ -973,6 +985,7 @@ void DlgSettingsRender::loadSettings()
     PBRMetallic->onRestore();
     PBRRoughness->onRestore();
     PBRFromSpecular->onRestore();
+    PlainPartLook->onRestore();
     ShininessMapping->onRestore();
     PBREnvIntensity->onRestore();
     BumpScale->onRestore();
@@ -1093,6 +1106,8 @@ void DlgSettingsRender::retranslateUi()
     labelPBRRoughness->setToolTip(PBRRoughness->toolTip());
     PBRFromSpecular->setToolTip(Gui::wrapDocToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docPBRFromSpecular())));
     PBRFromSpecular->setText(QObject::tr("Specular to metallic"));
+    PlainPartLook->setToolTip(Gui::wrapDocToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docPlainPartLook())));
+    PlainPartLook->setText(QObject::tr("Look for parts without a material"));
     ShininessMapping->setToolTip(Gui::wrapDocToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docShininessMapping())));
     labelShininessMapping->setText(QObject::tr("Shininess mapping"));
     labelShininessMapping->setToolTip(ShininessMapping->toolTip());
@@ -1224,6 +1239,7 @@ void DlgSettingsRender::snapshot()
     synced.PBRMetallic = RenderParams::getPBRMetallic();
     synced.PBRRoughness = RenderParams::getPBRRoughness();
     synced.PBRFromSpecular = RenderParams::getPBRFromSpecular();
+    synced.PlainPartLook = RenderParams::getPlainPartLook();
     synced.ShininessMapping = RenderParams::getShininessMapping();
     synced.PBREnvIntensity = RenderParams::getPBREnvIntensity();
     synced.BumpScale = RenderParams::getBumpScale();
@@ -1299,6 +1315,8 @@ void DlgSettingsRender::onParamChanged(const char *sReason)
         setViewProperty<App::PropertyFloat>(mode, "Render_PBRRoughness", synced.PBRRoughness);
         synced.PBRFromSpecular = RenderParams::getPBRFromSpecular();
         setViewProperty<App::PropertyBool>(mode, "Render_PBRFromSpecular", synced.PBRFromSpecular);
+        synced.PlainPartLook = RenderParams::getPlainPartLook();
+        setViewProperty<App::PropertyBool>(mode, "Render_PlainPartLook", synced.PlainPartLook);
         synced.ShininessMapping = RenderParams::getShininessMapping();
         setViewProperty<App::PropertyEnumeration>(mode, "Render_ShininessMapping", synced.ShininessMapping);
         synced.PBREnvIntensity = RenderParams::getPBREnvIntensity();
@@ -1491,6 +1509,14 @@ void DlgSettingsRender::onParamChanged(const char *sReason)
         synced.PBRFromSpecular = RenderParams::getPBRFromSpecular();
         if (mode != 0)
             setViewProperty<App::PropertyBool>(mode, "Render_PBRFromSpecular", synced.PBRFromSpecular);
+        return;
+    }
+    if (boost::equals(sReason, "PlainPartLook")) {
+        if (synced.PlainPartLook == RenderParams::getPlainPartLook())
+            return;
+        synced.PlainPartLook = RenderParams::getPlainPartLook();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_PlainPartLook", synced.PlainPartLook);
         return;
     }
     if (boost::equals(sReason, "ShininessMapping")) {

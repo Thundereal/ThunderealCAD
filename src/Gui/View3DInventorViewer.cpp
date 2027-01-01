@@ -6397,6 +6397,8 @@ void Gui::initRenderProperties(App::PropertyContainer *view)
     _renderParam<App::PropertyFloatConstraint>(view, "PBRRoughness",
             RenderParams::docPBRRoughness(), RenderParams::getPBRRoughness(),
             applyUnitConstraint);
+    _renderParam<App::PropertyBool>(view, "PlainPartLook",
+            RenderParams::docPlainPartLook(), RenderParams::getPlainPartLook());
     _renderParam<App::PropertyBool>(view, "PBRFromSpecular",
             RenderParams::docPBRFromSpecular(),
             RenderParams::getPBRFromSpecular());

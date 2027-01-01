@@ -8340,6 +8340,8 @@ public:
     // Read the Phong specular colour as PBR material data where nothing
     // states a metalness (PBRConfig::fromSpecular).
     bool pbrFromSpecular = false;
+    /// PBRConfig::plainPartLook
+    bool pbrPlainPartLook = false;
     /// Render::PBRConfig::shininessMapping for this frame.
     int pbrShininessMapping = 0;
     /// Render::OutputConfig::Transform for this frame.

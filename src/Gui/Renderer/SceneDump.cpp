@@ -423,7 +423,10 @@ const uint32_t kMagic = 0x46435344;  // 'FCSD'
 //     snapshot has none, which reads as 1 -- as bright as it lights.
 // 96: whether the edges of objects with faces are drawn
 //     (PBRConfig::edgeLines, register 1655). An older snapshot has none,
-//     which reads as drawn.
+//     which reads as drawn. And whether a part is plain
+//     (Material::plainpart) with the switch that gives it a look
+//     (PBRConfig::plainPartLook): none and off in an older one. The
+//     material chunk carries the first, so kChunkVersion moves with it.
 const uint32_t kVersion = 96;
 
 /// Layout revision of the out-of-band chunks (mesh, material, shader,
@@ -495,7 +498,7 @@ const uint32_t kVersion = 96;
 /// 27: a material chunk's autozoom entries carry their share of the view
 ///     (v93). The bytes moved.
 /// 28: a material chunk carries a grid's spec (v94) after pick. Appended.
-const uint32_t kChunkVersion = 28;
+const uint32_t kChunkVersion = 29;
 
 /// The chunk version a snapshot of file version \a version carries. The
 /// ones just before this build's still read (registers 470, 474): a v91
@@ -1989,6 +1992,9 @@ void writeMaterial(Writer &w, const Material &m, const RefWriter &refs)
     w.b(m.unpickable);
     // v91: how a viewer that picks for itself takes the draw.
     w.u8(m.pick);
+    // v96: a part without a look of its own.
+    if (writeVersion() >= 96)
+        w.u8(m.plainpart);
     // v94: a grid drawn per view, its camera-free spec.
     if (writeVersion() >= 94) {
         w.b(bool(m.grid));
@@ -2266,6 +2272,8 @@ void readMaterial(Reader &r, Material &m, const RefReader &refs,
     // v91: the pick bits. Absent means neither.
     if (version >= 91)
         m.pick = r.u8();
+    if (version >= 96)
+        m.plainpart = r.u8();
     // v94: a grid drawn per view. Absent means none.
     if (version >= 94 && r.b()) {
         auto grid = std::make_shared<GridPayload>();
@@ -3745,6 +3753,8 @@ static bool saveSnapshotFp(FILE *fp, const SceneSnapshot &snap)
         w.f(snap.pbrconf.envBackgroundBrightness);
     if (writeVersion() >= 96)
         w.b(snap.pbrconf.edgeLines);
+    if (writeVersion() >= 96)
+        w.b(snap.pbrconf.plainPartLook);
     refs.tex(w, snap.pbrconf.envImage);
     w.b(snap.pbrconf.fromSpecular);
     // v61: how a Phong shininess becomes a roughness.
@@ -4210,6 +4220,7 @@ static bool loadSnapshotFp(FILE *fp, SceneSnapshot &snap)
     snap.pbrconf.envBlur = version >= 70 ? r.f() : 0.375f;
     snap.pbrconf.envBackgroundBrightness = version >= 95 ? r.f() : 1.0f;
     snap.pbrconf.edgeLines = version >= 96 ? r.b() : true;
+    snap.pbrconf.plainPartLook = version >= 96 ? r.b() : false;
     if (version >= 25)
         refs.tex(r, snap.pbrconf.envImage);
     snap.pbrconf.fromSpecular = version >= 59 ? r.b() : false;

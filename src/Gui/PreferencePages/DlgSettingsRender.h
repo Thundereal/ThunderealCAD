@@ -122,6 +122,7 @@ private:
     QLabel *labelPBRRoughness = nullptr;
     Gui::PrefDoubleSpinBox *PBRRoughness = nullptr;
     Gui::PrefCheckBox *PBRFromSpecular = nullptr;
+    Gui::PrefCheckBox *PlainPartLook = nullptr;
     QLabel *labelShininessMapping = nullptr;
     Gui::PrefComboBox *ShininessMapping = nullptr;
     QLabel *labelPBREnvIntensity = nullptr;
@@ -223,6 +224,7 @@ private:
         double PBRMetallic;
         double PBRRoughness;
         bool PBRFromSpecular;
+        bool PlainPartLook;
         long ShininessMapping;
         double PBREnvIntensity;
         double BumpScale;

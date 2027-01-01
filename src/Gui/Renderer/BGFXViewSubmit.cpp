@@ -513,6 +513,12 @@ void BGFXView::setTriangleFrameState(const Render::Material &mat, int pass,
             pbrParams[1] = -1.0f;
         float rough = mat.roughness >= 0.0f ? mat.roughness
                                             : pbrRoughness;
+        if (pbrPlainPartLook && mat.plainpart && pbrMetallic <= 0.0f
+                && pbrRoughness <= 0.0f) {
+            const Render::PlainLook look = Render::plainPartLook(mat.plainpart);
+            pbrParams[1] = look.metallic;
+            rough = look.roughness;
+        }
         if (rough <= 0.0f) {
             // Derive from the material shininess with the usual
             // Blinn-Phong-to-GGX conversion. That match is on the GGX

@@ -116,6 +116,7 @@ const std::vector<Setting> &settings()
                      PBREnvBackgroundBrightness),
         LOOK_SETTING("Render_PBREnvBlur", PropertyFloat, double, RenderParams, PBREnvBlur),
         LOOK_SETTING("Render_EdgeLines", PropertyBool, bool, RenderParams, EdgeLines),
+        LOOK_SETTING("Render_PlainPartLook", PropertyBool, bool, RenderParams, PlainPartLook),
         LOOK_SETTING("Render_AO", PropertyBool, bool, RenderParams, AO),
         LOOK_SETTING("Render_AOMethod", PropertyEnumeration, long, RenderParams, AOMethod),
         LOOK_SETTING("Render_TemporalAccum", PropertyBool, bool, RenderParams, TemporalAccum),

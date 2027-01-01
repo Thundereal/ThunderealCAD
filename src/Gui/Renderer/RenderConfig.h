@@ -287,6 +287,18 @@ struct OverlayAnchor {
     bool operator!=(const OverlayAnchor &o) const { return !(*this == o); }
 };
 
+/// The metalness and roughness that stand for a plain part (the values of
+/// Material::PlainPart): a grey one is aluminium, any other satin plastic.
+/// The one place they are in, for every backend.
+struct PlainLook {
+    float metallic;
+    float roughness;
+};
+inline PlainLook plainPartLook(uint8_t kind)
+{
+    return kind == 1 ? PlainLook{0.7f, 0.38f} : PlainLook{0.0f, 0.42f};
+}
+
 /// Per-frame hidden-line draw style configuration, mirroring the Coin-side
 /// SoFCDisplayModeElement::HiddenLineConfig resolved at render time. Only
 /// meaningful while `show` is true; scene materials carry the matching
@@ -1943,6 +1955,10 @@ struct PBRConfig {
     /// out those shown in Flat Lines and nothing else: no object without
     /// faces, no selection or highlight, no style of an object's own.
     bool edgeLines = true;
+    /// Draw a part without a look of its own (Material::plainpart) with
+    /// the one that stands for it. A metalness or roughness stated for the
+    /// whole frame goes first.
+    bool plainPartLook = false;
     /// How bright that background is drawn, times envIntensity: the room
     /// can be dim for the sake of the light's shadows and the backdrop
     /// bright all the same. Lighting and reflections do not know of it.
@@ -2017,6 +2033,7 @@ struct PBRConfig {
             && envBackground == o.envBackground && envBlur == o.envBlur
             && envBackgroundBrightness == o.envBackgroundBrightness
             && edgeLines == o.edgeLines
+            && plainPartLook == o.plainPartLook
             && envImage == o.envImage
             && envPreset == o.envPreset
             && fromSpecular == o.fromSpecular

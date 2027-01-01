@@ -1479,9 +1479,14 @@ SceneTranslator::Surface SceneTranslator::resolveSurface(const Material &m,
         std::copy(read.base.begin(), read.base.end(), s.base);
         metal = read.metallic;
     }
-    s.metallic = std::clamp(metal, 0.0f, 1.0f);
-
     float rough = m.roughness >= 0.0f ? m.roughness : streamRough >= 0.0f ? streamRough : pbr.roughness;
+    if (pbr.plainPartLook && m.plainpart && pbr.metallic <= 0.0f && pbr.roughness <= 0.0f) {
+        const PlainLook look = plainPartLook(m.plainpart);
+        std::copy(diffuse, diffuse + 3, s.base);
+        metal = look.metallic;
+        rough = look.roughness;
+    }
+    s.metallic = std::clamp(metal, 0.0f, 1.0f);
     if (rough <= 0.0f)
         rough = roughnessFromShininess(shininess, pbr.shininessMapping);
     s.roughness = std::clamp(rough, 0.02f, 1.0f);

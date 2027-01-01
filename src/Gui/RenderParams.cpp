@@ -157,6 +157,7 @@ public:
     std::atomic<bool> PBR;
     std::atomic<double> PBRMetallic;
     std::atomic<double> PBRRoughness;
+    std::atomic<bool> PlainPartLook;
     std::atomic<bool> PBRFromSpecular;
     std::atomic<long> ShininessMapping;
     std::atomic<long> PBREnvPreset;
@@ -434,6 +435,8 @@ public:
         funcs["PBRMetallic"] = &RenderParamsP::updatePBRMetallic;
         PBRRoughness = this->handle->GetFloat("PBRRoughness", 0.0);
         funcs["PBRRoughness"] = &RenderParamsP::updatePBRRoughness;
+        PlainPartLook = this->handle->GetBool("PlainPartLook", false);
+        funcs["PlainPartLook"] = &RenderParamsP::updatePlainPartLook;
         PBRFromSpecular = this->handle->GetBool("PBRFromSpecular", true);
         funcs["PBRFromSpecular"] = &RenderParamsP::updatePBRFromSpecular;
         ShininessMapping = this->handle->GetInt("ShininessMapping", 1);
@@ -992,6 +995,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePBRRoughness(RenderParamsP *self) {
         self->PBRRoughness = self->handle->GetFloat("PBRRoughness", 0.0);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updatePlainPartLook(RenderParamsP *self) {
+        self->PlainPartLook = self->handle->GetBool("PlainPartLook", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePBRFromSpecular(RenderParamsP *self) {
@@ -1847,6 +1854,9 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
         .setTitle("Roughness")
         .setDoc("Roughness of physically based shaded surfaces, 0 to 1.\n"
 "Zero means automatic (derived from each material's shininess)."),
+    App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PlainPartLook", "PlainPartLook", App::ParamInfo::Bool, false)
+        .setTitle("Look for parts without a material")
+        .setDoc("Draw parts that have neither a material nor an appearance of their own as if they had one: grey parts as aluminium, colored parts as satin plastic. The part itself is not changed. Takes effect with physically based shading."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PBRFromSpecular", "PBRFromSpecular", App::ParamInfo::Bool, true)
         .setTitle("Specular to metallic")
         .setDoc("Read the specular colour of a classic appearance as metalness when\n"
@@ -5213,6 +5223,40 @@ void RenderParams::setPBRRoughness(const double &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void RenderParams::removePBRRoughness() {
     instance()->handle->RemoveFloat("PBRRoughness");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *RenderParams::docPlainPartLook() {
+    return QT_TRANSLATE_NOOP("RenderParams",
+"Draw parts that have neither a material nor an appearance of their own as if they had one: grey parts as aluminium, colored parts as satin plastic. The part itself is not changed. Takes effect with physically based shading.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool RenderParams::getPlainPartLook() {
+    return instance()->PlainPartLook.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & RenderParams::defaultPlainPartLook() {
+    const static bool def = false;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & RenderParams::realisticPlainPartLook() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::setPlainPartLook(const bool &v) {
+    instance()->handle->SetBool("PlainPartLook",v);
+    instance()->PlainPartLook = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::removePlainPartLook() {
+    instance()->handle->RemoveBool("PlainPartLook");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -1507,6 +1507,20 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter PlainPartLook
+    ///
+    /// Draw parts that have neither a material nor an appearance of their own as if they had one: grey parts as aluminium, colored parts as satin plastic. The part itself is not changed. Takes effect with physically based shading.
+    static bool getPlainPartLook();
+    static const bool & defaultPlainPartLook();
+    static void removePlainPartLook();
+    static void setPlainPartLook(const bool &v);
+    static const char *docPlainPartLook();
+    /// Its value in the standard look of the Realistic shading type
+    static const bool & realisticPlainPartLook();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter PBRFromSpecular
     ///
     /// Read the specular colour of a classic appearance as metalness when

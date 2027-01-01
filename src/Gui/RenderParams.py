@@ -1663,6 +1663,10 @@ Params = [
     # bright specular (Steel, Satin, Metalized) shade as nearly
     # black. Anything authored stands: a stated metalness, a PBR
     # appearance, a metallic-roughness map.
+    ParamBool('PlainPartLook',  False, realistic=True, title='Look for parts without a material',
+        doc="Draw parts that have neither a material nor an appearance of their own as if they "
+            "had one: grey parts as aluminium, colored parts as satin plastic. The part itself "
+            "is not changed. Takes effect with physically based shading."),
     ParamBool('PBRFromSpecular',  True, title='Specular to metallic',
         doc="Read the specular colour of a classic appearance as metalness when\n"
             "the material states none, so that presets such as Gold or Steel look\n"

@@ -117,6 +117,7 @@ ParamGroup = (
         'PBRMetallic',
         'PBRRoughness',
         'PBRFromSpecular',
+        'PlainPartLook',
         'ShininessMapping',
         'PBREnvIntensity',
     )]),

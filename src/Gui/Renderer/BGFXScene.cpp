@@ -627,7 +627,7 @@ void BGFXRenderer::Private::buildInstanceGroups()
         uint8_t depthfunc, shadowstyle, finish;
         uint8_t depthtest, depthwrite, pervertexcolor, lighting,
             twoside, culling, ccw, polygonoffset, solidshape,
-            transparent;
+            transparent, plainpart;
     };
     struct KeyLess {
         bool operator()(const InstKey &a, const InstKey &b) const
@@ -711,6 +711,7 @@ void BGFXRenderer::Private::buildInstanceGroups()
         k.ccw = m.ccw;
         k.polygonoffset = m.polygonoffset;
         k.solidshape = m.solidshape;
+        k.plainpart = m.plainpart;
         auto res = groups.emplace(k, int(instGroups.size()));
         if (res.second)
             instGroups.emplace_back();

@@ -43,7 +43,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "SketchToolbarNoAction"
 
 # All three swap an icon from isActive(); all three must tolerate no action.
-COMMANDS = ["Sketcher_Grid", "Sketcher_Snap", "Sketcher_RenderingOrder"]
+COMMANDS = ["Sketcher_Grid", "Sketcher_Snap", "Sketcher_SnapToGrid", "Sketcher_RenderingOrder"]
 
 
 def note(msg):

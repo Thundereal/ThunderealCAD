@@ -2764,6 +2764,11 @@ fc_add_gui_test(GuiSketchGridPerView_tests_run
 fc_add_gui_test(GuiSketchSnapShownGrid_tests_run
                 sketch-snap-shown-grid.py
                 --timeout 180)
+# "Snap to grid" as a button of its own: it and the two checkboxes agree, it is
+# greyed where it has no say, and a key given to it works within a tool (1631)
+fc_add_gui_test(GuiSketchSnapToGridButton_tests_run
+                sketch-snap-to-grid-button.py
+                --timeout 180)
 fc_add_gui_test(GuiSketchGridNoRepublish_tests_run
                 sketch-grid-no-republish.py
                 --timeout 240)

@@ -72,6 +72,8 @@ public:
     ~GridExtensionP();
 
     void drawGrid();
+    /// The grid is in the scene, which drawGrid() decides and nothing else
+    bool isDrawn() const;
 
     void setEnabled(bool enable);
     bool getEnabled() const;
@@ -228,6 +230,11 @@ void GridExtensionP::drawGrid()
     }
 }
 
+bool GridExtensionP::isDrawn() const
+{
+    return GridRoot->findChild(Grid) >= 0;
+}
+
 void ViewProviderGridExtension::attachViewer(Gui::ViewerContext *)
 {
     // nothing follows a camera any more: each view draws its own grid
@@ -241,6 +248,11 @@ void ViewProviderGridExtension::detachViewer()
 void ViewProviderGridExtension::setGridSnapViewer(const Gui::ViewerContext *viewer)
 {
     pImpl->snapViewer = viewer;
+}
+
+bool ViewProviderGridExtension::isGridDrawn() const
+{
+    return pImpl->isDrawn();
 }
 
 ViewProviderGridExtension::ViewProviderGridExtension()

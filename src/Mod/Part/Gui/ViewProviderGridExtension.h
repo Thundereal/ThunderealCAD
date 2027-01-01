@@ -73,6 +73,9 @@ public:
     /// point snaps to the grid on the screen it is placed on. Null between
     /// events (the edit's view, or a served client's mirror, then).
     void setGridSnapViewer(const Gui::ViewerContext *viewer);
+    /// Whether the views of the edit draw the grid: ShowGrid, while the grid
+    /// is enabled. A point snaps to a grid that is drawn (register 1631).
+    bool isGridDrawn() const;
 
 protected:
     void extensionOnChanged(const App::Property*) override;

@@ -1683,8 +1683,7 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
 "lines and arcs. Applies at once."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/Snap", "SnapToGrid", "SnapToGrid", App::ParamInfo::Bool, false)
         .setTitle("Snap to grid")
-        .setDoc("Snap new points to the nearest grid line when closer than a fifth\n"
-"of the grid spacing. Applies at once."),
+        .setDoc("Snap new and dragged points to the nearest grid line when closer than a fifth of the grid spacing, while the grid is shown. Applies at once."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/Snap", "SnapAngle", "SnapAngle", App::ParamInfo::Float, 5.0)
         .setTitle("Snap angle")
         .setDoc("Angular step in degrees for tools that snap at an angle while Ctrl\n"
@@ -4676,8 +4675,7 @@ void SketcherParams::removeSnapToObjects() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSnapToGrid() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Snap new points to the nearest grid line when closer than a fifth\n"
-"of the grid spacing. Applies at once.");
+"Snap new and dragged points to the nearest grid line when closer than a fifth of the grid spacing, while the grid is shown. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -1659,8 +1659,8 @@ public:
 
         snapToGrid->setText(tr("Snap to grid"));
         snapToGrid->setToolTip(
-            tr("New points will snap to the nearest grid line.\nPoints must be set closer than a "
-               "fifth of the grid spacing to a grid line to snap."));
+            tr("New and dragged points snap to the nearest grid line, while the grid is shown.\n"
+               "They snap when they are closer to it than a fifth of the grid spacing."));
         snapToGrid->setStatusTip(snapToGrid->toolTip());
 
         angleLabel->setText(tr("Snap angle"));

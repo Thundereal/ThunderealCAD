@@ -564,7 +564,6 @@ Preferences/Mod/Sketcher/ShowDimensionalName 79c8b535fa
 Preferences/Mod/Sketcher/ShowSolverAdvancedWidget 76ad88139d
 Preferences/Mod/Sketcher/Snap/Snap d8f8eb004e
 Preferences/Mod/Sketcher/Snap/SnapAngle 4f582898fe
-Preferences/Mod/Sketcher/Snap/SnapToGrid edda6debd0
 Preferences/Mod/Sketcher/Snap/SnapToObjects 5948782c10
 Preferences/Mod/Sketcher/SolverAdvanced/Convergence 855c1ed502
 Preferences/Mod/Sketcher/SolverAdvanced/DebugMode b5b4202989

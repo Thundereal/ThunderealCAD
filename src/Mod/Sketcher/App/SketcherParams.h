@@ -1235,8 +1235,7 @@ public:
     //@{
     /// Accessor for parameter SnapToGrid
     ///
-    /// Snap new points to the nearest grid line when closer than a fifth
-    /// of the grid spacing. Applies at once.
+    /// Snap new and dragged points to the nearest grid line when closer than a fifth of the grid spacing, while the grid is shown. Applies at once.
     static bool getSnapToGrid();
     static const bool & defaultSnapToGrid();
     static void removeSnapToGrid();

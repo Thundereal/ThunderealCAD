@@ -219,11 +219,12 @@ Base::Vector2d SnapManager::snap(Base::Vector2d inputPos, SnapType mask)
         // locked and the grid gets the other.
     }
 
-    // 3 - Snap to grid, on whatever an axis did not already lock
+    // 3 - Snap to grid, on whatever an axis did not already lock. Only to a
+    // grid that is drawn: nobody is to be pulled to lines they do not see
+    // (register 1631). A view that leaves out lines for being too dense
+    // (Render::gridLevels()) still snaps to them, by less than a pixel.
     if ((static_cast<int>(mask) & static_cast<int>(SnapType::Grid)) && snapToGridRequested
-        /*&& viewProvider.ShowGrid.getValue() */) {  // Snap to grid is enabled
-                                                     // even if the grid is not
-                                                     // visible.
+        && viewProvider.isGridDrawn()) {
         Base::Vector2d gridSnapResult = snapPos;
         if (snapToGrid(snapPos, gridSnapResult)) {
             return gridSnapResult;

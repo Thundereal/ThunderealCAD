@@ -431,8 +431,8 @@ Params = [
               "lines and arcs. Applies at once."),
     ParamBool('SnapToGrid', False, subpath='Snap',
         title = "Snap to grid",
-        doc = "Snap new points to the nearest grid line when closer than a fifth\n"
-              "of the grid spacing. Applies at once."),
+        doc = "Snap new and dragged points to the nearest grid line when closer than a fifth "
+              "of the grid spacing, while the grid is shown. Applies at once."),
     ParamFloat('SnapAngle', 5.0, subpath='Snap',
         title = "Snap angle",
         doc = "Angular step in degrees for tools that snap at an angle while Ctrl\n"

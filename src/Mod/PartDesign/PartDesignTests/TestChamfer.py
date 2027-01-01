@@ -213,6 +213,61 @@ class TestChamfer(unittest.TestCase):
         self.assertTrue(chamfer.FailedShape.isNull())
         self.assertAlmostEqual(chamfer.Shape.Volume, whole, places=6)
 
+    def testChamfersRefusedOnlyTogether(self):
+        # Edges whose chamfers can each be made and not all together said
+        # "BRep_API: command not done". It is said in words; an edge that
+        # fails alone beside them is named, and no edge of the recompute
+        # before is left in FailedEdges.
+        body = self.Doc.addObject('PartDesign::Body', 'TogetherBody')
+        box = body.newObject('PartDesign::AdditiveBox', 'TogetherBox')
+        box.Length, box.Width, box.Height = 10.0, 20.0, 10.0
+        # a plate 2 high beside it
+        plate = body.newObject('PartDesign::AdditiveBox', 'TogetherPlate')
+        plate.Length, plate.Width, plate.Height = 30.0, 20.0, 2.0
+        self.Doc.recompute()
+
+        def edge(x, z):
+            # the edge along y at x and z
+            return ['Edge%d' % (i + 1) for i, e in enumerate(plate.Shape.Edges)
+                    if all(abs(v.Point.x - x) < 1e-7 and abs(v.Point.z - z) < 1e-7
+                           for v in e.Vertexes)][0]
+
+        left, right, low = edge(0.0, 10.0), edge(10.0, 10.0), edge(30.0, 2.0)
+        together = 'Each of these chamfers can be made alone, but not all of them together.'
+        chamfer = body.newObject('PartDesign::Chamfer', 'TogetherChamfer')
+        chamfer.Size = 6.0
+        # 6 and 6 on a top 10 wide: each alone is made
+        for name in (left, right):
+            chamfer.Base = (plate, [name])
+            self.Doc.recompute()
+            self.assertTrue(chamfer.isValid(), chamfer.getStatusString())
+        # and 6 on the plate 2 high is not
+        chamfer.Base = (plate, [left, low])
+        self.Doc.recompute()
+        self.assertEqual(chamfer.getStatusString(), 'Chamfer failed on ' + low)
+        self.assertEqual(list(chamfer.FailedEdges), [low])
+
+        chamfer.Base = (plate, [left, right])
+        self.Doc.recompute()
+        self.assertFalse(chamfer.isValid())
+        self.assertTrue(chamfer.getStatusString().startswith(together), chamfer.getStatusString())
+        self.assertEqual(list(chamfer.FailedEdges), [])
+        self.assertTrue(chamfer.FailedShape.isNull())
+
+        # with the one that fails alone, that one is named
+        chamfer.Base = (plate, [left, right, low])
+        self.Doc.recompute()
+        self.assertFalse(chamfer.isValid())
+        self.assertEqual(chamfer.getStatusString(), 'Chamfer failed on ' + low)
+        self.assertEqual(list(chamfer.FailedEdges), [low])
+
+        # a size that fits both
+        chamfer.Base = (plate, [left, right])
+        chamfer.Size = 4.0
+        self.Doc.recompute()
+        self.assertTrue(chamfer.isValid(), chamfer.getStatusString())
+        self.assertEqual(list(chamfer.FailedEdges), [])
+
     def testTheFirstSizeStaysOnItsFace(self):
         # A chamfer of two sizes measures the first on the edge's first face,
         # and which of an edge's two faces comes first is the order the

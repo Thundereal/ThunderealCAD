@@ -197,6 +197,61 @@ class TestFillet(unittest.TestCase):
         self.assertTrue(fillet.FailedShape.isNull())
         self.assertAlmostEqual(fillet.Shape.Volume, whole, places=6)
 
+    def testFilletsRefusedOnlyTogether(self):
+        # Edges whose fillets can each be made and not all together said
+        # "BRep_API: command not done". It is said in words; an edge that
+        # fails alone beside them is named, and no edge of the recompute
+        # before is left in FailedEdges.
+        body = self.Doc.addObject('PartDesign::Body', 'TogetherBody')
+        box = body.newObject('PartDesign::AdditiveBox', 'TogetherBox')
+        box.Length, box.Width, box.Height = 10.0, 20.0, 10.0
+        # a plate 2 high beside it
+        plate = body.newObject('PartDesign::AdditiveBox', 'TogetherPlate')
+        plate.Length, plate.Width, plate.Height = 30.0, 20.0, 2.0
+        self.Doc.recompute()
+
+        def edge(x, z):
+            # the edge along y at x and z
+            return ['Edge%d' % (i + 1) for i, e in enumerate(plate.Shape.Edges)
+                    if all(abs(v.Point.x - x) < 1e-7 and abs(v.Point.z - z) < 1e-7
+                           for v in e.Vertexes)][0]
+
+        left, right, low = edge(0.0, 10.0), edge(10.0, 10.0), edge(30.0, 2.0)
+        together = 'Each of these fillets can be made alone, but not all of them together.'
+        fillet = body.newObject('PartDesign::Fillet', 'TogetherFillet')
+        fillet.Radius = 6.0
+        # 6 and 6 on a top 10 wide: each alone is made
+        for name in (left, right):
+            fillet.Base = (plate, [name])
+            self.Doc.recompute()
+            self.assertTrue(fillet.isValid(), fillet.getStatusString())
+        # and 6 on the plate 2 high is not
+        fillet.Base = (plate, [left, low])
+        self.Doc.recompute()
+        self.assertEqual(fillet.getStatusString(), 'Fillet failed on ' + low)
+        self.assertEqual(list(fillet.FailedEdges), [low])
+
+        fillet.Base = (plate, [left, right])
+        self.Doc.recompute()
+        self.assertFalse(fillet.isValid())
+        self.assertTrue(fillet.getStatusString().startswith(together), fillet.getStatusString())
+        self.assertEqual(list(fillet.FailedEdges), [])
+        self.assertTrue(fillet.FailedShape.isNull())
+
+        # with the one that fails alone, that one is named
+        fillet.Base = (plate, [left, right, low])
+        self.Doc.recompute()
+        self.assertFalse(fillet.isValid())
+        self.assertEqual(fillet.getStatusString(), 'Fillet failed on ' + low)
+        self.assertEqual(list(fillet.FailedEdges), [low])
+
+        # a size that fits both
+        fillet.Base = (plate, [left, right])
+        fillet.Radius = 4.0
+        self.Doc.recompute()
+        self.assertTrue(fillet.isValid(), fillet.getStatusString())
+        self.assertEqual(list(fillet.FailedEdges), [])
+
     def testMissingEdgeLeftOut(self):
         # entry 143: a reference that is gone is left out too
         body = self.Doc.addObject('PartDesign::Body', 'MissingBody')

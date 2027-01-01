@@ -92,6 +92,8 @@ public:
     /// Its error, and the header saying they were guessed, in the panel's
     /// line
     void guessMarkChanged() override;
+    /// The edit has opened: the error the feature is in, in the panel's line
+    void showErrorAtOpen();
     /// Constructor for task with ViewProvider
     explicit TaskTransformedParameters(ViewProviderTransformed *TransformedView, QWidget *parent = nullptr);
     /// Constructor for task with parent task (MultiTransform mode)
@@ -238,6 +240,8 @@ public:
 
 protected:
     void slotDiagnosis(QString msg);
+    /// The feature's error in the panel's line
+    void showError();
     /// Those of refound the feature still has
     std::vector<PartDesignGui::RefoundReference> listedRefound() const;
 
@@ -267,6 +271,8 @@ protected:
     QSplitter *splitter = nullptr;
 
     QLabel *labelMessage = nullptr;
+    /// What slotDiagnosis() was last told, without the note under it
+    QString diagnosis;
     /// The originals' elements found again by name when the panel opened,
     /// said in the panel's line (slotDiagnosis())
     std::vector<PartDesignGui::RefoundReference> refound;
@@ -318,6 +324,9 @@ public:
     bool reject() override;
     /// False when its changes are steps of their own (ownsItsSteps)
     bool holdsTransaction() const override;
+
+protected:
+    bool panelsShowError() override;
 
 protected Q_SLOTS:
     void onToggledTaskParameters();

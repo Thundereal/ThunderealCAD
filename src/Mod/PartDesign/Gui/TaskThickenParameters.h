@@ -64,6 +64,8 @@ public:
 protected:
     void onSelectionChanged(const Gui::SelectionChanges& msg) override;
     void finishedRecomputeFeature() override;
+    /// Its line is filled as it is made
+    bool showErrorAtOpen() override { return true; }
 
 private:
     PartDesign::Thicken* feature() const;

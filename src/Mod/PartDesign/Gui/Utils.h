@@ -176,6 +176,11 @@ bool isGuessedError(const char *error);
 /// or "References guessed" for guessedError()'s, as it says one guess or
 /// more, "Recompute failed" otherwise
 QString errorHeader(const char *error);
+/// A feature's error as the line of a panel shows it: the header over what
+/// Gui::errorText() gives for it, in errorColor(); empty for none
+QString errorLine(const char *error, const char *context = nullptr);
+/// A red that reads on a panel, in a light theme and in a dark one
+QColor errorColor();
 /// Their elements selected in the view, on the features they are of: in
 /// place of the selection, or added to it
 void selectRefound(const std::vector<RefoundReference> &found, bool add = false);

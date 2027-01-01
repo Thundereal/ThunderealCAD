@@ -136,6 +136,7 @@ protected:
     std::vector<PartDesignGui::RefoundReference> listedRefound() const;
     QStringList guessedNote() const override;
     void guessMarkChanged() override;
+    bool showErrorAtOpen() override;
     /// A row's tip with what the row was before it was found again put
     /// first, if it was: a panel that gives its rows tips of its own sets
     /// them through this

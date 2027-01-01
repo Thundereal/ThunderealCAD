@@ -25,6 +25,7 @@
 #include <QApplication>
 #include <QMessageBox>
 #include <QCheckBox>
+#include <QLabel>
 #endif
 #include <algorithm>
 #include <QEvent>
@@ -760,7 +761,16 @@ TaskDlgFeatureParameters::TaskDlgFeatureParameters(PartDesignGui::ViewProvider *
     }
     watchRecomputes();
     // and a guess no panel recomputed for
-    QTimer::singleShot(0, this, [this]() { markGuessed(); });
+    QTimer::singleShot(0, this, [this]() {
+        markGuessed();
+        showErrorAtOpen();
+    });
+    auto undone = [this](const App::Document &doc) {
+        if (featureSeen && featureT.getDocument() == &doc)
+            QTimer::singleShot(0, this, [this]() { showError(); });
+    };
+    connUndo = App::GetApplication().signalUndoDocument.connect(undone);
+    connRedo = App::GetApplication().signalRedoDocument.connect(undone);
 }
 
 TaskDlgFeatureParameters::~TaskDlgFeatureParameters() = default;
@@ -777,8 +787,54 @@ void TaskDlgFeatureParameters::watchRecomputes()
         [this](const App::DocumentObject &obj) {
             if (marking || markingStopped || &obj != featureSeen)
                 return;
-            QTimer::singleShot(0, this, [this]() { markGuessed(); });
+            QTimer::singleShot(0, this, [this]() {
+                markGuessed();
+                showError();
+            });
         });
+}
+
+bool TaskDlgFeatureParameters::panelsShowError()
+{
+    bool shown = false;
+    for (QWidget *wgt : Content) {
+        auto param = qobject_cast<TaskFeatureParameters*>(wgt);
+        if (param && param->showErrorAtOpen())
+            shown = true;
+    }
+    return shown;
+}
+
+void TaskDlgFeatureParameters::showErrorAtOpen()
+{
+    panelSaysError = panelsShowError();
+    showError();
+}
+
+void TaskDlgFeatureParameters::showError()
+{
+    if (panelSaysError)
+        return;
+    App::DocumentObject *feature = featureT.getObject();
+    const char *error = feature && feature->isError() ? feature->getStatusString() : nullptr;
+    // what was guessed is said where it is listed, while it is
+    if (!error || !error[0] || (isGuessedError(error) && !guessedNote().isEmpty())) {
+        if (labelError)
+            labelError->hide();
+        return;
+    }
+    if (!labelError) {
+        auto box = Content.empty() ? nullptr
+                                   : qobject_cast<Gui::TaskView::TaskBox*>(Content.front());
+        if (!box)
+            return;
+        labelError = new QLabel(box);
+        labelError->setObjectName(QStringLiteral("labelError"));
+        labelError->setWordWrap(true);
+        box->groupLayout()->insertWidget(0, labelError);
+    }
+    labelError->setText(errorLine(error, feature->getTypeId().getName()));
+    labelError->show();
 }
 
 void TaskDlgFeatureParameters::stopMarking()

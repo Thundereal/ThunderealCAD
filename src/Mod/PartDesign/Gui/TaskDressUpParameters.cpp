@@ -307,6 +307,12 @@ void TaskDressUpParameters::guessMarkChanged()
     showMessage();
 }
 
+bool TaskDressUpParameters::showErrorAtOpen()
+{
+    showMessage();
+    return messageLabel != nullptr;
+}
+
 void TaskDressUpParameters::markRefound()
 {
     if (!treeWidget)
@@ -1572,11 +1578,7 @@ void TaskDressUpParameters::showMessage(const char *msg) {
     if((!msg || !msg[0]) && found.isEmpty())
         messageLabel->hide();
     else {
-        QString text;
-        if (msg && msg[0])
-            text = QStringLiteral("<font color='red'>%1<br/>%2</font>").arg(
-                    PartDesignGui::errorHeader(msg),
-                    Gui::errorText(msg, staticMetaObject.className()));
+        QString text = PartDesignGui::errorLine(msg, staticMetaObject.className());
         if (!found.isEmpty()) {
             if (!text.isEmpty())
                 text += QStringLiteral("<br/>");

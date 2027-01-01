@@ -70,6 +70,7 @@
 #include <Gui/MDIView.h>
 #include <Gui/OnViewValue.h>
 #include <Gui/TaskView/TaskDialog.h>
+#include <Gui/Tools.h>
 #include <Gui/Inventor/Draggers/Gizmo.h>
 #include <Gui/ViewProviderPart.h>
 #include <Gui/View3DInventor.h>
@@ -2132,6 +2133,22 @@ QString errorHeader(const char *error)
             || text.contains(QStringLiteral("Check it carefully:")))
         return QObject::tr("Reference guessed");
     return QObject::tr("References guessed");
+}
+
+QString errorLine(const char *error, const char *context)
+{
+    if (!error || !error[0])
+        return {};
+    const QString text = Gui::errorText(error, context).trimmed().toHtmlEscaped();
+    return QStringLiteral("<font color='%1'>%2<br/>%3</font>")
+        .arg(errorColor().name(),
+             errorHeader(error),
+             QString(text).replace(QLatin1Char('\n'), QStringLiteral("<br/>")));
+}
+
+QColor errorColor()
+{
+    return Gui::Application::isDarkTheme() ? QColor(255, 135, 135) : QColor(200, 0, 0);
 }
 
 QString refoundNote(const std::vector<RefoundReference> &found)

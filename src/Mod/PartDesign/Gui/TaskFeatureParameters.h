@@ -43,6 +43,7 @@
 
 class QCheckBox;
 class QComboBox;
+class QLabel;
 class QTimer;
 class QBoxLayout;
 
@@ -81,6 +82,13 @@ public:
     virtual void apply() {}
 
     void recomputeFeature(bool delay=true);
+
+    /** The edit has opened: the error its feature is in, said in the line this
+     * panel has for it. Only what the object says already -- nothing is
+     * recomputed for it. False for a panel without such a line: its dialog
+     * says it in one of its own (TaskDlgFeatureParameters::showError()).
+     */
+    virtual bool showErrorAtOpen() { return false; }
 
     void addOperationCombo(QBoxLayout *layout);
     void addUpdateViewCheckBox(QBoxLayout *layout);
@@ -306,6 +314,9 @@ protected:
      * for a dialog that holds a transaction, whose Cancel aborts it.
      */
     bool rejectOwnSteps();
+    /// The edit has opened: every panel with a line for it says the error the
+    /// feature is in. False: none has one, and the dialog says it itself
+    virtual bool panelsShowError();
     /// Ends this dialog's edit -- its own, of the several there may be
     void resetOwnEdit();
 
@@ -339,6 +350,23 @@ private:
     bool marking = false;
     bool markingStopped = false;
     bool marked = false;
+    //@}
+
+    /** @name The error the feature is in, said by the dialog
+     * In a line over the first panel, there only while there is an error, for
+     * every dialog none of whose panels has such a line (register 1656).
+     */
+    //@{
+    /// Once the edit has opened: the panels' own lines, or this one's
+    void showErrorAtOpen();
+    /// The line as the feature is now: after each recompute, undo and redo
+    void showError();
+
+    QPointer<QLabel> labelError;
+    /// A panel says it itself
+    bool panelSaysError = true;
+    fastsignals::scoped_connection connUndo;
+    fastsignals::scoped_connection connRedo;
     //@}
 };
 

@@ -631,15 +631,29 @@ void TaskTransformedParameters::guessMarkChanged()
     auto pcTransformed = getObject();
     const char *error = pcTransformed && pcTransformed->isError()
         ? pcTransformed->getStatusString() : nullptr;
-    if (!PartDesignGui::isGuessedError(error))
-        return;
-    slotDiagnosis(QStringLiteral("<font color='red'>%1<br/>%2</font>")
-                          .arg(PartDesignGui::errorHeader(error),
-                               Gui::errorText(error).toHtmlEscaped()));
+    if (PartDesignGui::isGuessedError(error))
+        showError();
+}
+
+void TaskTransformedParameters::showErrorAtOpen()
+{
+    // what a recompute of the opening edit said stays: it says more
+    if (diagnosis.isEmpty())
+        showError();
+}
+
+void TaskTransformedParameters::showError()
+{
+    auto pcTransformed = getObject();
+    const char *error = pcTransformed && pcTransformed->isError()
+        ? pcTransformed->getStatusString() : nullptr;
+    if (error && error[0])
+        slotDiagnosis(PartDesignGui::errorLine(error));
 }
 
 void TaskTransformedParameters::slotDiagnosis(QString msg)
 {
+    diagnosis = msg;
     if(labelMessage) {
         // under it, what was found again by name while the feature has it
         // (refound)
@@ -1062,6 +1076,12 @@ bool TaskDlgTransformedParameters::reject()
 bool TaskDlgTransformedParameters::holdsTransaction() const
 {
     return !parameter->ownsItsSteps();
+}
+
+bool TaskDlgTransformedParameters::panelsShowError()
+{
+    parameter->showErrorAtOpen();
+    return true;
 }
 
 void TaskDlgTransformedParameters::onToggledTaskOffset()

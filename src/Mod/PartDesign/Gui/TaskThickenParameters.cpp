@@ -271,7 +271,7 @@ void TaskThickenParameters::onSelectionChanged(const Gui::SelectionChanges& msg)
         link = importExternalObject(picked, /*report*/ false);
     }
     catch (Base::Exception& e) {
-        status->setText(QString::fromUtf8(e.what()));
+        status->setText(Gui::errorText(e.what()));
         return;
     }
     if (!link.getObject()) {

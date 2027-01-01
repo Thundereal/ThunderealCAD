@@ -92,6 +92,8 @@ protected:
     void changeEvent(QEvent *e) override;
     void getReferenceAxis(App::DocumentObject *&obj, std::vector<std::string> &sub) const;
     void finishedRecomputeFeature() override;
+    /// Its line is filled as it is made
+    bool showErrorAtOpen() override { return true; }
 
     //mirrors of helixes's properties
     App::PropertyLength*      propPitch;

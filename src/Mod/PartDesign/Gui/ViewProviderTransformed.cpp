@@ -59,6 +59,7 @@
 
 #include "ViewProviderTransformed.h"
 #include "TaskTransformedParameters.h"
+#include "Utils.h"
 
 using namespace PartDesignGui;
 using namespace PartDesign;
@@ -122,7 +123,8 @@ void ViewProviderTransformed::recomputeFeature(bool recompute)
         if(error) {
             if(msg.size())
                 msg += QStringLiteral("</br></br>");
-            msg += QStringLiteral("<font color='red'>%1</font>").arg(Gui::errorText(error, "QObject"));
+            msg += QStringLiteral("<font color='%1'>%2</font>")
+                       .arg(PartDesignGui::errorColor().name(), Gui::errorText(error, "QObject"));
         }
     }
 

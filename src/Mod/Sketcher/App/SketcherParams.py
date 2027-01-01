@@ -271,7 +271,7 @@ Params = [
         title = "Major grid line colour on a light background",
         doc = "Colour of the major grid lines when the view's background is light. "
               "Applies at once."),
-    ParamInt('GridTransparency', 0, subpath='General',
+    ParamInt('GridTransparency', 60, subpath='General',
         title = "Grid transparency",
         doc = "Transparency of the grid lines in percent, 0 is opaque. 0 to 100.\n"
               "Applies at once."),

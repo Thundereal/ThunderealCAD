@@ -348,7 +348,7 @@ public:
         funcs["GridDivLineColor"] = &SketcherParamsP::updateGridDivLineColor;
         GridDivLineColorLight = this->subHandles[0]->GetUnsigned("GridDivLineColorLight", 0xACACACFF);
         funcs["GridDivLineColorLight"] = &SketcherParamsP::updateGridDivLineColorLight;
-        GridTransparency = this->subHandles[0]->GetInt("GridTransparency", 0);
+        GridTransparency = this->subHandles[0]->GetInt("GridTransparency", 60);
         funcs["GridTransparency"] = &SketcherParamsP::updateGridTransparency;
         GridLookVersion = this->subHandles[0]->GetInt("GridLookVersion", 0);
         funcs["GridLookVersion"] = &SketcherParamsP::updateGridLookVersion;
@@ -810,7 +810,7 @@ public:
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateGridTransparency(SketcherParamsP *self) {
-        self->GridTransparency = self->subHandles[0]->GetInt("GridTransparency", 0);
+        self->GridTransparency = self->subHandles[0]->GetInt("GridTransparency", 60);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateGridLookVersion(SketcherParamsP *self) {
@@ -1536,7 +1536,7 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
         .setDoc("Colour of the major grid lines when the view's background is light. Applies at once.")
         .setProxy("Color")
         .setTransparency(true),
-    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridTransparency", "GridTransparency", App::ParamInfo::Int, 0)
+    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridTransparency", "GridTransparency", App::ParamInfo::Int, 60)
         .setTitle("Grid transparency")
         .setDoc("Transparency of the grid lines in percent, 0 is opaque. 0 to 100.\n"
 "Applies at once."),
@@ -3591,7 +3591,7 @@ long SketcherParams::getGridTransparency() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultGridTransparency() {
-    const static long def = 0;
+    const static long def = 60;
     return def;
 }
 

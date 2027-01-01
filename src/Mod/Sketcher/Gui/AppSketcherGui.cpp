@@ -70,10 +70,11 @@ void loadSketcherResource()
 namespace
 {
 // The grid's default look changed on 2026-12-30 (register 1504): from one grey, 60%
-// transparent in solid lines, to an opaque colour for each background, dotted and
-// dashed. A page of the preferences stores what it shows, so the old defaults are
-// found stored where nobody chose them: they go, once. Where a colour or the
-// transparency is another, the user made the look: it stays whole, on both grounds.
+// transparent in solid lines, to a colour for each background, dotted and dashed
+// (opaque at first, 60% transparent again since 1635). A page of the preferences
+// stores what it shows, so the old defaults are found stored where nobody chose
+// them: they go, once. Where a colour or the transparency is another, the user made
+// the look: it stays whole, on both grounds.
 void keepOwnGridLook()
 {
     ParameterGrp::handle grp = App::GetApplication().GetParameterGroupByPath(

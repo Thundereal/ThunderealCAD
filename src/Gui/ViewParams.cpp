@@ -5952,6 +5952,12 @@ const bool & ViewParams::defaultShadowShowGround() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const bool & ViewParams::realisticShadowShowGround() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowShowGround(const bool &v) {
     instance()->handle->SetBool("ShadowShowGround",v);
     instance()->ShadowShowGround = v;
@@ -6167,6 +6173,12 @@ const double & ViewParams::defaultShadowTransparency() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const double & ViewParams::realisticShadowTransparency() {
+    const static double def = 0.45;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowTransparency(const double &v) {
     instance()->handle->SetFloat("ShadowTransparency",v);
     instance()->ShadowTransparency = v;
@@ -6193,6 +6205,12 @@ double ViewParams::getShadowGroundTransparency() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowGroundTransparency() {
+    const static double def = 1.0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & ViewParams::realisticShadowGroundTransparency() {
     const static double def = 1.0;
     return def;
 }
@@ -6283,6 +6301,12 @@ long ViewParams::getShadowSmoothBorder() {
 // Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultShadowSmoothBorder() {
     const static long def = 40;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const long & ViewParams::realisticShadowSmoothBorder() {
+    const static long def = 90;
     return def;
 }
 

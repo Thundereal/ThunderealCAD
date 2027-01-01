@@ -67,6 +67,7 @@
 #include <Base/Interpreter.h>
 #include <Base/Tools.h>
 
+#include "RealisticLook.h"
 #include "RenderParams.h"
 #include "ViewParams.h"
 #include "View3DInventor.h"
@@ -1283,6 +1284,7 @@ void View3DInventor::Restore(Base::XMLReader &reader)
 {
     Base::StateLocker guard(_restoring);
     _restoredShadingType = false;
+    RealisticLook::beforeRestore(this);
     MDIView::Restore(reader);
     // A Light_* property exists only where the author overrode the rig, so
     // whatever the document carried has to reach the light nodes now. The
@@ -1305,6 +1307,9 @@ void View3DInventor::Restore(Base::XMLReader &reader)
     // A document from before ShadingType persisted the shading model
     // as the Render_PBR / Render_Matcap pair; fold it into the enum.
     migrateShadingModel();
+    // A file from before the standard look of the realistic shading keeps
+    // the picture it was saved with.
+    RealisticLook::afterRestore(this, hasRealisticShading());
     // A restored Cycles_Device holds the ORIGINATING machine's device
     // list with the right name selected (a custom enumeration restores
     // its own CustomEnumList); re-map it onto this machine's devices
@@ -1437,6 +1442,12 @@ void View3DInventor::applyOnTopObjects()
     }
 }
 
+bool View3DInventor::hasRealisticShading() const
+{
+    const long value = ShadingType.getValue();
+    return value == ShadingRealistic || value == ShadingExternal;
+}
+
 void View3DInventor::syncShadingModelFacade()
 {
     const long value = ShadingType.getValue();
@@ -1537,6 +1548,9 @@ void View3DInventor::onChanged(const App::Property *prop)
                         App::Property::User1, &ShadingType);
                 syncShadingModelFacade();
             }
+            // Before the external session, which starts with what it finds
+            if (!_restoring)
+                RealisticLook::apply(this, hasRealisticShading());
             // The external session follows the enum too -- started on
             // External, stopped off it. Not during restore: the
             // Cycles_* options restore after this property, so Restore
@@ -1585,6 +1599,8 @@ void View3DInventor::onChanged(const App::Property *prop)
                 applyOnTopObjects();
             }
         }
+        if (!_restoring)
+            RealisticLook::onChanged(this, prop);
         _viewer->onViewPropertyChanged(*prop);
     }
     MDIView::onChanged(prop);

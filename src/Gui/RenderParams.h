@@ -813,6 +813,8 @@ public:
     static void removeTemporalAccum();
     static void setTemporalAccum(const bool &v);
     static const char *docTemporalAccum();
+    /// Its value in the standard look of the Realistic shading type
+    static const bool & realisticTemporalAccum();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -1167,6 +1169,8 @@ public:
     static void removeAO();
     static void setAO(const bool &v);
     static const char *docAO();
+    /// Its value in the standard look of the Realistic shading type
+    static const bool & realisticAO();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -1196,6 +1200,8 @@ public:
     static void removeAOMethod();
     static void setAOMethod(const long &v);
     static const char *docAOMethod();
+    /// Its value in the standard look of the Realistic shading type
+    static const long & realisticAOMethod();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -1528,6 +1534,8 @@ public:
     static void removePBREnvPreset();
     static void setPBREnvPreset(const long &v);
     static const char *docPBREnvPreset();
+    /// Its value in the standard look of the Realistic shading type
+    static const long & realisticPBREnvPreset();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -1540,6 +1548,8 @@ public:
     static void removePBREnvIntensity();
     static void setPBREnvIntensity(const double &v);
     static const char *docPBREnvIntensity();
+    /// Its value in the standard look of the Realistic shading type
+    static const double & realisticPBREnvIntensity();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -1584,6 +1594,8 @@ public:
     static void removePBREnvBackground();
     static void setPBREnvBackground(const bool &v);
     static const char *docPBREnvBackground();
+    /// Its value in the standard look of the Realistic shading type
+    static const bool & realisticPBREnvBackground();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -1596,6 +1608,8 @@ public:
     static void removePBREnvBackgroundBrightness();
     static void setPBREnvBackgroundBrightness(const double &v);
     static const char *docPBREnvBackgroundBrightness();
+    /// Its value in the standard look of the Realistic shading type
+    static const double & realisticPBREnvBackgroundBrightness();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -1610,6 +1624,8 @@ public:
     static void removePBREnvBlur();
     static void setPBREnvBlur(const double &v);
     static const char *docPBREnvBlur();
+    /// Its value in the standard look of the Realistic shading type
+    static const double & realisticPBREnvBlur();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -2004,6 +2020,8 @@ public:
     static void removeLight();
     static void setLight(const bool &v);
     static const char *docLight();
+    /// Its value in the standard look of the Realistic shading type
+    static const bool & realisticLight();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -2016,6 +2034,8 @@ public:
     static void removeLightIntensity();
     static void setLightIntensity(const double &v);
     static const char *docLightIntensity();
+    /// Its value in the standard look of the Realistic shading type
+    static const double & realisticLightIntensity();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -2030,6 +2050,8 @@ public:
     static void removeLightDirectionX();
     static void setLightDirectionX(const double &v);
     static const char *docLightDirectionX();
+    /// Its value in the standard look of the Realistic shading type
+    static const double & realisticLightDirectionX();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -2044,6 +2066,8 @@ public:
     static void removeLightDirectionY();
     static void setLightDirectionY(const double &v);
     static const char *docLightDirectionY();
+    /// Its value in the standard look of the Realistic shading type
+    static const double & realisticLightDirectionY();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -2058,6 +2082,8 @@ public:
     static void removeLightDirectionZ();
     static void setLightDirectionZ(const double &v);
     static const char *docLightDirectionZ();
+    /// Its value in the standard look of the Realistic shading type
+    static const double & realisticLightDirectionZ();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -2070,6 +2096,8 @@ public:
     static void removeLightColor();
     static void setLightColor(const unsigned long &v);
     static const char *docLightColor();
+    /// Its value in the standard look of the Realistic shading type
+    static const unsigned long & realisticLightColor();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)

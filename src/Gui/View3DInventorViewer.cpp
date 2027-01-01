@@ -201,6 +201,7 @@
 
 #include "ViewParams.h"
 #include "ObjectMetaFeed.h"
+#include "RealisticLook.h"
 #include "RenderParams.h"
 #include "ReadbackFramePacer.h"
 #include "RenderTiming.h"
@@ -6299,6 +6300,8 @@ void Gui::initRenderProperties(App::PropertyContainer *view)
     // (SoFCRendererBridge::translateAOConfig() etc.).
     if (!view)
         return;
+    // Made here, not chosen by the user
+    RealisticLook::ProgramChange programChange;
     _renderParam<App::PropertyBool>(view, "AO",
             RenderParams::docAO(), RenderParams::getAO());
     // The AO method is an enumeration; _renderParam can't create it (the
@@ -6671,6 +6674,12 @@ void Gui::initRenderProperties(App::PropertyContainer *view)
     // shader parameters (docs/RenderDebug.md sec 2.5) remain per-view: they
     // are dynamically named, created by the user or a script, and no
     // global parameter could stand in for them.
+
+    // A view that starts out realistic has the look from its first picture.
+    // While a file is read the view sees to it at the end of that.
+    if (shadingView ? !shadingView->isRestoring() && shadingView->hasRealisticShading()
+                    : RenderParams::getPBR())
+        RealisticLook::apply(view, true);
 }
 
 void Gui::remapCyclesDeviceProperty(App::PropertyContainer *view)

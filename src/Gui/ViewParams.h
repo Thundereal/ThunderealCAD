@@ -1327,6 +1327,8 @@ public:
     static void removeShadowShowGround();
     static void setShadowShowGround(const bool &v);
     static const char *docShadowShowGround();
+    /// Its value in the standard look of the Realistic shading type
+    static const bool & realisticShadowShowGround();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -1422,6 +1424,8 @@ public:
     static void removeShadowTransparency();
     static void setShadowTransparency(const double &v);
     static const char *docShadowTransparency();
+    /// Its value in the standard look of the Realistic shading type
+    static const double & realisticShadowTransparency();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -1437,6 +1441,8 @@ public:
     static void removeShadowGroundTransparency();
     static void setShadowGroundTransparency(const double &v);
     static const char *docShadowGroundTransparency();
+    /// Its value in the standard look of the Realistic shading type
+    static const double & realisticShadowGroundTransparency();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -1478,6 +1484,8 @@ public:
     static void removeShadowSmoothBorder();
     static void setShadowSmoothBorder(const long &v);
     static const char *docShadowSmoothBorder();
+    /// Its value in the standard look of the Realistic shading type
+    static const long & realisticShadowSmoothBorder();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)

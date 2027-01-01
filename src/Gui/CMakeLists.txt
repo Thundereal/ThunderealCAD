@@ -1026,6 +1026,7 @@ SET(View3D_CPP_SRCS
     TinkerCADNavigationStyle.cpp
     TouchpadNavigationStyle.cpp
     GestureNavigationStyle.cpp
+    RealisticLook.cpp
     ShadingOptions.cpp
     DisplayOptions.cpp
     SplitView3DInventor.cpp
@@ -1065,6 +1066,7 @@ SET(View3D_SRCS
     MouseSelection.h
     NavigationStyle.h
     GestureNavigationStyle.h
+    RealisticLook.h
     ShadingOptions.h
     DisplayOptions.h
     SplitView3DInventor.h

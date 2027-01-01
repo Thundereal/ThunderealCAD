@@ -159,6 +159,12 @@ public:
     static void set{param.name}(const {param.C_Type} &v);
     static const char *doc{param.name}();"""
         )
+        if param.realistic is not None:
+            cog.out(
+                f"""
+    /// Its value in the standard look of the Realistic shading type
+    static const {param.C_Type} & realistic{param.name}();"""
+            )
         if param.on_change:
             cog.out(
                 f"""
@@ -474,6 +480,16 @@ const {param.C_Type} & {class_name}::default{param.name}() {{
 }}
 """
         )
+        if param.realistic is not None:
+            cog.out(
+                f"""
+{trace_comment()}
+const {param.C_Type} & {class_name}::realistic{param.name}() {{
+    const static {param.C_Type} def = {param.realistic};
+    return def;
+}}
+"""
+            )
         cog.out(
             f"""
 {trace_comment()}
@@ -826,11 +842,16 @@ class Param:
     # session_only: holds for the running session, never stored: a value a
     # parameter file holds is dropped when the file loads, and no save writes
     # one (Base/ParameterSessionOnly.h). Set and read as any other.
+    #
+    # realistic: a second default, for the standard look of the Realistic
+    # shading type. Given for a setting that is a part of that look only; read
+    # as realistic<Name>().
     def __init__(self, name, default, doc="", title="",
                  on_change=False, proxy=None, subpath='',
                  param_name='', no_label=False, property_type=None,
-                 hidden=False, session_only=False):
+                 hidden=False, session_only=False, realistic=None):
         self.name = name
+        self._realistic = realistic
         self.hidden = hidden
         self.session_only = session_only
         self.param_name = param_name if param_name else name
@@ -852,6 +873,18 @@ class Param:
             if '::' not in property_type:
                 property_type = 'App::'+property_type
             self.PropertyType = property_type
+
+    @property
+    def realistic(self):
+        '''The value of the standard Realistic look as C++ text, or None.'''
+        if self._realistic is None:
+            return None
+        # Written the way the subclass writes its default
+        keep, self._default = self._default, self._realistic
+        try:
+            return self.default
+        finally:
+            self._default = keep
 
     @property
     def is_text(self):

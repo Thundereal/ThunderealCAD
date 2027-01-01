@@ -121,6 +121,8 @@ public:
     /// runs a live session of the engine ExternalRenderType names
     /// (View3DInventorViewer::syncExternalShading).
     App::PropertyEnumeration ShadingType;
+    /// Whether the scene is lit by its environment: Realistic or External
+    bool hasRealisticShading() const;
     /// Which external renderer the External shading model hands the
     /// view to. Only Cycles exists today; the property exists so the
     /// choice has a place to live when a second one does. Beside

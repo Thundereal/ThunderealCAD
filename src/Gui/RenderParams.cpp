@@ -3737,6 +3737,12 @@ const bool & RenderParams::defaultTemporalAccum() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const bool & RenderParams::realisticTemporalAccum() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 void RenderParams::setTemporalAccum(const bool &v) {
     instance()->handle->SetBool("TemporalAccum",v);
     instance()->TemporalAccum = v;
@@ -4475,6 +4481,12 @@ const bool & RenderParams::defaultAO() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const bool & RenderParams::realisticAO() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 void RenderParams::setAO(const bool &v) {
     instance()->handle->SetBool("AO",v);
     instance()->AO = v;
@@ -4532,6 +4544,12 @@ long RenderParams::getAOMethod() {
 // Auto generated code (Tools/params_utils.py:define)
 const long & RenderParams::defaultAOMethod() {
     const static long def = 0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const long & RenderParams::realisticAOMethod() {
+    const static long def = 1;
     return def;
 }
 
@@ -5236,6 +5254,12 @@ const long & RenderParams::defaultPBREnvPreset() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const long & RenderParams::realisticPBREnvPreset() {
+    const static long def = 0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 void RenderParams::setPBREnvPreset(const long &v) {
     instance()->handle->SetInt("PBREnvPreset",v);
     instance()->PBREnvPreset = v;
@@ -5260,6 +5284,12 @@ double RenderParams::getPBREnvIntensity() {
 // Auto generated code (Tools/params_utils.py:define)
 const double & RenderParams::defaultPBREnvIntensity() {
     const static double def = 1.0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & RenderParams::realisticPBREnvIntensity() {
+    const static double def = 0.6;
     return def;
 }
 
@@ -5360,6 +5390,12 @@ const bool & RenderParams::defaultPBREnvBackground() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const bool & RenderParams::realisticPBREnvBackground() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 void RenderParams::setPBREnvBackground(const bool &v) {
     instance()->handle->SetBool("PBREnvBackground",v);
     instance()->PBREnvBackground = v;
@@ -5384,6 +5420,12 @@ double RenderParams::getPBREnvBackgroundBrightness() {
 // Auto generated code (Tools/params_utils.py:define)
 const double & RenderParams::defaultPBREnvBackgroundBrightness() {
     const static double def = 1.0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & RenderParams::realisticPBREnvBackgroundBrightness() {
+    const static double def = 2.08;
     return def;
 }
 
@@ -5414,6 +5456,12 @@ double RenderParams::getPBREnvBlur() {
 // Auto generated code (Tools/params_utils.py:define)
 const double & RenderParams::defaultPBREnvBlur() {
     const static double def = 0.25;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & RenderParams::realisticPBREnvBlur() {
+    const static double def = 0.6;
     return def;
 }
 
@@ -6276,6 +6324,12 @@ const bool & RenderParams::defaultLight() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const bool & RenderParams::realisticLight() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 void RenderParams::setLight(const bool &v) {
     instance()->handle->SetBool("Light",v);
     instance()->Light = v;
@@ -6300,6 +6354,12 @@ double RenderParams::getLightIntensity() {
 // Auto generated code (Tools/params_utils.py:define)
 const double & RenderParams::defaultLightIntensity() {
     const static double def = 0.8;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & RenderParams::realisticLightIntensity() {
+    const static double def = 2.0;
     return def;
 }
 
@@ -6334,6 +6394,12 @@ const double & RenderParams::defaultLightDirectionX() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const double & RenderParams::realisticLightDirectionX() {
+    const static double def = -0.1162;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 void RenderParams::setLightDirectionX(const double &v) {
     instance()->handle->SetFloat("LightDirectionX",v);
     instance()->LightDirectionX = v;
@@ -6360,6 +6426,12 @@ double RenderParams::getLightDirectionY() {
 // Auto generated code (Tools/params_utils.py:define)
 const double & RenderParams::defaultLightDirectionY() {
     const static double def = -1.0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & RenderParams::realisticLightDirectionY() {
+    const static double def = 0.659;
     return def;
 }
 
@@ -6394,6 +6466,12 @@ const double & RenderParams::defaultLightDirectionZ() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const double & RenderParams::realisticLightDirectionZ() {
+    const static double def = -0.7431;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 void RenderParams::setLightDirectionZ(const double &v) {
     instance()->handle->SetFloat("LightDirectionZ",v);
     instance()->LightDirectionZ = v;
@@ -6418,6 +6496,12 @@ unsigned long RenderParams::getLightColor() {
 // Auto generated code (Tools/params_utils.py:define)
 const unsigned long & RenderParams::defaultLightColor() {
     const static unsigned long def = 0xF0FDFFFF;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const unsigned long & RenderParams::realisticLightColor() {
+    const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 

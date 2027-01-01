@@ -83,6 +83,7 @@
 #include "Renderer/CyclesRenderer.h"
 #include "Renderer/Renderer.h"
 #include "Renderer/SceneServer.h"
+#include "RealisticLook.h"
 #include "RenderParams.h"
 #include "MirrorViewer.h"
 #include "NaviCube.h"
@@ -206,8 +207,16 @@ protected:
     void onChanged(const App::Property *prop) override
     {
         App::PropertyContainer::onChanged(prop);
-        if (changed)
-            changed();
+        // Until the source listens, the settings are only being made
+        if (!changed)
+            return;
+        Gui::RealisticLook::onChanged(this, prop);
+        // A page has no shading type, only this switch
+        if (prop == getPropertyByName("Render_PBR")) {
+            Gui::RealisticLook::apply(
+                this, static_cast<const App::PropertyBool *>(prop)->getValue());
+        }
+        changed();
     }
 };
 

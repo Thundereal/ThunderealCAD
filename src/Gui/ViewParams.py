@@ -469,7 +469,7 @@ Params = [
        "Whether to show auto generated ground face. You can specify you own ground\n"
        "object by changing its view property 'ShadowStyle' to 'Shadowed', meaning\n"
        "that it will only receive but not cast shadow.",
-       title='Show ground'),
+       realistic=True, title='Show ground'),
     ParamBool('ShadowGroundBackFaceCull',  True,
        "Whether to show the ground when viewing from under the ground face",
        title='Ground back face culling'),
@@ -498,7 +498,7 @@ Params = [
        "\n"
        "A drawn ground ignores it -- there the shadow is the ground shaded,\n"
        "and how dark it goes is a matter of the light.",
-       title='Shadow transparency', proxy=ParamSpinBox(0.0, 1.0, 0.1)),
+       realistic=0.45, title='Shadow transparency', proxy=ParamSpinBox(0.0, 1.0, 0.1)),
     # The long form, kept here; the documentation shown is the short one below.
     # How much of the shadow receiver plane is drawn beside the shadow
     # itself.
@@ -517,7 +517,7 @@ Params = [
        "draws the shadow only, with no ground plane; lower values draw a\n"
        "shaded ground of that transparency. A ground reflection always draws\n"
        "the ground.",
-       title='Ground transparency', proxy=ParamSpinBox(0.0, 1.0, 0.1)),
+       realistic=1.0, title='Ground transparency', proxy=ParamSpinBox(0.0, 1.0, 0.1)),
     ParamBool('ShadowGroundShading',  True,
         "Render ground with shading. If disabled, the ground and the shadow casted\n"
         "on ground will not change shading when viewing in different angle.",
@@ -530,7 +530,7 @@ Params = [
         "Specifies the blur raidus of the shadow edge. Higher number will result in\n"
         "slower rendering speed on scene change. Use a lower 'Precision' value to\n"
         "counter the effect.",
-        title='Smooth border'),
+        realistic=90, title='Smooth border'),
     ParamInt('ShadowSpreadSize',  0,
         "Specifies the spread size for a soft shadow. The resulting spread size is\n"
         "dependent on the model scale",

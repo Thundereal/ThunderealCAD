@@ -42,6 +42,7 @@
 #include "Document.h"
 #include "Command.h"
 #include "Action.h"
+#include "RealisticLook.h"
 #include "ViewParams.h"
 #include "ViewProviderSavedView.h"
 #include "ViewProviderSavedViewPy.h"
@@ -222,6 +223,9 @@ static bool isViewRenderProperty(const char *name)
 {
     if (!name || Gui::isLocalRenderProperty(name))
         return false;
+    // Whose values they are is noted beside them (RealisticLook), not pasted
+    if (boost::equals(name, Gui::RealisticLook::userListName()))
+        return false;
     return boost::starts_with(name, "Render_")
         || boost::starts_with(name, "RenderShadow_")
         || boost::starts_with(name, "Light_")
@@ -367,6 +371,10 @@ void ViewProviderSavedView::apply(CaptureOptions options)
         }
 
         if (options & CaptureOption::RenderSettings) {
+            RealisticLook::ProgramChange programChange;
+            // Before the paste, which a saved view from before the list needs
+            const auto users = RealisticLook::userValues(obj);
+            std::vector<std::string> carried;
             for (const auto &name : obj->getDynamicPropertyNames()) {
                 if (!isViewRenderProperty(name.c_str()))
                     continue;
@@ -381,8 +389,13 @@ void ViewProviderSavedView::apply(CaptureOptions options)
                                                  prop->getDocumentation());
                 if (!p || p->getTypeId() != prop->getTypeId())
                     continue;
+                carried.push_back(name);
                 p->Paste(*prop);
             }
+            // The settings of the realistic look that nobody had set there
+            // follow the shading this view has
+            if (!carried.empty())
+                RealisticLook::afterSavedView(view, carried, users, view->hasRealisticShading());
         }
 
         // A saved view captured before stage 4d hands the view a
@@ -531,6 +544,12 @@ void ViewProviderSavedView::capture(CaptureOptions options)
                 auto p = obj->getProperty(prop->getTypeId(), prop->getName(),
                                           "RenderSettings", true);
                 p->Paste(*prop);
+            }
+            if (auto p = Base::freecad_dynamic_cast<App::PropertyStringList>(
+                        obj->getProperty(App::PropertyStringList::getClassTypeId(),
+                                         RealisticLook::userListName(), "RenderSettings", true))) {
+                p->setValues(RealisticLook::userValues(view));
+                p->setStatus(App::Property::Hidden, true);
             }
         }
 

@@ -1139,7 +1139,7 @@ Params = [
     # nothing more. On a laptop or a tablet that is battery, which is
     # why this is off by default and why it does not travel in a saved
     # document.
-    ParamBool('TemporalAccum',  False, title='Idle temporal accumulation',
+    ParamBool('TemporalAccum',  False, realistic=True, title='Idle temporal accumulation',
         doc="Keep refining the image while the camera holds still: each further\n"
             "frame is shifted by a fraction of a pixel and averaged in, which\n"
             "smooths what multisampling cannot (highlights, ambient occlusion,\n"
@@ -1480,14 +1480,14 @@ Params = [
             "view. Leave it off. With the 'Occlusion culling' setting on, it turns culling off "
             "and on for stretches of frames, which makes the frame rate uneven, and logs in the "
             "report view whether culling is worth it."),
-    ParamBool('AO',  False, title='Ambient occlusion',
+    ParamBool('AO',  False, realistic=True, title='Ambient occlusion',
         doc="Enable screen space ambient occlusion of the experimental render\n"
         "engine (render cache mode 3 with a selected renderer type)."),
     ParamBool('Shadow',  True, title='Shadow',
         doc="Draw the shadows that the scene light casts. Off keeps the light itself, and "
             "also takes away light shafts and caustics, which are made from the shadows. "
             "Does nothing unless \"Shadows\" in the shading panel switches the light on."),
-    ParamInt('AOMethod',  0, title='AO method',
+    ParamInt('AOMethod',  0, realistic=1, title='AO method',
         proxy=ParamComboBox(items=['SSAO (hemisphere)', 'GTAO (horizon)']),
         doc="Ambient occlusion algorithm. 0 = classic hemisphere-kernel\n"
         "SSAO (screen-space depth-difference sampling). 1 = GTAO\n"
@@ -1730,14 +1730,14 @@ Params = [
     # the way round; the one to pick when the SIDES of a subject
     # matter, since every other environment here puts a floor under
     # it and a standing wall reflects the floor.
-    ParamInt('PBREnvPreset',  1, title='Environment',
+    ParamInt('PBREnvPreset',  1, realistic=0, title='Environment',
         proxy=ParamComboBox(items=['Studio', 'Gradient', 'Overcast',
                                    'Sunset', 'Interior', 'Light tent']),
         doc="Built-in environment that lights the scene when no environment image\n"
             "is set: Gradient (the default, the most even), Interior, Studio,\n"
             "Overcast, Sunset or Light tent. They differ in contrast and structure,\n"
             "not in brightness, so one exposure suits them all."),
-    ParamFloat('PBREnvIntensity',  1.0, title='Environment brightness',
+    ParamFloat('PBREnvIntensity',  1.0, realistic=0.6, title='Environment brightness',
         doc="Brightness of the image based lighting environment."),
     # The long form, kept here; the documentation shown is the short one below.
     # Image file used as the image based lighting environment,
@@ -1811,7 +1811,7 @@ Params = [
     # is nothing in the frame for the eye to reconcile it against.
     # Affects nothing outside physically based shading -- the
     # Classic and Matcap models keep the background gradient.
-    ParamBool('PBREnvBackground', True, title='Environment background',
+    ParamBool('PBREnvBackground', True, realistic=True, title='Environment background',
         doc="Show the lighting environment as the view background while physically\n"
             "based shading is active, so reflections have a visible source. Other\n"
             "shading models keep the background gradient."),
@@ -1850,11 +1850,11 @@ Params = [
     # A factor on PBREnvIntensity and not a brightness beside it: what a
     # view or a file says of the environment's brightness keeps showing as
     # it did, and who never asks for more has one number, as before.
-    ParamFloat('PBREnvBackgroundBrightness',  1.0, title='Background brightness',
+    ParamFloat('PBREnvBackgroundBrightness',  1.0, realistic=2.08, title='Background brightness',
         doc="How bright the environment is drawn as the background, 1 being as bright "
             "as it lights the model. Only the background is affected, so a lamp can "
             "show its shadows in a dim room with a bright background."),
-    ParamFloat('PBREnvBlur',  0.25, title='Environment background blur',
+    ParamFloat('PBREnvBlur',  0.25, realistic=0.6, title='Environment background blur',
         doc="How far out of focus the environment is drawn as the background, 0 to\n"
             "1. 0 is as sharp as it was baked. Only the background is affected:\n"
             "lighting and reflections always read the sharp environment."),
@@ -1990,26 +1990,26 @@ Params = [
     #
     # Off by default. A light found in the traversal (an SoSpotLight or
     # SoShadowDirectionalLight of the document) still wins when one is there.
-    ParamBool('Light',  False, title='Renderer scene light',
+    ParamBool('Light',  False, realistic=True, title='Renderer scene light',
         doc="Light the scene with one light that can cast shadows, described by the Light "
             "settings below: the same switch as \"Shadows\" in the shading panel. Shadows, "
             "light shafts and the sun disc need it. A spot light that the document itself "
             "contains is taken instead."),
-    ParamFloat('LightIntensity',  0.8, title='Light intensity',
+    ParamFloat('LightIntensity',  0.8, realistic=2.0, title='Light intensity',
         doc="Brightness of the renderer's own scene light."),
-    ParamFloat('LightDirectionX',  -1.0,
+    ParamFloat('LightDirectionX',  -1.0, realistic=-0.1162,
         doc = "X component of the direction the render engine's own scene light\n"
               "shines along, in world coordinates. A direction of zero length\n"
               "falls back to (-1, -1, -1)."),
-    ParamFloat('LightDirectionY',  -1.0,
+    ParamFloat('LightDirectionY',  -1.0, realistic=0.659,
         doc = "Y component of the direction the render engine's own scene light\n"
               "shines along, in world coordinates. A direction of zero length\n"
               "falls back to (-1, -1, -1)."),
-    ParamFloat('LightDirectionZ',  -1.0,
+    ParamFloat('LightDirectionZ',  -1.0, realistic=-0.7431,
         doc = "Z component of the direction the render engine's own scene light\n"
               "shines along, in world coordinates. A direction of zero length\n"
               "falls back to (-1, -1, -1)."),
-    ParamHex('LightColor',  0xf0fdffff, title='Light color', proxy=ParamColor(),
+    ParamHex('LightColor',  0xf0fdffff, realistic=0xffffffff, title='Light color', proxy=ParamColor(),
         doc="Colour of the renderer's own scene light."),
     ParamBool('LightSpot',  False, title='Use spot light',
         doc="Make the renderer's own light a spot rather than a directional\n"

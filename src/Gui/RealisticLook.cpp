@@ -27,6 +27,8 @@
 # include <cmath>
 # include <functional>
 # include <string>
+# include <cstring>
+# include <sstream>
 # include <vector>
 #endif
 
@@ -70,6 +72,18 @@ bool contains(const std::vector<std::string> &names, const char *name)
     return std::find(names.begin(), names.end(), name) != names.end();
 }
 
+/// The settings whose preference the user has set from a realistic view
+std::vector<std::string> notedPreferences()
+{
+    std::vector<std::string> names;
+    std::istringstream stream(RenderParams::getRealisticSetByUser());
+    for (std::string name; std::getline(stream, name, ';');) {
+        if (!name.empty())
+            names.push_back(name);
+    }
+    return names;
+}
+
 bool same(const Base::Vector3d &a, const Base::Vector3d &b)
 {
     return same(a.x, b.x) && same(a.y, b.y) && same(a.z, b.z);
@@ -90,8 +104,9 @@ Setting setting(const char *name, std::function<ValueT()> preference,
                 if (!p)
                     return;
                 const ValueT preferred = preference();
-                const ValueT value =
-                    on && (useStandard || same(preferred, standard)) ? realistic : preferred;
+                const bool users = !useStandard
+                    && (!same(preferred, standard) || contains(notedPreferences(), name));
+                const ValueT value = on && !users ? realistic : preferred;
                 if (!same(p->getValue(), value))
                     p->setValue(value);
             },
@@ -260,12 +275,27 @@ void RealisticLook::useStandard(App::PropertyContainer *view)
 {
     if (!view)
         return;
+    RenderParams::setRealisticSetByUser("");
     {
         ProgramChange guard;
         if (auto list = needUserList(view))
             list->setValues(std::vector<std::string>(1, StandardMark));
     }
     apply(view, true);
+}
+
+void RealisticLook::notePreference(const char *name)
+{
+    const auto &all = settings();
+    const bool known = std::any_of(all.begin(), all.end(), [name](const Setting &it) {
+        return std::strcmp(it.name, name) == 0;
+    });
+    if (!known || contains(notedPreferences(), name))
+        return;
+    std::string names = RenderParams::getRealisticSetByUser();
+    if (!names.empty())
+        names += ';';
+    RenderParams::setRealisticSetByUser(names + name);
 }
 
 bool RealisticLook::hasUserValues(const App::PropertyContainer *view)

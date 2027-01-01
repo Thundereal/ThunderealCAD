@@ -157,6 +157,7 @@ public:
     std::atomic<bool> PBR;
     std::atomic<double> PBRMetallic;
     std::atomic<double> PBRRoughness;
+    std::string RealisticSetByUser;
     std::atomic<bool> PlainPartLook;
     std::atomic<bool> PBRFromSpecular;
     std::atomic<long> ShininessMapping;
@@ -435,6 +436,8 @@ public:
         funcs["PBRMetallic"] = &RenderParamsP::updatePBRMetallic;
         PBRRoughness = this->handle->GetFloat("PBRRoughness", 0.0);
         funcs["PBRRoughness"] = &RenderParamsP::updatePBRRoughness;
+        RealisticSetByUser = this->handle->GetASCII("RealisticSetByUser", "");
+        funcs["RealisticSetByUser"] = &RenderParamsP::updateRealisticSetByUser;
         PlainPartLook = this->handle->GetBool("PlainPartLook", false);
         funcs["PlainPartLook"] = &RenderParamsP::updatePlainPartLook;
         PBRFromSpecular = this->handle->GetBool("PBRFromSpecular", true);
@@ -995,6 +998,12 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePBRRoughness(RenderParamsP *self) {
         self->PBRRoughness = self->handle->GetFloat("PBRRoughness", 0.0);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateRealisticSetByUser(RenderParamsP *self) {
+        auto v = self->handle->GetASCII("RealisticSetByUser", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->RealisticSetByUser = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePlainPartLook(RenderParamsP *self) {
@@ -1854,6 +1863,9 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
         .setTitle("Roughness")
         .setDoc("Roughness of physically based shaded surfaces, 0 to 1.\n"
 "Zero means automatic (derived from each material's shininess)."),
+    App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "RealisticSetByUser", "RealisticSetByUser", App::ParamInfo::String, "")
+        .setTitle("Settings kept in Realistic")
+        .setDoc("The settings that were changed in the shading panel of a realistic view. New realistic views take them from the preferences."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PlainPartLook", "PlainPartLook", App::ParamInfo::Bool, false)
         .setTitle("Look for parts without a material")
         .setDoc("Draw parts that have neither a material nor an appearance of their own as if they had one: grey parts as aluminium, colored parts as satin plastic. The part itself is not changed. Takes effect with physically based shading."),
@@ -5223,6 +5235,38 @@ void RenderParams::setPBRRoughness(const double &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void RenderParams::removePBRRoughness() {
     instance()->handle->RemoveFloat("PBRRoughness");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *RenderParams::docRealisticSetByUser() {
+    return QT_TRANSLATE_NOOP("RenderParams",
+"The settings that were changed in the shading panel of a realistic view. New realistic views take them from the preferences.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+std::string RenderParams::getRealisticSetByUser() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->RealisticSetByUser;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const std::string & RenderParams::defaultRealisticSetByUser() {
+    const static std::string def = "";
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::setRealisticSetByUser(const std::string &v) {
+    instance()->handle->SetASCII("RealisticSetByUser",v);
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->RealisticSetByUser = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::removeRealisticSetByUser() {
+    instance()->handle->RemoveASCII("RealisticSetByUser");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -1663,6 +1663,10 @@ Params = [
     # bright specular (Steel, Satin, Metalized) shade as nearly
     # black. Anything authored stands: a stated metalness, a PBR
     # appearance, a metallic-roughness map.
+    # Not on any page: kept by RealisticLook.
+    ParamString('RealisticSetByUser', '', title='Settings kept in Realistic',
+        doc="The settings that were changed in the shading panel of a realistic view. "
+            "New realistic views take them from the preferences."),
     ParamBool('PlainPartLook',  False, realistic=True, title='Look for parts without a material',
         doc="Draw parts that have neither a material nor an appearance of their own as if they "
             "had one: grey parts as aluminium, colored parts as satin plastic. The part itself "

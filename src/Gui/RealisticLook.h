@@ -49,7 +49,9 @@ namespace Gui {
  * such property and writes nothing.
  *
  * A preference that is not at the program's default goes before the look too,
- * unless useStandard() was asked for.
+ * unless useStandard() was asked for. So does one that the user has set in the
+ * shading panel of a realistic view, whatever its value: notePreference()
+ * keeps those by name in the hidden preference RealisticSetByUser.
  *
  * The container is a 3D view or what stands in for one (a served page).
  */
@@ -59,7 +61,12 @@ namespace RealisticLook {
 /// \a on false the ordinary ones
 GuiExport void apply(App::PropertyContainer *view, bool on);
 
-/// Forget what the user has set and give the view the whole look
+/// The user has changed the preference behind this setting from a realistic
+/// view: it is the user's from now on, at the program's default too
+GuiExport void notePreference(const char *name);
+
+/// Forget what the user has set, here and by notePreference(), and give the
+/// view the whole look
 GuiExport void useStandard(App::PropertyContainer *view);
 
 /// The name of the property that keeps the names

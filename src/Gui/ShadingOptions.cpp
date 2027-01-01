@@ -518,6 +518,7 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
                                                        "PBREnvBlur"))
             prop->setValue(double(value) / 100.0);
         RenderParams::setPBREnvBlur(double(value) / 100.0);
+        notePreference("PBREnvBlur");
     });
     connect(envBrightSlider, &QSlider::valueChanged, this, [this](int value) {
         envBrightValue->setText(tr("%1 %").arg(value));
@@ -527,6 +528,7 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
                                                        "PBREnvBackgroundBrightness"))
             prop->setValue(double(value) / 100.0);
         RenderParams::setPBREnvBackgroundBrightness(double(value) / 100.0);
+        notePreference("PBREnvBackgroundBrightness");
     });
     connect(envEmbedCheck, &QCheckBox::toggled, this, [this](bool on) {
         setFlag("PBREnvEmbed", on, &RenderParams::setPBREnvEmbed);
@@ -553,6 +555,7 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
                                                             "PBREnvPreset"))
             prop->setValue(long(index));
         RenderParams::setPBREnvPreset(long(index));
+        notePreference("PBREnvPreset");
     });
     connect(matcapCombo, qOverload<int>(&QComboBox::currentIndexChanged),
             this, [this](int index) {
@@ -676,6 +679,7 @@ void ShadingOptionsWidget::setShadow(bool on)
     if (auto prop = renderProp<App::PropertyBool>(view, "Light"))
         prop->setValue(on);
     RenderParams::setLight(on);
+    notePreference("Light");
     // The map follows the light on, and is left alone otherwise:
     // Render_Shadow drops the map while keeping the scene lit, which is
     // a state worth being able to hold.
@@ -972,8 +976,17 @@ void ShadingOptionsWidget::setFlag(const char *name, bool value,
         return;
     if (auto prop = renderProp<App::PropertyBool>(activeView(), name))
         prop->setValue(value);
-    if (pref)
+    if (pref) {
         pref(value);
+        notePreference(name);
+    }
+}
+
+void ShadingOptionsWidget::notePreference(const char *name) const
+{
+    auto view = qobject_cast<View3DInventor*>(Application::Instance->activeView());
+    if (view && view->hasRealisticShading())
+        RealisticLook::notePreference((std::string("Render_") + name).c_str());
 }
 
 QString ShadingOptionsWidget::envImageToolTip(const QString &current) const

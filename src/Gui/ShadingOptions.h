@@ -139,6 +139,9 @@ private:
     /// What the "Image..." entry says on hover: how to choose a file
     /// that works, with \a current named above it when there is one.
     QString envImageToolTip(const QString &current = QString()) const;
+    /// The preference behind a setting of the active view was written: in a
+    /// realistic view the next one is to have it too (RealisticLook).
+    void notePreference(const char *name) const;
     /// Ask for an environment image and hand it to Render_PBREnvImage.
     /// Cancelling leaves the preset that is in effect selected. Closes
     /// the menu and queues openEnvImage(): a modal dialog raised while

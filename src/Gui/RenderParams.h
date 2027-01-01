@@ -1507,6 +1507,18 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter RealisticSetByUser
+    ///
+    /// The settings that were changed in the shading panel of a realistic view. New realistic views take them from the preferences.
+    static std::string getRealisticSetByUser();
+    static const std::string & defaultRealisticSetByUser();
+    static void removeRealisticSetByUser();
+    static void setRealisticSetByUser(const std::string &v);
+    static const char *docRealisticSetByUser();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter PlainPartLook
     ///
     /// Draw parts that have neither a material nor an appearance of their own as if they had one: grey parts as aluminium, colored parts as satin plastic. The part itself is not changed. Takes effect with physically based shading.

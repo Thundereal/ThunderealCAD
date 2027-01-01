@@ -4057,6 +4057,14 @@ fc_add_gui_test(GuiReadbackChromeAfterPicture_noknob_tests_run
                 readback-chrome-after-picture.py --timeout 240)
 set_property(TEST GuiReadbackChromeAfterPicture_noknob_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
+# A view left alone after one change refines its picture by itself and then is quiet, with
+# frames shared with the window and with copies (register 1682).
+fc_add_gui_test(GuiStillViewIsRefined_tests_run
+                still-view-is-refined.py --timeout 240)
+fc_add_gui_test(GuiStillViewIsRefined_copies_tests_run
+                still-view-is-refined.py --timeout 240)
+set_property(TEST GuiStillViewIsRefined_copies_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
 # A view closed by an event handled while something waits for its picture: the wait ends in
 # an error that says so, with a render backend and without (register 1640).
 fc_add_gui_test(GuiViewClosedWhileWaited_tests_run

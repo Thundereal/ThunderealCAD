@@ -445,6 +445,16 @@ def direction_off():
     FreeCADGui.Selection.clearSelection()
 
 
+def handle_at():
+    """Where the handle stands"""
+    from pivy import coin
+    search = coin.SoSearchAction()
+    search.setName(coin.SbName("LightManipulator"))
+    search.apply(S["active"].getViewer().getSoRenderManager().getSceneGraph())
+    return FreeCAD.Vector(*search.getPath().getTail().getChild(0).getField(
+        "translation").getValue().getValue())
+
+
 def end_on():
     """The light as it is before anyone turns it, straight away from the eye: the arrow is seen
     end on, a dot, and the handle is there to be seen and dragged all the same (1637)"""
@@ -483,8 +493,35 @@ def end_on():
               angle(now, FreeCAD.Vector(0, 0, -1)) > 5.0
               and active.getCameraOrientation().isSame(camera, 1e-6), now)
         on_screen("end-on-dragged")
+    # and by the dot itself, a little beside its middle: the stock handle has a ball there,
+    # which moves it aside and turns nothing
     child(menu(), QtWidgets.QPushButton, "LightDirectionButton").click()
     settle(0.3)
+    for dx, dy in ((2, -3), (-3, 2)):
+        active.Light_HeadlightDirection = FreeCAD.Vector(0, 0, -1)
+        settle(0.3)
+        child(menu(), QtWidgets.QPushButton, "LightDirectionButton").click()
+        settle(0.8)
+        placed = handle_at()
+        start = QtCore.QPoint(int(round(cx)) + dx, int(round(cy)) + dy)
+        QTest.mouseMove(gl, start)
+        settle(0.1)
+        QTest.mousePress(gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, start)
+        settle(0.1)
+        for i in range(1, 9):
+            QTest.mouseMove(gl, start + QtCore.QPoint(5 * i, 0))
+            settle(0.03)
+        QTest.mouseRelease(gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier,
+                           start + QtCore.QPoint(40, 0))
+        settle(0.4)
+        now = prop(active, "Light_HeadlightDirection")
+        check("the arrow's head end on, pressed %d, %d beside its middle, follows the mouse" % (
+              dx, dy), now.x > 0.2 and now.z < -0.2, now)
+        check("and the handle has not moved aside", (handle_at() - placed).Length < 1e-4,
+              "%s, then %s" % (placed, handle_at()))
+        child(menu(), QtWidgets.QPushButton, "LightDirectionButton").click()
+        settle(0.3)
+    FreeCADGui.Selection.clearSelection()
     menu().close()
 
 

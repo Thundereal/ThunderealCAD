@@ -403,10 +403,11 @@ struct EditData {
             widest = std::max(widest, CurveWidth[cls]);
             // upstream draws its patterns at twice their length; a visual
             // layer's pattern is drawn as it always was here
-            if (s % 2)
-                set(CurveSets[s].style, CurveWidth[cls] * pixelScalingFactor, LayerPattern, 1);
-            else
-                set(CurveSets[s].style, CurveWidth[cls] * pixelScalingFactor, CurvePattern[cls], 2);
+            const float width = CurveWidth[cls] * pixelScalingFactor;
+            const unsigned int pattern = s % 2 ? LayerPattern : CurvePattern[cls];
+            const int scale = s % 2 ? 1 : 2;
+            set(CurveSets[s].style, width, pattern, scale);
+            set(CurveSets[s].outlineStyle, width + 2 * outlineWidth(), pattern, scale);
         }
         // the highlight copies cover the curve they highlight, whichever
         if (SelCurvesDrawStyle)
@@ -589,9 +590,82 @@ struct EditData {
     struct CurveStyleSet {
         SoDrawStyle *style = nullptr;
         SoIndexedLineSet *set = nullptr;
+        /// the same curves wider, drawn before all the sets (outlineWidth())
+        SoDrawStyle *outlineStyle = nullptr;
+        SoIndexedLineSet *outlineSet = nullptr;
         /// the curve index of each polyline of the set
         std::vector<int> ids;
     };
+    // A sketch lies over a dark background and a light face at once, and no
+    // one colour reads on both. Its curves and points have an outline that is
+    // dark where they are light and light where they are dark (register 1635).
+    SoMaterial *CurvesOutlineMaterials = nullptr;
+    SoMaterial *PointsOutlineMaterials = nullptr;
+    SoMarkerSet *PointOutlineSet = nullptr;
+    SoMaterial *EditCurvesOutlineMaterials = nullptr;
+    SoDrawStyle *EditCurvesOutlineDrawStyle = nullptr;
+    int32_t outlineMarkerIndex = 0;
+
+    /// how far an outline stands out at each side, in pixels of the screen
+    int outlineWidth() const
+    {
+        return std::max(1, static_cast<int>(std::lround(pixelScalingFactor)));
+    }
+    /// The outlines' colours after those of what they go around. A field is
+    /// written only when it changes, as the styles are.
+    static void matchOutline(const SoMaterial *drawn, SoMaterial *outline)
+    {
+        const int count = drawn->diffuseColor.getNum();
+        const SbColor *colors = drawn->diffuseColor.getValues(0);
+        std::vector<SbColor> wanted;
+        wanted.reserve(count);
+        for (int i = 0; i < count; ++i) {
+            // where black and white stand out alike
+            constexpr float middle = 0.18F;
+            wanted.push_back(Gui::relativeLuminance(colors[i].getPackedValue()) > middle
+                                 ? SbColor(0.1F, 0.1F, 0.1F)
+                                 : SbColor(0.95F, 0.95F, 0.95F));
+        }
+        auto &field = outline->diffuseColor;
+        if (field.getNum() == count && std::equal(wanted.begin(), wanted.end(), field.getValues(0)))
+            return;
+        field.setValues(0, count, wanted.data());
+        field.setNum(count);
+    }
+    void matchOutlines()
+    {
+        matchOutline(CurvesMaterials, CurvesOutlineMaterials);
+        matchOutline(PointsMaterials, PointsOutlineMaterials);
+    }
+    /// The marker below each point after the point's own: none for a point
+    /// that is not drawn, and for the origin's ring, which is seen through
+    void matchPointOutlines()
+    {
+        const int count = PointSet->markerIndex.getNum();
+        std::vector<int32_t> markers(count, outlineMarkerIndex);
+        for (int i = 0; i < count; ++i) {
+            if (PointSet->markerIndex[i] != defaultMarkerIndex)
+                markers[i] = SoMarkerSet::NONE;
+        }
+        auto &field = PointOutlineSet->markerIndex;
+        if (field.getNum() == count && std::equal(markers.begin(), markers.end(), field.getValues(0)))
+            return;
+        field.setValues(0, count, markers.data());
+        field.setNum(count);
+    }
+    void updateOutlineMarker()
+    {
+        // markers come in a fixed set of sizes: the next one up, or the largest
+        auto sizes = Gui::Inventor::MarkerBitmaps::getSupportedSizes("CIRCLE_FILLED");
+        int size = MarkerSize + 2 * outlineWidth();
+        auto it = std::lower_bound(sizes.begin(), sizes.end(), size);
+        if (it != sizes.end())
+            size = *it;
+        else if (!sizes.empty())
+            size = sizes.back();
+        outlineMarkerIndex = Gui::Inventor::MarkerBitmaps::getMarkerIndex("CIRCLE_FILLED", size);
+        matchPointOutlines();
+    }
     static constexpr int CurveSetCount = CurveClassCount * 2;
     std::array<CurveStyleSet, CurveSetCount> CurveSets;
     static int curveSetIndex(CurveClass cls, bool layerPattern)
@@ -4189,12 +4263,22 @@ void ViewProviderSketch::updateEditCurveColor()
             preview->linePattern = style->linePattern.getValue();
         if (preview->linePatternScaleFactor.getValue() != style->linePatternScaleFactor.getValue())
             preview->linePatternScaleFactor = style->linePatternScaleFactor.getValue();
+        SoDrawStyle *outline = edit->EditCurvesOutlineDrawStyle;
+        const float width = style->lineWidth.getValue() + 2 * edit->outlineWidth();
+        if (outline->lineWidth.getValue() != width)
+            outline->lineWidth = width;
+        if (outline->linePattern.getValue() != style->linePattern.getValue())
+            outline->linePattern = style->linePattern.getValue();
+        if (outline->linePatternScaleFactor.getValue() != style->linePatternScaleFactor.getValue())
+            outline->linePatternScaleFactor = style->linePatternScaleFactor.getValue();
     }
     auto &field = edit->EditCurvesMaterials->diffuseColor;
     SbColor *colors = field.startEditing();
     for (int i = 0; i < field.getNum(); ++i)
         colors[i] = color;
     field.finishEditing();
+    if (field.getNum() > 0)
+        EditData::matchOutline(edit->EditCurvesMaterials, edit->EditCurvesOutlineMaterials);
 }
 
 GeometryCreationMode ViewProviderSketch::getGeometryCreationMode() const
@@ -4544,6 +4628,8 @@ void ViewProviderSketch::updateBaseColor()
     edit->PointsMaterials->diffuseColor.finishEditing();
     edit->CurvesCoordinate->point.finishEditing();
     edit->PointsCoordinate->point.finishEditing();
+    edit->matchOutlines();
+    edit->matchPointOutlines();
 
     // colors of the constraints: all of them back to their own, the
     // highlight pass colours the highlighted ones again
@@ -6137,6 +6223,7 @@ void ViewProviderSketch::updateInventorNodeSizes()
     edit->PointSet->markerIndex = edit->defaultMarkerIndex;
     // the one value just written covers every point, so put the origin's back
     applyOriginPointMarker();
+    edit->updateOutlineMarker();
     edit->applyLineStyles();
     // the width and pattern of what the tool is drawing
     updateEditCurveColor();
@@ -7449,6 +7536,11 @@ void ViewProviderSketch::draw(bool temp /*=false*/, bool rebuildinformationlayer
             set->coordIndex.setNum(coords[s].size());
             set->materialIndex.setValues(0, mats[s].size(), mats[s].data());
             set->materialIndex.setNum(mats[s].size());
+            SoIndexedLineSet *outline = edit->CurveSets[s].outlineSet;
+            outline->coordIndex.setValues(0, coords[s].size(), coords[s].data());
+            outline->coordIndex.setNum(coords[s].size());
+            outline->materialIndex.setValues(0, mats[s].size(), mats[s].data());
+            outline->materialIndex.setNum(mats[s].size());
         }
         if (edit->LayerPattern != layerPattern) {
             edit->LayerPattern = layerPattern;
@@ -7463,6 +7555,8 @@ void ViewProviderSketch::draw(bool temp /*=false*/, bool rebuildinformationlayer
 
     edit->CurvesCoordinate->point.finishEditing();
     edit->PointsCoordinate->point.finishEditing();
+    // as many outline colours as there are curves now, before anything is drawn
+    edit->matchOutlines();
 
     // set cross coordinates
     //
@@ -9986,12 +10080,27 @@ void ViewProviderSketch::createEditInventorNodes(void)
     edit->PointsDrawStyle->pointSize = 8 * edit->pixelScalingFactor;
     pointsRoot->addChild(edit->PointsDrawStyle);
 
+    // the points' outline, below them and never picked
+    auto pointsOutlineRoot = new SoSeparator;
+    pointsOutlineRoot->setName("PointsOutlineRoot");
+    auto outlinePickStyle = new SoPickStyle;
+    outlinePickStyle->style = SoPickStyle::UNPICKABLE;
+    pointsOutlineRoot->addChild(outlinePickStyle);
+    edit->PointsOutlineMaterials = new SoMaterial;
+    edit->PointsOutlineMaterials->setName("PointsOutlineMaterials");
+    pointsOutlineRoot->addChild(edit->PointsOutlineMaterials);
+    edit->PointOutlineSet = new SoMarkerSet;
+    edit->PointOutlineSet->setName("PointOutlineSet");
+    pointsOutlineRoot->addChild(edit->PointOutlineSet);
+    pointsRoot->addChild(pointsOutlineRoot);
+
     edit->PointSet = new SoMarkerSet;
     edit->PointSet->setName("PointSet");
     edit->defaultMarkerIndex = Gui::Inventor::MarkerBitmaps::getMarkerIndex("CIRCLE_FILLED", edit->MarkerSize);
     edit->originMarkerIndex = Gui::Inventor::MarkerBitmaps::getMarkerIndex("CIRCLE_LINE", edit->MarkerSize);
     edit->PointSet->markerIndex = edit->defaultMarkerIndex;
     pointsRoot->addChild(edit->PointSet);
+    edit->updateOutlineMarker();
 
     // stuff for the (pre)selected points ++++++++++++++++++++++++++++++++++++++
     // Copies of the highlighted points, in the highlight colours (see
@@ -10050,6 +10159,15 @@ void ViewProviderSketch::createEditInventorNodes(void)
     // "CurvesConstruction...", and "Dashed..." for the layer's.
     static const char *curveClassNames[EditData::CurveClassCount] = {
         "", "Construction", "Internal", "External", "ExternalDefining"};
+    // The outlines come before all of them, so that none lies over a curve,
+    // and are never picked.
+    auto curvesOutlineRoot = new SoSeparator;
+    curvesOutlineRoot->setName("CurvesOutlineRoot");
+    curvesOutlineRoot->addChild(outlinePickStyle);
+    edit->CurvesOutlineMaterials = new SoMaterial;
+    edit->CurvesOutlineMaterials->setName("CurvesOutlineMaterials");
+    curvesOutlineRoot->addChild(edit->CurvesOutlineMaterials);
+    curvesRoot->addChild(curvesOutlineRoot);
     for (int s = 0; s < EditData::CurveSetCount; ++s) {
         auto &curveSet = edit->CurveSets[s];
         std::string name = std::string(s % 2 ? "Dashed" : "") + "Curves" + curveClassNames[s / 2];
@@ -10060,6 +10178,13 @@ void ViewProviderSketch::createEditInventorNodes(void)
         curveSet.set = new SoIndexedLineSet;
         curveSet.set->setName((name + "LineSet").c_str());
         curvesRoot->addChild(curveSet.set);
+
+        curveSet.outlineStyle = new SoDrawStyle;
+        curveSet.outlineStyle->setName((name + "OutlineDrawStyle").c_str());
+        curvesOutlineRoot->addChild(curveSet.outlineStyle);
+        curveSet.outlineSet = new SoIndexedLineSet;
+        curveSet.outlineSet->setName((name + "OutlineLineSet").c_str());
+        curvesOutlineRoot->addChild(curveSet.outlineSet);
     }
 
     // stuff for the selected Curves +++++++++++++++++++++++++++++++++++++++
@@ -10140,10 +10265,23 @@ void ViewProviderSketch::createEditInventorNodes(void)
     edit->EditCurvesDrawStyle = new SoDrawStyle;
     edit->EditCurvesDrawStyle->setName("EditCurvesDrawStyle");
     edit->EditCurvesDrawStyle->lineWidth = 3 * edit->pixelScalingFactor;
-    editCurvesRoot->addChild(edit->EditCurvesDrawStyle);
 
     edit->EditCurveSet = new SoLineSet;
     edit->EditCurveSet->setName("EditCurveLineSet");
+
+    // the same set twice: wider in the outline's colour, then as it is
+    auto editCurvesOutlineRoot = new SoSeparator;
+    editCurvesOutlineRoot->setName("EditCurvesOutlineRoot");
+    edit->EditCurvesOutlineMaterials = new SoMaterial;
+    edit->EditCurvesOutlineMaterials->setName("EditCurvesOutlineMaterials");
+    editCurvesOutlineRoot->addChild(edit->EditCurvesOutlineMaterials);
+    edit->EditCurvesOutlineDrawStyle = new SoDrawStyle;
+    edit->EditCurvesOutlineDrawStyle->setName("EditCurvesOutlineDrawStyle");
+    editCurvesOutlineRoot->addChild(edit->EditCurvesOutlineDrawStyle);
+    editCurvesOutlineRoot->addChild(edit->EditCurveSet);
+    editCurvesRoot->addChild(editCurvesOutlineRoot);
+
+    editCurvesRoot->addChild(edit->EditCurvesDrawStyle);
     editCurvesRoot->addChild(edit->EditCurveSet);
 
     ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/View");
@@ -11124,6 +11262,7 @@ void ViewProviderSketch::setOriginPointMarker(bool hollow)
 
     edit->originPointMarkerHollow = hollow;
     applyOriginPointMarker();
+    edit->matchPointOutlines();
 }
 
 void ViewProviderSketch::applyOriginPointMarker()

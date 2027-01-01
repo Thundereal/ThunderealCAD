@@ -209,6 +209,10 @@ namespace Gui {
 /// view draws with one projection and picks with another.
 GuiExport SbViewVolume getMappedViewVolume(const SoCamera *camera, float aspect);
 
+/// How light a packed RGBA colour is to the eye, 0 to 1 (WCAG's relative
+/// luminance). Black and white stand out alike against 0.18.
+GuiExport double relativeLuminance(unsigned long packed);
+
 /// Whether the 3D view's background, as the View preferences set it (the
 /// mean relative luminance of its colours), is light: what the sketch's
 /// dimensions and the on-view values pick their outline colour by.

@@ -44,6 +44,45 @@ class TestPad(unittest.TestCase):
         self.Doc.recompute()
         self.assertEqual(len(self.Pad.Shape.Faces), 6)
 
+    def testOpenProfileSaysSo(self):
+        # Where open wires are what makes no face, the error says it, and not
+        # that the face maker's "result shape is null"
+        def line(sketch, *points):
+            for start, end in zip(points, points[1:]):
+                sketch.addGeometry(
+                    Part.LineSegment(Base.Vector(*start, 0), Base.Vector(*end, 0))
+                )
+
+        said = "The profile is not closed."
+        bent = ((20, 0), (29, 0), (29, 9))
+        cases = (
+            # what is drawn, the error with several faces allowed, and as one
+            ("a line", (((0, 0), (9, 0)),), said, said),
+            ("three sides", (((0, 0), (9, 0), (9, 9), (0, 9)),), said, said),
+            ("two open", (((0, 0), (9, 0), (9, 9)), bent), said, said),
+            # the open wire is passed over, or stops it
+            ("one of each", (((0, 0), (9, 0), (9, 9), (0, 0)), bent), "Valid", said),
+            ("closed", (((0, 0), (9, 0), (9, 9), (0, 0)),), "Valid", "Valid"),
+        )
+        for name, runs, several, single in cases:
+            sketch = self.Doc.addObject("Sketcher::SketchObject", "Sketch")
+            for run in runs:
+                line(sketch, *run)
+            for multi, expected in ((True, several), (False, single)):
+                with self.subTest(profile=name, AllowMultiFace=multi):
+                    pad = self.Doc.addObject("PartDesign::Pad", "Pad")
+                    pad.Profile = sketch
+                    pad.AllowMultiFace = multi
+                    self.Doc.recompute()
+                    self.assertEqual(pad.getStatusString(), expected)
+        # not closed is not said of what is closed and fails for another reason
+        sketch = self.Doc.addObject("Sketcher::SketchObject", "Empty")
+        pad = self.Doc.addObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        self.Doc.recompute()
+        self.assertFalse(pad.isValid())
+        self.assertNotEqual(pad.getStatusString(), said)
+
     def testSketchOnPlane(self):
         self.Body = self.Doc.addObject('PartDesign::Body','Body')
         self.PadSketch = self.Doc.addObject('Sketcher::SketchObject','SketchPad')

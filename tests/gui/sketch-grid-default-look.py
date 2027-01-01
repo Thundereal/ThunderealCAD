@@ -2,7 +2,8 @@
 
 The grid was too strong on a dark background and hardly to be seen on a light one: one grey for
 both, 60% transparent. It has a colour for each now, chosen by the view's background as the
-constraints' colours are, and is opaque: the minor lines dotted, the major ones dashed.
+constraints' colours are: the minor lines dotted, the major ones dashed. It was opaque at
+first; on a light face that was stronger than the sketch, and it is 60% transparent (1635).
 
 Claims, with GT_GRID_LOOK naming the settings the program was started from:
   - none, "fresh": the new look, on a dark background and on a light one, and it follows a
@@ -73,7 +74,7 @@ def grid():
     return None
 
 
-def look(rgb, transparency=0):
+def look(rgb, transparency=60):
     return (("0xaaaa", 1, "%06x" % rgb, transparency), ("0xeeee", 2, "%06x" % rgb, transparency))
 
 
@@ -83,7 +84,7 @@ def wanted(rgb):
     if LOOK == "own":
         return look(OLD, 90)
     if LOOK == "pattern":
-        return ("0xf0f", 1, new, 0), ("0xeeee", 3, new, 0)
+        return ("0xf0f", 1, new, 60), ("0xeeee", 3, new, 60)
     if LOOK == "colour":
         return ("0xffff", 1, "3366cc", 60), ("0xffff", 2, "%06x" % OLD, 60)
     if LOOK == "again":

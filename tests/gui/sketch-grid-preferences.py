@@ -146,7 +146,7 @@ def forget(hgrp):
 
 def defaults():
     """A new sketch with no grid preference stored: grid on, auto spacing on, dotted minor
-    lines drawn opaque (register 1504; upstream has them solid, 60% transparent)."""
+    lines (register 1504; upstream has them solid), 60% transparent (1635)."""
     doc = FreeCAD.newDocument(DOC + "Defaults")
     sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
     doc.recompute()
@@ -160,8 +160,8 @@ def defaults():
     note("default grid parts: %s" % (parts,))
     check("the default minor line pattern is dotted",
           parts[0][0] == 0xAAAA, "0x%x" % (parts[0][0] or 0))
-    check("the grid is opaque by default",
-          parts[0][3] is not None and abs(parts[0][3]) < 0.01, parts[0][3])
+    check("the grid is 60% transparent by default",
+          parts[0][3] is not None and abs(parts[0][3] - 0.6) < 0.01, parts[0][3])
     FreeCADGui.activeDocument().resetEdit()
     QtCore.QCoreApplication.processEvents()
     FreeCAD.closeDocument(doc.Name)

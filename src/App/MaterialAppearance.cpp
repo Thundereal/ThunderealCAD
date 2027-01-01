@@ -29,6 +29,8 @@
 # include <cstring>
 #endif
 
+#include <Base/SpecularToMetallic.h>
+
 #include "MaterialAppearance.h"
 
 using namespace App;
@@ -540,6 +542,31 @@ MaterialAppearance MaterialAppearance::phongToPbr(const MaterialAppearance& clas
     mat.specularColor.set(1.0f, 1.0f, 1.0f, 0.0f);
     mat.shininess = shininessToRoughness(classic.shininess);
     mat.pbr = true;
+    return mat;
+}
+
+MaterialAppearance MaterialAppearance::phongToPbrAsDrawn(const MaterialAppearance& classic)
+{
+    auto toLinear = [](float c) {
+        return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+    };
+    auto toEncoded = [](float c) {
+        return c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.0f / 2.4f) - 0.055f;
+    };
+    const Color& d = classic.diffuseColor;
+    const Color& s = classic.specularColor;
+    const float diffuse[3] = {toLinear(d.r), toLinear(d.g), toLinear(d.b)};
+    const float specular[3] = {toLinear(s.r), toLinear(s.g), toLinear(s.b)};
+    const Base::MetallicReading read = Base::specularToMetallic(diffuse, specular);
+
+    MaterialAppearance mat = phongToPbr(classic);
+    // The metallic factor is stored in eight bits: less than half a step is none
+    if (read.metallic < 0.5f / 255.0f)
+        return mat;
+    mat.diffuseColor.r = toEncoded(read.base[0]);
+    mat.diffuseColor.g = toEncoded(read.base[1]);
+    mat.diffuseColor.b = toEncoded(read.base[2]);
+    mat.specularColor.a = read.metallic;
     return mat;
 }
 

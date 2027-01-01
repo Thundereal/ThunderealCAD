@@ -339,6 +339,19 @@ public:
      */
     static MaterialAppearance phongToPbr(const MaterialAppearance& classic);
 
+    /** phongToPbr for a surface that is already on the screen
+     *
+     * A Realistic view reads a Phong specular color as metalness where nothing
+     * states one (Render_PBRFromSpecular), so Steel or Gold is drawn as metal
+     * there. This conversion states that reading: metallic and base color by
+     * the renderer's own rule (Base::specularToMetallic). A specular color that
+     * means no metal converts as phongToPbr does, diffuse color untouched.
+     *
+     * Not for a material being written down: the fresh default carries Steel's
+     * specular color, which nobody chose, so setPBR() keeps to phongToPbr.
+     */
+    static MaterialAppearance phongToPbrAsDrawn(const MaterialAppearance& classic);
+
     /** @name PBR readings of one material value
      *
      * The getters degrade gracefully on a Phong value: no metals, and the

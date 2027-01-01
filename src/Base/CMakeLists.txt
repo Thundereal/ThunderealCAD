@@ -365,6 +365,7 @@ SET(FreeCADBase_HPP_SRCS
     TimeInfo.h
     StringUtils.h
     SystemMemory.h
+    SpecularToMetallic.h
     Tools.h
     Tools2D.h
     Tools3D.h

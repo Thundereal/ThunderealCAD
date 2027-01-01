@@ -1713,7 +1713,10 @@ void AppearanceList::convertPBR(bool enable)
         // Tagged with the mode they are in, so the conversion is the
         // value's own; setValues below then reads the new mode off them
         MaterialAppearance mat = getMaterial(i);
-        mat.setPBR(enable);
+        if (enable)
+            mat = MaterialAppearance::phongToPbrAsDrawn(mat);
+        else
+            mat.setPBR(false);
         values.push_back(mat);
     }
     setPBR(enable);

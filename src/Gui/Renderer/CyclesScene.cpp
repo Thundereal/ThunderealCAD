@@ -36,6 +36,7 @@
 #endif
 
 #include <Base/Console.h>
+#include <Base/SpecularToMetallic.h>
 
 #include "kernel/types.h"
 #include "scene/attribute.h"
@@ -86,37 +87,6 @@ void unpackBytes(const uint8_t *p, int n, float out[4], bool managed)
     if (managed)
         for (int i = 0; i < 3; ++i)
             out[i] = srgbToLinear(out[i]);
-}
-
-float perceivedBrightness(const float c[3])
-{
-    return std::sqrt(0.299f * c[0] * c[0] + 0.587f * c[1] * c[1] + 0.114f * c[2] * c[2]);
-}
-
-/// Khronos' specular-glossiness to metallic-roughness solve, the C++
-/// twin of fcBaseFromSpecular in fc_mesh_lighting.sh: the metalness
-/// for which a dielectric f0 of 0.04 and a base colour reproduce the
-/// Phong diffuse/specular pair, then the base recombined from both
-/// readings, trusting the specular one as the surface turns metallic.
-void baseFromSpecular(const float diffuse[3], const float spec[3], float base[3], float &metal)
-{
-    const float dielectric = 0.04f;
-    const float oneMinusSS = 1.0f - std::max({spec[0], spec[1], spec[2]});
-    const float ds = perceivedBrightness(diffuse);
-    const float ss = perceivedBrightness(spec);
-    const float b = ds * oneMinusSS / (1.0f - dielectric) + ss - 2.0f * dielectric;
-    const float c = dielectric - ss;
-    const float disc = std::max(b * b - 4.0f * dielectric * c, 0.0f);
-    metal = ss < dielectric
-        ? 0.0f
-        : std::clamp((-b + std::sqrt(disc)) / (2.0f * dielectric), 0.0f, 1.0f);
-    const float wd = oneMinusSS / (1.0f - dielectric) / std::max(1.0f - metal, 1.0e-4f);
-    const float m2 = metal * metal;
-    for (int i = 0; i < 3; ++i) {
-        const float fromDiffuse = diffuse[i] * wd;
-        const float fromSpec = (spec[i] - dielectric * (1.0f - metal)) / std::max(metal, 1.0e-4f);
-        base[i] = std::clamp(fromDiffuse + (fromSpec - fromDiffuse) * m2, 0.0f, 1.0f);
-    }
 }
 
 /// Phong shininess (0..1) to GGX roughness, as BGFXView::
@@ -1504,7 +1474,11 @@ SceneTranslator::Surface SceneTranslator::resolveSurface(const Material &m,
     // material data (PBRConfig::fromSpecular).
     float metal = m.metallic >= 0.0f ? m.metallic : streamMetal >= 0.0f ? streamMetal : pbr.metallic;
     if (pbr.fromSpecular && m.metallic < 0.0f && streamMetal < 0.0f && pbr.metallic <= 0.0f)
-        baseFromSpecular(diffuse, specular, s.base, metal);
+    {
+        const Base::MetallicReading read = Base::specularToMetallic(diffuse, specular);
+        std::copy(read.base.begin(), read.base.end(), s.base);
+        metal = read.metallic;
+    }
     s.metallic = std::clamp(metal, 0.0f, 1.0f);
 
     float rough = m.roughness >= 0.0f ? m.roughness : streamRough >= 0.0f ? streamRough : pbr.roughness;

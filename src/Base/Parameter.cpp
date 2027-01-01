@@ -1388,7 +1388,8 @@ void ParameterGrp::SetASCII(const char* Name, const char* sValue)
 
     // A pasted text may have characters that no XML has room for: a save throws at one,
     // and none of the settings is written (register 1610)
-    const std::string fitting = fittingXml(sValue);
+    // None at all, as a macro with no picture gives, is an empty one.
+    const std::string fitting = fittingXml(sValue ? sValue : "");
     sValue = fitting.c_str();
 
     bool isNew = false;

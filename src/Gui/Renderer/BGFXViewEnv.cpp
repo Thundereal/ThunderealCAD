@@ -497,44 +497,43 @@ void BGFXView::submitEnvBackground()
     // gentle falloff instead of sitting in the frame as a hard
     // rectangle -- but the same blur is why a Realistic view did not
     // look like the External one standing beside it, and there was no
-    // way to ask for the sharp one. Zero is m_envBgTex as baked, which
-    // is the resolution the path tracer bakes its world at.
+    // way to ask for the sharp one. Zero is as sharp as
+    // m_envBgTex can be shown: as wide as its texels and no wider, so that
+    // they are not seen themselves.
     //
-    // What softening MEANS is a lens (Render::envBlurAngle): the
-    // aperture's cone of directions, convolved in. Reading one mip
-    // level instead was the cheap stand-in for it and looked like one
-    // -- see fs_fc_env.sc -- so the cone is spread over taps here, and
-    // the mip level's job is now only to size each tap's footprint to
-    // the SPACING between them, which is what closes the gaps that
-    // made a wide setting pixelated. The count follows the radius,
-    // measured in base texels, so a narrow aperture stays a couple of
-    // fetches and only a wide one pays for the full 32.
-    float params[4] = {1.0f, 2.0f, 1.0f, std::max(pbrEnvIntensity, 0.0f)};
+    // How wide is a lens's answer (Render::envBlurAngle, which the path
+    // tracer's copy of the background goes by too); the shape is a
+    // Gaussian with the spread of that aperture, half its radius each
+    // way. See fs_fc_env.sc for why not the disc itself.
+    float params[4] = {0.0f, 2.0f, 1.0f, std::max(pbrEnvIntensity, 0.0f)};
     if (ownMap) {
         // Radians a base texel spans at a face's centre, the unit the
         // aperture radius and the mip chain are both measured in.
         constexpr float kTexelAngle = 1.5707963268f / float(kEnvBgSize);
-        const float alpha = Render::envBlurAngle(pbrEnvBlur);
-        const float radius = alpha / kTexelAngle;
-        const int taps = std::clamp(int(std::ceil(2.0f * radius)), 1, 32);
-        if (taps <= 1) {
-            // Narrower than a texel: nothing for a second tap to find,
-            // and the base level is already the answer.
-            params[1] = 0.0f;
-        }
-        else {
-            params[0] = std::cos(alpha);
-            // Spacing of N points spread over a disc of this radius,
-            // as a mip level: one tap then covers exactly the ground
-            // between it and the next.
-            params[1] = std::clamp(
-                std::log2(std::max(2.0f * radius / std::sqrt(float(taps)),
-                                   1.0f)),
-                0.0f, float(std::max(m_envBgMips - 1, 0)));
-            params[2] = float(taps);
-        }
+        // Never narrower than the cube's texels: read bilinearly they
+        // are seen, as teeth on the edge of anything brighter than white.
+        constexpr float kLeast = 0.9f;
+        const float aperture = 0.5f * Render::envBlurAngle(pbrEnvBlur) / kTexelAngle;
+        const float sigma = std::sqrt(aperture * aperture + kLeast * kLeast);
+        // All the shader has, at any width: with fewer a narrow one shows
+        // the cube's texels again.
+        constexpr int taps = 32;
+        params[0] = sigma * kTexelAngle;
+        // A tap reaches over to the next: with side by side they would
+        // still be told apart against a light this bright. (Three sigma of
+        // disc over N taps is 5.3 sigma / sqrt(N) from one to the next.)
+        constexpr float kOver = 8.0f;
+        params[1] = std::clamp(
+            std::log2(std::max(kOver * sigma / std::sqrt(float(taps)), 1.0f)),
+            0.0f, float(std::max(m_envBgMips - 1, 0)));
+        params[2] = float(taps);
     }
     bgfx::setUniform(u_pbrParams, params);
+    // What the frame holds, so that the shader can spread the display's
+    // levels (the same numbers present() hands its own shader).
+    const float output[4] = {float(outputTransform),
+                             std::max(outputExposure, 0.0f), 0.0f, 0.0f};
+    bgfx::setUniform(u_outputParams, output);
     bgfx::setTexture(1, s_texEnv, tex);
     fullscreen(ViewBackground, m_progEnvBg,
                BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A

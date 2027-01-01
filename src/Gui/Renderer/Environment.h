@@ -59,13 +59,13 @@ RendererExport void envRadiance(const PBRConfig &pbr, const float d[3], float ou
 /// Half-angle, in radians, of the aperture the background is drawn
 /// through for softening  blur (PBRConfig::envBlur, 0..1).
 ///
-/// The backdrop is defocused, so the filter every backend applies to
-/// it is a LENS: the sharp environment convolved with the disc of
-/// directions an aperture subtends, uniformly over solid angle. This
-/// is the one shared number behind that -- the raster backend spreads
-/// its taps over this cone, the path tracer bakes its camera-ray copy
-/// convolved with it -- so one slider position is one softness in
-/// both, and neither backend is free to invent its own law.
+/// The backdrop is defocused, and how far is a LENS's answer: the disc
+/// of directions an aperture subtends. This is the one shared number
+/// behind that, so one slider position is one softness in both backends
+/// and neither is free to invent its own law. The path tracer bakes its
+/// camera-ray copy convolved with the disc itself, uniformly over solid
+/// angle; the raster backend with a Gaussian of the same spread, whose
+/// few taps do not show beside a light (fs_fc_env.sc).
 ///
 /// Zero is sharp; one opens to 45 degrees, as wide as a defocus can
 /// go before the backdrop stops reading as a place. In between it

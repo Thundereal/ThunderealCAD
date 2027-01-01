@@ -36,8 +36,8 @@
 // and what OutputConfig::None keeps.
 uniform vec4 u_colorSpace;
 
-/// sRGB -> linear (IEC 61966-2-1), the inverse of fs_fc_present's
-/// encode. The linear segment below the knee matters at the dark end a
+/// sRGB -> linear (IEC 61966-2-1), the inverse of fcEncodeSRGB
+/// below. The linear segment below the knee matters at the dark end a
 /// CAD scene's shadow terms live in.
 vec3 fcDecodeSRGB(vec3 c)
 {
@@ -52,6 +52,18 @@ vec3 fcDecodeSRGB(vec3 c)
 	vec3 hi = pow(max((c + 0.055) / 1.055, vec3_splat(0.0)),
 	              vec3_splat(2.4));
 	return mix(hi, lo, step(c, vec3_splat(0.04045)));
+}
+
+/// Linear -> sRGB (IEC 61966-2-1). The linear segment below the knee is
+/// not a rounding detail: a pure power there has an infinite slope at
+/// zero, which crushes the near-black end a CAD scene spends its shadow
+/// terms in.
+vec3 fcEncodeSRGB(vec3 c)
+{
+	c = clamp(c, 0.0, 1.0);
+	vec3 lo = c * 12.92;
+	vec3 hi = 1.055 * pow(c, vec3_splat(1.0 / 2.4)) - 0.055;
+	return mix(hi, lo, step(c, vec3_splat(0.0031308)));
 }
 
 /// One authored colour, decoded if the pipeline is colour managed.

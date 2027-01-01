@@ -21,6 +21,7 @@ $input v_texcoord0
  */
 
 #include <bgfx_shader.sh>
+#include "fc_color.sh"
 
 SAMPLER2D(s_texScene, 0);
 
@@ -28,18 +29,6 @@ uniform vec4 u_outputParams;
 
 #define FC_OUTPUT_NONE 0.0
 #define FC_OUTPUT_SRGB 1.0
-
-/// Linear -> sRGB (IEC 61966-2-1). The linear segment below the knee is
-/// not a rounding detail: a pure power there has an infinite slope at
-/// zero, which crushes the near-black end a CAD scene spends its shadow
-/// terms in.
-vec3 fcEncodeSRGB(vec3 c)
-{
-	c = clamp(c, 0.0, 1.0);
-	vec3 lo = c * 12.92;
-	vec3 hi = 1.055 * pow(c, vec3_splat(1.0 / 2.4)) - 0.055;
-	return mix(hi, lo, step(c, vec3_splat(0.0031308)));
-}
 
 /// Apply the exposure without clipping what it lifts.
 ///

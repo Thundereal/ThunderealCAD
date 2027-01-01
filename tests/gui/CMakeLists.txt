@@ -521,6 +521,10 @@ fc_add_gui_test(GuiPickedListAfterDelete_tests_run
                 picked-list-after-delete.py
                 --timeout 300)
 
+# Found 2027-01-01: with a sketch in edit in two documents, one closed and then the other's
+# edit ended or document closed, the program crashed
+fc_add_gui_test(GuiCloseBesideAnotherEdit_tests_run close-beside-another-edit.py --timeout 90)
+
 # Found 2026-12-04: a view opened after a PartDesign datum was made did not
 # pick it through a face until something changed the datum -- each view kept
 # its own paths for that pick, noted only where its own capture walked.

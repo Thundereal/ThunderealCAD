@@ -10,8 +10,8 @@ the files of a shape and of a mesh left out. Claims, for both:
   - that undone, the one after names what was lost and has no file of that name,
     the one of the real value least of all;
   - what is read from it has both empty, and says that a file is missing.
-The box that an open shows of what could not be read (register 1343) is answered; it
-names both.
+They are opened by the window, and the box that shows what could not be read (register
+1343) is answered; it names both.
 """
 import os
 import re
@@ -116,7 +116,9 @@ def make(folder, ext):
     told = of_archive(path)
     check("%s: two files are left out" % ext,
           "" not in gone and all(name and not entry for name, entry in told.values()), told)
-    doc = FreeCAD.openDocument(path)
+    # By the window: one that a script opens brings no box (register 1620)
+    FreeCADGui.loadFile(path, "FreeCAD")
+    doc = FreeCAD.ActiveDocument
     doc.UndoMode = 1
     return doc, {obj: name for obj, (name, _entry) in told.items()}
 

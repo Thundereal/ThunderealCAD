@@ -57,7 +57,9 @@
 #endif
 
 #include <Gui/ActionFunction.h>
+#include <Gui/Application.h>
 #include <Gui/ViewProviderDocumentObject.h>
+#include <Mod/Part/App/BodyBase.h>
 #include <Mod/Part/App/PartFeature.h>
 
 #include "ViewProviderCurvatureComb.h"
@@ -130,6 +132,9 @@ void ViewProviderCurvatureCombExtension::extensionUpdateData(const App::Property
     if (CurvatureComb.getValue() && prop->is<Part::PropertyPartShape>()
         && strcmp(prop->getName(), "Shape") == 0) {
         rebuild();
+    }
+    else if (strcmp(prop->getName(), "Tip") == 0) {
+        updateSwitch();
     }
 }
 
@@ -233,18 +238,59 @@ void ViewProviderCurvatureCombExtension::extensionShow()
 {
     Gui::ViewProviderExtension::extensionShow();
     updateSwitch();
+    updateBodySwitch();
 }
 
 void ViewProviderCurvatureCombExtension::extensionHide()
 {
     Gui::ViewProviderExtension::extensionHide();
     updateSwitch();
+    updateBodySwitch();
 }
 
 void ViewProviderCurvatureCombExtension::extensionModeSwitchChange()
 {
     Gui::ViewProviderExtension::extensionModeSwitchChange();
     updateSwitch();
+    updateBodySwitch();
+}
+
+bool ViewProviderCurvatureCombExtension::isShapeShown() const
+{
+    auto vp = getExtendedViewProvider();
+    if (!vp->isShow()) {
+        return false;
+    }
+    // A Through body draws its features, not its own shape, which is the
+    // Tip's: that is seen while the Tip is
+    auto body = dynamic_cast<Part::BodyBase*>(vp->getObject());
+    auto mode = body ? dynamic_cast<App::PropertyEnumeration*>(
+                    vp->getPropertyByName("DisplayModeBody"))
+                     : nullptr;
+    if (!mode || mode->getValue() != 0) {
+        return true;
+    }
+    auto tip = Gui::Application::Instance->getViewProvider(body->Tip.getValue());
+    return tip && tip->isShow();
+}
+
+void ViewProviderCurvatureCombExtension::updateBodySwitch() const
+{
+    auto obj = getExtendedViewProvider()->getObject();
+    if (!obj || !obj->isAttachedToDocument()) {
+        return;
+    }
+    for (auto parent : obj->getInList()) {
+        auto body = dynamic_cast<Part::BodyBase*>(parent);
+        if (!body || body->Tip.getValue() != obj) {
+            continue;
+        }
+        if (auto vp = Gui::Application::Instance->getViewProvider(body)) {
+            if (auto ext = vp->getExtensionByType<ViewProviderCurvatureCombExtension>(true)) {
+                ext->updateSwitch();
+            }
+        }
+    }
 }
 
 void ViewProviderCurvatureCombExtension::updateSwitch()
@@ -252,9 +298,8 @@ void ViewProviderCurvatureCombExtension::updateSwitch()
     if (!pcComb) {
         return;
     }
-    const int which = CurvatureComb.getValue() && getExtendedViewProvider()->isShow()
-        ? SO_SWITCH_ALL
-        : SO_SWITCH_NONE;
+    const int which =
+        CurvatureComb.getValue() && isShapeShown() ? SO_SWITCH_ALL : SO_SWITCH_NONE;
     if (pcComb->whichChild.getValue() != which) {
         pcComb->whichChild = which;
     }

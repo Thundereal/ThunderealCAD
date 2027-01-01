@@ -78,6 +78,10 @@ private:
     /// The comb lies beside the object's own switch, so it is shown and
     /// hidden with the object here
     void updateSwitch();
+    /// And that of a body this object is the Tip of
+    void updateBodySwitch() const;
+    /// Whether the view draws the shape the comb is of
+    bool isShapeShown() const;
     void combsOf(const TopoDS_Shape& shape, std::vector<Comb>& combs) const;
 
     SoSwitch* pcComb {nullptr};

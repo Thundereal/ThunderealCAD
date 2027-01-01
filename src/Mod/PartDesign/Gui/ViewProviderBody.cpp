@@ -819,6 +819,14 @@ void ViewProviderBody::unifyVisualProperty(const App::Property* prop) {
         return;
     }
 
+    // The body's curvature comb is its own. Handed to the Tip, it stayed on
+    // there when another feature had become the Tip and it was turned off.
+    auto comb = getExtensionByType<PartGui::ViewProviderCurvatureCombExtension>(true);
+    if (comb && (prop == &comb->CurvatureComb || prop == &comb->CombScale
+                 || prop == &comb->CombDensity || prop == &comb->CombIsocurves)) {
+        return;
+    }
+
     // Fixes issue 11197. In case of affected projects where the bounding box of a sub-feature
     // is shown allow it to hide it
     if (prop == &BoundingBox) {

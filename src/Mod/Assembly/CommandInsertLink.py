@@ -206,9 +206,19 @@ class TaskAssemblyInsertLink(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
         pref.SetBool("InsertRigidSubAssemblies", self.form.CheckBox_RigidSubAsm.isChecked())
         Gui.Selection.clearSelection()
 
+    def assemblyIsThere(self):
+        """Whether the assembly still is in its document: deleted once its edit has
+        ended, it takes no part any more, while the panel may be open yet"""
+        try:
+            return self.assembly.isAttachedToDocument()
+        except ReferenceError:
+            return False
+
     def buildPartList(self):
         self.form.partList.clear()
         self.doc_item_map.clear()
+        if not self.assemblyIsThere():
+            return
 
         docList = App.listDocuments().values()
         if len(docList) > 20:
@@ -354,6 +364,9 @@ class TaskAssemblyInsertLink(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
                     self.buildPartList()
 
     def onItemClicked(self, item):
+        if not self.assemblyIsThere():
+            self.buildPartList()
+            return
         selectedPart = item.data(0, QtCore.Qt.UserRole)
         if not selectedPart:
             # If there's no part associated, toggle the expanded state

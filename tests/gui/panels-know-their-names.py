@@ -170,6 +170,35 @@ def insertMenu():
     panel.reject()
 
 
+def assemblyGone():
+    """The assembly deleted, its edit over, while the panel is open (register 1679)"""
+    import CommandInsertLink
+
+    for kept in (True, False):
+        doc = FreeCAD.newDocument("Gone")
+        doc.UndoMode = 1
+        active = doc.addObject("Assembly::AssemblyObject", "Active")
+        doc.addObject("Part::Box", "Bolt")
+        doc.recompute()
+        panel = CommandInsertLink.TaskAssemblyInsertLink(active, view())
+        item = find(panel.form.partList.topLevelItem(0), "Bolt")
+        check("the part is listed while the assembly is there", item is not None)
+        doc.removeObject(active.Name)
+        if not kept:
+            doc.clearUndos()
+        before = len(doc.Objects)
+        how = "deleted, but for Undo" if kept else "deleted for good"
+        try:
+            panel.onItemClicked(item)
+            wrong = None
+        except ReferenceError as err:
+            wrong = err
+        check(how + ": a part clicked makes nothing", not wrong and len(doc.Objects) == before,
+              wrong or [o.Name for o in doc.Objects])
+        check("... and nothing is listed any more", panel.form.partList.topLevelItemCount() == 0)
+        panel.reject()
+
+
 def billOfMaterials():
     import CommandCreateBom
 
@@ -432,6 +461,7 @@ def run():
         settle()
         step("Insert Component", insertComponent)
         step("Insert Component's menu", insertMenu)
+        step("Insert Component, the assembly deleted", assemblyGone)
         step("bill of materials", billOfMaterials)
         step("floor to building part", floorToBuildingPart)
         step("IFC layer", ifcLayer)

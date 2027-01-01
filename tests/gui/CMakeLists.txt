@@ -3249,6 +3249,11 @@ fc_add_gui_test(GuiCurvatureComb_tests_run
                 curvature-comb.py
                 --timeout 180)
 
+# A body's ShowInTree is not handed to its Tip (1647).
+fc_add_gui_test(GuiBodyShowInTree_tests_run
+                body-show-in-tree.py
+                --timeout 180)
+
 # A task dialog belongs to the view it was opened for
 # (docs/TaskPanelPerView.md, milestone 1): what a dialog reports as its
 # view -- shown bare, for a named view, for a document, across a deferral,

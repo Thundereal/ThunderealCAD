@@ -333,6 +333,7 @@ bool PropertyView::isPropertyHidden(const App::Property *prop) {
     // looks (docs/ShapeAppearanceDesign.md sec 14.6.1)
     return prop && !showAll() &&
         ((prop->getType() & App::Prop_Hidden) || prop->testStatus(App::Property::Hidden)
+            || (prop->getContainer() && prop->getContainer()->isHidden(prop))
             || prop->testStatus(App::Property::Legacy));
 }
 

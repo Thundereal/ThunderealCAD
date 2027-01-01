@@ -22,6 +22,7 @@
 
 #include "PreCompiled.h"
 #include <algorithm>
+#include <optional>
 
 #ifndef _PreComp_
 # include <cfloat>
@@ -93,6 +94,9 @@ public:
     unsigned int GridLineColor;
     unsigned int GridDivLineColor;
     float GridTransparency = 0.6f;
+    /// what counts in place of ShowGrid and GridAuto, once it was said
+    std::optional<bool> Shown;
+    std::optional<bool> AutoSpacing;
 
     /// the view the pointer event being handled came through, which the
     /// grid snapped to is measured for (ShaderGrid.md decision 2)
@@ -144,7 +148,7 @@ void GridExtensionP::updateFields()
     };
     Grid->spacing = static_cast<float>(vp->GridSize.getValue());
     Grid->majorEvery = GridNumberSubdivision;
-    Grid->autoLevels = vp->GridAuto.getValue();
+    Grid->autoLevels = AutoSpacing.value_or(vp->GridAuto.getValue());
     Grid->minPixelSpacing = static_cast<float>(GridSizePixelThreshold);
     Grid->minorColor = rgba(GridLineColor);
     Grid->majorColor = rgba(GridDivLineColor);
@@ -221,7 +225,7 @@ SoSeparator * GridExtensionP::getGridRoot()
 void GridExtensionP::drawGrid()
 {
     const bool before = isDrawn();
-    if (vp->ShowGrid.getValue() && enabled) {
+    if (Shown.value_or(vp->ShowGrid.getValue()) && enabled) {
         updateFields();
         if (GridRoot->findChild(Grid) < 0)
             GridRoot->addChild(Grid);
@@ -381,6 +385,18 @@ void ViewProviderGridExtension::setGridDivLineColor(const App::Color & color)
 void ViewProviderGridExtension::setGridTransparency(float transparency)
 {
     pImpl->GridTransparency = transparency;
+    drawGrid(false);
+}
+
+void ViewProviderGridExtension::setGridShown(bool shown)
+{
+    pImpl->Shown = shown;
+    drawGrid(false);
+}
+
+void ViewProviderGridExtension::setGridAutoSpacing(bool on)
+{
+    pImpl->AutoSpacing = on;
     drawGrid(false);
 }
 

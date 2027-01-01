@@ -32,7 +32,8 @@
          <bool>true</bool>
         </property>
         <property name="toolTip">
-         <string>Displays a grid in the active sketch</string>
+         <string>Shows a grid while a sketch is edited, in every sketch.
+The grid button of the tool bar switches the same setting.</string>
         </property>
         <property name="text">
          <string>Grid</string>
@@ -54,8 +55,9 @@
          <bool>true</bool>
         </property>
         <property name="toolTip">
-         <string>Automatically adapts grid spacing based on the viewer dimensions,
-in steps of 1, 2 and 5 times the grid spacing: 10, 20, 50, 100 and so on for a spacing of 10</string>
+         <string>Adapts the grid spacing to the size of the view, in every sketch.
+It goes in steps of 1, 2 and 5 times the sketch's own spacing:
+10, 20, 50, 100 and so on for a spacing of 10.</string>
         </property>
         <property name="text">
          <string>Grid auto-spacing</string>
@@ -81,8 +83,9 @@ in steps of 1, 2 and 5 times the grid spacing: 10, 20, 50, 100 and so on for a s
       <item row="2" column="1">
        <widget class="Gui::PrefQuantitySpinBox" name="gridSize">
         <property name="toolTip">
-         <string>Distance between two subsequent grid lines.
-If 'Grid auto-apacing' is enabled, it will be used as the base value</string>
+         <string>Distance between two subsequent grid lines in new sketches.
+Each sketch has its own, changed in the menu of the grid button.
+With 'Grid auto-spacing' on, it is the spacing the steps start from.</string>
         </property>
         <property name="unit" stdset="0">
          <string notr="true">mm</string>

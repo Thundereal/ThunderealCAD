@@ -543,7 +543,6 @@ Preferences/Mod/Sketcher/General/NotifyConstraintSubstitutions 34f0adb139
 Preferences/Mod/Sketcher/General/RestoreCamera 7347343aa1
 Preferences/Mod/Sketcher/General/SectionView ce6272a3a6
 Preferences/Mod/Sketcher/General/ShowDirectionalAutoConstraintHints 2a6a3bdcd3
-Preferences/Mod/Sketcher/General/ShowGrid 43b8ff5844
 Preferences/Mod/Sketcher/General/ShowLinks a40166aae5
 Preferences/Mod/Sketcher/General/ShowOriginalColor 72e63b1b4e
 Preferences/Mod/Sketcher/General/ShowSupport 14d4b07e91

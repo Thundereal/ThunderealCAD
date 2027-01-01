@@ -241,9 +241,15 @@ public:
     /// fewer asks the manager itself.
     void snapPoint(double& x, double& y) const;
 
-    /// Hand the grid its look from the Sketcher preferences. The grid
-    /// extension reads no preference itself; this is its only source.
+    /// Hand the grid its look from the Sketcher preferences, and whether it
+    /// is shown and spaced automatically: one switch for every sketch. The
+    /// grid extension reads no preference itself; this is its only source.
     void updateGridParameters();
+
+    /// ShowGrid and GridAuto are kept for other versions and decide nothing
+    /// here, so they are not listed. Said at run time: no file records it.
+    using inherited::getPropertyType;
+    short getPropertyType(const App::Property* prop) const override;
 
     /// Show/Hide nodes from information layer
     void showRestoreInformationLayer();

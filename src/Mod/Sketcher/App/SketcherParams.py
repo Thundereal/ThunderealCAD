@@ -220,9 +220,9 @@ Params = [
         doc = "Colour and opacity of the faces shown inside a sketch's closed\n"
               "regions. Applies at once to sketches that use automatic colours."),
     ParamBool('ShowGrid', True, subpath='General',
-        title = "Show grid in new sketches",
-        doc = "Show a grid in new sketches while they are edited. An existing\n"
-              "sketch keeps its own setting."),
+        title = "Show grid",
+        doc = "Show a grid while a sketch is edited, in every sketch. The grid button of the tool "
+              "bar switches the same setting."),
     ParamFloat('GridSize', 10.0, subpath='General/GridSize',
         title = "Grid spacing",
         doc = "Distance in millimetres between two grid lines of a new sketch;\n"
@@ -230,8 +230,9 @@ Params = [
               "exists keeps its own."),
     ParamBool('GridAuto', True, subpath='General',
         title = "Automatic grid spacing",
-        doc = "Let the grid spacing of new sketches adapt to the zoom level, in steps of 1, 2 and 5 "
-              "times the grid spacing: 10, 20, 50, 100 and so on for a spacing of 10."),
+        doc = "Let the grid spacing adapt to the zoom level, in every sketch. It goes in steps of "
+              "1, 2 and 5 times the sketch's own spacing: 10, 20, 50, 100 and so on for a "
+              "spacing of 10."),
     ParamInt('GridSizePixelThreshold', 15, subpath='General',
         title = "Grid pixel threshold",
         doc = "With automatic spacing, the smallest distance in pixels between two grid lines "

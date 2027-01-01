@@ -75,8 +75,8 @@ public:
     /// point snaps to the grid on the screen it is placed on. Null between
     /// events (the edit's view, or a served client's mirror, then).
     void setGridSnapViewer(const Gui::ViewerContext *viewer);
-    /// Whether the views of the edit draw the grid: ShowGrid, while the grid
-    /// is enabled. A point snaps to a grid that is drawn (register 1631).
+    /// Whether the views of the edit draw the grid: ShowGrid, or what
+    /// setGridShown() said in its place, while the grid is enabled. A point snaps to a grid that is drawn (register 1631).
     bool isGridDrawn() const;
     /// Said when a grid, anyone's, has come to be drawn or has ceased to be:
     /// what a button greyed by isGridDrawn() listens to
@@ -95,6 +95,10 @@ protected:
     void setGridLineColor(const App::Color & color);
     void setGridDivLineColor(const App::Color & color);
     void setGridTransparency(float transparency);
+    /// For an object whose grid is switched for the whole application: from
+    /// the first call on these count, and ShowGrid and GridAuto no longer do
+    void setGridShown(bool shown);
+    void setGridAutoSpacing(bool on);
 
     bool extensionHandleChangedPropertyType(Base::XMLReader &reader, const char * TypeName, App::Property * prop) override;
 

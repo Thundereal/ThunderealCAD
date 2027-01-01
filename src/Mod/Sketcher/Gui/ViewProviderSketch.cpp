@@ -951,6 +951,8 @@ ViewProviderSketch::ViewProviderSketch()
         this->SectionView.setValue(hGrp->GetBool("SectionView", Sketcher::SketcherParams::defaultSectionView()));
 
         // well it is not visibility automation but a good place nevertheless
+        // ShowGrid and GridAuto are for other versions, which go by them;
+        // here the settings count (updateGridParameters()).
         this->ShowGrid.setValue(hGrp->GetBool("ShowGrid", Sketcher::SketcherParams::defaultShowGrid()));
         // The Grid page stores the spacing as the number GridSize of this
         // sub-group. What was read here is Hist0, a text nothing writes any
@@ -1356,6 +1358,8 @@ void ViewProviderSketch::updateGridParameters()
 {
     ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Mod/Sketcher/General");
+    setGridShown(hGrp->GetBool("ShowGrid", Sketcher::SketcherParams::defaultShowGrid()));
+    setGridAutoSpacing(hGrp->GetBool("GridAuto", Sketcher::SketcherParams::defaultGridAuto()));
     setGridSizePixelThreshold(hGrp->GetInt("GridSizePixelThreshold", Sketcher::SketcherParams::defaultGridSizePixelThreshold()));
     setGridNumberSubdivision(hGrp->GetInt("GridNumberSubdivision", Sketcher::SketcherParams::defaultGridNumberSubdivision()));
     setGridLinePattern(hGrp->GetInt("GridLinePattern", Sketcher::SketcherParams::defaultGridLinePattern()));
@@ -6096,6 +6100,8 @@ void ViewProviderSketch::OnChange(Base::Subject<const char*> &rCaller, const cha
         "DimensionalConstraintLinePattern",
     };
     static std::unordered_set<const char *, App::CStringHasher, App::CStringHasher> gridDict = {
+        "ShowGrid",
+        "GridAuto",
         "GridSizePixelThreshold",
         "GridNumberSubdivision",
         "GridLinePattern",
@@ -9442,6 +9448,15 @@ void ViewProviderSketch::faceColorFromPreference(App::Color &color, long &transp
     color = App::Color(((shcol >> 24) & 0xff) / 255.f, ((shcol >> 16) & 0xff) / 255.f,
                        ((shcol >> 8) & 0xff) / 255.f);
     transparency = 100 * (255 - long(shcol & 0xff)) / 255;
+}
+
+short ViewProviderSketch::getPropertyType(const App::Property* prop) const
+{
+    short type = inherited::getPropertyType(prop);
+    if (prop == &ShowGrid || prop == &GridAuto) {
+        type |= App::Prop_Hidden;
+    }
+    return type;
 }
 
 void ViewProviderSketch::updateColorPropertiesVisibility()

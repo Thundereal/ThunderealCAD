@@ -1485,9 +1485,8 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
         .setProxy("Color")
         .setTransparency(true),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "ShowGrid", "ShowGrid", App::ParamInfo::Bool, true)
-        .setTitle("Show grid in new sketches")
-        .setDoc("Show a grid in new sketches while they are edited. An existing\n"
-"sketch keeps its own setting."),
+        .setTitle("Show grid")
+        .setDoc("Show a grid while a sketch is edited, in every sketch. The grid button of the tool bar switches the same setting."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General/GridSize", "GridSize", "GridSize", App::ParamInfo::Float, 10.0)
         .setTitle("Grid spacing")
         .setDoc("Distance in millimetres between two grid lines of a new sketch;\n"
@@ -1495,7 +1494,7 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
 "exists keeps its own."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridAuto", "GridAuto", App::ParamInfo::Bool, true)
         .setTitle("Automatic grid spacing")
-        .setDoc("Let the grid spacing of new sketches adapt to the zoom level, in steps of 1, 2 and 5 times the grid spacing: 10, 20, 50, 100 and so on for a spacing of 10."),
+        .setDoc("Let the grid spacing adapt to the zoom level, in every sketch. It goes in steps of 1, 2 and 5 times the sketch's own spacing: 10, 20, 50, 100 and so on for a spacing of 10."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "GridSizePixelThreshold", "GridSizePixelThreshold", App::ParamInfo::Int, 15)
         .setTitle("Grid pixel threshold")
         .setDoc("With automatic spacing, the smallest distance in pixels between two grid lines before the grid switches to the next coarser spacing. 3 to 10000. Applies at once."),
@@ -3211,8 +3210,7 @@ void SketcherParams::removeFaceColor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docShowGrid() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Show a grid in new sketches while they are edited. An existing\n"
-"sketch keeps its own setting.");
+"Show a grid while a sketch is edited, in every sketch. The grid button of the tool bar switches the same setting.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3270,7 +3268,7 @@ void SketcherParams::removeGridSize() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridAuto() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Let the grid spacing of new sketches adapt to the zoom level, in steps of 1, 2 and 5 times the grid spacing: 10, 20, 50, 100 and so on for a spacing of 10.");
+"Let the grid spacing adapt to the zoom level, in every sketch. It goes in steps of 1, 2 and 5 times the sketch's own spacing: 10, 20, 50, 100 and so on for a spacing of 10.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

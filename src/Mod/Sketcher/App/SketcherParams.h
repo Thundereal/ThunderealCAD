@@ -587,8 +587,7 @@ public:
     //@{
     /// Accessor for parameter ShowGrid
     ///
-    /// Show a grid in new sketches while they are edited. An existing
-    /// sketch keeps its own setting.
+    /// Show a grid while a sketch is edited, in every sketch. The grid button of the tool bar switches the same setting.
     static bool getShowGrid();
     static const bool & defaultShowGrid();
     static void removeShowGrid();
@@ -614,7 +613,7 @@ public:
     //@{
     /// Accessor for parameter GridAuto
     ///
-    /// Let the grid spacing of new sketches adapt to the zoom level, in steps of 1, 2 and 5 times the grid spacing: 10, 20, 50, 100 and so on for a spacing of 10.
+    /// Let the grid spacing adapt to the zoom level, in every sketch. It goes in steps of 1, 2 and 5 times the sketch's own spacing: 10, 20, 50, 100 and so on for a spacing of 10.
     static bool getGridAuto();
     static const bool & defaultGridAuto();
     static void removeGridAuto();

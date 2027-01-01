@@ -69,7 +69,6 @@ class BIM_Sketch:
             sk.ViewObject.ShapeAppearance = [utils.get_view_material()]
             if getattr(FreeCADGui, "Snapper", None) and FreeCADGui.Snapper.grid.Visible:
                 sk.ViewObject.GridSize = Units.Quantity(params.get_param("gridSpacing"))
-                sk.ViewObject.ShowGrid = True
         doc.commitTransaction()
 
         FreeCADGui.ActiveDocument.setEdit(sk.Name)

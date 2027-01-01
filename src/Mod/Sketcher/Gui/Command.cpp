@@ -1367,6 +1367,25 @@ bool CmdSketcherViewSection::isActive()
 }
 
 /* Grid tool */
+
+namespace
+{
+using Params = Sketcher::SketcherParams;
+
+// Whether the grid is shown, and spaced automatically, is a setting for every
+// sketch (register 1636). Only the spacing is the sketch's own.
+ParameterGrp::handle gridSettings()
+{
+    return App::GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/Mod/Sketcher/General");
+}
+
+bool gridSetting(const char* name, bool preset)
+{
+    return gridSettings()->GetBool(name, preset);
+}
+}  // namespace
+
 class GridSpaceAction: public QWidgetAction
 {
     Q_DECLARE_TR_FUNCTIONS(GridSpaceAction)
@@ -1393,14 +1412,7 @@ public:
                 }
             };
 
-            auto updateCheckBoxFromProperty = [updateCheckBox](QCheckBox* checkbox,
-                                                               App::PropertyBool& property) {
-                auto propvalue = property.getValue();
-
-                updateCheckBox(checkbox, propvalue);
-            };
-
-            updateCheckBoxFromProperty(gridAutoSpacing, sketchView->GridAuto);
+            updateCheckBox(gridAutoSpacing, gridSetting("GridAuto", Params::defaultGridAuto()));
 
             gridSizeBox->setValue(sketchView->GridSize.getValue());
         }
@@ -1409,12 +1421,14 @@ public:
     void languageChange()
     {
         gridAutoSpacing->setText(tr("Grid auto spacing"));
-        gridAutoSpacing->setToolTip(tr("Resize grid automatically depending on zoom, "
-                                       "in steps of 1, 2 and 5 times the spacing."));
+        gridAutoSpacing->setToolTip(tr("Resize grid automatically depending on zoom,\n"
+                                       "in steps of 1, 2 and 5 times the spacing.\n"
+                                       "This is one setting for all sketches."));
         gridAutoSpacing->setStatusTip(gridAutoSpacing->toolTip());
 
         sizeLabel->setText(tr("Spacing"));
-        gridSizeBox->setToolTip(tr("Distance between two subsequent grid lines."));
+        gridSizeBox->setToolTip(tr("Distance between two subsequent grid lines.\n"
+                                   "Each sketch has its own."));
     }
 
 protected:
@@ -1443,12 +1457,7 @@ protected:
 #else
         QObject::connect(gridAutoSpacing, &QCheckBox::stateChanged, [this](int state) {
 #endif
-            auto* sketchView = getView();
-
-            if (sketchView) {
-                auto enable = (state == Qt::Checked);
-                sketchView->GridAuto.setValue(enable);
-            }
+            gridSettings()->SetBool("GridAuto", state == Qt::Checked);
         });
 
         QObject::connect(gridSizeBox,
@@ -1516,7 +1525,8 @@ CmdSketcherGrid::CmdSketcherGrid()
     sGroup = "Sketcher";
     sMenuText = QT_TR_NOOP("Toggle Grid");
     sToolTipText =
-        QT_TR_NOOP("Toggles the grid display in the active sketch");
+        QT_TR_NOOP("Shows or hides the grid while a sketch is edited.\n"
+                   "This is one setting for all sketches.");
     sWhatsThis = "Sketcher_Grid";
     sStatusTip = sToolTipText;
     eType = 0;
@@ -1535,22 +1545,18 @@ void CmdSketcherGrid::updateIcon(bool value)
 void CmdSketcherGrid::refreshIcon()
 {
     auto * vp = getInactiveHandlerEditModeSketchViewProvider();
-    updateIcon(vp && vp->ShowGrid.getValue());
+    updateIcon(vp && gridSetting("ShowGrid", Params::defaultShowGrid()));
 }
 
 void CmdSketcherGrid::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
 
-    Gui::Document* doc = getActiveGuiDocument();
-    assert(doc);
-    auto* sketchView = dynamic_cast<SketcherGui::ViewProviderSketch*>(doc->getInEdit());
-    assert(sketchView);
+    // every sketch in edit follows the setting (ViewProviderSketch::OnChange)
+    const bool show = !gridSetting("ShowGrid", Params::defaultShowGrid());
+    gridSettings()->SetBool("ShowGrid", show);
 
-    auto value = sketchView->ShowGrid.getValue();
-    sketchView->ShowGrid.setValue(!value);
-
-    updateIcon(!value);
+    updateIcon(show);
 }
 
 Gui::Action* CmdSketcherGrid::createAction()
@@ -1595,9 +1601,7 @@ bool CmdSketcherGrid::isActive()
     auto* vp = getInactiveHandlerEditModeSketchViewProvider();
 
     if (vp) {
-        auto value = vp->ShowGrid.getValue();
-
-        updateIcon(value);
+        updateIcon(gridSetting("ShowGrid", Params::defaultShowGrid()));
 
         return true;
     }

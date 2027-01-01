@@ -166,14 +166,20 @@ if(NOT WIN32)
              COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_sweep_test.sh
                      ${Python3_EXECUTABLE})
     # The launcher's verdict, end to end on a stand-in for FreeCAD that only
-    # writes the result file: PASS, SKIP, FAIL, no DONE, and DONE with no
-    # claim (register 409). POSIX: gui-test.cmd is the Windows launcher
+    # writes the result file: PASS, SKIP, FAIL, no DONE, DONE with no claim
+    # (register 409), and a process that died after DONE (register 1633).
+    # POSIX: gui-test.cmd is the Windows launcher, and its turn is below
     add_test(NAME GuiTestVerdict_tests_run
              COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_verdict_test.sh)
     # ... and that it empties a row's own folder before the run, that one
     # only, and follows no link out of it (register 1057), on the same stand-in
     add_test(NAME GuiTestEmptiesItsFolder_tests_run
              COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_empties_test.sh)
+else()
+    # The same verdicts of gui-test.cmd (register 1633)
+    add_test(NAME GuiTestVerdict_tests_run
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_verdict_cmd_test.py)
 endif()
 # The build tree's TechDraw templates, hatch patterns and symbols are the
 # source's after any build, not only after TechDraw's library relinks (600):

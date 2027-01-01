@@ -10,9 +10,9 @@
 # The script gets GT_OUT (the output directory) and GT_RESULT (the result
 # file) in its environment and is expected to append PASS/FAIL lines and
 # end with DONE; anything else -- no DONE, a FAIL line, an ABORT line, a
-# DONE with no PASS or SKIP line before it -- fails the test. The exit status of the process is reported but is not
-# the verdict: the work the test does is what it writes, and a process
-# that died after DONE is reported as that, on its own line.
+# DONE with no PASS or SKIP line before it -- fails the test. So does a
+# process that died after DONE, which is said on a line of its own: an exit
+# status other than 0, or a crash log in its home that says FATAL.
 #
 # Before the test's script FreeCAD is handed scripts/gui-test-profile.py,
 # which states what the tests start from where a default would otherwise
@@ -728,9 +728,17 @@ if [ -n "$NEUTRAL" ]; then
     find "$NEUTRAL/home/temp" -mindepth 1 -maxdepth 1 -exec mv -t "$ISO/home/temp" {} +
 fi
 # A crash log or dump FreeCAD wrote in its home (<UserAppData>crash.log,
-# crash.dmp, MainGui.cpp). Reported; the verdict is the result file's.
+# crash.dmp, MainGui.cpp). Reported; an entry that says FATAL (CrashLog.cpp)
+# fails the test below -- a fault met while the program closes can be caught
+# there and the exit status still be 0. One that says CAUGHT does not: a
+# worker that crashed, which the program outlived.
+fatal=
 for f in "$ISO/home"/crash*; do
-    [ -f "$f" ] && echo "gui-test: crash file left: $f"
+    [ -f "$f" ] || continue
+    echo "gui-test: crash file left: $f"
+    case $f in
+        *.log) grep -q "^===== .*  FATAL " "$f" && fatal=$f ;;
+    esac
 done
 # The temp guard: what the run left in its temporary folders, FreeCAD's
 # own and the system's. It reports, and does not change the verdict.
@@ -765,8 +773,11 @@ if grep -q "^FAIL\|^ABORT" "$RESULT"; then
     echo "GUI TEST HAD FAILURES"
     exit 1
 fi
-if [ "$status" != 0 ]; then
-    echo "GUI TEST FAILED: the process wrote DONE but exited with status $status"
+if [ "$status" != 0 ] || [ -n "$fatal" ]; then
+    [ "$status" != 0 ] \
+        && echo "GUI TEST FAILED: the process wrote DONE but exited with status $status"
+    [ -n "$fatal" ] \
+        && echo "GUI TEST FAILED: the process wrote DONE but its crash log says FATAL: $fatal"
     echo "---- tail of $LOG"
     tail -n 40 "$LOG"
     exit 1

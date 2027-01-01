@@ -199,8 +199,9 @@ that "GUI TEST OK"; they now fail it ("DONE with no claim", exit 1).
 NOTE and INFO lines are not claims: a test that can judge nothing where it runs
 says SKIP (`titlebar-switch-maximized.py` wrote NOTE and was counted a pass).
 `GuiTestVerdict` (`tests/scripts/gui_test_verdict_test.sh`) runs the launcher
-whole on a stand-in for FreeCAD that only writes the result file, six results
-and their verdicts. Before landing, the newest result of each of the 691
+whole on a stand-in for FreeCAD that only writes the result file, nine results
+and their verdicts (`gui_test_verdict_cmd_test.py` the same of
+`scripts/gui-test.cmd`). Before landing, the newest result of each of the 691
 registered tests on this box was read: 657 had one, and the only ones with no
 PASS or SKIP line were that title-bar test and the two user-shader rows, which
 write no DONE at all.
@@ -1356,8 +1357,12 @@ file handed to the FreeCAD binary under xvfb by `scripts/gui-test.sh`
 (isolated `user.cfg` and XDG directories, `WAYLAND_DISPLAY` unset so the
 window cannot land on the desktop, `timeout` around the whole process
 group), which judges it by the result file the script writes -- PASS and
-FAIL lines ending in `DONE` -- and reports the exit status on its own
-line. They are for the class of defect a gtest binary cannot reach: the
+FAIL lines ending in `DONE` -- and by how the process ends: one that wrote
+`DONE` and then exited with another status than 0, or left a crash log in its
+home that says FATAL, fails, and the launcher says which and where (an entry
+that says CAUGHT, of a worker that crashed, does not). `scripts/gui-test.cmd`
+passed such a run until 2027-01-01, and a crash at closing went by in a whole
+round of 1411 rows (register 1633). They are for the class of defect a gtest binary cannot reach: the
 event loop, the tree widget, a command's guard scope and a document
 being filled, all live at once.
 

@@ -3,8 +3,9 @@ rem gui-test.cmd <test.py> <outdir> [timeout seconds]
 rem
 rem The Windows GUI test driver, scripts/gui-test.sh's counterpart: runs one
 rem FreeCAD-driven test script (tests/gui) in a configuration of its own and
-rem judges it by the result file the script writes -- DONE, a PASS or SKIP
-rem line and no FAIL or ABORT line passes, anything else fails (exit 1).
+rem judges it by the result file the script writes and by how the program
+rem ends -- DONE, a PASS or SKIP line, no FAIL or ABORT line, exit code 0 and
+rem no crash log that says FATAL passes, anything else fails (exit 1).
 rem The script gets GT_OUT, GT_RESULT and GT_TIMEOUT, and runs through
 rem scripts/gui-test-guard.py, which ends the session if the script fails
 rem to start or hangs.
@@ -231,8 +232,13 @@ for %%f in ("%NEUTRAL%\crash*") do move /y "%%~f" "%OUT%\home\" > nul
 "%SystemRoot%\System32\robocopy.exe" "%NEUTRAL%\temp" "%OUT%\home\temp" /e /move /r:0 /w:0 /np /njh /njs /nfl /ndl > nul
 :carried
 rem A crash log or dump FreeCAD wrote in its home (<UserAppData>crash.log,
-rem crash.dmp, MainGui.cpp). Reported; the verdict is the result file's.
+rem crash.dmp, MainGui.cpp). Reported; an entry that says FATAL (CrashLog.cpp)
+rem fails the test below -- a fault met while the program closes can be caught
+rem there and the exit code still be 0. One that says CAUGHT does not: a
+rem worker that crashed, which the program outlived.
 for %%f in ("%OUT%\home\crash*") do echo gui-test: crash file left: %%~f
+set "FATAL="
+for %%f in ("%OUT%\home\crash*.log") do findstr /r /c:"^===== .*  FATAL " < "%%~f" > nul && set "FATAL=%%~f"
 rem The checks report; they do not change the test's verdict
 if not defined GT_CHECKS goto :checked
 if not defined FC_PYTHON (
@@ -271,7 +277,11 @@ type "%GT_RESULT%"
 rem By <, as cmd opens a file of any name and findstr does not
 findstr /b /c:"FAIL" /c:"ABORT" < "%GT_RESULT%" > nul && goto :failed
 findstr /b /c:"DONE" < "%GT_RESULT%" > nul || goto :no_done
-if not "%RC%"=="0" echo gui-test: the process exited %RC% after DONE
+rem A program that died after DONE did not pass, as in gui-test.sh: until
+rem 2027-01-01 this was said on a line of its own and the test passed, and a
+rem crash at closing went by in a whole round (register 1633)
+if not "%RC%"=="0" goto :died
+if defined FATAL goto :died
 rem DONE and no claim, neither a PASS nor a SKIP line: a test that threw
 rem before its first claim and still wrote DONE judged nothing (register
 rem 409); NOTE and INFO lines are not claims
@@ -288,6 +298,10 @@ exit /b 0
 
 :failed
 echo gui-test: FAIL (exit %RC%), see %OUT%
+exit /b 1
+:died
+if not "%RC%"=="0" echo gui-test: FAIL, the process wrote DONE but exited with %RC%, see %OUT%\run.log
+if defined FATAL echo gui-test: FAIL, the process wrote DONE but its crash log says FATAL, see %FATAL%
 exit /b 1
 :no_claim
 echo gui-test: FAIL, DONE with no claim (no PASS or SKIP line), see %OUT%\run.log

@@ -31,6 +31,7 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPointer>
 #include <QSignalBlocker>
 #include <QWidgetAction>
 #endif
@@ -1605,18 +1606,58 @@ bool CmdSketcherGrid::isActive()
 }
 
 /* Snap tool */
-class SnapSpaceAction: public QWidgetAction
+
+namespace
+{
+// Whether "Snap to grid" has a say: in a sketch's edit, with snapping on and
+// the grid drawn (register 1631). A tool that runs in the edit does not matter.
+bool canSnapToGrid(bool snapEnabled)
+{
+    auto* vp = getInactiveHandlerEditModeSketchViewProvider();
+    return vp && snapEnabled && vp->isGridDrawn();
+}
+}  // namespace
+
+// The snap settings behind the Snap button's arrow, and in the solver panel's
+// menu. They follow the parameters whoever changes them, and the grid as it is
+// shown and hidden, the menu open or not.
+class SnapSpaceAction: public QWidgetAction, public ParameterGrp::ObserverType
 {
     Q_DECLARE_TR_FUNCTIONS(SnapSpaceAction)
 public:
     SnapSpaceAction(QObject* parent)
         : QWidgetAction(parent)
+        , group(getParameterPath())
     {
         setEnabled(false);
+        group->Attach(this);
+        gridDrawn = PartGui::ViewProviderGridExtension::signalGridDrawn().connect([this]() {
+            update();
+        });
+    }
+
+    ~SnapSpaceAction() override
+    {
+        group->Detach(this);
+    }
+
+    void OnChange(Base::Subject<const char*>& rCaller, const char* sReason) override
+    {
+        Q_UNUSED(rCaller)
+        Q_UNUSED(sReason)
+        update();
+    }
+
+    void update()
+    {
+        updateWidget(group->GetBool("Snap", Sketcher::SketcherParams::defaultSnap()));
     }
 
     void updateWidget(bool snapenabled)
     {
+        if (!snapToGrid) {
+            return;  // no menu has asked for the widget yet, or it is gone
+        }
 
         auto updateCheckBox = [](QCheckBox* checkbox, bool value) {
             auto checked = checkbox->checkState() == Qt::Checked;
@@ -1645,13 +1686,16 @@ public:
         updateSpinBox(snapAngle, hGrp->GetFloat("SnapAngle", Sketcher::SketcherParams::defaultSnapAngle()));
 
         snapToObjects->setEnabled(snapenabled);
-        snapToGrid->setEnabled(snapenabled);
+        snapToGrid->setEnabled(canSnapToGrid(snapenabled));
         angleLabel->setEnabled(snapenabled);
         snapAngle->setEnabled(snapenabled);
     }
 
     void languageChange()
     {
+        if (!snapToGrid) {
+            return;
+        }
         snapToObjects->setText(tr("Snap to objects"));
         snapToObjects->setToolTip(tr("New points will snap to the currently preselected object. It "
                                      "will also snap to the middle of lines and arcs."));
@@ -1659,8 +1703,9 @@ public:
 
         snapToGrid->setText(tr("Snap to grid"));
         snapToGrid->setToolTip(
-            tr("New and dragged points snap to the nearest grid line, while the grid is shown.\n"
-               "They snap when they are closer to it than a fifth of the grid spacing."));
+            tr("New and dragged points snap to the nearest grid line.\n"
+               "They snap when they are closer to it than a fifth of the grid spacing.\n"
+               "Snapping has to be on and the grid shown."));
         snapToGrid->setStatusTip(snapToGrid->toolTip());
 
         angleLabel->setText(tr("Snap angle"));
@@ -1728,10 +1773,13 @@ private:
     }
 
 private:
-    QCheckBox* snapToObjects;
-    QCheckBox* snapToGrid;
-    QLabel* angleLabel;
-    Gui::QuantitySpinBox* snapAngle;
+    ParameterGrp::handle group;
+    fastsignals::scoped_connection gridDrawn;
+    // the menu they are made for owns them
+    QPointer<QCheckBox> snapToObjects;
+    QPointer<QCheckBox> snapToGrid;
+    QPointer<QLabel> angleLabel;
+    QPointer<Gui::QuantitySpinBox> snapAngle;
 };
 
 class CmdSketcherSnap: public Gui::Command, public ParameterGrp::ObserverType
@@ -1888,6 +1936,118 @@ bool CmdSketcherSnap::isActive()
     return false;
 }
 
+
+/* Snap to grid: the checkbox of the Snap button's menu as a button of its own */
+class CmdSketcherSnapToGrid: public Gui::Command, public ParameterGrp::ObserverType
+{
+public:
+    CmdSketcherSnapToGrid();
+    ~CmdSketcherSnapToGrid() override;
+    CmdSketcherSnapToGrid(const CmdSketcherSnapToGrid&) = delete;
+    CmdSketcherSnapToGrid(CmdSketcherSnapToGrid&&) = delete;
+    CmdSketcherSnapToGrid& operator=(const CmdSketcherSnapToGrid&) = delete;
+    CmdSketcherSnapToGrid& operator=(CmdSketcherSnapToGrid&&) = delete;
+    const char* className() const override
+    {
+        return "CmdSketcherSnapToGrid";
+    }
+
+    void OnChange(Base::Subject<const char*>& rCaller, const char* sReason) override;
+
+protected:
+    void activated(int iMsg) override;
+    bool isActive() override;
+    Gui::Action* createAction() override;
+    void refreshIcon() override;
+
+private:
+    /// The button shows the parameter, which alone holds the state
+    void updateState();
+    bool isOn() const
+    {
+        return group->GetBool("SnapToGrid", Sketcher::SketcherParams::defaultSnapToGrid());
+    }
+
+    ParameterGrp::handle group;
+    fastsignals::scoped_connection gridDrawn;
+};
+
+CmdSketcherSnapToGrid::CmdSketcherSnapToGrid()
+    : Command("Sketcher_SnapToGrid")
+    , group(App::GetApplication().GetParameterGroupByPath(
+          "User parameter:BaseApp/Preferences/Mod/Sketcher/Snap"))
+{
+    sAppModule = "Sketcher";
+    sGroup = "Sketcher";
+    sMenuText = QT_TR_NOOP("Toggle Snap to Grid");
+    sToolTipText = QT_TR_NOOP("Toggles whether new and dragged points snap to the grid lines.\n"
+                              "Snapping has to be on and the grid shown.");
+    sWhatsThis = "Sketcher_SnapToGrid";
+    sStatusTip = sToolTipText;
+    sPixmap = "Sketcher_SnapToGrid";
+    eType = 0;
+
+    group->Attach(this);
+    gridDrawn = PartGui::ViewProviderGridExtension::signalGridDrawn().connect([this]() {
+        testActive();
+    });
+}
+
+CmdSketcherSnapToGrid::~CmdSketcherSnapToGrid()
+{
+    group->Detach(this);
+}
+
+void CmdSketcherSnapToGrid::OnChange(Base::Subject<const char*>& rCaller, const char* sReason)
+{
+    Q_UNUSED(rCaller)
+
+    if (strcmp(sReason, "SnapToGrid") == 0) {
+        updateState();
+    }
+    else if (strcmp(sReason, "Snap") == 0) {
+        testActive();
+    }
+}
+
+void CmdSketcherSnapToGrid::updateState()
+{
+    // null until something puts the command on a tool bar or in a menu
+    if (auto* pcAction = getAction()) {
+        const bool value = isOn();
+        pcAction->setChecked(value, true);
+        pcAction->setIcon(Gui::BitmapFactory().iconFromTheme(
+            value ? "Sketcher_SnapToGrid" : "Sketcher_SnapToGrid_Deactivated"));
+    }
+}
+
+void CmdSketcherSnapToGrid::refreshIcon()
+{
+    updateState();
+}
+
+void CmdSketcherSnapToGrid::activated(int iMsg)
+{
+    Q_UNUSED(iMsg)
+    // the button follows through OnChange()
+    group->SetBool("SnapToGrid", !isOn());
+}
+
+Gui::Action* CmdSketcherSnapToGrid::createAction()
+{
+    _pcAction = Command::createAction();
+    _pcAction->setCheckable(true);
+    updateState();
+    // It is in no menu: on the tool bar alone its key would be dead with the
+    // tool bar hidden
+    _pcAction->addTo(Gui::getMainWindow());
+    return _pcAction;
+}
+
+bool CmdSketcherSnapToGrid::isActive()
+{
+    return canSnapToGrid(group->GetBool("Snap", Sketcher::SketcherParams::defaultSnap()));
+}
 
 /* Rendering Order */
 class RenderingOrderAction: public QWidgetAction
@@ -2193,6 +2353,7 @@ void CreateSketcherCommands()
     rcCmdMgr.addCommand(new CmdSketcherViewSection());
     rcCmdMgr.addCommand(new CmdSketcherGrid());
     rcCmdMgr.addCommand(new CmdSketcherSnap());
+    rcCmdMgr.addCommand(new CmdSketcherSnapToGrid());
     rcCmdMgr.addCommand(new CmdRenderingOrder());
 }
 // clang-format on

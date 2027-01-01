@@ -683,6 +683,7 @@ inline void SketcherAddWorkbenchEditTools<Gui::ToolBarItem>(Gui::ToolBarItem& ed
 {
     edittools << "Sketcher_Grid"
               << "Sketcher_Snap"
+              << "Sketcher_SnapToGrid"
               << "Sketcher_RenderingOrder";
 }
 

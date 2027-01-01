@@ -220,6 +220,7 @@ SoSeparator * GridExtensionP::getGridRoot()
 
 void GridExtensionP::drawGrid()
 {
+    const bool before = isDrawn();
     if (vp->ShowGrid.getValue() && enabled) {
         updateFields();
         if (GridRoot->findChild(Grid) < 0)
@@ -227,6 +228,9 @@ void GridExtensionP::drawGrid()
     }
     else {
         Gui::coinRemoveAllChildren(GridRoot);
+    }
+    if (isDrawn() != before) {
+        ViewProviderGridExtension::signalGridDrawn()();
     }
 }
 
@@ -253,6 +257,12 @@ void ViewProviderGridExtension::setGridSnapViewer(const Gui::ViewerContext *view
 bool ViewProviderGridExtension::isGridDrawn() const
 {
     return pImpl->isDrawn();
+}
+
+fastsignals::signal<void()>& ViewProviderGridExtension::signalGridDrawn()
+{
+    static fastsignals::signal<void()> signal;
+    return signal;
 }
 
 ViewProviderGridExtension::ViewProviderGridExtension()

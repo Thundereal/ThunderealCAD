@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64px" height="64px" viewBox="0 0 64 64" version="1.1">
+  <title>Snap to grid: on</title>
+  <!-- lines 4 wide with their edges on multiples of 4: whole pixels at 16, 32 and 64 -->
+  <g fill="none" stroke="#8c8c8c" stroke-width="4">
+    <path d="M 10,2 V 62" />
+    <path d="M 58,2 V 62" />
+    <path d="M 2,10 H 62" />
+    <path d="M 2,58 H 62" />
+  </g>
+  <g fill="none" stroke="#35b52a" stroke-width="8">
+    <path d="M 34,2 V 62" />
+    <path d="M 2,34 H 62" />
+  </g>
+  <circle cx="34" cy="34" r="12" fill="#ef2929" stroke="#280000" stroke-width="3" />
+  <circle cx="31" cy="31" r="4" fill="#ff8f8f" />
+</svg>

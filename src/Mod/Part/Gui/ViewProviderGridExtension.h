@@ -27,6 +27,8 @@
 #include <Base/Vector3D.h>
 #include <Base/Rotation.h>
 #include <App/MaterialAppearance.h>
+#include <fastsignals/signal.h>
+
 #include <App/PropertyStandard.h>
 #include <App/PropertyUnits.h>
 #include <Gui/ViewProviderExtensionPython.h>
@@ -76,6 +78,9 @@ public:
     /// Whether the views of the edit draw the grid: ShowGrid, while the grid
     /// is enabled. A point snaps to a grid that is drawn (register 1631).
     bool isGridDrawn() const;
+    /// Said when a grid, anyone's, has come to be drawn or has ceased to be:
+    /// what a button greyed by isGridDrawn() listens to
+    static fastsignals::signal<void()>& signalGridDrawn();
 
 protected:
     void extensionOnChanged(const App::Property*) override;

@@ -510,6 +510,7 @@ on any backend.
   `grab()` and `grabFramebuffer()`, a `QWidget::render()` of a parent
   (`View3DInventorViewer::paintPicture`, register 1668). Qt reads the framebuffer
   right after it, and had the scene before the last change on a GPU that was behind.
+  The viewer's own `grabFramebuffer()` goes the same way with anti-aliasing off.
   One asked for from inside a paint of the same view waits for nothing. Row:
   `GuiGrabShowsItsFrame`.
   **Why not the catch-up alone:** it was tried (2026-12-22). No paint stood still,

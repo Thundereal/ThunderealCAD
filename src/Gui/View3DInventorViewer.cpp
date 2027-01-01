@@ -5011,7 +5011,17 @@ QImage View3DInventorViewer::grabFramebuffer()
     int height = size[1];
 
     int samples = numSamples();
-    if (samples == 0) {
+    if (samples == 0 && renderType == Native && getExternalRenderer()) {
+        // The window may hold the frame before while a copy is on its way:
+        // drawn anew, its copy waited for (paintPicture, register 1668).
+        // Given as the reads below give it, from the bottom row up and of the
+        // viewport's size, which Qt's is a pixel over at some display scales.
+        res = gl->grabFramebuffer().mirrored().convertToFormat(QImage::Format_RGB32);
+        res.setDevicePixelRatio(1.0);
+        if (res.size() != QSize(width, height))
+            res = res.copy(0, 0, width, height);
+    }
+    else if (samples == 0) {
         // if anti-aliasing is off we can directly use glReadPixels
         QImage img(QSize(width, height), QImage::Format_RGB32);
         glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, img.bits());

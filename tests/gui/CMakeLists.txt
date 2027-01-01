@@ -2760,6 +2760,10 @@ fc_add_gui_test(GuiSketchAxesReach_tests_run
 fc_add_gui_test(GuiSketchGridPerView_tests_run
                 sketch-grid-per-view.py
                 --timeout 180)
+# A point snaps to the grid's lines only while the grid is shown (register 1631)
+fc_add_gui_test(GuiSketchSnapShownGrid_tests_run
+                sketch-snap-shown-grid.py
+                --timeout 180)
 fc_add_gui_test(GuiSketchGridNoRepublish_tests_run
                 sketch-grid-no-republish.py
                 --timeout 240)

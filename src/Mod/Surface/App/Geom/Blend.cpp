@@ -41,6 +41,8 @@
 #include <gp_Pnt2d.hxx>
 #endif
 
+#include <QtGlobal>   // QT_TRANSLATE_NOOP
+
 #include "Blend.h"
 #include "NetworkSurface.h"
 
@@ -164,13 +166,13 @@ BlendResult blendSurface(const BlendSide& first,
 {
     BlendResult r;
     if (first.curve.IsNull() || second.curve.IsNull()) {
-        r.error = "a blend needs two edges";
+        r.error = QT_TRANSLATE_NOOP("Exception", "a blend needs two edges");
         return r;
     }
     for (const auto* c : {&first.curve, &second.curve}) {
         if (Precision::IsInfinite((*c)->FirstParameter())
             || Precision::IsInfinite((*c)->LastParameter())) {
-            r.error = "an edge of the blend is not bounded";
+            r.error = QT_TRANSLATE_NOOP("Exception", "an edge of the blend is not bounded");
             return r;
         }
     }
@@ -202,7 +204,8 @@ BlendResult blendSurface(const BlendSide& first,
             gp_Pnt pa = a.curve->Value(ta), pb = b.curve->Value(tb);
             double gap = pa.Distance(pb);
             if (gap < Precision::Confusion()) {
-                r.error = "the two edges touch: there is no gap to blend";
+                r.error =
+                    QT_TRANSLATE_NOOP("Exception", "the two edges touch: there is no gap to blend");
                 return r;
             }
             gp_Vec da = leaving(a, ta, signA, pb), db = leaving(b, tb, signB, pa);
@@ -227,7 +230,7 @@ BlendResult blendSurface(const BlendSide& first,
         Handle(Geom_BSplineSurface) surface = net.surface;
         int at[2] = {boundaryOf(surface, a.curve, 1e-4), boundaryOf(surface, b.curve, 1e-4)};
         if (at[0] < 0 || at[1] < 0) {
-            r.error = "the blend's edges are not its boundary";
+            r.error = QT_TRANSLATE_NOOP("Exception", "the blend's edges are not its boundary");
             return r;
         }
         // the curves laid across are the blend's own: its ends are free

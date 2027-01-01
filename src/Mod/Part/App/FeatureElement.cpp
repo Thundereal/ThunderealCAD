@@ -322,7 +322,7 @@ App::DocumentObjectExecReturn *Element::execute()
     if (Detach.getValue())
         return App::DocumentObject::StdReturn;
     if (!Target.getValue())
-        return new App::DocumentObjectExecReturn("No target");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No target"));
     auto shape = linkedShape(Target);
     if (shape.isNull() && keepUnresolved(this, Target, Unresolved))
         return App::DocumentObject::StdReturn;
@@ -742,7 +742,7 @@ ElementBinding *ElementBinding::create(App::DocumentObject *container,
 App::DocumentObjectExecReturn *ElementBinding::execute()
 {
     if (!Element.getValue())
-        return new App::DocumentObjectExecReturn("No element");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No element"));
     auto shape = linkedShape(Element);
     if (shape.isNull() && keepUnresolved(this, Element, Unresolved))
         return App::DocumentObject::StdReturn;

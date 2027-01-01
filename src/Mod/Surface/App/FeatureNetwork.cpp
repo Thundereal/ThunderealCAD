@@ -173,7 +173,7 @@ std::string Network::gather(std::vector<Curve> families[2], bool sort) const
 std::string Network::separateFamilies()
 {
     if (Guides.getSize() > 0) {
-        return "the network has its guides already";
+        return QT_TRANSLATE_NOOP("Exception", "the network has its guides already");
     }
     std::vector<Curve> families[2];
     auto error = gather(families, true);

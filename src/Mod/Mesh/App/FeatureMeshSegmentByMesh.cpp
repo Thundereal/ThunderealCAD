@@ -69,10 +69,12 @@ App::DocumentObjectExecReturn* SegmentByMesh::execute()
         }
     }
     if (!kernel) {
-        return new App::DocumentObjectExecReturn("No mesh specified.\n");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No mesh specified.\n"));
     }
     else if (mesh->isError()) {
-        return new App::DocumentObjectExecReturn("No valid mesh.\n");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No valid mesh.\n"));
     }
 
     Mesh::PropertyMeshKernel* toolmesh = nullptr;
@@ -84,10 +86,12 @@ App::DocumentObjectExecReturn* SegmentByMesh::execute()
         }
     }
     if (!toolmesh) {
-        return new App::DocumentObjectExecReturn("No toolmesh specified.\n");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No toolmesh specified.\n"));
     }
     else if (tool->isError()) {
-        return new App::DocumentObjectExecReturn("No valid toolmesh.\n");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No valid toolmesh.\n"));
     }
 
     // the clipping plane
@@ -101,7 +105,8 @@ App::DocumentObjectExecReturn* SegmentByMesh::execute()
 
     // check if the toolmesh is a solid
     if (!MeshEvalSolid(rToolMesh).Evaluate()) {
-        return new App::DocumentObjectExecReturn("Toolmesh is not solid.\n");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Toolmesh is not solid.\n"));
     }
 
     std::vector<MeshCore::FacetIndex> faces;

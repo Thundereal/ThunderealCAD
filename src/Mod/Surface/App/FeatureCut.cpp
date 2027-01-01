@@ -57,7 +57,8 @@ App::DocumentObjectExecReturn* Cut::execute()
         std::vector<App::DocumentObject*> shapes = ShapeList.getValues();
         if (shapes.size() != 2) {
             return new App::DocumentObjectExecReturn(
-                "Two shapes must be entered at a time for a cut operation");
+                QT_TRANSLATE_NOOP("Exception",
+                                  "Two shapes must be entered at a time for a cut operation"));
         }
 
         Part::TopoShape ts1;
@@ -85,7 +86,8 @@ App::DocumentObjectExecReturn* Cut::execute()
 
         // Check if resulting shell is null
         if (result.isNull()) {
-            return new App::DocumentObjectExecReturn("Resulting shape is null");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Resulting shape is null"));
         }
 
         this->Shape.setValue(result);

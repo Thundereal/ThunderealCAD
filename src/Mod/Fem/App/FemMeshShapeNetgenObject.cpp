@@ -150,7 +150,9 @@ App::DocumentObjectExecReturn* FemMeshShapeNetgenObject::execute()
     return App::DocumentObject::StdReturn;
 #else
     return new App::DocumentObjectExecReturn(
-        "The FEM module is built without NETGEN support. Meshing will not work!!!",
+        QT_TRANSLATE_NOOP("Exception",
+                          "The FEM module is built without NETGEN support. Meshing will not "
+                          "work!!!"),
         this
     );
 #endif

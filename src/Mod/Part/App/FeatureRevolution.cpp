@@ -125,7 +125,8 @@ App::DocumentObjectExecReturn *Revolution::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link)
-        return new App::DocumentObjectExecReturn("No object linked");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No object linked"));
 
     try {
         //read out axis link
@@ -187,13 +188,15 @@ App::DocumentObjectExecReturn *Revolution::execute()
         TopoDS_Shape revolve = sourceShape.revolve(revAx, angle, makeSolid);
 
         if (revolve.IsNull())
-            return new App::DocumentObjectExecReturn("Resulting shape is null");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Resulting shape is null"));
         this->Shape.setValue(revolve);
 #else
         TopoShape revolve(0,getDocument()->getStringHasher());
         revolve.makERevolve(sourceShape,revAx,angle,Solid.getValue()?FaceMakerClass.getValue():0);
         if (revolve.isNull())
-            return new App::DocumentObjectExecReturn("Resulting shape is null");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Resulting shape is null"));
         this->Shape.setValue(revolve);
 
 #endif

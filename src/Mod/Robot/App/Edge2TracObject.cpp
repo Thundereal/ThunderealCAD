@@ -65,17 +65,20 @@ App::DocumentObjectExecReturn* Edge2TracObject::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link) {
-        return new App::DocumentObjectExecReturn("No object linked");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No object linked"));
     }
     if (!link->isDerivedFrom<Part::Feature>()) {
-        return new App::DocumentObjectExecReturn("Linked object is not a Part object");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Linked object is not a Part object"));
     }
     Part::Feature* base = static_cast<Part::Feature*>(Source.getValue());
     const Part::TopoShape& TopShape = base->Shape.getShape();
 
     const std::vector<std::string>& SubVals = Source.getSubValuesStartsWith("Edge");
     if (SubVals.empty()) {
-        return new App::DocumentObjectExecReturn("No Edges specified");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No Edges specified"));
     }
 
     // container for all the edges
@@ -92,7 +95,8 @@ App::DocumentObjectExecReturn* Edge2TracObject::execute()
     Part::tEdgeClusterVector aclusteroutput = acluster.GetClusters();
 
     if (aclusteroutput.empty()) {
-        return new App::DocumentObjectExecReturn("No Edges specified");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No Edges specified"));
     }
 
     // set the number of cluster and edges

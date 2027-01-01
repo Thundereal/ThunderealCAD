@@ -118,11 +118,13 @@ App::DocumentObjectExecReturn* Thicken::execute()
             faces.insert(faces.end(), found.begin(), found.end());
         }
         if (faces.empty()) {
-            return new App::DocumentObjectExecReturn("No faces to thicken");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "No faces to thicken"));
         }
         const double tol = Precision::Confusion();
         if (Value.getValue() <= 2 * tol) {
-            return new App::DocumentObjectExecReturn("The thickness is too small");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "The thickness is too small"));
         }
 
         // one skin: a face, or the faces sewn
@@ -142,7 +144,9 @@ App::DocumentObjectExecReturn* Thicken::execute()
                 || skin.getSubTopoShape(TopAbs_SHELL, 1).countSubShapes(TopAbs_FACE)
                     != (int)faces.size()) {
                 return new App::DocumentObjectExecReturn(
-                    "The faces to thicken do not make one piece: they have to meet at their edges");
+                    QT_TRANSLATE_NOOP("Exception",
+                                      "The faces to thicken do not make one piece: they have to "
+                                      "meet at their edges"));
             }
             skin = skin.getSubTopoShape(TopAbs_SHELL, 1);
         }
@@ -158,7 +162,8 @@ App::DocumentObjectExecReturn* Thicken::execute()
         tool.makEThicken(skin, thickness, tol, join);
         tool = getSolid(tool);
         if (tool.isNull()) {
-            return new App::DocumentObjectExecReturn("Thickening made no solid");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Thickening made no solid"));
         }
         AddSubShape.setValue(tool);
 

@@ -427,7 +427,8 @@ App::DocumentObjectExecReturn *Transformed::execute()
             rewritten = true;
         }
         if (baseIsNull && !rewritten)
-            return new App::DocumentObjectExecReturn("Cannot transform invalid support shape");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Cannot transform invalid support shape"));
         keepsOriginals = !rewritten;
     }
     // The first instance of an original the support still holds is left
@@ -559,7 +560,8 @@ App::DocumentObjectExecReturn *Transformed::execute()
                     shapes.push_back(baseShape.getSubTopoShape(TopAbs_SOLID,idx));
                     hassolids = true;
                 } else
-                    return new App::DocumentObjectExecReturn("Solid shape not found");
+                    return new App::DocumentObjectExecReturn(
+                        QT_TRANSLATE_NOOP("Exception", "Solid shape not found"));
             }
             for(auto &s : shapes) {
                 if (!addshapeSet.insert(s.getShape()).second)
@@ -736,7 +738,9 @@ App::DocumentObjectExecReturn *Transformed::execute()
                     ss << 'I' << idx;
                 auto shapeCopy = CopyShape.getValue()?shape.makECopy():shape;
                 if (shapeCopy.isNull())
-                    return new App::DocumentObjectExecReturn("Transformed: Linked shape object is empty");
+                    return new App::DocumentObjectExecReturn(
+                        QT_TRANSLATE_NOOP("Exception",
+                                          "Transformed: Linked shape object is empty"));
                 try {
                     shapeCopy = shapeCopy.makETransform(*t, ss.str().c_str());
                     if (idx == 0 && canSkipFirst && (_Version.getValue()==0 || !moveFirst || !OffsetBaseFeature.getValue())) {
@@ -795,7 +799,8 @@ App::DocumentObjectExecReturn *Transformed::execute()
                 continue;
             auto shapeCopy = CopyShape.getValue()?shape.makECopy():shape;
             if (shapeCopy.isNull())
-                return new App::DocumentObjectExecReturn("Transformed: Linked shape object is empty");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception", "Transformed: Linked shape object is empty"));
 
             if (idx == 0 && canSkipFirst && (_Version.getValue()==0 || !moveFirst)) {
                 // Skip first transformation in case we do not transform the

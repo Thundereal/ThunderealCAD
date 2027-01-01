@@ -100,7 +100,8 @@ App::DocumentObjectExecReturn *DrawViewMulti::execute()
 
     m_compound = TopoDS::Compound(getSourceShape().getShape());
     if (m_compound.IsNull()) {
-        return new App::DocumentObjectExecReturn("DVP - Linked shape object(s) is invalid");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "DVP - Linked shape object(s) is invalid"));
     }
     TopoDS_Compound comp = m_compound;
 

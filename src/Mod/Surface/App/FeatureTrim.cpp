@@ -160,11 +160,11 @@ std::string Split::split(Part::TopoShape& pieces, std::vector<Part::TopoShape>& 
     std::vector<Part::TopoShape> bases, ignored, toolFaces, toolCurves;
     gatherFaces(Base, bases, ignored);
     if (bases.empty()) {
-        return "No face to cut";
+        return QT_TRANSLATE_NOOP("Exception", "No face to cut");
     }
     gatherFaces(Tools, toolFaces, toolCurves);
     if (toolFaces.empty() && toolCurves.empty()) {
-        return "Nothing to cut with";
+        return QT_TRANSLATE_NOOP("Exception", "Nothing to cut with");
     }
 
     const Base::Vector3d& dir = Direction.getValue();
@@ -200,8 +200,9 @@ std::string Split::split(Part::TopoShape& pieces, std::vector<Part::TopoShape>& 
         }
     }
     if (tools.IsEmpty()) {
-        return "The curves miss the faces: none of them lies over a face along the "
-               "direction given";
+        return QT_TRANSLATE_NOOP("Exception",
+                                 "The curves miss the faces: none of them lies over a face along "
+                                 "the direction given");
     }
 
     inputs = bases;
@@ -213,7 +214,7 @@ std::string Split::split(Part::TopoShape& pieces, std::vector<Part::TopoShape>& 
         splitter.SetTools(tools);
         splitter.Build();
         if (!splitter.IsDone()) {
-            return "The faces could not be cut";
+            return QT_TRANSLATE_NOOP("Exception", "The faces could not be cut");
         }
         pieces = Part::TopoShape(0, getDocument()->getStringHasher());
         pieces.makEShape(splitter, inputs, opCode());
@@ -272,7 +273,7 @@ App::DocumentObjectExecReturn* Trim::execute()
     const auto& points = KeepPoints.getValues();
     if (points.empty()) {
         return new App::DocumentObjectExecReturn(
-            "Nothing to keep: pick a side of the cut to keep");
+            QT_TRANSLATE_NOOP("Exception", "Nothing to keep: pick a side of the cut to keep"));
     }
     Part::TopoShape pieces;
     std::vector<Part::TopoShape> inputs;
@@ -352,7 +353,8 @@ App::DocumentObjectExecReturn* Untrim::execute()
                                              subs.empty() ? "" : subs.front().c_str(),
                                              true);
     if (input.isNull() || input.getShape().ShapeType() != TopAbs_FACE) {
-        return new App::DocumentObjectExecReturn("Face is not a face");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Face is not a face"));
     }
     const TopoDS_Face& face = TopoDS::Face(input.getShape());
 
@@ -377,7 +379,8 @@ App::DocumentObjectExecReturn* Untrim::execute()
             std::string("The face is not cut from a face of ") + before->Label.getValue());
     }
     else if (Before.getValue()) {
-        return new App::DocumentObjectExecReturn("Before is not a trim or a split");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Before is not a trim or a split"));
     }
 
     // its surface over its own bounds, or a surface without any over the
@@ -397,7 +400,8 @@ App::DocumentObjectExecReturn* Untrim::execute()
     try {
         BRepBuilderAPI_MakeFace mk(surface, u1, u2, v1, v2, Precision::Confusion());
         if (!mk.IsDone()) {
-            return new App::DocumentObjectExecReturn("The face's surface makes no face");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "The face's surface makes no face"));
         }
         TopoDS_Face untrimmed = mk.Face();
         untrimmed.Location(loc);

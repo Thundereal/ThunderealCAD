@@ -97,7 +97,8 @@ App::DocumentObjectExecReturn* Sections::execute()
     }
 
     if (curveSeq.Length() < 2) {
-        return new App::DocumentObjectExecReturn("At least two sections are required.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "At least two sections are required."));
     }
 
     // the guides: with them, the sections and they are a network
@@ -155,7 +156,8 @@ App::DocumentObjectExecReturn* Sections::execute()
         aSurf = result.surface;
     }
     if (aSurf.IsNull()) {
-        return new App::DocumentObjectExecReturn("Failed to create surface from sections.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Failed to create surface from sections."));
     }
 
     // the end conditions; the boundaries no section is on are the sides,

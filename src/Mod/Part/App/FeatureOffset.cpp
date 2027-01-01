@@ -89,7 +89,8 @@ App::DocumentObjectExecReturn *Offset::execute()
     OCCTOffsetFixLevel fixLevel(_OffsetFixLevel.getValue());
     App::DocumentObject* source = Source.getValue();
     if (!source)
-        return new App::DocumentObjectExecReturn("No source shape linked.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No source shape linked."));
     double offset = Value.getValue();
     double tol = Precision::Confusion();
     bool inter = Intersection.getValue();
@@ -106,7 +107,8 @@ App::DocumentObjectExecReturn *Offset::execute()
 #else
     auto shape = Feature::getTopoShape(source);
     if(shape.isNull())
-        return new App::DocumentObjectExecReturn("Invalid source link");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Invalid source link"));
     this->Shape.setValue(TopoShape(0,getDocument()->getStringHasher()).makEOffset(
                 shape,offset,tol,inter,self,mode,join,fill));
 #endif
@@ -165,11 +167,13 @@ App::DocumentObjectExecReturn *Offset2D::execute()
 {
     App::DocumentObject* source = Source.getValue();
     if (!source) {
-       return new App::DocumentObjectExecReturn("No source shape linked.");
+       return new App::DocumentObjectExecReturn(
+           QT_TRANSLATE_NOOP("Exception", "No source shape linked."));
     }
     const TopoShape shape = Part::Feature::getTopoShape(source);
     if (shape.isNull()) {
-        return new App::DocumentObjectExecReturn("No source shape linked.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No source shape linked."));
     }
     double offset = Value.getValue();
     short mode = (short)Mode.getValue();
@@ -177,7 +181,8 @@ App::DocumentObjectExecReturn *Offset2D::execute()
     bool fill = Fill.getValue();
     bool inter = Intersection.getValue();
     if (mode == 2)
-        return new App::DocumentObjectExecReturn("Mode 'Recto-Verso' is not supported for 2D offset.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Mode 'Recto-Verso' is not supported for 2D offset."));
 #ifdef FC_NO_ELEMENT_MAP
     this->Shape.setValue(shape.makeOffset2D(offset, join, fill, mode == 0, inter));
 #else

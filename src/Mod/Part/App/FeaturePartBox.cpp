@@ -64,13 +64,16 @@ App::DocumentObjectExecReturn *Box::execute()
     double H = Height.getValue();
 
     if (L < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Length of box too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Length of box too small"));
 
     if (W < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Width of box too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Width of box too small"));
 
     if (H < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Height of box too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Height of box too small"));
 
     try {
         // Build a box using the dimension attributes

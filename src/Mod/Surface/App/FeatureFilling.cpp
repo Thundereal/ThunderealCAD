@@ -272,7 +272,7 @@ App::DocumentObjectExecReturn* Filling::execute()
     try {
         if ((BoundaryEdges.getSize()) < 1) {
             return new App::DocumentObjectExecReturn(
-                "Border must have at least one curve defined.");
+                QT_TRANSLATE_NOOP("Exception", "Border must have at least one curve defined."));
         }
 
         Part::TopoShape initSurface;

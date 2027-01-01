@@ -67,7 +67,7 @@ App::DocumentObjectExecReturn* HarmonizeNormals::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link) {
-        return new App::DocumentObjectExecReturn("No mesh linked");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No mesh linked"));
     }
     App::Property* prop = link->getPropertyByName("Mesh");
     if (prop && prop->is<Mesh::PropertyMeshKernel>()) {
@@ -91,7 +91,7 @@ App::DocumentObjectExecReturn* FlipNormals::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link) {
-        return new App::DocumentObjectExecReturn("No mesh linked");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No mesh linked"));
     }
     App::Property* prop = link->getPropertyByName("Mesh");
     if (prop && prop->is<Mesh::PropertyMeshKernel>()) {
@@ -115,7 +115,7 @@ App::DocumentObjectExecReturn* FixNonManifolds::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link) {
-        return new App::DocumentObjectExecReturn("No mesh linked");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No mesh linked"));
     }
     App::Property* prop = link->getPropertyByName("Mesh");
     if (prop && prop->is<Mesh::PropertyMeshKernel>()) {
@@ -139,7 +139,7 @@ App::DocumentObjectExecReturn* FixDuplicatedFaces::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link) {
-        return new App::DocumentObjectExecReturn("No mesh linked");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No mesh linked"));
     }
     App::Property* prop = link->getPropertyByName("Mesh");
     if (prop && prop->is<Mesh::PropertyMeshKernel>()) {
@@ -163,7 +163,7 @@ App::DocumentObjectExecReturn* FixDuplicatedPoints::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link) {
-        return new App::DocumentObjectExecReturn("No mesh linked");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No mesh linked"));
     }
     App::Property* prop = link->getPropertyByName("Mesh");
     if (prop && prop->is<Mesh::PropertyMeshKernel>()) {
@@ -187,7 +187,7 @@ App::DocumentObjectExecReturn* FixDegenerations::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link) {
-        return new App::DocumentObjectExecReturn("No mesh linked");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No mesh linked"));
     }
     App::Property* prop = link->getPropertyByName("Mesh");
     if (prop && prop->is<Mesh::PropertyMeshKernel>()) {
@@ -214,7 +214,7 @@ App::DocumentObjectExecReturn* FixDeformations::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link) {
-        return new App::DocumentObjectExecReturn("No mesh linked");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No mesh linked"));
     }
     App::Property* prop = link->getPropertyByName("Mesh");
     if (prop && prop->is<Mesh::PropertyMeshKernel>()) {
@@ -239,7 +239,7 @@ App::DocumentObjectExecReturn* FixIndices::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link) {
-        return new App::DocumentObjectExecReturn("No mesh linked");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No mesh linked"));
     }
     App::Property* prop = link->getPropertyByName("Mesh");
     if (prop && prop->is<Mesh::PropertyMeshKernel>()) {
@@ -267,7 +267,7 @@ App::DocumentObjectExecReturn* FillHoles::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link) {
-        return new App::DocumentObjectExecReturn("No mesh linked");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No mesh linked"));
     }
     App::Property* prop = link->getPropertyByName("Mesh");
     if (prop && prop->is<Mesh::PropertyMeshKernel>()) {
@@ -296,7 +296,7 @@ App::DocumentObjectExecReturn* RemoveComponents::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link) {
-        return new App::DocumentObjectExecReturn("No mesh linked");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No mesh linked"));
     }
     App::Property* prop = link->getPropertyByName("Mesh");
     if (prop && prop->is<Mesh::PropertyMeshKernel>()) {

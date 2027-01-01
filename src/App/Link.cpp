@@ -439,7 +439,8 @@ App::DocumentObjectExecReturn *LinkBaseExtension::extensionExecute() {
         // the previous linked object could be deleted by syncCopyOnChange - #12281
         linked = getTrueLinkedObject(true);
         if(!linked) {
-            return new App::DocumentObjectExecReturn("Error in processing variable link");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Error in processing variable link"));
         }
 
         PropertyPythonObject *proxy = nullptr;

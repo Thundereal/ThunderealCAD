@@ -163,8 +163,8 @@ void ViewProvider::setupContextMenu(QMenu* menu, QObject* receiver, const char* 
 
     if(body && body->isSolidFeature(feat)) {
         QAction* act;
-        act = menu->addAction(QObject::tr(
-                    feat->Suppress.getValue()?"Unsuppress":"Suppress"),
+        act = menu->addAction(
+                    feat->Suppress.getValue() ? QObject::tr("Unsuppress") : QObject::tr("Suppress"),
                     receiver, member);
         act->setData(QVariant((int)EditToggleSupress));
 

@@ -488,7 +488,8 @@ App::DocumentObjectExecReturn* FramedItem::execute()
         // where the frame was last
         Base::Placement local;
         if (!resolveEnd(binding, Frame.getValue(), local)) {
-            return new App::DocumentObjectExecReturn("The frame's element does not resolve");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "The frame's element does not resolve"));
         }
         if (!Frame.getValue().isSame(local, 1e-12)) {
             Frame.setValue(local);

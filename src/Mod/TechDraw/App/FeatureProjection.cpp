@@ -66,13 +66,16 @@ App::DocumentObjectExecReturn *FeatureProjection::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link)
-        return new App::DocumentObjectExecReturn("No object linked");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No object linked"));
     if (!link->isDerivedFrom<Part::Feature>())
-        return new App::DocumentObjectExecReturn("Linked object is not a Part object");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Linked object is not a Part object"));
     // getShape() returns the TopoShape by value: copy, do not bind
     TopoDS_Shape shape = static_cast<Part::Feature*>(link)->Shape.getShape().getShape();
     if (shape.IsNull())
-        return new App::DocumentObjectExecReturn("Linked shape object is empty");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Linked shape object is empty"));
 
     try {
         const Base::Vector3d& dir = Direction.getValue();

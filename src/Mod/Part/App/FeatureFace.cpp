@@ -75,13 +75,15 @@ App::DocumentObjectExecReturn *Face::execute()
 {
     std::vector<App::DocumentObject*> links = Sources.getValues();
     if (links.empty())
-        return new App::DocumentObjectExecReturn("No shapes linked");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No shapes linked"));
 
     std::vector<TopoShape> shapes;
     for (std::vector<App::DocumentObject*>::iterator it = links.begin(); it != links.end(); ++it) {
         auto shape = Feature::getTopoShape(*it);
         if (shape.isNull())
-            return new App::DocumentObjectExecReturn("Linked shape object is empty");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Linked shape object is empty"));
         shapes.push_back(shape);
     }
 
@@ -116,7 +118,8 @@ App::DocumentObjectExecReturn *Face::execute()
     facemaker->Build();
     TopoShape ret = facemaker->getTopoShape();
     if (ret.isNull())
-        return new App::DocumentObjectExecReturn("Creating face failed (null shape result)");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Creating face failed (null shape result)"));
     this->Shape.setValue(ret);
     return Part::Feature::execute();
 }

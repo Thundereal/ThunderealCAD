@@ -484,7 +484,8 @@ App::DocumentObjectExecReturn *Fillet::execute()
             return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid"));
 
         if (failed)
-            return new App::DocumentObjectExecReturn("Resulting shape is invalid");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Resulting shape is invalid"));
         if (auto ret = failedEdgesError("Fillet failed on", failedNames))
             return ret;
         return App::DocumentObject::StdReturn;

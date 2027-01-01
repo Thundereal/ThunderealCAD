@@ -63,7 +63,8 @@ App::DocumentObjectExecReturn* Sphere::execute()
         return App::DocumentObject::StdReturn;
     }
     else {
-        return new App::DocumentObjectExecReturn("Cannot create sphere", this);
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Cannot create sphere"), this);
     }
 }
 
@@ -114,7 +115,8 @@ App::DocumentObjectExecReturn* Ellipsoid::execute()
         return App::DocumentObject::StdReturn;
     }
     else {
-        return new App::DocumentObjectExecReturn("Cannot create ellipsoid", this);
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Cannot create ellipsoid"), this);
     }
 }
 
@@ -172,7 +174,8 @@ App::DocumentObjectExecReturn* Cylinder::execute()
         return App::DocumentObject::StdReturn;
     }
     else {
-        return new App::DocumentObjectExecReturn("Cannot create cylinder", this);
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Cannot create cylinder"), this);
     }
 }
 
@@ -233,7 +236,8 @@ App::DocumentObjectExecReturn* Cone::execute()
         return App::DocumentObject::StdReturn;
     }
     else {
-        return new App::DocumentObjectExecReturn("Cannot create cone", this);
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Cannot create cone"), this);
     }
 }
 
@@ -285,7 +289,8 @@ App::DocumentObjectExecReturn* Torus::execute()
         return App::DocumentObject::StdReturn;
     }
     else {
-        return new App::DocumentObjectExecReturn("Cannot create torus", this);
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Cannot create torus"), this);
     }
 }
 
@@ -337,7 +342,8 @@ App::DocumentObjectExecReturn* Cube::execute()
         return App::DocumentObject::StdReturn;
     }
     else {
-        return new App::DocumentObjectExecReturn("Cannot create cube", this);
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Cannot create cube"), this);
     }
 }
 

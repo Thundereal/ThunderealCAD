@@ -118,7 +118,8 @@ App::DocumentObjectExecReturn* Sewing::execute()
         builder.Perform();  // Perform Sewing
 
         if (builder.SewedShape().IsNull()) {
-            return new App::DocumentObjectExecReturn("Resulting shape is null");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Resulting shape is null"));
         }
         // Sewing sets a merged edge's tolerance from a coarse sampling of its
         // pcurves, which can fall short of how far they stray, and Part's BOP

@@ -154,7 +154,8 @@ App::DocumentObjectExecReturn *MultiCommon::execute()
             if (PartParams::getBooleanCheckModel()) {
                  BRepCheck_Analyzer aChecker(resShape);
                  if (! aChecker.IsValid() ) {
-                     return new App::DocumentObjectExecReturn("Resulting shape is invalid");
+                     return new App::DocumentObjectExecReturn(
+                         QT_TRANSLATE_NOOP("Exception", "Resulting shape is invalid"));
                  }
             }
             if (this->Refine.getValue()) {
@@ -223,7 +224,8 @@ App::DocumentObjectExecReturn *MultiCommon::execute()
     if (PartParams::getBooleanCheckModel()) {
         BRepCheck_Analyzer aChecker(res.getShape());
         if (! aChecker.IsValid() ) {
-            return new App::DocumentObjectExecReturn("Resulting shape is invalid");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Resulting shape is invalid"));
         }
     }
 

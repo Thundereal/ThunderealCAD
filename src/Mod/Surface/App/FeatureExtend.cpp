@@ -153,17 +153,20 @@ App::DocumentObjectExecReturn* Extend::execute()
 {
     App::DocumentObject* part = Face.getValue();
     if (!part || !part->isDerivedFrom<Part::Feature>()) {
-        return new App::DocumentObjectExecReturn("No shape linked.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No shape linked."));
     }
     const auto& faces = Face.getSubValues();
     if (faces.size() != 1) {
-        return new App::DocumentObjectExecReturn("Not exactly one sub-shape linked.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Not exactly one sub-shape linked."));
     }
 
     auto input = Part::Feature::getTopoShape(part, faces[0].c_str(), /*needSubElement*/ true);
     const TopoDS_Shape& shape = input.getShape();
     if (shape.IsNull() || shape.ShapeType() != TopAbs_FACE) {
-        return new App::DocumentObjectExecReturn("Sub-shape is not a face.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Sub-shape is not a face."));
     }
 
     if (Mode.getValue() == 1) {
@@ -296,7 +299,8 @@ App::DocumentObjectExecReturn* Extend::extendEdges(const Part::TopoShape& input)
     const auto& objs = Edges.getValues();
     const auto& subs = Edges.getSubValues();
     if (objs.empty()) {
-        return new App::DocumentObjectExecReturn("No edge to extend across");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No edge to extend across"));
     }
     const auto mode = Extension.getValue() == 1 ? Geom::Extension::Linear
                                                 : Geom::Extension::Natural;
@@ -310,7 +314,8 @@ App::DocumentObjectExecReturn* Extend::extendEdges(const Part::TopoShape& input)
                                            upSubs.empty() ? "" : upSubs.front().c_str(),
                                            true);
         if (upTo.isNull() || upTo.countSubShapes(TopAbs_FACE) == 0) {
-            return new App::DocumentObjectExecReturn("UpTo is not a face");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "UpTo is not a face"));
         }
         // From the geometry: a shown face's mesh would make the length,
         // and so a natural extension's surface, the GUI's own
@@ -374,7 +379,8 @@ App::DocumentObjectExecReturn* Extend::extendEdges(const Part::TopoShape& input)
             splitter.SetTools(tools);
             splitter.Build();
             if (!splitter.IsDone()) {
-                return new App::DocumentObjectExecReturn("The face could not be cut at UpTo");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception", "The face could not be cut at UpTo"));
             }
             Part::TopoShape pieces(0, getDocument()->getStringHasher());
             pieces.makEShape(splitter, {input, upTo}, OpCodes::Extend);
@@ -384,7 +390,9 @@ App::DocumentObjectExecReturn* Extend::extendEdges(const Part::TopoShape& input)
                     continue;
                 }
                 return new App::DocumentObjectExecReturn(
-                    "The face does not reach UpTo, carried on along the edges given");
+                    QT_TRANSLATE_NOOP("Exception",
+                                      "The face does not reach UpTo, carried on along the edges "
+                                      "given"));
             }
             std::vector<TopoDS_Face> faces;
             for (int i = 1; i <= count; ++i) {

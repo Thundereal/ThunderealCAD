@@ -44,7 +44,8 @@ App::DocumentObjectExecReturn* Transform::execute()
     /*
         Feature* pcFirst = dynamic_cast<Feature*>(Source.getValue());
         if (!pcFirst || pcFirst->isError())
-            return new App::DocumentObjectExecReturn("Unknown Error");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Unknown Error"));
 
         Matrix4D Matrix = Position.getValue();
 

@@ -96,7 +96,8 @@ App::DocumentObjectExecReturn* RuledSurface::getShape(const App::PropertyLinkSub
     App::DocumentObject* obj = link.getValue();
     const Part::TopoShape part = Part::Feature::getTopoShape(obj);
     if (part.isNull()) {
-        return new App::DocumentObjectExecReturn("No shape linked.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No shape linked."));
     }
 
     // if no explicit sub-shape is selected use the whole part
@@ -106,7 +107,8 @@ App::DocumentObjectExecReturn* RuledSurface::getShape(const App::PropertyLinkSub
         return nullptr;
     }
     else if (element.size() != 1) {
-        return new App::DocumentObjectExecReturn("Not exactly one sub-shape linked.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Not exactly one sub-shape linked."));
     }
 
     if (!part.getShape().IsNull()) {
@@ -143,13 +145,16 @@ App::DocumentObjectExecReturn *RuledSurface::execute()
 
         // check for expected type
         if (S1.IsNull() || S2.IsNull())
-            return new App::DocumentObjectExecReturn("Linked shapes are empty.");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Linked shapes are empty."));
 
         if (S1.ShapeType() != TopAbs_EDGE && S1.ShapeType() != TopAbs_WIRE)
-            return new App::DocumentObjectExecReturn("Linked shape is neither edge nor wire.");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Linked shape is neither edge nor wire."));
 
         if (S2.ShapeType() != TopAbs_EDGE && S2.ShapeType() != TopAbs_WIRE)
-            return new App::DocumentObjectExecReturn("Linked shape is neither edge nor wire.");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Linked shape is neither edge nor wire."));
 
         // https://forum.freecad.org/viewtopic.php?f=8&t=24052
         //
@@ -251,12 +256,14 @@ App::DocumentObjectExecReturn *RuledSurface::execute()
             if(subs.empty())
                 shapes.push_back(getTopoShape(link->getValue()));
             else if(subs.size()!=1)
-                return new App::DocumentObjectExecReturn("Not exactly one sub-shape linked.");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception", "Not exactly one sub-shape linked."));
             else
                 shapes.push_back(getTopoShape(link->getValue(),
                             subs.front().c_str(),true));
             if(shapes.back().isNull())
-                return new App::DocumentObjectExecReturn("Invalid link.");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception", "Invalid link."));
         }
         TopoShape res(0, getDocument()->getStringHasher());
         res.makERuledSurface(shapes, Orientation.getValue());
@@ -319,7 +326,8 @@ void Loft::onChanged(const App::Property* prop)
 App::DocumentObjectExecReturn *Loft::execute()
 {
     if (Sections.getSize() == 0)
-        return new App::DocumentObjectExecReturn("No sections linked.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No sections linked."));
 
     try {
 #ifdef FC_NO_ELEMENT_MAP
@@ -329,7 +337,8 @@ App::DocumentObjectExecReturn *Loft::execute()
         for (it = shapes.begin(); it != shapes.end(); ++it) {
             TopoDS_Shape shape = Feature::getShape(*it);
             if (shape.IsNull())
-                return new App::DocumentObjectExecReturn("Linked shape is invalid.");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception", "Linked shape is invalid."));
 
             // Allow compounds with a single face, wire or vertex or
             // if there are only edges building one wire
@@ -377,7 +386,9 @@ App::DocumentObjectExecReturn *Loft::execute()
                 profiles.Append(shape);
             }
             else {
-                return new App::DocumentObjectExecReturn("Linked shape is not a vertex, edge, wire nor face.");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception",
+                                      "Linked shape is not a vertex, edge, wire nor face."));
             }
         }
 
@@ -393,7 +404,8 @@ App::DocumentObjectExecReturn *Loft::execute()
         for(auto &obj : Sections.getValues()) {
             shapes.emplace_back(getTopoShape(obj));
             if(shapes.back().isNull())
-                return new App::DocumentObjectExecReturn("Invalid section link");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception", "Invalid section link"));
         }
         Standard_Boolean isSolid = Solid.getValue() ? Standard_True : Standard_False;
         Standard_Boolean isRuled = Ruled.getValue() ? Standard_True : Standard_False;
@@ -461,12 +473,14 @@ void Sweep::onChanged(const App::Property* prop)
 App::DocumentObjectExecReturn *Sweep::execute()
 {
     if (Sections.getSize() == 0)
-        return new App::DocumentObjectExecReturn("No sections linked.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No sections linked."));
 
 #ifdef FC_NO_ELEMENT_MAP
     App::DocumentObject* spine = Spine.getValue();
     if (!spine)
-        return new App::DocumentObjectExecReturn("No spine linked.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No spine linked."));
     const std::vector<std::string>& subedge = Spine.getSubValues();
 
     TopoDS_Shape path;
@@ -492,10 +506,13 @@ App::DocumentObjectExecReturn *Sweep::execute()
                 TopoDS_Iterator it(shape.getShape());
                 for (; it.More(); it.Next()) {
                     if (it.Value().IsNull())
-                        return new App::DocumentObjectExecReturn("In valid element in spine.");
+                        return new App::DocumentObjectExecReturn(
+                            QT_TRANSLATE_NOOP("Exception", "In valid element in spine."));
                     if ((it.Value().ShapeType() != TopAbs_EDGE) &&
                         (it.Value().ShapeType() != TopAbs_WIRE)) {
-                        return new App::DocumentObjectExecReturn("Element in spine is neither an edge nor a wire.");
+                        return new App::DocumentObjectExecReturn(
+                            QT_TRANSLATE_NOOP("Exception",
+                                              "Element in spine is neither an edge nor a wire."));
                     }
                 }
 
@@ -507,15 +524,18 @@ App::DocumentObjectExecReturn *Sweep::execute()
                 Fix_ShapeAnalysis_FreeBounds_ConnectEdgesToWires(hEdges, Precision::Confusion(), Standard_True, hWires);
                 int len = hWires->Length();
                 if (len != 1)
-                    return new App::DocumentObjectExecReturn("Spine is not connected.");
+                    return new App::DocumentObjectExecReturn(
+                        QT_TRANSLATE_NOOP("Exception", "Spine is not connected."));
                 path = hWires->Value(1);
             }
             else {
-                return new App::DocumentObjectExecReturn("Spine is neither an edge nor a wire.");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception", "Spine is neither an edge nor a wire."));
             }
         }
         catch (Standard_Failure&) {
-            return new App::DocumentObjectExecReturn("Invalid spine.");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Invalid spine."));
         }
     }
 
@@ -526,7 +546,8 @@ App::DocumentObjectExecReturn *Sweep::execute()
         for (it = shapes.begin(); it != shapes.end(); ++it) {
             TopoDS_Shape shape = Feature::getShape(*it);
             if (shape.IsNull())
-                return new App::DocumentObjectExecReturn("Linked shape is invalid.");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception", "Linked shape is invalid."));
 
             // Allow compounds with a single face, wire or vertex or
             // if there are only edges building one wire
@@ -577,7 +598,9 @@ App::DocumentObjectExecReturn *Sweep::execute()
                 profiles.Append(shape);
             }
             else {
-                return new App::DocumentObjectExecReturn("Linked shape is not a vertex, edge, wire nor face.");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception",
+                                      "Linked shape is not a vertex, edge, wire nor face."));
             }
         }
 
@@ -594,7 +617,8 @@ App::DocumentObjectExecReturn *Sweep::execute()
         }
 
         if(path.IsNull()) {
-            return new App::DocumentObjectExecReturn("Spine path missing, sweep operation stopped.");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Spine path missing, sweep operation stopped."));
         }
 
         if (path.ShapeType() == TopAbs_EDGE) {
@@ -621,17 +645,18 @@ App::DocumentObjectExecReturn *Sweep::execute()
     }
 #else
     if(!Spine.getValue())
-        return new App::DocumentObjectExecReturn("No spine");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No spine"));
     TopoShape spine = getTopoShape(Spine.getValue());
     const auto &subs = Spine.getSubValues();
     if(spine.isNull())
-        return new App::DocumentObjectExecReturn("Invalid spine");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "Invalid spine"));
     if(subs.size()) {
         std::vector<TopoShape> spineShapes;
         for(auto sub : subs) {
             auto shape = spine.getSubTopoShape(sub.c_str());
             if(shape.isNull())
-                return new App::DocumentObjectExecReturn("Invalid spine");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception", "Invalid spine"));
             spineShapes.push_back(shape);
         }
         spine = TopoShape().makECompound(spineShapes,0,false);
@@ -641,7 +666,8 @@ App::DocumentObjectExecReturn *Sweep::execute()
     for(auto &obj : Sections.getValues()) {
         shapes.emplace_back(getTopoShape(obj));
         if(shapes.back().isNull())
-            return new App::DocumentObjectExecReturn("Invalid section link");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Invalid section link"));
     }
     Standard_Boolean isSolid = Solid.getValue() ? Standard_True : Standard_False;
     Standard_Boolean isFrenet = Frenet.getValue() ? Standard_True : Standard_False;
@@ -660,7 +686,8 @@ App::DocumentObjectExecReturn *Sweep::execute()
         return new App::DocumentObjectExecReturn(e.GetMessageString());
     }
     catch (...) {
-        return new App::DocumentObjectExecReturn("A fatal error occurred when making the sweep");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "A fatal error occurred when making the sweep"));
     }
 }
 
@@ -737,10 +764,12 @@ App::DocumentObjectExecReturn *Thickness::execute()
 #ifdef FC_NO_ELEMENT_MAP
     App::DocumentObject* source = Faces.getValue();
     if (!source)
-        return new App::DocumentObjectExecReturn("No source shape linked.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No source shape linked."));
     const TopoShape& shape = Feature::getTopoShape(source);
     if (shape.isNull())
-        return new App::DocumentObjectExecReturn("Source shape is empty.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Source shape is empty."));
 
     int countSolids = 0;
     TopExp_Explorer xp;
@@ -749,7 +778,8 @@ App::DocumentObjectExecReturn *Thickness::execute()
         countSolids++;
     }
     if (countSolids != 1)
-        return new App::DocumentObjectExecReturn("Source shape is not a solid.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Source shape is not a solid."));
 
     TopTools_ListOfShape closingFaces;
     const std::vector<std::string>& subStrings = Faces.getSubValues();
@@ -761,13 +791,16 @@ App::DocumentObjectExecReturn *Thickness::execute()
     std::vector<TopoShape> shapes;
     auto base = getTopoShape(Faces.getValue());
     if(base.isNull())
-        return new App::DocumentObjectExecReturn("Invalid source shape");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Invalid source shape"));
     if(base.countSubShapes(TopAbs_SOLID)!=1)
-        return new App::DocumentObjectExecReturn("Source shape is not single solid.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Source shape is not single solid."));
     for(auto &sub : Faces.getSubValues(true)) {
         shapes.push_back(base.getSubTopoShape(sub.c_str()));
         if(shapes.back().getShape().ShapeType()!=TopAbs_FACE)
-            return new App::DocumentObjectExecReturn("Invalid face selection");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Invalid face selection"));
     }
 #endif
 
@@ -804,7 +837,8 @@ App::DocumentObjectExecReturn *Refine::execute()
 {
     Part::Feature* source = Source.getValue<Part::Feature*>();
     if (!source)
-        return new App::DocumentObjectExecReturn("No part object linked.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No part object linked."));
 
     try {
         TopoShape myShape = source->Shape.getShape();
@@ -868,7 +902,8 @@ App::DocumentObjectExecReturn* Reverse::execute()
 {
     App::DocumentObject* source = Source.getValue<App::DocumentObject*>();
     if (!source)
-        return new App::DocumentObjectExecReturn("No part object linked.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No part object linked."));
     Part::TopoShape topoShape = Part::Feature::getTopoShape(source);
     if (topoShape.isNull())
         return new App::DocumentObjectExecReturn("Shape is null.");

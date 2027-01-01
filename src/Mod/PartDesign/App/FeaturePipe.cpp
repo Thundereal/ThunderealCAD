@@ -372,7 +372,8 @@ App::DocumentObjectExecReturn *Pipe::_execute(ProfileBased *feat,
             maker = Part::OpCodes::Common;
             break;
         default:
-            return new App::DocumentObjectExecReturn("Unknown operation type");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Unknown operation type"));
         }
         try {
             feat->fixShape(result);
@@ -385,7 +386,8 @@ App::DocumentObjectExecReturn *Pipe::_execute(ProfileBased *feat,
         boolOp = feat->getSolid(boolOp);
         // lets check if the result is a solid
         if (boolOp.isNull())
-            return new App::DocumentObjectExecReturn("Resulting shape is not a solid");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid"));
 
         boolOp = feat->refineShapeIfActive(boolOp);
         feat->Shape.setValue(feat->getSolid(boolOp));

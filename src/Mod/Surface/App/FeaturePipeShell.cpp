@@ -178,7 +178,7 @@ App::DocumentObjectExecReturn* PipeShell::execute()
     }
     auto profileShapes = shapesOf(Profiles);
     if (profileShapes.empty()) {
-        return new App::DocumentObjectExecReturn("No profile");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No profile"));
     }
     std::vector<Part::TopoShape> inputs {spine};
 
@@ -196,7 +196,8 @@ App::DocumentObjectExecReturn* PipeShell::execute()
             case 2:
             case 3: {
                 if (d.Length() < Precision::Confusion()) {
-                    return new App::DocumentObjectExecReturn("Direction is not set");
+                    return new App::DocumentObjectExecReturn(
+                        QT_TRANSLATE_NOOP("Exception", "Direction is not set"));
                 }
                 gp_Dir dir(d.x, d.y, d.z);
                 if (Mode.getValue() == 3) {
@@ -227,7 +228,8 @@ App::DocumentObjectExecReturn* PipeShell::execute()
             case 6: {
                 auto faces = shapesOf(Support);
                 if (faces.empty()) {
-                    return new App::DocumentObjectExecReturn("No support");
+                    return new App::DocumentObjectExecReturn(
+                        QT_TRANSLATE_NOOP("Exception", "No support"));
                 }
                 Part::TopoShape support;
                 support.makECompound(faces, nullptr, false);
@@ -249,8 +251,9 @@ App::DocumentObjectExecReturn* PipeShell::execute()
                 }
                 if (!mk.SetMode(support.getShape())) {
                     return new App::DocumentObjectExecReturn(
-                        "The spine does not lie on the support: every edge of it has to be on "
-                        "one of its faces");
+                        QT_TRANSLATE_NOOP("Exception",
+                                          "The spine does not lie on the support: every edge of it "
+                                          "has to be on one of its faces"));
                 }
                 inputs.push_back(support);
                 break;
@@ -262,7 +265,8 @@ App::DocumentObjectExecReturn* PipeShell::execute()
             if (s.ShapeType() != TopAbs_VERTEX && s.ShapeType() != TopAbs_WIRE) {
                 auto w = p.makEWires();
                 if (w.isNull() || w.getShape().ShapeType() != TopAbs_WIRE) {
-                    return new App::DocumentObjectExecReturn("A profile is not one wire");
+                    return new App::DocumentObjectExecReturn(
+                        QT_TRANSLATE_NOOP("Exception", "A profile is not one wire"));
                 }
                 s = w.getShape();
             }
@@ -270,15 +274,17 @@ App::DocumentObjectExecReturn* PipeShell::execute()
             inputs.push_back(p);
         }
         if (!mk.IsReady()) {
-            return new App::DocumentObjectExecReturn("The pipe shell is not ready to build");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "The pipe shell is not ready to build"));
         }
         mk.Build();
         if (!mk.IsDone()) {
             return new App::DocumentObjectExecReturn(
-                "The profiles could not be swept along the spine");
+                QT_TRANSLATE_NOOP("Exception", "The profiles could not be swept along the spine"));
         }
         if (Solid.getValue() && !mk.MakeSolid()) {
-            return new App::DocumentObjectExecReturn("The sweep could not be closed to a solid");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "The sweep could not be closed to a solid"));
         }
         Part::TopoShape result(0, getDocument()->getStringHasher());
         result.makEShape(mk, inputs, Part::OpCodes::PipeShell);

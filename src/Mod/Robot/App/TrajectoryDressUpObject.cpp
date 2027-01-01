@@ -79,10 +79,12 @@ App::DocumentObjectExecReturn* TrajectoryDressUpObject::execute()
 
     App::DocumentObject* link = Source.getValue();
     if (!link) {
-        return new App::DocumentObjectExecReturn("No object linked");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No object linked"));
     }
     if (!link->isDerivedFrom<Robot::TrajectoryObject>()) {
-        return new App::DocumentObjectExecReturn("Linked object is not a Trajectory object");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Linked object is not a Trajectory object"));
     }
 
     const std::vector<Waypoint*>& wps =

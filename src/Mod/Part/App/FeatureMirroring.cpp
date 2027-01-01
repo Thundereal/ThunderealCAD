@@ -136,7 +136,8 @@ App::DocumentObjectExecReturn *Mirroring::execute()
 {
     App::DocumentObject* link = Source.getValue();
     if (!link)
-        return new App::DocumentObjectExecReturn("No object linked");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No object linked"));
     copyMaterial(link);
 
     App::DocumentObject* refObject = MirrorPlane.getValue();

@@ -56,6 +56,8 @@
 #include <TopoDS_Wire.hxx>
 #endif
 
+#include <QtGlobal>   // QT_TRANSLATE_NOOP
+
 #include "Curves.h"
 
 namespace Surface::Geom
@@ -171,13 +173,13 @@ double param(const BCurve& c, bool atEnd)
 std::string extendCurve(Handle(Geom_BSplineCurve)& curve, bool atEnd, double length, Extension mode)
 {
     if (curve.IsNull()) {
-        return "no curve";
+        return QT_TRANSLATE_NOOP("Exception", "no curve");
     }
     if (!(length > 0)) {
-        return "the length of an extension has to be more than 0";
+        return QT_TRANSLATE_NOOP("Exception", "the length of an extension has to be more than 0");
     }
     if (curve->IsPeriodic()) {
-        return "the curve is periodic: it has no end to extend";
+        return QT_TRANSLATE_NOOP("Exception", "the curve is periodic: it has no end to extend");
     }
     try {
         BCurve c = BCurve::DownCast(curve->Copy());
@@ -188,7 +190,7 @@ std::string extendCurve(Handle(Geom_BSplineCurve)& curve, bool atEnd, double len
         gp_Vec d1;
         c->D1(end, p0, d1);
         if (d1.Magnitude() < 1e-12) {
-            return "the curve does not move at that end";
+            return QT_TRANSLATE_NOOP("Exception", "the curve does not move at that end");
         }
         if (mode == Extension::Natural) {
             // the parameter length whose chord is `length`: scaled from the
@@ -213,8 +215,10 @@ std::string extendCurve(Handle(Geom_BSplineCurve)& curve, bool atEnd, double len
             const int p = net.degree, n = (int)net.h.size();
             const int edge = atEnd ? n - 1 : 0, next = atEnd ? n - 2 : 1;
             if (std::abs(net.w[edge] - net.w[next]) > 1e-12 * std::max(1.0, net.w[edge])) {
-                return "the curve's weights vary at that end: a straight extension would "
-                       "not be of the same form; extend it naturally";
+                return QT_TRANSLATE_NOOP("Exception",
+                                         "the curve's weights vary at that end: a straight "
+                                         "extension would not be of the same form; extend it "
+                                         "naturally");
             }
             // straight on, at the speed it ends with, so it is C1
             const double e = length / d1.Magnitude();
@@ -263,7 +267,7 @@ std::vector<Handle(Geom_BSplineCurve)> joinCurves(const std::vector<TopoDS_Edge>
 {
     std::vector<BCurve> out;
     if (edges.empty()) {
-        error = "no curve to join";
+        error = QT_TRANSLATE_NOOP("Exception", "no curve to join");
         return out;
     }
     try {
@@ -343,7 +347,7 @@ std::vector<Handle(Geom_BSplineCurve)> joinCurves(const std::vector<TopoDS_Edge>
             }
         }
         if (out.empty()) {
-            error = "the curves could not be joined";
+            error = QT_TRANSLATE_NOOP("Exception", "the curves could not be joined");
         }
     }
     catch (Standard_Failure& e) {

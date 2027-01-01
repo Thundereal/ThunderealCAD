@@ -53,7 +53,7 @@ App::DocumentObjectExecReturn* TrajectoryCompound::execute()
         }
         else {
             return new App::DocumentObjectExecReturn(
-                "Not all objects in compound are trajectories!");
+                QT_TRANSLATE_NOOP("Exception", "Not all objects in compound are trajectories!"));
         }
     }
 

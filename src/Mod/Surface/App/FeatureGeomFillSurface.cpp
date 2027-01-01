@@ -199,7 +199,8 @@ App::DocumentObjectExecReturn* GeomFillSurface::execute()
     }
     auto wires = Part::TopoShape(0, getDocument()->getStringHasher()).makEWires(shapes).getSubTopoShapes(TopAbs_WIRE);
     if (wires.size() != 1)
-        return new App::DocumentObjectExecReturn("Expects the input edges forms exactly one wire");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Expects the input edges forms exactly one wire"));
 
     Part::TopoShape::FillingStyle style;
     switch (FillType.getValue()) {
@@ -229,7 +230,8 @@ App::DocumentObjectExecReturn* GeomFillSurface::execute()
             }
         }
         FC_ERR("Failed to make bspline face: " << e.GetMessageString());
-        return new App::DocumentObjectExecReturn("Failed to make face.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Failed to make face."));
     }
     return App::DocumentObject::StdReturn;
 
@@ -257,11 +259,13 @@ App::DocumentObjectExecReturn* GeomFillSurface::execute()
             }
         }
         // message is in a Latin language, show a normal one
-        return new App::DocumentObjectExecReturn("Curves are disjoint.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Curves are disjoint."));
     }
     catch (StdFail_NotDone&) {
         return new App::DocumentObjectExecReturn(
-            "A curve was not a B-spline and could not be converted into one.");
+            QT_TRANSLATE_NOOP("Exception",
+                              "A curve was not a B-spline and could not be converted into one."));
     }
     catch (Standard_Failure& e) {
         return new App::DocumentObjectExecReturn(e.GetMessageString());
@@ -290,13 +294,15 @@ std::string GeomFillSurface::applyConditions(Part::TopoShape& result,
     const auto& objs = BoundaryList.getValues();
     const auto& subs = BoundaryList.getSubValues();
     if (objs.size() != inputs.size() || result.countSubShapes(TopAbs_FACE) != 1) {
-        return "Edge conditions need each boundary to be a single edge";
+        return QT_TRANSLATE_NOOP("Exception",
+                                 "Edge conditions need each boundary to be a single edge");
     }
     TopoDS_Face face = TopoDS::Face(result.getSubShape(TopAbs_FACE, 1));
     Handle(Geom_BSplineSurface) surface =
         Handle(Geom_BSplineSurface)::DownCast(BRep_Tool::Surface(face));
     if (surface.IsNull()) {
-        return "Edge conditions need the fill to be a B-spline surface";
+        return QT_TRANSLATE_NOOP("Exception",
+                                 "Edge conditions need the fill to be a B-spline surface");
     }
     surface = Handle(Geom_BSplineSurface)::DownCast(surface->Copy());
 

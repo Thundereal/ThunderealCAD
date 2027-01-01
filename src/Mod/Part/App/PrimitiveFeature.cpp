@@ -266,7 +266,8 @@ App::DocumentObjectExecReturn *Line::execute()
 
     BRepBuilderAPI_MakeEdge mkEdge(point1, point2);
     if (!mkEdge.IsDone())
-        return new App::DocumentObjectExecReturn("Failed to create edge");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Failed to create edge"));
     const TopoDS_Edge& edge = mkEdge.Edge();
     this->Shape.setValue(PrimitiveNames::named(edge, PrimitiveNames::Kind::Line));
 
@@ -310,9 +311,11 @@ App::DocumentObjectExecReturn *Plane::execute()
     double W = this->Width.getValue();
 
     if (L < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Length of plane too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Length of plane too small"));
     if (W < Precision::Confusion())
-      return new App::DocumentObjectExecReturn("Width of plane too small");
+      return new App::DocumentObjectExecReturn(
+          QT_TRANSLATE_NOOP("Exception", "Width of plane too small"));
 
     gp_Pnt pnt(0.0,0.0,0.0);
     gp_Dir dir(0.0,0.0,1.0);
@@ -325,18 +328,18 @@ App::DocumentObjectExecReturn *Plane::execute()
     case BRepBuilderAPI_FaceDone:
         break; // ok
     case BRepBuilderAPI_NoFace:
-        error = "no face";
+        error = QT_TRANSLATE_NOOP("Exception", "no face");
         break;
     case BRepBuilderAPI_NotPlanar:
-        error = "not planar";
+        error = QT_TRANSLATE_NOOP("Exception", "not planar");
         break;
     case BRepBuilderAPI_CurveProjectionFailed:
         break;
     case BRepBuilderAPI_ParametersOutOfRange:
-        error = "parameters out of range";
+        error = QT_TRANSLATE_NOOP("Exception", "parameters out of range");
         break;
     default:
-        error = "unknown error";
+        error = QT_TRANSLATE_NOOP("Exception", "unknown error");
         break;
     }
     // Error ?
@@ -381,7 +384,8 @@ App::DocumentObjectExecReturn *Sphere::execute()
 {
     // Build a sphere
     if (Radius.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Radius of sphere too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Radius of sphere too small"));
     try {
         BRepPrimAPI_MakeSphere mkSphere(Radius.getValue(),
                                         Angle1.getValue()/180.0f*M_PI,
@@ -444,9 +448,11 @@ App::DocumentObjectExecReturn *Ellipsoid::execute()
 {
     // Build a sphere
     if (Radius1.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Radius of ellipsoid too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Radius of ellipsoid too small"));
     if (Radius2.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Radius of ellipsoid too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Radius of ellipsoid too small"));
 
     try {
         gp_Pnt pnt(0.0,0.0,0.0);
@@ -523,11 +529,14 @@ App::DocumentObjectExecReturn *Cylinder::execute()
 {
     // Build a cylinder
     if (Radius.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Radius of cylinder too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Radius of cylinder too small"));
     if (Height.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Height of cylinder too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Height of cylinder too small"));
     if (Angle.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Rotation angle of cylinder too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Rotation angle of cylinder too small"));
     try {
         BRepPrimAPI_MakeCylinder mkCylr(Radius.getValue(),
                                         Height.getValue(),
@@ -574,11 +583,16 @@ App::DocumentObjectExecReturn *Prism::execute()
 {
     // Build a prism
     if (Polygon.getValue() < 3)
-        return new App::DocumentObjectExecReturn("Polygon of prism is invalid, must have 3 or more sides");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception",
+                              "Polygon of prism is invalid, must have 3 or more sides"));
     if (Circumradius.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Circumradius of the polygon, of the prism, is too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception",
+                              "Circumradius of the polygon, of the prism, is too small"));
     if (Height.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Height of prism is too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Height of prism is too small"));
     try {
         long nodes = Polygon.getValue();
 
@@ -628,9 +642,11 @@ App::DocumentObjectExecReturn *RegularPolygon::execute()
 {
     // Build a regular polygon
     if (Polygon.getValue() < 3)
-        return new App::DocumentObjectExecReturn("the polygon is invalid, must have 3 or more sides");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "the polygon is invalid, must have 3 or more sides"));
     if (Circumradius.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Circumradius of the polygon is too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Circumradius of the polygon is too small"));
 
     try {
         long nodes = Polygon.getValue();
@@ -684,11 +700,14 @@ short Cone::mustExecute() const
 App::DocumentObjectExecReturn *Cone::execute()
 {
     if (Radius1.getValue() < 0)
-        return new App::DocumentObjectExecReturn("Radius of cone too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Radius of cone too small"));
     if (Radius2.getValue() < 0)
-        return new App::DocumentObjectExecReturn("Radius of cone too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Radius of cone too small"));
     if (Height.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Height of cone too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Height of cone too small"));
     try {
         TopoDS_Shape ResultShape;
         if (std::abs(Radius1.getValue() - Radius2.getValue()) < Precision::Confusion()) {
@@ -751,9 +770,11 @@ short Torus::mustExecute() const
 App::DocumentObjectExecReturn *Torus::execute()
 {
     if (Radius1.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Radius of torus too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Radius of torus too small"));
     if (Radius2.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Radius of torus too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Radius of torus too small"));
     try {
         TopoShape shape;
         PrimitiveNames::Tube tube;
@@ -986,19 +1007,24 @@ App::DocumentObjectExecReturn *Wedge::execute()
     double dx2 = x2max-x2min;
 
     if (dx < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("delta x of wedge too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "delta x of wedge too small"));
 
     if (dy < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("delta y of wedge too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "delta y of wedge too small"));
 
     if (dz < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("delta z of wedge too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "delta z of wedge too small"));
 
     if (dz2 < 0)
-        return new App::DocumentObjectExecReturn("delta z2 of wedge is negative");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "delta z2 of wedge is negative"));
 
     if (dx2 < 0)
-        return new App::DocumentObjectExecReturn("delta x2 of wedge is negative");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "delta x2 of wedge is negative"));
 
     try {
         gp_Pnt pnt(0.0,0.0,0.0);
@@ -1061,9 +1087,11 @@ short Ellipse::mustExecute() const
 App::DocumentObjectExecReturn *Ellipse::execute()
 {
     if (this->MinorRadius.getValue() > this->MajorRadius.getValue())
-        return new App::DocumentObjectExecReturn("Minor radius greater than major radius");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Minor radius greater than major radius"));
     if (this->MinorRadius.getValue() < Precision::Confusion())
-        return new App::DocumentObjectExecReturn("Minor radius of ellipse too small");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Minor radius of ellipse too small"));
 
     gp_Elips ellipse;
     ellipse.SetMajorRadius(this->MajorRadius.getValue());

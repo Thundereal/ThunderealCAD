@@ -79,7 +79,8 @@ App::DocumentObjectExecReturn* FeatureCompound::execute()
             }
         }
         else {
-            return new App::DocumentObjectExecReturn("Not all objects in group are paths!");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Not all objects in group are paths!"));
         }
     }
 

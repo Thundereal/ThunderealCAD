@@ -79,7 +79,8 @@ App::DocumentObjectExecReturn* FeatureArea::execute()
 
     std::vector<App::DocumentObject*> links = Sources.getValues();
     if (links.empty()) {
-        return new App::DocumentObjectExecReturn("No shapes linked");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No shapes linked"));
     }
 
     for (auto obj : links) {
@@ -87,7 +88,8 @@ App::DocumentObjectExecReturn* FeatureArea::execute()
         // plain isDerivedFrom/Shape read does not.
         TopoDS_Shape shape = Part::Feature::getShape(obj);
         if (shape.IsNull()) {
-            return new App::DocumentObjectExecReturn("Linked shape object is empty");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Linked shape object is empty"));
         }
     }
 
@@ -139,7 +141,7 @@ App::DocumentObjectExecReturn* FeatureArea::execute()
     }
 
     if (!hasShape) {
-        return new App::DocumentObjectExecReturn("no output shape");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "no output shape"));
     }
 
     return DocumentObject::StdReturn;
@@ -244,7 +246,7 @@ App::DocumentObjectExecReturn* FeatureAreaView::execute()
 {
     App::DocumentObject* pObj = Source.getValue();
     if (!pObj) {
-        return new App::DocumentObjectExecReturn("No shape linked");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No shape linked"));
     }
 
     if (!pObj->isDerivedFrom<FeatureArea>()) {
@@ -271,7 +273,7 @@ App::DocumentObjectExecReturn* FeatureAreaView::execute()
     }
 
     if (!hasShape) {
-        return new App::DocumentObjectExecReturn("no output shape");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "no output shape"));
     }
 
     return DocumentObject::StdReturn;

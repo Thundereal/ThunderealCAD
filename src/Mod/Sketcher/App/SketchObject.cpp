@@ -397,7 +397,8 @@ App::DocumentObjectExecReturn* SketchObject::execute()
             return new App::DocumentObjectExecReturn(msg.c_str(), this);
         case SketchSolveStatus::SolverError:
         case SketchSolveStatus::InvalidGeometry:
-            return new App::DocumentObjectExecReturn("Solving the sketch failed", this);
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Solving the sketch failed"), this);
     }
 
     // this is not necessary for sketch representation in edit mode, unless we want to trigger an
@@ -2343,7 +2344,8 @@ App::DocumentObjectExecReturn *SketchExport::execute(void) {
 
     auto base = Base::freecad_dynamic_cast<SketchObject>(getBase());
     if(!base)
-        return new App::DocumentObjectExecReturn("Missing parent sketch");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Missing parent sketch"));
     if(update() && SyncPlacement.getValue() && !positionBySupport())
         Placement.setValue(base->Placement.getValue());
     return App::DocumentObject::StdReturn;

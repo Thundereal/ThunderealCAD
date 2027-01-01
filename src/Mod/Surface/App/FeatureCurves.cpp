@@ -170,14 +170,16 @@ App::DocumentObjectExecReturn* Isocurve::execute()
                                             subs.empty() ? "" : subs.front().c_str(),
                                             true);
     if (face.isNull() || face.getShape().ShapeType() != TopAbs_FACE) {
-        return new App::DocumentObjectExecReturn("Face is not a face");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Face is not a face"));
     }
     try {
         auto edges = Geom::isocurves(TopoDS::Face(face.getShape()),
                                      NumberU.getValue(),
                                      NumberV.getValue());
         if (edges.empty()) {
-            return new App::DocumentObjectExecReturn("No curve: the numbers are 0");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "No curve: the numbers are 0"));
         }
         std::vector<TopoDS_Shape> shapes(edges.begin(), edges.end());
         Part::TopoShape result(0, getDocument()->getStringHasher());
@@ -228,7 +230,8 @@ App::DocumentObjectExecReturn* CurveOnSurface::execute()
     auto curves = shapesOf(Curves);
     auto faces = shapesOf(Faces);
     if (curves.empty() || faces.empty()) {
-        return new App::DocumentObjectExecReturn("Curves and faces are both needed");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Curves and faces are both needed"));
     }
     const auto& d = Direction.getValue();
     gp_Dir dir;
@@ -266,7 +269,7 @@ App::DocumentObjectExecReturn* CurveOnSurface::execute()
     }
     if (out.empty()) {
         return new App::DocumentObjectExecReturn(
-            "The curves miss the faces along the direction given");
+            QT_TRANSLATE_NOOP("Exception", "The curves miss the faces along the direction given"));
     }
     Shape.setValue(named(compoundOf(out), curves, getDocument(), OpCodes::CurveOnSurface, 1e-4));
     return StdReturn;
@@ -286,7 +289,8 @@ App::DocumentObjectExecReturn* IntersectionCurve::execute()
 {
     auto a = shapesOf(Shape1), b = shapesOf(Shape2);
     if (a.empty() || b.empty()) {
-        return new App::DocumentObjectExecReturn("Two shapes are needed");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Two shapes are needed"));
     }
     Part::TopoShape first, second;
     first.makECompound(a, nullptr, false);
@@ -298,10 +302,12 @@ App::DocumentObjectExecReturn* IntersectionCurve::execute()
         section.ComputePCurveOn2(true);
         section.Build();
         if (!section.IsDone()) {
-            return new App::DocumentObjectExecReturn("The shapes could not be intersected");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "The shapes could not be intersected"));
         }
         if (TopExp_Explorer(section.Shape(), TopAbs_EDGE).More() == false) {
-            return new App::DocumentObjectExecReturn("The shapes do not meet");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "The shapes do not meet"));
         }
         Part::TopoShape result(0, getDocument()->getStringHasher());
         result.makEShape(section, {first, second}, Part::OpCodes::Section);
@@ -395,7 +401,8 @@ App::DocumentObjectExecReturn* ExtendCurve::execute()
                                             subs.empty() ? "" : subs.front().c_str(),
                                             true);
     if (edge.isNull() || edge.getShape().ShapeType() != TopAbs_EDGE) {
-        return new App::DocumentObjectExecReturn("Curve is not an edge");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Curve is not an edge"));
     }
     BRepAdaptor_Curve adapt(TopoDS::Edge(edge.getShape()));
     Handle(Geom_Curve) base = new Geom_TrimmedCurve(adapt.Curve().Curve(),

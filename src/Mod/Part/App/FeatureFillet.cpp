@@ -74,7 +74,8 @@ App::DocumentObjectExecReturn *Fillet::execute()
 {
     App::DocumentObject* link = Base.getValue();
     if (!link)
-        return new App::DocumentObjectExecReturn("No object linked");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No object linked"));
     copyMaterial(link);
 
     try {
@@ -103,7 +104,8 @@ App::DocumentObjectExecReturn *Fillet::execute()
 
         TopoDS_Shape shape = mkFillet.Shape();
         if (shape.IsNull())
-            return new App::DocumentObjectExecReturn("Resulting shape is null");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Resulting shape is null"));
 
         //shapefix re #4285
         //https://www.forum.freecad.org/viewtopic.php?f=3&t=43890&sid=dae2fa6fda71670863a103b42739e47f
@@ -140,7 +142,8 @@ App::DocumentObjectExecReturn *Fillet::execute()
                 edge = baseTopoShape.getSubShape(ref.c_str());
             }catch(...){}
             if(edge.IsNull())
-                return new App::DocumentObjectExecReturn("Invalid edge link");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception", "Invalid edge link"));
             double radius1 = info.radius1;
             double radius2 = info.radius2;
             mkFillet.Add(radius1, radius2, TopoDS::Edge(edge));
@@ -148,7 +151,8 @@ App::DocumentObjectExecReturn *Fillet::execute()
 
         TopoDS_Shape shape = mkFillet.Shape();
         if (shape.IsNull())
-            return new App::DocumentObjectExecReturn("Resulting shape is null");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Resulting shape is null"));
 
         TopoShape res(0,getDocument()->getStringHasher());
         this->Shape.setValue(res.makEShape(mkFillet,baseTopoShape,Part::OpCodes::Fillet));
@@ -160,6 +164,7 @@ App::DocumentObjectExecReturn *Fillet::execute()
         return new App::DocumentObjectExecReturn(e.GetMessageString());
     }
     catch (...) {
-        return new App::DocumentObjectExecReturn("A fatal error occurred when making fillets");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "A fatal error occurred when making fillets"));
     }
 }

@@ -109,7 +109,8 @@ App::DocumentObjectExecReturn *Boolean::execute()
         }
         TopoDS_Shape resShape = mkBool->Shape();
         if (resShape.IsNull()) {
-            return new App::DocumentObjectExecReturn("Resulting shape is null");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Resulting shape is null"));
         }
         Base::Reference<ParameterGrp> hGrp = App::GetApplication().GetUserParameter()
             .GetGroup("BaseApp")->GetGroup("Preferences")->GetGroup("Mod/Part/Boolean");
@@ -117,7 +118,8 @@ App::DocumentObjectExecReturn *Boolean::execute()
         if (PartParams::getBooleanCheckModel()) {
             BRepCheck_Analyzer aChecker(resShape);
             if (! aChecker.IsValid() ) {
-                return new App::DocumentObjectExecReturn("Resulting shape is invalid");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception", "Resulting shape is invalid"));
             }
         }
 
@@ -152,6 +154,8 @@ App::DocumentObjectExecReturn *Boolean::execute()
         return Part::Feature::execute();
     }
     catch (...) {
-        return new App::DocumentObjectExecReturn("A fatal error occurred when running boolean operation");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception",
+                              "A fatal error occurred when running boolean operation"));
     }
 }

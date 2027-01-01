@@ -42,7 +42,7 @@ App::DocumentObjectExecReturn* TransformDemolding::execute()
 { /*
   Feature *pcFirst  = dynamic_cast<Feature*>(Source.getValue());
   if (!pcFirst || pcFirst->isError())
-      return new App::DocumentObjectExecReturn("Unknown Error");
+      return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "Unknown Error"));
 
   MeshCore::MeshKernel* pcKernel = new MeshCore::MeshKernel(pcFirst->Mesh.getValue()); // Result
   Meshkernel Base::Matrix4D trans(Base::Vector3f(0, 0, 0), Axis.getValue(), Rotation.getValue());

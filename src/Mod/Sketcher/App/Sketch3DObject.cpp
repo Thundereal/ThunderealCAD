@@ -955,7 +955,8 @@ App::DocumentObjectExecReturn* Sketch3DObject::execute()
             list("Constraints a 3D sketch cannot solve:", lastMalformed);
             return new App::DocumentObjectExecReturn(ss.str(), this);
         default:
-            return new App::DocumentObjectExecReturn("The 3D sketch does not solve", this);
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "The 3D sketch does not solve"), this);
     }
     return App::DocumentObject::StdReturn;
 }

@@ -58,7 +58,8 @@ App::DocumentObjectExecReturn* Export::execute()
 {
     Mesh::Feature* pcFeat = dynamic_cast<Mesh::Feature*>(Source.getValue());
     if (!pcFeat || pcFeat->isError()) {
-        return new App::DocumentObjectExecReturn("Cannot export invalid mesh feature");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Cannot export invalid mesh feature"));
     }
 
     pcFeat->Mesh.getValue().save(FileName.getValue());

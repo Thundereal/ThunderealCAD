@@ -134,7 +134,8 @@ App::DocumentObjectExecReturn *DrawProjGroupItem::execute(void)
 
     if (DrawUtil::checkParallel(Direction.getValue(),
                                 getXDirection())) {
-        return new App::DocumentObjectExecReturn("DPGI: Direction and XDirection are parallel");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "DPGI: Direction and XDirection are parallel"));
     }
 
     return DrawViewPart::execute();

@@ -49,6 +49,8 @@
 
 #include <Eigen/Dense>
 
+#include <QtGlobal>   // QT_TRANSLATE_NOOP
+
 #include "NetworkSurface.h"
 
 namespace Surface::Geom
@@ -384,7 +386,8 @@ NetworkResult networkSurface(const std::vector<Handle(Geom_Curve)>& profiles,
     NetworkResult r;
     const int np = (int)profiles.size(), ng = (int)guides.size();
     if (np < 2 || ng < 2) {
-        r.error = "a network needs at least two profiles and two guides";
+        r.error =
+            QT_TRANSLATE_NOOP("Exception", "a network needs at least two profiles and two guides");
         return r;
     }
 
@@ -535,7 +538,8 @@ FamiliesResult sortFamilies(const std::vector<Handle(Geom_Curve)>& curves,
         return i < (int)names.size() ? names[i] : "curve " + std::to_string(i + 1);
     };
     if (n < 4) {
-        r.error = "a network needs two families of at least two curves";
+        r.error =
+            QT_TRANSLATE_NOOP("Exception", "a network needs two families of at least two curves");
         return r;
     }
     for (int i = 0; i < n; ++i) {
@@ -609,7 +613,8 @@ FamiliesResult sortFamilies(const std::vector<Handle(Geom_Curve)>& curves,
             (family[i] == 0 ? r.profiles : r.guides).push_back(i);
         }
         if (r.profiles.size() < 2 || r.guides.size() < 2) {
-            r.error = "a network needs two families of at least two curves";
+            r.error = QT_TRANSLATE_NOOP("Exception",
+                                        "a network needs two families of at least two curves");
             r.profiles.clear();
             r.guides.clear();
             return r;

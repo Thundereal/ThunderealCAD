@@ -181,7 +181,7 @@ App::DocumentObjectExecReturn *Thickness::execute()
     std::vector<TopoShape> shapes;
     int count = baseShape.countSubShapes(TopAbs_SOLID);
     if(!count)
-        return new App::DocumentObjectExecReturn("No solid");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No solid"));
 
     if (fabs(thickness) > 2*tol) {
         auto it = closeFaces.begin();

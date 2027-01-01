@@ -153,12 +153,14 @@ App::DocumentObjectExecReturn *Split::execute(void)
         try {
             Py::Object res = Py::Callable(func).apply(Py::Tuple(args));
             if(!PyObject_TypeCheck(res.ptr(),&Part::TopoShapePy::Type))
-                return new App::DocumentObjectExecReturn("No shape returned");
+                return new App::DocumentObjectExecReturn(
+                    QT_TRANSLATE_NOOP("Exception", "No shape returned"));
             shape = *static_cast<Part::TopoShapePy*>(res.ptr())->getTopoShapePtr();
         } catch (Py::Exception &) {
             Base::PyException e;
             e.ReportException();
-            return new App::DocumentObjectExecReturn("Split failed");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Split failed"));
         }
     }
 
@@ -186,7 +188,8 @@ App::DocumentObjectExecReturn *Split::execute(void)
             ++it;
     }
     if(solids.empty())
-        return new App::DocumentObjectExecReturn("No sub-shape found");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No sub-shape found"));
 
     std::size_t oldCount = children.size();
     children.reserve(solids.size());

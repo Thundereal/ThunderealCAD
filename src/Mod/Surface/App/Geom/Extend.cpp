@@ -35,6 +35,8 @@
 #include <TColgp_Array2OfPnt.hxx>
 #endif
 
+#include <QtGlobal>   // QT_TRANSLATE_NOOP
+
 #include "Extend.h"
 
 namespace Surface::Geom
@@ -208,8 +210,10 @@ std::string linear(BSurface& s, bool atEnd, double length)
     for (int j = 0; j < nv; ++j) {
         double w0 = net.weights[edge][j], w1 = net.weights[next][j];
         if (std::abs(w0 - w1) > 1e-12 * std::max(1.0, std::abs(w0))) {
-            return "the surface's weights vary across the boundary: a straight extension "
-                   "would not be of the same form; extend it naturally";
+            return QT_TRANSLATE_NOOP("Exception",
+                                     "the surface's weights vary across the boundary: a straight "
+                                     "extension would not be of the same form; extend it "
+                                     "naturally");
         }
         // outwards at either side: the last row less the one inside it
         derivative[j] = (net.hpoles[edge][j] - net.hpoles[next][j]) / w0 * (p / (b - a));
@@ -227,7 +231,7 @@ std::string linear(BSurface& s, bool atEnd, double length)
     }
     speed /= Samples;
     if (speed < 1e-12) {
-        return "the surface does not move across the boundary";
+        return QT_TRANSLATE_NOOP("Exception", "the surface does not move across the boundary");
     }
     const double e = length / speed;
 
@@ -275,15 +279,17 @@ std::string extendBoundary(Handle(Geom_BSplineSurface)& surface,
                            Extension mode)
 {
     if (surface.IsNull()) {
-        return "no surface";
+        return QT_TRANSLATE_NOOP("Exception", "no surface");
     }
     if (!(length > 0)) {
-        return "the length of an extension has to be more than 0";
+        return QT_TRANSLATE_NOOP("Exception", "the length of an extension has to be more than 0");
     }
     const bool inU = boundary == Boundary::UMin || boundary == Boundary::UMax;
     const bool atEnd = boundary == Boundary::UMax || boundary == Boundary::VMax;
     if (inU ? surface->IsUPeriodic() : surface->IsVPeriodic()) {
-        return "the surface is periodic across that boundary: it has no edge there to extend";
+        return QT_TRANSLATE_NOOP("Exception",
+                                 "the surface is periodic across that boundary: it has no edge "
+                                 "there to extend");
     }
 
     try {
@@ -303,7 +309,8 @@ std::string extendBoundary(Handle(Geom_BSplineSurface)& surface,
             // scalings from the speed across, the chord being near linear
             double speed = meanChord(s, from, from + (atEnd ? 1e-6 : -1e-6)) / 1e-6;
             if (speed < 1e-12) {
-                return "the surface does not move across the boundary";
+                return QT_TRANSLATE_NOOP("Exception",
+                                         "the surface does not move across the boundary");
             }
             double d = length / speed;
             BSurface out;

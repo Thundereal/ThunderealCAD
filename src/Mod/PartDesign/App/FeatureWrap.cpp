@@ -146,7 +146,7 @@ App::DocumentObjectExecReturn * FeatureWrap::execute(void)
 {
     auto feat = WrapFeature.getValue();
     if (!feat || !feat->getNameInDocument())
-        return new App::DocumentObjectExecReturn("No wrap feature");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No wrap feature"));
 
     try {
         TopoShape shape;
@@ -157,7 +157,8 @@ App::DocumentObjectExecReturn * FeatureWrap::execute(void)
             shape = Part::Feature::getTopoShape(feat);
 
         if (shape.isNull())
-            return new App::DocumentObjectExecReturn("No shape from wrap feature");
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "No shape from wrap feature"));
 
         if (Type.getValue() == 3) {
             Type.setValue((long)2);
@@ -192,7 +193,7 @@ App::DocumentObjectExecReturn * FeatureWrap::execute(void)
         e.ReportException();
         return new App::DocumentObjectExecReturn(e.what());
     } catch (...) {
-        return new App::DocumentObjectExecReturn("Unknown error");
+        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "Unknown error"));
     }
 }
 

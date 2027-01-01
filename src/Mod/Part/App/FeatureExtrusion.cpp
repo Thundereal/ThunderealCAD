@@ -357,7 +357,8 @@ App::DocumentObjectExecReturn* Extrusion::execute()
 {
     App::DocumentObject* link = Base.getValue();
     if (!link)
-        return new App::DocumentObjectExecReturn("No object linked");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No object linked"));
 
     try {
         ExtrusionHelper::Parameters params = computeFinalParameters();

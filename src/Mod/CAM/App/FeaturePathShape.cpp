@@ -54,7 +54,8 @@ App::DocumentObjectExecReturn* FeatureShape::execute()
     std::vector<App::DocumentObject*> links = Sources.getValues();
     if (links.empty()) {
         Path.setValue(path);
-        return new App::DocumentObjectExecReturn("No shapes linked");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No shapes linked"));
     }
 
     const Base::Vector3d& v = StartPoint.getValue();

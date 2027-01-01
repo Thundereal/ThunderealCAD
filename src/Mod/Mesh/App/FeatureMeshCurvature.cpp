@@ -54,7 +54,8 @@ App::DocumentObjectExecReturn* Curvature::execute()
 {
     Mesh::Feature* pcFeat = dynamic_cast<Mesh::Feature*>(Source.getValue());
     if (!pcFeat || pcFeat->isError()) {
-        return new App::DocumentObjectExecReturn("No mesh object attached.");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No mesh object attached."));
     }
 
     // get all points

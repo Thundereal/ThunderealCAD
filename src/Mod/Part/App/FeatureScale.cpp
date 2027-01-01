@@ -148,7 +148,8 @@ App::DocumentObjectExecReturn* Scale::execute()
 //    Base::Console().Message("FS::execute()\n");
     App::DocumentObject* link = Base.getValue();
     if (!link)
-        return new App::DocumentObjectExecReturn("No object linked");
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "No object linked"));
 
     try {
         Scale::ScaleParameters params = computeFinalParameters();

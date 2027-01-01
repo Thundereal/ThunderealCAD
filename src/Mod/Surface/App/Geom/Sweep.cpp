@@ -41,6 +41,8 @@
 #include <gp_Trsf.hxx>
 #endif
 
+#include <QtGlobal>   // QT_TRANSLATE_NOOP
+
 #include "NetworkSurface.h"
 #include "Sweep.h"
 
@@ -191,11 +193,11 @@ SweepResult twoRailSweep(const Handle(Geom_Curve) & rail1,
 {
     SweepResult r;
     if (rail1.IsNull() || rail2.IsNull()) {
-        r.error = "a two-rail sweep needs two rails";
+        r.error = QT_TRANSLATE_NOOP("Exception", "a two-rail sweep needs two rails");
         return r;
     }
     if (sections.empty()) {
-        r.error = "a two-rail sweep needs a section";
+        r.error = QT_TRANSLATE_NOOP("Exception", "a two-rail sweep needs a section");
         return r;
     }
     try {
@@ -287,7 +289,10 @@ SweepResult twoRailSweep(const Handle(Geom_Curve) & rail1,
             gp_Ax3 ax;
             double scale;
             if (!frame(p1, p2, m1.tangent(f) + m2.tangent(g), ax, scale)) {
-                r.error = "the rails meet, or run across each other, where a section would be";
+                r.error =
+                    QT_TRANSLATE_NOOP("Exception",
+                                      "the rails meet, or run across each other, where a section "
+                                      "would be");
                 return r;
             }
             // the sections either side of the place, put there and blended
@@ -313,7 +318,9 @@ SweepResult twoRailSweep(const Handle(Geom_Curve) & rail1,
             GeomAPI_Interpolate interp(pts, false, Precision::Confusion());
             interp.Perform();
             if (!interp.IsDone()) {
-                r.error = "the sections could not be blended between their places";
+                r.error =
+                    QT_TRANSLATE_NOOP("Exception",
+                                      "the sections could not be blended between their places");
                 return r;
             }
             profiles.push_back(interp.Curve());

@@ -38,6 +38,7 @@ def note(text):
 
 def check(name, good, detail=""):
     note(("PASS " if good else "FAIL ") + name + (" | " + str(detail) if detail != "" else ""))
+    return good
 
 
 def turn(seconds):
@@ -76,27 +77,21 @@ def near(a, b, share=0.06):
 
 
 def panel(view):
-    menu = next(
-        (
-            m
-            for m in Gui.getMainWindow().findChildren(QtWidgets.QMenu)
-            if any(
-                label.text().startswith("Background brightness")
-                for label in m.findChildren(QtWidgets.QLabel)
-            )
-        ),
-        None,
-    )
+    menu = Gui.getMainWindow().findChild(QtWidgets.QMenu, "DisplayStyleMenu")
     if menu is None:
-        check("the menu has Background brightness", False)
+        check("there is a Display style menu", False)
         return
+    # what is in it is made as it is shown
     menu.aboutToShow.emit()
     turn(0.3)
-    label = next(
+    labels = [
         x
         for x in menu.findChildren(QtWidgets.QLabel)
         if x.text().startswith("Background brightness")
-    )
+    ]
+    if not check("the menu has Background brightness", len(labels) == 1, len(labels)):
+        return
+    label = labels[0]
     grid = label.parentWidget()
     sliders = [
         s
@@ -128,11 +123,17 @@ def panel(view):
 
 def cycles(view):
     def frame(name):
-        end = time.monotonic() + 40
+        # "complete" can still be said of the frame before the change, so the
+        # picture has to stand still as well
+        end = time.monotonic() + 30
         turn(1.0)
-        while time.monotonic() < end and not view.cyclesViewportStatus().get("complete"):
-            turn(0.1)
-        return look(view, name, 0.5)
+        last = None
+        while time.monotonic() < end:
+            got = look(view, name, 0.4)
+            if view.cyclesViewportStatus().get("complete") and got == last:
+                return got
+            last = got
+        raise RuntimeError("%s: the Cycles view does not come to rest" % name)
 
     for blur, word in ((0.0, "sharp"), (0.6, "blurred")):
         view.Render_PBREnvBlur = blur

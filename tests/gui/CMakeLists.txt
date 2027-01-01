@@ -6067,6 +6067,10 @@ fc_add_gui_test(GuiTreeErrorTooltipWraps_tests_run tree-error-tooltip-wraps.py
 set_property(TEST GuiTreeErrorTooltipWraps_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/tree-error-tooltip-wraps.user.cfg")
 
+# A feature in error: its panel says so as it opens, not only once something happens in it
+# (register 1656)
+fc_add_gui_test(GuiPanelSaysErrorAtOpen_tests_run panel-says-error-at-open.py --timeout 180)
+
 # An object's error is shown in the user's language -- the tree's tip, the DAG view's, the
 # list of errors, a panel, the message of a refused OK -- and kept in English (register 1651)
 fc_add_gui_test(GuiErrorInTheUsersLanguage_tests_run error-in-the-users-language.py

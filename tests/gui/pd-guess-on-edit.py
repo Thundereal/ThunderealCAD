@@ -29,7 +29,7 @@ Claims:
   - OK: the fillet is made, the guessed edge kept, no error;
   - Cancel (a second fillet): the edge missing again, in error, the error
     naming the edge and not the guess;
-  - a pad up to the top face: the same mark while open; OK clears it;
+  - a pad up to the top face: the same mark while open, said once; OK clears it;
   - a mirror of the pocket's solid by its top face (the originals' element
     references): the same mark while open; OK clears it;
   - one guess is said as one ("Check it carefully", the header "Reference
@@ -95,6 +95,14 @@ def message():
     """The dress-up panel's message line"""
     for w in mw().findChildren(QtWidgets.QLabel):
         if w.objectName() == "message" and w.isVisible():
+            return w.text()
+    return ""
+
+
+def error_line():
+    """The line a feature's dialog puts over its first panel for an error (register 1656)"""
+    for w in mw().findChildren(QtWidgets.QLabel):
+        if w.objectName() == "labelError" and w.isVisible():
             return w.text()
     return ""
 
@@ -435,6 +443,12 @@ def run():
                 "guessed",
                 pad.UpToFace[1] == [whole] and guessed(pad, top, whole),
                 (pad.UpToFace, pad.State, status(pad)),
+            )
+            check(
+                "the pad's panel says the guess where the face is listed, and not a second "
+                "time in the line for an error",
+                whole in said() and not error_line(),
+                (said(), error_line()),
             )
             press(QtWidgets.QDialogButtonBox.Ok)
             pump(60)

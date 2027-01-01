@@ -143,6 +143,40 @@ TEST(EnvBackdrop, aBrightLightFadesEvenlyAllRound)
     }
 }
 
+// Two faces of the cube meet without a step, and three of them in a corner.
+// The texels are askew at an edge, one way in the one face and the other way
+// in the next: where the spline read from both, and the cube was made as if
+// the spline softened evenly all round, it was up to 0.21, 0.10 and 0.06 of
+// the value with this light.
+TEST(EnvBackdrop, twoFacesMeetWithoutAStep)
+{
+    EnvBackdrop backdrop(roundLight(normal(1.0F, 0.4F, 1.0F), 0.35F));
+    constexpr float aside = 1e-5F;
+    constexpr int places = 2000;
+    for (float blur : {0.0F, 0.25F, 0.6F}) {
+        const auto& cube = blurred(backdrop, EnvBackdrop::width(blur));
+        float most = 0.0F;
+        for (int edge = 0; edge < 24; ++edge) {
+            const float sign = edge % 2 == 0 ? 1.0F : -1.0F;
+            for (int i = 0; i < places; ++i) {
+                const float along = 2.0F * (float(i) + 0.5F) / float(places) - 1.0F;
+                float value[2];
+                for (int side = 0; side < 2; ++side) {
+                    const float across = sign * (side == 0 ? 1.0F - aside : 1.0F + aside);
+                    Direction d {};
+                    EnvBackdrop::cubeDir(edge / 4, edge % 4 < 2 ? across : along,
+                                         edge % 4 < 2 ? along : across, d.at);
+                    value[side] = shown(cube, d);
+                }
+                most = std::max(most, std::fabs(value[0] - value[1])
+                                          / std::max(value[0], value[1]));
+            }
+        }
+        // With no blur the texels are as wide as the edge of the light.
+        EXPECT_LT(most, blur < 0.1F ? 0.05F : 0.02F) << "blur " << blur;
+    }
+}
+
 // The edge of a half sky fades as the Gaussian that was asked for.
 TEST(EnvBackdrop, isAsWideAsAskedFor)
 {

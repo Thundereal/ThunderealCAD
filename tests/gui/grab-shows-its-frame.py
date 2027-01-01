@@ -13,6 +13,8 @@ events run for DRAWN_S, in which the view draws it, and the picture is taken, lo
 the copy is back. Claims: the box in the picture has the colour it was given last,
   - by grab() of the viewport, by its grabFramebuffer(), and by grab() of the window
     around the view;
+  - by the viewer's own grabFramebuffer() with anti-aliasing off, which gives the same
+    picture as the viewport's, and in a picture saved with the method GrabFramebuffer;
   - right after three frames whose copies are all still on their way;
   - and a picture taken from inside a paint of the same view comes back, and waits for
     no copy.
@@ -25,7 +27,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtOpenGLWidgets
 from pivy import coin
 
@@ -43,6 +45,8 @@ FreeCAD.ParamGet(VIEW).SetInt("RenderCache", 3)
 FreeCAD.ParamGet(VIEW).SetBool("ShowNaviCube", False)
 FreeCAD.ParamGet(VIEW).SetBool("CornerCoordSystem", False)
 FreeCAD.ParamGet(VIEW).SetBool("UseNavigationAnimations", False)
+FreeCAD.ParamGet(VIEW).SetInt("AntiAliasing", 0)
+FreeCAD.ParamGet(VIEW).SetString("SavePicture", "GrabFramebuffer")
 
 # told apart by which of red, green and blue are bright
 COLOURS = {
@@ -140,6 +144,36 @@ def run():
         settle(quiet)
         check("grab() of the window around the view has the change",
               *taken("magenta", lambda: around.grab().toImage(), "around"))
+        settle(quiet)
+
+        viewer = view.getViewer()
+        check("the viewer's own grabFramebuffer() has the change",
+              *taken("red", viewer.grabFramebuffer, "viewer"))
+        settle(quiet)
+        one, other = viewer.grabFramebuffer(), viewport.grabFramebuffer()
+        # at a fraction of a scale Qt rounds the size up where the view cuts it off
+        down = other.height() - one.height()
+        same = 0 <= down <= 1 and 0 <= other.width() - one.width() <= 1
+        apart = None
+        if same:
+            # some points apart are allowed: the idle view is still being refined
+            apart = sum(
+                max(abs(a - b) for a, b in zip(one.pixelColor(x, y).getRgb()[:3],
+                                               other.pixelColor(x, y + down).getRgb()[:3])) > 24
+                for y in range(0, one.height(), 4) for x in range(0, one.width(), 4))
+            same = apart <= one.width() * one.height() / 16 / 200
+        check("and it is the viewport's picture, the same way up", same,
+              (one.size(), other.size(), apart))
+        check("its pixels are the picture's points", one.devicePixelRatio() == 1.0,
+              one.devicePixelRatio())
+
+        def saved():
+            path = os.path.join(OUT, "saved-view.png")
+            view.saveImage(path, 640, 480, "Current")
+            return QtGui.QImage(path)
+
+        check("a picture saved with the method GrabFramebuffer has the change",
+              *taken("magenta", saved, "saved"))
         settle(quiet)
 
         start = time.monotonic()

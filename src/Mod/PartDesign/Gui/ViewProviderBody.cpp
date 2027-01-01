@@ -805,6 +805,7 @@ void ViewProviderBody::unifyVisualProperty(const App::Property* prop) {
     }
 
     if(prop == &Visibility ||
+       prop == &ShowInTree ||
        prop == &Selectable ||
        prop == &DisplayModeBody ||
        prop == &MapFaceColor ||

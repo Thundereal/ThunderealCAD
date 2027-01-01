@@ -11,12 +11,14 @@ A second view of a document is closed by a timer in the first turn of each wait:
     mesh is still being made, so that they wait for that first;
   - saveImage(), plain and on a transparent background (two frames);
   - saveRenderDump() of the backend's frame and of the window's;
-  - getRenderStats().
+  - getRenderStats();
+  - cyclesRender(), and a video export of two frames, drawn and path traced.
 With GT_BACKEND=none no render backend draws: waitFrameComplete(), which draws one frame
 itself then.
 
 Claims, for each: the view is gone when the call is over; the call raises an error that says
-the view was closed; the program writes no crash log. And at the end: the first view can
+the view was closed; the program writes no crash log. What an export sets for its frames --
+the exact detail, the renderer's clock -- is put back after the error too. And at the end: the first view can
 still be waited for and saved.
 """
 import glob
@@ -143,6 +145,31 @@ def run():
             closed("saveRenderDump of the window",
                    lambda v: v.saveRenderDump(path("window"), source="framebuffer"))
             closed("getRenderStats", lambda v: v.getRenderStats())
+            from freecad import videoexport
+
+            def export(renderer):
+                def call(v):
+                    return videoexport.export(
+                        os.path.join(OUT, "frame-%s.png" % renderer), [0.0, 0.5],
+                        lambda i, t: None, view=v, size=(160, 120), renderer=renderer,
+                        cycles={"Samples": 1, "Device": "CPU", "Denoise": False})
+                return call
+
+            renderers = ["Raster"] + (["Cycles"] if videoexport.cyclesDevices() else [])
+            if len(renderers) == 2:
+                closed("cyclesRender",
+                       lambda v: v.cyclesRender(path("traced"), 160, 120, samples=1))
+            else:
+                note("INFO no Cycles in this build: cyclesRender() and its export not run")
+            for renderer in renderers:
+                what = "video export, %s" % renderer
+                before = FreeCADGui.renderClock()
+                closed(what, export(renderer))
+                after = FreeCADGui.renderClock()
+                FreeCADGui.setRenderClock(before)
+                exact = FreeCADGui.setExactDetail(False)
+                check("%s: what it set is put back" % what, not exact and after == before,
+                      "exact detail held: %s, the clock %s, before it %s" % (exact, after, before))
             closed("waitFrameComplete for an edit",
                    lambda v: v.waitFrameComplete(20000, settle=True), edit=True)
             closed("saveImage of an edit",

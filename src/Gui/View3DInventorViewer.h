@@ -327,7 +327,9 @@ public:
      * signal. The quiet timeout (5 s) restarts on every frame rendered
      * and every pending compile, under \a timeoutMs in all. Without a
      * backend one frame is rendered and that is the picture. False on
-     * timeout, or if the renderer was replaced while pumping.
+     * timeout, or if the renderer was replaced while pumping. The frame is
+     * then also the one the window shows: where a frame reaches it as a
+     * copy, each frame of the wait waits for its own (register 1638).
      */
     bool waitFrameComplete(int timeoutMs = 120000);
     /**

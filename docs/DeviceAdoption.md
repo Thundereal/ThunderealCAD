@@ -501,6 +501,11 @@ on any backend.
   mode and `FC_BGFX_READBACK_POLL=0` (or `_SYNC`) wait as before. So does a host
   that does not ask (`setFrameCatchUp`, for one frame each time): the canvas of a
   split view has no pacer, and a cell's frame is always a whole one.
+  So do the frames drawn while `waitFrameComplete` waits
+  (`ReadbackFramePacer::ShownWait`, register 1638): its caller may read the window
+  next, and a frame that is only drawn is not there yet. Such a frame that finds
+  the ring full of copies still on their way gives up the oldest, whose buffer is
+  retired, and queues its own. Row: `GuiWaitFrameShown`.
   **Why not the catch-up alone:** it was tried (2026-12-22). No paint stood still,
   but every highlight was seen one paint later, 33 ms on Intel: the copy was sent
   to the GPU only by the first poll, after the paint.

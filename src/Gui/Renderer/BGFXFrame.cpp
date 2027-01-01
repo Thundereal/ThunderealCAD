@@ -7304,7 +7304,11 @@ bool BGFXRenderer::Private::render(const QColor &col,
         && !readbackCapturing && !dumpPending && readbackForced < 0 && view->readbackShare == 0
         && BGFXRendererLibP::readsPolled() && BGFXRendererLibP::backendPollsReads();
     if (readbackComposite)
-        view->queueReadbackComposite(polledComposite);
+        // A frame the host needs on the screen -- one that waitFrameComplete
+        // waits with, a split view's canvas, 'Wait' mode -- has its copy queued
+        // whatever is on its way. Not a picture's: the picture is read apart.
+        view->queueReadbackComposite(polledComposite,
+                !frameCatchUp && !readbackCapturing && !dumpPending && readbackForced < 0);
     // The finished frame belongs in whatever framebuffer the caller had
     // bound when it asked for it: the widget's own for an on-screen
     // frame, a capture target for a screenshot (renderOffscreen).

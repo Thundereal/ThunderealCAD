@@ -5127,6 +5127,9 @@ bool View3DInventorViewer::waitFrameComplete(int timeoutMs)
         return true;
     }
     _pimpl->staleSceneHolds = 0;
+    // A frame is complete once it is drawn; the one waited for is on the
+    // screen too, its copy waited for inside its paint (register 1638).
+    const ReadbackFramePacer::ShownWait shownWait(_pimpl->framePacer);
     // Same two clocks as pumpFrameDump, and for the same reason: a
     // frame that builds a dozen programs on a software driver is
     // longer than any quiet timeout, so progress is a frame rendered

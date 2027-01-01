@@ -24,6 +24,7 @@
 #define GUI_READBACKFRAMEPACER_H
 
 #include <functional>
+#include <memory>
 #include <utility>
 
 #include <QTimer>
@@ -127,6 +128,27 @@ public:
         PictureWait &operator=(const PictureWait &) = delete;
     };
 
+    /// While it lives, each frame of this pacer's view waits for its own copy
+    /// and shows it, in every mode: what a caller needs who reads the window
+    /// once a frame is drawn (View3DInventorViewer::waitFrameComplete, register
+    /// 1638). One may live inside another, and may outlive the pacer, whose
+    /// view may close meanwhile.
+    class ShownWait
+    {
+    public:
+        explicit ShownWait(const ReadbackFramePacer &pacer)
+            : depth(pacer._shownWaits)
+        {
+            ++*depth;
+        }
+        ~ShownWait() { --*depth; }
+        ShownWait(const ShownWait &) = delete;
+        ShownWait &operator=(const ShownWait &) = delete;
+
+    private:
+        std::shared_ptr<int> depth;
+    };
+
     /// Before the backend's frame. \a animating: the view is redrawing
     /// by itself -- a camera animation, a spin, animated content.
     void begin(Render::Renderer *renderer, bool animating)
@@ -134,13 +156,14 @@ public:
         _timer.stop();
         _poll.stop();
         const long mode = RenderParams::getReadbackFrameMode();
-        const bool pipelined = !_settle
+        const bool shown = *_shownWaits > 0;
+        const bool pipelined = !_settle && !shown
             && (mode >= Pipelined
                 || (mode == PipelinedAnimation
                     && (animating || pictureWaiting() > 0)));
         _settle = false;
         renderer->setFramePipelined(pipelined);
-        renderer->setFrameCatchUp(mode != Wait);
+        renderer->setFrameCatchUp(mode != Wait && !shown);
         renderer->setPresentOnly(_present);
         _presenting = _present;
         _present = false;
@@ -171,6 +194,8 @@ private:
     /// The next frame is the one the timer asked for: it waits whatever
     /// the mode says.
     bool _settle = false;
+    /// The ShownWait alive.
+    std::shared_ptr<int> _shownWaits = std::make_shared<int>(0);
 };
 
 } // namespace Gui

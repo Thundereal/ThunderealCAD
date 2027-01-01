@@ -673,7 +673,9 @@ view.saveRenderDump(path,
   mesh refine the level plan just asked for. On the frame path this is
   two flag writes, two increments and a compare -- nothing waits there.
   The consumers: `View3DInventorViewer::waitFrameComplete(timeoutMs)`
-  pumps frames until one complete frame has rendered since the call
+  pumps frames until one complete frame has rendered since the call, and
+  is shown: where a frame reaches the window as a copy, the frames of the
+  wait wait for theirs (register 1638; docs/DeviceAdoption.md section 10)
   (quiet 5 s restarting on every frame rendered and every pending
   compile, 120 s in all), the Qt signal `frameCompleted()` fires from
   `renderScene` on the frame that advanced the count, and Python has

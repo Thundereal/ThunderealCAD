@@ -273,6 +273,7 @@ one since the call (docs/RenderDebug.md section 4.2): every user
 shader compiled, every shape the publish deferred under its capture
 budget arrived, a frozen frame's particle warm-up reached, no mesh
 refine outstanding -- the picture, rather than a number of frames.
+That frame is drawn and shown in the window, which can be read then.
 The built-in signal a test settles on before it captures or measures;
 saveRenderDump and cyclesRender wait for the same thing themselves.
 The quiet timeout (5 s) restarts on every frame rendered and every

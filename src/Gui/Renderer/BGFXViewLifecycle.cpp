@@ -2453,7 +2453,7 @@ bool BGFXView::ensureReadbackTarget()
     return true;
 }
 
-void BGFXView::queueReadbackComposite(bool polled)
+void BGFXView::queueReadbackComposite(bool polled, bool must)
 {
     const int64_t t0 = bx::getHPCounter();
     readbackDeferred = false;
@@ -2488,6 +2488,31 @@ void BGFXView::queueReadbackComposite(bool polled)
                 if (pick < 0)
                     pick = i;
             }
+        }
+    }
+    // None of them has, and the host needs this frame on the screen (\a must): without
+    // its copy queued it would show an older picture and count as shown
+    // (register 1638). The oldest is given up, never to be shown. The graphics
+    // card may still be at it: its buffer goes to the library, which reads it no more
+    // and frees it once bgfx has written it (retireRead), and the slot gets
+    // another. The slot's texture can be copied into again at once: the read
+    // has taken its own copy of it on the GPU (Direct3D 11, Vulkan), or reads
+    // whatever it holds by then into the buffer nobody reads (Metal).
+    if (pick < 0 && must && !polled && !readbackRingShared) {
+        for (int i = 0; i < n; ++i) {
+            const ReadbackSlot &s = readbackSlots[size_t(i)];
+            if (s.ticket && !s.held
+                    && (pick < 0
+                        || s.queuedFrame < readbackSlots[size_t(pick)].queuedFrame))
+                pick = i;
+        }
+        if (pick >= 0) {
+            ReadbackSlot &s = readbackSlots[size_t(pick)];
+            const size_t size = s.pixels.size();
+            _BGFXLib.retireRead(s.ticket, std::move(s.pixels));
+            s.ticket = 0;
+            s.queuedFrame = 0;
+            s.pixels.assign(size, 0);
         }
     }
     if (pick < 0)

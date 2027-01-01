@@ -7216,8 +7216,10 @@ public:
     /// readbackCapture: the copy rides on a view id and the boundary is
     /// what executes it. \a polled: the copy is left to land outside the
     /// paint, and no boundary waits for it (register 800); only on the
-    /// copy route -- a shared ring has nothing to read back.
-    void queueReadbackComposite(bool polled = false);
+    /// copy route -- a shared ring has nothing to read back. \a must: this
+    /// frame is to be on the screen after its paint, so with every slot's
+    /// polled copy still on its way the oldest is given up for it.
+    void queueReadbackComposite(bool polled = false, bool must = false);
     /// Stamp the frame the copies queued this frame execute in. The
     /// boundary is what returns that number and the queue runs before
     /// it, so this is the caller's second half of queueing.

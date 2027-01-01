@@ -104,6 +104,17 @@ def reflected(view, where):
     check("%s: switched off, the picture is the one of before" % where, again[0] <= STILL, again)
 
 
+def realistic(view):
+    """Realistic with the settings the view had: it comes with a look of its own"""
+    names = [n for n in view.PropertiesList if n.startswith(("Render_", "RenderShadow_"))]
+    names = [n for n in names if n not in ("Render_PBR", "Render_Matcap", "Render_SetByUser")]
+    had = {n: getattr(view, n) for n in names}
+    view.ShadingType = "Realistic"
+    for name, value in had.items():
+        if getattr(view, name) != value:
+            setattr(view, name, value)
+
+
 def run():
     try:
         doc = App.newDocument("Reflection")
@@ -119,7 +130,10 @@ def run():
         cam = view.getCameraNode()
         cam.height.setValue(cam.height.getValue() * 2.5)
         for model in ("Realistic", "Classic"):
-            view.ShadingType = model
+            if model == "Realistic":
+                realistic(view)
+            else:
+                view.ShadingType = model
             reflected(view, model + ", no light")
         # still in Classic
         view.Render_GroundReflection = True

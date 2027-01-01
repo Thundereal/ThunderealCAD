@@ -136,6 +136,17 @@ def uneven(a, grey, side):
     return len(off), float(numpy.mean(numpy.square(off)) ** 0.5) if off else 0.0
 
 
+def realistic(view):
+    """Realistic with the settings the view had: it comes with a look of its own"""
+    names = [n for n in view.PropertiesList if n.startswith(("Render_", "RenderShadow_"))]
+    names = [n for n in names if n not in ("Render_PBR", "Render_Matcap", "Render_SetByUser")]
+    had = {n: getattr(view, n) for n in names}
+    view.ShadingType = "Realistic"
+    for name, value in had.items():
+        if getattr(view, name) != value:
+            setattr(view, name, value)
+
+
 def run():
     try:
         doc = App.newDocument("Background")
@@ -147,7 +158,7 @@ def run():
         view.fitAll()
         cam = view.getCameraNode()
         cam.height.setValue(cam.height.getValue() * 4)
-        view.ShadingType = "Realistic"
+        realistic(view)
         view.Render_PBREnvBackground = True
         view.Render_PBREnvBlur = 0.6
         for index, name in enumerate(("Studio", "Gradient", "Overcast", "Sunset", "Interior")):

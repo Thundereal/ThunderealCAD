@@ -166,17 +166,19 @@ def run():
         cam = view.getCameraNode()
         cam.height.setValue(cam.height.getValue() * 2)
         view.ShadingType = "Realistic"
+        has = "Render_PBREnvBackgroundBrightness" in view.PropertiesList
+        check("a view has the value", has)
+        # Realistic brings a look of its own, with a dimmer studio
+        check("which goes with the look", has and view.Render_PBREnvBackgroundBrightness > 1.0)
+        view.Render_PBREnvBackgroundBrightness = 1.0
         view.Render_PBREnvPreset = 0
         view.Render_PBREnvBackground = True
         view.Render_PBREnvBlur = 0.6
         view.Render_PBREnvIntensity = 1.25
-        has = "Render_PBREnvBackgroundBrightness" in view.PropertiesList
-        check("a view has the value", has)
         # the first picture: on a busy computer the edges took two seconds to come
         check("the view is drawn whole", view.waitFrameComplete(settle=True))
         room = look(view, "room-1.25")
         if has:
-            check("it is 1 from the start", view.Render_PBREnvBackgroundBrightness == 1.0)
             for share in (0.5, 2.0):
                 view.Render_PBREnvBackgroundBrightness = share
                 got = look(view, "times-%s" % share)

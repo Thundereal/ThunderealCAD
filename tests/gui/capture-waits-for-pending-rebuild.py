@@ -36,7 +36,17 @@ What is asserted, per capture: the picture has the plate at the place it was
 moved to and none at the place it left. A row whose edit did not go pending
 is a FAIL of the setup ("FAIL setup: ..."), not a claim about a capture.
 And: the window stays responsive while a capture waits (a 50 ms timer's
-longest gap under 0.5 s), and nothing is left pending after a capture.
+longest gap under GAP_BOUND, 1 s), and nothing is left pending after a
+capture.
+
+Why 1 s (register 1626): the wait for the rebuild runs the event loop, but a
+picture's own pixels are read back inside its paint, and that read is waited
+for (register 800 leaves pictures out). On a GPU that is late the window
+stands still for it: 0.63 s at the most was seen, on an Intel GPU under
+Windows, two runs in sixteen over the 0.5 s asked before. What the bound is
+there for, a wait for the mesh that blocks the window, has to stand clear of
+it: with 1500 holes such a wait gave 0.61 to 0.73 s, so the plate of the
+captures has 4000, and the same fault gives 2.4 to 3.0 s.
 
 Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout). Before the change: the three capture rows read the old place.
@@ -57,11 +67,17 @@ from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
-HOLES = int(os.environ.get("GT_HOLES", "1500"))
+# the plate of the captures: so many holes that a wait for its mesh that
+# blocked the window would be well over GAP_BOUND
+HOLES = int(os.environ.get("GT_HOLES", "4000"))
+# the mid-sized plate of the pooled landing row
+MID_HOLES = 1500
 PITCH = 10.0
 # the build done in the turn a pooled landing lands in, as the pooled
 # landing row (GuiPendingLandingFillsOnPool) bounds it
 POOL_BOUND = 0.060
+# the longest the window may stand still while a capture waits
+GAP_BOUND = 1.0
 RENDER = "User parameter:BaseApp/Preferences/View/Render"
 
 
@@ -83,22 +99,22 @@ def pump(seconds):
         time.sleep(0.005)
 
 
-def side():
-    return int(math.ceil(math.sqrt(HOLES)))
+def side(holes=HOLES):
+    return int(math.ceil(math.sqrt(holes)))
 
 
 def size():
     return PITCH * (side() + 1)
 
 
-def plate(pitch, x):
+def plate(pitch, x, holes=HOLES):
     """A plate of round holes, its lower left corner at (x, 0)."""
-    n = side()
+    n = side(holes)
     s = pitch * (n + 1)
     V = FreeCAD.Vector
     wires = [Part.makePolygon([V(x, 0, 0), V(x + s, 0, 0), V(x + s, s, 0), V(x, s, 0),
                                V(x, 0, 0)])]
-    for k in range(HOLES):
+    for k in range(holes):
         circle = Part.Circle(V(x + pitch * (k % n + 1), pitch * (k // n + 1), 0),
                              V(0, 0, 1), pitch * 0.3)
         hole = Part.Wire([circle.toShape()])
@@ -204,7 +220,7 @@ def picture_row(name, obj, view, places, moved_to, capture):
           red(new) and old is not None and not red(old), "new place %s, old place %s"
           % (new, old))
     check("%s: nothing is left pending after it" % name, not pending(obj.ViewObject))
-    check("%s: the window stays responsive while it waits" % name, gap < 0.5,
+    check("%s: the window stays responsive while it waits" % name, gap < GAP_BOUND,
           "longest gap %.3f s over %.3f s" % (gap, took))
     land(obj)
 
@@ -222,8 +238,9 @@ def run():
     right_x = s + gap
     # the shapes the edits give, made before anything is captured; each a
     # new TShape, so no mesh of it is resident
-    for k, x in enumerate((right_x, 0.0, right_x, 0.0, right_x, 0.0)):
+    for k, x in enumerate((right_x, 0.0, right_x, 0.0, right_x)):
         SHAPES.append(plate(PITCH + 0.01 * (k + 1), x))
+    SHAPES.append(plate(PITCH + 0.06, 0.0, MID_HOLES))
 
     doc = FreeCAD.newDocument("Capture")
     obj = doc.addObject("Part::Feature", "Plate")
@@ -232,6 +249,8 @@ def run():
     bar.Shape = Part.makeBox(right_x + s, 2.0, 0.5, FreeCAD.Vector(0, -12.0, 0))
     doc.recompute()
     obj.ViewObject.ShapeAppearance = FreeCAD.Material(DiffuseColor=(0.8, 0.1, 0.1))
+    # without its edges: so many, they would darken the plate past red()
+    obj.ViewObject.DisplayMode = "Shaded"
     view = FreeCADGui.getDocument(doc.Name).activeView()
     view.setAnimationEnabled(False)
     view.viewTop()
@@ -277,7 +296,7 @@ def run():
                   done is True and not pending(obj.ViewObject),
                   "returned %s after %.3f s, pending %s" % (done, took,
                                                             pending(obj.ViewObject)))
-            check("the window stays responsive while waitFrameComplete settles", gap < 0.5,
+            check("the window stays responsive while waitFrameComplete settles", gap < GAP_BOUND,
                   "longest gap %.3f s" % gap)
         except TypeError as e:
             check("waitFrameComplete(settle=True) returns True with nothing pending", False,
@@ -368,7 +387,7 @@ def pooled_landing_row(obj):
     pending state and stage and the GUI thread's visual build time; the
     turn the view stops being pending in is the landing's."""
     vp = obj.ViewObject
-    faces = len(obj.Shape.Faces)
+    faces = len(SHAPES[0].Faces)
     note("INFO the pooled landing row: %d faces, 'Minimum faces for a pooled fill' %s"
          % (faces, min_faces()))
     ticks = []

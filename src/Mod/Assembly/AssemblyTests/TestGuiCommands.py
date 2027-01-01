@@ -2585,16 +2585,21 @@ class TestGuiCommands(unittest.TestCase):
         self.assertGreater(bottom.blue(), 200)
         self.assertLess(bottom.red(), 60)
         # In Save Picture's picture (saveImage(overlays=True)) where it is on
-        # the view, and twice the view's size twice as large; not without
+        # the view, and twice the view's size twice as large; not without.
+        # The panel grows with its results a moment after the slider moved, and
+        # the view beside it shrinks: its size is asked once, when it stands
+        # still, and the legend's place after that
         view = Gui.ActiveDocument.ActiveView
+        _still_view_size()
+        wide, high = viewer.width(), viewer.height()
         left, up, _, tall = legend.geometry().getRect()
 
         def picture(name, scale, **kwds):
             path = os.path.join(self.tmpdir, name)
-            view.saveImage(path, viewer.width() * scale, viewer.height() * scale, "White", **kwds)
+            view.saveImage(path, wide * scale, high * scale, "White", **kwds)
             saved = QtGui.QImage(path)
             self.assertFalse(saved.isNull(), path)
-            self.assertEqual(saved.width(), viewer.width() * scale)
+            self.assertEqual(saved.width(), wide * scale)
             return saved
 
         def bar(saved, scale):

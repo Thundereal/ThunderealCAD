@@ -925,6 +925,13 @@ public:
      * deliberately instead. Reached as Gui::SelectionRoom().
      */
     static SelectionSingleton& roomInstance();
+    /** A document is being closed: every instance that holds something of it
+     * is cleared, not the current one alone
+     *
+     * The entries point at the objects, and no object of a closing document
+     * is told of as deleted.
+     */
+    static void letGoOf(const App::Document &doc);
     /** The instance that is current while no scope is open
      *
      * The ACTIVE view's: a view that is editing, or that owns a task
@@ -1105,6 +1112,8 @@ protected:
     /// Given up while a scope still named them (retire)
     static std::vector<std::unique_ptr<SelectionSingleton>> _Retired;
     static bool inScope(const SelectionSingleton *sel);
+    /// Every instance there is (letGoOf)
+    static std::vector<SelectionSingleton*> _Instances;
     /// What each open scope displaced, innermost last
     static std::vector<SelectionSingleton*> _InstanceStack;
 

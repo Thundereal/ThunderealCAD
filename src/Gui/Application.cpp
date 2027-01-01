@@ -1678,6 +1678,10 @@ void Application::slotDeleteDocument(const App::Document& Doc)
     // And because of possible cross document link, better clear all selection
     // to be safe
     Gui::Selection().clearCompleteSelection();
+    // That was the active view's, which may have one of its own while it
+    // edits. The others, the one they all share among them, were left with
+    // entries of this document: read when the edit there ended, a crash.
+    SelectionSingleton::letGoOf(Doc);
     doc->second->signalDeleteDocument(*doc->second);
     signalDeleteDocument(*doc->second);
 

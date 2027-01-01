@@ -2373,6 +2373,7 @@ SelectionSingleton::SelectionSingleton() :
     connectDeletedObject = App::GetApplication().signalDeletedObject.connect(std::bind(&Gui::SelectionSingleton::slotDeletedObject, this, sp::_1));
     signalSelectionChanged.connect(std::bind(&Gui::SelectionSingleton::slotSelectionChanged, this, sp::_1));
     //NOLINTEND
+    _Instances.push_back(this);
 
     // Read once, this used to wait for the next start.
     fmtDecimal = static_cast<int>(App::UnitsParams::getDecimalsPreSel());
@@ -2390,6 +2391,7 @@ SelectionSingleton::SelectionSingleton() :
  */
 SelectionSingleton::~SelectionSingleton()
 {
+    _Instances.erase(std::remove(_Instances.begin(), _Instances.end(), this), _Instances.end());
     // While it is still whole: the active view falls back to the room,
     // and whoever listened here is let go of or follows it there.
     if (this == _pcAmbient)
@@ -2413,6 +2415,7 @@ SelectionSingleton* SelectionSingleton::_pcSingleton = nullptr;
 SelectionSingleton* SelectionSingleton::_pcRoom = nullptr;
 SelectionSingleton* SelectionSingleton::_pcAmbient = nullptr;
 std::vector<SelectionSingleton*> SelectionSingleton::_InstanceStack;
+std::vector<SelectionSingleton*> SelectionSingleton::_Instances;
 std::vector<std::unique_ptr<SelectionSingleton>> SelectionSingleton::_Retired;
 
 SelectionSingleton& SelectionSingleton::ambient()
@@ -2464,6 +2467,26 @@ void SelectionSingleton::retire(std::unique_ptr<SelectionSingleton> sel)
         setAmbient(nullptr);
     if (inScope(sel.get()))
         _Retired.push_back(std::move(sel));
+}
+
+void SelectionSingleton::letGoOf(const App::Document &doc)
+{
+    auto of = [&doc](const _SelObj &sel) {
+        return sel.pDoc == &doc || (sel.pObject && sel.pObject->getDocument() == &doc)
+            || (sel.pResolvedObject && sel.pResolvedObject->getDocument() == &doc);
+    };
+    // An observer may end an edit, and with it an instance
+    const std::vector<SelectionSingleton*> all = _Instances;
+    for (auto sel : all) {
+        if (std::find(_Instances.begin(), _Instances.end(), sel) == _Instances.end())
+            continue;
+        const auto &list = sel->_SelList.get<0>();
+        if (std::any_of(list.begin(), list.end(), of)
+            || std::any_of(sel->_PickedList.begin(), sel->_PickedList.end(), of)) {
+            SelectionScope scope(*sel);
+            sel->clearCompleteSelection();
+        }
+    }
 }
 
 void SelectionSingleton::copySelection(const SelectionSingleton &other)

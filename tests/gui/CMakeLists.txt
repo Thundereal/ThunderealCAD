@@ -4920,6 +4920,12 @@ fc_add_gui_test(GuiEnvironmentBackgroundNoBands_tests_run
                 environment-background-no-bands.py
                 --timeout 180)
 
+# The background's brightness is a value of its own, the light on the model
+# does not change with it; in the engine's picture, the panel and Cycles (1655).
+fc_add_gui_test(GuiEnvironmentBackgroundBrightness_tests_run
+                environment-background-brightness.py
+                --timeout 180)
+
 # The ground reflection is drawn without a light that casts shadows (1657).
 fc_add_gui_test(GuiGroundReflectionWithoutLight_tests_run
                 ground-reflection-without-light.py

@@ -24,8 +24,9 @@ $input v_texcoord0
  * a Gaussian's weight, left a streak each beside a studio light 26 times
  * the display's white, and cost a processor's own graphics 14 ms a frame.
  *
- * u_pbrParams : x = texels along a face of the cube (0 = the lighting's
- *               cube stands in: one read at the mip level y),
+ * u_pbrParams : x = texels along a face of the cube, its margins among them
+ *               (0 = the lighting's cube stands in: one read at the mip
+ *               level y),
  *               w = environment intensity (same slot as the mesh lighting)
  * u_outputParams : the frame's output transform, as fs_fc_present reads
  *               it: x = 1 when this frame is linear light
@@ -41,14 +42,15 @@ uniform vec4 u_pbrParams;
 uniform vec4 u_outputParams;
 SAMPLERCUBE(s_texEnv, 1);
 
-/// A filtered read at a place of a face; past the face's edge it goes on in
-/// the next one.
+/// A filtered read at a place of a face's picture.
 vec3 fcFace(vec3 middle, vec3 s, vec3 t, float x, float y)
 {
 	return textureCubeLod(s_texEnv, middle + s * x + t * y, 0.0).rgb;
 }
 
-/// The cube in a direction, through a cubic B-spline over its texels.
+/// The cube in a direction, through a cubic B-spline over its texels. Each
+/// face's picture goes on for two texels past the face's edges
+/// (Render::EnvBackdrop::Margin), so that all of them are in it.
 vec3 fcBackdrop(vec3 d, float size)
 {
 	// The face, and the two ways along it. Which way round they grow does
@@ -70,7 +72,7 @@ vec3 fcBackdrop(vec3 d, float size)
 
 	// Four texels each way as two filtered reads, between the first two
 	// and the last two by their weights.
-	vec2 x = (place * 0.5 + 0.5) * size - 0.5;
+	vec2 x = (place * 0.5 + 0.5) * (size - 4.0) + 1.5;
 	vec2 cell = floor(x);
 	vec2 f = x - cell;
 	vec2 g = 1.0 - f;

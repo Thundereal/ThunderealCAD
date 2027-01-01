@@ -34,7 +34,9 @@ from window_picture import widget_image  # noqa: E402
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 ACROSS = 16  # columns looked at together
-EVEN = 0.9  # levels the edge of the light may be off an even line
+# Levels the edge of the light may be off an even line. At most 0.50 was measured with
+# the background blurred once; 0.66 to 0.80 with a streak where the cube's faces meet.
+EVEN = 0.6
 
 
 def note(text):

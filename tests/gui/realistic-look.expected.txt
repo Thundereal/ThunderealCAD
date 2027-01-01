@@ -1,0 +1,33 @@
+assembly | drawn by | adapter: NVIDIA GeForce RTX 3060, backend: bgfx - Vulkan, device: Vulkan / vendor 0x10de device 0x2503, type: Default
+assembly | kind of drawing | a graphics card
+assembly | background left | 121 121 123
+assembly | background top | 124 124 126
+assembly | background bottom | 115 115 117
+assembly | plate top | 178 177 176 0.526 0.771
+assembly | plate in the knob's shadow | 157 156 155 0.704 0.560
+assembly | plate front | 115 116 118 0.370 0.713
+assembly | housing top | 59 95 173 0.484 0.351
+assembly | housing front | 30 69 142 0.403 0.526
+assembly | ms a picture, by grab() of the view, median | 12.6
+assembly | ms a picture, by grab() of the view, best | 12.2
+white | drawn by | adapter: NVIDIA GeForce RTX 3060, backend: bgfx - Vulkan, device: Vulkan / vendor 0x10de device 0x2503, type: Default
+white | kind of drawing | a graphics card
+white | background left | 121 121 123
+white | background top | 124 124 126
+white | background bottom | 115 115 117
+white | plate top | 255 255 255 0.526 0.771
+white | plate in the knob's shadow | 207 207 207 0.704 0.560
+white | plate front | 221 223 228 0.370 0.713
+white | housing top | 59 95 173 0.484 0.351
+white | housing front | 30 69 142 0.403 0.526
+white | ms a picture, by grab() of the view, median | 8.9
+white | ms a picture, by grab() of the view, best | 8.6
+many | drawn by | adapter: NVIDIA GeForce RTX 3060, backend: bgfx - Vulkan, device: Vulkan / vendor 0x10de device 0x2503, type: Default
+many | kind of drawing | a graphics card
+many | background left | 121 121 123
+many | background top | 124 124 126
+many | background bottom | 115 115 117
+many | tall one, top | 178 177 198 0.642 0.531
+many | tall one, front | 115 116 134 0.629 0.630
+many | ms a picture, by grab() of the view, median | 10.6
+many | ms a picture, by grab() of the view, best | 10.3

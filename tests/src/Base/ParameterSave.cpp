@@ -363,6 +363,30 @@ TEST(ParameterSave, aTextWithoutRoomInAnXmlCostsNoSetting)
     EXPECT_EQ(back->GetGroup("BaseApp/Preferences/Zlast")->GetInt("After", 0), 7);
 }
 
+// A macro with no picture has a null for its name, and the macros are stored as the program
+// ends: what was thrown there ended it with a crash before its settings were written
+TEST(ParameterSave, aTextThatIsNotThereIsAnEmptyOne)
+{
+    tests::TempDirectory dir {"paramsave"};
+    const fs::path file = dir.path() / "user.cfg";
+    {
+        auto mgr = made(3);
+        auto grp = mgr->GetGroup("BaseApp/Preferences/ParameterSave");
+        const char* none = nullptr;
+        EXPECT_NO_THROW(grp->SetASCII("Pixmap", none));
+        grp->SetASCII("Script", "one.FCMacro");
+        EXPECT_NO_THROW(grp->SetASCII("Script", none));
+        grp->SetInt("After", 7);
+        mgr->SaveDocument(file.string().c_str());
+    }
+    auto back = ParameterManager::Create();
+    EXPECT_EQ(back->LoadDocument(file.string().c_str()), 1);
+    auto grp = back->GetGroup("BaseApp/Preferences/ParameterSave");
+    EXPECT_EQ(grp->GetASCII("Pixmap", "none"), "");
+    EXPECT_EQ(grp->GetASCII("Script", "none"), "");
+    EXPECT_EQ(grp->GetInt("After", 0), 7);
+}
+
 TEST(ParameterSave, aFileThatHasSuchATextIsReadWhole)
 {
     tests::TempDirectory dir {"paramsave"};

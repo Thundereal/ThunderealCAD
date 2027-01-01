@@ -14,7 +14,11 @@ then on); rows made in a loop were read as one, named with the loop's variable.
 Claims, on any system:
   - the suite reads as many rows as the file has calls of fc_add_gui_test();
   - each row's name is a plain one, and no name comes twice;
-  - each row's script is a file of tests/gui.
+  - each row's script is a file of tests/gui;
+  - a row inside an if() that is false on this system is left out, as cmake
+    does, and one under a condition the suite cannot tell, such as a variable
+    that the file itself sets, is not, and is named (1681: a row for Linux
+    alone ran on Windows, and failed).
 With "rows", where this tree registers the GUI rows (`ctest --show-only`):
   - every row cmake registered is read by the suite, with the same script and
     the same --timeout;
@@ -31,6 +35,50 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GUI = os.path.join(REPO, "tests", "gui")
 CMAKE = os.path.join(GUI, "CMakeLists.txt")
+
+
+# a row each, and the systems that have it
+CONDITIONS = """
+fc_add_gui_test(everywhere a.py)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    fc_add_gui_test(linux a.py)
+else()
+    fc_add_gui_test(not_linux a.py)
+endif()
+if(UNIX AND NOT APPLE)
+    fc_add_gui_test(unix_not_apple a.py)
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR WIN32)
+    fc_add_gui_test(linux_or_windows a.py)
+endif()
+if(WIN32)
+    if(FC_ON)
+        fc_add_gui_test(windows_on a.py)
+    elseif(FC_OFF)
+        fc_add_gui_test(windows_off a.py)
+    endif()
+endif()
+if(EXISTS "${_some_file}")
+    fc_add_gui_test(who_knows a.py)
+endif()
+set(_set_here ON)
+if(_set_here)
+    fc_add_gui_test(set_here a.py)
+    if(WIN32)
+        fc_add_gui_test(set_here_windows a.py)
+    endif()
+endif()
+if(NOT _set_here)
+    fc_add_gui_test(not_set_here a.py)
+endif()
+"""
+UNSURE = {"who_knows", "set_here", "not_set_here"}
+SYSTEMS = {
+    "Linux": {"everywhere", "linux", "unix_not_apple", "linux_or_windows"} | UNSURE,
+    "Windows": {"everywhere", "not_linux", "linux_or_windows", "windows_on",
+                "set_here_windows"} | UNSURE,
+    "Darwin": {"everywhere", "not_linux"} | UNSURE,
+}
 
 
 def main():
@@ -62,6 +110,21 @@ def main():
         seen.add(name)
         if not os.path.isfile(os.path.join(GUI, script)):
             fail("%s: its script, read as '%s', is no file of tests/gui" % (name, script))
+
+    every = set(re.findall(r"fc_add_gui_test\((\w+)", CONDITIONS))
+    for system, wanted in SYSTEMS.items():
+        cache = {"CMAKE_SYSTEM_NAME": system, "FC_ON": "ON", "FC_OFF": "OFF",
+                 "WIN32": "1" if system == "Windows" else "",
+                 "UNIX": "" if system == "Windows" else "1",
+                 "APPLE": "1" if system == "Darwin" else ""}
+        out, unsure = suite["left_out"](CONDITIONS, cache)
+        if every - set(out) != wanted:
+            fail("on %s the suite has the rows %s and not %s"
+                 % (system, sorted(every - set(out)), sorted(wanted)))
+        told = UNSURE | ({"set_here_windows"} if system == "Windows" else set())
+        if set(unsure) != told:
+            fail("on %s the suite cannot tell of %s and not of %s"
+                 % (system, sorted(unsure), sorted(told)))
 
     if expected == "rows":
         out = subprocess.run([ctest, "--show-only=json-v1", "-R", r"^Gui.*_tests_run$"],

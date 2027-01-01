@@ -207,27 +207,85 @@ def branch_conditions(text):
     return out
 
 
-def evaluate(conditions, cache):
-    """True, False, or the condition it cannot evaluate: if(VAR) and
-    if(NOT VAR) of a cache variable, as CMake reads them"""
-    for kind, cond in conditions:
-        m = re.fullmatch(r"(NOT\s+)?([A-Za-z_][\w.+-]*)", cond)
-        eq = re.fullmatch(r'(NOT\s+)?([A-Za-z_][\w.+-]*)\s+STREQUAL\s+"?([^"]*)"?', cond)
+def system_values(build):
+    """cache_values(), and what CMake calls the system it configured for: this one's"""
+    cache = cache_values(build)
+    system = platform.system()
+    cache.setdefault("CMAKE_SYSTEM_NAME", system)
+    for name, here in (("WIN32", system == "Windows"), ("UNIX", system != "Windows"),
+                       ("APPLE", system == "Darwin")):
+        cache.setdefault(name, "1" if here else "")
+    return cache
+
+
+def evaluate_one(cond, cache, known=False):
+    """The truth of one if(), None where this cannot tell: VAR and
+    VAR STREQUAL "x", each with NOT or without, joined by AND and OR, which
+    CMake takes from left to right, neither before the other. A variable that
+    is not in `cache` is false, or with `known` one this cannot tell: it may
+    be set in the file itself"""
+    value = join = None
+    for part in re.split(r"\s+(AND|OR)\s+", cond):
+        if part in ("AND", "OR"):
+            join = part
+            continue
+        m = re.fullmatch(r"(NOT\s+)?([A-Za-z_][\w.+-]*)", part)
+        eq = re.fullmatch(r'(NOT\s+)?([A-Za-z_][\w.+-]*)\s+STREQUAL\s+"?([^"]*)"?', part)
         if m:
-            value = cmake_true(cache.get(m.group(2)))
-            negate = m.group(1)
+            one = cmake_true(cache.get(m.group(2)))
         elif eq:
-            value = cache.get(eq.group(2)) == eq.group(3)
-            negate = eq.group(1)
+            one = cache.get(eq.group(2)) == eq.group(3)
         else:
+            return None
+        if known and (m or eq).group(2) not in cache:
+            return None
+        if (m or eq).group(1):
+            one = not one
+        value = one if join is None else (value and one) if join == "AND" else (value or one)
+    return value
+
+
+def evaluate(conditions, cache):
+    """True, False, or the condition it cannot evaluate (evaluate_one)"""
+    for kind, cond in conditions:
+        value = evaluate_one(cond, cache)
+        if value is None:
             return "if(%s)" % cond
-        if negate:
-            value = not value
         if kind == "not":
             value = not value
         if not value:
             return False
     return True
+
+
+def conditions_at(branches, at):
+    """The conditions `at` stands under, of branch_conditions()"""
+    conds = []
+    for start, end, c in branches:
+        if start <= at < end and len(c) > len(conds):
+            conds = c
+    return conds
+
+
+def left_out(text, cache):
+    """({row: its conditions}, {row: its conditions}) of the rows in `text`
+    (cmake_text) inside an if(): first those it leaves out, false in this build
+    and on this system, where cmake would register none (register 1681); then
+    those under a condition this cannot tell, which are not left out: such a row
+    runs, and says SKIP where it has nothing to do"""
+    branches = branch_conditions(text)
+    out, unsure = {}, {}
+    for m in re.finditer(r"fc_add_gui_test\(\s*(\S+)", text):
+        conds = conditions_at(branches, m.start())
+        truths = []
+        for kind, cond in conds:
+            value = evaluate_one(cond, cache, known=True)
+            truths.append(not value if kind == "not" and value is not None else value)
+        where = out if False in truths else unsure if None in truths else None
+        if where is not None:
+            where[m.group(1)] = " and ".join(
+                "%sif(%s)" % ("not " if kind == "not" else "", cond) for kind, cond in conds)
+    return out, unsure
 
 
 def addons_given(value, known):
@@ -252,17 +310,12 @@ def registered_env(text, build):
     if(VAR) / if(NOT VAR)), not applied where false; one it cannot evaluate is
     dropped and said. ${VAR} of a cache variable is known too."""
     found = {}
-    cache = cache_values(build)
-    # what CMake calls the system it configured for: this one's
-    cache.setdefault("CMAKE_SYSTEM_NAME", platform.system())
+    cache = system_values(build)
     branches = branch_conditions(text)
     undecided = {}
 
     def standing(at):
-        conds = []
-        for start, end, c in branches:
-            if start <= at < end and len(c) > len(conds):
-                conds = c
+        conds = conditions_at(branches, at)
         return evaluate(conds, cache) if conds else True
 
     # a body runs to the first ")" outside a quoted argument
@@ -782,14 +835,20 @@ def main():
     # comma for the end of an argument
     patterns = [p for p in re.split(r"[+,]", args.filter) if p] or [""]
     cmake = os.path.join(REPO, "tests", "gui", "CMakeLists.txt")
+    build = args.build or os.environ.get("FC_BUILD") or os.path.join(
+        REPO, "build", "win-relwithdebinfo-801")
     every = registered(cmake)
+    elsewhere, unsure = left_out(cmake_text(cmake), system_values(build))
+    every = [t for t in every if t[0] not in elsewhere]
+    for name, cond in sorted(elsewhere.items()):
+        print("left out, as cmake does here: %s, in %s" % (name, cond), flush=True)
+    for name, cond in sorted(unsure.items()):
+        print("not left out, this cannot tell its condition: %s, in %s" % (name, cond), flush=True)
     tests = [t for t in every
              if any(re.search(p, t[0]) for p in patterns)
              and os.path.exists(os.path.join(REPO, "tests", "gui", t[1]))]
     # The registered environments, listed in full at the start whatever the
     # filter: a set_property added to the file shows up here on its next run.
-    build = args.build or os.environ.get("FC_BUILD") or os.path.join(
-        REPO, "build", "win-relwithdebinfo-801")
     names = {t[0] for t in every}
     test_envs, dropped = registered_env(cmake_text(cmake), build)
     test_envs = {n: kv for n, kv in test_envs.items() if n in names}

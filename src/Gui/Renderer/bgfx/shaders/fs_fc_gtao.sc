@@ -175,6 +175,12 @@ void main()
 	{
 		float phi = (float(i) + noiseSlice) * (3.14159265 / float(slices));
 		vec2 omega = vec2(cos(phi), sin(phi));
+		// The same way as a step of the texture: omega is a direction
+		// in view space, where y goes up, and v goes down where a
+		// target's first row is its top one (fc_screen.sh). Left out,
+		// the taps lie in another plane than the slice's normal, and a
+		// face that leans up or down in the view hides itself.
+		vec2 omegaUv = fc_clipToUv(omega) - fc_clipToUv(-omega);
 
 		// Slice frame: the normal projected into the plane spanned by
 		// the view vector and the slice direction.
@@ -203,7 +209,7 @@ void main()
 			        + float(i + s * steps) * GOLDEN);
 			float s01 = (float(s) + stepNoise) / float(steps);
 			s01 = s01 * s01 + minS;   // squared distribution + min offset
-			vec2 off = s01 * omega * uvRadius;
+			vec2 off = s01 * omegaUv * uvRadius;
 
 			// XeGTAO depth MIP pick: taps beyond ~2^3.3 (~10) full-res
 			// pixels step one level per octave of distance

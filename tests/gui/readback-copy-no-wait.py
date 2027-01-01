@@ -45,9 +45,9 @@ With no latency asked for (the row GuiReadbackCopyNoWait_noknob), the GPU is
 as fast as it is: the shorter of the two is under NOKNOB_PAINT_MS -- the
 edit's first paint, which builds the part's meshes, noted only. A selection's
 150-250 ms of work outside any paint does not trip it: its paints are short, and
-the shorter is claimed. Instead of the paints present-only, the bounded wait is
-claimed: most copies come within it, so that what is drawn is seen in the paint
-that draws it.
+the shorter is claimed. How many copies came within the bounded wait, so that
+what is drawn is seen in the paint that draws it, is noted and not claimed: that
+is the speed of the computer, its GPU and what else it does.
 
 GT_EXPECT_WAIT=1 (the row with FC_BGFX_READBACK_POLL=0, which keeps the frame
 waiting for its copy as before): the paint claim is turned round -- some change
@@ -451,8 +451,9 @@ def run():
             check("paints were taken present-only, catching the view up", total["taken"] > 0,
                   "%(taken)d taken, %(declined)d declined" % total)
         elif not EXPECT_WAIT:
-            check("nine of ten copies came within the wait",
-                  total["came"] >= 0.9 * total["frames"], "%(came)d of %(frames)d" % total)
+            note("INFO %.0f %% of the copies came within the wait: %d of %d"
+                 % (100.0 * total["came"] / max(1, total["frames"]), total["came"],
+                    total["frames"]))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

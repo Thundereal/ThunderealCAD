@@ -10,7 +10,9 @@ Claims, with the whole look off but for this switch:
   - each then looks as the same part does with the values set by hand;
   - a part with a material, with one value set by hand, with several face
     colours, or transparent stays as it was;
-  - the appearance of no part has changed.
+  - the appearance of no part has changed;
+  - with an edge of it pointed at or selected the part keeps that look;
+  - the path tracer changes the same parts, and no others.
 """
 
 import os
@@ -105,6 +107,41 @@ def by_hand(obj, metallic, roughness):
         setattr(vp, prop, value)
 
 
+def selection(doc, view, name):
+    Gui.Selection.addSelection(doc.Grey, "Edge1")
+    seen = picture(view, name)
+    Gui.Selection.clearSelection()
+    return seen["Grey"]
+
+
+def cycles(view):
+    def frame(name):
+        # "complete" can still be said of the frame before the change, so the
+        # picture has to stand still as well
+        end = time.monotonic() + 30
+        last = None
+        while time.monotonic() < end:
+            got = picture(view, name)
+            if view.cyclesViewportStatus().get("complete") and got == last:
+                return got
+            last = got
+        raise RuntimeError("%s: the Cycles view does not come to rest" % name)
+
+    view.Render_PlainPartLook = False
+    try:
+        view.cyclesViewport(True, device="CPU", samples=16, denoise=False)
+    except Exception as e:
+        note("SKIP no live Cycles view here: %s" % str(e)[:160])
+        return
+    off = frame("cycles-off")
+    view.Render_PlainPartLook = True
+    on = frame("cycles-on")
+    view.cyclesViewport(False)
+    by = {n: far(off[n], on[n]) for n in NAMES}
+    check("Cycles: the plain parts change", by["Grey"] >= 20 and by["Red"] >= 1, by)
+    check("Cycles: no other does", max(by[n] for n in NAMES[2:]) <= 1, by)
+
+
 def run():
     doc = App.newDocument("Plain")
     for i, name in enumerate(NAMES):
@@ -147,6 +184,15 @@ def run():
     for name in ("ByHand", "Steel", "Shiny", "Faces", "Clear"):
         check("%s stays as it was" % name, far(off[name], on[name]) <= 1, far(off[name], on[name]))
     check("no appearance has changed", looks(doc) == was)
+    Gui.Selection.setPreselection(doc.Grey, "Edge1")
+    lit = picture(view, "pointed-at")
+    Gui.Selection.clearPreselection()
+    by = far(on["Grey"], lit["Grey"])
+    check("an edge pointed at leaves the look", by <= 1, by)
+    # A selected part is drawn again on top and half transparent, so this one
+    # is compared with the other way to the same look
+    selected = selection(doc, view, "selected")
+    cycles(view)
     view.Render_PlainPartLook = False
     by_hand(doc.Grey, 0.7, 0.38)
     by_hand(doc.Red, 0.0, 0.42)
@@ -154,6 +200,8 @@ def run():
     for name in ("Grey", "Red"):
         by = far(on[name], hand[name])
         check("%s looks as with the values set by hand" % name, by == 0, by)
+    by = far(selected, selection(doc, view, "selected-hand"))
+    check("and so it does with an edge selected", by <= 1, by)
 
 
 def main():

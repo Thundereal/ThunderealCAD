@@ -8,7 +8,12 @@ pad up to a face. Claims, the same before and after the move:
     "Face";
   - its width never drops while it blinks;
   - a second press ends it: up, "Face", the text steady for 1.2 s, and its
-    minimum width its own again.
+    minimum width its own again;
+  - so it is for the Revolution's axis button, which the panel gives a least
+    width by its text, when something was added to the panel meanwhile and the
+    least widths were given anew, whichever of its two texts the button showed
+    then (register 1669): measured by "Selecting", it stayed wider than it was;
+  - and given another text of its own meanwhile, it has the least width for that.
 """
 import os
 import time
@@ -65,6 +70,73 @@ def watch(button, seconds):
     return texts, widths
 
 
+def added_while(button, text, own_min):
+    """A label added to the form while the waiting button shows that text, and
+    the button's least width once its blinking has ended"""
+    name = "a label added while it shows '%s': " % text
+    button.click()
+    end = time.time() + 3
+    while button.text() != text and time.time() < end:
+        settle(0.02)
+    form = button.parentWidget()
+    label = QtWidgets.QLabel("Added", form)
+    fitted = None
+    if button.text() == text:
+        form.layout().addWidget(label) if isinstance(
+            form.layout(), (QtWidgets.QVBoxLayout, QtWidgets.QHBoxLayout)) else label.show()
+        # fitted as soon as the panel has its turn, before the text changes
+        end = time.time() + 0.3
+        while fitted is None and button.text() == text and time.time() < end:
+            settle(0.02)
+            fitted = label.property("fitMinWidth")
+    check(name + "precondition: the panel was fitted while it did",
+          fitted is not None and button.text() == text, (fitted, button.text()))
+    settle(1.2)
+    button.click()
+    settle(0.3)
+    check(name + "ended, its minimum width its own again", button.minimumWidth() == own_min,
+          (own_min, button.minimumWidth()))
+    label.setParent(None)
+    label.deleteLater()
+    settle(0.3)
+
+
+def fitted_while_it_blinks(doc, body):
+    """The Revolution's axis button, a label added to its form while it shows either text"""
+    FreeCADGui.Control.closeDialog()
+    FreeCADGui.getDocument(doc.Name).resetEdit()
+    settle(0.5)
+    turned = body.newObject("PartDesign::Revolution", "Turned")
+    turned.Profile = rect(body, "Ring", 60, 5, 65, 15, 0)
+    turned.ReferenceAxis = (turned.Profile[0], ["V_Axis"])
+    turned.Angle = 90
+    doc.recompute()
+    FreeCADGui.getDocument(doc.Name).setEdit(turned.Name)
+    settle(3)
+    button = next((b for b in mw().findChildren(QtWidgets.QPushButton)
+                   if b.objectName() == "buttonAxis" and b.isVisible()), None)
+    if not check("the Revolution's axis button shown", button is not None):
+        return
+    if button.isChecked():
+        button.click()
+        settle(0.5)
+    own, own_min = button.text(), button.minimumWidth()
+    if not check("precondition: the panel gave it a least width", own_min > 0, (own, own_min)):
+        return
+    for text in (own, "Selecting", own):
+        added_while(button, text, own_min)
+    # another text of its own while it waits, as WidgetBlinker::add() says it
+    button.click()
+    settle(0.2)
+    button.setProperty("widgetBlinkTexts", ["A longer text", "Selecting"])
+    settle(0.7)
+    button.click()
+    settle(0.3)
+    check("given a longer text of its own while it waited: ended, its minimum width is for that",
+          button.minimumWidth() > own_min, (own_min, button.minimumWidth()))
+    added_while(button, own, own_min)
+
+
 def rect(body, name, x0, y0, x1, y1, z):
     sketch = body.newObject("Sketcher::SketchObject", name)
     sketch.MapMode = "Deactivated"
@@ -119,6 +191,7 @@ def run():
         check("ended, its text 'Face', steady", texts == ["Face"], texts)
         check("ended, its minimum width its own again", button.minimumWidth() == own_min,
               (own_min, button.minimumWidth()))
+        fitted_while_it_blinks(doc, body)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

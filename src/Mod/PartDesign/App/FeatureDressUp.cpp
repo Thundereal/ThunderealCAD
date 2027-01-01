@@ -360,6 +360,26 @@ App::DocumentObjectExecReturn *DressUp::missingEdgesError(const char *what,
     return new App::DocumentObjectExecReturn(why);
 }
 
+App::DocumentObjectExecReturn *DressUp::refusedWholeError(
+    const char *what, const char *together, const TopoShape &baseShape,
+    const std::vector<TopoShape> &edges, const Part::TopoShape::FilletPartial &partial,
+    const std::vector<std::string> &missing)
+{
+    // A build that is done has the faces of its edges; one that stopped
+    // before the edges were tried has no entry for them
+    if (partial.faces.size() != edges.size()
+            || std::any_of(partial.faces.begin(), partial.faces.end(),
+                           [](const TopoDS_Shape &faces) { return !faces.IsNull(); }))
+        return nullptr;
+    if (partial.failed.empty() && edges.size() < 2)
+        return nullptr;
+    std::vector<std::string> failedNames;
+    setFailedEdges(baseShape, edges, partial, missing, failedNames);
+    if (!partial.failed.empty())
+        return failedEdgesError(what, failedNames);
+    return new App::DocumentObjectExecReturn(together);
+}
+
 short DressUp::mustExecute() const
 {
     if (Base.getValue() && Base.getValue()->isTouched())

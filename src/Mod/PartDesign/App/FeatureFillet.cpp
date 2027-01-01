@@ -327,6 +327,7 @@ App::DocumentObjectExecReturn *Fillet::execute()
 
     this->positionByBaseFeature();
 
+    Part::TopoShape::FilletPartial partial;
     try {
         TopoShape shape(0,getDocument()->getStringHasher());
 
@@ -354,7 +355,6 @@ App::DocumentObjectExecReturn *Fillet::execute()
                 conf.emplace_back(segment.param, segment.radius, segment.length);
         }
 
-        Part::TopoShape::FilletPartial partial;
         Part::FilletFlatEnd flatEnd(_Version.getValue() >= 1);
         auto corners = getCorners(baseShape);
         shape.makEFillet(baseShape,edges,segmentList,Radius.getValue(),nullptr,
@@ -490,6 +490,15 @@ App::DocumentObjectExecReturn *Fillet::execute()
         return App::DocumentObject::StdReturn;
     }
     catch (Standard_Failure& e) {
+        // Refused whole: OCCT says only "command not done"
+        if (auto ret = refusedWholeError(
+                "Fillet failed on",
+                QT_TRANSLATE_NOOP("Exception",
+                    "Each of these fillets can be made alone, but not all of them together. "
+                    "They may run into each other, or meet in a corner that cannot be made. "
+                    "Try a smaller radius or fewer edges."),
+                baseShape, edges, partial, missing))
+            return ret;
         return new App::DocumentObjectExecReturn(e.GetMessageString());
     }
 }

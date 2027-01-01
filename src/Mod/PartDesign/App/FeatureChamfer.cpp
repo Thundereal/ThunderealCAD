@@ -224,9 +224,9 @@ App::DocumentObjectExecReturn *Chamfer::execute()
     }
 
     this->positionByBaseFeature();
+    Part::TopoShape::FilletPartial partial;
     try {
         TopoShape shape(0,getDocument()->getStringHasher());
-        Part::TopoShape::FilletPartial partial;
         shape.makEChamfer(baseShape, edges, chamferInfo, nullptr, &partial);
         if (shape.isNull())
             return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "Failed to create chamfer"));
@@ -320,6 +320,15 @@ App::DocumentObjectExecReturn *Chamfer::execute()
         return App::DocumentObject::StdReturn;
     }
     catch (Standard_Failure& e) {
+        // Refused whole: OCCT says only "command not done"
+        if (auto ret = refusedWholeError(
+                "Chamfer failed on",
+                QT_TRANSLATE_NOOP("Exception",
+                    "Each of these chamfers can be made alone, but not all of them together. "
+                    "They may run into each other, or meet in a corner that cannot be made. "
+                    "Try a smaller size or fewer edges."),
+                baseShape, edges, partial, missing))
+            return ret;
         return new App::DocumentObjectExecReturn(e.GetMessageString());
     }
 }

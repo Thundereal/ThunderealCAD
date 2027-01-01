@@ -185,6 +185,16 @@ protected:
     /// nullptr for none
     static App::DocumentObjectExecReturn *missingEdgesError(const char *what,
                                                             const std::vector<std::string> &names);
+    /** The error of a build that was refused whole, of which \a partial
+     * tells what came of trying each edge alone: those that failed alone are
+     * named (\a what), or \a together is said where every one of several can
+     * be made alone. Sets FailedEdges and FailedShape. nullptr, nothing set,
+     * where \a partial does not tell of such a build.
+     */
+    App::DocumentObjectExecReturn *refusedWholeError(
+        const char *what, const char *together, const TopoShape &baseShape,
+        const std::vector<TopoShape> &edges, const Part::TopoShape::FilletPartial &partial,
+        const std::vector<std::string> &missing);
 
 private:
     /// The feature SupportTransform has a pattern take with the dress-up,

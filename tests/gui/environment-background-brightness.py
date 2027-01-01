@@ -172,6 +172,8 @@ def run():
         view.Render_PBREnvIntensity = 1.25
         has = "Render_PBREnvBackgroundBrightness" in view.PropertiesList
         check("a view has the value", has)
+        # the first picture: on a busy computer the edges took two seconds to come
+        check("the view is drawn whole", view.waitFrameComplete(settle=True))
         room = look(view, "room-1.25")
         if has:
             check("it is 1 from the start", view.Render_PBREnvBackgroundBrightness == 1.0)

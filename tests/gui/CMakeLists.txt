@@ -5007,6 +5007,12 @@ fc_add_gui_test(GuiRealisticLookSettings_tests_run
                 realistic-look-settings.py
                 --timeout 120)
 
+# A served page that sets Render_PBR gets the look of the realistic shading, and
+# keeps what it had set (1655).
+fc_add_gui_test(GuiServeRealisticLook_tests_run
+                serve-realistic-look.py
+                --timeout 120)
+
 # The shading panel shows the look of the realistic shading, has the switches
 # of its own two parts and the way back to it (1655).
 fc_add_gui_test(GuiRealisticLookPanel_tests_run

@@ -46,6 +46,7 @@ LOOK = {
     "Render_PBREnvBackgroundBrightness": 2.08,
     "Render_PBREnvBlur": 0.6,
     "Render_EdgeLines": False,
+    "Render_PlainPartLook": True,
     "Render_AO": True,
     "Render_AOMethod": "GTAO",
     "Render_TemporalAccum": True,

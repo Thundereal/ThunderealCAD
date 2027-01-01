@@ -5007,6 +5007,12 @@ fc_add_gui_test(GuiRealisticLookSettings_tests_run
                 realistic-look-settings.py
                 --timeout 120)
 
+# A part without a material is drawn with a look that stands for one, and
+# nothing of it is written to the part (1655).
+fc_add_gui_test(GuiPlainPartLook_tests_run
+                plain-part-look.py
+                --timeout 120)
+
 # The edges of parts with faces can be left out; lines without faces, wireframe
 # parts, hover and selection stay (1655).
 fc_add_gui_test(GuiEdgeLinesOff_tests_run

@@ -111,9 +111,10 @@ void BGFXView::submitShadowGround(const float bmin[3], const float bmax[3],
     // states as an SoLightModel and an SoShapeHints above the quad
     // rather than on it. Unlit is BASE_COLOR: the flat ground color,
     // shadow still subtracted. A culled ground has no back face to
-    // shade, so the two-sided normal flip goes with it.
+    // shade, so the two-sided normal flip goes with it. A ground that is
+    // there for a reflection alone has no light to be lit by: flat too.
     float params[4] = {0.0f,
-                       light.groundShading ? 1.0f : 0.0f,
+                       light.groundShading && lightFrame ? 1.0f : 0.0f,
                        light.groundBackFaceCull ? 0.0f : 1.0f,
                        0.0f};
     bgfx::setUniform(u_matColor, color);
@@ -156,7 +157,8 @@ void BGFXView::submitShadowGround(const float bmin[3], const float bmax[3],
                      shadowSpreadUv, shadowSpreadMode};
     bgfx::setUniform(u_evsm, evsm);
     bgfx::setUniform(u_lightDir, lightDir);
-    bgfx::setUniform(u_lightPos, lightPosView);
+    static const float noSpot[4] = {0.0f, 0.0f, 0.0f, -1.0f};
+    bgfx::setUniform(u_lightPos, lightFrame ? lightPosView : noSpot);
     bgfx::setUniform(u_lightColor, lightColorI);
     bgfx::setUniform(u_shadowMatrix, shadowMtx);
     bgfx::setTexture(3, s_texShadow, shadowed ? shadowTex : m_whiteTex);

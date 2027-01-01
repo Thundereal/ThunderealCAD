@@ -2713,7 +2713,13 @@ RendererBridge::translateLightConfig(SoState * state, App::PropertyContainer * v
                 RenderParams::getLightIntensity()));
         res.valid = true;
     }
-    if (res.valid) {
+    // Ground reflection is a render-engine extra (no Coin shadow
+    // ground counterpart), so it lives in the Render_* family. It needs
+    // the ground's own settings below, and no light to go with them.
+    res.groundReflection = viewParamOverride<App::PropertyBool>(
+            view, "Render", "GroundReflection",
+            RenderParams::getGroundReflection());
+    if (res.valid || res.groundReflection) {
         // Render_Shadow (Render group) is a convenience toggle to drop the
         // shadow map while keeping the scene lit; the Shadow draw style
         // still provides the light.
@@ -2873,11 +2879,6 @@ RendererBridge::translateLightConfig(SoState * state, App::PropertyContainer * v
             bumppath = ViewParams::getShadowGroundBumpMap();
         }
         res.groundBumpMap = loadParamImage(bumppath, true);
-        // Ground reflection is a render-engine extra (no Coin shadow
-        // ground counterpart), so it lives in the Render_* family.
-        res.groundReflection = viewParamOverride<App::PropertyBool>(
-                view, "Render", "GroundReflection",
-                RenderParams::getGroundReflection());
         res.groundReflectionIntensity =
             float(viewParamOverride<App::PropertyFloat>(
                 view, "Render", "GroundReflectionIntensity",

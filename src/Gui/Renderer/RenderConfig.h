@@ -1466,7 +1466,9 @@ struct LightConfig {
                       float &cx, float &cy, float &z,
                       float &hx, float &hy) const
     {
-        if (!valid || !(ground || groundReflection))
+        // The ground that receives a shadow comes with the scene light
+        // (valid); the one a reflection lands on needs no light.
+        if (!groundReflection && !(valid && ground))
             return false;
 
         // Placement first: a camera-fitted extent is measured from the

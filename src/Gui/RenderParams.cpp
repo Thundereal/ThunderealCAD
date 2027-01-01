@@ -1715,9 +1715,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "engine (render cache mode 3 with a selected renderer type)."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "Shadow", "Shadow", App::ParamInfo::Bool, true)
         .setTitle("Shadow")
-        .setDoc("Draw the shadows that the scene light casts. Off keeps the light itself, and\n"
-"also takes away light shafts and caustics, which are made from the shadows.\n"
-"Does nothing unless \"Shadows\" in the shading panel switches the light on."),
+        .setDoc("Draw the shadows that the scene light casts. Off keeps the light itself, and also takes away light shafts and caustics, which are made from the shadows. Does nothing unless \"Shadows\" in the shading panel switches the light on."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "AOMethod", "AOMethod", App::ParamInfo::Int, 0)
         .setTitle("AO method")
         .setDoc("Ambient occlusion algorithm. 0 = classic hemisphere-kernel\n"
@@ -1901,8 +1899,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "angle for a strong relief impression."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "Volumetric", "Volumetric", App::ParamInfo::Bool, false)
         .setTitle("Light shafts")
-        .setDoc("Show the scene light as shafts in the air, broken where the model casts a\n"
-"shadow. Needs \"Shadows\" in the shading panel on."),
+        .setDoc("Show the scene light as shafts in the air, broken where the model casts a shadow. Needs \"Shadows\" in the shading panel on."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "VolumetricIntensity", "VolumetricIntensity", App::ParamInfo::Float, 1.0)
         .setTitle("Intensity")
         .setDoc("Brightness of the inscattered (light shaft) light."),
@@ -1912,9 +1909,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "Zero means automatic (a fraction of the scene size)."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "Caustics", "Caustics", App::ParamInfo::Bool, false)
         .setTitle("Water caustics")
-        .setDoc("Play a moving pattern of light on what lies below the water of a water body\n"
-"(an object with the Render_Water property). Needs \"Light shafts\", and \"Shadows\"\n"
-"in the shading panel on."),
+        .setDoc("Play a moving pattern of light on what lies below the water of a water body (an object with the Render_Water property). Needs \"Light shafts\", and \"Shadows\" in the shading panel on."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "CausticsIntensity", "CausticsIntensity", App::ParamInfo::Float, 1.0)
         .setTitle("Caustics intensity")
         .setDoc("Brightness of the projected caustic pattern."),
@@ -1927,9 +1922,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
         .setDoc("Animation speed of the caustic pattern; zero freezes it."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "WaterSurface", "WaterSurface", App::ParamInfo::Bool, false)
         .setTitle("Water surface")
-        .setDoc("Show water bodies (objects with the Render_Water property) with a moving water\n"
-"surface that refracts what lies behind it and reflects its surroundings. The\n"
-"sparkle of the light on it needs \"Shadows\" in the shading panel on."),
+        .setDoc("Show water bodies (objects with the Render_Water property) with a moving water surface that refracts what lies behind it and reflects its surroundings. The sparkle of the light on it needs \"Shadows\" in the shading panel on."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "WaterWaveStrength", "WaterWaveStrength", App::ParamInfo::Float, 0.3)
         .setTitle("Wave strength")
         .setDoc("Amplitude of the animated wave perturbation of the water\n"
@@ -1974,9 +1967,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "fallback for both."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "WaterShadow", "WaterShadow", App::ParamInfo::Bool, true)
         .setTitle("Water shadow")
-        .setDoc("Let the model cast its shadow on the water surface, where the light's sparkle\n"
-"goes out too. Off leaves the surface fully lit; what lies below the water keeps\n"
-"its shadows either way. Needs \"Shadows\" in the shading panel on."),
+        .setDoc("Let the model cast its shadow on the water surface, where the light's sparkle goes out too. Off leaves the surface fully lit; what lies below the water keeps its shadows either way. Needs \"Shadows\" in the shading panel on."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "WaterRippleType", "WaterRippleType", App::ParamInfo::Int, 0)
         .setTitle("Ripple type")
         .setDoc("Ripples the water surface has by itself: 0 wind waves, 1 rain rings,\n"
@@ -2030,10 +2021,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "footprint; larger blooms wider."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "Light", "Light", App::ParamInfo::Bool, false)
         .setTitle("Renderer scene light")
-        .setDoc("Light the scene with one light that can cast shadows, described by the Light\n"
-"settings below: the same switch as \"Shadows\" in the shading panel. Shadows,\n"
-"light shafts and the sun disc need it. A spot light that the document itself\n"
-"contains is taken instead."),
+        .setDoc("Light the scene with one light that can cast shadows, described by the Light settings below: the same switch as \"Shadows\" in the shading panel. Shadows, light shafts and the sun disc need it. A spot light that the document itself contains is taken instead."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "LightIntensity", "LightIntensity", App::ParamInfo::Float, 0.8)
         .setTitle("Light intensity")
         .setDoc("Brightness of the renderer's own scene light."),
@@ -2083,17 +2071,14 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "across the cone."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "SunDisc", "SunDisc", App::ParamInfo::Bool, false)
         .setTitle("Sun disc")
-        .setDoc("Show the sun as a bright disc in the sky, where the scene light comes from.\n"
-"Needs \"Shadows\" in the shading panel on, a light that is not a spot light, and\n"
-"a perspective camera."),
+        .setDoc("Show the sun as a bright disc in the sky, where the scene light comes from. Needs \"Shadows\" in the shading panel on, a light that is not a spot light, and a perspective camera."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "SunDiscSize", "SunDiscSize", App::ParamInfo::Float, 1.5)
         .setTitle("Sun disc size")
         .setDoc("Angular radius of the sun disc in degrees (the real sun is\n"
 "about 0.27; larger reads better in a CAD scene)."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "GroundReflection", "GroundReflection", App::ParamInfo::Bool, false)
         .setTitle("Ground reflection")
-        .setDoc("Mirror the model in the ground below it. Works with \"Shadows\" on or off. The\n"
-"ground keeps its own color, size and texture, set with the shadow settings."),
+        .setDoc("Mirror the model in the ground below it. Works with \"Shadows\" on or off. The ground keeps its own color, size and texture, set with the shadow settings."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "GroundReflectionIntensity", "GroundReflectionIntensity", App::ParamInfo::Float, 0.4)
         .setTitle("Reflection intensity")
         .setDoc("How strong the mirrored model shows on the ground in Realistic shading, from 0 (not at all) to 1 (like the model itself)."),
@@ -4503,9 +4488,7 @@ void RenderParams::removeAO() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docShadow() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Draw the shadows that the scene light casts. Off keeps the light itself, and\n"
-"also takes away light shafts and caustics, which are made from the shadows.\n"
-"Does nothing unless \"Shadows\" in the shading panel switches the light on.");
+"Draw the shadows that the scene light casts. Off keeps the light itself, and also takes away light shafts and caustics, which are made from the shadows. Does nothing unless \"Shadows\" in the shading panel switches the light on.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5508,8 +5491,7 @@ void RenderParams::removeParallax() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docVolumetric() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Show the scene light as shafts in the air, broken where the model casts a\n"
-"shadow. Needs \"Shadows\" in the shading panel on.");
+"Show the scene light as shafts in the air, broken where the model casts a shadow. Needs \"Shadows\" in the shading panel on.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5594,9 +5576,7 @@ void RenderParams::removeVolumetricDensity() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docCaustics() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Play a moving pattern of light on what lies below the water of a water body\n"
-"(an object with the Render_Water property). Needs \"Light shafts\", and \"Shadows\"\n"
-"in the shading panel on.");
+"Play a moving pattern of light on what lies below the water of a water body (an object with the Render_Water property). Needs \"Light shafts\", and \"Shadows\" in the shading panel on.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5709,9 +5689,7 @@ void RenderParams::removeCausticsSpeed() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docWaterSurface() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Show water bodies (objects with the Render_Water property) with a moving water\n"
-"surface that refracts what lies behind it and reflects its surroundings. The\n"
-"sparkle of the light on it needs \"Shadows\" in the shading panel on.");
+"Show water bodies (objects with the Render_Water property) with a moving water surface that refracts what lies behind it and reflects its surroundings. The sparkle of the light on it needs \"Shadows\" in the shading panel on.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5981,9 +5959,7 @@ void RenderParams::removeWaterPlanarReflection() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docWaterShadow() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Let the model cast its shadow on the water surface, where the light's sparkle\n"
-"goes out too. Off leaves the surface fully lit; what lies below the water keeps\n"
-"its shadows either way. Needs \"Shadows\" in the shading panel on.");
+"Let the model cast its shadow on the water surface, where the light's sparkle goes out too. Off leaves the surface fully lit; what lies below the water keeps its shadows either way. Needs \"Shadows\" in the shading panel on.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -6285,10 +6261,7 @@ void RenderParams::removeBloomRadius() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docLight() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Light the scene with one light that can cast shadows, described by the Light\n"
-"settings below: the same switch as \"Shadows\" in the shading panel. Shadows,\n"
-"light shafts and the sun disc need it. A spot light that the document itself\n"
-"contains is taken instead.");
+"Light the scene with one light that can cast shadows, described by the Light settings below: the same switch as \"Shadows\" in the shading panel. Shadows, light shafts and the sun disc need it. A spot light that the document itself contains is taken instead.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -6636,9 +6609,7 @@ void RenderParams::removeLightDropOffRate() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docSunDisc() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Show the sun as a bright disc in the sky, where the scene light comes from.\n"
-"Needs \"Shadows\" in the shading panel on, a light that is not a spot light, and\n"
-"a perspective camera.");
+"Show the sun as a bright disc in the sky, where the scene light comes from. Needs \"Shadows\" in the shading panel on, a light that is not a spot light, and a perspective camera.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -6695,8 +6666,7 @@ void RenderParams::removeSunDiscSize() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docGroundReflection() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Mirror the model in the ground below it. Works with \"Shadows\" on or off. The\n"
-"ground keeps its own color, size and texture, set with the shadow settings.");
+"Mirror the model in the ground below it. Works with \"Shadows\" on or off. The ground keeps its own color, size and texture, set with the shadow settings.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

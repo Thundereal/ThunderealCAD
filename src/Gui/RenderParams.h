@@ -1173,9 +1173,7 @@ public:
     //@{
     /// Accessor for parameter Shadow
     ///
-    /// Draw the shadows that the scene light casts. Off keeps the light itself, and
-    /// also takes away light shafts and caustics, which are made from the shadows.
-    /// Does nothing unless "Shadows" in the shading panel switches the light on.
+    /// Draw the shadows that the scene light casts. Off keeps the light itself, and also takes away light shafts and caustics, which are made from the shadows. Does nothing unless "Shadows" in the shading panel switches the light on.
     static bool getShadow();
     static const bool & defaultShadow();
     static void removeShadow();
@@ -1646,8 +1644,7 @@ public:
     //@{
     /// Accessor for parameter Volumetric
     ///
-    /// Show the scene light as shafts in the air, broken where the model casts a
-    /// shadow. Needs "Shadows" in the shading panel on.
+    /// Show the scene light as shafts in the air, broken where the model casts a shadow. Needs "Shadows" in the shading panel on.
     static bool getVolumetric();
     static const bool & defaultVolumetric();
     static void removeVolumetric();
@@ -1684,9 +1681,7 @@ public:
     //@{
     /// Accessor for parameter Caustics
     ///
-    /// Play a moving pattern of light on what lies below the water of a water body
-    /// (an object with the Render_Water property). Needs "Light shafts", and "Shadows"
-    /// in the shading panel on.
+    /// Play a moving pattern of light on what lies below the water of a water body (an object with the Render_Water property). Needs "Light shafts", and "Shadows" in the shading panel on.
     static bool getCaustics();
     static const bool & defaultCaustics();
     static void removeCaustics();
@@ -1735,9 +1730,7 @@ public:
     //@{
     /// Accessor for parameter WaterSurface
     ///
-    /// Show water bodies (objects with the Render_Water property) with a moving water
-    /// surface that refracts what lies behind it and reflects its surroundings. The
-    /// sparkle of the light on it needs "Shadows" in the shading panel on.
+    /// Show water bodies (objects with the Render_Water property) with a moving water surface that refracts what lies behind it and reflects its surroundings. The sparkle of the light on it needs "Shadows" in the shading panel on.
     static bool getWaterSurface();
     static const bool & defaultWaterSurface();
     static void removeWaterSurface();
@@ -1863,9 +1856,7 @@ public:
     //@{
     /// Accessor for parameter WaterShadow
     ///
-    /// Let the model cast its shadow on the water surface, where the light's sparkle
-    /// goes out too. Off leaves the surface fully lit; what lies below the water keeps
-    /// its shadows either way. Needs "Shadows" in the shading panel on.
+    /// Let the model cast its shadow on the water surface, where the light's sparkle goes out too. Off leaves the surface fully lit; what lies below the water keeps its shadows either way. Needs "Shadows" in the shading panel on.
     static bool getWaterShadow();
     static const bool & defaultWaterShadow();
     static void removeWaterShadow();
@@ -2007,10 +1998,7 @@ public:
     //@{
     /// Accessor for parameter Light
     ///
-    /// Light the scene with one light that can cast shadows, described by the Light
-    /// settings below: the same switch as "Shadows" in the shading panel. Shadows,
-    /// light shafts and the sun disc need it. A spot light that the document itself
-    /// contains is taken instead.
+    /// Light the scene with one light that can cast shadows, described by the Light settings below: the same switch as "Shadows" in the shading panel. Shadows, light shafts and the sun disc need it. A spot light that the document itself contains is taken instead.
     static bool getLight();
     static const bool & defaultLight();
     static void removeLight();
@@ -2166,9 +2154,7 @@ public:
     //@{
     /// Accessor for parameter SunDisc
     ///
-    /// Show the sun as a bright disc in the sky, where the scene light comes from.
-    /// Needs "Shadows" in the shading panel on, a light that is not a spot light, and
-    /// a perspective camera.
+    /// Show the sun as a bright disc in the sky, where the scene light comes from. Needs "Shadows" in the shading panel on, a light that is not a spot light, and a perspective camera.
     static bool getSunDisc();
     static const bool & defaultSunDisc();
     static void removeSunDisc();
@@ -2193,8 +2179,7 @@ public:
     //@{
     /// Accessor for parameter GroundReflection
     ///
-    /// Mirror the model in the ground below it. Works with "Shadows" on or off. The
-    /// ground keeps its own color, size and texture, set with the shadow settings.
+    /// Mirror the model in the ground below it. Works with "Shadows" on or off. The ground keeps its own color, size and texture, set with the shadow settings.
     static bool getGroundReflection();
     static const bool & defaultGroundReflection();
     static void removeGroundReflection();

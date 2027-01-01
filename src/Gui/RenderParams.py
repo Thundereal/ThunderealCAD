@@ -1484,8 +1484,8 @@ Params = [
         doc="Enable screen space ambient occlusion of the experimental render\n"
         "engine (render cache mode 3 with a selected renderer type)."),
     ParamBool('Shadow',  True, title='Shadow',
-        doc="Draw the shadows that the scene light casts. Off keeps the light itself, and\n"
-            "also takes away light shafts and caustics, which are made from the shadows.\n"
+        doc="Draw the shadows that the scene light casts. Off keeps the light itself, and "
+            "also takes away light shafts and caustics, which are made from the shadows. "
             "Does nothing unless \"Shadows\" in the shading panel switches the light on."),
     ParamInt('AOMethod',  0, title='AO method',
         proxy=ParamComboBox(items=['SSAO (hemisphere)', 'GTAO (horizon)']),
@@ -1867,7 +1867,7 @@ Params = [
         "experimental render engine, shifting the texture with the view\n"
         "angle for a strong relief impression."),
     ParamBool('Volumetric',  False, title='Light shafts',
-        doc="Show the scene light as shafts in the air, broken where the model casts a\n"
+        doc="Show the scene light as shafts in the air, broken where the model casts a "
             "shadow. Needs \"Shadows\" in the shading panel on."),
     ParamFloat('VolumetricIntensity',  1.0, title='Intensity',
         doc="Brightness of the inscattered (light shaft) light."),
@@ -1875,8 +1875,8 @@ Params = [
         doc="Scattering medium density in inverse world units.\n"
         "Zero means automatic (a fraction of the scene size)."),
     ParamBool('Caustics',  False, title='Water caustics',
-        doc="Play a moving pattern of light on what lies below the water of a water body\n"
-            "(an object with the Render_Water property). Needs \"Light shafts\", and \"Shadows\"\n"
+        doc="Play a moving pattern of light on what lies below the water of a water body "
+            "(an object with the Render_Water property). Needs \"Light shafts\", and \"Shadows\" "
             "in the shading panel on."),
     ParamFloat('CausticsIntensity',  1.0, title='Caustics intensity',
         doc="Brightness of the projected caustic pattern."),
@@ -1886,8 +1886,8 @@ Params = [
     ParamFloat('CausticsSpeed',  1.0, title='Caustics speed',
         doc="Animation speed of the caustic pattern; zero freezes it."),
     ParamBool('WaterSurface',  False, title='Water surface',
-        doc="Show water bodies (objects with the Render_Water property) with a moving water\n"
-            "surface that refracts what lies behind it and reflects its surroundings. The\n"
+        doc="Show water bodies (objects with the Render_Water property) with a moving water "
+            "surface that refracts what lies behind it and reflects its surroundings. The "
             "sparkle of the light on it needs \"Shadows\" in the shading panel on."),
     ParamFloat('WaterWaveStrength',  0.3, title='Wave strength',
         doc="Amplitude of the animated wave perturbation of the water\n"
@@ -1924,8 +1924,8 @@ Params = [
         "geometry and tapers past it). The environment cubemap is the\n"
         "fallback for both."),
     ParamBool('WaterShadow',  True, title='Water shadow',
-        doc="Let the model cast its shadow on the water surface, where the light's sparkle\n"
-            "goes out too. Off leaves the surface fully lit; what lies below the water keeps\n"
+        doc="Let the model cast its shadow on the water surface, where the light's sparkle "
+            "goes out too. Off leaves the surface fully lit; what lies below the water keeps "
             "its shadows either way. Needs \"Shadows\" in the shading panel on."),
     # The long form, kept here; the documentation shown is the short one below.
     # The ambient ripple pattern on the water surface - the motion
@@ -1991,9 +1991,9 @@ Params = [
     # Off by default. A light found in the traversal (an SoSpotLight or
     # SoShadowDirectionalLight of the document) still wins when one is there.
     ParamBool('Light',  False, title='Renderer scene light',
-        doc="Light the scene with one light that can cast shadows, described by the Light\n"
-            "settings below: the same switch as \"Shadows\" in the shading panel. Shadows,\n"
-            "light shafts and the sun disc need it. A spot light that the document itself\n"
+        doc="Light the scene with one light that can cast shadows, described by the Light "
+            "settings below: the same switch as \"Shadows\" in the shading panel. Shadows, "
+            "light shafts and the sun disc need it. A spot light that the document itself "
             "contains is taken instead."),
     ParamFloat('LightIntensity',  0.8, title='Light intensity',
         doc="Brightness of the renderer's own scene light."),
@@ -2030,14 +2030,14 @@ Params = [
         doc="How sharply a spot falls off from the cone axis. Zero is even\n"
         "across the cone."),
     ParamBool('SunDisc',  False, title='Sun disc',
-        doc="Show the sun as a bright disc in the sky, where the scene light comes from.\n"
-            "Needs \"Shadows\" in the shading panel on, a light that is not a spot light, and\n"
+        doc="Show the sun as a bright disc in the sky, where the scene light comes from. "
+            "Needs \"Shadows\" in the shading panel on, a light that is not a spot light, and "
             "a perspective camera."),
     ParamFloat('SunDiscSize',  1.5, title='Sun disc size',
         doc="Angular radius of the sun disc in degrees (the real sun is\n"
         "about 0.27; larger reads better in a CAD scene)."),
     ParamBool('GroundReflection',  False, title='Ground reflection',
-        doc="Mirror the model in the ground below it. Works with \"Shadows\" on or off. The\n"
+        doc="Mirror the model in the ground below it. Works with \"Shadows\" on or off. The "
             "ground keeps its own color, size and texture, set with the shadow settings."),
     ParamFloat('GroundReflectionIntensity',  0.4, title='Reflection intensity',
         doc="How strong the mirrored model shows on the ground in Realistic shading, "

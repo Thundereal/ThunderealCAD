@@ -615,6 +615,43 @@ void EnvBackdrop::addSource()
     }});
 }
 
+/// Of a Gaussian of the variance \a rest round \a d, leave out what the spline
+/// over the texels of \a face softens by itself, \a texel for one that is
+/// looked at square on from there. What is left is wider one way than the
+/// other: \a rest is then its variance the wider way, \a across the narrower
+/// way, and \a narrower what that takes off the sum's weights.
+static void leaveToSpline(int face, const float d[3], float texel, float least, float &rest,
+                          float across[3], float &narrower)
+{
+    // Along the texel's two sides, as seen from the middle.
+    const CubeAxes &axes = cubeAxes[face];
+    const float du = dot3(d, axes.u), dv = dot3(d, axes.v);
+    float a[3], b[3];
+    for (int i = 0; i < 3; ++i) {
+        a[i] = texel * (axes.u[i] - du * d[i]);
+        b[i] = texel * (axes.v[i] - dv * d[i]);
+    }
+    const float aa = dot3(a, a), ab = dot3(a, b), bb = dot3(b, b);
+    const float mean = 0.5f * (aa + bb), half = 0.5f * (aa - bb);
+    const float apart = std::sqrt(half * half + ab * ab);
+    const float wide = std::max(rest - (mean - apart), least);
+    const float narrow = std::max(rest - (mean + apart), least);
+    rest = wide;
+    // The long way of the two: the larger one of two equal ways to write it.
+    const float x = half >= 0.0f ? half + apart : ab;
+    const float y = half >= 0.0f ? ab : apart - half;
+    for (int i = 0; i < 3; ++i)
+        across[i] = x * a[i] + y * b[i];
+    const float length = std::sqrt(dot3(across, across));
+    if (!(length > 1.0e-6f * texel * texel * texel)) {
+        across[0] = across[1] = across[2] = 0.0f;
+        return;
+    }
+    for (int i = 0; i < 3; ++i)
+        across[i] /= length;
+    narrower = 1.0f / std::min(20.0f * narrow, 1.9f) - 1.0f / std::min(20.0f * wide, 1.9f);
+}
+
 void EnvBackdrop::addSoften(const Level &from, Cube &to, float width, bool forRead,
                             std::function<void()> after)
 {
@@ -637,24 +674,28 @@ void EnvBackdrop::addSoften(const Level &from, Cube &to, float width, bool forRe
     }
 
     stages.push_back({6 * to.size, [&from, &to, fromSize, width, forRead, places](int line) {
-        const int size = to.size;
-        const int face = line / size, y = line % size;
-        const float v = 2.0f * (float(y) + 0.5f) / float(size) - 1.0f;
-        for (int x = 0; x < size; ++x) {
-            const float u = 2.0f * (float(x) + 0.5f) / float(size) - 1.0f;
+        // The cube that is read goes on past the edges of its faces.
+        const int margin = forRead ? Margin : 0;
+        const int size = to.size - 2 * margin;
+        const int face = line / to.size, y = line % to.size;
+        const float v = 2.0f * (float(y - margin) + 0.5f) / float(size) - 1.0f;
+        for (int x = 0; x < to.size; ++x) {
+            const float u = 2.0f * (float(x - margin) + 0.5f) / float(size) - 1.0f;
             float d[3];
             cubeDir(face, u, v, d);
-            // What is softened already, and what the reading will do, need not
-            // be done here. A texel in a corner of a face is a good deal
-            // smaller than one in the middle.
-            float rest = width * width - from.sigma * from.sigma;
-            if (forRead) {
-                const float texel = splineTexels * 2.0f / float(size)
-                    * std::pow(1.0f + u * u + v * v, -0.75f);
-                rest -= texel * texel;
-            }
+            // What is softened already need not be done here.
             const float least = 0.5f * texelAngle(fromSize);
-            rest = std::max(rest, least * least);
+            float rest = std::max(width * width - from.sigma * from.sigma, least * least);
+            // Nor what the reading will do: more along the texels' longer
+            // diagonal than across it. Away from a face's middle they are
+            // smaller and askew, the other way round in the next face, and a
+            // light's edge would have a step where the two meet.
+            float across[3] = {0.0f, 0.0f, 0.0f};
+            float narrower = 0.0f;
+            if (forRead)
+                leaveToSpline(face, d,
+                              splineTexels * 2.0f / float(size) * dot3(d, cubeAxes[face].middle),
+                              least * least, rest, across, narrower);
             // (1 - r^2 / 20 s^2)^8 is a Gaussian but for its far end, and that
             // it reaches: cut off, a Gaussian leaves a step, which a light of
             // any brightness shows.
@@ -672,6 +713,9 @@ void EnvBackdrop::addSoften(const Level &from, Cube &to, float width, bool forRe
                 const float ahead = dot3(d, axes.middle);
                 const float du = dot3(d, axes.u);
                 const float dv = dot3(d, axes.v);
+                const float aheadA = dot3(across, axes.middle);
+                const float duA = dot3(across, axes.u);
+                const float dvA = dot3(across, axes.v);
                 // All on the far side of one of the face's edges.
                 if (ahead - std::max(std::fabs(du), std::fabs(dv)) < -1.41422f * sinReach)
                     continue;
@@ -681,11 +725,14 @@ void EnvBackdrop::addSoften(const Level &from, Cube &to, float width, bool forRe
                     continue;
                 for (int j = y0; j <= y1; ++j) {
                     const float ahead1 = ahead + dv * places->place[j];
+                    const float aheadA1 = aheadA + dvA * places->place[j];
                     const Texel *t = &from.cube.at(f, x0, j);
                     const float *n = &places->nearness[size_t(j) * fromSize + x0];
                     const float *p = &places->place[x0];
                     for (int i = x0; i <= x1; ++i, ++t, ++n, ++p) {
-                        float w = 1.0f - (1.0f - (ahead1 + du * *p) * *n) * scale;
+                        const float a = (aheadA1 + duA * *p) * *n;
+                        float w = 1.0f - (1.0f - (ahead1 + du * *p) * *n) * scale
+                            - a * a * narrower;
                         w = std::max(w, 0.0f);
                         w *= w;
                         w *= w;
@@ -713,12 +760,13 @@ void EnvBackdrop::ask(float width)
     // No more texels than it takes to show that width, and no sharper than
     // the finest cube can show.
     width = std::max(width, sharpestTexels * texelAngle(finest));
-    result.resize(std::clamp(int(std::ceil(leastTexels * 0.5f * kPi / width)), 8, finest));
+    const int size = std::clamp(int(std::ceil(leastTexels * 0.5f * kPi / width)), 16, finest);
+    result.resize(size + 2 * Margin);
     // From the coarsest level that leaves a Gaussian to do as wide as its
     // texels: the fewest texels to add up for the same answer.
     size_t last = 0;
     for (size_t i = 1; i < levels.size(); ++i) {
-        const float spline = splineTexels * texelAngle(result.size);
+        const float spline = splineTexels * texelAngle(size);
         const float rest = width * width - levels[i].sigma * levels[i].sigma - spline * spline;
         const float least = levelTexels * texelAngle(levels[i].cube.size);
         if (rest >= least * least)
@@ -797,43 +845,28 @@ bool EnvBackdrop::finish()
 void EnvBackdrop::read(const Cube &cube, const float d[3], float out[3])
 {
     const int size = cube.size;
-    // The four texels round a direction, over a face's edge too, as the
-    // graphics card filters a cube.
-    auto texel = [&](int face, int x, int y) {
-        if (x >= 0 && x < size && y >= 0 && y < size)
-            return cube.at(face, x, y).c;
-        float e[3], u, v;
-        cubeDir(face, 2.0f * (float(x) + 0.5f) / float(size) - 1.0f,
-                2.0f * (float(y) + 0.5f) / float(size) - 1.0f, e);
-        face = cubeFace(e, u, v);
-        return cube.at(face, std::clamp(int((u * 0.5f + 0.5f) * float(size)), 0, size - 1),
-                       std::clamp(int((v * 0.5f + 0.5f) * float(size)), 0, size - 1)).c;
-    };
-    auto filtered = [&](const float e[3], float weight) {
-        float u, v;
-        const int face = cubeFace(e, u, v);
-        const float x = (u * 0.5f + 0.5f) * float(size) - 0.5f;
-        const float y = (v * 0.5f + 0.5f) * float(size) - 0.5f;
-        const int x0 = int(std::floor(x)), y0 = int(std::floor(y));
+    // The four texels round a place of a face, as the graphics card filters
+    // them. With the margin all of them are in that face.
+    auto filtered = [&](int face, float x, float y, float weight) {
+        const int x0 = int(x), y0 = int(y);
         const float fx = x - float(x0), fy = y - float(y0);
-        const float *a = texel(face, x0, y0), *b = texel(face, x0 + 1, y0);
-        const float *c = texel(face, x0, y0 + 1), *e1 = texel(face, x0 + 1, y0 + 1);
+        const float *a = cube.at(face, x0, y0).c, *b = cube.at(face, x0 + 1, y0).c;
+        const float *c = cube.at(face, x0, y0 + 1).c, *d = cube.at(face, x0 + 1, y0 + 1).c;
         for (int i = 0; i < 3; ++i)
             out[i] += weight
                 * ((a[i] * (1.0f - fx) + b[i] * fx) * (1.0f - fy)
-                   + (c[i] * (1.0f - fx) + e1[i] * fx) * fy);
+                   + (c[i] * (1.0f - fx) + d[i] * fx) * fy);
     };
     // A B-spline over four by four texels is four filtered reads.
     auto split = [size](float place, float at[2], float weight[2]) {
-        const float x = (place * 0.5f + 0.5f) * float(size) - 0.5f;
+        const float x = (place * 0.5f + 0.5f) * float(size - 2 * Margin) + float(Margin) - 0.5f;
         const float cell = std::floor(x), f = x - cell, g = 1.0f - f;
         const float w0 = g * g * g / 6.0f, w3 = f * f * f / 6.0f;
         const float w1 = (4.0f - 6.0f * f * f + 3.0f * f * f * f) / 6.0f;
         weight[0] = w0 + w1;
         weight[1] = 1.0f - weight[0];
-        const float texels[2] = {cell - 0.5f + w1 / weight[0], cell + 1.5f + w3 / weight[1]};
-        for (int i = 0; i < 2; ++i)
-            at[i] = 2.0f * texels[i] / float(size) - 1.0f;
+        at[0] = cell - 1.0f + w1 / weight[0];
+        at[1] = cell + 1.0f + w3 / weight[1];
     };
     float u, v, us[2], vs[2], uw[2], vw[2];
     const int face = cubeFace(d, u, v);
@@ -841,11 +874,8 @@ void EnvBackdrop::read(const Cube &cube, const float d[3], float out[3])
     split(v, vs, vw);
     out[0] = out[1] = out[2] = 0.0f;
     for (int j = 0; j < 2; ++j) {
-        for (int i = 0; i < 2; ++i) {
-            float e[3];
-            cubeDir(face, us[i], vs[j], e);
-            filtered(e, uw[i] * vw[j]);
-        }
+        for (int i = 0; i < 2; ++i)
+            filtered(face, us[i], vs[j], uw[i] * vw[j]);
     }
 }
 

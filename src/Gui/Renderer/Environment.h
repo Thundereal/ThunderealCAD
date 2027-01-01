@@ -131,6 +131,11 @@ public:
     static constexpr int Finest = 256;
     static constexpr int Quick = 96;
 
+    /// The cube goes on for so many texels past each edge of a face, in the
+    /// face's own rows. What is read at the edge is then read in one face: the
+    /// next one's texels lie askew to these, and mixed they are a faint streak.
+    static constexpr int Margin = 2;
+
     explicit EnvBackdrop(Radiance radiance, int finest = Finest);
 
     /// The width, in radians, of the Gaussian that softening \a blur
@@ -164,7 +169,7 @@ public:
     {
         return sigma > 0.0f && stage >= stages.size();
     }
-    /// What was asked for, once it is ready, for read() to show.
+    /// What was asked for, once it is ready, for read() to show (Margin).
     const Cube &cube() const
     {
         return result;

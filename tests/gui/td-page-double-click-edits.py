@@ -339,6 +339,31 @@ def first_point(name, cands, zoom=True):
     return None
 
 
+def picked_edge():
+    """(where, its name) of a scene point at which the page itself picks the
+    upper edge of View, told by what the hover preselects there; the name None
+    where no point does. The item on top is not it: near the line the view's
+    frame may win over the edge, and the press then goes to the view"""
+    v = STATE["doc"].getObject("View")
+    place = QtCore.QPointF(float(v.X) * 10, -float(v.Y) * 10)
+    view = min(items(PART), key=lambda p: (p.scenePos() - place).manhattanLength())
+    edge = min(own_edges(view), key=lambda e: (
+        round(e.sceneBoundingRect().center().y()), -e.sceneBoundingRect().width()))
+    zoom_to(edge)
+    r = edge.sceneBoundingRect()
+    heard = []
+    for down in (0.5, 0.4, 0.6, 0.25, 0.75):
+        for along in (0.3, 0.5, 0.7):
+            pt = QtCore.QPointF(r.left() + r.width() * along, r.top() + r.height() * down)
+            hover(pt)
+            pre = FreeCADGui.Selection.getPreselection()
+            says = (pre.ObjectName, tuple(pre.SubElementNames)) if pre else None
+            heard.append(says)
+            if says and says[0] == "View" and says[1] and says[1][0].startswith("Edge"):
+                return pt, says[1][0]
+    return heard, None
+
+
 # -- the document
 
 def make():
@@ -758,18 +783,15 @@ def rowb():
     settle(1.0)
     before = panel()
     check("b the detail's panel is open", "TechDrawGui::TaskDetail" in before, before)
-    parts = items(PART)
-    edges = []
-    for p in parts:
-        edges += own_edges(p)
-    pt = first_point("b a geometry edge of a view", edges)
-    if pt is None:
+    pt, edge = picked_edge()
+    if not check("b a point where the page picks the upper edge of View", edge is not None,
+                 edge or pt):
         return
     double_click(pt)
     got = panel()
     check("b a double-click on an edge: the detail's panel closed, the line's opened",
           "TechDrawGui::TaskLineDecor" in got and "TechDrawGui::TaskDetail" not in got,
-          (got, STATE["modal"]))
+          (edge, got, STATE["modal"]))
     close_panel()
 
 

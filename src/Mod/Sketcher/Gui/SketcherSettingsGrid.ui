@@ -186,7 +186,7 @@ The grid spacing changes if it becomes smaller than the specified pixel size.</s
        <number>100</number>
       </property>
       <property name="value">
-       <number>0</number>
+       <number>60</number>
       </property>
       <property name="prefEntry" stdset="0">
        <cstring>GridTransparency</cstring>

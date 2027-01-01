@@ -2096,12 +2096,10 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "ground keeps its own color, size and texture, set with the shadow settings."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "GroundReflectionIntensity", "GroundReflectionIntensity", App::ParamInfo::Float, 0.4)
         .setTitle("Reflection intensity")
-        .setDoc("How strong the mirrored model shows on the ground in Realistic shading,\n"
-"from 0 (not at all) to 1 (like the model itself)."),
+        .setDoc("How strong the mirrored model shows on the ground in Realistic shading, from 0 (not at all) to 1 (like the model itself)."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "GroundReflectionIntensityClassic", "GroundReflectionIntensityClassic", App::ParamInfo::Float, 0.15)
         .setTitle("Reflection intensity in Classic")
-        .setDoc("How strong the mirrored model shows on the ground in Classic and Matcap\n"
-"shading, from 0 (not at all) to 1 (like the model itself)."),
+        .setDoc("How strong the mirrored model shows on the ground in Classic and Matcap shading, from 0 (not at all) to 1 (like the model itself)."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "CyclesDevice", "CyclesDevice", App::ParamInfo::String, "CPU")
         .setTitle("Cycles device")
         .setDoc("Device the path tracer runs on: 'CPU' always works; 'CUDA', 'OPTIX' or\n"
@@ -6726,8 +6724,7 @@ void RenderParams::removeGroundReflection() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docGroundReflectionIntensity() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"How strong the mirrored model shows on the ground in Realistic shading,\n"
-"from 0 (not at all) to 1 (like the model itself).");
+"How strong the mirrored model shows on the ground in Realistic shading, from 0 (not at all) to 1 (like the model itself).");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -6755,8 +6752,7 @@ void RenderParams::removeGroundReflectionIntensity() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docGroundReflectionIntensityClassic() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"How strong the mirrored model shows on the ground in Classic and Matcap\n"
-"shading, from 0 (not at all) to 1 (like the model itself).");
+"How strong the mirrored model shows on the ground in Classic and Matcap shading, from 0 (not at all) to 1 (like the model itself).");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

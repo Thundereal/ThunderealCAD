@@ -2206,8 +2206,7 @@ public:
     //@{
     /// Accessor for parameter GroundReflectionIntensity
     ///
-    /// How strong the mirrored model shows on the ground in Realistic shading,
-    /// from 0 (not at all) to 1 (like the model itself).
+    /// How strong the mirrored model shows on the ground in Realistic shading, from 0 (not at all) to 1 (like the model itself).
     static double getGroundReflectionIntensity();
     static const double & defaultGroundReflectionIntensity();
     static void removeGroundReflectionIntensity();
@@ -2219,8 +2218,7 @@ public:
     //@{
     /// Accessor for parameter GroundReflectionIntensityClassic
     ///
-    /// How strong the mirrored model shows on the ground in Classic and Matcap
-    /// shading, from 0 (not at all) to 1 (like the model itself).
+    /// How strong the mirrored model shows on the ground in Classic and Matcap shading, from 0 (not at all) to 1 (like the model itself).
     static double getGroundReflectionIntensityClassic();
     static const double & defaultGroundReflectionIntensityClassic();
     static void removeGroundReflectionIntensityClassic();

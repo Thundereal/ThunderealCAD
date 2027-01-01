@@ -2040,14 +2040,14 @@ Params = [
         doc="Mirror the model in the ground below it. Works with \"Shadows\" on or off. The\n"
             "ground keeps its own color, size and texture, set with the shadow settings."),
     ParamFloat('GroundReflectionIntensity',  0.4, title='Reflection intensity',
-        doc="How strong the mirrored model shows on the ground in Realistic shading,\n"
+        doc="How strong the mirrored model shows on the ground in Realistic shading, "
             "from 0 (not at all) to 1 (like the model itself)."),
     # Its own number: the same share of the mirrored model stands out about
     # twice as much in Classic, whose picture is not toned down the way a
     # Realistic one is, and then reads as a second model below the first.
     ParamFloat('GroundReflectionIntensityClassic',  0.15,
         title='Reflection intensity in Classic',
-        doc="How strong the mirrored model shows on the ground in Classic and Matcap\n"
+        doc="How strong the mirrored model shows on the ground in Classic and Matcap "
             "shading, from 0 (not at all) to 1 (like the model itself)."),
     # The long form, kept here; the documentation shown is the short one below.
     # Compute device type the External shading model path traces

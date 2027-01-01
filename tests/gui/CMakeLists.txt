@@ -4037,6 +4037,16 @@ fc_add_gui_test(GuiWaitFrameShown_noknob_tests_run
                 wait-frame-shown.py --timeout 240)
 set_property(TEST GuiWaitFrameShown_noknob_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
+# And a picture Qt takes of the view itself (grab(), grabFramebuffer(), a parent's) is of the
+# scene as it is, with copies that take 500 ms and as fast as they are (register 1668).
+fc_add_gui_test(GuiGrabShowsItsFrame_tests_run
+                grab-shows-its-frame.py --timeout 240)
+set_property(TEST GuiGrabShowsItsFrame_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=500")
+fc_add_gui_test(GuiGrabShowsItsFrame_noknob_tests_run
+                grab-shows-its-frame.py --timeout 240)
+set_property(TEST GuiGrabShowsItsFrame_noknob_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
 # A view closed by an event handled while something waits for its picture: the wait ends in
 # an error that says so, with a render backend and without (register 1640).
 fc_add_gui_test(GuiViewClosedWhileWaited_tests_run

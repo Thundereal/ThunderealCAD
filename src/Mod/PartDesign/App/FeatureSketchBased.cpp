@@ -749,6 +749,18 @@ Part::Feature* ProfileBased::getVerifiedObject(bool silent) const {
     return static_cast<Part::Feature*>(result);
 }
 
+// Why no face came of a profile's wires: with several faces allowed an open
+// wire is passed over, and only open ones make none; as one face, any stops it
+static bool isOpenProfile(const TopoShape &shape, bool multiFace)
+{
+    if (shape.isNull())
+        return false;
+    const auto wires = shape.getSubTopoShapes(TopAbs_WIRE);
+    const auto isOpen = [](const TopoShape &wire) { return !wire.isClosed(); };
+    return multiFace ? !wires.empty() && std::all_of(wires.begin(), wires.end(), isOpen)
+                     : std::any_of(wires.begin(), wires.end(), isOpen);
+}
+
 TopoShape ProfileBased::getVerifiedFace(bool silent,
                                         bool doFit,
                                         bool allowOpen,
@@ -829,10 +841,16 @@ TopoShape ProfileBased::getVerifiedFace(bool silent,
             } catch (const Base::Exception &) {
                 if (silent)
                     return TopoShape();
+                if (isOpenProfile(shape, AllowMultiFace.getValue()))
+                    THROWM(Base::CADKernelError,
+                           QT_TRANSLATE_NOOP("Exception", "The profile is not closed."))
                 throw;
             } catch (const Standard_Failure &) {
                 if (silent)
                     return TopoShape();
+                if (isOpenProfile(shape, AllowMultiFace.getValue()))
+                    THROWM(Base::CADKernelError,
+                           QT_TRANSLATE_NOOP("Exception", "The profile is not closed."))
                 throw;
             }
         }

@@ -18,6 +18,7 @@ only by the user who came there: a script does not say so before the line runs.
   - FEM's flow velocity panel: the formula of Z is switched as that of X and Y.
 """
 
+import json
 import os
 import time
 import traceback
@@ -250,6 +251,16 @@ def ifcLayer():
     check("a new layer is made", len(made) == 1, made)
     names = [e.Name for e in project.Proxy.ifcfile.by_type("IfcPresentationLayerAssignment")]
     check("... in the IFC project", names == ["Walls"], names)
+    # Each save writes the view providers: one that gave its object to be written had an
+    # error in the Report view for it, every time (register 1680)
+    for obj in [o for o in doc.Objects if hasattr(o.ViewObject, "Proxy")]:
+        proxy = obj.ViewObject.Proxy
+        state = getattr(proxy, "dumps", proxy.__getstate__)()
+        try:
+            wrong = not isinstance(json.dumps(state), str)
+        except TypeError as err:
+            wrong = err
+        check("what is saved of %s can be written" % type(proxy).__name__, not wrong, wrong)
 
 
 def projectTemplate():

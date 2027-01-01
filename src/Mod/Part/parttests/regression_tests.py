@@ -1519,11 +1519,13 @@ class RegressionTests(unittest.TestCase):
             p = e.valueAt((e.FirstParameter + e.LastParameter) / 2)
             return shape.generalFuse([Part.Vertex(p)])[0].Solids[0]
 
-        def check(name, shape, face, offset, join, volume):
+        def check(name, shape, face, offset, join, volume, older=None):
             r = shape.makeThickness([shape.Faces[face - 1]], offset, 1e-7, False, False, 0, join)
             msg = "%s, Face%d, %g, join %d" % (name, face, offset, join)
             self.assertTrue(r.isValid(), msg)
             self.assertEqual(len(r.Shells), 1, msg)
+            if older is not None and round(r.Volume - older, 3) == 0:
+                return  # the figure of a kernel before a later rule: see the call
             self.assertAlmostEqual(r.Volume, volume, 3, msg)
 
         cap = split_at(Part.makeSphere(5, V(), V(0, 0, 1), 30, 90, 360), 1)
@@ -1537,7 +1539,15 @@ class RegressionTests(unittest.TestCase):
         )
         bullet = split_at(bullet, 1)
         check("dome on a cylinder, seam in two", bullet, 3, 0.5, 0, 152.629)
-        check("dome on a cylinder, seam in two", bullet, 2, -0.5, 0, 97.2749)
+        # The dome removed, the wall inward: either of two figures, by the
+        # kernel loaded. 113.1809 is the wall led on up to the opening, the
+        # fork's rule for an opening that runs smoothly into the wall and
+        # upstream's own answer; 97.2749 is the fork before that rule, the
+        # wall ended in a tube at the opening's edge. The strict check is the
+        # row bulletsplit_seam_f2_in of tests/fork/thickness, which asks
+        # 113.1809 alone. The older figure goes from here once the packages
+        # shipped have the rule.
+        check("dome on a cylinder, seam in two", bullet, 2, -0.5, 0, 113.1809, older=97.2749)
         dome = Part.makeSphere(5, V(), V(0, 0, 1), 0, 90, 270)
         for index in (3, 5, 6):
             name = "three quarters of a dome, a vertex on Edge%d" % (index + 1)

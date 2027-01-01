@@ -4037,6 +4037,14 @@ fc_add_gui_test(GuiWaitFrameShown_noknob_tests_run
                 wait-frame-shown.py --timeout 240)
 set_property(TEST GuiWaitFrameShown_noknob_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
+# A view closed by an event handled while something waits for its picture: the wait ends in
+# an error that says so, with a render backend and without (register 1640).
+fc_add_gui_test(GuiViewClosedWhileWaited_tests_run
+                view-closed-while-waited.py --timeout 300)
+fc_add_gui_test(GuiViewClosedWhileWaited_nobackend_tests_run
+                view-closed-while-waited.py --timeout 240)
+set_property(TEST GuiViewClosedWhileWaited_nobackend_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_BACKEND=none")
 # ... and what must not come of it, a view one picture behind: after a stream of
 # pointer moves the last picture is there within a second, 200 times. The copies as
 # fast as they are, about as slow as the wait is long, and much slower.

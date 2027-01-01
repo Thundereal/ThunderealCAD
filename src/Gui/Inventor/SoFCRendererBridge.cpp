@@ -898,10 +898,14 @@ Render::Material::PlainPart
 plainPartKind(const CoinMaterial &m, const Render::Material &res)
 {
     using Kind = Render::Material::PlainPart;
+    // A selected part is drawn again on top in a transparency that is the
+    // selection's (TransparencyOnTop) and says nothing of the part
+    const bool opaque = (m.diffuse & 0xff) == 0xff
+        || m.overrideflags.test(CoinMaterial::FLAG_TRANSPARENCY);
     if (res.type != Render::Material::Triangle || !res.lighting
             || m.pervertexcolor || m.ambients.getNum() || m.emissives.getNum()
             || m.speculars.getNum() || m.shininesses.getNum()
-            || (m.diffuse & 0xff) != 0xff
+            || !opaque
             || m.metallic >= 0.0f || m.roughness >= 0.0f
             || m.metallics.getNum() || m.roughnesses.getNum()
             || m.finish || m.textures.getNum() || m.bumpmaps.getNum()

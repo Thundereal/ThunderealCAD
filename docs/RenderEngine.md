@@ -2638,6 +2638,7 @@ it LIGHTS.
 | `PBREnvPreset`, `PBREnvImage`, `PBREnvEmbed` | - | Y | - | Y |
 | `PBREnvIntensity` | - | Y | - | Y |
 | `PBREnvBackground` | - | Y | - | Y |
+| `PBREnvBackgroundBrightness` | - | Y | - | Y |
 | `PBREnvBlur` | - | Y | - | Y |
 
 Classic and Matcap are not lit by the environment at all, and do not

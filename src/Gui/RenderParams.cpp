@@ -163,6 +163,7 @@ public:
     std::string PBREnvImage;
     std::atomic<bool> PBREnvEmbed;
     std::atomic<bool> PBREnvBackground;
+    std::atomic<double> PBREnvBackgroundBrightness;
     std::atomic<double> PBREnvBlur;
     std::atomic<double> BumpScale;
     std::atomic<bool> Parallax;
@@ -444,6 +445,8 @@ public:
         funcs["PBREnvEmbed"] = &RenderParamsP::updatePBREnvEmbed;
         PBREnvBackground = this->handle->GetBool("PBREnvBackground", true);
         funcs["PBREnvBackground"] = &RenderParamsP::updatePBREnvBackground;
+        PBREnvBackgroundBrightness = this->handle->GetFloat("PBREnvBackgroundBrightness", 1.0);
+        funcs["PBREnvBackgroundBrightness"] = &RenderParamsP::updatePBREnvBackgroundBrightness;
         PBREnvBlur = this->handle->GetFloat("PBREnvBlur", 0.25);
         funcs["PBREnvBlur"] = &RenderParamsP::updatePBREnvBlur;
         BumpScale = this->handle->GetFloat("BumpScale", 1.0);
@@ -1012,6 +1015,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePBREnvBackground(RenderParamsP *self) {
         self->PBREnvBackground = self->handle->GetBool("PBREnvBackground", true);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updatePBREnvBackgroundBrightness(RenderParamsP *self) {
+        self->PBREnvBackgroundBrightness = self->handle->GetFloat("PBREnvBackgroundBrightness", 1.0);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePBREnvBlur(RenderParamsP *self) {
@@ -1874,6 +1881,9 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
         .setDoc("Show the lighting environment as the view background while physically\n"
 "based shading is active, so reflections have a visible source. Other\n"
 "shading models keep the background gradient."),
+    App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PBREnvBackgroundBrightness", "PBREnvBackgroundBrightness", App::ParamInfo::Float, 1.0)
+        .setTitle("Background brightness")
+        .setDoc("How bright the environment is drawn as the background, 1 being as bright as it lights the model. Only the background is affected, so a lamp can show its shadows in a dim room with a bright background."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PBREnvBlur", "PBREnvBlur", App::ParamInfo::Float, 0.25)
         .setTitle("Environment background blur")
         .setDoc("How far out of focus the environment is drawn as the background, 0 to\n"
@@ -5377,6 +5387,34 @@ void RenderParams::setPBREnvBackground(const bool &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void RenderParams::removePBREnvBackground() {
     instance()->handle->RemoveBool("PBREnvBackground");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *RenderParams::docPBREnvBackgroundBrightness() {
+    return QT_TRANSLATE_NOOP("RenderParams",
+"How bright the environment is drawn as the background, 1 being as bright as it lights the model. Only the background is affected, so a lamp can show its shadows in a dim room with a bright background.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+double RenderParams::getPBREnvBackgroundBrightness() {
+    return instance()->PBREnvBackgroundBrightness.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & RenderParams::defaultPBREnvBackgroundBrightness() {
+    const static double def = 1.0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::setPBREnvBackgroundBrightness(const double &v) {
+    instance()->handle->SetFloat("PBREnvBackgroundBrightness",v);
+    instance()->PBREnvBackgroundBrightness = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::removePBREnvBackgroundBrightness() {
+    instance()->handle->RemoveFloat("PBREnvBackgroundBrightness");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

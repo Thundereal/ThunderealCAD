@@ -1285,14 +1285,24 @@ bool SceneTranslator::translateWorld(const PBRConfig &pbr, const OutputConfig &o
     //
     // Is Camera Ray is 1 through a Transparent BSDF as well, so a
     // see-through pass-through shows the soft backdrop too. Same there.
+    //
+    // The background's own brightness goes the same way and into the same
+    // picture, sharp or soft: it is what the camera sees and no light.
     const int blurWidth = envBlurWidth(pbr.envBlur, width);
+    const float backdrop = std::max(pbr.envBackgroundBrightness, 0.0f);
     ccl::ShaderOutput *envColor = nullptr;
-    if (blurWidth > 0) {
-        const int blurHeight = std::max(blurWidth / 2, 1);
-        auto *soft = addEnv(blurEquirect(pixels, width, height,
-                                         envBlurAngle(pbr.envBlur),
-                                         blurWidth, blurHeight),
-                            blurWidth, blurHeight);
+    if (blurWidth > 0 || backdrop != 1.0f) {
+        const int backWidth = blurWidth > 0 ? blurWidth : width;
+        const int backHeight = blurWidth > 0 ? std::max(blurWidth / 2, 1) : height;
+        std::vector<float> back = blurWidth > 0
+            ? blurEquirect(pixels, width, height, envBlurAngle(pbr.envBlur),
+                           backWidth, backHeight)
+            : pixels;
+        for (size_t i = 0; i < back.size(); ++i) {
+            if (i % 4 != 3)
+                back[i] *= backdrop;
+        }
+        auto *soft = addEnv(std::move(back), backWidth, backHeight);
         auto *sharp = addEnv(std::move(pixels), width, height);
         auto *mix = graph->create_node<ccl::MixColorNode>();
         // Factor 0 is A, so A is the world every ray but the camera's

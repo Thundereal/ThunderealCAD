@@ -167,6 +167,9 @@ private:
     QLabel *envBlurLabel;
     QSlider *envBlurSlider;
     QLabel *envBlurValue;
+    QLabel *envBrightLabel;
+    QSlider *envBrightSlider;
+    QLabel *envBrightValue;
     /// Index of the combo's trailing "Image..." entry -- the presets are
     /// the enumeration's own values and sit at 0..n-1 before it.
     int envImageIndex = -1;

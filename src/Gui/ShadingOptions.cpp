@@ -295,6 +295,21 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     layout->addWidget(envBlurLabel, 4, 0);
     layout->addLayout(blurRow, 4, 1);
 
+    envBrightLabel = new QLabel(tr("Background brightness:"), this);
+    envBrightSlider = new QSlider(Qt::Horizontal, this);
+    envBrightSlider->setRange(0, 400);
+    envBrightSlider->setPageStep(25);
+    envBrightSlider->setToolTip(doc(RenderParams::docPBREnvBackgroundBrightness()));
+    envBrightLabel->setToolTip(envBrightSlider->toolTip());
+    envBrightValue = new QLabel(this);
+    envBrightValue->setMinimumWidth(envBlurValue->minimumWidth());
+    auto brightRow = new QHBoxLayout;
+    brightRow->setContentsMargins(0, 0, 0, 0);
+    brightRow->addWidget(envBrightSlider, 1);
+    brightRow->addWidget(envBrightValue);
+    layout->addWidget(envBrightLabel, 5, 0);
+    layout->addLayout(brightRow, 5, 1);
+
     matcapLabel = new QLabel(tr("Matcap:"), this);
     matcapCombo = new QComboBox(this);
     matcapCombo->addItem(tr("Studio"));
@@ -305,8 +320,8 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     matcapCombo->addItem(tr("Draft"));
     matcapCombo->addItem(tr("Curvature"));
     matcapCombo->setToolTip(doc(RenderParams::docMatcapPreset()));
-    layout->addWidget(matcapLabel, 5, 0);
-    layout->addWidget(matcapCombo, 5, 1);
+    layout->addWidget(matcapLabel, 6, 0);
+    layout->addWidget(matcapCombo, 6, 1);
 
     // Matcap's other number, and the one that surprises people: at zero
     // the whole scene shades as a single material, so an assembly's
@@ -327,8 +342,8 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     tintRow->setContentsMargins(0, 0, 0, 0);
     tintRow->addWidget(matcapTintSlider, 1);
     tintRow->addWidget(matcapTintValue);
-    layout->addWidget(matcapTintLabel, 6, 0);
-    layout->addLayout(tintRow, 6, 1);
+    layout->addWidget(matcapTintLabel, 7, 0);
+    layout->addLayout(tintRow, 7, 1);
 
     // The zebra preset's one number. How many stripes are right depends
     // on how far in the view is and how tightly the surface turns, so
@@ -346,8 +361,8 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     stripesRow->setContentsMargins(0, 0, 0, 0);
     stripesRow->addWidget(matcapStripesSlider, 1);
     stripesRow->addWidget(matcapStripesValue);
-    layout->addWidget(matcapStripesLabel, 7, 0);
-    layout->addLayout(stripesRow, 7, 1);
+    layout->addWidget(matcapStripesLabel, 8, 0);
+    layout->addLayout(stripesRow, 8, 1);
 
     // The surface analysis presets' settings (docs/Surface.md sec 7): the
     // zebra fixed to the model, the draft's least angle, and the direction
@@ -373,8 +388,8 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     analysisRow->addWidget(matcapFixedCheck);
     analysisRow->addWidget(matcapDraftSpin);
     analysisRow->addWidget(matcapDirButton);
-    layout->addWidget(matcapAnalysisLabel, 8, 0);
-    layout->addLayout(analysisRow, 8, 1);
+    layout->addWidget(matcapAnalysisLabel, 9, 0);
+    layout->addLayout(analysisRow, 9, 1);
 
     // the curvature preset's two settings: which curvature, and where the
     // colours saturate
@@ -397,8 +412,8 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     curvatureRow->setContentsMargins(0, 0, 0, 0);
     curvatureRow->addWidget(matcapCurvatureCombo);
     curvatureRow->addWidget(matcapRangeSpin);
-    layout->addWidget(matcapCurvatureLabel, 9, 0);
-    layout->addLayout(curvatureRow, 9, 1);
+    layout->addWidget(matcapCurvatureLabel, 10, 0);
+    layout->addLayout(curvatureRow, 10, 1);
 
     // The modifiers: each composes with any shading model and with the
     // others, which is exactly why they are checkboxes and not entries in
@@ -425,7 +440,7 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     flags->addWidget(aoCheck, 0, 1);
     flags->addWidget(shadowCheck, 1, 0);
     flags->addWidget(bloomCheck, 1, 1);
-    layout->addLayout(flags, 10, 0, 1, 2);
+    layout->addLayout(flags, 11, 0, 1, 2);
 
     // Cavity is the one modifier here whose usefulness depends on a
     // number rather than on being on: the radius decides which features
@@ -448,8 +463,8 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     radiusRow->setContentsMargins(0, 0, 0, 0);
     radiusRow->addWidget(cavityRadiusSlider, 1);
     radiusRow->addWidget(cavityRadiusValue);
-    layout->addWidget(cavityRadiusLabel, 11, 0);
-    layout->addLayout(radiusRow, 11, 1);
+    layout->addWidget(cavityRadiusLabel, 12, 0);
+    layout->addLayout(radiusRow, 12, 1);
 
     // Not "pick a renderer type in the preferences" any more: the
     // render path stopped being a stored choice in ca372262f1, and
@@ -460,7 +475,7 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     hint = new QLabel(tr("Needs the render engine, which is not "
                          "running on this view."), this);
     hint->setEnabled(false);
-    layout->addWidget(hint, 12, 0, 1, 2);
+    layout->addWidget(hint, 13, 0, 1, 2);
 
     connect(modelCombo, qOverload<int>(&QComboBox::currentIndexChanged),
             this, [this](int index) {
@@ -484,6 +499,15 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
                                                        "PBREnvBlur"))
             prop->setValue(double(value) / 100.0);
         RenderParams::setPBREnvBlur(double(value) / 100.0);
+    });
+    connect(envBrightSlider, &QSlider::valueChanged, this, [this](int value) {
+        envBrightValue->setText(tr("%1 %").arg(value));
+        if (loading)
+            return;
+        if (auto prop = renderProp<App::PropertyFloat>(activeView(),
+                                                       "PBREnvBackgroundBrightness"))
+            prop->setValue(double(value) / 100.0);
+        RenderParams::setPBREnvBackgroundBrightness(double(value) / 100.0);
     });
     connect(envEmbedCheck, &QCheckBox::toggled, this, [this](bool on) {
         setFlag("PBREnvEmbed", on, &RenderParams::setPBREnvEmbed);
@@ -942,12 +966,15 @@ bool ShadingOptionsWidget::envUsed(long model)
 
 void ShadingOptionsWidget::updateEnvBlurEnabled()
 {
-    // The blur softens the background pass and nothing else, so with
-    // the background off it is a control that does nothing.
+    // The blur and the brightness are the background's and nothing
+    // else's: with it off they are controls that do nothing.
     envBlurLabel->setEnabled(envBgCheck->isEnabled()
                              && envBgCheck->isChecked());
     envBlurSlider->setEnabled(envBlurLabel->isEnabled());
     envBlurValue->setEnabled(envBlurLabel->isEnabled());
+    envBrightLabel->setEnabled(envBlurLabel->isEnabled());
+    envBrightSlider->setEnabled(envBlurLabel->isEnabled());
+    envBrightValue->setEnabled(envBlurLabel->isEnabled());
 }
 
 void ShadingOptionsWidget::updateEnvEmbedEnabled()
@@ -1119,6 +1146,13 @@ void ShadingOptionsWidget::refresh()
     // valueChanged is silent when the value has not moved, so the
     // readout is written here rather than left to the signal.
     envBlurValue->setText(tr("%1 %").arg(envBlurSlider->value()));
+    if (auto prop = renderProp<App::PropertyFloat>(view,
+                                                   "PBREnvBackgroundBrightness"))
+        envBrightSlider->setValue(int(prop->getValue() * 100.0 + 0.5));
+    else
+        envBrightSlider->setValue(int(
+                RenderParams::getPBREnvBackgroundBrightness() * 100.0 + 0.5));
+    envBrightValue->setText(tr("%1 %").arg(envBrightSlider->value()));
     if (auto prop = renderProp<App::PropertyEnumeration>(view, "MatcapPreset"))
         matcapCombo->setCurrentIndex(int(prop->getValue()));
     if (auto prop = renderProp<App::PropertyFloat>(view, "MatcapTint"))

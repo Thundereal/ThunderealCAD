@@ -3225,6 +3225,9 @@ RendererBridge::translatePBRConfig(App::PropertyContainer * view)
     res.envBackground = viewParamOverride<App::PropertyBool>(
             view, "Render", "PBREnvBackground",
             RenderParams::getPBREnvBackground());
+    res.envBackgroundBrightness = float(viewParamOverride<App::PropertyFloat>(
+            view, "Render", "PBREnvBackgroundBrightness",
+            RenderParams::getPBREnvBackgroundBrightness()));
     res.envBlur = float(viewParamOverride<App::PropertyFloat>(
             view, "Render", "PBREnvBlur", RenderParams::getPBREnvBlur()));
     res.fromSpecular = viewParamOverride<App::PropertyBool>(

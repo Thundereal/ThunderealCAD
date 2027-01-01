@@ -8378,6 +8378,8 @@ public:
     }
     float pbrRoughness = 0.0f; // <= 0: derive from the material shininess
     float pbrEnvIntensity = 1.0f;
+    /// The background's own share of it (PBRConfig::envBackgroundBrightness).
+    float pbrEnvBackgroundBrightness = 1.0f;
     /// How far out of focus the environment background is, 0..1
     /// (PBRConfig::envBlur); 1 is a 45-degree aperture, the widest
     /// defocus that still reads as a place (Render::envBlurAngle).

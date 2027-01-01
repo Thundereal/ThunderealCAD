@@ -1939,6 +1939,10 @@ struct PBRConfig {
     /// Draw the environment itself as the visible background (replaces
     /// the background gradient while PBR is active).
     bool envBackground = false;
+    /// How bright that background is drawn, times envIntensity: the room
+    /// can be dim for the sake of the light's shadows and the backdrop
+    /// bright all the same. Lighting and reflections do not know of it.
+    float envBackgroundBrightness = 1.0f;
     /// How far out of focus that background is, 0..1: 0 draws the
     /// environment at the resolution it was baked at, 1 flattens it to
     /// its average colour. Blender's viewport shading carries the same
@@ -2007,6 +2011,7 @@ struct PBRConfig {
         return enabled == o.enabled && metallic == o.metallic
             && roughness == o.roughness && envIntensity == o.envIntensity
             && envBackground == o.envBackground && envBlur == o.envBlur
+            && envBackgroundBrightness == o.envBackgroundBrightness
             && envImage == o.envImage
             && envPreset == o.envPreset
             && fromSpecular == o.fromSpecular

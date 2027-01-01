@@ -1847,6 +1847,13 @@ Params = [
     # the sharp world. One consequence of that rule: a camera ray
     # stays a camera ray through a transparent surface, so a
     # see-through pass-through shows the soft backdrop as well.
+    # A factor on PBREnvIntensity and not a brightness beside it: what a
+    # view or a file says of the environment's brightness keeps showing as
+    # it did, and who never asks for more has one number, as before.
+    ParamFloat('PBREnvBackgroundBrightness',  1.0, title='Background brightness',
+        doc="How bright the environment is drawn as the background, 1 being as bright "
+            "as it lights the model. Only the background is affected, so a lamp can "
+            "show its shadows in a dim room with a bright background."),
     ParamFloat('PBREnvBlur',  0.25, title='Environment background blur',
         doc="How far out of focus the environment is drawn as the background, 0 to\n"
             "1. 0 is as sharp as it was baked. Only the background is affected:\n"

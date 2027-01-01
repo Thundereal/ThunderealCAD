@@ -418,7 +418,10 @@ const uint32_t kMagic = 0x46435344;  // 'FCSD'
 //     lattice from it, so a zoom anywhere publishes nothing. An older
 //     snapshot has none. The material chunk carries it, so kChunkVersion
 //     moves with it.
-const uint32_t kVersion = 94;
+// 95: how bright the environment background is drawn beside the light it
+//     gives (PBRConfig::envBackgroundBrightness, register 1655). An older
+//     snapshot has none, which reads as 1 -- as bright as it lights.
+const uint32_t kVersion = 95;
 
 /// Layout revision of the out-of-band chunks (mesh, material, shader,
 /// group manifest). Written as the first field of each chunk, so it is
@@ -562,7 +565,7 @@ static_assert(sizeof(BumpConfig) == 8, "BumpConfig changed: stream the new field
 static_assert(sizeof(VolumetricConfig) == 28, "VolumetricConfig changed: stream the new field, then update this");
 static_assert(sizeof(WaterConfig) == 48, "WaterConfig changed: stream the new field, then update this");
 static_assert(sizeof(BloomConfig) == 16, "BloomConfig changed: stream the new field, then update this");
-static_assert(offsetof(PBRConfig, envPreset) == 32, "PBRConfig changed: stream the new field, then update this");
+static_assert(offsetof(PBRConfig, envPreset) == 36, "PBRConfig changed: stream the new field, then update this");
 static_assert(offsetof(LightConfig, groundColor) == 172,"LightConfig changed: stream the new field, then update this");
 static_assert(offsetof(RenderDebugConfig, coverage) == 7, "RenderDebugConfig changed: stream the new field, then update this");
 static_assert(sizeof(OverlayAnchor) == 68, "OverlayAnchor changed: stream the new field, then update this");
@@ -3735,6 +3738,8 @@ static bool saveSnapshotFp(FILE *fp, const SceneSnapshot &snap)
     w.b(snap.pbrconf.envBackground);
     // v70: how far out of focus that background is.
     w.f(snap.pbrconf.envBlur);
+    if (writeVersion() >= 95)
+        w.f(snap.pbrconf.envBackgroundBrightness);
     refs.tex(w, snap.pbrconf.envImage);
     w.b(snap.pbrconf.fromSpecular);
     // v61: how a Phong shininess becomes a roughness.
@@ -4198,6 +4203,7 @@ static bool loadSnapshotFp(FILE *fp, SceneSnapshot &snap)
     // and that is the blur which stands for the same softness on the
     // sharper background map this reads it onto.
     snap.pbrconf.envBlur = version >= 70 ? r.f() : 0.375f;
+    snap.pbrconf.envBackgroundBrightness = version >= 95 ? r.f() : 1.0f;
     if (version >= 25)
         refs.tex(r, snap.pbrconf.envImage);
     snap.pbrconf.fromSpecular = version >= 59 ? r.b() : false;
@@ -5178,5 +5184,5 @@ uint64_t Render::materialIdentity(const Material &m)
 void Render::setSnapshotWriteVersionForTest(uint32_t version)
 {
     s_writeVersion = (version == 91 || version == 92 || version == 93
-                      || version == kVersion) ? version : 0;
+                      || version == 94 || version == kVersion) ? version : 0;
 }

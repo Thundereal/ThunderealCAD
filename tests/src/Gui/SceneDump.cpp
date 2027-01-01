@@ -730,6 +730,34 @@ TEST(SceneDump, aManifestFromBeforeTheGridLoadsWithNone)
         EXPECT_EQ(d.material.grid, nullptr);
 }
 
+/// The background's own brightness crosses the wire (v95), and a snapshot
+/// from before it draws the background as bright as it lights the model.
+TEST(SceneDump, backgroundBrightnessCrossesTheWire)
+{
+    Render::SceneSnapshot snap = makeScene();
+    snap.pbrconf.envIntensity = 0.5f;
+    snap.pbrconf.envBackgroundBrightness = 2.5f;
+    snap.pbrconf.envBlur = 0.75f;
+    for (const uint32_t version : {0u, 94u}) {
+        std::vector<uint8_t> payload;
+        Render::setSnapshotWriteVersionForTest(version);
+        const bool saved = Render::saveSceneSnapshot(payload, snap);
+        Render::setSnapshotWriteVersionForTest(0);
+        ASSERT_TRUE(saved);
+        ASSERT_GE(payload.size(), 8u);
+        uint32_t written = 0;
+        std::memcpy(&written, payload.data() + 4, sizeof(written));
+        EXPECT_EQ(written, version ? version : Render::sceneDumpVersion());
+
+        Render::SceneSnapshot loaded;
+        ASSERT_TRUE(Render::loadSceneSnapshot(payload.data(), payload.size(), loaded));
+        EXPECT_EQ(loaded.pbrconf.envBackgroundBrightness, version ? 1.0f : 2.5f);
+        EXPECT_EQ(loaded.pbrconf.envIntensity, 0.5f);
+        EXPECT_EQ(loaded.pbrconf.envBlur, 0.75f) << "nothing after it is misread";
+        EXPECT_EQ(loaded.pbrconf.fromSpecular, snap.pbrconf.fromSpecular);
+    }
+}
+
 /// The output colour transform crosses the wire (v60).
 ///
 /// It has to: the desktop, the headless-serve backend and the browser

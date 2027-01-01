@@ -505,7 +505,8 @@ void BGFXView::submitEnvBackground()
     // tracer's copy of the background goes by too); the shape is a
     // Gaussian with the spread of that aperture, half its radius each
     // way. See fs_fc_env.sc for why not the disc itself.
-    float params[4] = {0.0f, 2.0f, 1.0f, std::max(pbrEnvIntensity, 0.0f)};
+    float params[4] = {0.0f, 2.0f, 1.0f,
+                       std::max(pbrEnvIntensity * pbrEnvBackgroundBrightness, 0.0f)};
     if (ownMap) {
         // Radians a base texel spans at a face's centre, the unit the
         // aperture radius and the mip chain are both measured in.

@@ -6379,6 +6379,9 @@ void Gui::initRenderProperties(App::PropertyContainer *view)
     _renderParam<App::PropertyBool>(view, "PBREnvBackground",
             RenderParams::docPBREnvBackground(),
             RenderParams::getPBREnvBackground());
+    _renderParam<App::PropertyFloat>(view, "PBREnvBackgroundBrightness",
+            RenderParams::docPBREnvBackgroundBrightness(),
+            RenderParams::getPBREnvBackgroundBrightness());
     _renderParam<App::PropertyFloat>(view, "PBREnvBlur",
             RenderParams::docPBREnvBlur(), RenderParams::getPBREnvBlur());
     // Matcap is the other shading model: it overrides PBR while on, so it

@@ -747,7 +747,7 @@ RendererExport bool loadSceneSnapshot(const char *path,
                                       SceneSnapshot &snap);
 
 /// For testing: have saveSceneSnapshot write file version \a version --
-/// this build's, or one of the three before it (91, 92, 93), which a
+/// this build's, or one of the four before it (91 to 94), which a
 /// reader of this build still takes (registers 470, 474) -- and 0 for this
 /// build's again.
 RendererExport void setSnapshotWriteVersionForTest(uint32_t version);

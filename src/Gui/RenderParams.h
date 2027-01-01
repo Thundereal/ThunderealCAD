@@ -1590,6 +1590,18 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter PBREnvBackgroundBrightness
+    ///
+    /// How bright the environment is drawn as the background, 1 being as bright as it lights the model. Only the background is affected, so a lamp can show its shadows in a dim room with a bright background.
+    static double getPBREnvBackgroundBrightness();
+    static const double & defaultPBREnvBackgroundBrightness();
+    static void removePBREnvBackgroundBrightness();
+    static void setPBREnvBackgroundBrightness(const double &v);
+    static const char *docPBREnvBackgroundBrightness();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter PBREnvBlur
     ///
     /// How far out of focus the environment is drawn as the background, 0 to

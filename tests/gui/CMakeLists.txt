@@ -5007,6 +5007,12 @@ fc_add_gui_test(GuiRealisticLookSettings_tests_run
                 realistic-look-settings.py
                 --timeout 120)
 
+# The edges of parts with faces can be left out; lines without faces, wireframe
+# parts, hover and selection stay (1655).
+fc_add_gui_test(GuiEdgeLinesOff_tests_run
+                edge-lines-off.py
+                --timeout 120)
+
 # The ground reflection is drawn without a light that casts shadows (1657).
 fc_add_gui_test(GuiGroundReflectionWithoutLight_tests_run
                 ground-reflection-without-light.py

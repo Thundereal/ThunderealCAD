@@ -11,19 +11,26 @@ hidden desktop, where a paint is paced at 100-250 ms, that doubled the
 time of a PNG export (18 s -> 35 s for 90 frames at 720p, bisected to
 04a0c0147f, which made sharing the Direct3D 11 default again).
 
+What is counted is the paints that draw (getRenderedFrames). Since 800 a
+paint on the copy route need not wait for its copy: a later paint shows
+it then and draws nothing. Such a paint costs next to nothing and comes
+by how busy the computer is, not by the route (register 1630).
+
 One script, a row per route (FC_BGFX_READBACK_SHARE): 0 (the copy), unset
 (the platform's default: Direct3D 11's sharing on Windows, Vulkan's on
 Linux, Metal's on macOS), nvdx and memobj (Direct3D 11's two, Windows
-only). Paints are counted on the 3D view's GL widget with an event
-filter: a count, not a time, so the hidden desktop's pacing does not move
-it. Claims:
+only). Both are counts, not times, so the hidden desktop's pacing does not
+move them; all the paints are counted on the 3D view's GL widget with an
+event filter. Claims:
   - the console names the route the row asked for;
-  - 20 pictures of a still, settled view: none takes more than 2 paints,
+  - 20 pictures of a still, settled view: none draws more than 2 frames,
     which is what each takes on the copy route (20 of 20, measured):
     the frame it is taken from, and the one that puts back the chrome
     the picture leaves out. The first one counts too, and it is the one
     that makes the capture's targets at 640x480;
-  - a 20-frame PNG export, the camera turning: no more than 2.3 paints a
+  - and none takes more than 3 paints in all, one that only shows a copy
+    that came late being the third;
+  - a 20-frame PNG export, the camera turning: no more than 2.3 drawn a
     frame on average (the copy route: 1.55 on NVIDIA, 1.00 and 1.95 on
     Intel; sharing before the fix: 2.55-2.70). Its time a frame is noted
     (INFO) for the rows to be read
@@ -74,7 +81,7 @@ NAMED = os.environ.get("FC_BGFX_READBACK_SHARE", "")
 FreeCAD.setLogLevel("Renderer", "Log")
 CAPTURES = 20
 FRAMES = 20
-# Paints an exported frame may take on average (the claim's comment)
+# Frames drawn for an exported one, at most on average (the claim's comment)
 EXPORT_BOUND = 2.3
 # The view is settled once it has not painted for this long (the
 # docstring), and given up on, the run going on, after SETTLE_MAX_S
@@ -96,6 +103,10 @@ def check(name, cond, detail=""):
     return cond
 
 
+def tally(numbers):
+    return sorted(collections.Counter(numbers).items())
+
+
 def settle(seconds):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -115,19 +126,21 @@ class PaintCount(QtCore.QObject):
 
 
 class CountedView:
-    """The view, the paints during each saveImage counted"""
+    """The view, the paints during each saveImage counted, and the frames drawn"""
 
     def __init__(self, view):
         self.__dict__["_view"] = view
         self.__dict__["paints"] = []
+        self.__dict__["drawn"] = []
 
     def __getattr__(self, name):
         return getattr(self._view, name)
 
     def saveImage(self, *args, **kwargs):
-        before = PaintCount.count
+        before, frames = PaintCount.count, self._view.getRenderedFrames()
         done = self._view.saveImage(*args, **kwargs)
         self.paints.append(PaintCount.count - before)
+        self.drawn.append(self._view.getRenderedFrames() - frames)
         return done
 
 
@@ -216,13 +229,17 @@ def run():
         if i:
             settle(0.6)
         counted.saveImage(still, 640, 480, "Current")
-    stills = list(counted.paints)
+    stills, drawn = list(counted.paints), list(counted.drawn)
 
-    check("no still picture takes more paints than on the copy route (2)",
-          max(stills) <= 2,
-          "paints %s" % sorted(collections.Counter(stills).items()))
+    # A count that stands still would pass the bound below
+    check("each still picture is drawn", min(drawn) >= 1, "frames %s" % tally(drawn))
+    check("no still picture draws more frames than on the copy route (2)",
+          max(drawn) <= 2, "frames %s, paints %s" % (tally(drawn), tally(stills)))
+    check("no still picture takes more than 3 paints in all",
+          max(stills) <= 3, "paints %s" % tally(stills))
 
     counted.paints.clear()
+    counted.drawn.clear()
     turn = view.getCameraOrientation()
 
     def show(index, _time):
@@ -236,15 +253,15 @@ def run():
     videoexport.export(seq, [i / 30.0 for i in range(FRAMES)], show, view=counted,
                        size=(640, 480), fps=30)
     perFrame = 1000.0 * (time.perf_counter() - start) / FRAMES
-    frames = list(counted.paints)
+    frames = list(counted.drawn)
     mean = sum(frames) / float(len(frames)) if frames else 0.0
     note("INFO export: %.1f ms a frame (route %s)" % (perFrame, NAMED or "default"))
     # 2.3: the copy route measured 1.55 here (NVIDIA, 2026-12-21) and
     # 1.00 and 1.95 on Intel's box (opwin, batch-p), so 2 would flake;
     # the bug read 2.55-2.70 a frame on all three sharing routes.
-    check("an export's frames take no more than 2.3 paints each on average",
+    check("an export's frames are drawn no more than 2.3 times each on average",
           len(frames) == FRAMES and mean <= EXPORT_BOUND,
-          "mean %.2f, paints %s" % (mean, sorted(collections.Counter(frames).items())))
+          "mean %.2f, frames %s, paints %s" % (mean, tally(frames), tally(counted.paints)))
 
 
 def main():

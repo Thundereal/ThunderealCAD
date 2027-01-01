@@ -338,6 +338,15 @@ that a monitor asleep -- whose hidden desktop paces a paint 100 to 250 ms --
 does not decide it. It counts all 3D views together.</UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="getRenderedFrames">
+      <Documentation>
+        <UserDocu>getRenderedFrames() -> int
+
+How many frames the render engine has drawn in this 3D view since it started.
+A repaint that only shows a finished frame again is not counted. 0 where no
+render engine draws the view. A diagnostic, for tests and profiling.</UserDocu>
+      </Documentation>
+    </Methode>
     <Methode Name="getRenderInfo">
       <Documentation>
         <UserDocu>getRenderInfo() -> dict

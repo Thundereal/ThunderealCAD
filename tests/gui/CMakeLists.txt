@@ -4047,6 +4047,16 @@ fc_add_gui_test(GuiGrabShowsItsFrame_noknob_tests_run
                 grab-shows-its-frame.py --timeout 240)
 set_property(TEST GuiGrabShowsItsFrame_noknob_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
+# And once a picture is saved the view has its navigation cube and its background back,
+# with copies that take 200 ms and as fast as they are (register 1630).
+fc_add_gui_test(GuiReadbackChromeAfterPicture_tests_run
+                readback-chrome-after-picture.py --timeout 240)
+set_property(TEST GuiReadbackChromeAfterPicture_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=200")
+fc_add_gui_test(GuiReadbackChromeAfterPicture_noknob_tests_run
+                readback-chrome-after-picture.py --timeout 240)
+set_property(TEST GuiReadbackChromeAfterPicture_noknob_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
 # A view closed by an event handled while something waits for its picture: the wait ends in
 # an error that says so, with a render backend and without (register 1640).
 fc_add_gui_test(GuiViewClosedWhileWaited_tests_run

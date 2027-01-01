@@ -1101,6 +1101,15 @@ PyObject* View3DInventorPy::getPaintWaitMs(PyObject *args)
     return Py::new_reference_to(Py::Float(Render::FrameOutside::paintWaitMs()));
 }
 
+PyObject* View3DInventorPy::getRenderedFrames(PyObject *args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    const Render::Renderer *renderer =
+        getView3DInventorPtr()->getViewer()->getExternalRenderer();
+    return PyLong_FromUnsignedLongLong(renderer ? renderer->renderedFrames() : 0);
+}
+
 PyObject* View3DInventorPy::waitFrameComplete(PyObject *args, PyObject *kwds)
 {
     int timeout = 120000;

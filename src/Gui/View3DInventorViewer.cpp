@@ -59,8 +59,11 @@
 # include <Inventor/nodes/SoAnnotation.h>
 # include <Inventor/nodes/SoBaseColor.h>
 # include <Inventor/nodes/SoCallback.h>
+# include <Inventor/nodes/SoCone.h>
 # include <Inventor/nodes/SoCoordinate3.h>
+# include <Inventor/nodes/SoLineSet.h>
 # include <Inventor/nodes/SoCube.h>
+# include <Inventor/nodes/SoCylinder.h>
 # include <Inventor/nodes/SoDepthBuffer.h>
 # include <Inventor/nodes/SoDirectionalLight.h>
 # include <Inventor/nodes/SoDrawStyle.h>
@@ -7563,6 +7566,67 @@ bool View3DInventorViewer::hasLightManipulator() const
     return _pimpl->lightManip;
 }
 
+// The handle of a light's direction, along -z as the stock one's arrow: all of
+// it turns the light.
+static SoSeparator *lightArrow(const SbColor &color)
+{
+    auto arrow = new SoSeparator;
+    auto solid = new SoMaterial;
+    // shaded, and the colour itself where it is lit
+    solid->diffuseColor = color * 0.3F;
+    solid->emissiveColor = color * 0.8F;
+    arrow->addChild(solid);
+    auto pointing = new SoSeparator;
+    auto along = new SoRotation;
+    along->rotation = SbRotation(SbVec3f(0.0F, 1.0F, 0.0F), SbVec3f(0.0F, 0.0F, -1.0F));
+    pointing->addChild(along);
+    auto toShaft = new SoTranslation;
+    toShaft->translation.setValue(0.0F, 4.5F, 0.0F);
+    pointing->addChild(toShaft);
+    auto shaft = new SoCylinder;
+    shaft->radius = 0.2F;
+    shaft->height = 9.0F;
+    pointing->addChild(shaft);
+    auto toHead = new SoTranslation;
+    toHead->translation.setValue(0.0F, 5.5F, 0.0F);
+    pointing->addChild(toHead);
+    // End on, the shaft lies before the head. A turn is measured by how far
+    // from the middle it was taken hold of, and by the shaft's end a few
+    // pixels throw the light to the other side: the head is picked first.
+    auto onTop = new SoPickStyle;
+    onTop->style = SoPickStyle::SHAPE_ON_TOP;
+    pointing->addChild(onTop);
+    pointing->addChild(new SoCone);
+    arrow->addChild(pointing);
+
+    // A light shining straight away from the eye, as the headlight does until
+    // it is turned, has its arrow end on: a dot. Three circles round it are
+    // there to be seen and dragged from every side.
+    auto flat = new SoMaterial;
+    flat->diffuseColor = color;
+    flat->emissiveColor = color;
+    arrow->addChild(flat);
+    constexpr int corners = 48;
+    constexpr float radius = 8.0F;
+    auto points = new SoCoordinate3;
+    auto circles = new SoLineSet;
+    points->point.setNum(3 * (corners + 1));
+    SbVec3f *at = points->point.startEditing();
+    for (int c = 0; c < 3; ++c) {
+        for (int i = 0; i <= corners; ++i, ++at) {
+            const float turn = 2.0F * float(M_PI) * float(i % corners) / float(corners);
+            at->setValue(0.0F, 0.0F, 0.0F);
+            (*at)[c] = radius * std::cos(turn);
+            (*at)[(c + 1) % 3] = radius * std::sin(turn);
+        }
+        circles->numVertices.set1Value(c, corners + 1);
+    }
+    points->point.finishEditing();
+    arrow->addChild(points);
+    arrow->addChild(circles);
+    return arrow;
+}
+
 void View3DInventorViewer::setLightManipulator(bool on)
 {
     if (on == _pimpl->lightManip)
@@ -7577,25 +7641,24 @@ void View3DInventorViewer::setLightManipulator(bool on)
             _pimpl->lightDragger = new SoFCDirectionalLightDragger;
             _pimpl->lightDragger->autoScale = FALSE;
             // The arrow in a colour of its own: the stock handle is a grey
-            // that is lost on a grey model. Its pieces carry their
-            // materials themselves (the kit's "material" part colours
-            // none of them), and those are shared by every light dragger,
-            // so the arrow is copied and the copy given another.
+            // that is lost on a grey model, and its shaft a hairline.
             auto rotator = _pimpl->lightDragger->getPart("rotator", FALSE);
             if (rotator && rotator->isOfType(SoInteractionKit::getClassTypeId())) {
                 auto kit = static_cast<SoInteractionKit *>(rotator);
-                auto arrow = kit->getPart("rotator", FALSE);
-                if (arrow && arrow->isOfType(SoSeparator::getClassTypeId())) {
-                    auto own = static_cast<SoSeparator *>(arrow->copy());
-                    auto material = new SoMaterial;
-                    material->diffuseColor = SbColor(1.0F, 0.55F, 0.0F);
-                    material->emissiveColor = SbColor(1.0F, 0.55F, 0.0F);
-                    if (own->getNumChildren() > 0
-                            && own->getChild(0)->isOfType(SoMaterial::getClassTypeId()))
-                        own->replaceChild(0, material);
-                    else
-                        own->insertChild(material, 0);
-                    kit->setPart("rotator", own);
+                kit->setPart("rotator", lightArrow(SbColor(1.0F, 0.55F, 0.0F)));
+                kit->setPart("rotatorActive", lightArrow(SbColor(1.0F, 0.8F, 0.0F)));
+            }
+            // What the stock handle has to be moved aside by, a ball and a
+            // cross of short rods, means nothing for a direction, and lay
+            // before the arrow: a press there turned no light.
+            auto translator = _pimpl->lightDragger->getPart("translator", FALSE);
+            if (translator && translator->isOfType(SoInteractionKit::getClassTypeId())) {
+                auto kit = static_cast<SoInteractionKit *>(translator);
+                for (const char *part :
+                     {"yzTranslator", "xzTranslator", "xyTranslator", "xTranslator",
+                      "yTranslator", "zTranslator"}) {
+                    for (const char *state : {".translator", ".translatorActive"})
+                        kit->setPart((std::string(part) + state).c_str(), new SoSeparator);
                 }
             }
             _pimpl->lightDragger->addValueChangedCallback(Private::lightDraggedCB,

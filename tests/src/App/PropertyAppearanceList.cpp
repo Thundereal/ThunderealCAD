@@ -1278,6 +1278,8 @@ TEST_F(PropertyAppearanceListTest, convertPBRKeepsTheLook)
     // the surface keeps looking like itself in the other model
     App::PropertyAppearanceList prop;
     prop.setValues(std::vector<App::MaterialAppearance>(3, redMaterial()));
+    // the program's own default: a specular color that means no metal
+    prop.setSpecularColor(App::Color(0.2209F, 0.2209F, 0.2209F));
     prop.setShininess(0.9F);
     prop.setDiffuseColor(1, packed(0x00ff00ff));
     const App::Color diffuse0 = prop.getDiffuseColor(0);
@@ -1307,6 +1309,45 @@ TEST_F(PropertyAppearanceListTest, convertPBRKeepsTheLook)
     const std::string before = saveToXML(prop, 5);
     prop.convertPBR(false);
     EXPECT_EQ(saveToXML(prop, 5), before);
+}
+
+TEST_F(PropertyAppearanceListTest, convertPBRKeepsAMetalAMetal)
+{
+    // A Realistic view draws these as metal, out of their specular color, so
+    // the conversion has to state one (1665)
+    struct { App::MaterialAppearance::MaterialType type; float metallic; float red; } const metals[] = {
+        {App::MaterialAppearance::STEEL, 0.955F, 0.57F},
+        {App::MaterialAppearance::GOLD, 1.0F, 1.0F},
+        {App::MaterialAppearance::CHROME, 0.953F, 0.56F},
+    };
+    for (const auto& it : metals) {
+        App::PropertyAppearanceList prop;
+        App::MaterialAppearance mat;
+        mat.setType(it.type);
+        prop.setValue(mat);
+        prop.convertPBR(true);
+        ASSERT_TRUE(prop.isPBR());
+        EXPECT_NEAR(prop.getMetallic(0), it.metallic, 0.01F) << it.type;
+        EXPECT_NEAR(prop.getDiffuseColor(0).r, it.red, 0.01F) << it.type;
+        EXPECT_FLOAT_EQ(prop.getRoughness(0),
+                        App::MaterialAppearance::shininessToRoughness(mat.shininess));
+    }
+
+    // Entry by entry, and what is no metal comes out as it went in
+    App::MaterialAppearance steel, plastic;
+    steel.setType(App::MaterialAppearance::STEEL);
+    plastic.setType(App::MaterialAppearance::PLASTIC);
+    App::PropertyAppearanceList mixed;
+    mixed.setValues({steel, plastic});
+    mixed.convertPBR(true);
+    EXPECT_GT(mixed.getMetallic(0), 0.9F);
+    EXPECT_FLOAT_EQ(mixed.getMetallic(1), 0.0F);
+    EXPECT_EQ(mixed.getDiffuseColor(1).getPackedValue(), plastic.diffuseColor.getPackedValue());
+
+    // A material being written down is not read: its default is Steel's
+    App::MaterialAppearance fresh;
+    fresh.setPBR(true);
+    EXPECT_FLOAT_EQ(fresh.getMetallic(), 0.0F);
 }
 
 TEST_F(PropertyAppearanceListTest, rgbWritesLeaveTheAlphasAlone)

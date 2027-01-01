@@ -4915,6 +4915,11 @@ fc_add_gui_test(GuiCyclesMissingLibraryIsNoWarning_tests_run
                 cycles-missing-library-is-no-warning.py
                 --timeout 120)
 
+# The environment drawn as the background has no bands in its slow changes.
+fc_add_gui_test(GuiEnvironmentBackgroundNoBands_tests_run
+                environment-background-no-bands.py
+                --timeout 180)
+
 # The ground reflection is drawn without a light that casts shadows (1657).
 fc_add_gui_test(GuiGroundReflectionWithoutLight_tests_run
                 ground-reflection-without-light.py

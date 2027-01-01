@@ -82,6 +82,9 @@ namespace
 
 /// fit()'s few letters
 constexpr const char* FewKey = "fitMinWidth";
+/// And the text it was measured by, for one that blinks: given another text of
+/// its own meanwhile, it is measured again
+constexpr const char* FewOfKey = "fitMinWidthOf";
 /// The least width a number field has from here, that of its value
 constexpr const char* NumberKey = "taskNumberWidth";
 /// What lostByStyle() found for a button, until its look changes
@@ -121,15 +124,38 @@ QString plainText(QString text)
     return text;
 }
 
+/// `text` as the label would show it: as one line of plain text, or none
+QString labelText(const QLabel* label, const QString& text)
+{
+    if (label->wordWrap() || text.contains(QLatin1Char('\n'))
+        || label->textFormat() == Qt::RichText
+        || (label->textFormat() == Qt::AutoText && Qt::mightBeRichText(text))) {
+        return {};
+    }
+    return label->buddy() ? plainText(text) : text;
+}
+
 /// The label's text as one line of plain text, or none
 QString labelText(const QLabel* label)
 {
-    if (label->wordWrap() || label->text().contains(QLatin1Char('\n'))
-        || label->textFormat() == Qt::RichText
-        || (label->textFormat() == Qt::AutoText && Qt::mightBeRichText(label->text()))) {
-        return {};
+    return labelText(label, label->text());
+}
+
+/// The text a button or a label has for itself: not the one it shows by turns
+/// while it waits for a pick
+QString ownText(const QWidget* w)
+{
+    if (w->property(Gui::WidgetBlinker::BlinksKey).toBool()) {
+        const QStringList texts = w->property(Gui::WidgetBlinker::TextsKey).toStringList();
+        if (!texts.isEmpty()) {
+            return texts.first();
+        }
     }
-    return label->buddy() ? plainText(label->text()) : label->text();
+    if (auto label = qobject_cast<const QLabel*>(w)) {
+        return label->text();
+    }
+    auto button = qobject_cast<const QAbstractButton*>(w);
+    return button ? button->text() : QString();
 }
 
 /// A label with a short name is whole at every width: "Along x" and "Along y"
@@ -137,7 +163,7 @@ QString labelText(const QLabel* label)
 bool isShortName(const QLabel* label)
 {
     constexpr int shortName = 8;
-    const int letters = int(labelText(label).size());
+    const int letters = int(labelText(label, ownText(label)).size());
     return letters > 0 && letters <= shortName;
 }
 
@@ -713,10 +739,30 @@ int fewOfChoice(const QComboBox* box)
     return widthOfChoice(box, few);
 }
 
-/// The few letters of a widget with a text, or a value; 0 for any other
+/// How much more its own text takes than the one it shows: 0 but while it blinks
+int moreOfOwn(const QWidget* w)
+{
+    if (!w->property(Gui::WidgetBlinker::BlinksKey).toBool()) {
+        return 0;
+    }
+    auto label = qobject_cast<const QLabel*>(w);
+    auto button = qobject_cast<const QAbstractButton*>(w);
+    if (!label && !button) {
+        return 0;
+    }
+    const QString shown = label ? label->text() : button->text();
+    return static_cast<int>(
+        std::ceil(textWidth(w, plainText(ownText(w))) - textWidth(w, plainText(shown))));
+}
+
+/// The few letters of a widget with a text, or a value; 0 for any other.
+/// One that blinks is measured by its own text: what it gets here is what it
+/// has once the blinking ends, and by the other one a button stayed wider
+/// than it was (register 1669)
 int fewLetters(QWidget* w)
 {
     const QFontMetrics fm(w->font());
+    const QString own = ownText(w);
     // about six letters of a text, eight of a value
     const int letters = fm.averageCharWidth() * 6;
     auto textWidth = [&](const QString& text) {
@@ -729,17 +775,17 @@ int fewLetters(QWidget* w)
         opt.initFrom(button);
         return button->style()->pixelMetric(QStyle::PM_IndicatorWidth, &opt, button)
             + button->style()->pixelMetric(QStyle::PM_CheckBoxLabelSpacing, &opt, button)
-            + textWidth(button->text());
+            + textWidth(own);
     }
     if (auto button = qobject_cast<QRadioButton*>(w)) {
         QStyleOptionButton opt;
         opt.initFrom(button);
         return button->style()->pixelMetric(QStyle::PM_ExclusiveIndicatorWidth, &opt, button)
             + button->style()->pixelMetric(QStyle::PM_RadioButtonLabelSpacing, &opt, button)
-            + textWidth(button->text());
+            + textWidth(own);
     }
     if (auto button = qobject_cast<QAbstractButton*>(w)) {
-        if (button->text().isEmpty()) {
+        if (own.isEmpty()) {
             // The icon and a frame: a look with wide margins for a button's
             // text put them round an icon as well, and four in a row held the
             // panel (TechDraw's section: 88 px each in Light and Dark). A
@@ -753,10 +799,10 @@ int fewLetters(QWidget* w)
         }
         // a push or tool button: its text (or icon) and a little room. No dots
         // for a text of three letters: what it takes, with the look's margins
-        if (qobject_cast<QPushButton*>(w) && plainText(button->text()).size() <= 3) {
-            return wholeTextWidth(w);
+        if (qobject_cast<QPushButton*>(w) && plainText(own).size() <= 3) {
+            return wholeTextWidth(w, moreOfOwn(w));
         }
-        int want = textWidth(button->text()) + fm.height();
+        int want = textWidth(own) + fm.height();
         if (!button->icon().isNull()) {
             want += button->iconSize().width() + fm.averageCharWidth();
         }
@@ -773,19 +819,26 @@ int fewLetters(QWidget* w)
         return w->minimumSizeHint().width();
     }
     auto label = qobject_cast<QLabel*>(w);
-    if (!label || label->wordWrap() || label->text().isEmpty() || label->minimumWidth() > 0) {
+    if (!label || label->wordWrap() || own.isEmpty() || label->minimumWidth() > 0) {
         return 0;
     }
-    const bool plain = !labelText(label).isEmpty();
-    if ((!plain || aloneInRow(label)) && label->minimumSizeHint().width() > longText(label)) {
+    const bool plain = !labelText(label, own).isEmpty();
+    const int likes = label->minimumSizeHint().width() + moreOfOwn(w);
+    if ((!plain || aloneInRow(label)) && likes > longText(label)) {
         // an explanation goes on in a second line, none of it lost
         label->setWordWrap(true);
         return 0;
     }
     if (isShortName(label)) {
-        return label->minimumSizeHint().width();
+        return likes;
     }
-    return !plain ? 0 : textWidth(label->text());
+    return !plain ? 0 : textWidth(own);
+}
+
+/// What a widget is to have at least: a few letters, never more than Qt would have it
+int leastForText(QWidget* w)
+{
+    return std::min(fewLetters(w), w->minimumSizeHint().width() + moreOfOwn(w));
 }
 
 /** What a widget's layout needs, with the names of its forms. A form that wraps
@@ -971,8 +1024,7 @@ void TaskTextFit::fit(QWidget* root)
         }
         // never wider than Qt would have it
         const bool choice = qobject_cast<QComboBox*>(w);
-        const int want =
-            choice ? fewLetters(w) : std::min(fewLetters(w), w->minimumSizeHint().width());
+        const int want = choice ? fewLetters(w) : leastForText(w);
         // a least width set here before is judged anew: the font may have changed
         const QVariant before = w->property(FewKey);
         const bool own = before.isValid() && before.toInt() == w->minimumWidth();
@@ -984,6 +1036,7 @@ void TaskTextFit::fit(QWidget* root)
         w->setMinimumWidth(want);
         // for a blinking button to come back to (TaskFeatureParameters)
         w->setProperty(FewKey, want);
+        w->setProperty(FewOfKey, ownText(w));
     }
     // A form in a scroll area of its own is one more to be seen across without
     // scrolling, unless it is far wider than a panel may be. A little over, in a
@@ -1564,7 +1617,7 @@ void TaskTextFit::check()
             watchEdit(edit);
             showHead(edit);
         }
-        const int whole = wholeTextWidth(w);
+        const int whole = wholeTextWidth(w, moreOfOwn(w));
         if (whole <= 0) {
             continue;
         }
@@ -1588,6 +1641,16 @@ void TaskTextFit::check()
             }
         }
         if (w->property(WidgetBlinker::BlinksKey).toBool()) {
+            const QString own = ownText(w);
+            if (w->property(FewOfKey).isValid() && w->property(FewOfKey).toString() != own) {
+                // what it is held at while it blinks stays, WidgetBlinker's
+                const int least = leastForText(w);
+                if (least > 0) {
+                    text.few = least;
+                    w->setProperty(FewKey, least);
+                }
+                w->setProperty(FewOfKey, own);
+            }
             // Of the two texts it blinks between while it waits for a pick the
             // longer one: measured by the one it shows, the whole panel was
             // measured again at each blink (register 982). From the start,

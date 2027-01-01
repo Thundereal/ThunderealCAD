@@ -4931,6 +4931,17 @@ if(UNIX AND NOT APPLE)
                "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/vulkan-default-named-vulkan.user.cfg")
 endif()
 
+# What is seen through a leaning pane of glass is shifted as the law of refraction
+# says, up and down as left and right, with OpenGL and with Vulkan (1663).
+fc_add_gui_test(GuiGlassRefracts_tests_run glass-refracts-the-right-way.py --timeout 120)
+if(UNIX AND NOT APPLE)
+  fc_add_gui_test(GuiGlassRefracts_vulkan_tests_run glass-refracts-the-right-way.py --timeout 120)
+  set_property(TEST GuiGlassRefracts_vulkan_tests_run APPEND PROPERTY ENVIRONMENT
+               "GT_GLASS_BACKEND=Vulkan"
+               "FC_BGFX_READBACK_SHARE=0"
+               "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/vulkan-default-named-vulkan.user.cfg")
+endif()
+
 # The background's brightness is a value of its own, the light on the model
 # does not change with it; in the engine's picture, the panel and Cycles (1655).
 fc_add_gui_test(GuiEnvironmentBackgroundBrightness_tests_run

@@ -25,6 +25,7 @@
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <system_error>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -764,9 +765,16 @@ bool EnvBackdrop::finish()
             for (int line = row++; line < now.rows && !stopped; line = row++)
                 now.make(line);
         };
+        // With the threads there are to be had, if only this one. A row
+        // allocates nothing and throws nothing, which would end the program.
         std::vector<std::thread> pool;
-        for (unsigned i = 1; i < threads; ++i)
-            pool.emplace_back(work);
+        pool.reserve(threads);
+        try {
+            while (pool.size() + 1 < threads)
+                pool.emplace_back(work);
+        }
+        catch (const std::system_error &) {
+        }
         work();
         for (std::thread &thread : pool)
             thread.join();

@@ -83,6 +83,7 @@
 #include <cstring>
 #include <functional>
 #include <future>
+#include <system_error>
 #include <map>
 #include <vector>
 #include <tuple>
@@ -8287,6 +8288,9 @@ public:
     /// The background of this frame is a stand-in: the frame is not complete,
     /// and another has to follow.
     bool m_envBgComing = false;
+    /// The blur is being changed, and when the last cube for it was made.
+    bool m_envBgAdjusted = false;
+    std::chrono::steady_clock::time_point m_envBgMadeAt;
     /// It is another than in the frame before.
     bool m_envBgChanged = false;
     bgfx::TextureHandle m_envTex = BGFX_INVALID_HANDLE;

@@ -5001,6 +5001,12 @@ fc_add_gui_test(GuiEnvironmentBackgroundBrightness_tests_run
                 environment-background-brightness.py
                 --timeout 180)
 
+# Choosing the realistic shading gives a view its standard look, but for what
+# the user has set; an older file keeps its picture (1655).
+fc_add_gui_test(GuiRealisticLookSettings_tests_run
+                realistic-look-settings.py
+                --timeout 120)
+
 # The ground reflection is drawn without a light that casts shadows (1657).
 fc_add_gui_test(GuiGroundReflectionWithoutLight_tests_run
                 ground-reflection-without-light.py

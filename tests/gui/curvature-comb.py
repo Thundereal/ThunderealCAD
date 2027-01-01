@@ -8,7 +8,14 @@ object's view, never part of its shape.
     ends of its major axis;
   - CombScale scales them; a change of the shape rebuilds them;
   - isocurves of a cylinder's face get teeth round it and none along it;
-  - turned off, the comb is hidden.
+  - turned off, the comb is hidden;
+  - it is hidden and shown with its object, also when it is turned on while the
+    object is hidden, in a body, and after the document is opened again;
+  - a body's comb is the body's alone: its Tip is not given it, and turned off
+    after another feature became the Tip it is off. It is seen while the Tip is,
+    in a body that shows its features;
+  - a straight curve gets no line at all, and the status bar says so where an
+    object has no other.
 
 The comb's points are read from its Coin nodes (CombTeeth, CombEnvelope).
 
@@ -110,6 +117,120 @@ def switch(obj):
     return sa.getPath().getTail() if sa.getPath() else None
 
 
+def combed(obj):
+    """whether the comb's switch lets it be drawn: the object's own, not one of
+    a feature in the body"""
+    settle(0.2)
+    root = obj.ViewObject.RootNode
+    own = [root.getChild(i) for i in range(root.getNumChildren())]
+    own = [n for n in own if n.getName().getString() == "CurvatureComb"]
+    return bool(own) and own[0].whichChild.getValue() != -1
+
+
+def the_bodys_own(doc):
+    body = doc.addObject("PartDesign::Body", "Own")
+    first = body.newObject("PartDesign::AdditiveCylinder", "First")
+    doc.recompute()
+    bv = body.ViewObject
+    bv.CurvatureComb = True
+    bv.CombScale = 2
+    check("the body's comb is shown", combed(body))
+    check(
+        "its Tip is not given it, nor its scale",
+        not first.ViewObject.CurvatureComb and first.ViewObject.CombScale == 1,
+        (first.ViewObject.CurvatureComb, first.ViewObject.CombScale),
+    )
+    first.Visibility = False
+    check("the Tip hidden, the body's comb is", body.Visibility and not combed(body))
+    first.Visibility = True
+    check("... and shown again with it", combed(body))
+    second = body.newObject("PartDesign::AdditiveSphere", "Second")
+    second.Radius = 20
+    first.Visibility = False
+    doc.recompute()
+    check("another feature the Tip: the body's comb is shown with that", combed(body))
+    second.Visibility = False
+    check("... and hidden with it", not combed(body))
+    bv.DisplayModeBody = "Tip"
+    check("a body drawing its own shape has its comb whatever is hidden in it", combed(body))
+    bv.DisplayModeBody = "Through"
+    second.Visibility = True
+    bv.CurvatureComb = False
+    check(
+        "turned off on the body, no comb is left",
+        not any(combed(o) or o.ViewObject.CurvatureComb for o in (body, first, second)),
+    )
+
+
+def nothing_straight(doc, line):
+    lines = coords(line, "CombEnvelope")
+    check("a line gets no line of its own", lines == [], lines and len(lines))
+    box = doc.addObject("Part::Box", "Straight")
+    doc.recompute()
+    said = []
+    bar = FreeCADGui.getMainWindow().statusBar()
+    bar.messageChanged.connect(said.append)
+    box.ViewObject.CurvatureComb = True
+    settle(0.2)
+    bar.messageChanged.disconnect(said.append)
+    check("nor do the edges of a box", coords(box, "CombEnvelope") == [])
+    check("and the status bar says why", "No curved edges to show" in said, said)
+    flat, bent = Part.BSplineCurve(), Part.BSplineCurve()
+    flat.buildFromPoles([V(0, 0, 0), V(1, 2, 3), V(3, 6, 9), V(4, 8, 12)])
+    bent.buildFromPoles([V(0, 0, 0), V(1, 2, 3), V(3, 6, 8), V(4, 8, 12)])
+    for name, curve, want in (("Flat", flat, False), ("Bent", bent, True)):
+        o = doc.addObject("Part::Feature", name)
+        o.Shape = curve.toShape()
+        o.ViewObject.CurvatureComb = True
+        settle(0.2)
+        check(
+            "a spline %s" % ("that bends has its comb" if want else "along a line has none"),
+            bool(coords(o, "CombEnvelope")) == want,
+        )
+    cone = doc.addObject("Part::Cone", "Cone")
+    doc.recompute()
+    said.clear()
+    bar.messageChanged.connect(said.append)
+    cone.ViewObject.CurvatureComb = True
+    settle(0.2)
+    bar.messageChanged.disconnect(said.append)
+    ends = {round(p.z, 4) for p in coords(cone, "CombEnvelope")}
+    check("a cone has its two circles', not its seam's", ends == {0, cone.Height.Value},
+          sorted(ends)[:4])
+    check("and nothing is said", "No curved edges to show" not in said, said)
+
+
+def hidden_with_its_object(doc, circle):
+    check("a shown object's comb is shown", combed(circle))
+    circle.Visibility = False
+    check("the object hidden, its comb is", not combed(circle))
+    circle.Visibility = True
+    check("... and shown again with it", combed(circle))
+
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    doc.recompute()
+    box.ViewObject.CurvatureComb = True
+    check("a feature's comb in a body is shown", combed(box))
+    box.Visibility = False
+    check("the feature hidden, its comb is", not combed(box))
+    box.ViewObject.CurvatureComb = False
+    box.ViewObject.CurvatureComb = True
+    check("turned on while the feature is hidden, it stays hidden", not combed(box))
+
+    path = os.path.join(OUT, "comb.FCStd")
+    doc.saveAs(path)
+    FreeCAD.closeDocument(doc.Name)
+    settle(0.3)
+    again = FreeCAD.openDocument(path)
+    settle(1.0)
+    check("opened again: the shown object has its comb, the hidden one not",
+          combed(again.Circle) and not combed(again.Box))
+    again.Box.Visibility = True
+    check("... and has it when it is shown", combed(again.Box))
+    FreeCAD.closeDocument(again.Name)
+
+
 def run():
     try:
         V = FreeCAD.Vector
@@ -190,6 +311,9 @@ def run():
         settle(0.2)
         sw = switch(cyl)
         check("turned off, the comb is hidden", sw is not None and sw.whichChild.getValue() == -1)
+        nothing_straight(doc, line)
+        the_bodys_own(doc)
+        hidden_with_its_object(doc, circle)
     except Exception:
         note("ABORT:\n" + traceback.format_exc())
     finish()

@@ -60,6 +60,9 @@ public:
 
     void extensionUpdateData(const App::Property*) override;
     void extensionSetupContextMenu(QMenu*, QObject*, const char*) override;
+    void extensionShow() override;
+    void extensionHide() override;
+    void extensionModeSwitchChange() override;
 
 protected:
     void extensionOnChanged(const App::Property* p) override;
@@ -72,6 +75,9 @@ private:
         std::vector<gp_Pnt> teeth;  // unscaled: point + direction * curvature
     };
     void rebuild();
+    /// The comb lies beside the object's own switch, so it is shown and
+    /// hidden with the object here
+    void updateSwitch();
     void combsOf(const TopoDS_Shape& shape, std::vector<Comb>& combs) const;
 
     SoSwitch* pcComb {nullptr};

@@ -229,6 +229,37 @@ void ViewProviderCurvatureCombExtension::combsOf(const TopoDS_Shape& shape,
     }
 }
 
+void ViewProviderCurvatureCombExtension::extensionShow()
+{
+    Gui::ViewProviderExtension::extensionShow();
+    updateSwitch();
+}
+
+void ViewProviderCurvatureCombExtension::extensionHide()
+{
+    Gui::ViewProviderExtension::extensionHide();
+    updateSwitch();
+}
+
+void ViewProviderCurvatureCombExtension::extensionModeSwitchChange()
+{
+    Gui::ViewProviderExtension::extensionModeSwitchChange();
+    updateSwitch();
+}
+
+void ViewProviderCurvatureCombExtension::updateSwitch()
+{
+    if (!pcComb) {
+        return;
+    }
+    const int which = CurvatureComb.getValue() && getExtendedViewProvider()->isShow()
+        ? SO_SWITCH_ALL
+        : SO_SWITCH_NONE;
+    if (pcComb->whichChild.getValue() != which) {
+        pcComb->whichChild = which;
+    }
+}
+
 void ViewProviderCurvatureCombExtension::rebuild()
 {
     auto vp = getExtendedViewProvider();
@@ -270,7 +301,7 @@ void ViewProviderCurvatureCombExtension::rebuild()
         pcComb->addChild(sep);
         vp->getRoot()->addChild(pcComb);
     }
-    pcComb->whichChild = CurvatureComb.getValue() ? SO_SWITCH_ALL : SO_SWITCH_NONE;
+    updateSwitch();
     teethCoords->point.setNum(0);
     teethLines->numVertices.setNum(0);
     envelopeCoords->point.setNum(0);

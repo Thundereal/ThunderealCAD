@@ -38,7 +38,7 @@ Claims, for each:
     right -- a defect of its own, not this route's;
   - once quiet, no paint comes in the next two seconds.
 Once, from the renderer's report (Render/DebugTiming): the route is the copy, no
-frame waited longer for its copy than the bound, and paints were taken
+frame waited longer for its copy than the bound (and a late sleep), and paints were taken
 present-only.
 
 With no latency asked for (the row GuiReadbackCopyNoWait_noknob), the GPU is
@@ -104,6 +104,11 @@ REPORT = re.compile(r"render readback composite \(ms/frame\):.*?wait ([0-9.]+) .
 # and the last question may add to it
 WAIT_MS = 10.0
 WAIT_MORE_MS = 5.0
+# One wait may be longer: the wait sleeps half a millisecond at a time, and on Windows such
+# a sleep ends after 8 to 10 ms now and then, or the graphics card's answer does. 19.7 and
+# 22.7 ms were seen. Without a sleep the painting thread used 1 ms of the processor more for
+# each paint, and had waits as long (register 1639)
+WAIT_ONCE_MORE_MS = 15.0
 
 FreeCAD.ParamGet(RENDER).SetString("Type", BACKEND)
 FreeCAD.ParamGet(VIEW).SetInt("RenderCache", 3)
@@ -442,9 +447,10 @@ def run():
             check("... and frames spin waiting for their copies", total["spun"] > 0,
                   "%.0f ms" % total["spun"])
         else:
-            check("no frame waited longer for its copy than %.0f ms" % WAIT_MS,
+            check("the frames wait %.0f ms at most for their copies, give or take a sleep"
+                  % WAIT_MS,
                   waited > 0 and total["spun"] <= waited * (WAIT_MS + WAIT_MORE_MS)
-                  and most <= WAIT_MS + WAIT_MORE_MS,
+                  and most <= WAIT_MS + WAIT_ONCE_MORE_MS,
                   "%.1f ms over %d frames, the last to come after %.1f"
                   % (total["spun"], waited, most))
         if LATENCY and not EXPECT_WAIT:

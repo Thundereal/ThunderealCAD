@@ -445,6 +445,49 @@ def direction_off():
     FreeCADGui.Selection.clearSelection()
 
 
+def end_on():
+    """The light as it is before anyone turns it, straight away from the eye: the arrow is seen
+    end on, a dot, and the handle is there to be seen and dragged all the same (1637)"""
+    active = S["active"]
+    active.Light_HeadlightDirection = FreeCAD.Vector(0, 0, -1)
+    settle(0.8)
+    before = on_screen("end-on-before")
+    child(menu(), QtWidgets.QPushButton, "LightDirectionButton").click()
+    settle(0.3)
+    FreeCADGui.updateGui()
+    settle(0.8)
+    mask = changed(before, on_screen("end-on"))
+    gl = active.graphicsView().viewport()
+    cx, cy = gl.width() / 2.0, gl.height() / 2.0
+    far = [p for p in mask if 25 < math.hypot(p[0] - cx, p[1] - cy) < 150]
+    quarters = {(p[0] > cx, p[1] > cy) for p in far}
+    if check("a light straight away from the eye: the handle is more than a dot",
+             len(quarters) == 4, "%d pixels away from the middle, in %d quarters" % (
+                 len(far), len(quarters))):
+        # across the rim, where it is furthest to the right of the middle
+        x, y = max((p for p in far if abs(p[1] - cy) < 6), key=lambda p: p[0], default=far[0])
+        start = QtCore.QPoint(int(round(x)), int(round(y)))
+        camera = active.getCameraOrientation()
+        QTest.mouseMove(gl, start)
+        settle(0.1)
+        QTest.mousePress(gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, start)
+        settle(0.1)
+        for i in range(1, 9):
+            QTest.mouseMove(gl, start - QtCore.QPoint(5 * i, 0))
+            settle(0.03)
+        QTest.mouseRelease(gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier,
+                           start - QtCore.QPoint(40, 0))
+        settle(0.4)
+        now = prop(active, "Light_HeadlightDirection")
+        check("and what is seen of it can be dragged: the light turns, the camera does not",
+              angle(now, FreeCAD.Vector(0, 0, -1)) > 5.0
+              and active.getCameraOrientation().isSame(camera, 1e-6), now)
+        on_screen("end-on-dragged")
+    child(menu(), QtWidgets.QPushButton, "LightDirectionButton").click()
+    settle(0.3)
+    menu().close()
+
+
 def aliasing():
     m = menu()
     combo = child(m, QtWidgets.QComboBox, "AntiAliasingCombo")
@@ -510,6 +553,7 @@ STEPS.append((500, lights))
 STEPS.append((500, direction_on))
 STEPS.append((500, drag_light))
 STEPS.append((500, direction_off))
+STEPS.append((500, end_on))
 STEPS.append((500, no_page))
 STEPS.append((500, aliasing))
 advance()

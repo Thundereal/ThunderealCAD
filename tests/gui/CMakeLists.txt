@@ -5007,6 +5007,12 @@ fc_add_gui_test(GuiRealisticLookSettings_tests_run
                 realistic-look-settings.py
                 --timeout 120)
 
+# The shading panel shows the look of the realistic shading, has the switches
+# of its own two parts and the way back to it (1655).
+fc_add_gui_test(GuiRealisticLookPanel_tests_run
+                realistic-look-panel.py
+                --timeout 120)
+
 # A part without a material is drawn with a look that stands for one, and
 # nothing of it is written to the part (1655).
 fc_add_gui_test(GuiPlainPartLook_tests_run

@@ -2760,6 +2760,11 @@ fc_add_gui_test(GuiSketchAxesReach_tests_run
 fc_add_gui_test(GuiSketchGridPerView_tests_run
                 sketch-grid-per-view.py
                 --timeout 180)
+# A sketch's lines and points in edit have an outline, dark round a light one and
+# light round a dark one: read on a light face and on a dark background (register 1635)
+fc_add_gui_test(GuiSketchLineOutline_tests_run
+                sketch-line-outline.py
+                --timeout 90)
 # A point snaps to the grid's lines only while the grid is shown (register 1631)
 fc_add_gui_test(GuiSketchSnapShownGrid_tests_run
                 sketch-snap-shown-grid.py

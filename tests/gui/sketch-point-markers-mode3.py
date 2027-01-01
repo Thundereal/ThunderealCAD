@@ -11,7 +11,7 @@ covered the squares; once the edit graph was drawn only by the backend
 The measurement: the backend's own framebuffer (saveRenderDump, source
 "renderer", read before Coin composites anything), around isolated
 points, the grid switched off. Each footprint must span the marker
-size, not the point size, leave the corners of its box empty, and fill
+size and its outline, not the point size, leave the corners of its box empty, and fill
 about pi/4 of that box, as a disk does and a square does not.
 
 Scored against the tree before the fix: every footprint was 8x8 with
@@ -113,8 +113,9 @@ def measure():
             x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
             w, hh = x1 - x0 + 1, y1 - y0 + 1
             where = "%dx%d box, %d px" % (w, hh, len(on))
-            check("the marker at (%g, %g) spans the marker size %d" % (x, y, size),
-                  w == size and hh == size, where)
+            # and a pixel of outline at each side (register 1635)
+            check("the marker at (%g, %g) spans the marker size %d and its outline" % (x, y, size),
+                  w == size + 2 and hh == size + 2, where)
             corners = [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]
             check("the marker at (%g, %g) leaves its corners empty" % (x, y),
                   not any(c in on for c in corners), where)

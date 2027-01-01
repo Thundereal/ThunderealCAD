@@ -42,8 +42,9 @@ namespace PartGui
 /** A curvature comb over a shape's edges and its faces' isocurves
  * (docs/Surface.md sec 7): at points along each, a tooth away from the
  * centre of curvature, as long as the curvature there, and the envelope
- * through the teeth's ends. An overlay of the view, for any Part object,
- * off until asked for; never part of the shape.
+ * through the teeth's ends; nothing along a straight curve. An overlay of
+ * the view, for any Part object, off until asked for and seen only while the
+ * object is; never part of the shape.
  */
 class PartGuiExport ViewProviderCurvatureCombExtension: public Gui::ViewProviderExtension
 {

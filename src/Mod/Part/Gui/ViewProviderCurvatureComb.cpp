@@ -58,6 +58,7 @@
 
 #include <Gui/ActionFunction.h>
 #include <Gui/Application.h>
+#include <Gui/MainWindow.h>
 #include <Gui/ViewProviderDocumentObject.h>
 #include <Mod/Part/App/BodyBase.h>
 #include <Mod/Part/App/PartFeature.h>
@@ -143,6 +144,12 @@ void ViewProviderCurvatureCombExtension::extensionOnChanged(const App::Property*
     if (prop == &CurvatureComb || prop == &CombScale || prop == &CombDensity
         || prop == &CombIsocurves) {
         rebuild();
+        // Turned on with nothing to show, it would look as if it did not work
+        if (prop == &CurvatureComb && CurvatureComb.getValue() && teethLines
+            && teethLines->numVertices.getNum() == 0
+            && !getExtendedViewProvider()->isRestoring()) {
+            Gui::getMainWindow()->showMessage(QObject::tr("No curved edges to show"), 5000);
+        }
     }
     else {
         Gui::ViewProviderExtension::extensionOnChanged(prop);
@@ -374,6 +381,25 @@ void ViewProviderCurvatureCombExtension::rebuild()
         return;
     }
 
+    Bnd_Box box;
+    BRepBndLib::AddOptimal(shape, box, false, false);
+    double size = box.IsVoid() ? 1 : std::sqrt(box.SquareExtent());
+
+    // A straight curve has nothing to show, and an envelope on the curve
+    // itself looked like the object's own edges. One that bends less than a
+    // millionth over the object's size is straight.
+    combs.erase(std::remove_if(combs.begin(),
+                               combs.end(),
+                               [size](const Comb& c) {
+                                   for (std::size_t i = 0; i < c.points.size(); ++i) {
+                                       if (c.points[i].Distance(c.teeth[i]) * size > 1e-6) {
+                                           return false;
+                                       }
+                                   }
+                                   return true;
+                               }),
+                combs.end());
+
     // scaled so that the longest tooth is a fifth of the object's size
     double longest = 0;
     for (const auto& c : combs) {
@@ -381,9 +407,6 @@ void ViewProviderCurvatureCombExtension::rebuild()
             longest = std::max(longest, c.points[i].Distance(c.teeth[i]));
         }
     }
-    Bnd_Box box;
-    BRepBndLib::AddOptimal(shape, box, false, false);
-    double size = box.IsVoid() ? 1 : std::sqrt(box.SquareExtent());
     double scale = longest > 1e-12 ? CombScale.getValue() * 0.2 * size / longest : 0;
 
     std::vector<SbVec3f> teeth, envelope;

@@ -12,6 +12,8 @@ By the pixels the view shows, in Realistic and in Classic:
     a file saved in the former Shadow display style opens with);
   - a ground that is painted looks the same whether or not another light was
     on before;
+  - Classic has a strength of its own, fainter than the one of Realistic, and
+    each leaves the other alone;
   - what Fit all frames is the model, with the reflection as without.
 
 Run through scripts/gui-test.sh; registered in ctest by tests/gui/CMakeLists.txt.
@@ -82,9 +84,13 @@ def reflected(view, where):
     off = picture(view, tag + "-off")
     view.Render_GroundReflection = True
     on = apart(off, picture(view, tag + "-on"))
-    view.Render_GroundReflectionIntensity = 1.0
+    strength = "Render_GroundReflectionIntensity"
+    if str(view.ShadingType) == "Classic":
+        strength += "Classic"
+    before = getattr(view, strength)
+    setattr(view, strength, 1.0)
     strong = apart(off, picture(view, tag + "-strong"))
-    view.Render_GroundReflectionIntensity = 0.4
+    setattr(view, strength, before)
     view.Render_GroundReflection = False
     again = apart(off, picture(view, tag + "-off-again"))
     check("%s: the reflection is drawn" % where, on[0] > DRAWN, on)
@@ -115,7 +121,25 @@ def run():
         for model in ("Realistic", "Classic"):
             view.ShadingType = model
             reflected(view, model + ", no light")
+        # still in Classic
+        view.Render_GroundReflection = True
+        faint = picture(view, "classic-faint")
+        view.Render_GroundReflectionIntensity = 1.0
+        other = apart(faint, picture(view, "classic-other"))
+        check("The strength of Realistic leaves Classic alone", other[0] <= STILL, other)
+        view.Render_GroundReflectionIntensity = 0.4
+        check(
+            "Classic is fainter than Realistic to begin with",
+            view.Render_GroundReflectionIntensityClassic < view.Render_GroundReflectionIntensity,
+            (view.Render_GroundReflectionIntensityClassic, view.Render_GroundReflectionIntensity),
+        )
         view.ShadingType = "Realistic"
+        full = picture(view, "realistic-full")
+        view.Render_GroundReflectionIntensityClassic = 1.0
+        other = apart(full, picture(view, "realistic-other"))
+        check("The strength of Classic leaves Realistic alone", other[0] <= STILL, other)
+        view.Render_GroundReflectionIntensityClassic = 0.15
+        view.Render_GroundReflection = False
         view.RenderShadow_ShowGround = False
         reflected(view, "No light, the shadow's ground off")
         view.RenderShadow_ShowGround = True

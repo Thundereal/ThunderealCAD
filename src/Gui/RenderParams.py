@@ -1484,12 +1484,9 @@ Params = [
         doc="Enable screen space ambient occlusion of the experimental render\n"
         "engine (render cache mode 3 with a selected renderer type)."),
     ParamBool('Shadow',  True, title='Shadow',
-        doc="Render the shadow map cast by the Shadow display style's scene\n"
-        "light (and the god-ray shafts / caustic occlusion that depend on\n"
-        "it). A convenience switch to drop shadows without leaving the\n"
-        "Shadow display style; the base headlight and environment lighting\n"
-        "stay, so the scene remains lit, just flatter. Has no effect unless\n"
-        "the Shadow display style provides a scene light."),
+        doc="Draw the shadows that the scene light casts. Off keeps the light itself, and\n"
+            "also takes away light shafts and caustics, which are made from the shadows.\n"
+            "Does nothing unless \"Shadows\" in the shading panel switches the light on."),
     ParamInt('AOMethod',  0, title='AO method',
         proxy=ParamComboBox(items=['SSAO (hemisphere)', 'GTAO (horizon)']),
         doc="Ambient occlusion algorithm. 0 = classic hemisphere-kernel\n"
@@ -1863,20 +1860,17 @@ Params = [
         "experimental render engine, shifting the texture with the view\n"
         "angle for a strong relief impression."),
     ParamBool('Volumetric',  False, title='Light shafts',
-        doc="Enable volumetric lighting (light shafts) of the experimental\n"
-        "render engine: raymarch the shadow map of the Shadow display style\n"
-        "through a homogeneous scattering medium. Only effective while\n"
-        "the Shadow display style provides a scene light."),
+        doc="Show the scene light as shafts in the air, broken where the model casts a\n"
+            "shadow. Needs \"Shadows\" in the shading panel on."),
     ParamFloat('VolumetricIntensity',  1.0, title='Intensity',
         doc="Brightness of the inscattered (light shaft) light."),
     ParamFloat('VolumetricDensity',  0.0, title='Medium density',
         doc="Scattering medium density in inverse world units.\n"
         "Zero means automatic (a fraction of the scene size)."),
     ParamBool('Caustics',  False, title='Water caustics',
-        doc="Project an animated caustic light pattern onto surfaces\n"
-        "below the water body (objects with the Render_Water property),\n"
-        "modulated by the shadow map. Only effective while volumetric\n"
-        "lighting and the Shadow display style are active."),
+        doc="Play a moving pattern of light on what lies below the water of a water body\n"
+            "(an object with the Render_Water property). Needs \"Light shafts\", and \"Shadows\"\n"
+            "in the shading panel on."),
     ParamFloat('CausticsIntensity',  1.0, title='Caustics intensity',
         doc="Brightness of the projected caustic pattern."),
     ParamFloat('CausticsScale',  0.0, title='Caustics scale',
@@ -1885,10 +1879,9 @@ Params = [
     ParamFloat('CausticsSpeed',  1.0, title='Caustics speed',
         doc="Animation speed of the caustic pattern; zero freezes it."),
     ParamBool('WaterSurface',  False, title='Water surface',
-        doc="Shade water bodies (objects with the Render_Water property)\n"
-        "as an animated water surface: screen-space refraction of the\n"
-        "scene behind it, Fresnel-blended environment reflection and a\n"
-        "sun glint from the Shadow display style light."),
+        doc="Show water bodies (objects with the Render_Water property) with a moving water\n"
+            "surface that refracts what lies behind it and reflects its surroundings. The\n"
+            "sparkle of the light on it needs \"Shadows\" in the shading panel on."),
     ParamFloat('WaterWaveStrength',  0.3, title='Wave strength',
         doc="Amplitude of the animated wave perturbation of the water\n"
         "surface normal; zero gives a flat mirror-like surface."),
@@ -1924,12 +1917,9 @@ Params = [
         "geometry and tapers past it). The environment cubemap is the\n"
         "fallback for both."),
     ParamBool('WaterShadow',  True, title='Water shadow',
-        doc="Receive the scene light's shadow on the water surface: a\n"
-        "shadow band on the water where a caster blocks the light and\n"
-        "the sun glint killed there. Requires the Shadow display style\n"
-        "with an active shadow map; off leaves the surface fully lit.\n"
-        "The refracted scene below the surface keeps its own shadow\n"
-        "regardless."),
+        doc="Let the model cast its shadow on the water surface, where the light's sparkle\n"
+            "goes out too. Off leaves the surface fully lit; what lies below the water keeps\n"
+            "its shadows either way. Needs \"Shadows\" in the shading panel on."),
     # The long form, kept here; the documentation shown is the short one below.
     # The ambient ripple pattern on the water surface - the motion
     # the surface has of its own accord. 0 = waves: the default sum
@@ -1985,24 +1975,19 @@ Params = [
     # light, described by the Light* settings below, instead of taking
     # one out of the Coin traversal.
     #
-    # Everything the engine keys off a light -- shadows, volumetric
-    # shafts, the sun disc, ground reflection -- today has exactly one
-    # source: the Shadow display style, which is what puts an
-    # SoShadowDirectionalLight or SoSpotLight in the scene graph at all
-    # (the viewer headlight is a plain SoDirectionalLight, which the
-    # engine rejects by type). That makes a draw style the owner of the
-    # lighting, and it is why the style cannot simply be retired
-    # (docs/CoinRetirement.md 3.4).
+    # Shadows, volumetric shafts and the sun disc need this light. It took
+    # the place of the one the Shadow display style put in the scene graph
+    # (docs/CoinRetirement.md 3.4); a file saved in that style opens with it
+    # on. The viewer's headlight is a plain SoDirectionalLight, which the
+    # engine rejects by type.
     #
-    # Off by default, and while off nothing changes. A light found in
-    # the traversal still wins when one is there, so the Shadow style
-    # keeps behaving exactly as before; these settings supply a light
-    # when it does not.
+    # Off by default. A light found in the traversal (an SoSpotLight or
+    # SoShadowDirectionalLight of the document) still wins when one is there.
     ParamBool('Light',  False, title='Renderer scene light',
-        doc="Let the render engine use a scene light of its own, described by the\n"
-            "Light settings below, for shadows, light shafts and ground reflection.\n"
-            "Without it the only such light is the one the Shadow display style\n"
-            "adds. A light found in the scene still takes precedence."),
+        doc="Light the scene with one light that can cast shadows, described by the Light\n"
+            "settings below: the same switch as \"Shadows\" in the shading panel. Shadows,\n"
+            "light shafts and the sun disc need it. A spot light that the document itself\n"
+            "contains is taken instead."),
     ParamFloat('LightIntensity',  0.8, title='Light intensity',
         doc="Brightness of the renderer's own scene light."),
     ParamFloat('LightDirectionX',  -1.0,
@@ -2038,20 +2023,15 @@ Params = [
         doc="How sharply a spot falls off from the cone axis. Zero is even\n"
         "across the cone."),
     ParamBool('SunDisc',  False, title='Sun disc',
-        doc="Draw a visible sun -- a bright disc with a limb glow -- in\n"
-        "the sky along the Shadow display style's directional scene light,\n"
-        "occluded by geometry and feeding the bloom glow. Perspective\n"
-        "cameras only; spot lights have no sky direction."),
+        doc="Show the sun as a bright disc in the sky, where the scene light comes from.\n"
+            "Needs \"Shadows\" in the shading panel on, a light that is not a spot light, and\n"
+            "a perspective camera."),
     ParamFloat('SunDiscSize',  1.5, title='Sun disc size',
         doc="Angular radius of the sun disc in degrees (the real sun is\n"
         "about 0.27; larger reads better in a CAD scene)."),
     ParamBool('GroundReflection',  False, title='Ground reflection',
-        doc="Mirror the model in the ground plane of the experimental\n"
-        "render engine: the opaque scene is re-rendered with a reflected\n"
-        "camera and blended onto the ground. Brings the ground plane out\n"
-        "on its own -- neither the Shadow display style nor its ground\n"
-        "switch is needed -- and the ground keeps its own appearance\n"
-        "settings (color, size, texture) from the shadow group."),
+        doc="Mirror the model in the ground below it. Works with \"Shadows\" on or off. The\n"
+            "ground keeps its own color, size and texture, set with the shadow settings."),
     ParamFloat('GroundReflectionIntensity',  0.4, title='Reflection intensity',
         doc="How strong the mirrored model shows on the ground in Realistic shading,\n"
             "from 0 (not at all) to 1 (like the model itself)."),

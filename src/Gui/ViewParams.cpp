@@ -2380,7 +2380,7 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
 "message."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "ShadowSync", "ShadowSync", App::ParamInfo::Int, 1)
         .setTitle("Synchronize")
-        .setDoc("Specifies how to sync shadow display style settings to opened document")
+        .setDoc("Which open documents take over a change of the shadow settings")
         .setProxy("ComboBox")
         .setItems({{"None", "No change to opened document", nullptr}, {"Apply to active view", "Auto apply changed setting to the current active view", nullptr}, {"Apply to active document", "Auto apply changed setting to all views of the current active document", nullptr}, {"Apply to all open documents", "Auto apply changed setting to all opened documents", nullptr}}, false, true),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "ShadowFlatLines", "ShadowFlatLines", App::ParamInfo::Bool, true)
@@ -5767,7 +5767,7 @@ void ViewParams::removeStatusMessageTimeout() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowSync() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"Specifies how to sync shadow display style settings to opened document");
+"Which open documents take over a change of the shadow settings");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

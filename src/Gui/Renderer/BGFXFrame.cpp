@@ -3442,8 +3442,8 @@ bool BGFXRenderer::Private::render(const QColor &col,
                 "reflection are both off and no scene light is "
                 "active, so the surface shades flat and the wave, "
                 "ripple and impact settings cannot change a pixel "
-                "(WaterRefraction / WaterReflection / the Shadow "
-                "draw style)\n";
+                "(WaterRefraction / WaterReflection / \"Shadows\" in "
+                "the shading panel)\n";
 #ifdef FC_RENDERER_STANDALONE
             std::printf("%s", msg);
 #else

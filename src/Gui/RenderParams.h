@@ -1173,12 +1173,9 @@ public:
     //@{
     /// Accessor for parameter Shadow
     ///
-    /// Render the shadow map cast by the Shadow display style's scene
-    /// light (and the god-ray shafts / caustic occlusion that depend on
-    /// it). A convenience switch to drop shadows without leaving the
-    /// Shadow display style; the base headlight and environment lighting
-    /// stay, so the scene remains lit, just flatter. Has no effect unless
-    /// the Shadow display style provides a scene light.
+    /// Draw the shadows that the scene light casts. Off keeps the light itself, and
+    /// also takes away light shafts and caustics, which are made from the shadows.
+    /// Does nothing unless "Shadows" in the shading panel switches the light on.
     static bool getShadow();
     static const bool & defaultShadow();
     static void removeShadow();
@@ -1637,10 +1634,8 @@ public:
     //@{
     /// Accessor for parameter Volumetric
     ///
-    /// Enable volumetric lighting (light shafts) of the experimental
-    /// render engine: raymarch the shadow map of the Shadow display style
-    /// through a homogeneous scattering medium. Only effective while
-    /// the Shadow display style provides a scene light.
+    /// Show the scene light as shafts in the air, broken where the model casts a
+    /// shadow. Needs "Shadows" in the shading panel on.
     static bool getVolumetric();
     static const bool & defaultVolumetric();
     static void removeVolumetric();
@@ -1677,10 +1672,9 @@ public:
     //@{
     /// Accessor for parameter Caustics
     ///
-    /// Project an animated caustic light pattern onto surfaces
-    /// below the water body (objects with the Render_Water property),
-    /// modulated by the shadow map. Only effective while volumetric
-    /// lighting and the Shadow display style are active.
+    /// Play a moving pattern of light on what lies below the water of a water body
+    /// (an object with the Render_Water property). Needs "Light shafts", and "Shadows"
+    /// in the shading panel on.
     static bool getCaustics();
     static const bool & defaultCaustics();
     static void removeCaustics();
@@ -1729,10 +1723,9 @@ public:
     //@{
     /// Accessor for parameter WaterSurface
     ///
-    /// Shade water bodies (objects with the Render_Water property)
-    /// as an animated water surface: screen-space refraction of the
-    /// scene behind it, Fresnel-blended environment reflection and a
-    /// sun glint from the Shadow display style light.
+    /// Show water bodies (objects with the Render_Water property) with a moving water
+    /// surface that refracts what lies behind it and reflects its surroundings. The
+    /// sparkle of the light on it needs "Shadows" in the shading panel on.
     static bool getWaterSurface();
     static const bool & defaultWaterSurface();
     static void removeWaterSurface();
@@ -1858,12 +1851,9 @@ public:
     //@{
     /// Accessor for parameter WaterShadow
     ///
-    /// Receive the scene light's shadow on the water surface: a
-    /// shadow band on the water where a caster blocks the light and
-    /// the sun glint killed there. Requires the Shadow display style
-    /// with an active shadow map; off leaves the surface fully lit.
-    /// The refracted scene below the surface keeps its own shadow
-    /// regardless.
+    /// Let the model cast its shadow on the water surface, where the light's sparkle
+    /// goes out too. Off leaves the surface fully lit; what lies below the water keeps
+    /// its shadows either way. Needs "Shadows" in the shading panel on.
     static bool getWaterShadow();
     static const bool & defaultWaterShadow();
     static void removeWaterShadow();
@@ -2005,10 +1995,10 @@ public:
     //@{
     /// Accessor for parameter Light
     ///
-    /// Let the render engine use a scene light of its own, described by the
-    /// Light settings below, for shadows, light shafts and ground reflection.
-    /// Without it the only such light is the one the Shadow display style
-    /// adds. A light found in the scene still takes precedence.
+    /// Light the scene with one light that can cast shadows, described by the Light
+    /// settings below: the same switch as "Shadows" in the shading panel. Shadows,
+    /// light shafts and the sun disc need it. A spot light that the document itself
+    /// contains is taken instead.
     static bool getLight();
     static const bool & defaultLight();
     static void removeLight();
@@ -2164,10 +2154,9 @@ public:
     //@{
     /// Accessor for parameter SunDisc
     ///
-    /// Draw a visible sun -- a bright disc with a limb glow -- in
-    /// the sky along the Shadow display style's directional scene light,
-    /// occluded by geometry and feeding the bloom glow. Perspective
-    /// cameras only; spot lights have no sky direction.
+    /// Show the sun as a bright disc in the sky, where the scene light comes from.
+    /// Needs "Shadows" in the shading panel on, a light that is not a spot light, and
+    /// a perspective camera.
     static bool getSunDisc();
     static const bool & defaultSunDisc();
     static void removeSunDisc();
@@ -2192,12 +2181,8 @@ public:
     //@{
     /// Accessor for parameter GroundReflection
     ///
-    /// Mirror the model in the ground plane of the experimental
-    /// render engine: the opaque scene is re-rendered with a reflected
-    /// camera and blended onto the ground. Brings the ground plane out
-    /// on its own -- neither the Shadow display style nor its ground
-    /// switch is needed -- and the ground keeps its own appearance
-    /// settings (color, size, texture) from the shadow group.
+    /// Mirror the model in the ground below it. Works with "Shadows" on or off. The
+    /// ground keeps its own color, size and texture, set with the shadow settings.
     static bool getGroundReflection();
     static const bool & defaultGroundReflection();
     static void removeGroundReflection();

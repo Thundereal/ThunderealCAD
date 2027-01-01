@@ -1247,7 +1247,7 @@ public:
     //@{
     /// Accessor for parameter ShadowSync
     ///
-    /// Specifies how to sync shadow display style settings to opened document
+    /// Which open documents take over a change of the shadow settings
     static long getShadowSync();
     static const long & defaultShadowSync();
     static void removeShadowSync();

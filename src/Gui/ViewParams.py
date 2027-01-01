@@ -448,7 +448,7 @@ Params = [
               "showing it gives no time of its own. 0 keeps it until the next\n"
               "message."),
     ParamInt('ShadowSync', 1,
-       title='Synchronize', doc="Specifies how to sync shadow display style settings to opened document",
+       title='Synchronize', doc="Which open documents take over a change of the shadow settings",
         proxy=ParamComboBox(items=[(item[0], item[1]) for item in DrawStyleSync])),
     ParamBool('ShadowFlatLines',  True,
        "Draw object with 'Flat lines' style when shadow is enabled."),

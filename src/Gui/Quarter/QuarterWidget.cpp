@@ -227,10 +227,14 @@ public:
     // does; QPainter inside paintGL() is redirected to the framebuffer.
     void paintGL() override
     {
+        // What is drawn here is read back right after, so it is a picture's
+        // frame and no frame for the screen (paintPicture, register 1668).
         QuarterWidget* qw = qobject_cast<QuarterWidget*>(parentWidget());
         if (qw) {
-            QPaintEvent event(rect());
-            QCoreApplication::sendEvent(this, &event);
+            qw->paintPicture([this]() {
+                QPaintEvent event(rect());
+                QCoreApplication::sendEvent(this, &event);
+            });
         }
     }
     void aboutToDestroyGLContext()
@@ -886,11 +890,29 @@ void QuarterWidget::resizeEvent(QResizeEvent* event)
     QGraphicsView::resizeEvent(event);
 }
 
+void QuarterWidget::paintPicture(const std::function<void()>& paint)
+{
+    paint();
+}
+
+bool QuarterWidget::isPainting() const
+{
+    return *PRIVATE(this)->paintdepth > 0;
+}
+
 /*!
   Overridden from QGLWidget to render the scenegraph
 */
 void QuarterWidget::paintEvent(QPaintEvent* event)
 {
+    // Holds the count itself: what runs in a paint may destroy the widget
+    struct Painting
+    {
+        explicit Painting(std::shared_ptr<int> d) : depth(std::move(d)) { ++*depth; }
+        ~Painting() { --*depth; }
+        std::shared_ptr<int> depth;
+    } painting(PRIVATE(this)->paintdepth);
+
     // The frame's `outside` term (Render::FrameOutside) is measured from
     // the backend's side as frame-minus-render, so it also covers what
     // happens between paint events. These spans are what tell the paint

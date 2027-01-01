@@ -506,6 +506,12 @@ on any backend.
   next, and a frame that is only drawn is not there yet. Such a frame that finds
   the ring full of copies still on their way gives up the oldest, whose buffer is
   retired, and queues its own. Row: `GuiWaitFrameShown`.
+  And so does the frame Qt draws to take a picture of the view: the viewport's
+  `grab()` and `grabFramebuffer()`, a `QWidget::render()` of a parent
+  (`View3DInventorViewer::paintPicture`, register 1668). Qt reads the framebuffer
+  right after it, and had the scene before the last change on a GPU that was behind.
+  One asked for from inside a paint of the same view waits for nothing. Row:
+  `GuiGrabShowsItsFrame`.
   **Why not the catch-up alone:** it was tried (2026-12-22). No paint stood still,
   but every highlight was seen one paint later, 33 ms on Intel: the copy was sent
   to the GPU only by the first poll, after the paint.

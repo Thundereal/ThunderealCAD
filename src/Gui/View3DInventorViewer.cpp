@@ -5549,6 +5549,18 @@ void View3DInventorViewer::renderDelayedAnnotations(SoGLRenderAction* glra)
     SoDelayedAnnotationsElement::processDelayedPathsWithPriority(state, glra);
 }
 
+void View3DInventorViewer::paintPicture(const std::function<void()>& paint)
+{
+    // Asked for from inside a paint of this view, it draws as any frame does:
+    // the frame around it is not finished, and is not waited for.
+    if (isPainting()) {
+        paint();
+        return;
+    }
+    const ReadbackFramePacer::ShownWait shownWait(_pimpl->framePacer);
+    paint();
+}
+
 void View3DInventorViewer::actualRedraw()
 {
     QElapsedTimer frameTimer;

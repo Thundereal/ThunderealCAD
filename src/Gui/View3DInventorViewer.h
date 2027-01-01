@@ -1154,6 +1154,11 @@ public Q_SLOTS:
      */
     void redraw(bool force = false) override;
 
+    /// The frame of a picture Qt takes of the view waits for its own copy,
+    /// where frames reach the window as copies, and shows it
+    /// (ReadbackFramePacer::ShownWait, register 1668).
+    void paintPicture(const std::function<void()>& paint) override;
+
 protected:
     static GLenum getInternalTextureFormat();
     void renderScene();

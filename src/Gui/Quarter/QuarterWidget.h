@@ -168,6 +168,15 @@ public:
   void setRedrawRedirect(std::function<void(bool)> fn);
   bool hasRedrawRedirect() const;
 
+  /// Draws the frame of a picture Qt takes of the viewport -- its grab(),
+  /// its grabFramebuffer(), a QWidget::render() of a parent -- by calling
+  /// \a paint, which handles one paint event. Qt reads the framebuffer as
+  /// soon as it returns. For a subclass whose frames may reach the
+  /// framebuffer late.
+  virtual void paintPicture(const std::function<void()>& paint);
+  /// Whether a paint event of this widget is being handled.
+  bool isPainting() const;
+
   virtual void setSceneGraph(SoNode * root);
   virtual SoNode * getSceneGraph() const;
 

@@ -35,6 +35,7 @@
 
 #include <Inventor/SbBasic.h>
 #include <functional>
+#include <memory>
 #include <QList>
 #include <QUrl>
 #include <QtOpenGL.h>
@@ -90,6 +91,8 @@ public:
   bool clearwindow;
   bool addactions;
   bool processdelayqueue;
+  // how many paint events of the widget are being handled, one inside another
+  std::shared_ptr<int> paintdepth = std::make_shared<int>(0);
   // while the event filter hands a Qt mouse event on: the buttons it says
   // are held
   bool inmouseevent = false;

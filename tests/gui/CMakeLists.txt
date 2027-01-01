@@ -4920,6 +4920,17 @@ fc_add_gui_test(GuiEnvironmentBackgroundNoBands_tests_run
                 environment-background-no-bands.py
                 --timeout 180)
 
+# A face with nothing over it is not darkened by the ambient occlusion, where a
+# picture's first row is its top one (Vulkan, Direct3D, Metal) as with OpenGL (1655).
+fc_add_gui_test(GuiAOOpenFace_tests_run ao-open-face.py --timeout 120)
+if(UNIX AND NOT APPLE)
+  fc_add_gui_test(GuiAOOpenFace_vulkan_tests_run ao-open-face.py --timeout 120)
+  set_property(TEST GuiAOOpenFace_vulkan_tests_run APPEND PROPERTY ENVIRONMENT
+               "GT_AO_BACKEND=Vulkan"
+               "FC_BGFX_READBACK_SHARE=0"
+               "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/vulkan-default-named-vulkan.user.cfg")
+endif()
+
 # The background's brightness is a value of its own, the light on the model
 # does not change with it; in the engine's picture, the panel and Cycles (1655).
 fc_add_gui_test(GuiEnvironmentBackgroundBrightness_tests_run

@@ -2238,6 +2238,13 @@ fc_add_gui_test(GuiSketchLeaveEditToolbarEnter_tests_run
 fc_add_gui_test(GuiSketchBoxSelection_tests_run
                 sketch-box-selection.py
                 --timeout 300)
+# ... and with each copy of a frame late: the box it reads out of the window is the one
+# it waited for (register 1638).
+fc_add_gui_test(GuiSketchBoxSelection_copyslow_tests_run
+                sketch-box-selection.py
+                --timeout 300)
+set_property(TEST GuiSketchBoxSelection_copyslow_tests_run APPEND PROPERTY ENVIRONMENT
+             "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=500")
 
 # A box selection under a selection gate takes what the gate allows and
 # leaves the rest out quietly, not one refusal message and beep per face or
@@ -4020,6 +4027,16 @@ fc_add_gui_test(GuiReadbackCopyNoWait_poll0_tests_run
                 readback-copy-no-wait.py --timeout 240)
 set_property(TEST GuiReadbackCopyNoWait_poll0_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=500;FC_BGFX_READBACK_POLL=0;GT_EXPECT_WAIT=1")
+# And who waits for a complete frame (waitFrameComplete) has it in the window after: with
+# copies that take 500 ms, and as fast as they are (register 1638).
+fc_add_gui_test(GuiWaitFrameShown_tests_run
+                wait-frame-shown.py --timeout 240)
+set_property(TEST GuiWaitFrameShown_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=500")
+fc_add_gui_test(GuiWaitFrameShown_noknob_tests_run
+                wait-frame-shown.py --timeout 240)
+set_property(TEST GuiWaitFrameShown_noknob_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
 # ... and what must not come of it, a view one picture behind: after a stream of
 # pointer moves the last picture is there within a second, 200 times. The copies as
 # fast as they are, about as slow as the wait is long, and much slower.

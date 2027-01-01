@@ -82,6 +82,7 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <future>
 #include <map>
 #include <vector>
 #include <tuple>
@@ -137,6 +138,7 @@
 #  define FC_RENDER_MSG(...) Base::Console().Message(__VA_ARGS__)
 #endif
 // and the ones that are diagnostics, by severity
+#include "Environment.h"
 #include "RenderLog.h"
 #include "AdapterName.h"
 
@@ -6102,13 +6104,19 @@ public:
     // plain dot products. CPU cost is a one-off ~2M radiance samples.
     void ensureEnvironment();
 
-    // Build the background cubemap (m_envBgTex) the same environment
-    // is drawn FROM: the base level at kEnvBgSize, then plain box
-    // downsamples all the way to 1x1, which is what the blur factor
-    // slides along. Kept apart from the lighting cube because the two
-    // want different things -- see kEnvBgSize -- and called from
-    // ensureEnvironment, so both are rebuilt by the same invalidation.
-    void buildEnvBackground();
+    /// Have the cube the visible background is read from (m_envBgTex) be
+    /// as soft as Render_PBREnvBlur asks for. Only a view that shows its
+    /// surroundings comes here, and there is work only when they or their
+    /// softness changed: beside the frames, on threads of its own or, in
+    /// the browser, a slice each frame, with the last one or a stand-in
+    /// shown till then (m_envBgComing). With \a wait, for a picture that
+    /// is kept, it is there on return.
+    void ensureEnvBackground(float blur, bool wait);
+    /// The view does not show its surroundings (any more).
+    void releaseEnvBackground();
+    void uploadEnvBackground(const Render::EnvBackdrop::Cube &cube);
+    /// Let go of the surroundings that are, or are being, blurred.
+    void dropEnvBackdrop();
 
     /// Give \a geom its buffers if it has none, and account for the
     /// refusal when the handle pool has none left to give. The draw
@@ -6594,13 +6602,9 @@ public:
     /// u_proj/u_invView).
     ///
     /// How far out of focus it is drawn is Render_PBREnvBlur, read as
-    /// a lens aperture (Render::envBlurAngle) and convolved in by
-    /// spreading taps over the cone it subtends: zero is the map as
-    /// baked, which is the same backdrop the path tracer shows.
-    /// m_envBgTex's mip chain is still what the taps read, but it now
-    /// sizes each tap's footprint to the spacing between taps rather
-    /// than standing in for the blur itself -- which is what a mip was
-    /// bad at, and why a wide setting used to be pixelated.
+    /// a lens aperture (Render::envBlurAngle). The blur is in the cube
+    /// (ensureEnvBackground), not in the shader: sampling it there each
+    /// frame either showed the samples or cost too many of them.
     void submitEnvBackground();
 
     void submitBackground(const Render::Background &bg);
@@ -8268,23 +8272,29 @@ public:
     // megabyte of RGBA16F per view and a one-off prefilter, both paid
     // once when the environment changes rather than per frame.
     static constexpr uint16_t kEnvSize = 128;
-    /// The background map is a second cube, and a sharper one: what
-    /// the lighting map is good at (a prefiltered lobe per roughness)
-    /// is not what a backdrop needs, and its base level is only as big
-    /// as the reflections asked for. 256 a face is the same angular
-    /// resolution the path tracer bakes its world at
-    /// (SceneTranslator::translateWorld, 1024x512 equirect), so at
-    /// blur 0 the two shading models show the SAME backdrop -- which
-    /// is the whole point of the control. Its mips are plain box
-    /// downsamples rather than GGX lobes: they are read as a tap
-    /// footprint, not as a reflection lobe, and box levels cost
-    /// nothing against the 64-sample prefilter the lighting cube pays.
-    static constexpr uint16_t kEnvBgSize = 256;
+    /// The background map is a second cube: what the lighting map is good
+    /// at (a prefiltered lobe per roughness) is not what a backdrop needs,
+    /// which is one softness of the user's choice, as sharp as 256 texels a
+    /// face -- what the path tracer bakes its world at
+    /// (SceneTranslator::translateWorld, 1024x512 equirect), so that the two
+    /// shading models show the SAME backdrop.
+    std::unique_ptr<Render::EnvBackdrop> m_envBackdrop;
+    /// A small one, made sooner, to show until the other is there.
+    std::unique_ptr<Render::EnvBackdrop> m_envBackdropQuick;
+    /// m_envBackdrop is at work, and not to be touched but by stop(), until
+    /// this is ready.
+    std::future<void> m_envBackdropMade;
+    /// The background of this frame is a stand-in: the frame is not complete,
+    /// and another has to follow.
+    bool m_envBgComing = false;
+    /// It is another than in the frame before.
+    bool m_envBgChanged = false;
     bgfx::TextureHandle m_envTex = BGFX_INVALID_HANDLE;
     bgfx::TextureHandle m_envBgTex = BGFX_INVALID_HANDLE;
-    /// Number of mip levels in m_envBgTex, so the blur factor has a
-    /// range to land on.
-    int m_envBgMips = 1;
+    /// Texels along a face of m_envBgTex, and the width of the Gaussian in
+    /// it, in radians; 0 for a stand-in, and where there is none.
+    int m_envBgSize = 0;
+    float m_envBgWidth = 0.0f;
     bgfx::TextureHandle m_dummyEnvTex = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_texEnv = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_pbrParams = BGFX_INVALID_HANDLE;
@@ -11273,6 +11283,9 @@ public:
     /// The last frame's verdict and the counters behind
     /// Renderer::frameComplete / renderedFrames / completeFrames.
     bool lastFrameComplete = false;
+    /// The last frame had a stand-in for its background while the blur of the
+    /// real one is at work: another frame is wanted, to show it.
+    bool backgroundComing = false;
     uint64_t renderedFrameCount = 0;
     uint64_t completeFrameCount = 0;
     Render::RenderStats lastStats;

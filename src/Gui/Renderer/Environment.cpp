@@ -21,9 +21,16 @@
  ***************************************************************************/
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <functional>
+#include <memory>
+#include <thread>
+#include <utility>
+#include <vector>
 
 #include "Environment.h"
+#include "Simd4.h"
 
 namespace Render {
 
@@ -408,6 +415,430 @@ float envBlurAngle(float blur)
     // stated number rather than whatever 256 doublings of a texel
     // happen to land on.
     return 0.25f * kPi * std::pow(2.0f, 8.0f * (blur - 1.0f));
+}
+
+namespace {
+
+/// The face a direction lands on, and where on it.
+int cubeFace(const float d[3], float &u, float &v)
+{
+    const float ax = std::fabs(d[0]), ay = std::fabs(d[1]), az = std::fabs(d[2]);
+    if (ax >= ay && ax >= az) {
+        u = (d[0] > 0.0f ? -d[2] : d[2]) / ax;
+        v = -d[1] / ax;
+        return d[0] > 0.0f ? 0 : 1;
+    }
+    if (ay >= az) {
+        u = d[0] / ay;
+        v = (d[1] > 0.0f ? d[2] : -d[2]) / ay;
+        return d[1] > 0.0f ? 2 : 3;
+    }
+    u = (d[2] > 0.0f ? d[0] : -d[0]) / az;
+    v = -d[1] / az;
+    return d[2] > 0.0f ? 4 : 5;
+}
+
+/// The axes of a face: its middle, and the ways u and v grow.
+struct CubeAxes
+{
+    float middle[3], u[3], v[3];
+};
+
+constexpr CubeAxes cubeAxes[6] = {
+    {{1, 0, 0}, {0, 0, -1}, {0, -1, 0}},
+    {{-1, 0, 0}, {0, 0, 1}, {0, -1, 0}},
+    {{0, 1, 0}, {1, 0, 0}, {0, 0, 1}},
+    {{0, -1, 0}, {1, 0, 0}, {0, 0, -1}},
+    {{0, 0, 1}, {1, 0, 0}, {0, -1, 0}},
+    {{0, 0, -1}, {-1, 0, 0}, {0, -1, 0}},
+};
+
+float dot3(const float a[3], const float b[3])
+{
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+/// The texels of a row (or column) of \a size that a cone touches: \a along
+/// and \a ahead are its axis against the row's way and the face's middle.
+bool coneRange(float along, float ahead, float sinReach, int size, int &first, int &last)
+{
+    first = 0;
+    last = size - 1;
+    const float rest = along * along + ahead * ahead - sinReach * sinReach;
+    if (rest <= 0.0f)
+        return true;
+    // Before the face and not reaching past its horizon, as nearly always:
+    // the tangents of the two ends without an angle.
+    const float side = std::sqrt(rest);
+    const float lowAhead = ahead * side + along * sinReach;
+    const float highAhead = ahead * side - along * sinReach;
+    if (ahead > 0.0f && lowAhead > 0.0f && highAhead > 0.0f) {
+        const float low = (along * side - ahead * sinReach) / lowAhead;
+        const float high = (along * side + ahead * sinReach) / highAhead;
+        if (low >= 1.0f || high <= -1.0f)
+            return false;
+        first = std::max(0, int((std::max(low, -1.0f) * 0.5f + 0.5f) * float(size)));
+        last = std::min(size - 1, int((std::min(high, 1.0f) * 0.5f + 0.5f) * float(size)));
+        return true;
+    }
+    const float length = std::sqrt(along * along + ahead * ahead);
+    const float middle = std::atan2(along, ahead);
+    const float half = std::asin(sinReach / length);
+    const float low = std::max(middle - half, -0.25f * kPi);
+    const float high = std::min(middle + half, 0.25f * kPi);
+    if (low >= high)
+        return false;
+    first = std::max(0, int((std::tan(low) * 0.5f + 0.5f) * size));
+    last = std::min(size - 1, int((std::tan(high) * 0.5f + 0.5f) * size));
+    return true;
+}
+
+/// How many of its own texels the Gaussian of a finished cube is wide, at
+/// least: what a B-spline shows without the texels showing too.
+constexpr float leastTexels = 1.8f;
+/// The same for a cube that only feeds the next one.
+constexpr float levelTexels = 0.7f;
+/// The sharpest Gaussian there is, in the finest cube's texels: read
+/// through a spline that is as sharp as they can be shown.
+constexpr float sharpestTexels = 0.9f;
+/// What a cubic B-spline softens by itself, in texels.
+constexpr float splineTexels = 0.57735f;
+/// What the mean over a texel is as a Gaussian, in texels.
+constexpr float boxTexels = 0.28868f;
+
+/// The mean angle from a texel to the next, in radians.
+float texelAngle(int size)
+{
+    return 0.5f * kPi / float(size);
+}
+
+}  // namespace
+
+void EnvBackdrop::cubeDir(int face, float u, float v, float d[3])
+{
+    const CubeAxes &axes = cubeAxes[face];
+    const float scale = 1.0f / std::sqrt(1.0f + u * u + v * v);
+    for (int i = 0; i < 3; ++i)
+        d[i] = (axes.middle[i] + u * axes.u[i] + v * axes.v[i]) * scale;
+}
+
+float EnvBackdrop::width(float blur)
+{
+    const float aperture = 0.5f * envBlurAngle(blur);
+    const float least = sharpestTexels * texelAngle(Finest);
+    return std::sqrt(aperture * aperture + least * least);
+}
+
+EnvBackdrop::EnvBackdrop(Radiance radianceOf, int finestSize)
+    : radiance(std::move(radianceOf))
+    , finest(finestSize)
+{
+    // The source is a good deal finer than the sharpest cube made of it, which
+    // then is a mean of several texels wherever it stands between them.
+    levels.resize(1);
+    levels.front().cube.size = 2 * finest;
+    levels.front().sigma = boxTexels * texelAngle(2 * finest);
+    for (int size : {256, 192, 128, 96, 64, 48, 32, 24, 16, 12, 8}) {
+        if (size > finest)
+            continue;
+        levels.emplace_back();
+        levels.back().cube.size = size;
+        levels.back().sigma = levelTexels * texelAngle(size);
+    }
+}
+
+void EnvBackdrop::addSource()
+{
+    Level &source = levels.front();
+    source.cube.resize(2 * finest);
+    centres.resize(finest);
+
+    // First one direction in each four texels.
+    stages.push_back({6 * finest, [this](int line) {
+        const int face = line / finest, y = line % finest;
+        for (int x = 0; x < finest; ++x) {
+            float d[3];
+            cubeDir(face, 2.0f * (float(x) + 0.5f) / float(finest) - 1.0f,
+                    2.0f * (float(y) + 0.5f) / float(finest) - 1.0f, d);
+            Texel &t = centres.at(face, x, y);
+            radiance(d, t.c);
+            t.c[3] = 1.0f;
+        }
+    }, {}});
+
+    // Then the texels: between those where they change slowly; each by itself
+    // where they do not; and as the mean of many directions where there is an
+    // edge among them, so that the edge of a light is where it is, and not in
+    // steps of a texel.
+    stages.push_back({6 * finest, [this, &source](int line) {
+        const int face = line / finest, y = line % finest;
+        auto centre = [&](int x, int dy) -> const Texel & {
+            return centres.at(face, std::clamp(x, 0, finest - 1), std::clamp(dy, 0, finest - 1));
+        };
+        for (int x = 0; x < finest; ++x) {
+            float least = 0.0f, most = 0.0f;
+            for (int k = 0; k < 9; ++k) {
+                const float *c = centre(x + k % 3 - 1, y + k / 3 - 1).c;
+                const float sum = c[0] + c[1] + c[2];
+                least = k ? std::min(least, sum) : sum;
+                most = k ? std::max(most, sum) : sum;
+            }
+            const int raster = most > 1.25f * least ? 5 : most > 1.05f * least ? 1 : 0;
+            for (int part = 0; part < 4; ++part) {
+                const int px = 2 * x + (part & 1), py = 2 * y + (part >> 1);
+                Texel &t = source.cube.at(face, px, py);
+                t = {{0.0f, 0.0f, 0.0f, 1.0f}};
+                if (!raster) {
+                    const int sx = part & 1 ? 1 : -1, sy = part >> 1 ? 1 : -1;
+                    const float *a = centre(x, y).c, *b = centre(x + sx, y).c;
+                    const float *c = centre(x, y + sy).c, *e = centre(x + sx, y + sy).c;
+                    for (int i = 0; i < 3; ++i)
+                        t.c[i] = (9.0f * a[i] + 3.0f * (b[i] + c[i]) + e[i]) / 16.0f;
+                    continue;
+                }
+                for (int k = 0; k < raster * raster; ++k) {
+                    const float ix = (float(k % raster) + 0.5f) / float(raster);
+                    const float iy = (float(k / raster) + 0.5f) / float(raster);
+                    float d[3], c[3];
+                    cubeDir(face, (float(px) + ix) / float(finest) - 1.0f,
+                            (float(py) + iy) / float(finest) - 1.0f, d);
+                    radiance(d, c);
+                    for (int i = 0; i < 3; ++i)
+                        t.c[i] += c[i] / float(raster * raster);
+                }
+            }
+        }
+    }, [this, &source] {
+        source.made = true;
+        centres = {};
+    }});
+}
+
+void EnvBackdrop::addSoften(const Level &from, Cube &to, float width, bool forRead,
+                            std::function<void()> after)
+{
+    // One over the distance of each texel of a face: every face has the same.
+    const int fromSize = from.cube.size;
+    struct Places
+    {
+        std::vector<float> place, nearness;
+    };
+    auto places = std::make_shared<Places>();
+    places->place.resize(fromSize);
+    places->nearness.resize(size_t(fromSize) * fromSize);
+    for (int x = 0; x < fromSize; ++x)
+        places->place[x] = 2.0f * (float(x) + 0.5f) / float(fromSize) - 1.0f;
+    for (int y = 0; y < fromSize; ++y) {
+        for (int x = 0; x < fromSize; ++x)
+            places->nearness[size_t(y) * fromSize + x] = 1.0f
+                / std::sqrt(1.0f + places->place[x] * places->place[x]
+                            + places->place[y] * places->place[y]);
+    }
+
+    stages.push_back({6 * to.size, [&from, &to, fromSize, width, forRead, places](int line) {
+        const int size = to.size;
+        const int face = line / size, y = line % size;
+        const float v = 2.0f * (float(y) + 0.5f) / float(size) - 1.0f;
+        for (int x = 0; x < size; ++x) {
+            const float u = 2.0f * (float(x) + 0.5f) / float(size) - 1.0f;
+            float d[3];
+            cubeDir(face, u, v, d);
+            // What is softened already, and what the reading will do, need not
+            // be done here. A texel in a corner of a face is a good deal
+            // smaller than one in the middle.
+            float rest = width * width - from.sigma * from.sigma;
+            if (forRead) {
+                const float texel = splineTexels * 2.0f / float(size)
+                    * std::pow(1.0f + u * u + v * v, -0.75f);
+                rest -= texel * texel;
+            }
+            const float least = 0.5f * texelAngle(fromSize);
+            rest = std::max(rest, least * least);
+            // (1 - r^2 / 20 s^2)^8 is a Gaussian but for its far end, and that
+            // it reaches: cut off, a Gaussian leaves a step, which a light of
+            // any brightness shows.
+            const float reach = std::min(20.0f * rest, 1.9f);
+            const float cosReach = 1.0f - 0.5f * reach;
+            const float sinReach = std::sqrt(std::max(0.0f, 1.0f - cosReach * cosReach));
+            const float scale = 2.0f / reach;
+            F4 sum(0.0f);
+            // Mostly all of it is in the texel's own face.
+            const bool inside = dot3(d, cubeAxes[face].middle)
+                    * (1.0f - std::max(std::fabs(u), std::fabs(v)))
+                >= 1.41422f * sinReach;
+            for (int f = inside ? face : 0, end = inside ? face + 1 : 6; f < end; ++f) {
+                const CubeAxes &axes = cubeAxes[f];
+                const float ahead = dot3(d, axes.middle);
+                const float du = dot3(d, axes.u);
+                const float dv = dot3(d, axes.v);
+                // All on the far side of one of the face's edges.
+                if (ahead - std::max(std::fabs(du), std::fabs(dv)) < -1.41422f * sinReach)
+                    continue;
+                int x0, x1, y0, y1;
+                if (!coneRange(du, ahead, sinReach, fromSize, x0, x1)
+                    || !coneRange(dv, ahead, sinReach, fromSize, y0, y1))
+                    continue;
+                for (int j = y0; j <= y1; ++j) {
+                    const float ahead1 = ahead + dv * places->place[j];
+                    const Texel *t = &from.cube.at(f, x0, j);
+                    const float *n = &places->nearness[size_t(j) * fromSize + x0];
+                    const float *p = &places->place[x0];
+                    for (int i = x0; i <= x1; ++i, ++t, ++n, ++p) {
+                        float w = 1.0f - (1.0f - (ahead1 + du * *p) * *n) * scale;
+                        w = std::max(w, 0.0f);
+                        w *= w;
+                        w *= w;
+                        w *= w;
+                        // times the solid angle of the texel
+                        w *= *n * *n * *n;
+                        sum = sum + F4(w) * F4::load(t->c);
+                    }
+                }
+            }
+            Texel &t = to.at(face, x, y);
+            (sum / F4(std::max(sum.lane(3), 1.0e-30f))).store(t.c);
+        }
+    }, std::move(after)});
+}
+
+void EnvBackdrop::ask(float width)
+{
+    stopped = false;
+    sigma = width;
+    stages.clear();
+    stage = 0;
+    row = 0;
+
+    // No more texels than it takes to show that width, and no sharper than
+    // the finest cube can show.
+    width = std::max(width, sharpestTexels * texelAngle(finest));
+    result.resize(std::clamp(int(std::ceil(leastTexels * 0.5f * kPi / width)), 8, finest));
+    // From the coarsest level that leaves a Gaussian to do as wide as its
+    // texels: the fewest texels to add up for the same answer.
+    size_t last = 0;
+    for (size_t i = 1; i < levels.size(); ++i) {
+        const float spline = splineTexels * texelAngle(result.size);
+        const float rest = width * width - levels[i].sigma * levels[i].sigma - spline * spline;
+        const float least = levelTexels * texelAngle(levels[i].cube.size);
+        if (rest >= least * least)
+            last = i;
+    }
+    if (!levels.front().made)
+        addSource();
+    for (size_t i = 1; i <= last; ++i) {
+        Level &level = levels[i];
+        if (level.made)
+            continue;
+        level.cube.resize(level.cube.size);
+        addSoften(levels[i - 1], level.cube, level.sigma, false, [&level] { level.made = true; });
+    }
+    addSoften(levels[last], result, width, true, {});
+}
+
+bool EnvBackdrop::step(double seconds)
+{
+    const auto start = std::chrono::steady_clock::now();
+    while (stage < stages.size()) {
+        Stage &now = stages[stage];
+        now.make(row++);
+        if (row >= now.rows) {
+            if (now.after)
+                now.after();
+            ++stage;
+            row = 0;
+        }
+        if (std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count()
+            >= seconds)
+            break;
+    }
+    return ready();
+}
+
+bool EnvBackdrop::finish()
+{
+#ifndef __EMSCRIPTEN__
+    const unsigned threads = std::clamp(std::thread::hardware_concurrency() / 2, 1u, 6u);
+    while (stage < stages.size() && !stopped) {
+        Stage &now = stages[stage];
+        auto work = [&] {
+            for (int line = row++; line < now.rows && !stopped; line = row++)
+                now.make(line);
+        };
+        std::vector<std::thread> pool;
+        for (unsigned i = 1; i < threads; ++i)
+            pool.emplace_back(work);
+        work();
+        for (std::thread &thread : pool)
+            thread.join();
+        // Rows that were begun are done, rows that were not are lost count of:
+        // ask() begins the stage anew.
+        if (stopped)
+            break;
+        if (now.after)
+            now.after();
+        ++stage;
+        row = 0;
+    }
+#else
+    while (!step(1.0)) {
+    }
+#endif
+    return ready();
+}
+
+void EnvBackdrop::read(const Cube &cube, const float d[3], float out[3])
+{
+    const int size = cube.size;
+    // The four texels round a direction, over a face's edge too, as the
+    // graphics card filters a cube.
+    auto texel = [&](int face, int x, int y) {
+        if (x >= 0 && x < size && y >= 0 && y < size)
+            return cube.at(face, x, y).c;
+        float e[3], u, v;
+        cubeDir(face, 2.0f * (float(x) + 0.5f) / float(size) - 1.0f,
+                2.0f * (float(y) + 0.5f) / float(size) - 1.0f, e);
+        face = cubeFace(e, u, v);
+        return cube.at(face, std::clamp(int((u * 0.5f + 0.5f) * float(size)), 0, size - 1),
+                       std::clamp(int((v * 0.5f + 0.5f) * float(size)), 0, size - 1)).c;
+    };
+    auto filtered = [&](const float e[3], float weight) {
+        float u, v;
+        const int face = cubeFace(e, u, v);
+        const float x = (u * 0.5f + 0.5f) * float(size) - 0.5f;
+        const float y = (v * 0.5f + 0.5f) * float(size) - 0.5f;
+        const int x0 = int(std::floor(x)), y0 = int(std::floor(y));
+        const float fx = x - float(x0), fy = y - float(y0);
+        const float *a = texel(face, x0, y0), *b = texel(face, x0 + 1, y0);
+        const float *c = texel(face, x0, y0 + 1), *e1 = texel(face, x0 + 1, y0 + 1);
+        for (int i = 0; i < 3; ++i)
+            out[i] += weight
+                * ((a[i] * (1.0f - fx) + b[i] * fx) * (1.0f - fy)
+                   + (c[i] * (1.0f - fx) + e1[i] * fx) * fy);
+    };
+    // A B-spline over four by four texels is four filtered reads.
+    auto split = [size](float place, float at[2], float weight[2]) {
+        const float x = (place * 0.5f + 0.5f) * float(size) - 0.5f;
+        const float cell = std::floor(x), f = x - cell, g = 1.0f - f;
+        const float w0 = g * g * g / 6.0f, w3 = f * f * f / 6.0f;
+        const float w1 = (4.0f - 6.0f * f * f + 3.0f * f * f * f) / 6.0f;
+        weight[0] = w0 + w1;
+        weight[1] = 1.0f - weight[0];
+        const float texels[2] = {cell - 0.5f + w1 / weight[0], cell + 1.5f + w3 / weight[1]};
+        for (int i = 0; i < 2; ++i)
+            at[i] = 2.0f * texels[i] / float(size) - 1.0f;
+    };
+    float u, v, us[2], vs[2], uw[2], vw[2];
+    const int face = cubeFace(d, u, v);
+    split(u, us, uw);
+    split(v, vs, vw);
+    out[0] = out[1] = out[2] = 0.0f;
+    for (int j = 0; j < 2; ++j) {
+        for (int i = 0; i < 2; ++i) {
+            float e[3];
+            cubeDir(face, us[i], vs[j], e);
+            filtered(e, uw[i] * vw[j]);
+        }
+    }
 }
 
 }  // namespace Render

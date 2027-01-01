@@ -4957,6 +4957,22 @@ fc_add_gui_test(GuiEnvironmentBackgroundNoBands_tests_run
                 environment-background-no-bands.py
                 --timeout 180)
 
+# It is blurred beside the frames: a picture that is kept has the blur asked for.
+fc_add_gui_test(GuiEnvironmentBackgroundInTime_tests_run
+                environment-background-in-time.py
+                --timeout 180)
+
+# A view closed, and the program ended, in the middle of that; and the same where the
+# blurred cube cannot be made.
+fc_add_gui_test(GuiEnvironmentBackgroundClosedEarly_tests_run
+                environment-background-closed-early.py
+                --timeout 180)
+fc_add_gui_test(GuiEnvironmentBackgroundNoCube_tests_run
+                environment-background-closed-early.py
+                --timeout 180)
+set_property(TEST GuiEnvironmentBackgroundNoCube_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_NO_ENV_BACKDROP=1")
+
 # A face with nothing over it is not darkened by the ambient occlusion, where a
 # picture's first row is its top one (Vulkan, Direct3D, Metal) as with OpenGL (1655).
 fc_add_gui_test(GuiAOOpenFace_tests_run ao-open-face.py --timeout 120)

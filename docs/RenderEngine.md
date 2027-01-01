@@ -1889,11 +1889,26 @@ them in a sentence each on hover; the reasons are here and in
 Free CC0 panoramas in the right format: <https://polyhaven.com/hdris>.
 
 Expect the **background** to be a soft wash of the image rather than the
-image: `submitEnvBackground` samples the cube at LOD 2 (32x32 per face),
-deliberately, because a backdrop is out of focus and because the blur is
-what lets a small bright source bleed into a gentle falloff instead of
-sitting in the frame as a rectangle. The lighting and the reflections
+image, unless `Render_PBREnvBlur` is 0: a backdrop is out of focus, and the
+blur is what lets a small bright source bleed into a gentle falloff instead
+of sitting in the frame as a rectangle. The lighting and the reflections
 read the sharp levels.
+
+The blur is done **once**, on the processor, and the background then reads
+it: `Render::EnvBackdrop` (`Environment.h`) adds up every texel of the
+surroundings under a Gaussian as wide as the lens aperture `envBlurAngle`
+gives, into a cube with no more texels a face than that width needs (256
+sharp, 66 at 0.6, 8 at 1), and `fs_fc_env` reads the cube through a cubic
+B-spline, four filtered reads a pixel. `ensureEnvBackground` makes it again
+when the environment or the blur changes, and not in the frame: the first
+time for an environment it is up to a second's work for one thread. Threads
+do it, in the browser a slice of 8 ms each frame; till then a stand-in or
+the one before is shown, the frame is not complete and asks for another, and
+a capture waits. Do not move the blur back into the shader. A light can be
+26 times the display's white, or thousands of times in an HDR image, and a
+few samples a pixel leave a streak each on its edge; 32 of them also took 14
+ms a frame at 1920x1080 on an Intel UHD 770. `tests/src/Gui/EnvBackdrop.cpp`
+checks the cube without a graphics card.
 
 #### Where the settings live
 

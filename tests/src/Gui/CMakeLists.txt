@@ -479,6 +479,10 @@ if(TARGET FreeCADGui)
 endif()
 
 if(TARGET FreeCADRenderer)
+    # The blurred background of a Realistic view, without a graphics card.
+    add_executable(EnvBackdrop_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/EnvBackdrop.cpp)
+    target_link_libraries(EnvBackdrop_tests_run gtest_main FreeCADRenderer)
+    add_test(NAME EnvBackdrop_tests_run COMMAND EnvBackdrop_tests_run)
     add_executable(SceneDump_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/SceneDump.cpp)
     target_link_libraries(SceneDump_tests_run gtest_main FreeCADRenderer)
     add_test(NAME SceneDump_tests_run COMMAND SceneDump_tests_run)

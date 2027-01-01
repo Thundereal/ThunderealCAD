@@ -824,6 +824,7 @@ void BGFXView::updateEffect(EffectGroup g, bool want)
 void BGFXView::destroyPrograms()
 {
     m_envBuilt = false;
+    releaseEnvBackground();
     m_hatchVersion = 0;
     sweepHandles(LifeProgram);
 }

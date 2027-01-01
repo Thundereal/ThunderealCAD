@@ -289,6 +289,15 @@ namespace Gui
     const GraphLinkRecord& findRecord(const Gui::ViewProviderDocumentObject* VPDObjectIn, const GraphLinkContainer &containerIn);
     const GraphLinkRecord& findRecord(const RectItem* rectIn, const GraphLinkContainer &containerIn);
     const GraphLinkRecord& findRecord(const std::string &stringIn, const GraphLinkContainer &containerIn);
+    /*! The record of an object, or null where the view has none (register 1653).
+     * For what the program tells of an object: that may come before the object
+     * was announced or after it was deleted, and findRecord() is for a record
+     * that is known to be there.
+     */
+    //@{
+    const GraphLinkRecord* knownRecord(const Gui::ViewProviderDocumentObject* VPDObjectIn, const GraphLinkContainer &containerIn);
+    const GraphLinkRecord* knownRecord(const std::string &stringIn, const GraphLinkContainer &containerIn);
+    //@}
     void eraseRecord(const Gui::ViewProviderDocumentObject* VPDObjectIn, GraphLinkContainer &containerIn);
   }
 }

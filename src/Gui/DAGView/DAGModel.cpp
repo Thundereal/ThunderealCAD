@@ -238,6 +238,12 @@ void Model::setupViewConstants()
 
 void Model::slotNewObject(const ViewProviderDocumentObject &VPDObjectIn)
 {
+  // Twice, if the model is made while the object is being added: the
+  // constructor takes in what the document has, and the object is announced
+  // after that. A second vertex would be one without a record.
+  if (knownRecord(&VPDObjectIn, *graphLink))
+    return;
+
   Vertex virginVertex = boost::add_vertex(*theGraph);
 
   addVertexItemsToScene(virginVertex);
@@ -276,7 +282,12 @@ void Model::slotChangeIcon(const ViewProviderDocumentObject &VPDObjectIn, std::s
 
 void Model::slotDeleteObject(const ViewProviderDocumentObject &VPDObjectIn)
 {
-  Vertex vertex = findRecord(&VPDObjectIn, *graphLink).vertex;
+  // Never announced, if something threw between the making of its view provider
+  // and the word of it: there is nothing to take out.
+  const GraphLinkRecord *record = knownRecord(&VPDObjectIn, *graphLink);
+  if (!record)
+    return;
+  Vertex vertex = record->vertex;
 
   //remove items from scene.
   removeVertexItemsFromScene(vertex);
@@ -313,31 +324,45 @@ void Model::slotChangeObject(const ViewProviderDocumentObject &VPDObjectIn, cons
 //     "Property name is: " <<  name << std::endl <<
 //     "Property type is: " << propertyIn.getTypeId().getName() << std::endl << std::endl;
 
+  // A view provider may write to its object while it is being attached -- a
+  // sketch's, a shape binder's gives it the look of its kind -- and the object is
+  // announced after that. slotNewObject() and updateSlot() then take it in with
+  // the label and the links it has.
+  const GraphLinkRecord *record = knownRecord(&VPDObjectIn, *graphLink);
+  if (!record)
+    return;
+
   //renaming of objects.
   if (std::string("Label") == name)
   {
-    const GraphLinkRecord &record = findRecord(&VPDObjectIn, *graphLink);
-    auto text = (*theGraph)[record.vertex].text.get();
-    text->setPlainText(QString::fromUtf8(record.DObject->Label.getValue()));
+    auto text = (*theGraph)[record->vertex].text.get();
+    text->setPlainText(QString::fromUtf8(record->DObject->Label.getValue()));
   }
   else if (propertyIn.isDerivedFrom(App::PropertyLinkBase::getClassTypeId()))
   {
-    const GraphLinkRecord &record = findRecord(&VPDObjectIn, *graphLink);
-    boost::clear_vertex(record.vertex, *theGraph);
+    boost::clear_vertex(record->vertex, *theGraph);
     graphDirty = true;
   }
 }
 
 void Model::slotInEdit(const ViewProviderDocumentObject& VPDObjectIn)
 {
-  RectItem *rect = (*theGraph)[findRecord(&VPDObjectIn, *graphLink).vertex].rectangle.get();
+  // An edit may start from what the object's making sets off, before the word of it
+  const GraphLinkRecord *record = knownRecord(&VPDObjectIn, *graphLink);
+  if (!record)
+    return;
+  RectItem *rect = (*theGraph)[record->vertex].rectangle.get();
   rect->editingStart();
   this->invalidate();
 }
 
 void Model::slotResetEdit(const ViewProviderDocumentObject& VPDObjectIn)
 {
-  RectItem *rect = (*theGraph)[findRecord(&VPDObjectIn, *graphLink).vertex].rectangle.get();
+  // An edit may end because its object goes, or never have been seen to start
+  const GraphLinkRecord *record = knownRecord(&VPDObjectIn, *graphLink);
+  if (!record)
+    return;
+  RectItem *rect = (*theGraph)[record->vertex].rectangle.get();
   rect->editingFinished();
   this->invalidate();
 }
@@ -398,35 +423,33 @@ void Model::selectionChanged(const SelectionChanges& msg)
     }
   };
 
-  //lambda for getting rectangle.
-  auto getRectangle = [this](const char *in)
+  // A selection is told by names: of a document alone, of an object selected
+  // while it is being made, or of one deleted meanwhile, which the view has not.
+  auto select = [this, highlightConnectorOn, highlightConnectorOff](const char *name, bool on)
   {
-    assert(in);
-    std::string name(in);
-    assert(!name.empty());
-    const GraphLinkRecord &record = findRecord(name, *graphLink);
-    RectItem *rect = (*theGraph)[record.vertex].rectangle.get();
-    assert(rect);
-    return rect;
+    const GraphLinkRecord *record = name ? knownRecord(std::string(name), *graphLink) : nullptr;
+    if (!record)
+      return;
+    RectItem *rect = (*theGraph)[record->vertex].rectangle.get();
+    if (on)
+    {
+      rect->selectionOn();
+      highlightConnectorOn(record->vertex);
+    }
+    else
+    {
+      rect->selectionOff();
+      highlightConnectorOff(record->vertex);
+    }
   };
 
   if (msg.Type == SelectionChanges::AddSelection)
   {
-    if (msg.pObjectName)
-    {
-      RectItem *rect = getRectangle(msg.pObjectName);
-      rect->selectionOn();
-      highlightConnectorOn(findRecord(std::string(msg.pObjectName), *graphLink).vertex);
-    }
+    select(msg.pObjectName, true);
   }
   else if(msg.Type == SelectionChanges::RmvSelection)
   {
-    if (msg.pObjectName)
-    {
-      RectItem *rect = getRectangle(msg.pObjectName);
-      rect->selectionOff();
-      highlightConnectorOff(findRecord(std::string(msg.pObjectName), *graphLink).vertex);
-    }
+    select(msg.pObjectName, false);
   }
   else if(msg.Type == SelectionChanges::SetSelection)
   {
@@ -435,10 +458,7 @@ void Model::selectionChanged(const SelectionChanges& msg)
     auto selections = Gui::Selection().getSelection(msg.pDocName);
     for (const auto &selection : selections)
     {
-      assert(selection.FeatName);
-      RectItem *rect = getRectangle(selection.FeatName);
-      rect->selectionOn();
-      highlightConnectorOn(findRecord(selection.FeatName, *graphLink).vertex);
+      select(selection.FeatName, true);
     }
   }
   else if(msg.Type == SelectionChanges::ClrSelection)

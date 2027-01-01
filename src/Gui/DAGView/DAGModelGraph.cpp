@@ -100,6 +100,20 @@ const GraphLinkRecord& Gui::DAG::findRecord(const std::string &stringIn, const G
   return *it;
 }
 
+const GraphLinkRecord* Gui::DAG::knownRecord(const ViewProviderDocumentObject* VPDObjectIn, const GraphLinkContainer &containerIn)
+{
+  const auto &list = containerIn.get<GraphLinkRecord::ByVPDObject>();
+  auto it = list.find(VPDObjectIn);
+  return it != list.end() ? &*it : nullptr;
+}
+
+const GraphLinkRecord* Gui::DAG::knownRecord(const std::string &stringIn, const GraphLinkContainer &containerIn)
+{
+  const auto &list = containerIn.get<GraphLinkRecord::ByUniqueName>();
+  auto it = list.find(stringIn);
+  return it != list.end() ? &*it : nullptr;
+}
+
 void Gui::DAG::eraseRecord(const ViewProviderDocumentObject* VPDObjectIn, GraphLinkContainer &containerIn)
 {
   using List = GraphLinkContainer::index<GraphLinkRecord::ByVPDObject>::type;

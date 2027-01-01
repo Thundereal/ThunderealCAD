@@ -889,6 +889,34 @@ useHighlightPass(const CoinMaterial & m, int selId, bool highlight)
     return (selId & SoFCRenderer::SelIdFull) && !m.partialhighlight;
 }
 
+/// Whether these are the colors a new part starts with, all but the diffuse
+/// one, and then whether that is a grey. Packed as the scene graph has them.
+Render::Material::PlainPart
+plainColors(uint32_t diffuse, uint32_t specular, uint32_t ambient, uint32_t emissive,
+            float shininess)
+{
+    using Kind = Render::Material::PlainPart;
+    static const App::MaterialAppearance fresh(App::MaterialAppearance::DEFAULT);
+    auto same = [](uint32_t packed, const App::Color &color) {
+        const float c[3] = {color.r, color.g, color.b};
+        for (int i = 0; i < 3; ++i) {
+            const int level = int((packed >> (24 - 8 * i)) & 0xff);
+            if (std::abs(level - int(std::lround(c[i] * 255.0f))) > 1)
+                return false;
+        }
+        return true;
+    };
+    if (!same(specular, fresh.specularColor) || !same(ambient, fresh.ambientColor)
+            || !same(emissive, fresh.emissiveColor)
+            // (the scene graph has it in whole percents)
+            || std::fabs(shininess - fresh.shininess) > 0.0051f)
+        return Kind::NotPlain;
+    const int r = (diffuse >> 24) & 0xff, g = (diffuse >> 16) & 0xff,
+              b = (diffuse >> 8) & 0xff;
+    const int chroma = std::max({r, g, b}) - std::min({r, g, b});
+    return chroma <= 30 ? Kind::PlainGrey : Kind::PlainColored;
+}
+
 /// What a part nobody has given a look is drawn as where the view asks for it
 /// (Material::plainpart). Nobody has when its appearance is the one a new part
 /// starts with, but for one colour: no material, no texture, no value of it
@@ -912,25 +940,7 @@ plainPartKind(const CoinMaterial &m, const Render::Material &res)
             || m.emissivemaps.getNum() || m.occlusionmaps.getNum()
             || m.metallicroughnessmaps.getNum())
         return Kind::NotPlain;
-    static const App::MaterialAppearance fresh(App::MaterialAppearance::DEFAULT);
-    auto same = [](uint32_t packed, const App::Color &color) {
-        const float c[3] = {color.r, color.g, color.b};
-        for (int i = 0; i < 3; ++i) {
-            const int level = int((packed >> (24 - 8 * i)) & 0xff);
-            if (std::abs(level - int(std::lround(c[i] * 255.0f))) > 1)
-                return false;
-        }
-        return true;
-    };
-    if (!same(m.specular, fresh.specularColor) || !same(m.ambient, fresh.ambientColor)
-            || !same(m.emissive, fresh.emissiveColor)
-            // (the scene graph has it in whole percents)
-            || std::fabs(m.shininess - fresh.shininess) > 0.0051f)
-        return Kind::NotPlain;
-    const int r = (m.diffuse >> 24) & 0xff, g = (m.diffuse >> 16) & 0xff,
-              b = (m.diffuse >> 8) & 0xff;
-    const int chroma = std::max({r, g, b}) - std::min({r, g, b});
-    return chroma <= 30 ? Kind::PlainGrey : Kind::PlainColored;
+    return plainColors(m.diffuse, m.specular, m.ambient, m.emissive, m.shininess);
 }
 
 Render::Material
@@ -3318,6 +3328,58 @@ RendererBridge::translatePBRConfig(App::PropertyContainer * view)
     if (envpath.empty())
         envpath = App::GetApplication().Config()["TextureImage"];
     res.envImage = loadParamImage(envpath, false);
+    return res;
+}
+
+App::MaterialAppearance
+RendererBridge::drawnWith(const App::MaterialAppearance & mat, bool wholePart,
+                          float metallic, float roughness,
+                          App::PropertyContainer * view)
+{
+    if (mat.pbr)
+        return mat;
+    const Render::PBRConfig frame = translatePBRConfig(view);
+
+    // In the order the renderer goes by (BGFXView::submit): what the object
+    // states, what the frame does, the look that stands in for none, and what
+    // the Phong values mean.
+    const bool objectsOwn = metallic >= 0.0f || roughness >= 0.0f;
+    if (metallic < 0.0f && frame.metallic > 0.0f)
+        metallic = frame.metallic;
+    if (roughness <= 0.0f && frame.roughness > 0.0f)
+        roughness = frame.roughness;
+    auto packed = [](const App::Color &c) {
+        auto level = [](float v) {
+            return uint32_t(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f));
+        };
+        return (level(c.r) << 24) | (level(c.g) << 16) | (level(c.b) << 8) | 0xffu;
+    };
+    if (frame.plainPartLook && wholePart && !objectsOwn
+            && metallic < 0.0f && roughness <= 0.0f
+            && mat.transparency <= 0.0f && !mat.finish.pattern
+            && !mat.texture.isSet() && mat.image.empty() && mat.imagePath.empty()) {
+        const auto kind = plainColors(packed(mat.diffuseColor), packed(mat.specularColor),
+                                      packed(mat.ambientColor), packed(mat.emissiveColor),
+                                      mat.shininess);
+        if (kind != Render::Material::NotPlain) {
+            const Render::PlainLook look = Render::plainPartLook(kind);
+            metallic = look.metallic;
+            roughness = look.roughness;
+        }
+    }
+
+    App::MaterialAppearance res = metallic < 0.0f && frame.fromSpecular
+        ? App::MaterialAppearance::phongToPbrAsDrawn(mat)
+        : App::MaterialAppearance::phongToPbr(mat);
+    if (metallic >= 0.0f)
+        res.setMetallic(std::min(metallic, 1.0f));
+    if (roughness <= 0.0f && frame.shininessMapping == 1) {
+        const float shininess = std::clamp(mat.shininess, 0.0f, 1.0f);
+        roughness = App::MaterialAppearance::shininessToRoughness(
+                shininess / std::max(1.0f - shininess, 1.0e-4f));
+    }
+    if (roughness > 0.0f)
+        res.setRoughness(std::min(roughness, 1.0f));
     return res;
 }
 

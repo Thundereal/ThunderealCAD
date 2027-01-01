@@ -27,10 +27,15 @@
 #include <QDialog>
 #include <functional>
 #include <memory>
+#include <map>
+#include <optional>
 #include <utility>
 #include <vector>
+#include <QColor>
+#include <QPointer>
 
 #include <FCGlobal.h>
+#include <App/AutoTransaction.h>
 
 namespace App {
 class MaterialAppearance;
@@ -40,6 +45,8 @@ class PropertyAppearanceList;
 }
 
 namespace Gui {
+class ColorButton;
+class View3DInventor;
 class ViewProvider;
 
 namespace Dialog {
@@ -54,6 +61,12 @@ class Ui_DlgMaterialProperties;
  * keeps the result and Cancel restores the appearance the dialog opened
  * on. On a material list the shading model can be toggled between Phong
  * and PBR, converting the stored values so the look survives the switch.
+ *
+ * Where the document's active view is a realistic one, a Phong appearance is
+ * shown as the PBR one it is drawn with there (RendererBridge::drawnWith).
+ * It is changed over to that with the first edit, and not before: looking at
+ * it changes nothing. All edits up to OK are one undo step, unless the caller
+ * has one open.
  */
 class GuiExport DlgMaterialPropertiesImp : public QDialog
 {
@@ -69,14 +82,25 @@ public:
      * dialog cannot write. Each edit is announced by materialChanged(), and
      * getMaterial() is the value as it is then. Cancel puts back the one given
      * and announces that too. The shading model is the owner's, and is not
-     * offered.
+     * offered. With \a drawn, what the view draws the material with, that is
+     * shown, and getMaterial() is of that model from the first edit on: the
+     * owner then has the rest to change over as well.
      */
     //@{
-    void setMaterial(const App::MaterialAppearance &mat);
+    void setMaterial(const App::MaterialAppearance &mat,
+                     const App::MaterialAppearance *drawn = nullptr);
     App::MaterialAppearance getMaterial() const;
     //@}
     QColor diffuseColor() const;
 
+    /// What the realistic view \a view draws this material of \a vp with, as
+    /// a PBR one. \a wholePart: the part has no other look beside it.
+    static App::MaterialAppearance drawnWith(const App::MaterialAppearance &mat, bool wholePart,
+                                             Gui::ViewProvider *vp, View3DInventor *view);
+    /// The active view of the document \a vp is in, where it is a realistic one
+    static View3DInventor *realisticView(Gui::ViewProvider *vp);
+
+    void accept() override;
     void reject() override;
 
 Q_SIGNALS:
@@ -101,6 +125,17 @@ private:
     void updateModeView(bool pbr);
     /// Refresh every control from the first object holding the property
     void syncFromProperty();
+    /// Before an edit: open the undo step, and change over what is shown as it
+    /// is drawn
+    void beforeEdit();
+    /// The same before a color, if that is another than the one shown: closing
+    /// the color picker with Cancel announces the old one
+    bool beforeColor(const ColorButton *button);
+    /// The realistic view all the objects are shown in, if there is one
+    View3DInventor *commonView() const;
+    /// The appearance's entry as the dialog shows it
+    App::MaterialAppearance shownEntry(Gui::ViewProvider *vp,
+                                       const App::PropertyAppearanceList &list, int index) const;
 
 private:
     std::unique_ptr<Ui_DlgMaterialProperties> ui;
@@ -112,6 +147,14 @@ private:
     /// above is the same call on it; and as it was given, for Cancel
     std::unique_ptr<App::PropertyAppearanceList> loose;
     std::unique_ptr<App::PropertyAppearanceList> looseBefore;
+    /// What the view draws that one with, until the first edit
+    std::unique_ptr<App::MaterialAppearance> looseDrawn;
+    /// The realistic view whose drawing is shown, if it is one
+    QPointer<View3DInventor> drawnIn;
+    /// The colors last shown in the buttons or taken from them
+    std::map<const ColorButton*, QColor> shownColors;
+    /// The undo step, where it is this dialog's
+    std::optional<App::AutoTransaction> ownStep;
 };
 
 } // namespace Dialog

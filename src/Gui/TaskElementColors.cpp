@@ -310,10 +310,36 @@ public:
         for(auto item : rows)
             before.push_back(lookOf(qPrintable(item->data(Qt::UserRole+1).value<QString>()),
                                     item->data(Qt::UserRole).value<QColor>()));
+        // A part is kept in one shading model, so an edit that changes this
+        // face over to PBR changes the others over too, each to what a
+        // realistic view draws it with
+        using Dlg = Dialog::DlgMaterialPropertiesImp;
+        std::vector<std::pair<QListWidgetItem*,App::MaterialAppearance>> others;
+        auto view = Dlg::realisticView(vp);
         Dialog::DlgMaterialPropertiesImp dlg("ShapeAppearance", parent);
-        dlg.setMaterial(before.front());
+        if(view && !before.front().pbr) {
+            const auto drawn = Dlg::drawnWith(before.front(), false, vp, view);
+            dlg.setMaterial(before.front(), &drawn);
+        }
+        else
+            dlg.setMaterial(before.front());
         QObject::connect(&dlg, &Dialog::DlgMaterialPropertiesImp::materialChanged, [&]() {
             const App::MaterialAppearance mat = dlg.getMaterial();
+            if(mat.pbr && others.empty()) {
+                for(int i=0;i<ui->elementList->count();++i) {
+                    auto item = ui->elementList->item(i);
+                    std::string sub = qPrintable(item->data(Qt::UserRole+1).value<QString>());
+                    if(!boost::starts_with(sub,"Face")
+                            || ViewProvider::hasHiddenMarker(sub.c_str()))
+                        continue;
+                    auto look = lookOf(sub, item->data(Qt::UserRole).value<QColor>());
+                    if(look.pbr)
+                        continue;
+                    others.emplace_back(item, look);
+                    setRow(item, view ? Dlg::drawnWith(look, false, vp, view)
+                                      : App::MaterialAppearance::phongToPbr(look));
+                }
+            }
             for(auto item : rows)
                 setRow(item, mat);
             apply();
@@ -321,6 +347,8 @@ public:
         if(dlg.exec()!=QDialog::Accepted) {
             // Cancel has given every row the first one's look back; each
             // has its own
+            for(auto &v : others)
+                setRow(v.first, v.second);
             for(size_t i=0;i<rows.size();++i)
                 setRow(rows[i], before[i]);
             apply();

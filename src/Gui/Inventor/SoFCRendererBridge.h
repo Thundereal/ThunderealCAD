@@ -31,6 +31,7 @@ class Property;
 }
 
 namespace App {
+class MaterialAppearance;
 class PropertyContainer;
 }
 
@@ -135,6 +136,16 @@ GuiExport bool translateShaderProgram(const SoNode * node,
 /// properties, RenderParams fallback) into the backend-neutral per-frame
 /// config.
 GuiExport Render::PBRConfig translatePBRConfig(App::PropertyContainer * view);
+
+/// What a realistic view draws the Phong appearance \a mat with, stated as a
+/// PBR one. \a wholePart: the part has this one look, so that a stand-in
+/// (Render_PlainPartLook) may take its place. \a metallic and \a roughness:
+/// what the object states itself (its own Render_Metallic and
+/// Render_Roughness), < 0 for nothing. A PBR appearance is drawn as it is.
+GuiExport App::MaterialAppearance drawnWith(const App::MaterialAppearance & mat,
+                                            bool wholePart, float metallic,
+                                            float roughness,
+                                            App::PropertyContainer * view);
 
 /// Resolve the volumetric lighting settings (Render_Volumetric* view
 /// properties, RenderParams fallback) into the backend-neutral per-frame

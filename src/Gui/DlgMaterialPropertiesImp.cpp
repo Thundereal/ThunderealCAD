@@ -22,12 +22,16 @@
 
 #include "PreCompiled.h"
 
+#include <App/Application.h>
 #include <App/PropertyStandard.h>
 #include <App/PropertyAppearance.h>
 
 #include "DlgMaterialPropertiesImp.h"
 #include "ui_DlgMaterialProperties.h"
-#include "ViewProvider.h"
+#include "Document.h"
+#include "Inventor/SoFCRendererBridge.h"
+#include "View3DInventor.h"
+#include "ViewProviderDocumentObject.h"
 
 
 using namespace Gui::Dialog;
@@ -70,6 +74,7 @@ DlgMaterialPropertiesImp::DlgMaterialPropertiesImp(const std::string& mat, QWidg
     // Until setViewProviders() finds a material list to toggle
     ui->shadingModelLabel->hide();
     ui->shadingModel->hide();
+    ui->differentLooks->hide();
     updateModeView(false);
 }
 
@@ -129,39 +134,134 @@ void DlgMaterialPropertiesImp::updateModeView(bool pbr)
     ui->textLabel3->setText(pbr ? tr("Specular tint:") : tr("Specular color:"));
 }
 
+namespace
+{
+bool hasOneLook(const App::PropertyAppearanceList& list)
+{
+    const int count = list.getSize();
+    for (int i = 1; i < count; ++i) {
+        if (list.getMaterial(i) != list.getMaterial(0))
+            return false;
+    }
+    return true;
+}
+}  // namespace
+
+Gui::View3DInventor* DlgMaterialPropertiesImp::realisticView(Gui::ViewProvider* vp)
+{
+    auto* docVp = Base::freecad_dynamic_cast<ViewProviderDocumentObject>(vp);
+    auto* doc = docVp ? docVp->getDocument() : nullptr;
+    auto* view = doc ? qobject_cast<View3DInventor*>(doc->getActiveView()) : nullptr;
+    return view && view->hasRealisticShading() ? view : nullptr;
+}
+
+App::MaterialAppearance DlgMaterialPropertiesImp::drawnWith(const App::MaterialAppearance& mat,
+                                                            bool wholePart, Gui::ViewProvider* vp,
+                                                            View3DInventor* view)
+{
+    auto stated = [vp](const char* name) {
+        auto* prop = Base::freecad_dynamic_cast<App::PropertyFloat>(vp->getPropertyByName(name));
+        return prop ? float(prop->getValue()) : -1.0f;
+    };
+    return RendererBridge::drawnWith(mat, wholePart, stated("Render_Metallic"),
+                                     stated("Render_Roughness"), view);
+}
+
+App::MaterialAppearance DlgMaterialPropertiesImp::shownEntry(
+        Gui::ViewProvider* vp, const App::PropertyAppearanceList& list, int index) const
+{
+    App::MaterialAppearance mat = list.getMaterial(index);
+    if (list.isPBR() || !drawnIn)
+        return mat;
+    return drawnWith(mat, hasOneLook(list), vp, drawnIn);
+}
+
+Gui::View3DInventor* DlgMaterialPropertiesImp::commonView() const
+{
+    // Parts of several documents have no one view to go by
+    auto* view = Objects.empty() ? nullptr : realisticView(Objects.front());
+    for (auto vp : Objects) {
+        if (realisticView(vp) != view)
+            return nullptr;
+    }
+    return view;
+}
+
+void DlgMaterialPropertiesImp::beforeEdit()
+{
+    // A plain material's dialog stays open beside other work and takes no step
+    if (!loose && material == "ShapeAppearance" && !ownStep
+            && !App::GetApplication().getActiveTransaction()) {
+        // (one that takes in what changes in a view provider alone)
+        ownStep.emplace(QT_TRANSLATE_NOOP("Command", "Edit appearance"), false, true);
+    }
+    if (looseDrawn) {
+        loose->setValue(*looseDrawn);
+        looseDrawn.reset();
+    }
+    if (!drawnIn)
+        return;
+    for (auto vp : Objects) {
+        auto* list = listProperty(vp);
+        if (!list || list->isPBR())
+            continue;
+        std::vector<App::MaterialAppearance> values;
+        for (int i = 0, count = list->getSize(); i < count; ++i)
+            values.push_back(shownEntry(vp, *list, i));
+        list->setValues(std::move(values));
+    }
+}
+
+bool DlgMaterialPropertiesImp::beforeColor(const ColorButton* button)
+{
+    QColor& last = shownColors[button];
+    if (last == button->color())
+        return false;
+    last = button->color();
+    beforeEdit();
+    return true;
+}
+
 void DlgMaterialPropertiesImp::syncFromProperty()
 {
-    auto setButton = [](ColorButton* button, const App::Color& color) {
+    auto setButton = [this](ColorButton* button, const App::Color& color) {
         button->setColor(QColor(int(color.r * 255.0f), int(color.g * 255.0f),
                                 int(color.b * 255.0f)));
+        shownColors[button] = button->color();
     };
+    ui->differentLooks->hide();
+    for (auto vp : Objects) {
+        auto* list = listProperty(vp);
+        if (list && !hasOneLook(*list))
+            ui->differentLooks->show();
+    }
     auto setSpin = [](QSpinBox* spin, float value) {
         QSignalBlocker block(spin);
         spin->setValue(int(100.0f * value + 0.5f));
     };
     if (loose) {
-        const bool pbr = loose->isPBR();
-        App::MaterialAppearance mat = loose->getMaterial(0);
+        const bool pbr = loose->isPBR() || looseDrawn;
+        App::MaterialAppearance mat = looseDrawn ? *looseDrawn : loose->getMaterial(0);
         setButton(ui->ambientColor, mat.ambientColor);
         setButton(ui->diffuseColor, mat.diffuseColor);
         setButton(ui->emissiveColor, mat.emissiveColor);
         setButton(ui->specularColor, mat.specularColor);
         setSpin(ui->shininess, loose->getPhongMaterial(0).shininess);
-        setSpin(ui->metallic, loose->getMetallic(0));
-        setSpin(ui->roughness, loose->getRoughness(0));
+        setSpin(ui->metallic, mat.getMetallic());
+        setSpin(ui->roughness, mat.getRoughness());
         updateModeView(pbr);
         return;
     }
     for (auto vp : Objects) {
         if (auto* list = listProperty(vp)) {
-            const bool pbr = list->isPBR();
+            // The raw entry-0 slots: in PBR mode the diffuse IS the base
+            // colour and the specular rgb the tint
+            App::MaterialAppearance mat = shownEntry(vp, *list, 0);
+            const bool pbr = mat.pbr;
             {
                 QSignalBlocker block(ui->shadingModel);
                 ui->shadingModel->setCurrentIndex(pbr ? 1 : 0);
             }
-            // The raw entry-0 slots: in PBR mode the diffuse IS the base
-            // colour and the specular rgb the tint
-            App::MaterialAppearance mat = list->getMaterial(0);
             setButton(ui->ambientColor, mat.ambientColor);
             setButton(ui->diffuseColor, mat.diffuseColor);
             setButton(ui->emissiveColor, mat.emissiveColor);
@@ -169,8 +269,8 @@ void DlgMaterialPropertiesImp::syncFromProperty()
             // Each reading works in either mode, so nothing stale shows
             // after a toggle
             setSpin(ui->shininess, list->getPhongMaterial(0).shininess);
-            setSpin(ui->metallic, list->getMetallic(0));
-            setSpin(ui->roughness, list->getRoughness(0));
+            setSpin(ui->metallic, mat.getMetallic());
+            setSpin(ui->roughness, mat.getRoughness());
             updateModeView(pbr);
             return;
         }
@@ -194,6 +294,9 @@ void DlgMaterialPropertiesImp::syncFromProperty()
 void DlgMaterialPropertiesImp::onShadingModelActivated(int index)
 {
     const bool pbr = index == 1;
+    // Phong is asked for by name: from now on that is what is shown
+    drawnIn = pbr ? commonView() : nullptr;
+    beforeEdit();
     for (auto vp : Objects) {
         if (auto* list = listProperty(vp))
             list->convertPBR(pbr);
@@ -216,6 +319,8 @@ void DlgMaterialPropertiesImp::onShadingModelActivated(int index)
  */
 void DlgMaterialPropertiesImp::onAmbientColorChanged()
 {
+    if (!beforeColor(ui->ambientColor))
+        return;
     QColor col = ui->ambientColor->color();
     float r = (float)col.red() / 255.0f;
     float g = (float)col.green() / 255.0f;
@@ -238,6 +343,8 @@ void DlgMaterialPropertiesImp::onAmbientColorChanged()
  */
 void DlgMaterialPropertiesImp::onDiffuseColorChanged()
 {
+    if (!beforeColor(ui->diffuseColor))
+        return;
     QColor col = ui->diffuseColor->color();
     float r = (float)col.red() / 255.0f;
     float g = (float)col.green() / 255.0f;
@@ -264,6 +371,8 @@ void DlgMaterialPropertiesImp::onDiffuseColorChanged()
  */
 void DlgMaterialPropertiesImp::onEmissiveColorChanged()
 {
+    if (!beforeColor(ui->emissiveColor))
+        return;
     QColor col = ui->emissiveColor->color();
     float r = (float)col.red() / 255.0f;
     float g = (float)col.green() / 255.0f;
@@ -287,6 +396,8 @@ void DlgMaterialPropertiesImp::onEmissiveColorChanged()
  */
 void DlgMaterialPropertiesImp::onSpecularColorChanged()
 {
+    if (!beforeColor(ui->specularColor))
+        return;
     QColor col = ui->specularColor->color();
     float r = (float)col.red() / 255.0f;
     float g = (float)col.green() / 255.0f;
@@ -313,6 +424,7 @@ void DlgMaterialPropertiesImp::onSpecularColorChanged()
  */
 void DlgMaterialPropertiesImp::onShininessValueChanged(int sh)
 {
+    beforeEdit();
     float shininess = (float)sh / 100.0f;
     for (auto vp : Objects) {
         if (auto* list = listProperty(vp)) {
@@ -330,6 +442,7 @@ void DlgMaterialPropertiesImp::onShininessValueChanged(int sh)
  */
 void DlgMaterialPropertiesImp::onMetallicValueChanged(int value)
 {
+    beforeEdit();
     float metallic = (float)value / 100.0f;
     for (auto vp : Objects) {
         if (auto* list = listProperty(vp)) {
@@ -348,6 +461,7 @@ void DlgMaterialPropertiesImp::onMetallicValueChanged(int value)
  */
 void DlgMaterialPropertiesImp::onRoughnessValueChanged(int value)
 {
+    beforeEdit();
     float roughness = (float)value / 100.0f;
     for (auto vp : Objects) {
         if (auto* list = listProperty(vp)) {
@@ -361,6 +475,12 @@ void DlgMaterialPropertiesImp::onRoughnessValueChanged(int value)
     });
 }
 
+void DlgMaterialPropertiesImp::accept()
+{
+    ownStep.reset();
+    QDialog::accept();
+}
+
 void DlgMaterialPropertiesImp::editLoose(
         const std::function<void(App::PropertyAppearanceList &)> &edit)
 {
@@ -370,12 +490,16 @@ void DlgMaterialPropertiesImp::editLoose(
     Q_EMIT materialChanged();
 }
 
-void DlgMaterialPropertiesImp::setMaterial(const App::MaterialAppearance &mat)
+void DlgMaterialPropertiesImp::setMaterial(const App::MaterialAppearance &mat,
+                                           const App::MaterialAppearance *drawn)
 {
     loose = std::make_unique<App::PropertyAppearanceList>();
     loose->setValue(mat);
     looseBefore = std::make_unique<App::PropertyAppearanceList>();
     looseBefore->setValue(mat);
+    looseDrawn.reset();
+    if (drawn && !mat.pbr)
+        looseDrawn = std::make_unique<App::MaterialAppearance>(*drawn);
     // The mode is the list's the material is kept in, not this value's
     ui->shadingModelLabel->hide();
     ui->shadingModel->hide();
@@ -408,6 +532,7 @@ void DlgMaterialPropertiesImp::setViewProviders(const std::vector<Gui::ViewProvi
     ui->shadingModelLabel->setVisible(haveList);
     ui->shadingModel->setVisible(haveList);
 
+    drawnIn = commonView();
     syncFromProperty();
 }
 
@@ -421,6 +546,9 @@ void DlgMaterialPropertiesImp::reject()
         if (App::Property* prop = vp->getPropertyByName(material.c_str()))
             prop->Paste(*copy);
     }
+    if (ownStep)
+        ownStep->close(true);
+    ownStep.reset();
     if (loose && looseBefore) {
         loose->Paste(*looseBefore);
         Q_EMIT materialChanged();

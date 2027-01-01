@@ -4878,6 +4878,15 @@ fc_add_gui_test(GuiViewCellCloseKeepsThePicture_tests_run
                 view-cell-close-keeps-the-picture.py
                 --timeout 240)
 
+# A view at rest paints nothing in any draw style, with a render backend and without
+# (register 1685).
+fc_add_gui_test(GuiDrawStylesComeToRest_tests_run
+                draw-styles-come-to-rest.py --timeout 240)
+fc_add_gui_test(GuiDrawStylesComeToRest_nobackend_tests_run
+                draw-styles-come-to-rest.py --timeout 240)
+set_property(TEST GuiDrawStylesComeToRest_nobackend_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_BACKEND=none")
+
 # A change of the 3D view's background pattern asks the view to draw again.
 fc_add_gui_test(GuiViewBackgroundPatternRedraw_tests_run
                 view-background-pattern-redraw.py

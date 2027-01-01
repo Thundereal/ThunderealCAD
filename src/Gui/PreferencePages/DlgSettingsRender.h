@@ -178,6 +178,8 @@ private:
     Gui::PrefCheckBox *GroundReflection = nullptr;
     QLabel *labelGroundReflectionIntensity = nullptr;
     Gui::PrefDoubleSpinBox *GroundReflectionIntensity = nullptr;
+    QLabel *labelGroundReflectionIntensityClassic = nullptr;
+    Gui::PrefDoubleSpinBox *GroundReflectionIntensityClassic = nullptr;
 
     // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupExternalshadingCycles = nullptr;
@@ -242,6 +244,7 @@ private:
         double SunDiscSize;
         bool GroundReflection;
         double GroundReflectionIntensity;
+        double GroundReflectionIntensityClassic;
         long CyclesSamples;
         double CyclesTimeLimit;
         bool CyclesDenoise;

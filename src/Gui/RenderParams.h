@@ -2209,12 +2209,26 @@ public:
     //@{
     /// Accessor for parameter GroundReflectionIntensity
     ///
-    /// Blend factor of the mirrored model on the ground plane.
+    /// How strong the mirrored model shows on the ground in Realistic shading,
+    /// from 0 (not at all) to 1 (like the model itself).
     static double getGroundReflectionIntensity();
     static const double & defaultGroundReflectionIntensity();
     static void removeGroundReflectionIntensity();
     static void setGroundReflectionIntensity(const double &v);
     static const char *docGroundReflectionIntensity();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter GroundReflectionIntensityClassic
+    ///
+    /// How strong the mirrored model shows on the ground in Classic and Matcap
+    /// shading, from 0 (not at all) to 1 (like the model itself).
+    static double getGroundReflectionIntensityClassic();
+    static const double & defaultGroundReflectionIntensityClassic();
+    static void removeGroundReflectionIntensityClassic();
+    static void setGroundReflectionIntensityClassic(const double &v);
+    static const char *docGroundReflectionIntensityClassic();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)

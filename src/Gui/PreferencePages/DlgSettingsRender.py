@@ -157,6 +157,7 @@ ParamGroup = (
     ('Ground reflection', [_RenderParams[name] for name in (
         'GroundReflection',
         'GroundReflectionIntensity',
+        'GroundReflectionIntensityClassic',
     )]),
 
     ('External shading (Cycles)', [_RenderParams[name] for name in (

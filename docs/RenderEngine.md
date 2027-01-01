@@ -2654,7 +2654,9 @@ show it as a backdrop (`pbrActive` gates both).
 | `LightDirection*`, `LightSpot`, `LightPosition*` | Y | Y | - | Y |
 | `LightCutOffAngle`, `LightDropOffRate` | Y | Y | - | Y |
 | `SunDisc`, `SunDiscSize` | Y | Y | - | - |
-| `GroundReflection`, `GroundReflectionIntensity` | Y | Y | Y | - |
+| `GroundReflection` | Y | Y | Y | - |
+| `GroundReflectionIntensity` | - | Y | - | - |
+| `GroundReflectionIntensityClassic` | Y | - | Y | - |
 
 Matcap reads no light of any kind -- form must read the same wherever
 the light sits, which is the point of it. `SunDisc` is a backdrop

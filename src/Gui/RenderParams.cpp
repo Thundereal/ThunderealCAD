@@ -208,6 +208,7 @@ public:
     std::atomic<double> SunDiscSize;
     std::atomic<bool> GroundReflection;
     std::atomic<double> GroundReflectionIntensity;
+    std::atomic<double> GroundReflectionIntensityClassic;
     std::string CyclesDevice;
     std::atomic<long> CyclesSamples;
     std::atomic<double> CyclesTimeLimit;
@@ -533,6 +534,8 @@ public:
         funcs["GroundReflection"] = &RenderParamsP::updateGroundReflection;
         GroundReflectionIntensity = this->handle->GetFloat("GroundReflectionIntensity", 0.4);
         funcs["GroundReflectionIntensity"] = &RenderParamsP::updateGroundReflectionIntensity;
+        GroundReflectionIntensityClassic = this->handle->GetFloat("GroundReflectionIntensityClassic", 0.15);
+        funcs["GroundReflectionIntensityClassic"] = &RenderParamsP::updateGroundReflectionIntensityClassic;
         CyclesDevice = this->handle->GetASCII("CyclesDevice", "CPU");
         funcs["CyclesDevice"] = &RenderParamsP::updateCyclesDevice;
         CyclesSamples = this->handle->GetInt("CyclesSamples", 256);
@@ -1189,6 +1192,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateGroundReflectionIntensity(RenderParamsP *self) {
         self->GroundReflectionIntensity = self->handle->GetFloat("GroundReflectionIntensity", 0.4);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateGroundReflectionIntensityClassic(RenderParamsP *self) {
+        self->GroundReflectionIntensityClassic = self->handle->GetFloat("GroundReflectionIntensityClassic", 0.15);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateCyclesDevice(RenderParamsP *self) {
@@ -2094,7 +2101,12 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "settings (color, size, texture) from the shadow group."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "GroundReflectionIntensity", "GroundReflectionIntensity", App::ParamInfo::Float, 0.4)
         .setTitle("Reflection intensity")
-        .setDoc("Blend factor of the mirrored model on the ground plane."),
+        .setDoc("How strong the mirrored model shows on the ground in Realistic shading,\n"
+"from 0 (not at all) to 1 (like the model itself)."),
+    App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "GroundReflectionIntensityClassic", "GroundReflectionIntensityClassic", App::ParamInfo::Float, 0.15)
+        .setTitle("Reflection intensity in Classic")
+        .setDoc("How strong the mirrored model shows on the ground in Classic and Matcap\n"
+"shading, from 0 (not at all) to 1 (like the model itself)."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "CyclesDevice", "CyclesDevice", App::ParamInfo::String, "CPU")
         .setTitle("Cycles device")
         .setDoc("Device the path tracer runs on: 'CPU' always works; 'CUDA', 'OPTIX' or\n"
@@ -6706,7 +6718,8 @@ void RenderParams::removeGroundReflection() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docGroundReflectionIntensity() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Blend factor of the mirrored model on the ground plane.");
+"How strong the mirrored model shows on the ground in Realistic shading,\n"
+"from 0 (not at all) to 1 (like the model itself).");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -6729,6 +6742,35 @@ void RenderParams::setGroundReflectionIntensity(const double &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void RenderParams::removeGroundReflectionIntensity() {
     instance()->handle->RemoveFloat("GroundReflectionIntensity");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *RenderParams::docGroundReflectionIntensityClassic() {
+    return QT_TRANSLATE_NOOP("RenderParams",
+"How strong the mirrored model shows on the ground in Classic and Matcap\n"
+"shading, from 0 (not at all) to 1 (like the model itself).");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+double RenderParams::getGroundReflectionIntensityClassic() {
+    return instance()->GroundReflectionIntensityClassic.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & RenderParams::defaultGroundReflectionIntensityClassic() {
+    const static double def = 0.15;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::setGroundReflectionIntensityClassic(const double &v) {
+    instance()->handle->SetFloat("GroundReflectionIntensityClassic",v);
+    instance()->GroundReflectionIntensityClassic = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::removeGroundReflectionIntensityClassic() {
+    instance()->handle->RemoveFloat("GroundReflectionIntensityClassic");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

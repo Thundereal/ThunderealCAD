@@ -6571,6 +6571,9 @@ void Gui::initRenderProperties(App::PropertyContainer *view)
     _renderParam<App::PropertyFloat>(view, "GroundReflectionIntensity",
             RenderParams::docGroundReflectionIntensity(),
             RenderParams::getGroundReflectionIntensity());
+    _renderParam<App::PropertyFloat>(view, "GroundReflectionIntensityClassic",
+            RenderParams::docGroundReflectionIntensityClassic(),
+            RenderParams::getGroundReflectionIntensityClassic());
 
     // The External shading model's Cycles session options
     // (docs/CyclesIntegration.md phase 4), materialized only where the

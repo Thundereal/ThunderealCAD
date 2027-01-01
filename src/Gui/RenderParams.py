@@ -2053,7 +2053,15 @@ Params = [
         "switch is needed -- and the ground keeps its own appearance\n"
         "settings (color, size, texture) from the shadow group."),
     ParamFloat('GroundReflectionIntensity',  0.4, title='Reflection intensity',
-        doc="Blend factor of the mirrored model on the ground plane."),
+        doc="How strong the mirrored model shows on the ground in Realistic shading,\n"
+            "from 0 (not at all) to 1 (like the model itself)."),
+    # Its own number: the same share of the mirrored model stands out about
+    # twice as much in Classic, whose picture is not toned down the way a
+    # Realistic one is, and then reads as a second model below the first.
+    ParamFloat('GroundReflectionIntensityClassic',  0.15,
+        title='Reflection intensity in Classic',
+        doc="How strong the mirrored model shows on the ground in Classic and Matcap\n"
+            "shading, from 0 (not at all) to 1 (like the model itself)."),
     # The long form, kept here; the documentation shown is the short one below.
     # Compute device type the External shading model path traces
     # on, as Gui.cyclesDevices() names them: 'CPU' always works, and

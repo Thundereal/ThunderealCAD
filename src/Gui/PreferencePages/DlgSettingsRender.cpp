@@ -763,6 +763,20 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     GroundReflectionIntensity->setEntryName("GroundReflectionIntensity");
     GroundReflectionIntensity->setParamGrpPath("View/Render");
 
+    // Auto generated code (Tools/params_utils.py:widgets_init)
+    layoutRow = new QHBoxLayout();
+
+    // Auto generated code (Tools/params_utils.py:widgets_init)
+    layoutGroundreflection->addLayout(layoutRow);
+    labelGroundReflectionIntensityClassic = new QLabel(this);
+    layoutRow->addWidget(labelGroundReflectionIntensityClassic);
+    GroundReflectionIntensityClassic = new Gui::PrefDoubleSpinBox(this);
+    layoutRow->addWidget(GroundReflectionIntensityClassic);
+    GroundReflectionIntensityClassic->setRange(-1e9, 1e9);
+    GroundReflectionIntensityClassic->setValue(Gui::RenderParams::defaultGroundReflectionIntensityClassic());
+    GroundReflectionIntensityClassic->setEntryName("GroundReflectionIntensityClassic");
+    GroundReflectionIntensityClassic->setParamGrpPath("View/Render");
+
 
     // Auto generated code (Tools/params_utils.py:widgets_init)
     groupExternalshadingCycles = new QGroupBox(this);
@@ -912,6 +926,7 @@ void DlgSettingsRender::saveSettings()
     SunDiscSize->onSave();
     GroundReflection->onSave();
     GroundReflectionIntensity->onSave();
+    GroundReflectionIntensityClassic->onSave();
     CyclesDevice->onSave();
     CyclesSamples->onSave();
     CyclesTimeLimit->onSave();
@@ -968,6 +983,7 @@ void DlgSettingsRender::loadSettings()
     SunDiscSize->onRestore();
     GroundReflection->onRestore();
     GroundReflectionIntensity->onRestore();
+    GroundReflectionIntensityClassic->onRestore();
     CyclesDevice->onRestore();
     CyclesSamples->onRestore();
     CyclesTimeLimit->onRestore();
@@ -1133,6 +1149,9 @@ void DlgSettingsRender::retranslateUi()
     GroundReflectionIntensity->setToolTip(Gui::wrapDocToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docGroundReflectionIntensity())));
     labelGroundReflectionIntensity->setText(QObject::tr("Reflection intensity"));
     labelGroundReflectionIntensity->setToolTip(GroundReflectionIntensity->toolTip());
+    GroundReflectionIntensityClassic->setToolTip(Gui::wrapDocToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docGroundReflectionIntensityClassic())));
+    labelGroundReflectionIntensityClassic->setText(QObject::tr("Reflection intensity in Classic"));
+    labelGroundReflectionIntensityClassic->setToolTip(GroundReflectionIntensityClassic->toolTip());
     groupExternalshadingCycles->setTitle(QObject::tr("External shading (Cycles)"));
     CyclesDevice->setToolTip(Gui::wrapDocToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docCyclesDevice())));
     labelCyclesDevice->setText(QObject::tr("Cycles device"));
@@ -1212,6 +1231,7 @@ void DlgSettingsRender::snapshot()
     synced.SunDiscSize = RenderParams::getSunDiscSize();
     synced.GroundReflection = RenderParams::getGroundReflection();
     synced.GroundReflectionIntensity = RenderParams::getGroundReflectionIntensity();
+    synced.GroundReflectionIntensityClassic = RenderParams::getGroundReflectionIntensityClassic();
     synced.CyclesSamples = RenderParams::getCyclesSamples();
     synced.CyclesTimeLimit = RenderParams::getCyclesTimeLimit();
     synced.CyclesDenoise = RenderParams::getCyclesDenoise();
@@ -1307,6 +1327,8 @@ void DlgSettingsRender::onParamChanged(const char *sReason)
         setViewProperty<App::PropertyBool>(mode, "Render_GroundReflection", synced.GroundReflection);
         synced.GroundReflectionIntensity = RenderParams::getGroundReflectionIntensity();
         setViewProperty<App::PropertyFloat>(mode, "Render_GroundReflectionIntensity", synced.GroundReflectionIntensity);
+        synced.GroundReflectionIntensityClassic = RenderParams::getGroundReflectionIntensityClassic();
+        setViewProperty<App::PropertyFloat>(mode, "Render_GroundReflectionIntensityClassic", synced.GroundReflectionIntensityClassic);
         synced.CyclesSamples = RenderParams::getCyclesSamples();
         setViewProperty<App::PropertyInteger>(mode, "Cycles_Samples", synced.CyclesSamples);
         synced.CyclesTimeLimit = RenderParams::getCyclesTimeLimit();
@@ -1627,6 +1649,14 @@ void DlgSettingsRender::onParamChanged(const char *sReason)
         synced.GroundReflectionIntensity = RenderParams::getGroundReflectionIntensity();
         if (mode != 0)
             setViewProperty<App::PropertyFloat>(mode, "Render_GroundReflectionIntensity", synced.GroundReflectionIntensity);
+        return;
+    }
+    if (boost::equals(sReason, "GroundReflectionIntensityClassic")) {
+        if (synced.GroundReflectionIntensityClassic == RenderParams::getGroundReflectionIntensityClassic())
+            return;
+        synced.GroundReflectionIntensityClassic = RenderParams::getGroundReflectionIntensityClassic();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_GroundReflectionIntensityClassic", synced.GroundReflectionIntensityClassic);
         return;
     }
     if (boost::equals(sReason, "CyclesSamples")) {

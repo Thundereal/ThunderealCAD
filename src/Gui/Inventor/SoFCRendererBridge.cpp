@@ -2879,10 +2879,17 @@ RendererBridge::translateLightConfig(SoState * state, App::PropertyContainer * v
             bumppath = ViewParams::getShadowGroundBumpMap();
         }
         res.groundBumpMap = loadParamImage(bumppath, true);
-        res.groundReflectionIntensity =
-            float(viewParamOverride<App::PropertyFloat>(
+        // Classic and Matcap have a number of their own; the backend is
+        // told the one that holds for what this view shows.
+        const bool realistic = viewParamOverride<App::PropertyBool>(
+                view, "Render", "PBR", RenderParams::getPBR());
+        res.groundReflectionIntensity = float(realistic
+            ? viewParamOverride<App::PropertyFloat>(
                 view, "Render", "GroundReflectionIntensity",
-                RenderParams::getGroundReflectionIntensity()));
+                RenderParams::getGroundReflectionIntensity())
+            : viewParamOverride<App::PropertyFloat>(
+                view, "Render", "GroundReflectionIntensityClassic",
+                RenderParams::getGroundReflectionIntensityClassic()));
     }
     // The visible sun disc is a render-engine extra like the ground
     // reflection (no Coin counterpart).

@@ -14,6 +14,7 @@
 #include "fc_line_sdf.sh"
 #include "fc_matrix.sh"
 #include "fc_openpbr.sh"
+#include "fc_screen.sh"
 
 #ifdef FC_USER_MATERIAL
 void fcUserMaterialInputs(inout FcOpenPbr m, FcMtlxGeom g);
@@ -185,8 +186,9 @@ void main()
 	vec2 disp = (T.xy - d.xy) * thick;
 	float persp = FC_MTX(u_proj, 2, 3) != 0.0
 		? 1.0 / max(-v_vpos.z, 1.0e-3) : 1.0;
-	vec2 ruv = uv + disp * vec2(FC_MTX(u_proj, 0, 0), FC_MTX(u_proj, 1, 1)) * 0.5
-		* persp;
+	// disp is a direction of the view (y up), uv the fragment's place.
+	vec2 ruv = uv + fc_viewStepToUv(disp
+		* vec2(FC_MTX(u_proj, 0, 0), FC_MTX(u_proj, 1, 1)) * 0.5 * persp);
 
 	// The Jacobian of the refraction mapping in field pixels per
 	// screen pixel, for the line-field coverage rebuild below. Taken

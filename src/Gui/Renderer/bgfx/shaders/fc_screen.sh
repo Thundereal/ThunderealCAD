@@ -45,4 +45,16 @@ vec2 fc_uvToNdc(vec2 uv)
 	return ndc;
 }
 
+// A step across the picture along a direction of the view, whose y goes
+// up: the part of an offset that comes from a normal or a ray. Only that
+// part is turned. A place from gl_FragCoord or from fc_clipToUv is right
+// as it stands, and the step is added to it.
+vec2 fc_viewStepToUv(vec2 v)
+{
+#if !BGFX_SHADER_LANGUAGE_GLSL
+	v.y = -v.y;
+#endif
+	return v;
+}
+
 #endif // FC_SCREEN_SH

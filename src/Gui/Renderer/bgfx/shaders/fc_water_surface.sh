@@ -314,7 +314,9 @@ vec4 fcWaterShadeFragment(vec3 normal, vec3 vpos, vec2 fragCoord)
 	vec3 refr;
 	if (u_waterAbsorb.w > 0.5)
 	{
-		vec2 ruv = uv + (np.xy - n.xy) * 0.08;
+		// The normals' difference is a direction of the view (y up),
+		// uv the fragment's place.
+		vec2 ruv = uv + fc_viewStepToUv((np.xy - n.xy) * 0.08);
 		if (u_waterSurf.w > 0.5)
 		{
 			// Reject offset samples landing on geometry in front of the
@@ -459,7 +461,9 @@ vec4 fcWaterShadeFragment(vec3 normal, vec3 vpos, vec2 fragCoord)
 			// Planar reflection: sample the mirror-camera scene render
 			// (s_texRefl) at the fragment's own screen pos, wave-offset;
 			// exact, no taper. Alpha 0 = nothing mirrored -> env.
-			vec2 ruv2 = uv + (np.xy - n.xy) * 0.08;
+			// As above: only the wave's offset is the view's. The mirror
+			// camera's picture lies as this one does.
+			vec2 ruv2 = uv + fc_viewStepToUv((np.xy - n.xy) * 0.08);
 			vec4 pr = texture2D(s_texRefl, ruv2);
 			refl = mix(refl, pr.xyz, pr.w);
 		}

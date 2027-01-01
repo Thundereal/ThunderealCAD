@@ -126,6 +126,7 @@ public:
     bool ownBounds(const float *viewMatrix, const float *projMatrix,
                    float bmin[3], float bmax[3]) override;
     virtual bool animating() const override;
+    virtual bool restFrameWanted() const override;
     virtual void setFramePipelined(bool on) override;
     virtual bool frameTrails() const override;
     virtual void setFrameCatchUp(bool on) override;

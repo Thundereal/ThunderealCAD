@@ -1373,6 +1373,14 @@ public:
     /// this returns true, so the animation advances without user input.
     virtual bool animating() const { return false; }
 
+    /// Whether the frame just rendered showed a change and the view is to be
+    /// refined once it rests (the idle accumulation, register 1682): such a
+    /// frame adds nothing to the mean and so does not ask for the next
+    /// (animating()). The host draws one frame more when no other has come
+    /// for a moment, and not at once: while the camera turns each frame says
+    /// this.
+    virtual bool restFrameWanted() const { return false; }
+
     /// Whether the frames that follow may reach the screen pipelined
     /// where the backend gets there through a read-back
     /// (docs/DeviceAdoption.md section 10): such a frame shows the

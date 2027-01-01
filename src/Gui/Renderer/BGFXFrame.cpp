@@ -108,6 +108,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
     (void)feedChanged;
     feedDirty = false;
     sceneDirty = false;
+    restFrame = false;
     renderOk = false;
 
     // Coin hands us a GL projection: it clips depth against [-1,1].
@@ -3088,6 +3089,11 @@ bool BGFXRenderer::Private::render(const QColor &col,
         && !externalBase;
     if (!accumActive)
         view->accumFrames = 0;
+    // A frame that shows a change cannot begin the mean, and nothing else
+    // draws the still one that would: the host is told. Not where the next
+    // frame would be no still one either, whatever it shows.
+    restFrame = accumSamples != 0 && !staticFrame && !hlconfig.show
+        && !staticNoCache && !externalBase;
     // What this frame is worth in the running mean. The first frame
     // over a still camera replaces the history outright; the nth
     // arrives with weight 1/(n+1), which makes the history their mean.

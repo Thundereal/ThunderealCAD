@@ -11354,6 +11354,9 @@ public:
     // The last rendered frame splatted animated water caustics: the
     // viewer keeps redrawing while set so the animation advances.
     bool animatedFrame = false;
+    /// The last frame showed a change, and a still one after it would begin
+    /// the idle accumulation (Renderer::restFrameWanted, register 1682).
+    bool restFrame = false;
     /// The host's word for the frames that follow
     /// (Renderer::setFramePipelined): a frame that reaches the screen
     /// through the readback composite does not wait for its copy.

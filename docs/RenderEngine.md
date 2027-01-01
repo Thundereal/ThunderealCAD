@@ -990,6 +990,14 @@ immediately, and no thin edge can trail.
    viewer for the next sample; nothing else would, since by construction
    the scene has not changed. At the budget it stops and the view goes
    quiet holding the converged image.
+5. The frame that shows a change adds nothing and so asks for nothing:
+   `restFrameWanted()` says it, and the viewer draws one frame more once
+   150 ms have gone by without another (`restTimer`, register 1682). That
+   one is still, and the steps above go on from it. Not at once, or a
+   camera that turns slowly would be drawn more often than it moves. What
+   changes with every frame, the FPS counter, never gives a still one:
+   three are tried. The draw style Hidden Line is not refined and asks for
+   none. A split view's canvas does not ask either.
 
 **Placement.** The two passes sit after the overlays, so everything
 ahead of them converges: an overlay drawn from its own camera is

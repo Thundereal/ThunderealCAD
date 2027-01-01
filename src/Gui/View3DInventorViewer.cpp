@@ -115,6 +115,7 @@
 #include <cmath>
 #include <array>
 #include <deque>
+#include <utility>
 #include <Inventor/SbImage.h>
 #include <Inventor/sensors/SoTimerSensor.h>
 #include <Inventor/SoEventManager.h>
@@ -861,6 +862,31 @@ struct View3DInventorViewer::Private
     // graph preview does (ShaderGraphHost), and only while one is in flight.
     QTimer compileWatch;
     int compileGeneration = 0;
+
+    // A view that was changed and then left alone: the backend refines it over
+    // still frames, and the first of them is drawn from here
+    // (Renderer::restFrameWanted, register 1682). Each frame that shows a
+    // change starts the time anew, so that none is added while the camera
+    // turns. What changes with every frame, the frame counter, never lets one
+    // be still: it is tried so often and no more.
+    static constexpr int RestFrameDelay = 150; // ms
+    static constexpr int RestFrameTries = 3;
+    QTimer restTimer;
+    bool restFrameDue = false;
+    int restFramesTried = 0;
+
+    void askRestFrame()
+    {
+        const bool tried = std::exchange(restFrameDue, false);
+        if (!renderer->restFrameWanted()) {
+            restTimer.stop();
+            restFramesTried = 0;
+            return;
+        }
+        restFramesTried = tried ? restFramesTried + 1 : 0;
+        if (restFramesTried < RestFrameTries)
+            restTimer.start();
+    }
 
     Private(View3DInventorViewer *owner)
         :view(qobject_cast<View3DInventor*>(owner->parent()))
@@ -1819,6 +1845,15 @@ void View3DInventorViewer::init()
         _pimpl->compileWatch.stop();
         if (renderer)
             redraw();
+    });
+
+    _pimpl->restTimer.setSingleShot(true);
+    _pimpl->restTimer.setInterval(Private::RestFrameDelay);
+    connect(&_pimpl->restTimer, &QTimer::timeout, this, [this] {
+        if (!_pimpl->renderer)
+            return;
+        _pimpl->restFrameDue = true;
+        getSoRenderManager()->scheduleRedraw();
     });
 
     static bool _cacheModeInited;
@@ -8475,6 +8510,8 @@ void View3DInventorViewer::renderScene()
         // advancing by itself: schedule the follow-up frame.
         if (externalRendered && _pimpl->renderer->animating())
             getSoRenderManager()->scheduleRedraw();
+        if (externalRendered)
+            _pimpl->askRestFrame();
         // A draw may have stood in for a program still compiling: draw
         // again when the compile lands (compileWatch, register 673).
         if (externalRendered && !_pimpl->compileWatch.isActive()

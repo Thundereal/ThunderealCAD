@@ -793,6 +793,11 @@ bool BGFXRenderer::animating() const
     return pimpl->animatedFrame && pimpl->localAudience();
 }
 
+bool BGFXRenderer::restFrameWanted() const
+{
+    return pimpl->restFrame && pimpl->localAudience();
+}
+
 void BGFXRenderer::setFramePipelined(bool on)
 {
     pimpl->framePipelined = on;

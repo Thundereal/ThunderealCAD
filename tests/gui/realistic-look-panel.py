@@ -9,8 +9,10 @@ Claims:
     material's switch are grey, the edge lines on;
   - Realistic chosen in the panel: what it shows is what the view has;
   - a switch writes the view and the preference, as the others there do;
+  - what was switched in a realistic view holds for the next one too, also
+    where that is what the program comes with;
   - the button brings the whole look back, whatever the preferences say, and
-    leaves those alone;
+    leaves those alone; the next view has the look again;
   - Classic chosen again shows the ordinary settings.
 """
 
@@ -82,6 +84,26 @@ def agree(got):
     return all(a == b for a, b in got.values())
 
 
+def settings():
+    """The preferences, but for the note of what was set here"""
+    return sorted(p for p in PREF.GetContents() or [] if p[1] != "RealisticSetByUser")
+
+
+def next_view():
+    """Edge lines, stand-in materials and occlusion of a new realistic view"""
+    before = Gui.ActiveDocument.Document.Name
+    doc = App.newDocument("Next")
+    turn(0.3)
+    view = Gui.ActiveDocument.ActiveView
+    view.ShadingType = "Realistic"
+    got = view.Render_EdgeLines, view.Render_PlainPartLook, view.Render_AO
+    App.closeDocument(doc.Name)
+    App.setActiveDocument(before)
+    Gui.ActiveDocument = Gui.getDocument(before)
+    turn(0.3)
+    return got
+
+
 def run():
     doc = App.newDocument("Panel")
     doc.addObject("Part::Box", "Box")
@@ -116,8 +138,14 @@ def run():
         view.Render_EdgeLines and not view.Render_PlainPartLook and not view.Render_AO,
         got,
     )
+    other = next_view()
+    check(
+        "the next realistic view has them so",
+        other == (True, False, False),
+        other,
+    )
     PREF.SetFloat("PBREnvIntensity", 0.9)
-    before = sorted(PREF.GetContents() or [])
+    before = settings()
     button.click()
     turn(0.3)
     got = same(menu, view)
@@ -125,7 +153,9 @@ def run():
           and view.Render_PlainPartLook and abs(view.Render_PBREnvIntensity - 0.6) < 1e-6,
           (got, view.Render_PBREnvIntensity))
     check("and the panel shows it", agree(got), got)
-    check("the preferences are as they were", sorted(PREF.GetContents() or []) == before)
+    check("the preferences are as they were", settings() == before)
+    other = next_view()
+    check("the next view has the look again", other == (False, True, True), other)
 
     combo.setCurrentIndex(combo.findText("Classic"))
     turn(0.3)

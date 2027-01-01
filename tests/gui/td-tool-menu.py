@@ -29,6 +29,7 @@ GT_RENDERER=1 draws the page with the 3D renderer, else Qt draws it.
 """
 import os
 import re
+import sys
 import time
 import traceback
 
@@ -44,6 +45,9 @@ except ImportError:
 
 Qt = QtCore.Qt
 V = FreeCAD.Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import move_pointer  # noqa: E402
+
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 MODE, NEXT, PLACE = "ToolMode", "ToolNextMode", "ToolPlace"
@@ -120,9 +124,9 @@ def close_menus():
 
 
 def move(gv, p):
-    QtTest.QTest.mouseMove(gv.viewport(), p + QtCore.QPoint(4, 4))
+    move_pointer(gv.viewport(), p + QtCore.QPoint(4, 4))
     settle(0.05)
-    QtTest.QTest.mouseMove(gv.viewport(), p)
+    move_pointer(gv.viewport(), p)
     settle(0.1)
 
 
@@ -417,7 +421,9 @@ def place_it(doc, view):
     where = (150, 80)
     menu = right_click("P1", *where)
     gv = page_view("P1")
-    QtTest.QTest.mouseMove(gv.viewport(), at(gv, 200, 170))
+    # to the window, which gives it to the menu that is open, as the window system does
+    QtTest.QTest.mouseMove(mw().windowHandle(),
+                           mw().mapFromGlobal(gv.viewport().mapToGlobal(at(gv, 200, 170))))
     settle(0.3)
     done = take(menu, PLACE)
     names = list(doc.UndoNames)

@@ -13,6 +13,7 @@ in the middle of an edit, the list used before the event loop has turned.
 ONLY=<a case's name> runs one.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD as App
@@ -21,6 +22,9 @@ import Part
 import Sketcher
 from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import move_pointer  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -63,7 +67,7 @@ def use(box=False):
         item = view.item(r)
         for role in (Qt.DisplayRole, Qt.EditRole, Qt.ToolTipRole, Qt.DecorationRole):
             item.data(role)
-        QtTest.QTest.mouseMove(view.viewport(), view.visualItemRect(item).center())
+        move_pointer(view.viewport(), view.visualItemRect(item).center())
         item.setSelected(True)
     if box and view.count():
         item = view.item(view.count() - 1)

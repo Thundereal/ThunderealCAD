@@ -32,6 +32,7 @@ picture that a widget grab lacks there.
     x, y = window_to_view(view, at)       # and back
     x, y = pointer_pixel(view, x, y)      # the nearest one the pointer can be at
     pixel = edge_arrow(view, edge)        # a view's pixel on the arrow of an edge
+    move_pointer(widget, at)      # the pointer's move, told to the widget itself
 
 On a screen of 2x a picture has two pixels for each point, each way: read at a
 widget's coordinates it shows another place (register 935). per_point() makes
@@ -43,12 +44,26 @@ points, from above: view_point() is the way from the one to the other.
 import sys
 
 import FreeCADGui
-from PySide import QtCore, QtGui
+from PySide import QtCore, QtGui, QtWidgets
 
 
 def reads_screen():
     """Whether pictures come from the screen here (not on Windows)."""
     return sys.platform != "win32"
+
+
+def move_pointer(widget, at, held=QtCore.Qt.NoButton):
+    """The pointer moved to `at`, a point of the widget, with the buttons `held`: the
+    event itself, sent to the widget.
+
+    QTest.mouseMove() given a widget, no button held, sets the system's pointer and
+    nothing else (qtestmouse.h). On the hidden desktop of a run on Windows no event
+    comes of that, and nothing is hovered: a claim that something comes of it fails, one
+    that nothing does holds for nothing (register 1634). Given a window it sends the move."""
+    at = QtCore.QPointF(at)
+    QtWidgets.QApplication.sendEvent(widget, QtGui.QMouseEvent(
+        QtCore.QEvent.MouseMove, at, QtCore.QPointF(widget.mapToGlobal(at)),
+        QtCore.Qt.NoButton, held, QtCore.Qt.NoModifier))
 
 
 def per_point(img):

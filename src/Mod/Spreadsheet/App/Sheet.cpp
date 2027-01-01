@@ -1529,7 +1529,7 @@ DocumentObjectExecReturn* Sheet::execute()
     }
     else {
         return new DocumentObjectExecReturn(
-            QT_TRANSLATE_NOOP("Exception", "One or more cells failed contains errors."), this);
+            QT_TRANSLATE_NOOP("Exception", "One or more cells contain errors."), this);
     }
 }
 

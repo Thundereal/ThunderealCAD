@@ -507,7 +507,7 @@ App::DocumentObjectExecReturn *Sweep::execute()
                 for (; it.More(); it.Next()) {
                     if (it.Value().IsNull())
                         return new App::DocumentObjectExecReturn(
-                            QT_TRANSLATE_NOOP("Exception", "In valid element in spine."));
+                            QT_TRANSLATE_NOOP("Exception", "The spine has an invalid element."));
                     if ((it.Value().ShapeType() != TopAbs_EDGE) &&
                         (it.Value().ShapeType() != TopAbs_WIRE)) {
                         return new App::DocumentObjectExecReturn(

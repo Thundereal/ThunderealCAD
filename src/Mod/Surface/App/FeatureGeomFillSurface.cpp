@@ -200,7 +200,7 @@ App::DocumentObjectExecReturn* GeomFillSurface::execute()
     auto wires = Part::TopoShape(0, getDocument()->getStringHasher()).makEWires(shapes).getSubTopoShapes(TopAbs_WIRE);
     if (wires.size() != 1)
         return new App::DocumentObjectExecReturn(
-            QT_TRANSLATE_NOOP("Exception", "Expects the input edges forms exactly one wire"));
+            QT_TRANSLATE_NOOP("Exception", "The input edges must form exactly one wire."));
 
     Part::TopoShape::FillingStyle style;
     switch (FillType.getValue()) {

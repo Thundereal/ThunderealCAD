@@ -485,14 +485,19 @@ def export(
             "Renderer": renderer,
         }
     finally:
-        if traced is not None and hasattr(view, "cyclesRelease"):
-            view.cyclesRelease()
         if renderClock and hasattr(Gui, "setRenderClock"):
             Gui.setRenderClock(pinned)
         if exact:
             Gui.setExactDetail(detail)
         if temp:
             shutil.rmtree(temp, ignore_errors=True)
+        if traced is not None:
+            try:
+                view.cyclesRelease()
+            except (AttributeError, ReferenceError):
+                # no such call, or the view was closed meanwhile, its session
+                # with it: asking it anything raises (register 1640)
+                pass
 
 
 def cyclesDevices():

@@ -60,7 +60,8 @@ def run():
             sketch.addGeometry(Part.Point(V(x, y, 0)), False)
         doc.recompute()
         # its lines are near enough to a marker to be counted with it
-        sketch.ViewObject.ShowGrid = False
+        FreeCAD.ParamGet(
+            "User parameter:BaseApp/Preferences/Mod/Sketcher/General").SetBool("ShowGrid", False)
         FreeCADGui.activeDocument().setEdit(sketch)
         state["view"] = FreeCADGui.activeDocument().activeView()
         state["view"].fitAll()

@@ -151,9 +151,9 @@ def defaults():
     sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
     doc.recompute()
     vp = sketch.ViewObject
-    check("a new sketch shows its grid by default", vp.ShowGrid, vp.ShowGrid)
-    check("a new sketch spaces its grid automatically by default",
-          vp.GridAuto, vp.GridAuto)
+    check("a new sketch says to other versions that it shows its grid",
+          vp.ShowGrid, vp.ShowGrid)
+    check("... and that it spaces it automatically", vp.GridAuto, vp.GridAuto)
     FreeCADGui.activeDocument().setEdit(sketch)
     QtCore.QCoreApplication.processEvents()
     parts = grid_parts() or [(None, None, None, None)]
@@ -188,7 +188,7 @@ def run():
         sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
         doc.recompute()
         vp = sketch.ViewObject
-        vp.ShowGrid = True
+        hgrp.SetBool("ShowGrid", True)
 
         FreeCADGui.activeDocument().setEdit(sketch)
         QtCore.QCoreApplication.processEvents()

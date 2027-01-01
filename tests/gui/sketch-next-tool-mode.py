@@ -214,7 +214,8 @@ def build():
         state["doc"] = doc
         sk = doc.addObject("Sketcher::SketchObject", OBJ)
         sk.ViewObject.Autoconstraints = False
-        sk.ViewObject.GridAuto = False
+        FreeCAD.ParamGet(
+            "User parameter:BaseApp/Preferences/Mod/Sketcher/General").SetBool("GridAuto", False)
         doc.recompute()
 
         # With no tool running the command has nothing to move, which is

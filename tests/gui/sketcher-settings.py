@@ -146,7 +146,7 @@ def run():
         general.RemBool("ShowGrid")
         settle(0.2)
         shown = doc.addObject("Sketcher::SketchObject", "SketchGrid").ViewObject.ShowGrid
-        check("a sketch made with the grid stored off shows none, one made without the key shows it",
+        check("a sketch tells other versions of the grid: off with the grid stored off, else on",
               hidden is False and shown is True, (hidden, shown))
 
         spacing = FreeCAD.ParamGet(PREFS + "Mod/Sketcher/General/GridSize")

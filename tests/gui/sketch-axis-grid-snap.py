@@ -207,7 +207,8 @@ def build():
         state["doc"] = doc
         sk = doc.addObject("Sketcher::SketchObject", OBJ)
         sk.ViewObject.Autoconstraints = False
-        sk.ViewObject.GridAuto = False
+        FreeCAD.ParamGet(
+            "User parameter:BaseApp/Preferences/Mod/Sketcher/General").SetBool("GridAuto", False)
         sk.ViewObject.GridSize = GRID
         doc.recompute()
         check("the sketch starts empty", len(sk.Geometry) == 0, len(sk.Geometry))

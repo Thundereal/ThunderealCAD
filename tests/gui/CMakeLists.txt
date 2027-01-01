@@ -1985,6 +1985,9 @@ fc_add_gui_test(GuiSelectionStackAfterBatch_tests_run
 fc_add_gui_test(GuiSketchGridPreferences_tests_run
                 sketch-grid-preferences.py
                 --timeout 180)
+# The grid and its automatic spacing are one switch for every sketch: the setting, the tool
+# bar's button and its menu are the same (register 1636)
+fc_add_gui_test(GuiSketchGridOneSwitch_tests_run sketch-grid-one-switch.py --timeout 90)
 
 # The grid's default look on a dark and a light background, and what becomes
 # of settings stored before it (register 1504, GT_SEED_CFG)

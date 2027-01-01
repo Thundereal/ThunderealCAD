@@ -242,8 +242,8 @@ def run():
         b = views3d(gdoc)[1]
         FreeCADGui.runCommand("Std_TileWindows")
         settle(800)
-        sk.ViewObject.ShowGrid = True
-        sk.ViewObject.GridAuto = True
+        GENERAL.SetBool("ShowGrid", True)
+        GENERAL.SetBool("GridAuto", True)
         sk.ViewObject.GridSize = 10
         gdoc.setEdit(sk.Name)
         settle(2000)
@@ -262,7 +262,7 @@ def run():
         # far from the middle up and down: the views are wide
         node = {k: (2 * step[k], step[k]) for k in views}
         for shown in (True, False):
-            sk.ViewObject.ShowGrid = shown
+            GENERAL.SetBool("ShowGrid", shown)
             settle(300)
             for tag, view in views.items():
                 off, sign = step[tag] * 0.14, 1 if shown else -1
@@ -282,13 +282,13 @@ def run():
         got, asked = drag(a, sk, last, V(x + off, y - off, 0))
         check("with the grid hidden a point that is dragged stays where it is let go",
               near(got, asked, tol["A"]), (got, "pointer", asked))
-        sk.ViewObject.ShowGrid = True
+        GENERAL.SetBool("ShowGrid", True)
         settle(300)
         got, asked = drag(a, sk, last, V(x - step["A"] + off, y - off, 0))
         check("the instrument: with the grid shown a dragged point goes to the grid",
               near(got, (x - step["A"], y), 1e-6), (got, "pointer", asked))
 
-        sk.ViewObject.ShowGrid = False
+        GENERAL.SetBool("ShowGrid", False)
         SNAP.SetBool("SnapToObjects", True)
         settle(300)
         x = 3 * step["A"]
@@ -299,7 +299,7 @@ def run():
         check("... and does not move it along", got is not None
               and abs(got[0] - asked[0]) <= tol["A"], (got, "pointer", asked))
         # the tool goes on
-        sk.ViewObject.ShowGrid = True
+        GENERAL.SetBool("ShowGrid", True)
         settle(300)
         y = step["A"]
         got, asked = place(a, sk, V(x + off, y - off, 0))

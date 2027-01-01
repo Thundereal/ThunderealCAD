@@ -100,7 +100,8 @@ def clip(view):
 
 
 def state(gdoc, view, sk, shown):
-    sk.ViewObject.ShowGrid = shown
+    FreeCAD.ParamGet(
+        "User parameter:BaseApp/Preferences/Mod/Sketcher/General").SetBool("ShowGrid", shown)
     settle(0.8)
     root = view.getViewer().getSoRenderManager().getSceneGraph()
     got = {"grid": grid_root_children(root), "box": scene_box(view)}
@@ -142,7 +143,8 @@ def run():
         view = gdoc.activeView()
         view.setCameraType("Orthographic")
         view.viewTop()
-        sk.ViewObject.GridAuto = True
+        FreeCAD.ParamGet(
+            "User parameter:BaseApp/Preferences/Mod/Sketcher/General").SetBool("GridAuto", True)
         gdoc.setEdit(sk.Name)
         settle(2.0)
         off = state(gdoc, view, sk, False)

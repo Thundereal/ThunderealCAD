@@ -139,8 +139,10 @@ def build():
         view = FreeCADGui.getDocument(DOC).activeView()
         view.setCameraType("Orthographic")
         view.viewTop()
-        sk.ViewObject.ShowGrid = False
-        sk.ViewObject.GridAuto = True
+        FreeCAD.ParamGet(
+            "User parameter:BaseApp/Preferences/Mod/Sketcher/General").SetBool("ShowGrid", False)
+        FreeCAD.ParamGet(
+            "User parameter:BaseApp/Preferences/Mod/Sketcher/General").SetBool("GridAuto", True)
         port = free_port()
         if not check("the document is served", FreeCADGui.serveDocument(doc, port), port):
             finish()
@@ -164,7 +166,8 @@ def poll():
             view.redraw()
             settle(500)
         elif want == "show":
-            sk.ViewObject.ShowGrid = True
+            FreeCAD.ParamGet(
+                "User parameter:BaseApp/Preferences/Mod/Sketcher/General").SetBool("ShowGrid", True)
             settle(500)
         elif want == "zoom":
             zoom_steps()

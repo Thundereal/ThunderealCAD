@@ -209,8 +209,8 @@ def run():
         gdoc = FreeCADGui.getDocument(doc.Name)
         settle(500)
         view = views3d(gdoc)[0]
-        sk.ViewObject.ShowGrid = True
-        sk.ViewObject.GridAuto = False
+        GENERAL.SetBool("ShowGrid", True)
+        GENERAL.SetBool("GridAuto", False)
         sk.ViewObject.GridSize = 10
         gdoc.setEdit(sk.Name)
         settle(2000)
@@ -286,14 +286,14 @@ def run():
         greyed("snapping off", True)
         SNAP.SetBool("Snap", True)
         greyed("snapping on again", False)
-        sk.ViewObject.ShowGrid = False
+        GENERAL.SetBool("ShowGrid", False)
         greyed("the grid hidden", True)
         check("the setting is what it was", setting() and action.isChecked())
-        sk.ViewObject.ShowGrid = True
+        GENERAL.SetBool("ShowGrid", True)
         greyed("the grid shown again", False)
         # at once: no timer, no menu opened anew
         for drawn in (False, True):
-            sk.ViewObject.ShowGrid = drawn
+            GENERAL.SetBool("ShowGrid", drawn)
             got = [action.isEnabled()] + [c.isEnabled() for c in boxes]
             check("the grid %s: the three know at once" % ("shown" if drawn else "hidden"),
                   got == [drawn] * (1 + len(boxes)), got)
@@ -301,11 +301,11 @@ def run():
             menu = box.parentWidget()
             while menu is not None and not isinstance(menu, QtWidgets.QMenu):
                 menu = menu.parentWidget()
-            sk.ViewObject.ShowGrid = False
+            GENERAL.SetBool("ShowGrid", False)
             menu.popup(mw.mapToGlobal(QtCore.QPoint(100, 100)))
             settle(200)
             before = (box.isVisible(), box.isEnabled())
-            sk.ViewObject.ShowGrid = True
+            GENERAL.SetBool("ShowGrid", True)
             after = (box.isVisible(), box.isEnabled())
             menu.close()
             settle(100)

@@ -158,9 +158,10 @@ def run():
         sketch1.Visibility = False
         sketch2.Visibility = False
         vo = sketch2.ViewObject
+        FreeCAD.ParamGet(
+            "User parameter:BaseApp/Preferences/Mod/Sketcher/General").SetBool("ShowGrid", False)
         for prop, value in (("HideDependent", True), ("ShowSupport", True),
-                            ("ShowLinks", False), ("ShowGrid", False),
-                            ("RestoreCamera", False)):
+                            ("ShowLinks", False), ("RestoreCamera", False)):
             if hasattr(vo, prop):
                 setattr(vo, prop, value)
         gdoc = FreeCADGui.getDocument(DOC)

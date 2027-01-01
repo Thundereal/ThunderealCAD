@@ -260,8 +260,8 @@ def run():
         look(a, HEIGHTS["A"])
         look(b, HEIGHTS["B"])
         activate(a)
-        sk.ViewObject.ShowGrid = True
-        sk.ViewObject.GridAuto = True
+        GENERAL.SetBool("ShowGrid", True)
+        GENERAL.SetBool("GridAuto", True)
         sk.ViewObject.GridSize = 10
         gdoc.setEdit(sk.Name)
         settle(2000)

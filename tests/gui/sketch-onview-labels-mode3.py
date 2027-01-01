@@ -77,7 +77,8 @@ def run():
         doc = FreeCAD.newDocument(DOC)
         sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
         doc.recompute()
-        FreeCADGui.getDocument(DOC).getObject("Sketch").ShowGrid = False
+        FreeCAD.ParamGet(
+            "User parameter:BaseApp/Preferences/Mod/Sketcher/General").SetBool("ShowGrid", False)
         FreeCADGui.activeDocument().setEdit(sketch)
         view = FreeCADGui.activeDocument().activeView()
         view.viewTop()

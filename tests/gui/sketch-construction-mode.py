@@ -222,7 +222,8 @@ def build():
         for name in (OBJ_A, OBJ_B):
             sk = doc.addObject("Sketcher::SketchObject", name)
             sk.ViewObject.Autoconstraints = False
-            sk.ViewObject.GridAuto = False
+            FreeCAD.ParamGet(
+                "User parameter:BaseApp/Preferences/Mod/Sketcher/General").SetBool("GridAuto", False)
         doc.recompute()
         check("both sketches start empty",
               not doc.getObject(OBJ_A).Geometry and not doc.getObject(OBJ_B).Geometry)

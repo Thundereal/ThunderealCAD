@@ -239,7 +239,8 @@ def in_a_sketch(doc):
     sketch.addGeometry(Part.LineSegment(V(-10, 33.3, 0), V(-10, -13.3, 0)), False)
     doc.recompute()
     doc.getObject("Box").ViewObject.Visibility = False
-    sketch.ViewObject.ShowGrid = False
+    FreeCAD.ParamGet(
+        "User parameter:BaseApp/Preferences/Mod/Sketcher/General").SetBool("ShowGrid", False)
     FreeCADGui.getDocument(DOC).setEdit(sketch)
     pump(100)
     view().viewFront()

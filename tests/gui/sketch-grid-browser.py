@@ -290,8 +290,8 @@ def build():
         for i in range(4):
             sk.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]))
         doc.recompute()
-        sk.ViewObject.ShowGrid = True
-        sk.ViewObject.GridAuto = True
+        general.SetBool("ShowGrid", True)
+        general.SetBool("GridAuto", True)
         sk.ViewObject.GridSize = 10
 
         port = free_port()

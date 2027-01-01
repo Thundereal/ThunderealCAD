@@ -1534,6 +1534,20 @@ bool BGFXRenderer::Private::render(const QColor &col,
         view->ensureEnvironment();
         pbrActive = bgfx::isValid(view->m_envTex);
     }
+    // The surroundings as the background: a picture that is kept waits for the
+    // blur that was asked for, the window shows a stand-in till then.
+    if (pbrActive && pbrconf.envBackground) {
+#ifdef FC_RENDERER_STANDALONE
+        const bool kept = dumpPending;
+#else
+        const bool kept = dumpPending || _BGFXLib.captureWidth != 0;
+#endif
+        view->ensureEnvBackground(pbrconf.envBlur, kept);
+    }
+    else {
+        view->releaseEnvBackground();
+    }
+    backgroundComing = view->m_envBgComing;
     // The debug buffer visualization (docs/RenderDebug.md) reads the
     // prepass normal/depth and AO targets: force the SSAO chain on
     // while a mode that needs it is active, scene geometry
@@ -3038,7 +3052,8 @@ bool BGFXRenderer::Private::render(const QColor &col,
     hashBytes(camH, &width, sizeof(width));
     hashBytes(camH, &height, sizeof(height));
     const bool staticFrame = !dirtyChanged && !hlconfig.show
-        && !staticNoCache && camH == view->camFrameHash;
+        && !staticNoCache && camH == view->camFrameHash
+        && !view->m_envBgChanged;
     view->camFrameHash = camH;
 
     // Idle temporal accumulation (docs/RenderEngine.md sec 3.5).
@@ -7217,7 +7232,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
         captureCoarseOwners = int(owners.size());
     }
     const bool frameWasComplete = !_BGFXLib.userProgramStoodIn
-        && !hostHold && !frameOwes;
+        && !hostHold && !frameOwes && !view->m_envBgComing;
     const bool holdDump = dumpPending && !frameWasComplete
         && pendingDump.waitComplete;
     if (captureWanted && !holdDump) {

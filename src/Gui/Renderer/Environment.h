@@ -23,6 +23,11 @@
 #ifndef RENDER_ENVIRONMENT_H
 #define RENDER_ENVIRONMENT_H
 
+#include <atomic>
+#include <cstddef>
+#include <functional>
+#include <vector>
+
 #include "RenderConfig.h"
 
 /// The environment every backend lights with, as a function of
@@ -64,8 +69,8 @@ RendererExport void envRadiance(const PBRConfig &pbr, const float d[3], float ou
 /// behind that, so one slider position is one softness in both backends
 /// and neither is free to invent its own law. The path tracer bakes its
 /// camera-ray copy convolved with the disc itself, uniformly over solid
-/// angle; the raster backend with a Gaussian of the same spread, whose
-/// few taps do not show beside a light (fs_fc_env.sc).
+/// angle; the raster backend with a Gaussian of the same spread
+/// (EnvBackdrop).
 ///
 /// Zero is sharp; one opens to 45 degrees, as wide as a defocus can
 /// go before the backdrop stops reading as a place. In between it
@@ -73,6 +78,134 @@ RendererExport void envRadiance(const PBRConfig &pbr, const float d[3], float ou
 /// raster cube map's mip chain used to be walked along, now read as
 /// an angle instead of a mip level.
 RendererExport float envBlurAngle(float blur);
+
+/// The surroundings out of focus, made once and then read by every pixel
+/// of a background.
+///
+/// Blurring in the shader costs each pixel a sample set each frame, and
+/// few enough to afford are few enough to be seen: against a studio light
+/// 26 times the display's white, 32 of them left a streak each on the
+/// light's edge, and cost a processor's own graphics 14 ms a frame. Here
+/// every texel of the source counts, and a cube no finer than the blur
+/// needs holds the answer (docs/RenderEngine.md).
+///
+/// The work is cut into rows, so that it can go on between the frames where
+/// there is one thread, and on several where there are more. One caller at a
+/// time; stop() alone may come from another thread.
+///
+/// No graphics interface in here: the caller uploads the cube.
+class RendererExport EnvBackdrop
+{
+public:
+    /// The light from a direction. Called from several threads at once.
+    using Radiance = std::function<void(const float d[3], float out[3])>;
+
+    /// Linear radiance, and a one.
+    struct alignas(16) Texel
+    {
+        float c[4];
+    };
+    /// Six faces of size x size texels, face by face and row by row.
+    struct Cube
+    {
+        int size = 0;
+        std::vector<Texel> texels;
+
+        void resize(int texelsAlong)
+        {
+            size = texelsAlong;
+            texels.resize(size_t(size) * size * 6);
+        }
+        const Texel &at(int face, int x, int y) const
+        {
+            return texels[(size_t(face) * size + y) * size + x];
+        }
+        Texel &at(int face, int x, int y)
+        {
+            return texels[(size_t(face) * size + y) * size + x];
+        }
+    };
+
+    /// Texels along a face of the sharpest cube, and of one that is made in a
+    /// tenth of the time and hardly softer, to show until the other is there.
+    static constexpr int Finest = 256;
+    static constexpr int Quick = 96;
+
+    explicit EnvBackdrop(Radiance radiance, int finest = Finest);
+
+    /// The width, in radians, of the Gaussian that softening \a blur
+    /// (PBRConfig::envBlur) asks for: the spread of a lens with the
+    /// aperture envBlurAngle, and never narrower than the finest cube's
+    /// texels, which would be seen as teeth on a light's edge.
+    static float width(float blur);
+
+    /// Begin the surroundings seen through a Gaussian of \a sigma radians.
+    /// What was made of them for another width and serves this one too is
+    /// kept.
+    void ask(float sigma);
+    /// The width last asked for.
+    float asked() const
+    {
+        return sigma;
+    }
+    /// Go on for \a seconds, but for one row at least. True once the cube is
+    /// there.
+    bool step(double seconds);
+    /// Do all that is left, on several threads where there are any. False if
+    /// stop() came between.
+    bool finish();
+    /// Have finish() return as soon as it can. The next ask() goes on.
+    void stop()
+    {
+        stopped = true;
+    }
+
+    bool ready() const
+    {
+        return sigma > 0.0f && stage >= stages.size();
+    }
+    /// What was asked for, once it is ready, for read() to show.
+    const Cube &cube() const
+    {
+        return result;
+    }
+
+    /// What the shader fs_fc_env.sc shows in a direction: the cube read
+    /// through a cubic B-spline, whose own softness the cube allows for.
+    static void read(const Cube &cube, const float d[3], float out[3]);
+
+    /// The direction of a point of a face, u and v from -1 to 1.
+    static void cubeDir(int face, float u, float v, float d[3]);
+
+private:
+    struct Level
+    {
+        Cube cube;
+        float sigma = 0.0f;  ///< how soft it is itself, in radians
+        bool made = false;
+    };
+    /// A piece of the work: rows that can be done in any order, and together.
+    struct Stage
+    {
+        int rows = 0;
+        std::function<void(int row)> make;
+        std::function<void()> after;
+    };
+    void addSource();
+    void addSoften(const Level &from, Cube &to, float sigma, bool forRead, std::function<void()> after);
+
+    Radiance radiance;
+    int finest;
+    float sigma = 0.0f;
+    /// The source, and ever coarser and softer ones, each from the one before.
+    std::vector<Level> levels;
+    Cube centres;  ///< of the source while it is made
+    Cube result;
+    std::vector<Stage> stages;
+    size_t stage = 0;
+    std::atomic<int> row {0};
+    std::atomic<bool> stopped {false};
+};
 
 }  // namespace Render
 

@@ -1197,7 +1197,7 @@ bool BGFXRenderer::isSceneDirty() const
     if (pimpl->userShaderGen != _BGFXLib.userCompileGeneration)
         return true;
 #endif
-    return pimpl->sceneDirty;
+    return pimpl->sceneDirty || pimpl->backgroundComing;
 }
 
 void BGFXRenderer::setAOConfig(const AOConfig &config)
@@ -1465,7 +1465,7 @@ bool BGFXRenderer::needsRedraw() const
     // and says so in its own right rather than by pretending the scene
     // moved. Self-clearing: the flag is dropped once the frame that
     // served it has been read back.
-    return pimpl->sceneDirty || pimpl->dumpPending;
+    return pimpl->sceneDirty || pimpl->dumpPending || pimpl->backgroundComing;
 }
 
 bool BGFXRenderer::canSkipInternal() const

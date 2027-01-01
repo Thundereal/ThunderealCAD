@@ -21,7 +21,6 @@
  ****************************************************************************/
 
 #include "BGFXRendererP.h"
-#include "Environment.h"
 
 namespace {
 
@@ -173,77 +172,142 @@ void BGFXView::envRadianceProcedural(const float d[3], float out[3]) const
 
 void BGFXView::cubeDir(int face, float u, float v, float d[3])
 {
-    switch (face) {
-    case 0:  d[0] =  1.0f; d[1] = -v; d[2] = -u; break;
-    case 1:  d[0] = -1.0f; d[1] = -v; d[2] =  u; break;
-    case 2:  d[0] =  u; d[1] =  1.0f; d[2] =  v; break;
-    case 3:  d[0] =  u; d[1] = -1.0f; d[2] = -v; break;
-    case 4:  d[0] =  u; d[1] = -v; d[2] =  1.0f; break;
-    default: d[0] = -u; d[1] = -v; d[2] = -1.0f; break;
-    }
-    float len = std::sqrt(d[0]*d[0] + d[1]*d[1] + d[2]*d[2]);
-    d[0] /= len; d[1] /= len; d[2] /= len;
+    Render::EnvBackdrop::cubeDir(face, u, v, d);
 }
 
-void BGFXView::buildEnvBackground()
+void BGFXView::dropEnvBackdrop()
 {
-    m_envBgMips = 1;
-    while (kEnvBgSize >> m_envBgMips)
-        ++m_envBgMips;
-    m_envBgTex = bgfx::createTextureCube(kEnvBgSize, true, 1,
-        bgfx::TextureFormat::RGBA16F, 0, nullptr);
-    if (!bgfx::isValid(m_envBgTex))
+    if (m_envBackdrop)
+        m_envBackdrop->stop();
+    if (m_envBackdropMade.valid())
+        m_envBackdropMade.wait();
+    m_envBackdropMade = {};
+    m_envBackdrop.reset();
+    m_envBackdropQuick.reset();
+}
+
+void BGFXView::uploadEnvBackground(const Render::EnvBackdrop::Cube &cube)
+{
+    if (bgfx::isValid(m_envBgTex)) {
+        bgfx::destroy(m_envBgTex);
+        m_envBgTex = BGFX_INVALID_HANDLE;
+    }
+    m_envBgChanged = true;
+    // A cube that cannot be made is not tried for again until the blur or the
+    // surroundings change; submitEnvBackground() has what stands in for it.
+    // The switch is there for the tests, no card at hand fails here.
+    static const bool noCube = getenv("FC_BGFX_NO_ENV_BACKDROP") != nullptr;
+    if (noCube)
+        return;
+    const bgfx::Memory *mem = bgfx::alloc(
+        uint32_t(cube.texels.size() * 4 * sizeof(uint16_t)));
+    auto *t = reinterpret_cast<uint16_t *>(mem->data);
+    for (const auto &texel : cube.texels) {
+        for (const float c : texel.c)
+            *t++ = bx::halfFromFloat(std::min(c, 65504.0f));
+    }
+    m_envBgTex = bgfx::createTextureCube(uint16_t(cube.size), false, 1,
+        bgfx::TextureFormat::RGBA16F, 0, mem);
+    m_envBgSize = cube.size;
+}
+
+void BGFXView::releaseEnvBackground()
+{
+    dropEnvBackdrop();
+    if (bgfx::isValid(m_envBgTex)) {
+        bgfx::destroy(m_envBgTex);
+        m_envBgTex = BGFX_INVALID_HANDLE;
+    }
+    m_envBgWidth = 0.0f;
+    m_envBgComing = m_envBgChanged = false;
+}
+
+void BGFXView::ensureEnvBackground(float blur, bool wait)
+{
+    m_envBgComing = m_envBgChanged = false;
+    const float width = Render::EnvBackdrop::width(blur);
+    if (width == m_envBgWidth)
         return;
 
-    const uint16_t halfOne = bx::halfFromFloat(1.0f);
-    // One face at a time, base level first and then halved in place:
-    // the mips are box downsamples of the level above, so a face never
-    // needs another face's texels and the whole chain costs one pass
-    // over the base plus a third of it again.
-    std::vector<float> level(size_t(kEnvBgSize) * kEnvBgSize * 3);
-    std::vector<float> next;
-    std::vector<uint16_t> texels;
-    for (int face = 0; face < 6; ++face) {
-        for (int y = 0; y < kEnvBgSize; ++y) {
-            for (int x = 0; x < kEnvBgSize; ++x) {
-                float u = 2.0f * (x + 0.5f) / kEnvBgSize - 1.0f;
-                float v = 2.0f * (y + 0.5f) / kEnvBgSize - 1.0f;
-                float d[3];
-                cubeDir(face, u, v, d);
-                envRadiance(d, &level[(size_t(y)*kEnvBgSize + x) * 3]);
-            }
-        }
-        int size = kEnvBgSize;
-        for (int mip = 0; mip < m_envBgMips; ++mip) {
-            texels.assign(size_t(size) * size * 4, halfOne);
-            for (int i = 0; i < size * size; ++i) {
-                for (int c = 0; c < 3; ++c)
-                    texels[size_t(i)*4 + c] =
-                        bx::halfFromFloat(level[size_t(i)*3 + c]);
-            }
-            bgfx::updateTextureCube(m_envBgTex, 0, uint8_t(face),
-                uint8_t(mip), 0, 0, uint16_t(size), uint16_t(size),
-                bgfx::copy(texels.data(),
-                    uint32_t(texels.size() * sizeof(uint16_t))));
-            if (size == 1)
-                break;
-            const int half = size / 2;
-            next.assign(size_t(half) * half * 3, 0.0f);
-            for (int y = 0; y < half; ++y) {
-                for (int x = 0; x < half; ++x) {
-                    for (int c = 0; c < 3; ++c) {
-                        next[(size_t(y)*half + x) * 3 + c] = 0.25f * (
-                            level[(size_t(2*y)*size + 2*x) * 3 + c]
-                            + level[(size_t(2*y)*size + 2*x + 1) * 3 + c]
-                            + level[(size_t(2*y + 1)*size + 2*x) * 3 + c]
-                            + level[(size_t(2*y + 1)*size + 2*x + 1) * 3 + c]);
-                    }
-                }
-            }
-            level.swap(next);
-            size = half;
-        }
+    if (!m_envBackdrop) {
+        // Of the surroundings as they are now: the work goes on beside the
+        // frames, and the view may be given others meanwhile.
+        const auto image = m_envImage && m_envImage->hasPixels() ? m_envImage : nullptr;
+        const auto radiance = [image, preset = m_envPreset, managed = colorManaged()](
+                                  const float d[3], float out[3]) {
+            if (image)
+                Render::sampleEnvImage(*image, d, out, managed);
+            else
+                Render::envRadianceProcedural(preset, d, out);
+        };
+        m_envBackdrop = std::make_unique<Render::EnvBackdrop>(radiance);
+        m_envBackdropQuick =
+            std::make_unique<Render::EnvBackdrop>(radiance, Render::EnvBackdrop::Quick);
     }
+    auto showQuick = [&] {
+        uploadEnvBackground(m_envBackdropQuick->cube());
+        m_envBgWidth = 0.0f;
+    };
+    auto showMade = [&] {
+        uploadEnvBackground(m_envBackdrop->cube());
+        m_envBgWidth = m_envBackdrop->asked();
+    };
+
+#ifdef __EMSCRIPTEN__
+    // One thread: a slice a frame, the small one first. That one is made to the
+    // end though another blur is asked for meanwhile, or none would be seen
+    // while it is being changed. Before the first the surroundings are shown
+    // without a blur (submitEnvBackground()).
+    constexpr double slice = 0.008;
+    auto &quick = *m_envBackdropQuick;
+    if (!wait && quick.asked() != width && (quick.ready() || quick.asked() == 0.0f))
+        quick.ask(width);
+    if (!wait && !quick.ready()) {
+        if (quick.step(slice))
+            showQuick();
+    }
+    else {
+        if (m_envBackdrop->asked() != width)
+            m_envBackdrop->ask(width);
+        if (wait ? m_envBackdrop->finish() : m_envBackdrop->step(slice))
+            showMade();
+    }
+#else
+    // While the blur is being changed the last one that was made is shown,
+    // and with other surroundings the one of those before: it is a tenth of a
+    // second, and the picture then changes once.
+    if (!bgfx::isValid(m_envBgTex) && !wait && m_envBackdropQuick->asked() != width) {
+        m_envBackdropQuick->ask(width);
+        m_envBackdropQuick->finish();
+        showQuick();
+    }
+    for (;;) {
+        if (m_envBackdropMade.valid()) {
+            if (!wait && m_envBackdropMade.wait_for(std::chrono::seconds(0))
+                    != std::future_status::ready)
+                break;
+            try {
+                m_envBackdropMade.get();
+            }
+            catch (const std::exception &e) {
+                // no memory for it: what is shown stays
+                Base::Console().Error("Blurred background: %s\n", e.what());
+                m_envBgWidth = width;
+                break;
+            }
+            if (m_envBackdrop->ready())
+                showMade();
+        }
+        if (m_envBgWidth == width)
+            break;
+        m_envBackdrop->ask(width);
+        m_envBackdropMade = std::async(std::launch::async,
+            [backdrop = m_envBackdrop.get()] { backdrop->finish(); });
+        if (!wait)
+            break;
+    }
+#endif
+    m_envBgComing = m_envBgWidth != width;
 }
 
 void BGFXView::ensureEnvironment()
@@ -256,15 +320,16 @@ void BGFXView::ensureEnvironment()
         bgfx::destroy(m_envTex);
         m_envTex = BGFX_INVALID_HANDLE;
     }
-    if (bgfx::isValid(m_envBgTex)) {
-        bgfx::destroy(m_envBgTex);
-        m_envBgTex = BGFX_INVALID_HANDLE;
-    }
+#ifdef __EMSCRIPTEN__
+    releaseEnvBackground();
+#else
+    dropEnvBackdrop();
+    m_envBgWidth = 0.0f;
+#endif
     const auto *caps = bgfx::getCaps();
     if (!(caps->formats[bgfx::TextureFormat::RGBA16F]
             & BGFX_CAPS_FORMAT_TEXTURE_CUBE))
         return;
-    buildEnvBackground();
     m_envTex = bgfx::createTextureCube(kEnvSize, true, 1,
         bgfx::TextureFormat::RGBA16F, 0, nullptr);
     if (!bgfx::isValid(m_envTex))
@@ -484,9 +549,10 @@ void BGFXView::submitEnvBackground()
 {
     // The lighting cube stands in if the background one could not be
     // made (a second allocation is a second thing that can fail): a
-    // background at the wrong softness beats no background at all,
+    // background that is not blurred beats no background at all,
     // which would drop the frame back to a gradient that reflects
-    // nothing the surfaces show.
+    // nothing the surfaces show. Its first level, the surroundings
+    // themselves: the rougher ones spread a lamp over the whole view.
     const bool ownMap = bgfx::isValid(m_envBgTex);
     const bgfx::TextureHandle tex = ownMap ? m_envBgTex : m_envTex;
     if (!bgfx::isValid(m_progEnvBg) || !bgfx::isValid(tex))
@@ -497,38 +563,10 @@ void BGFXView::submitEnvBackground()
     // gentle falloff instead of sitting in the frame as a hard
     // rectangle -- but the same blur is why a Realistic view did not
     // look like the External one standing beside it, and there was no
-    // way to ask for the sharp one. Zero is as sharp as
-    // m_envBgTex can be shown: as wide as its texels and no wider, so that
-    // they are not seen themselves.
-    //
-    // How wide is a lens's answer (Render::envBlurAngle, which the path
-    // tracer's copy of the background goes by too); the shape is a
-    // Gaussian with the spread of that aperture, half its radius each
-    // way. See fs_fc_env.sc for why not the disc itself.
-    float params[4] = {0.0f, 2.0f, 1.0f,
+    // way to ask for the sharp one. The cube is that soft already
+    // (Render::EnvBackdrop), so a pixel only has to read it.
+    const float params[4] = {ownMap ? float(m_envBgSize) : 0.0f, 0.0f, 0.0f,
                        std::max(pbrEnvIntensity * pbrEnvBackgroundBrightness, 0.0f)};
-    if (ownMap) {
-        // Radians a base texel spans at a face's centre, the unit the
-        // aperture radius and the mip chain are both measured in.
-        constexpr float kTexelAngle = 1.5707963268f / float(kEnvBgSize);
-        // Never narrower than the cube's texels: read bilinearly they
-        // are seen, as teeth on the edge of anything brighter than white.
-        constexpr float kLeast = 0.9f;
-        const float aperture = 0.5f * Render::envBlurAngle(pbrEnvBlur) / kTexelAngle;
-        const float sigma = std::sqrt(aperture * aperture + kLeast * kLeast);
-        // All the shader has, at any width: with fewer a narrow one shows
-        // the cube's texels again.
-        constexpr int taps = 32;
-        params[0] = sigma * kTexelAngle;
-        // A tap reaches over to the next: with side by side they would
-        // still be told apart against a light this bright. (Three sigma of
-        // disc over N taps is 5.3 sigma / sqrt(N) from one to the next.)
-        constexpr float kOver = 8.0f;
-        params[1] = std::clamp(
-            std::log2(std::max(kOver * sigma / std::sqrt(float(taps)), 1.0f)),
-            0.0f, float(std::max(m_envBgMips - 1, 0)));
-        params[2] = float(taps);
-    }
     bgfx::setUniform(u_pbrParams, params);
     // What the frame holds, so that the shader can spread the display's
     // levels (the same numbers present() hands its own shader).

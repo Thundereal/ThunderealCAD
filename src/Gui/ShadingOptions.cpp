@@ -51,6 +51,7 @@
 #include "Application.h"
 #include "FileDialog.h"
 #include "MainWindow.h"
+#include "RealisticLook.h"
 #include "RenderParams.h"
 #include "View3DInventor.h"
 #include "View3DInventorViewer.h"
@@ -440,6 +441,10 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     flags->addWidget(aoCheck, 0, 1);
     flags->addWidget(shadowCheck, 1, 0);
     flags->addWidget(bloomCheck, 1, 1);
+    edgeLinesCheck = new QCheckBox(tr("Edge lines"), this);
+    edgeLinesCheck->setObjectName(QStringLiteral("edgeLines"));
+    edgeLinesCheck->setToolTip(doc(RenderParams::docEdgeLines()));
+    flags->addWidget(edgeLinesCheck, 2, 0);
     layout->addLayout(flags, 11, 0, 1, 2);
 
     // Cavity is the one modifier here whose usefulness depends on a
@@ -466,6 +471,20 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     layout->addWidget(cavityRadiusLabel, 12, 0);
     layout->addLayout(radiusRow, 12, 1);
 
+    // What a part without a material is drawn as is the program's guess and
+    // not the user's word, so it is said here, by the switch for it.
+    plainPartCheck = new QCheckBox(tr("Grey parts as aluminium, colored as plastic"), this);
+    plainPartCheck->setObjectName(QStringLiteral("plainPartLook"));
+    plainPartCheck->setToolTip(doc(RenderParams::docPlainPartLook()));
+    layout->addWidget(plainPartCheck, 13, 0, 1, 2);
+    standardLookButton = new QPushButton(tr("Use the standard Realistic look"), this);
+    standardLookButton->setObjectName(QStringLiteral("standardRealisticLook"));
+    standardLookButton->setToolTip(
+        tr("Give this view the look that Realistic comes with. What you have\n"
+           "changed of it in this view is replaced, and your preferences for\n"
+           "these settings are left out here. The preferences stay as they are."));
+    layout->addWidget(standardLookButton, 14, 0, 1, 2);
+
     // Not "pick a renderer type in the preferences" any more: the
     // render path stopped being a stored choice in ca372262f1, and
     // both controls left the preference page with it. What is left
@@ -475,7 +494,7 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     hint = new QLabel(tr("Needs the render engine, which is not "
                          "running on this view."), this);
     hint->setEnabled(false);
-    layout->addWidget(hint, 13, 0, 1, 2);
+    layout->addWidget(hint, 15, 0, 1, 2);
 
     connect(modelCombo, qOverload<int>(&QComboBox::currentIndexChanged),
             this, [this](int index) {
@@ -628,6 +647,16 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     });
     connect(bloomCheck, &QCheckBox::toggled, this, [this](bool on) {
         setFlag("Bloom", on, &RenderParams::setBloom);
+    });
+    connect(edgeLinesCheck, &QCheckBox::toggled, this, [this](bool on) {
+        setFlag("EdgeLines", on, &RenderParams::setEdgeLines);
+    });
+    connect(plainPartCheck, &QCheckBox::toggled, this, [this](bool on) {
+        setFlag("PlainPartLook", on, &RenderParams::setPlainPartLook);
+    });
+    connect(standardLookButton, &QPushButton::clicked, this, [this]() {
+        RealisticLook::useStandard(activeView());
+        refresh();
     });
 }
 
@@ -923,6 +952,17 @@ void ShadingOptionsWidget::setModel(long model)
     updateMatcapTintEnabled();
     updateMatcapStripesEnabled();
     updateExternalSettings();
+    // The model brings or takes its look, which the rows above show
+    refresh();
+}
+
+void ShadingOptionsWidget::updateRealisticLook()
+{
+    auto view = qobject_cast<View3DInventor*>(Application::Instance->activeView());
+    const bool available = renderProp<App::PropertyBool>(view, "PBR") != nullptr;
+    const long model = view ? view->ShadingType.getValue() : 0;
+    plainPartCheck->setEnabled(available && envUsed(model));
+    standardLookButton->setEnabled(available && envUsed(model));
 }
 
 void ShadingOptionsWidget::setFlag(const char *name, bool value,
@@ -1195,6 +1235,9 @@ void ShadingOptionsWidget::refresh()
     // the light.
     shadowCheck->setChecked(renderFlag(view, "Light", false));
     bloomCheck->setChecked(renderFlag(view, "Bloom", false));
+    edgeLinesCheck->setChecked(renderFlag(view, "EdgeLines", RenderParams::getEdgeLines()));
+    plainPartCheck->setChecked(
+        renderFlag(view, "PlainPartLook", RenderParams::getPlainPartLook()));
 
     modelCombo->setEnabled(available);
     // The whole combo stays live without the Cycles engine -- only its
@@ -1220,6 +1263,8 @@ void ShadingOptionsWidget::refresh()
     aoCheck->setEnabled(available);
     shadowCheck->setEnabled(available);
     bloomCheck->setEnabled(available);
+    edgeLinesCheck->setEnabled(available);
+    updateRealisticLook();
     hint->setVisible(!available);
 }
 

@@ -112,6 +112,10 @@ private:
     /// Show the Settings... button only while the External model is
     /// selected; grey it when the engine is not there to configure.
     void updateExternalSettings();
+    /// Grey the two rows of the realistic look unless the model is one that
+    /// has it: what stands for a part without a material, and the way back
+    /// to the standard look.
+    void updateRealisticLook();
     /// Grey the radius row unless the cavity pass is on and available.
     void updateCavityRadiusEnabled();
     /// Grey the tint row unless the matcap model is on and available.
@@ -195,6 +199,11 @@ private:
     QCheckBox *aoCheck;
     QCheckBox *shadowCheck;
     QCheckBox *bloomCheck;
+    QCheckBox *edgeLinesCheck;
+    /// Names the look that stands for a part without a material, and is
+    /// its switch
+    QCheckBox *plainPartCheck;
+    QPushButton *standardLookButton;
     QLabel *hint;
     /// Set while refresh() writes the controls, so their change signals
     /// do not write straight back into the properties.

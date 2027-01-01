@@ -421,7 +421,10 @@ const uint32_t kMagic = 0x46435344;  // 'FCSD'
 // 95: how bright the environment background is drawn beside the light it
 //     gives (PBRConfig::envBackgroundBrightness, register 1655). An older
 //     snapshot has none, which reads as 1 -- as bright as it lights.
-const uint32_t kVersion = 95;
+// 96: whether the edges of objects with faces are drawn
+//     (PBRConfig::edgeLines, register 1655). An older snapshot has none,
+//     which reads as drawn.
+const uint32_t kVersion = 96;
 
 /// Layout revision of the out-of-band chunks (mesh, material, shader,
 /// group manifest). Written as the first field of each chunk, so it is
@@ -3740,6 +3743,8 @@ static bool saveSnapshotFp(FILE *fp, const SceneSnapshot &snap)
     w.f(snap.pbrconf.envBlur);
     if (writeVersion() >= 95)
         w.f(snap.pbrconf.envBackgroundBrightness);
+    if (writeVersion() >= 96)
+        w.b(snap.pbrconf.edgeLines);
     refs.tex(w, snap.pbrconf.envImage);
     w.b(snap.pbrconf.fromSpecular);
     // v61: how a Phong shininess becomes a roughness.
@@ -4204,6 +4209,7 @@ static bool loadSnapshotFp(FILE *fp, SceneSnapshot &snap)
     // sharper background map this reads it onto.
     snap.pbrconf.envBlur = version >= 70 ? r.f() : 0.375f;
     snap.pbrconf.envBackgroundBrightness = version >= 95 ? r.f() : 1.0f;
+    snap.pbrconf.edgeLines = version >= 96 ? r.b() : true;
     if (version >= 25)
         refs.tex(r, snap.pbrconf.envImage);
     snap.pbrconf.fromSpecular = version >= 59 ? r.b() : false;

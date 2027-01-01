@@ -79,6 +79,7 @@ private:
     Gui::PrefComboBox *OutputTransform = nullptr;
     QLabel *labelExposure = nullptr;
     Gui::PrefDoubleSpinBox *Exposure = nullptr;
+    Gui::PrefCheckBox *EdgeLines = nullptr;
 
     // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupIdlerefinement = nullptr;
@@ -207,6 +208,7 @@ private:
         long Sync;
         long OutputTransform;
         double Exposure;
+        bool EdgeLines;
         bool TemporalAccum;
         long TemporalAccumSamples;
         long CoarseTessellation;

@@ -3230,6 +3230,14 @@ RendererBridge::translatePBRConfig(App::PropertyContainer * view)
             RenderParams::getPBREnvBackgroundBrightness()));
     res.envBlur = float(viewParamOverride<App::PropertyFloat>(
             view, "Render", "PBREnvBlur", RenderParams::getPBREnvBlur()));
+    res.edgeLines = viewParamOverride<App::PropertyBool>(
+            view, "Render", "EdgeLines", RenderParams::getEdgeLines());
+    // A display style chosen for the whole view says itself what is drawn
+    if (!res.edgeLines && view) {
+        auto style = Base::freecad_dynamic_cast<App::PropertyEnumeration>(
+                view->getPropertyByName("DrawStyle"));
+        res.edgeLines = style && style->getValue() != 0;
+    }
     res.fromSpecular = viewParamOverride<App::PropertyBool>(
             view, "Render", "PBRFromSpecular",
             RenderParams::getPBRFromSpecular());

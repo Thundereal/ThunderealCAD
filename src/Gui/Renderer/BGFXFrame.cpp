@@ -1630,7 +1630,18 @@ bool BGFXRenderer::Private::render(const QColor &col,
     }
     // ...and so is a draw this sub-view hides of its own accord (the
     // view's ObjectVisibilities): it is not in this view at all.
-    auto isHidden = [this, view](const Render::DrawCall &d) {
+    // ...and so is the edge of an object with faces while those are off,
+    // unless this view gives the object a style of its own.
+    const bool noEdges = !pbrconf.edgeLines;
+    auto edgeLeftOut = [this, view, noEdges](const Render::DrawCall &d) {
+        return noEdges && d.objectKey && d.ownStyle == Render::StyleFlatLines
+            && d.material.type != Render::Material::Triangle
+            && facedKeys.count(d.objectKey)
+            && !view->lookupStyleOverride(d.objectKey);
+    };
+    auto isHidden = [this, view, edgeLeftOut](const Render::DrawCall &d) {
+        if (edgeLeftOut(d))
+            return true;
         return (d.objectKey && !hiddenKeys.empty()
                 && hiddenKeys.count(d.objectKey))
             || view->visibilityHides(d);
@@ -4986,6 +4997,16 @@ bool BGFXRenderer::Private::render(const QColor &col,
         for (const auto &sel : selections) {
             if (sel.first <= 0)
                 dedup(sel.second);
+        }
+        // The object an element was selected of is drawn again on top: in
+        // its own colours, without the edges that the scene leaves out
+        for (const auto &sel : selections) {
+            if (!noEdges || sel.first <= 0 || (sel.first & Render::SelIdFull))
+                continue;
+            for (const auto &d : sel.second) {
+                if (d.partIndex < 0 && !d.material.highlightline && edgeLeftOut(d))
+                    dupDraws.insert(&d);
+            }
         }
     }
     auto isDup = [this](const Render::DrawCall &d) {

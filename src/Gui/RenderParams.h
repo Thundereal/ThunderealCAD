@@ -1160,6 +1160,20 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter EdgeLines
+    ///
+    /// Draw the edges and corner points of parts that have faces. Off shows the faces alone. Lines without faces, such as sketches, are drawn either way, and so are parts shown as wireframe. Edges can still be pointed at and selected.
+    static bool getEdgeLines();
+    static const bool & defaultEdgeLines();
+    static void removeEdgeLines();
+    static void setEdgeLines(const bool &v);
+    static const char *docEdgeLines();
+    /// Its value in the standard look of the Realistic shading type
+    static const bool & realisticEdgeLines();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter AO
     ///
     /// Enable screen space ambient occlusion of the experimental render

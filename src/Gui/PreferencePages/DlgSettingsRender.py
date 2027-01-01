@@ -87,6 +87,7 @@ ParamGroup = (
         InUseLabel(),
         _RenderParams['OutputTransform'],
         _RenderParams['Exposure'],
+        _RenderParams['EdgeLines'],
     ]),
 
     ('Idle refinement', [_RenderParams[name] for name in (

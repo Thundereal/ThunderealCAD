@@ -1939,6 +1939,10 @@ struct PBRConfig {
     /// Draw the environment itself as the visible background (replaces
     /// the background gradient while PBR is active).
     bool envBackground = false;
+    /// Draw the edges and vertices of objects that have faces. Off leaves
+    /// out those shown in Flat Lines and nothing else: no object without
+    /// faces, no selection or highlight, no style of an object's own.
+    bool edgeLines = true;
     /// How bright that background is drawn, times envIntensity: the room
     /// can be dim for the sake of the light's shadows and the backdrop
     /// bright all the same. Lighting and reflections do not know of it.
@@ -2012,6 +2016,7 @@ struct PBRConfig {
             && roughness == o.roughness && envIntensity == o.envIntensity
             && envBackground == o.envBackground && envBlur == o.envBlur
             && envBackgroundBrightness == o.envBackgroundBrightness
+            && edgeLines == o.edgeLines
             && envImage == o.envImage
             && envPreset == o.envPreset
             && fromSpecular == o.fromSpecular

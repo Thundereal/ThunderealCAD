@@ -10838,6 +10838,8 @@ public:
     void buildDecorReach();
 
     void buildInstanceGroups();
+    /// The objectKeys of the scene feed that have a triangle draw
+    std::unordered_set<uint64_t> facedKeys;
 
     Render::Background background;
     /// Version stamp of the published SCENE -- bumped by setScene,

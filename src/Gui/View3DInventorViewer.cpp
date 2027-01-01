@@ -6302,6 +6302,8 @@ void Gui::initRenderProperties(App::PropertyContainer *view)
         return;
     // Made here, not chosen by the user
     RealisticLook::ProgramChange programChange;
+    _renderParam<App::PropertyBool>(view, "EdgeLines",
+            RenderParams::docEdgeLines(), RenderParams::getEdgeLines());
     _renderParam<App::PropertyBool>(view, "AO",
             RenderParams::docAO(), RenderParams::getAO());
     // The AO method is an enumeration; _renderParam can't create it (the

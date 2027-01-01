@@ -1480,6 +1480,10 @@ Params = [
             "view. Leave it off. With the 'Occlusion culling' setting on, it turns culling off "
             "and on for stretches of frames, which makes the frame rate uneven, and logs in the "
             "report view whether culling is worth it."),
+    ParamBool('EdgeLines',  True, realistic=False, title='Edge lines',
+        doc="Draw the edges and corner points of parts that have faces. Off shows the faces "
+            "alone. Lines without faces, such as sketches, are drawn either way, and so are "
+            "parts shown as wireframe. Edges can still be pointed at and selected."),
     ParamBool('AO',  False, realistic=True, title='Ambient occlusion',
         doc="Enable screen space ambient occlusion of the experimental render\n"
         "engine (render cache mode 3 with a selected renderer type)."),

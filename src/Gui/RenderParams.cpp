@@ -133,6 +133,7 @@ public:
     std::atomic<long> OcclusionCoarseBias;
     std::atomic<long> OcclusionCoarseMemory;
     std::atomic<bool> OcclusionBenefitProbe;
+    std::atomic<bool> EdgeLines;
     std::atomic<bool> AO;
     std::atomic<bool> Shadow;
     std::atomic<long> AOMethod;
@@ -385,6 +386,8 @@ public:
         funcs["OcclusionCoarseMemory"] = &RenderParamsP::updateOcclusionCoarseMemory;
         OcclusionBenefitProbe = this->handle->GetBool("OcclusionBenefitProbe", false);
         funcs["OcclusionBenefitProbe"] = &RenderParamsP::updateOcclusionBenefitProbe;
+        EdgeLines = this->handle->GetBool("EdgeLines", true);
+        funcs["EdgeLines"] = &RenderParamsP::updateEdgeLines;
         AO = this->handle->GetBool("AO", false);
         funcs["AO"] = &RenderParamsP::updateAO;
         Shadow = this->handle->GetBool("Shadow", true);
@@ -893,6 +896,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateOcclusionBenefitProbe(RenderParamsP *self) {
         self->OcclusionBenefitProbe = self->handle->GetBool("OcclusionBenefitProbe", false);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateEdgeLines(RenderParamsP *self) {
+        self->EdgeLines = self->handle->GetBool("EdgeLines", true);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateAO(RenderParamsP *self) {
@@ -1709,6 +1716,9 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "OcclusionBenefitProbe", "OcclusionBenefitProbe", App::ParamInfo::Bool, false)
         .setTitle("Diagnostic: measure occlusion culling gain")
         .setDoc("For diagnosing occlusion culling: measures whether it saves time on this model and view. Leave it off. With the 'Occlusion culling' setting on, it turns culling off and on for stretches of frames, which makes the frame rate uneven, and logs in the report view whether culling is worth it."),
+    App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "EdgeLines", "EdgeLines", App::ParamInfo::Bool, true)
+        .setTitle("Edge lines")
+        .setDoc("Draw the edges and corner points of parts that have faces. Off shows the faces alone. Lines without faces, such as sketches, are drawn either way, and so are parts shown as wireframe. Edges can still be pointed at and selected."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "AO", "AO", App::ParamInfo::Bool, false)
         .setTitle("Ambient occlusion")
         .setDoc("Enable screen space ambient occlusion of the experimental render\n"
@@ -4460,6 +4470,40 @@ void RenderParams::setOcclusionBenefitProbe(const bool &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void RenderParams::removeOcclusionBenefitProbe() {
     instance()->handle->RemoveBool("OcclusionBenefitProbe");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *RenderParams::docEdgeLines() {
+    return QT_TRANSLATE_NOOP("RenderParams",
+"Draw the edges and corner points of parts that have faces. Off shows the faces alone. Lines without faces, such as sketches, are drawn either way, and so are parts shown as wireframe. Edges can still be pointed at and selected.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool RenderParams::getEdgeLines() {
+    return instance()->EdgeLines.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & RenderParams::defaultEdgeLines() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & RenderParams::realisticEdgeLines() {
+    const static bool def = false;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::setEdgeLines(const bool &v) {
+    instance()->handle->SetBool("EdgeLines",v);
+    instance()->EdgeLines = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::removeEdgeLines() {
+    instance()->handle->RemoveBool("EdgeLines");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -144,6 +144,17 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     Exposure->setEntryName("Exposure");
     Exposure->setParamGrpPath("View/Render");
 
+    // Auto generated code (Tools/params_utils.py:widgets_init)
+    layoutRow = new QHBoxLayout();
+
+    // Auto generated code (Tools/params_utils.py:widgets_init)
+    layoutGeneral->addLayout(layoutRow);
+    EdgeLines = new Gui::PrefCheckBox(this);
+    layoutRow->addWidget(EdgeLines);
+    EdgeLines->setChecked(Gui::RenderParams::defaultEdgeLines());
+    EdgeLines->setEntryName("EdgeLines");
+    EdgeLines->setParamGrpPath("View/Render");
+
 
     // Auto generated code (Tools/params_utils.py:widgets_init)
     groupIdlerefinement = new QGroupBox(this);
@@ -886,6 +897,7 @@ void DlgSettingsRender::saveSettings()
     Type->onSave();
     OutputTransform->onSave();
     Exposure->onSave();
+    EdgeLines->onSave();
     TemporalAccum->onSave();
     TemporalAccumSamples->onSave();
     CoarseTessellation->onSave();
@@ -943,6 +955,7 @@ void DlgSettingsRender::loadSettings()
     Type->onRestore();
     OutputTransform->onRestore();
     Exposure->onRestore();
+    EdgeLines->onRestore();
     TemporalAccum->onRestore();
     TemporalAccumSamples->onRestore();
     CoarseTessellation->onRestore();
@@ -1024,6 +1037,8 @@ void DlgSettingsRender::retranslateUi()
     Exposure->setToolTip(Gui::wrapDocToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docExposure())));
     labelExposure->setText(QObject::tr("Exposure"));
     labelExposure->setToolTip(Exposure->toolTip());
+    EdgeLines->setToolTip(Gui::wrapDocToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docEdgeLines())));
+    EdgeLines->setText(QObject::tr("Edge lines"));
     groupIdlerefinement->setTitle(QObject::tr("Idle refinement"));
     TemporalAccum->setToolTip(Gui::wrapDocToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docTemporalAccum())));
     TemporalAccum->setText(QObject::tr("Idle temporal accumulation"));
@@ -1194,6 +1209,7 @@ void DlgSettingsRender::snapshot()
     synced.Sync = RenderParams::getSync();
     synced.OutputTransform = RenderParams::getOutputTransform();
     synced.Exposure = RenderParams::getExposure();
+    synced.EdgeLines = RenderParams::getEdgeLines();
     synced.TemporalAccum = RenderParams::getTemporalAccum();
     synced.TemporalAccumSamples = RenderParams::getTemporalAccumSamples();
     synced.CoarseTessellation = RenderParams::getCoarseTessellation();
@@ -1255,6 +1271,8 @@ void DlgSettingsRender::onParamChanged(const char *sReason)
         setViewProperty<App::PropertyEnumeration>(mode, "Render_OutputTransform", synced.OutputTransform);
         synced.Exposure = RenderParams::getExposure();
         setViewProperty<App::PropertyFloat>(mode, "Render_Exposure", synced.Exposure);
+        synced.EdgeLines = RenderParams::getEdgeLines();
+        setViewProperty<App::PropertyBool>(mode, "Render_EdgeLines", synced.EdgeLines);
         synced.TemporalAccum = RenderParams::getTemporalAccum();
         setViewProperty<App::PropertyBool>(mode, "Render_TemporalAccum", synced.TemporalAccum);
         synced.TemporalAccumSamples = RenderParams::getTemporalAccumSamples();
@@ -1353,6 +1371,14 @@ void DlgSettingsRender::onParamChanged(const char *sReason)
         synced.Exposure = RenderParams::getExposure();
         if (mode != 0)
             setViewProperty<App::PropertyFloat>(mode, "Render_Exposure", synced.Exposure);
+        return;
+    }
+    if (boost::equals(sReason, "EdgeLines")) {
+        if (synced.EdgeLines == RenderParams::getEdgeLines())
+            return;
+        synced.EdgeLines = RenderParams::getEdgeLines();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_EdgeLines", synced.EdgeLines);
         return;
     }
     if (boost::equals(sReason, "TemporalAccum")) {

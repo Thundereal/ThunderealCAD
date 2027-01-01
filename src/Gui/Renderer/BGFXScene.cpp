@@ -582,6 +582,13 @@ void BGFXRenderer::Private::buildDecorReach()
 void BGFXRenderer::Private::buildInstanceGroups()
 {
     buildDecorReach();
+    // Which objects have faces: what an edge must belong to for
+    // PBRConfig::edgeLines to leave it out
+    facedKeys.clear();
+    for (const auto &draw : scene) {
+        if (draw.objectKey && draw.material.type == Render::Material::Triangle)
+            facedKeys.insert(draw.objectKey);
+    }
     instGroups.clear();
     instGroupOf.assign(scene.size(), -1);
     ++meshContentStamp;

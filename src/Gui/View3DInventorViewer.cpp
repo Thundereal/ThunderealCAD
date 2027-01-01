@@ -928,6 +928,8 @@ struct View3DInventorViewer::Private
     /// background, not the backend's clear color. Shared by the
     /// on-screen frame and offscreen captures.
     Render::Background backgroundFeed(const QColor &col) const;
+    /// Sets the pattern and says whether that changed it; draws nothing.
+    bool switchGradientBackground(Background grad);
 
     /// The live Cycles session following this view
     /// (docs/CyclesIntegration.md phase 4), and what it was last fed,
@@ -3834,31 +3836,36 @@ void View3DInventorViewer::handleEventCB(void* userdata, SoEventCallback* n)
 
 void View3DInventorViewer::setGradientBackground(View3DInventorViewer::Background grad)
 {
-    int whichChild = 0;
-    const auto pattern = pcBackGround->getGradient();
-    switch (grad) {
-    case Background::NoGradient:
-        whichChild = -1;
-        break;
-    case Background::LinearGradient:
-        pcBackGround->setGradient(SoFCBackgroundGradient::LINEAR);
-        break;
-    case Background::RadialGradient:
-        pcBackGround->setGradient(SoFCBackgroundGradient::RADIAL);
-        break;
-    }
-    bool changed = pcBackGround->getGradient() != pattern;
-    if(pcBackGroundSwitch->whichChild.getValue() != whichChild) {
-        pcBackGroundSwitch->whichChild.setValue(whichChild);
-        changed = true;
-    }
     // The pattern is no field of the background's node, and the background is
     // not under the scene a change of which draws the view again: asked for
     // here, as a change of its colours asks. The view kept the old pattern
     // until something else drew it -- the pointer moved over it
     // (docs/HandsOnQueue.md entry 115).
-    if (changed)
+    if (_pimpl->switchGradientBackground(grad))
         getSoRenderManager()->scheduleRedraw();
+}
+
+bool View3DInventorViewer::Private::switchGradientBackground(Background grad)
+{
+    int whichChild = 0;
+    const auto pattern = owner->pcBackGround->getGradient();
+    switch (grad) {
+    case Background::NoGradient:
+        whichChild = -1;
+        break;
+    case Background::LinearGradient:
+        owner->pcBackGround->setGradient(SoFCBackgroundGradient::LINEAR);
+        break;
+    case Background::RadialGradient:
+        owner->pcBackGround->setGradient(SoFCBackgroundGradient::RADIAL);
+        break;
+    }
+    bool changed = owner->pcBackGround->getGradient() != pattern;
+    if(owner->pcBackGroundSwitch->whichChild.getValue() != whichChild) {
+        owner->pcBackGroundSwitch->whichChild.setValue(whichChild);
+        changed = true;
+    }
+    return changed;
 }
 
 bool View3DInventorViewer::hasGradientBackground() const
@@ -8381,7 +8388,9 @@ void View3DInventorViewer::renderScene()
     if(overrideBGColor) {
         col = App::Color(overrideBGColor).asValue<QColor>();
         if(hasGradientBackground()) {
-            setGradientBackground(Background::NoGradient);
+            // for this frame only, and no reason to draw another: each asked
+            // for the next, and the view never came to rest (register 1685)
+            _pimpl->switchGradientBackground(Background::NoGradient);
             restoreGradient = true;
         }
     } else
@@ -8735,7 +8744,7 @@ void View3DInventorViewer::renderScene()
     glPopAttrib();
 
     if(restoreGradient) {
-        setGradientBackground(grad);
+        _pimpl->switchGradientBackground(grad);
     }
 }
 

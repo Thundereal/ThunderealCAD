@@ -13,10 +13,12 @@ difference picture saved. Per route the ms per paint (c): 20 synchronous repaint
 5 to warm up, and 10 grabs (a paint forced plus its copy out; on the GL viewport
 grabFramebuffer adds a read-back of its own), median and max.
 Writes INFO lines and DONE, no claims. Never the scanner model.
-Never run on Windows' hidden desktop: it reads the screen, which reads back black there.
+Never run on Windows' hidden desktop: it reads the screen, which reads back black there,
+nor on macOS, where the screen is the user's own.
 """
 import os
 import statistics
+import sys
 import time
 import traceback
 
@@ -66,6 +68,8 @@ def grab(vp):
     """what the screen shows of the viewport, the same way for both routes: a
     QOpenGLWidget's own grab() / grabFramebuffer() came back white on the
     zero-copy route (dell, xvfb, Mesa)"""
+    if sys.platform in ("win32", "darwin"):
+        raise RuntimeError("the screen is the user's here")
     win = vp.window()
     top = vp.mapTo(win, QtCore.QPoint(0, 0))
     img = win.windowHandle().screen().grabWindow(

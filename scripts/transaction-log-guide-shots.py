@@ -2,7 +2,8 @@
 # application: a small document is made, edited, branched and merged, and the
 # transaction log panel is driven through what the guide describes.
 #
-# The offscreen platform draws nothing; run it under a display:
+# The offscreen platform draws nothing; run it under a display, and not on
+# macOS, where the screen it reads is the user's own:
 #
 #   cd build/conda-relwithdebinfo-801
 #   GUIDE_OUT=$PWD/../../docs/images/transaction-log \
@@ -116,6 +117,8 @@ def shot(name, *widgets):
     settle()
     Gui.updateGui()
     settle()
+    if sys.platform == "darwin":
+        raise RuntimeError("not on macOS: these pictures are read from the screen, the user's there")
     if sys.platform == "win32":
         mw = Gui.getMainWindow()
         pix = mw.grab()

@@ -16,6 +16,12 @@ The grab paints the view anew: it shows the scene as it is now. A scene not
 put back (a node left as a drag moved it) is seen; a scene put back but not
 redrawn on the screen (a missed update()) is not.
 
+macOS: the window's own grab as well. A test runs on the user's desktop there,
+and QScreen.grabWindow() is a picture of it, with a window's id too: Qt then
+cuts the window's place out of the screen (qcocoascreen.mm), with whatever
+lies in front of it. The 3D view drawn by Metal is in the grab; where it is
+not, window_image() raises instead of giving a blank to judge by.
+
 Elsewhere: the screen, which under Xvfb is the test's own, and has the GL
 picture that a widget grab lacks there.
 
@@ -48,8 +54,36 @@ from PySide import QtCore, QtGui, QtWidgets
 
 
 def reads_screen():
-    """Whether pictures come from the screen here (not on Windows)."""
-    return sys.platform != "win32"
+    """Whether pictures come from the screen here (not on Windows or macOS,
+    where it is the user's)."""
+    return sys.platform not in ("win32", "darwin")
+
+
+def _views_drawn(window, img):
+    """Raises where a 3D view in the window has a picture of its own and the
+    window's, img, has one colour in its place, overlays aside."""
+    from PySide6.QtOpenGLWidgets import QOpenGLWidget
+
+    ratio = img.devicePixelRatio()
+    for port in window.findChildren(QOpenGLWidget):
+        if not port.isVisible() or port.width() < 20 or port.height() < 20:
+            continue
+        # the points no other widget covers
+        points = [QtCore.QPoint(port.width() * i // 24, port.height() * j // 24)
+                  for i in range(1, 24) for j in range(1, 24)]
+        points = [p for p in points if window.childAt(port.mapTo(window, p)) is port]
+        places = [port.mapTo(window, p) for p in points]
+        shown = {img.pixel(int(p.x() * ratio), int(p.y() * ratio)) & 0xFFFFFF for p in places}
+        if len(shown) != 1:
+            continue
+        own = port.grabFramebuffer()
+        each = own.width() / float(port.width())
+        drawn = {own.pixel(int(p.x() * each), int(p.y() * each)) & 0xFFFFFF for p in points}
+        if len(drawn) > 1:
+            raise RuntimeError(
+                "the window's own picture has no 3D view in it: one colour, #%06x, at %d points "
+                "where the view has %d, and the screen is the user's here"
+                % (shown.pop(), len(points), len(drawn)))
 
 
 def move_pointer(widget, at, held=QtCore.Qt.NoButton):
@@ -223,6 +257,8 @@ def window_image(window=None):
         window = FreeCADGui.getMainWindow()
     if not reads_screen():
         img = window.grab().toImage()
+        if sys.platform == "darwin":
+            _views_drawn(window, img)
     else:
         at = window.mapToGlobal(QtCore.QPoint(0, 0))
         img = QtGui.QGuiApplication.primaryScreen().grabWindow(

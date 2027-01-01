@@ -21,6 +21,8 @@ then fails rather than passing on a picture of something else. On Windows
 the screen is never read: gui-test.cmd's hidden desktop shows the user's
 screen there, or black (register 687, window_picture.py). The page's
 viewport there has been a plain QWidget in every run, so the widget path.
+On macOS the screen is the user's too, and a page on a GL viewport raises:
+the viewport there is a plain QWidget, which its own grab shows.
 
     import os, sys
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -55,6 +57,8 @@ def is_gl(view):
 
 def _from_screen(view):
     """The view's pixels as the screen has them."""
+    if sys.platform in ("win32", "darwin"):
+        raise RuntimeError("the screen is the user's here")
     top = view.window()
     at = view.mapTo(top, QtCore.QPoint(0, 0))
     screen = top.screen() or QtGui.QGuiApplication.primaryScreen()
@@ -72,6 +76,8 @@ def page_image(view):
         # the screen there is the user's or black: never read
         _say("widget, GL viewport not read", view)
         return img
+    if sys.platform == "darwin":
+        raise RuntimeError("a page on a GL viewport: only the screen has it, the user's on macOS")
     shot = _from_screen(view)
     if shot.isNull() or shot.size() != img.size():
         _say("widget, GL viewport not read", view)

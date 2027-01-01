@@ -83,8 +83,9 @@ def grab(vp):
     zero-copy route (dell, xvfb, Mesa): the page is composited on screen, so the
     screen is what is read. Not on Windows: the hidden desktop's screen reads back
     black, or as the user's own screen (687), so a raster viewport is read with its
-    own grab(), and a QOpenGLWidget there gives None."""
-    if sys.platform == "win32":
+    own grab(), and a QOpenGLWidget there gives None. Nor on macOS, where it is the
+    user's own screen, a window's id given or not."""
+    if sys.platform in ("win32", "darwin"):
         if vp.metaObject().className() == "QOpenGLWidget":
             return None
         return vp.grab().toImage()
@@ -144,7 +145,7 @@ def route(name, composite):
           "%d warnings, the first: %s" % (len(WARN), WARN[0] if WARN else ""))
     if img is None:
         note("SKIP %s: the L is drawn -- the zero-copy page is only on the screen, and "
-             "the screen of Windows' hidden desktop cannot be read" % name)
+             "the screen is not read on Windows or macOS: it is the user's" % name)
         return
     img.save(os.path.join(OUT, "%s.png" % name))
     c = img.pixelColor(img.width() // 2, img.height() // 2)

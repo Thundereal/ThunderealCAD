@@ -23,7 +23,8 @@ On a desktop not on display (gui-test.cmd's hidden one, its default) a
 window has nothing composed to read, and Windows hands out the pixels of the
 desktop that is on display, the user's. So on Windows the test says SKIP
 before it reads the screen at all, unless GT_DESKTOP=screen runs it on the
-user's screen; elsewhere the menu bar check guards each read.
+user's screen; elsewhere the menu bar check guards each read. On macOS the
+screen is the user's in every run, and the test always says SKIP.
 
 Claims, on a document with a box, the main window 1400 x 900 and in front:
   - to start from, the 3D view is not black on the screen (the screen can
@@ -118,6 +119,10 @@ def on_screen(tag):
         # gui-test.cmd's hidden desktop: a screen read is the user's screen,
         # so none is made
         raise NotShown()
+    if sys.platform == "darwin":
+        # the user's screen as well, a window's id given or not
+        raise NotShown("the screen is the user's on macOS and is not read; the views' own "
+                       "pictures are right the whole time, and say nothing of this")
     mw = FreeCADGui.getMainWindow()
     shot = mw.screen().grabWindow(int(mw.winId())).toImage()
     scale = shot.width() / float(max(mw.width(), 1))
@@ -216,9 +221,9 @@ def run():
                 settle(0.3)
                 mw.resize(1400, 900)
                 settle(0.6)
-    except NotShown:
-        note("SKIP the screen does not show the main window (a desktop not on display: "
-             "GT_DESKTOP=screen shows it), what is on it is not the views'")
+    except NotShown as e:
+        note("SKIP " + (str(e) or "the screen does not show the main window (a desktop not on "
+                        "display: GT_DESKTOP=screen shows it), what is on it is not the views'"))
     except Exception:
         note("FAIL the test ran | " + traceback.format_exc().replace("\n", " | "))
     finally:

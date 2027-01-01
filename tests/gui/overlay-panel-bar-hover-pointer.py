@@ -98,6 +98,8 @@ def overlay_of(w):
 
 
 def screen_shot(area, bar):
+    if sys.platform == "darwin":
+        raise RuntimeError("the screen is the user's here")
     r = bar.geometry()
     top = area.window()
     at = area.mapTo(top, r.topLeft())
@@ -110,7 +112,10 @@ def screen_shows_window():
     draws it. A window of another program can be in front -- which widgetAt()
     does not know, it asks Qt's windows only -- and on a desktop not on
     display (gui-test.cmd's hidden one, its default) the system pointer is not
-    there to move: told by where the run was put, nothing is read for it."""
+    there to move: told by where the run was put, nothing is read for it.
+    On macOS the screen is the user's, and is never read."""
+    if sys.platform == "darwin":
+        return False
     if sys.platform == "win32" and os.environ.get("GT_DESKTOP", "").lower() != "screen":
         return False
     bar = mw().menuBar()

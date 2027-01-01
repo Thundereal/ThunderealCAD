@@ -10,7 +10,8 @@ Gaussian now.
 By the pixels, for each built-in environment, along columns beside the model:
   - no stripe of one single level across several columns;
   - the mean of a stretch of pixels is still the smooth change it was;
-  - the edge of the studio's light runs evenly, sharp, a little and much blurred;
+  - both upright edges of the studio's light run evenly, sharp, a little and
+    much blurred: neither teeth nor slow streaks across the fade;
   - the picture stands still from one frame to the next;
   - a plain background of the user's is one colour, the same in each pixel.
 
@@ -22,9 +23,10 @@ import sys
 import time
 import traceback
 
+import numpy
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from window_picture import widget_image  # noqa: E402
@@ -32,6 +34,7 @@ from window_picture import widget_image  # noqa: E402
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 ACROSS = 16  # columns looked at together
+EVEN = 0.9  # levels the edge of the light may be off an even line
 
 
 def note(text):
@@ -82,24 +85,53 @@ def means(lines, tall=16):
     ]
 
 
-def wobble(img):
-    """how far the right edge of the light, in the middle of the view, is from
-    running evenly: the worst of three greys, in pixels"""
-    k = 12
-    worst = 0
-    for level in (150, 190, 230):
-        edge = []
-        for y in range(img.height() * 3 // 10, img.height() * 55 // 100):
-            x = img.width() // 2
-            while x < img.width() - 1 and img.pixelColor(x, y).green() >= level:
-                x += 1
-            a, b = img.pixelColor(x - 1, y).green(), img.pixelColor(x, y).green()
-            edge.append(x - 1 + (a - level) / max(a - b, 1))
-        off = [
-            edge[i] - sum(edge[i - k : i + k + 1]) / (2 * k + 1) for i in range(k, len(edge) - k)
-        ]
-        worst = max(worst, (sum(v * v for v in off) / len(off)) ** 0.5)
-    return worst
+def greens(img):
+    """the green of each pixel, a row of the picture a row"""
+    img = img.convertToFormat(QtGui.QImage.Format_RGB32)
+    a = numpy.frombuffer(bytes(img.constBits()), numpy.uint8)
+    return a.reshape(img.height(), img.bytesPerLine())[:, 1 : 4 * img.width() : 4].astype(float)
+
+
+def edge(a, grey, side):
+    """(rows, how far out the light falls to that grey there, how many levels it
+    falls a pixel), from the middle of the view out"""
+    half = a.shape[1] // 2
+    out = a[:, half:] if side == "right" else a[:, half::-1]
+    reach = max(3, a.shape[0] // 100)
+    rows, where, slope = [], [], []
+    for y, line in enumerate(out):
+        x = int(numpy.argmax(line < grey))
+        if x < reach or x + reach >= len(line):  # no light in this row, or no end of it
+            continue
+        rows.append(y)
+        where.append(x - 1 + (line[x - 1] - grey) / (line[x - 1] - line[x]))
+        slope.append((line[x - reach] - line[x + reach - 1]) / (2 * reach - 1))
+    return numpy.array(rows), numpy.array(where), numpy.array(slope)
+
+
+def uneven(a, grey, side):
+    """(rows judged, how far off an even line the edge of the light is, in levels)
+
+    Off from a parabola through the rows round each one, a seventh of the view's
+    height of them: that follows the light's own bend, and leaves a wave of up to
+    a twentieth of the height in. Only where the edge is near upright over all of
+    them, less than a pixel aside for a row, so without the light's corners. In
+    levels, by the slope there, it is the same at every size of the view: in
+    pixels half a level of rounding is more the wider the fade is drawn (1675)."""
+    rows, where, slope = edge(a, grey, side)
+    k, few = a.shape[0] // 14, max(2, a.shape[0] // 100)
+    if len(rows) < 2 * k + 1:
+        return 0, 0.0
+    t = numpy.arange(-k, k + 1)
+    middle = numpy.linalg.pinv(numpy.stack([numpy.ones(len(t)), t, t * t], 1))[0]
+    aside = numpy.full(len(rows), 9.0)
+    aside[few:-few] = abs(where[2 * few :] - where[: -2 * few]) / (2 * few)
+    off = []
+    for n in range(k, len(rows) - k):
+        part = slice(n - k, n + k + 1)
+        if rows[n + k] - rows[n - k] == 2 * k and aside[part].max() < 1:
+            off.append((where[n] - middle @ where[part]) * slope[part].mean())
+    return len(off), float(numpy.mean(numpy.square(off)) ** 0.5) if off else 0.0
 
 
 def run():
@@ -134,10 +166,15 @@ def run():
         turn = App.Rotation(App.Vector(0, 0, 1), -50) * App.Rotation(App.Vector(1, 0, 0), 128)
         cam.orientation.setValue(*turn.Q)
 
-        for blur, limit in ((0.0, 0.2), (0.25, 0.25), (0.6, 0.45)):
+        for blur in (0.0, 0.25, 0.6):
             view.Render_PBREnvBlur = blur
-            off = wobble(picture(view, "light-%s" % blur))
-            check("the light's edge runs evenly, blur %s" % blur, off <= limit, round(off, 2))
+            a = greens(picture(view, "light-%s" % blur))
+            for side in ("left", "right"):
+                got = [uneven(a, grey, side) for grey in (150, 190, 230)]
+                check("precondition: the light's %s edge is there to judge, blur %s" % (side, blur),
+                      min(n for n, _ in got) >= a.shape[0] // 10, [n for n, _ in got])
+                check("the light's %s edge runs evenly, blur %s" % (side, blur),
+                      max(off for _, off in got) <= EVEN, [round(off, 2) for _, off in got])
         cam.orientation.setValue(*before)
         box.Visibility = True
         view.Render_PBREnvBlur = 0.6

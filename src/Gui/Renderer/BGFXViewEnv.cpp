@@ -226,10 +226,17 @@ void BGFXView::ensureEnvBackground(float blur, bool wait)
 {
     m_envBgComing = m_envBgChanged = false;
     const float width = Render::EnvBackdrop::width(blur);
-    if (width == m_envBgWidth)
+    const auto now = std::chrono::steady_clock::now();
+    if (width == m_envBgWidth) {
+        if (m_envBackdrop && now - m_envBgMadeAt > std::chrono::seconds(3))
+            dropEnvBackdrop();
         return;
+    }
 
     if (!m_envBackdrop) {
+        // These surroundings have been shown with another blur: it is being
+        // changed, and more changes may follow.
+        m_envBgAdjusted = m_envBgWidth != 0.0f;
         // Of the surroundings as they are now: the work goes on beside the
         // frames, and the view may be given others meanwhile.
         const auto image = m_envImage && m_envImage->hasPixels() ? m_envImage : nullptr;
@@ -301,13 +308,29 @@ void BGFXView::ensureEnvBackground(float blur, bool wait)
         if (m_envBgWidth == width)
             break;
         m_envBackdrop->ask(width);
-        m_envBackdropMade = std::async(std::launch::async,
-            [backdrop = m_envBackdrop.get()] { backdrop->finish(); });
+        const auto work = [backdrop = m_envBackdrop.get()] { backdrop->finish(); };
+        try {
+            m_envBackdropMade = std::async(std::launch::async, work);
+        }
+        catch (const std::system_error &) {
+            // no thread to be had: here and now
+            std::packaged_task<void()> task(work);
+            m_envBackdropMade = task.get_future();
+            task();
+        }
         if (!wait)
             break;
     }
 #endif
     m_envBgComing = m_envBgWidth != width;
+    if (!m_envBgComing) {
+        // What it was made of is some 40 MB, and only makes the next change of
+        // the blur quick. Let go at once, a view at rest may draw no other
+        // frame; but while the blur is being changed it is kept.
+        m_envBgMadeAt = now;
+        if (!m_envBgAdjusted)
+            dropEnvBackdrop();
+    }
 }
 
 void BGFXView::ensureEnvironment()

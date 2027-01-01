@@ -278,7 +278,8 @@ The built-in signal a test settles on before it captures or measures;
 saveRenderDump and cyclesRender wait for the same thing themselves.
 The quiet timeout (5 s) restarts on every frame rendered and every
 pending compile; timeout (ms) bounds the whole wait. Without a
-backend one frame is rendered. False on timeout.
+backend one frame is rendered. False on timeout. Raises an error if
+the view is closed while it waits.
 
 settle=True first waits for every view that keeps its old picture
 while an edit's rebuild waits for its mesh to show the new one, and

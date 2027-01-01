@@ -330,6 +330,8 @@ public:
      * timeout, or if the renderer was replaced while pumping. The frame is
      * then also the one the window shows: where a frame reaches it as a
      * copy, each frame of the wait waits for its own (register 1638).
+     * Throws if the view is closed meanwhile, as pumpFrameDump() and
+     * settlePendingVisuals() do (register 1640).
      */
     bool waitFrameComplete(int timeoutMs = 120000);
     /**

@@ -5072,6 +5072,17 @@ void View3DInventorViewer::imageFromFramebuffer(int width, int height, int sampl
     img = fbo.toImage();
 }
 
+/// Handles the events waiting, for a loop that waits for something of \a viewer.
+/// Any of them may close the view -- a script's timer, the user's click -- and then
+/// neither the loop nor its caller has one to go on with (register 1640).
+static void processViewEvents(View3DInventorViewer *viewer)
+{
+    const QPointer<View3DInventorViewer> alive(viewer);
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    if (!alive)
+        THROWM(Base::RuntimeError, "The 3D view was closed while it was waited for");
+}
+
 bool View3DInventorViewer::pumpFrameDump(Render::Renderer *renderer)
 {
     if (!renderer)
@@ -5111,7 +5122,7 @@ bool View3DInventorViewer::pumpFrameDump(Render::Renderer *renderer)
             return false;
         if (auto rm = getSoRenderManager())
             rm->scheduleRedraw();
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+        processViewEvents(this);
     }
 }
 
@@ -5123,7 +5134,7 @@ bool View3DInventorViewer::waitFrameComplete(int timeoutMs)
         // between the render cache's GL renderer and its, where the
         // backend declined the device and will count no frame.
         redraw(true);
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+        processViewEvents(this);
         return true;
     }
     _pimpl->staleSceneHolds = 0;
@@ -5156,7 +5167,7 @@ bool View3DInventorViewer::waitFrameComplete(int timeoutMs)
             return false;
         if (auto rm = getSoRenderManager())
             rm->scheduleRedraw();
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+        processViewEvents(this);
     }
 }
 
@@ -5177,7 +5188,7 @@ bool View3DInventorViewer::settlePendingVisuals(int timeoutMs)
     QElapsedTimer total;
     total.start();
     for (;;) {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+        processViewEvents(this);
         state = ViewProvider::pendingVisuals();
         if (state.count == 0)
             return true;

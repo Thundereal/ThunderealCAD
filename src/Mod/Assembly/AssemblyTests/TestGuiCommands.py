@@ -61,6 +61,20 @@ def _process(rounds=3):
         QtWidgets.QApplication.processEvents()
 
 
+def _still_view_size():
+    """The 3D view's size, once the panels beside it have stopped moving it"""
+    size, since, begun = None, 0, time.monotonic()
+    while time.monotonic() - begun < 10:
+        _process()
+        now = Gui.ActiveDocument.ActiveView.getSize()
+        if now != size:
+            size, since = now, time.monotonic()
+        elif time.monotonic() - since > 0.5:
+            break
+        time.sleep(0.01)
+    return size
+
+
 class _ConsoleErrors:
     """Collects console errors, and anything that names an exception."""
 
@@ -1550,7 +1564,7 @@ class TestGuiCommands(unittest.TestCase):
             self.assertTrue(panel.videoBoxAction.isChecked())
             self.assertTrue(panel.videoTimeAction.isChecked())
             self.assertIs(panel.form.SaveAnimationButton.menu().actions()[0], panel.videoBoxAction)
-            width, height = Gui.ActiveDocument.ActiveView.getSize()
+            width, height = _still_view_size()
             width -= width % 2
             height -= height % 2
             # With both: the box beside the view, its frames each the run's

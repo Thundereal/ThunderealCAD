@@ -23,7 +23,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtGui, QtWidgets
+from PySide import QtCore, QtWidgets
 
 try:
     from PySide6 import QtTest
@@ -33,7 +33,7 @@ except ImportError:
     from PySide2.QtWidgets import QOpenGLWidget
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from window_picture import view_point  # noqa: E402
+from window_picture import move_pointer, view_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -162,21 +162,36 @@ def model(view, pos):
     return (round((pos.x() - here.x()) * per, 3), round((here.y() - pos.y()) * per, 3))
 
 
-def point_to(view, pos):
+def under_pointer():
+    """the element that is preselected, by its name"""
+    picked = FreeCADGui.Selection.getPreselection()
+    names = picked.SubElementNames if picked else ()
+    return names[0].split(".")[-1] if names else ""
+
+
+def point_to(view, pos, element=None):
+    """The pointer goes to pos; where an element is to be under it, until it is"""
     gl = gl_widget(view)
-    QtTest.QTest.mouseMove(gl, pos - QtCore.QPoint(3, 3))
+    move_pointer(gl, pos - QtCore.QPoint(3, 3))
     settle(100)
-    QtTest.QTest.mouseMove(gl, pos)
+    move_pointer(gl, pos)
     settle(200)
+    if element:
+        end = time.monotonic() + 5
+        while under_pointer() != element and time.monotonic() < end:
+            move_pointer(gl, pos)
+            settle(100)
+        check("the instrument: the pointer finds %s" % element, under_pointer() == element,
+              repr(under_pointer()))
     return gl
 
 
-def place(view, sk, p):
+def place(view, sk, p, element=None):
     """a click of the running point tool at model point p: where the point is,
     and where the pointer was"""
     n = len(sk.Geometry)
     pos = pixel(view, p)
-    gl = point_to(view, pos)
+    gl = point_to(view, pos, element)
     QtTest.QTest.mouseClick(gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, pos)
     settle(500)
     if len(sk.Geometry) <= n:
@@ -199,16 +214,11 @@ def drag(view, sk, index, p):
     activate(view)
     g = sk.Geometry[index]
     start, pos = pixel(view, V(g.X, g.Y, 0)), pixel(view, p)
-    gl = point_to(view, start)
+    gl = point_to(view, start, "vertex%d" % (index + 1))  # points only; small: in edit
     QtTest.QTest.mousePress(gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, start)
     settle(100)
     for k in range(1, 9):
-        at = start + (pos - start) * k / 8
-        # by hand: QTest's mouseMove names no button that is held
-        ev = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(at),
-                               QtCore.QPointF(gl.mapToGlobal(at)), QtCore.Qt.NoButton,
-                               QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
-        QtWidgets.QApplication.sendEvent(gl, ev)
+        move_pointer(gl, start + (pos - start) * k / 8, QtCore.Qt.LeftButton)
         settle(60)
     QtTest.QTest.mouseRelease(gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, pos)
     settle(400)
@@ -293,7 +303,7 @@ def run():
         settle(300)
         x = 3 * step["A"]
         tool(a, True)
-        got, asked = place(a, sk, V(x + off, 0, 0))
+        got, asked = place(a, sk, V(x + off, 0, 0), "H_Axis")
         check("with the grid hidden the X axis still holds a point", got is not None
               and abs(got[1]) < 1e-9, (got, "pointer", asked))
         check("... and does not move it along", got is not None

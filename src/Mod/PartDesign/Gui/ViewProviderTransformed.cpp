@@ -51,6 +51,7 @@
 #include <Gui/Application.h>
 #include <Gui/Command.h>
 #include <Gui/SoFCUnifiedSelection.h>
+#include <Gui/Tools.h>
 #include <Mod/Part/Gui/PartParams.h>
 #include <Mod/Part/App/Tools.h>
 #include <Mod/PartDesign/App/FeatureTransformed.h>
@@ -121,7 +122,7 @@ void ViewProviderTransformed::recomputeFeature(bool recompute)
         if(error) {
             if(msg.size())
                 msg += QStringLiteral("</br></br>");
-            msg += QStringLiteral("<font color='red'>%1</font>").arg(QObject::tr(error));
+            msg += QStringLiteral("<font color='red'>%1</font>").arg(Gui::errorText(error, "QObject"));
         }
     }
 

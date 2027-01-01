@@ -13,9 +13,29 @@
 #include <QTextEdit>
 #endif
 
+#include <App/DocumentObject.h>
+
 #include "Tools.h"
 
 using namespace Gui;
+
+QString Gui::errorText(const char* text, const char* context)
+{
+    if (!text || !text[0]) {
+        return {};
+    }
+    const QString kept = QString::fromUtf8(text);
+    const QString said = QCoreApplication::translate("Exception", text);
+    if (said == kept && context) {
+        return QCoreApplication::translate(context, text);
+    }
+    return said;
+}
+
+QString Gui::statusText(const App::DocumentObject& obj)
+{
+    return errorText(obj.getStatusString(), obj.getTypeId().getName());
+}
 
 namespace {
 #ifdef FC_OS_MACOSX

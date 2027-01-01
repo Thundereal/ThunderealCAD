@@ -31,7 +31,23 @@
 
 class QAction;
 
+namespace App {
+class DocumentObject;
+}
+
 namespace Gui {
+
+/*!
+ * An error as the user reads it. What an object says of itself
+ * (App::DocumentObject::getStatusString()) is English, as it is kept, compared
+ * and sent; the texts are filed for the translators under "Exception", where
+ * this looks first, then under \a context, a type's name say, where some are
+ * filed from before. A text found in neither -- put together with a name or a
+ * number, a kernel's own -- is given as it is.
+ */
+GuiExport QString errorText(const char* text, const char* context = nullptr);
+/// What \a obj says of itself, as errorText() gives it, for a label, a tip, a box
+GuiExport QString statusText(const App::DocumentObject& obj);
 
 /*!
  * \brief The QtTools class

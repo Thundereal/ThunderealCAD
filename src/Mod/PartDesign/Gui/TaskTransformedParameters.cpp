@@ -67,6 +67,7 @@
 #include <Gui/WaitCursor.h>
 #include <Gui/WidgetBlinker.h>
 #include <Gui/MetaTypes.h>
+#include <Gui/Tools.h>
 
 #include <Mod/Part/Gui/PartParams.h>
 #include <Mod/Part/App/SubShapeBinder.h>
@@ -634,7 +635,7 @@ void TaskTransformedParameters::guessMarkChanged()
         return;
     slotDiagnosis(QStringLiteral("<font color='red'>%1<br/>%2</font>")
                           .arg(PartDesignGui::errorHeader(error),
-                               QString::fromUtf8(error).toHtmlEscaped()));
+                               Gui::errorText(error).toHtmlEscaped()));
 }
 
 void TaskTransformedParameters::slotDiagnosis(QString msg)

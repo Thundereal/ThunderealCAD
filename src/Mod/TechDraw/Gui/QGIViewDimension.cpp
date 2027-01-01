@@ -52,6 +52,7 @@
 #include <Gui/Application.h>
 #include <Gui/CommandT.h>
 #include <Gui/DragAbort.h>
+#include <Gui/Tools.h>
 #include <Mod/TechDraw/App/ArrowPropEnum.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewDimension.h>
@@ -1195,7 +1196,7 @@ void QGIViewDimension::updateDim()
         setNormalColorAll();
     }
     const char* status = m_drawnInError ? dim->getStatusString() : nullptr;
-    datumLabel->setToolTip(status ? QString::fromUtf8(status) : QString());
+    datumLabel->setToolTip(Gui::errorText(status));
 
     // pre value [unit] post; multis are not formatted -- the text getDrawnText
     // gives, and Customize Format previews (registers 620, 626)

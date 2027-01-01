@@ -42,6 +42,7 @@
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/QuantitySpinBox.h>
+#include <Gui/Tools.h>
 #include <Mod/Material/App/Exceptions.h>
 #include <Mod/Material/App/MaterialManager.h>
 #include <Mod/Material/App/ModelUuids.h>
@@ -395,13 +396,13 @@ void TaskSheetMetalRule::showStatus()
         names << QString::fromUtf8(in->Label.getValue());
         if (wrong.isEmpty() && !in->isValid()) {
             wrong = QStringLiteral("%1: %2").arg(QString::fromUtf8(in->Label.getValue()),
-                                                 QString::fromUtf8(in->getStatusString()));
+                                                 Gui::statusText(*in));
         }
     }
     users->setText(names.isEmpty() ? tr("No feature follows the rule")
                                    : tr("Followed by %1").arg(names.join(QStringLiteral(", "))));
     if (wrong.isEmpty() && !obj->isValid()) {
-        wrong = QString::fromUtf8(obj->getStatusString());
+        wrong = Gui::statusText(*obj);
     }
     status->setText(wrong);
 }

@@ -208,10 +208,13 @@ App::DocumentObjectExecReturn* SheetMetalBaseWall::execute()
                 wires = profile.makEWires().getSubTopoShapes(TopAbs_WIRE);
             }
             if (wires.size() != 1) {
-                return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
-                    "Exception",
-                    tube ? "A tube takes one closed line chain"
-                         : "A profile wall takes one open line chain, or closed profiles"));
+                // each marked on its own: of a choice inside the mark the
+                // translators get neither
+                return new App::DocumentObjectExecReturn(
+                    tube ? QT_TRANSLATE_NOOP("Exception", "A tube takes one closed line chain")
+                         : QT_TRANSLATE_NOOP("Exception",
+                                             "A profile wall takes one open line chain, or "
+                                             "closed profiles"));
             }
             const TopoDS_Wire wire = TopoDS::Wire(wires.front().getShape());
             if (tube) {

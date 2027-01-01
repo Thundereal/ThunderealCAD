@@ -6066,6 +6066,14 @@ fc_add_gui_test(GuiTreeErrorTooltipWraps_tests_run tree-error-tooltip-wraps.py
                 --timeout 180)
 set_property(TEST GuiTreeErrorTooltipWraps_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/tree-error-tooltip-wraps.user.cfg")
+
+# An object's error is shown in the user's language -- the tree's tip, the DAG view's, the
+# list of errors, a panel, the message of a refused OK -- and kept in English (register 1651)
+fc_add_gui_test(GuiErrorInTheUsersLanguage_tests_run error-in-the-users-language.py
+                --timeout 180)
+set_property(TEST GuiErrorInTheUsersLanguage_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/tree-error-tooltip-wraps.user.cfg")
+
 # The DAG view is told of an object before it was announced, twice, or after it went,
 # and the program lives: a new sketch ended it with the view on (register 1653)
 fc_add_gui_test(GuiDagViewObjectsComeAndGo_tests_run dag-view-objects-come-and-go.py

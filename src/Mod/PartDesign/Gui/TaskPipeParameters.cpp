@@ -47,6 +47,7 @@
 #include <Gui/CommandT.h>
 #include <Gui/MetaTypes.h>
 #include <Gui/Selection.h>
+#include <Gui/Tools.h>
 #include <Gui/ViewProvider.h>
 #include <Gui/Widgets.h>
 #include <Mod/PartDesign/App/Body.h>
@@ -450,7 +451,7 @@ bool TaskDlgPipeParameters::accept()
         Gui::Command::commitCommand();
     }
     catch (const Base::Exception& e) {
-        QMessageBox::warning(parameter, tr("Input error"), QString::fromUtf8(e.what()));
+        QMessageBox::warning(parameter, tr("Input error"), Gui::errorText(e.what()));
         return false;
     }
 

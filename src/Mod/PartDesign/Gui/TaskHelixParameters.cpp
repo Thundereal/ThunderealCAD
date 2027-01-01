@@ -35,6 +35,7 @@
 #include <Gui/Document.h>
 #include <Gui/OnViewValue.h>
 #include <Gui/Selection.h>
+#include <Gui/Tools.h>
 #include <Gui/WaitCursor.h>
 #include <Gui/ViewProviderCoordinateSystem.h>
 #include <Mod/PartDesign/App/Body.h>
@@ -460,7 +461,7 @@ void TaskHelixParameters::updateStatus()
     // Any other error, as the feature reports it: the multiple solids
     // message says how to allow them
     else {
-        translatedStatus = QString::fromStdString(status);
+        translatedStatus = Gui::errorText(status.c_str());
     }
     ui->labelMessage->setText(translatedStatus);
 }

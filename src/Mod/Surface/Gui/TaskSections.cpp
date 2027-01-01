@@ -423,7 +423,7 @@ bool SectionsPanel::accept()
         // said here, not in a dialog: a dialog's event loop would stop a
         // serving process for every browser it serves
         ui->statusLabel->setText(
-            tr("Not built: %1").arg(QString::fromUtf8(editedObject->getStatusString())));
+            tr("Not built: %1").arg(Gui::statusText(*editedObject)));
         return false;
     }
 

@@ -233,7 +233,7 @@ void TaskThickenParameters::refresh()
 void TaskThickenParameters::showStatus()
 {
     auto f = feature();
-    status->setText(!f || f->isValid() ? QString() : QString::fromUtf8(f->getStatusString()));
+    status->setText(!f || f->isValid() ? QString() : Gui::statusText(*f));
 }
 
 void TaskThickenParameters::finishedRecomputeFeature()

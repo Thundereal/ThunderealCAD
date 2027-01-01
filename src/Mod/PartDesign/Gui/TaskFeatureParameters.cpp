@@ -51,6 +51,7 @@
 #include <Gui/ViewerContext.h>
 #include <Gui/ViewParams.h>
 #include <Gui/EditSteps.h>
+#include <Gui/Tools.h>
 #include <Gui/WaitCursor.h>
 #include <Gui/WidgetBlinker.h>
 #include <Gui/WorkerRecomputeGui.h>
@@ -939,7 +940,7 @@ bool TaskDlgFeatureParameters::accept() {
 
     } catch (const Base::Exception& e) {
         // Generally the only thing that should fail is feature->isValid() others should be fine
-        QString errorText = QApplication::translate(feature->getTypeId().getName(), e.what());
+        QString errorText = Gui::errorText(e.what(), feature->getTypeId().getName());
         if (editEnded) {
             // The panel goes with its edit, whatever is returned here
             // (register 1165)

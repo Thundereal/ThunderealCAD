@@ -317,7 +317,7 @@ bool FillingEdgePanel::accept()
     if (!editedObject->isValid()) {
         QMessageBox::warning(this,
                              tr("Invalid object"),
-                             QString::fromUtf8(editedObject->getStatusString()));
+                             Gui::statusText(*editedObject));
         return false;
     }
 

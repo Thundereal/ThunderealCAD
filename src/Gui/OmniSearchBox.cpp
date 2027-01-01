@@ -81,6 +81,7 @@
 #include "Selection/SelectionView.h"
 #include "ShortcutEditor.h"
 #include "ShortcutManager.h"
+#include "Tools.h"
 #include "Tree.h"
 #include "ViewProviderDocumentObject.h"
 #include "Widgets.h"
@@ -1670,7 +1671,7 @@ void OmniSearchEdit::fillErrors()
             const QString name = QString::fromUtf8(obj->getNameInDocument());
             const QString docName = QString::fromUtf8(doc->getName());
             const QString title = doc == ownerDoc ? name : docName + QLatin1Char('#') + name;
-            const QString status = QString::fromUtf8(obj->getStatusString());
+            const QString status = Gui::statusText(*obj);
             // The <<label>> leads, as in the object completer's rows
             QString label;
             if (obj->Label.getStrValue() != obj->getNameInDocument())

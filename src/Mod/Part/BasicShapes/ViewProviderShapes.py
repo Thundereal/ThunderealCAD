@@ -115,7 +115,8 @@ class TaskTubeUI:
     def accept(self):
         object = self.viewObject.Object
         if not object.isValid():
-            QtGui.QMessageBox.warning(None, "Error", object.getStatusString())
+            QtGui.QMessageBox.warning(None, "Error",
+                                      FreeCAD.Qt.translate("Exception", object.getStatusString()))
             return False
         document = self.viewObject.Document.Document
         document.commitTransaction()

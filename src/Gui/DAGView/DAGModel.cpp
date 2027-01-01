@@ -53,6 +53,7 @@
 
 #include "Widgets.h"
 #include <Gui/MiscParams.h>
+#include <Gui/Tools.h>
 #include "DAGModel.h"
 
 
@@ -901,7 +902,7 @@ void Model::updateStates()
           (*theGraph)[currentVertex].stateIcon->setPixmap(pendingPixmap);
       }
       (*theGraph)[currentVertex].stateIcon->setToolTip(
-          Gui::wrapToolTip(QString::fromUtf8(record.DObject->getStatusString()), true));
+          Gui::wrapToolTip(Gui::statusText(*record.DObject), true));
       (*theGraph)[currentVertex].lastFeatureState = currentFeatureState;
     }
   }

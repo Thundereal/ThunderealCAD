@@ -52,6 +52,7 @@
 #include <Gui/Control.h>
 #include <Gui/Selection.h>
 #include <Gui/SelectionObject.h>
+#include <Gui/Tools.h>
 #include <Mod/Surface/App/Geom/Trim.h>
 
 #include "TaskTrim.h"
@@ -378,7 +379,7 @@ void TrimPanel::update()
     trim->ShowPieces.setValue(pick == Pick::Keep);
     trim->recomputeFeature();
     bool valid = trim->isValid();
-    status->setText(valid ? QString() : QString::fromUtf8(trim->getStatusString()));
+    status->setText(valid ? QString() : Gui::statusText(*trim));
 
     // the pieces kept, of every piece; while picking, coloured
     const auto& shape = trim->Shape.getShape();
@@ -547,7 +548,7 @@ bool TrimPanel::accept()
     vp->unsetHighlightedFaces();
     if (!trim->isValid()) {
         // said here, not in a dialog
-        status->setText(tr("Not built: %1").arg(QString::fromUtf8(trim->getStatusString())));
+        status->setText(tr("Not built: %1").arg(Gui::statusText(*trim)));
         return false;
     }
     return true;

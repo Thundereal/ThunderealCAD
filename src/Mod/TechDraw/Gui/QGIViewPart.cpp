@@ -41,6 +41,7 @@
 #include <Gui/Application.h>
 #include <Gui/Command.h>
 #include <Gui/Selection.h>
+#include <Gui/Tools.h>
 #include <Gui/ViewProvider.h>
 #include <Mod/TechDraw/App/CenterLine.h>
 #include <Mod/TechDraw/App/Cosmetic.h>
@@ -540,7 +541,7 @@ void QGIViewPart::markHatchError(QGIFace* face, const App::DocumentObject* hatch
     face->setHatchColor(error);
     face->setNormalColor(error.asValue<QColor>());
     face->setDrawEdges(true);
-    face->setToolTip(QString::fromUtf8(hatch->getStatusString()));
+    face->setToolTip(Gui::statusText(*hatch));
     if (face->getProjIndex() == ErrorRegionIndex) {
         // not a face of the view: a click on it selects no face by an old
         // number; the hatch is edited from the tree, as before

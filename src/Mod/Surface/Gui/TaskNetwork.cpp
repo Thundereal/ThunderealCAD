@@ -629,7 +629,7 @@ void NetworkPanel::update()
     network->recomputeFeature();
     vp->highlightCurves(true);
     bool valid = network->isValid();
-    status->setText(valid ? QString() : QString::fromUtf8(network->getStatusString()));
+    status->setText(valid ? QString() : Gui::statusText(*network));
     readout->setText(valid ? tr("Widest crossing %1 mm, fit within %2 mm")
                                  .arg(network->MaxGap.getValue(), 0, 'g', 3)
                                  .arg(network->MaxFitDeviation.getValue(), 0, 'g', 3)
@@ -870,7 +870,7 @@ bool NetworkPanel::accept()
     if (!network->isValid()) {
         // said in the panel, not in a dialog: a dialog's event loop would
         // stop a serving process for every browser it serves
-        status->setText(tr("Not built: %1").arg(QString::fromUtf8(network->getStatusString())));
+        status->setText(tr("Not built: %1").arg(Gui::statusText(*network)));
         return false;
     }
     vp->highlightCurves(false);

@@ -47,6 +47,7 @@
 #include <Gui/Command.h>
 #include <Gui/Control.h>
 #include <Gui/SelectionObject.h>
+#include <Gui/Tools.h>
 #include <Mod/Part/App/PartFeature.h>
 #include <Mod/Part/App/SubShapeBinder.h>
 #include <Mod/Surface/App/FeatureBlendSurface.h>
@@ -282,7 +283,7 @@ void ToolPanel::changed()
         return;
     }
     obj->recomputeFeature();
-    status->setText(obj->isValid() ? QString() : QString::fromUtf8(obj->getStatusString()));
+    status->setText(obj->isValid() ? QString() : Gui::statusText(*obj));
     if (markers) {
         markers->place();
     }
@@ -310,7 +311,7 @@ bool ToolPanel::accept()
     if (!obj->isValid()) {
         // said here, not in a dialog: a dialog's event loop would stop a
         // serving process for every browser it serves
-        status->setText(tr("Not built: %1").arg(QString::fromUtf8(obj->getStatusString())));
+        status->setText(tr("Not built: %1").arg(Gui::statusText(*obj)));
         return false;
     }
     return true;

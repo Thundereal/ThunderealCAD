@@ -970,7 +970,7 @@ void TaskSheetMetalParameters::fillList()
 void TaskSheetMetalParameters::showStatus()
 {
     auto obj = vp ? vp->getObject() : nullptr;
-    status->setText(!obj || obj->isValid() ? QString() : QString::fromUtf8(obj->getStatusString()));
+    status->setText(!obj || obj->isValid() ? QString() : Gui::statusText(*obj));
     auto said = obj ? dynamic_cast<App::PropertyString*>(obj->getPropertyByName("Notice")) : nullptr;
     notice->setText(said ? QString::fromUtf8(said->getValue()) : QString());
     auto sheet = obj ? obj->getExtensionByType<PartDesign::SheetMetalExtension>(true) : nullptr;

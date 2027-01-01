@@ -209,8 +209,8 @@ have them are listed, in the order they run, with Up and Down to change it.
 (`DocumentObject::isError()`) in every open document
 (`docs/HandsOnQueue.md` entry 165): the object's icon, its name --
 `Doc#Name` for a document other than the one being searched -- and as the
-description its `<<Label>>`, where that differs, and the error text
-(`getStatusString()`). Keywords match the name, the label, the document's
+description its `<<Label>>`, where that differs, and the error text in the
+user's language (`Gui::statusText()`). Keywords match the name, the label, the document's
 name and label and the error text. The list is made when the mode is
 entered and once per showing of the box, not refreshed while it shows; with
 no object in error it is one greyed row that says so. Picking a row puts

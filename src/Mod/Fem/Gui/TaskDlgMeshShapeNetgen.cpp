@@ -30,6 +30,7 @@
 #include <Gui/CommandT.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
+#include <Gui/Tools.h>
 #include <Gui/WaitCursor.h>
 #include <Mod/Fem/App/FemMeshShapeNetgenObject.h>
 
@@ -100,7 +101,7 @@ bool TaskDlgMeshShapeNetgen::accept()
                 QMessageBox::critical(
                     Gui::getMainWindow(),
                     tr("Meshing failure"),
-                    QString::fromStdString(FemMeshShapeNetgenObject->getStatusString())
+                    Gui::statusText(*FemMeshShapeNetgenObject)
                 );
                 return true;
             }

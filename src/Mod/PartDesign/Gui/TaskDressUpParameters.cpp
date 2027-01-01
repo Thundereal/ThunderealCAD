@@ -691,7 +691,7 @@ void TaskDressUpParameters::onSelectionChanged(const Gui::SelectionChanges& msg)
                     || (!allowVertexes && type == 'V'))
                 continue;
             if(element) {
-                showMessage("Ambiguous selection");
+                showMessage(QT_TR_NOOP("Ambiguous selection"));
                 return;
             }
             tmp = baseElement(base, hist.element);
@@ -1575,7 +1575,8 @@ void TaskDressUpParameters::showMessage(const char *msg) {
         QString text;
         if (msg && msg[0])
             text = QStringLiteral("<font color='red'>%1<br/>%2</font>").arg(
-                    PartDesignGui::errorHeader(msg), tr(msg));
+                    PartDesignGui::errorHeader(msg),
+                    Gui::errorText(msg, staticMetaObject.className()));
         if (!found.isEmpty()) {
             if (!text.isEmpty())
                 text += QStringLiteral("<br/>");

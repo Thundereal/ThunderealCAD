@@ -42,6 +42,7 @@
 #include <Gui/MainWindow.h>
 #include <Gui/Selection.h>
 #include <Gui/SelectionObject.h>
+#include <Gui/Tools.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
 
@@ -620,7 +621,7 @@ void TaskDimension::showMessage()
         if (header.isEmpty()) {
             const char* status = dim->getStatusString();
             header = tr("Recompute failed");
-            lines << QString::fromUtf8(status ? status : "");
+            lines << Gui::errorText(status);
         }
     }
     QString text;

@@ -101,6 +101,7 @@
 #include "OverlayParams.h"
 #include "TreeParams.h"
 #include "DlgImportClash.h"
+#include "Tools.h"
 
 FC_LOG_LEVEL_INIT("Tree",false,true,true)
 
@@ -3309,7 +3310,7 @@ void TreeWidget::onToolTipTimer()
         if (internalName.size())
             internalName = format.arg(internalName.toHtmlEscaped());
 
-        QString error = QApplication::translate(Obj->getTypeId().getName(), Obj->getStatusString());
+        QString error = Gui::statusText(*Obj);
         if (error.isEmpty())
             error = tr("Error!");
         error = wrapToolTip(error, true);

@@ -23,6 +23,7 @@
 
 #include <App/Document.h>
 #include <Gui/MainWindow.h>
+#include <Gui/Tools.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
 
@@ -175,7 +176,7 @@ void TaskReferenceList::refresh()
         const std::string error = m_error ? m_error() : std::string();
         if (!error.empty()) {
             text = QStringLiteral("<font color='red'>%1<br/>%2</font>")
-                       .arg(tr("Recompute failed"), QString::fromStdString(error).toHtmlEscaped());
+                       .arg(tr("Recompute failed"), Gui::errorText(error.c_str()).toHtmlEscaped());
         }
     }
     m_message->setText(text);

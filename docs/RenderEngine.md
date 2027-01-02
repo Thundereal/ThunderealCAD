@@ -1823,6 +1823,14 @@ the source changes:
   polished. Rectangular and not a cosine lobe on purpose -- the edge is
   the point.
 
+  Studio is two rooms, the one the parts mirror and the one seen behind
+  them. Mirrored only: panels of light below the horizon, so that upright
+  steel has light and shade from every side (1714), and a wider, weaker
+  key light with a third of its light spread over the upper half, so that
+  a level top does not turn white from one side of the view alone (1721).
+  The mirrored room's mean is 0.670 with them; the one behind the model
+  keeps the common 0.565 and every pixel it had.
+
   `Overcast` weights its sky to the **zenith**, about 8:1 over the
   horizon where CIE's standard overcast distribution says 3:1. Same
   mean radiance as the rest, so the same light arrives -- it just
@@ -2147,6 +2155,7 @@ absorbs changes):**
 | `u_matSpecular` | vec4 | specular rgb, `.w` shininess (Coin 0..1) |
 | `u_params` | vec4 | `.x` per-vertex color, `.y` lighting on, `.z` two-sided, `.w` constant NDC depth bias — glPolygonOffset's `units * r` term |
 | `u_polyOffset` | vec4 | `.x` glPolygonOffset's `factor` (0 = no slope term), `.y` ceiling on the depth gradient the slope term tracks (NDC depth per NDC screen unit), `.z` 1 for a closed solid that is whole and opaque: its faces turned away from the eye go back by that ceiling (`BGFXView::hidesItsBack`, 1722) |
+| `u_colorSpace` | vec4 | `.x` authored colours are sRGB and are decoded, `.y` room above the brightness from which lit parts are softened (1 - `PBRHighlightKnee`; 0 = off, 1721) |
 | `u_pbrParams` | vec4 | `.x` PBR branch (2 = with metallic-roughness map), `.y` metallic, `.z` roughness, `.w` environment intensity |
 | `u_envSH[9]` | vec4 | irradiance SH of the environment (Ramamoorthi form, world space) |
 | `u_lightDir` | vec4 | scene light direction, view space; `.w > 0.5` = shadowed scene light active (else headlight) |
@@ -2675,6 +2684,17 @@ it LIGHTS.
 | `PBREnvBackground` | - | Y | - | Y |
 | `PBREnvBackgroundBrightness` | - | Y | - | Y |
 | `PBREnvBlur` | - | Y | - | Y |
+| `PBRHighlightKnee` | - | Y | - | - |
+
+`PBRHighlightKnee` (1721) is where the brightness of a lit part begins to
+be held back: above it, it rises ever less and never reaches 1, where a
+display cuts off and a white part, a grey one and steel would be one white
+sheet. 1 is off, and the setting's default; the Realistic look brings 0.7.
+`fcSoftenHighlights` in `fc_color.sh` does it, as the last step of
+`fcShadeFragment`, so all lit draws have it: single, instanced, textured,
+see-through, the ground and what it mirrors. The background, lines, unlit
+colours, matcaps, emission and the glass body do not. Cycles does not do
+it yet: its picture comes with the background in it, which must stay.
 
 Classic and Matcap are not lit by the environment at all, and do not
 show it as a backdrop (`pbrActive` gates both).

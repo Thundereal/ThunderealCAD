@@ -3306,6 +3306,8 @@ RendererBridge::translatePBRConfig(App::PropertyContainer * view)
             RenderParams::getPBRFromSpecular());
     res.plainPartLook = viewParamOverride<App::PropertyBool>(
             view, "Render", "PlainPartLook", RenderParams::getPlainPartLook());
+    res.highlightKnee = float(viewParamOverride<App::PropertyFloat>(
+            view, "Render", "PBRHighlightKnee", RenderParams::getPBRHighlightKnee()));
     res.shininessMapping = int(viewParamOverride<App::PropertyEnumeration>(
             view, "Render", "ShininessMapping",
             RenderParams::getShininessMapping()));

@@ -1959,6 +1959,12 @@ struct PBRConfig {
     /// the one that stands for it. A metalness or roughness stated for the
     /// whole frame goes first.
     bool plainPartLook = false;
+    /// From which brightness (linear, 1 is white) lit surfaces are softened
+    /// towards white instead of being cut off there. 1 softens nothing. The
+    /// background, lines, unlit colours and what a part gives off are not
+    /// touched, nor is a glass body, whose picture is mostly what stands
+    /// behind it and is softened already. The path tracer does not do it yet.
+    float highlightKnee = 1.0f;
     /// How bright that background is drawn, times envIntensity: the room
     /// can be dim for the sake of the light's shadows and the backdrop
     /// bright all the same. Lighting and reflections do not know of it.
@@ -2034,6 +2040,7 @@ struct PBRConfig {
             && envBackgroundBrightness == o.envBackgroundBrightness
             && edgeLines == o.edgeLines
             && plainPartLook == o.plainPartLook
+            && highlightKnee == o.highlightKnee
             && envImage == o.envImage
             && envPreset == o.envPreset
             && fromSpecular == o.fromSpecular

@@ -159,6 +159,7 @@ public:
     std::atomic<double> PBRRoughness;
     std::string RealisticSetByUser;
     std::atomic<bool> PlainPartLook;
+    std::atomic<double> PBRHighlightKnee;
     std::atomic<bool> PBRFromSpecular;
     std::atomic<long> ShininessMapping;
     std::atomic<long> PBREnvPreset;
@@ -440,6 +441,8 @@ public:
         funcs["RealisticSetByUser"] = &RenderParamsP::updateRealisticSetByUser;
         PlainPartLook = this->handle->GetBool("PlainPartLook", false);
         funcs["PlainPartLook"] = &RenderParamsP::updatePlainPartLook;
+        PBRHighlightKnee = this->handle->GetFloat("PBRHighlightKnee", 1.0);
+        funcs["PBRHighlightKnee"] = &RenderParamsP::updatePBRHighlightKnee;
         PBRFromSpecular = this->handle->GetBool("PBRFromSpecular", true);
         funcs["PBRFromSpecular"] = &RenderParamsP::updatePBRFromSpecular;
         ShininessMapping = this->handle->GetInt("ShininessMapping", 1);
@@ -1008,6 +1011,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePlainPartLook(RenderParamsP *self) {
         self->PlainPartLook = self->handle->GetBool("PlainPartLook", false);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updatePBRHighlightKnee(RenderParamsP *self) {
+        self->PBRHighlightKnee = self->handle->GetFloat("PBRHighlightKnee", 1.0);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePBRFromSpecular(RenderParamsP *self) {
@@ -1869,6 +1876,9 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PlainPartLook", "PlainPartLook", App::ParamInfo::Bool, false)
         .setTitle("Look for parts without a material")
         .setDoc("Draw parts that have neither a material nor an appearance of their own as if they had one: grey parts as aluminium, colored, white and black parts as satin plastic. The part itself is not changed. Takes effect with physically based shading."),
+    App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PBRHighlightKnee", "PBRHighlightKnee", App::ParamInfo::Float, 1.0)
+        .setTitle("Highlights softened from")
+        .setDoc("The brightness from which lit surfaces are softened towards white, from 0 to 1, so that light parts stay apart where they mirror a lamp. 1 softens nothing. Takes effect with physically based shading."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PBRFromSpecular", "PBRFromSpecular", App::ParamInfo::Bool, true)
         .setTitle("Specular to metallic")
         .setDoc("Read the specular colour of a classic appearance as metalness when\n"
@@ -5301,6 +5311,40 @@ void RenderParams::setPlainPartLook(const bool &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void RenderParams::removePlainPartLook() {
     instance()->handle->RemoveBool("PlainPartLook");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *RenderParams::docPBRHighlightKnee() {
+    return QT_TRANSLATE_NOOP("RenderParams",
+"The brightness from which lit surfaces are softened towards white, from 0 to 1, so that light parts stay apart where they mirror a lamp. 1 softens nothing. Takes effect with physically based shading.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+double RenderParams::getPBRHighlightKnee() {
+    return instance()->PBRHighlightKnee.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & RenderParams::defaultPBRHighlightKnee() {
+    const static double def = 1.0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & RenderParams::realisticPBRHighlightKnee() {
+    const static double def = 0.7;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::setPBRHighlightKnee(const double &v) {
+    instance()->handle->SetFloat("PBRHighlightKnee",v);
+    instance()->PBRHighlightKnee = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::removePBRHighlightKnee() {
+    instance()->handle->RemoveFloat("PBRHighlightKnee");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

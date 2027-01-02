@@ -1575,6 +1575,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
     view->pbrMetallic = pbrconf.metallic;
     view->pbrFromSpecular = pbrconf.fromSpecular;
     view->pbrPlainPartLook = pbrconf.plainPartLook;
+    view->pbrHighlightKnee = pbrconf.highlightKnee;
     view->pbrShininessMapping = pbrconf.shininessMapping;
     view->pbrRoughness = pbrconf.roughness;
     view->pbrEnvIntensity = pbrconf.envIntensity;

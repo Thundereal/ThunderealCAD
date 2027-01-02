@@ -8348,6 +8348,8 @@ public:
     bool pbrFromSpecular = false;
     /// PBRConfig::plainPartLook
     bool pbrPlainPartLook = false;
+    /// PBRConfig::highlightKnee
+    float pbrHighlightKnee = 1.0f;
     /// Render::PBRConfig::shininessMapping for this frame.
     int pbrShininessMapping = 0;
     /// Render::OutputConfig::Transform for this frame.

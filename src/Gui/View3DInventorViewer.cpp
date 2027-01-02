@@ -6419,6 +6419,13 @@ void Gui::initRenderProperties(App::PropertyContainer *view)
             applyUnitConstraint);
     _renderParam<App::PropertyBool>(view, "PlainPartLook",
             RenderParams::docPlainPartLook(), RenderParams::getPlainPartLook());
+    // Hidden: a value of the realistic look, kept with the view.
+    auto keepHidden = [](App::PropertyFloat &prop) {
+        prop.setStatus(App::Property::Hidden, true);
+    };
+    _containerProperty<App::PropertyFloat, double>(view, "PBRHighlightKnee",
+            RenderParams::docPBRHighlightKnee(), "Render",
+            RenderParams::getPBRHighlightKnee(), keepHidden, App::Prop_Hidden);
     _renderParam<App::PropertyBool>(view, "PBRFromSpecular",
             RenderParams::docPBRFromSpecular(),
             RenderParams::getPBRFromSpecular());

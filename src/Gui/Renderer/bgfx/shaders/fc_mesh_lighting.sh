@@ -93,6 +93,7 @@ uniform vec4 u_lightColor;
 // swidth * 0.001, the 0.1 spot factor folded in), w = kernel mode —
 // 0 single tap, 1 Coin's 4-tap dithered kernel, N >= 3 an N x N grid.
 uniform vec4 u_evsm;
+#include "fc_color.sh"        // fcSoftenHighlights
 #include "fc_openpbr.sh"      // the OpenPBR surface (the PBR branch)
 #include "fc_shadow_tap.sh"   // the shared VSM/EVSM bound (needs both above)
 #include "fc_matcap.sh"       // procedural matcaps (needs nothing but a normal)
@@ -951,6 +952,11 @@ vec4 fcShadeFragment(vec4 base, vec3 n, vec3 geoN, vec3 vpos,
 					* (btint * (spec * att * 0.75));
 		}
 	}
+
+	// Of a part lit by the room, and of nothing that is a colour by itself: no
+	// unlit one, no matcap, and not what the part gives off.
+	if (u_params.y > 0.5 && openPbrBranch && !matcapBranch)
+		color = fcSoftenHighlights(color);
 
 	color += matEmissive;
 	return vec4(color, base.a);

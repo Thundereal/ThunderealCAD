@@ -446,8 +446,12 @@ void BGFXView::setColorSpaceUniform()
     // later draw in the frame, and setting one twice for the same
     // draw call is an assert, not a redundancy -- which is what a
     // second belt-and-braces call from the draw paths tripped.
+    //
+    // And how much room is left for highlights to be softened in, the same
+    // for every lit draw of the frame.
     const float cs[4] = {colorManaged() ? 1.0f : 0.0f,
-                         0.0f, 0.0f, 0.0f};
+                         1.0f - std::min(std::max(pbrHighlightKnee, 0.0f), 1.0f),
+                         0.0f, 0.0f};
     bgfx::setUniform(u_colorSpace, cs);
 }
 

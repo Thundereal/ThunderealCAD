@@ -430,7 +430,10 @@ const uint32_t kMagic = 0x46435344;  // 'FCSD'
 //     And the display style an object has of itself (DrawCall::ownStyle),
 //     by which a viewer knows the edges that edgeLines leaves out; in an
 //     older one it is unknown, and they stay.
-const uint32_t kVersion = 96;
+// 97: from which brightness lit surfaces are softened towards white
+//     (PBRConfig::highlightKnee, register 1721). An older snapshot has none,
+//     which reads as 1 -- not at all.
+const uint32_t kVersion = 97;
 
 /// Layout revision of the out-of-band chunks (mesh, material, shader,
 /// group manifest). Written as the first field of each chunk, so it is
@@ -579,7 +582,7 @@ static_assert(sizeof(BumpConfig) == 8, "BumpConfig changed: stream the new field
 static_assert(sizeof(VolumetricConfig) == 28, "VolumetricConfig changed: stream the new field, then update this");
 static_assert(sizeof(WaterConfig) == 48, "WaterConfig changed: stream the new field, then update this");
 static_assert(sizeof(BloomConfig) == 16, "BloomConfig changed: stream the new field, then update this");
-static_assert(offsetof(PBRConfig, envPreset) == 36, "PBRConfig changed: stream the new field, then update this");
+static_assert(offsetof(PBRConfig, envPreset) == 40, "PBRConfig changed: stream the new field, then update this");
 static_assert(offsetof(LightConfig, groundColor) == 172,"LightConfig changed: stream the new field, then update this");
 static_assert(offsetof(RenderDebugConfig, coverage) == 7, "RenderDebugConfig changed: stream the new field, then update this");
 static_assert(sizeof(OverlayAnchor) == 68, "OverlayAnchor changed: stream the new field, then update this");
@@ -3767,6 +3770,8 @@ static bool saveSnapshotFp(FILE *fp, const SceneSnapshot &snap)
         w.b(snap.pbrconf.edgeLines);
     if (writeVersion() >= 96)
         w.b(snap.pbrconf.plainPartLook);
+    if (writeVersion() >= 97)
+        w.f(snap.pbrconf.highlightKnee);
     refs.tex(w, snap.pbrconf.envImage);
     w.b(snap.pbrconf.fromSpecular);
     // v61: how a Phong shininess becomes a roughness.
@@ -4233,6 +4238,7 @@ static bool loadSnapshotFp(FILE *fp, SceneSnapshot &snap)
     snap.pbrconf.envBackgroundBrightness = version >= 95 ? r.f() : 1.0f;
     snap.pbrconf.edgeLines = version >= 96 ? r.b() : true;
     snap.pbrconf.plainPartLook = version >= 96 ? r.b() : false;
+    snap.pbrconf.highlightKnee = version >= 97 ? r.f() : 1.0f;
     if (version >= 25)
         refs.tex(r, snap.pbrconf.envImage);
     snap.pbrconf.fromSpecular = version >= 59 ? r.b() : false;
@@ -5213,6 +5219,6 @@ uint64_t Render::materialIdentity(const Material &m)
 void Render::setSnapshotWriteVersionForTest(uint32_t version)
 {
     s_writeVersion = (version == 91 || version == 92 || version == 93
-                      || version == 94 || version == 95
+                      || version == 94 || version == 95 || version == 96
                       || version == kVersion) ? version : 0;
 }

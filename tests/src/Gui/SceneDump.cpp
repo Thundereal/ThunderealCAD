@@ -758,6 +758,28 @@ TEST(SceneDump, backgroundBrightnessCrossesTheWire)
     }
 }
 
+/// A snapshot from before highlights were softened (v97) is drawn without
+TEST(SceneDump, aSnapshotFromBeforeSoftHighlightsHasNone)
+{
+    Render::SceneSnapshot snap = makeScene();
+    snap.pbrconf.highlightKnee = 0.7f;
+    snap.pbrconf.plainPartLook = true;
+    std::vector<uint8_t> payload;
+    Render::setSnapshotWriteVersionForTest(96);
+    const bool saved = Render::saveSceneSnapshot(payload, snap);
+    Render::setSnapshotWriteVersionForTest(0);
+    ASSERT_TRUE(saved);
+    uint32_t written = 0;
+    ASSERT_GE(payload.size(), 8u);
+    std::memcpy(&written, payload.data() + 4, sizeof(written));
+    EXPECT_EQ(written, 96u) << "the instrument: a file of that version";
+    Render::SceneSnapshot loaded;
+    ASSERT_TRUE(Render::loadSceneSnapshot(payload.data(), payload.size(), loaded));
+    EXPECT_EQ(loaded.pbrconf.highlightKnee, 1.0f);
+    EXPECT_TRUE(loaded.pbrconf.plainPartLook) << "and what it has is read";
+    EXPECT_EQ(loaded.pbrconf.fromSpecular, snap.pbrconf.fromSpecular);
+}
+
 /// The output colour transform crosses the wire (v60).
 ///
 /// It has to: the desktop, the headless-serve backend and the browser
@@ -1668,6 +1690,7 @@ TEST(SceneDump, aDrawCarriesTheStyleOfItsObject)
     Render::SceneSnapshot snap = makeScene();
     snap.pbrconf.edgeLines = false;
     snap.pbrconf.plainPartLook = true;
+    snap.pbrconf.highlightKnee = 0.7f;
     for (auto& d : snap.scene) {
         if (d.objectKey == 0x1111) {
             d.ownStyle = Render::StyleFlatLines;
@@ -1681,6 +1704,7 @@ TEST(SceneDump, aDrawCarriesTheStyleOfItsObject)
     ASSERT_TRUE(Render::loadSceneSnapshot(payload.data(), payload.size(), loaded));
     EXPECT_FALSE(loaded.pbrconf.edgeLines);
     EXPECT_TRUE(loaded.pbrconf.plainPartLook);
+    EXPECT_EQ(loaded.pbrconf.highlightKnee, 0.7f);
     Render::SceneObjectModel model;
     ASSERT_TRUE(resolveInto(loaded, store, model));
     for (uint64_t key : {0x1111, 0x2222}) {

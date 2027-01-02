@@ -1671,6 +1671,11 @@ Params = [
         doc="Draw parts that have neither a material nor an appearance of their own as if they "
             "had one: grey parts as aluminium, colored, white and black parts as satin plastic. "
             "The part itself is not changed. Takes effect with physically based shading."),
+    # A linear brightness. Not on any page or panel: a value of the realistic look.
+    ParamFloat('PBRHighlightKnee',  1.0, realistic=0.7, title='Highlights softened from',
+        doc="The brightness from which lit surfaces are softened towards white, from 0 to 1, "
+            "so that light parts stay apart where they mirror a lamp. 1 softens nothing. "
+            "Takes effect with physically based shading."),
     ParamBool('PBRFromSpecular',  True, title='Specular to metallic',
         doc="Read the specular colour of a classic appearance as metalness when\n"
             "the material states none, so that presets such as Gold or Steel look\n"

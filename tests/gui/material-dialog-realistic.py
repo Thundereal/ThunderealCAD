@@ -15,9 +15,9 @@ Claims:
     what it was drawn with;
   - that is one step: one Undo brings the appearance back; Cancel does too and
     leaves no step;
-  - faces with looks of their own keep them, and the dialog says in a line
-    that it shows the first one; with one look it does not. What is changed
-    there is the part's look, so the faces that wear it follow;
+  - faces with looks of their own keep them, and the dialog says so in a line;
+    with one look it does not. What it shows and changes is the part's look,
+    so the faces that wear it follow, whichever face comes first;
   - for a face's look in Element colors the fields go by the view as well, and
     a change there changes the whole part over.
 """
@@ -115,7 +115,9 @@ def shown(dialog):
     return {"metallic": spin("metallic"), "roughness": spin("roughness"),
             "shininess": spin("shininess"),
             "model": dialog.findChild(QtWidgets.QComboBox, "shadingModel").currentIndex(),
-            "line": bool(line is not None and line.isVisible())}
+            "color": tuple(dialog.findChild(QtWidgets.QPushButton, "diffuseColor")
+                           .property("color").getRgb()[:3]),
+            "line": line.text() if line is not None and line.isVisible() else ""}
 
 
 def set_roughness(dialog):
@@ -137,6 +139,11 @@ def content(part):
 
 def near(value, wanted, off=0.011):
     return value is not None and abs(value - wanted) <= off
+
+
+def drawn_roughness(shiny):
+    """A shininess as the view reads it, over the full range (Shininess mapping)"""
+    return (2 / (128 * shiny / (1 - shiny) + 2)) ** 0.25
 
 
 def box(doc, name, x, color=None, material=None):
@@ -168,7 +175,14 @@ def run():
     looks[2].DiffuseColor = (0.1, 0.1, 0.9)
     looks[3].Shininess = 0.9
     faces.ViewObject.ShapeAppearance = looks
-    parts = (grey, red, steel, stated, faces)
+    # the first face painted: what it wears is not the part's look
+    first = box(doc, "First", 100, (0.8, 0.8, 0.8))
+    plain = first.ViewObject.ShapeAppearance[0]
+    looks = [first.ViewObject.ShapeAppearance[0] for _ in range(6)]
+    looks[0].DiffuseColor = (0.1, 0.6, 0.1)
+    looks[0].Shininess = 0.9
+    first.ViewObject.ShapeAppearance = looks
+    parts = (grey, red, steel, stated, faces, first)
     view.viewIsometric()
     view.fitAll()
     turn(0.5)
@@ -180,7 +194,13 @@ def run():
     check("Classic: the Phong fields", had["shininess"] is not None and had["metallic"] is None
           and had["model"] == 0, had)
     check("one look: no line about others", not had["line"])
-    check("Classic: several looks, and a line says so", edit(faces, shown)["line"])
+    had = edit(faces, shown)
+    check("Classic: faces with looks of their own, and a line says they keep them",
+          had["line"] == "Some faces have looks of their own and keep them.", had)
+    had = edit(first, shown)
+    check("Classic, the first face painted: the part's look, and the line",
+          near(had["shininess"], plain.Shininess) and had["color"] == (204, 204, 204)
+          and had["line"] != "", had)
 
     view.ShadingType = "Realistic"
     turn(0.5)
@@ -204,9 +224,7 @@ def run():
     view.Render_PlainPartLook = False
     turn(0.2)
     had = edit(red, shown)
-    # over the full range, as the view reads it (Shininess mapping)
-    shiny = red.ViewObject.ShapeAppearance[0].Shininess
-    drawn = (2 / (128 * shiny / (1 - shiny) + 2)) ** 0.25
+    drawn = drawn_roughness(red.ViewObject.ShapeAppearance[0].Shininess)
     check("where nothing stands in: the part's own shininess as a roughness",
           near(had["metallic"], 0.0) and near(had["roughness"], drawn), (had, drawn))
     view.Render_PlainPartLook = True
@@ -215,7 +233,11 @@ def run():
     check("what the object states itself", near(had["metallic"], 0.3)
           and near(had["roughness"], 0.6), had)
     had = edit(faces, shown)
-    check("faces with looks: the first one, and the line", had["line"] and had["model"] == 1, had)
+    check("faces with looks: the line here too", had["line"] != "" and had["model"] == 1, had)
+    had = edit(first, shown)
+    check("the first face painted: the part's look as it is drawn, and the line",
+          had["model"] == 1 and near(had["roughness"], drawn_roughness(plain.Shininess))
+          and had["color"] == (204, 204, 204) and had["line"] != "", had)
     check("looked at and closed: every appearance as before",
           all(content(p) == before[p.Name] for p in parts))
     check("and no step to undo", doc.UndoCount == 0, doc.UndoNames)
@@ -274,6 +296,25 @@ def run():
     doc.undo()
     turn(0.2)
     check("one Undo: all as they were", content(faces) == before["Faces"])
+    doc.clearUndos()
+
+    edit(first, set_roughness, accept=False)
+    check("the first face painted, Cancel: as it was, and no step",
+          content(first) == before["First"] and doc.UndoCount == 0, doc.UndoNames)
+    edit(first, set_roughness)
+    now = [look(first, i) for i in range(6)]
+    check("a roughness: on the other faces, each in its colour",
+          all(f[0] and near(f[2], 0.77) and f[3] == (0.8, 0.8, 0.8) for f in now[1:]), now)
+    check("and the painted one keeps its own",
+          now[0][2] < 0.3 and now[0][3] == (0.1, 0.6, 0.1), now[0])
+    had = edit(first, shown)
+    check("opened again: the part's new look", near(had["roughness"], 0.77)
+          and had["color"] == (204, 204, 204) and had["line"] != "", had)
+    check("one step for it all", doc.UndoCount == 1, doc.UndoNames)
+    doc.undo()
+    turn(0.2)
+    check("one Undo: the painted face and the rest as they were",
+          content(first) == before["First"])
     Gui.Control.closeDialog()
     turn(0.3)
     doc.clearUndos()

@@ -1660,6 +1660,102 @@ TEST(SceneDump, aDrawCarriesItsPerViewShownTagAndNoChain)
     EXPECT_TRUE(whole->second.entry.perViewShown);
 }
 
+/// v96: what a viewer needs to leave out the edges of parts with faces, and
+/// to give a plain part its look (register 1655)
+TEST(SceneDump, aDrawCarriesTheStyleOfItsObject)
+{
+    BlobStore store;
+    Render::SceneSnapshot snap = makeScene();
+    snap.pbrconf.edgeLines = false;
+    snap.pbrconf.plainPartLook = true;
+    for (auto& d : snap.scene) {
+        if (d.objectKey == 0x1111) {
+            d.ownStyle = Render::StyleFlatLines;
+            d.material.plainpart = 1;
+        }
+    }
+    attachSinks(snap, store);
+    std::vector<uint8_t> payload;
+    ASSERT_TRUE(Render::saveSceneSnapshot(payload, snap));
+    Render::SceneSnapshot loaded;
+    ASSERT_TRUE(Render::loadSceneSnapshot(payload.data(), payload.size(), loaded));
+    EXPECT_FALSE(loaded.pbrconf.edgeLines);
+    EXPECT_TRUE(loaded.pbrconf.plainPartLook);
+    Render::SceneObjectModel model;
+    ASSERT_TRUE(resolveInto(loaded, store, model));
+    for (uint64_t key : {0x1111, 0x2222}) {
+        auto it = model.objects.find(key);
+        ASSERT_TRUE(it != model.objects.end());
+        ASSERT_FALSE(it->second.draws.empty());
+        for (const auto& d : it->second.draws) {
+            EXPECT_EQ(d.ownStyle, key == 0x1111 ? Render::StyleFlatLines : Render::StyleUnknown);
+            EXPECT_EQ(d.material.plainpart, key == 0x1111 ? 1 : 0);
+        }
+    }
+}
+
+/// A snapshot of the two versions before still loads, whole or in chunks
+/// (their chunks are version 28), with its edges drawn and no part plain
+TEST(SceneDump, aSnapshotFromBeforeTheRealisticLookLoads)
+{
+    for (uint32_t version : {94u, 95u}) {
+        for (bool chunked : {false, true}) {
+            BlobStore store;
+            Render::SceneSnapshot snap = makeScene();
+            snap.pbrconf.edgeLines = false;      // not in such a file:
+            snap.pbrconf.plainPartLook = true;   // none of it may come back
+            for (auto& d : snap.scene) {
+                d.ownStyle = Render::StyleFlatLines;
+                d.material.plainpart = 1;
+            }
+            std::set<std::string> pixels;  // no chunks, and without a layout
+            if (chunked) {
+                attachSinks(snap, store);
+                snap.textureBlobs = [&](const std::string& key, std::vector<uint8_t>&& px) {
+                    pixels.insert(key);
+                    store.take(key, std::move(px));
+                };
+            }
+            std::vector<uint8_t> payload;
+            Render::setSnapshotWriteVersionForTest(version);
+            const bool saved = Render::saveSceneSnapshot(payload, snap);
+            Render::setSnapshotWriteVersionForTest(0);
+            ASSERT_TRUE(saved);
+            uint32_t written = 0;
+            ASSERT_GE(payload.size(), 8u);
+            std::memcpy(&written, payload.data() + 4, sizeof(written));
+            ASSERT_EQ(written, version) << "the instrument: a file of that version";
+            Render::SceneSnapshot loaded;
+            ASSERT_TRUE(Render::loadSceneSnapshot(payload.data(), payload.size(), loaded))
+                << version << chunked;
+            EXPECT_TRUE(loaded.pbrconf.edgeLines);
+            EXPECT_FALSE(loaded.pbrconf.plainPartLook);
+            std::vector<Render::DrawCall> draws = loaded.scene;
+            if (chunked) {
+                EXPECT_GT(store.blobs.size(), pixels.size());
+                for (const auto& blob : store.blobs) {
+                    if (pixels.count(blob.first))
+                        continue;
+                    uint32_t layout = 0;
+                    ASSERT_GE(blob.second.size(), sizeof(layout));
+                    std::memcpy(&layout, blob.second.data(), sizeof(layout));
+                    EXPECT_EQ(layout, 28u) << "as the builds of then wrote it";
+                }
+                Render::SceneObjectModel model;
+                ASSERT_TRUE(resolveInto(loaded, store, model)) << version;
+                auto it = model.objects.find(0x1111);
+                ASSERT_TRUE(it != model.objects.end());
+                draws = it->second.draws;
+            }
+            ASSERT_FALSE(draws.empty()) << version << chunked;
+            for (const auto& d : draws) {
+                EXPECT_EQ(d.ownStyle, Render::StyleUnknown);
+                EXPECT_EQ(d.material.plainpart, 0);
+            }
+        }
+    }
+}
+
 /// What the whole phase is for: publishing an unchanged scene again
 /// must send no bytes, and the root must stay small because the draws
 /// are not in it.

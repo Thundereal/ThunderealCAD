@@ -221,6 +221,8 @@ private:
     QPixmap getValidationIcon(const char* name, const QSize& size) const;
     void updateText(const Base::Quantity&);
     void readInput(const QString& text, bool typed);
+    /// Whether the property has a formula; a plain number is none
+    bool showsFormula() const;
     QString refusalOf(const QString& text) const;
 
 private:
@@ -236,6 +238,7 @@ private:
     Base::Quantity before;
     std::shared_ptr<App::Expression> beforeExpression;
     bool typing = false;
+    bool writingFormula = false;
     Base::Unit     actUnit;
     double         actUnitValue;
 

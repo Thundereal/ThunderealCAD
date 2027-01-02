@@ -133,9 +133,12 @@ private:
     bool beforeColor(const ColorButton *button);
     /// The realistic view all the objects are shown in, if there is one
     View3DInventor *commonView() const;
-    /// The appearance's entry as the dialog shows it
-    App::MaterialAppearance shownEntry(Gui::ViewProvider *vp,
-                                       const App::PropertyAppearanceList &list, int index) const;
+    /// The object's own look as the dialog shows it
+    App::MaterialAppearance shownLook(Gui::ViewProvider *vp,
+                                      const App::PropertyAppearanceList &list) const;
+    /// Has the list know which of its looks is the object's: one a script has
+    /// assigned does not yet. Nothing that is drawn changes by it
+    static void settleLook(Gui::ViewProvider *vp, const App::PropertyAppearanceList &list);
 
 private:
     std::unique_ptr<Ui_DlgMaterialProperties> ui;

@@ -164,10 +164,10 @@ App::MaterialAppearance DlgMaterialPropertiesImp::drawnWith(const App::MaterialA
                                      stated("Render_Roughness"), view);
 }
 
-App::MaterialAppearance DlgMaterialPropertiesImp::shownEntry(
-        Gui::ViewProvider* vp, const App::PropertyAppearanceList& list, int index) const
+App::MaterialAppearance DlgMaterialPropertiesImp::shownLook(
+        Gui::ViewProvider* vp, const App::PropertyAppearanceList& list) const
 {
-    App::MaterialAppearance mat = list.getMaterial(index);
+    const App::MaterialAppearance& mat = list.getBase();
     if (list.isPBR() || !drawnIn)
         return mat;
     return drawnWith(mat, hasOneLook(list), vp, drawnIn);
@@ -182,6 +182,16 @@ Gui::View3DInventor* DlgMaterialPropertiesImp::commonView() const
             return nullptr;
     }
     return view;
+}
+
+void DlgMaterialPropertiesImp::settleLook(Gui::ViewProvider* vp,
+                                          const App::PropertyAppearanceList& list)
+{
+    auto* geometry = Base::freecad_dynamic_cast<ViewProviderGeometryObject>(vp);
+    if (geometry && &list == &geometry->ShapeAppearance)
+        geometry->deriveAppearanceBase();
+    else
+        list.deriveBase();
 }
 
 void DlgMaterialPropertiesImp::beforeEdit()
@@ -200,13 +210,8 @@ void DlgMaterialPropertiesImp::beforeEdit()
         auto* list = listProperty(vp);
         if (!list)
             continue;
-        // What is edited is the object's look, so the list has to know which
-        // one that is. One a script has assigned does not yet.
-        auto* geometry = Base::freecad_dynamic_cast<ViewProviderGeometryObject>(vp);
-        if (geometry && list == &geometry->ShapeAppearance)
-            geometry->deriveAppearanceBase();
-        else
-            list->deriveBase();
+        // Again: a script may have assigned another list since it was shown
+        settleLook(vp, *list);
         if (!drawnIn || list->isPBR())
             continue;
         const bool wholePart = hasOneLook(*list);
@@ -236,7 +241,10 @@ void DlgMaterialPropertiesImp::syncFromProperty()
     ui->differentLooks->hide();
     for (auto vp : Objects) {
         auto* list = listProperty(vp);
-        if (list && !hasOneLook(*list))
+        if (!list)
+            continue;
+        settleLook(vp, *list);
+        if (!hasOneLook(*list))
             ui->differentLooks->show();
     }
     auto setSpin = [](QSpinBox* spin, float value) {
@@ -258,9 +266,11 @@ void DlgMaterialPropertiesImp::syncFromProperty()
     }
     for (auto vp : Objects) {
         if (auto* list = listProperty(vp)) {
-            // The raw entry-0 slots: in PBR mode the diffuse IS the base
-            // colour and the specular rgb the tint
-            App::MaterialAppearance mat = shownEntry(vp, *list, 0);
+            // The object's own look, which is what an edit changes, and not
+            // the one its first face happens to wear. The raw slots: in PBR
+            // mode the diffuse IS the base colour and the specular rgb the
+            // tint
+            App::MaterialAppearance mat = shownLook(vp, *list);
             const bool pbr = mat.pbr;
             {
                 QSignalBlocker block(ui->shadingModel);
@@ -272,7 +282,7 @@ void DlgMaterialPropertiesImp::syncFromProperty()
             setButton(ui->specularColor, mat.specularColor);
             // Each reading works in either mode, so nothing stale shows
             // after a toggle
-            setSpin(ui->shininess, list->getPhongMaterial(0).shininess);
+            setSpin(ui->shininess, list->getPhongBase().shininess);
             setSpin(ui->metallic, mat.getMetallic());
             setSpin(ui->roughness, mat.getRoughness());
             updateModeView(pbr);

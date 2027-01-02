@@ -15,6 +15,9 @@
 #   - a panel opened and closed by OK with nothing typed leaves every length
 #     and angle what it was. It did not: the field read the text it had
 #     written itself, and a pad of 2.25 mm was 2250 m long.
+#   - a field open as the setting changes is written anew and no more: a length
+#     with more digits than are shown keeps them, a field with a formula its
+#     formula, and nobody is told of a change.
 # The operating system's language is the run's environment (LC_ALL): see
 # CMakeLists.txt, which runs this once for each of several.
 
@@ -31,6 +34,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 VALUES = ((2.25, "mm"), (1234.5, "mm"), (0.001, "mm"), (-3.5, "mm"), (2.25, "deg"))
 KINDS = ("Gui::QuantitySpinBox", "Gui::InputField")
 SYSTEM, SELECTED, NONE = 0, 1, 2
+EXACT = 12.3456789
 SETTINGS = [("the system's", SYSTEM, "English")]
 SETTINGS += [("the language's", SELECTED, language)
              for language in ("English", "German", "French", "Swedish", "Persian", "German")]
@@ -153,8 +157,9 @@ def box_closer():
 
 def panel_ok(pad):
     """Opens its panel and presses OK, nothing typed; whether both came about"""
-    FreeCADGui.ActiveDocument.setEdit(pad.Name)
-    wait(300)
+    if FreeCADGui.ActiveDocument.getInEdit() is None:
+        FreeCADGui.ActiveDocument.setEdit(pad.Name)
+        wait(300)
     for box in FreeCADGui.getMainWindow().findChildren(QtWidgets.QDialogButtonBox):
         button = box.button(QtWidgets.QDialogButtonBox.Ok)
         if box.isVisible() and button:
@@ -165,6 +170,53 @@ def panel_ok(pad):
     if not done:
         FreeCADGui.ActiveDocument.resetEdit()
     return done
+
+
+def open_field(doc, kind, formula):
+    """A field bound to a length, open as the setting changes"""
+    box = doc.addObject("Part::Box", "Bound")
+    box.Length = EXACT
+    if formula:
+        box.setExpression("Length", formula)
+    doc.recompute()
+    dialog = QtWidgets.QDialog(FreeCADGui.getMainWindow())
+    field = Field(kind, dialog, "mm")
+    FreeCADGui.ExpressionBinding(field.field).bind(box, "Length")
+    QtWidgets.QVBoxLayout(dialog).addWidget(field.field)
+    dialog.show()
+    field.put(box.Length.Value, "mm")
+    wait(100)
+    before = (field.value(), dict(box.ExpressionEngine).get("Length"))
+    heard = []
+    field.field.valueChanged.connect(lambda *args: heard.append(args))
+    text = field.line.text()
+    follow(SELECTED, "German")
+    what = "%s, %s, the setting changed" % (kind, formula or "a length")
+    after = (field.value(), dict(box.ExpressionEngine).get("Length"))
+    check("%s: its value and formula stay" % what, after == before, "%s, %s" % (before, after))
+    check("%s: nobody is told of a change" % what, not heard, heard)
+    if not formula:
+        check("%s: written anew" % what, "," in field.line.text(),
+              "%s, %s" % (text, field.line.text()))
+    dialog.close()
+    follow(SELECTED, "English")
+
+
+def open_panel(doc, pad):
+    """More digits than are shown, in a pad's panel open as the setting changes"""
+    length = pad.Length
+    pad.Length = EXACT
+    doc.recompute()
+    FreeCADGui.ActiveDocument.setEdit(pad.Name)
+    wait(300)
+    follow(SELECTED, "German")
+    panel_ok(pad)
+    # the panel writes six decimals, whatever the setting
+    check("a pad's panel open as the setting changes: its length after OK",
+          abs(pad.Length.Value - EXACT) < 1e-6, pad.Length.Value)
+    follow(SELECTED, "English")
+    pad.Length = length
+    doc.recompute()
 
 
 def run():
@@ -180,6 +232,7 @@ def run():
                                                 QtCore.QLocale.system().decimalPoint()))
 
     closer = box_closer()
+    doc.addObject("Part::Box", "Box")
     pad = part(doc)
     before = sizes(pad)
     volume = pad.Shape.Volume
@@ -193,6 +246,12 @@ def run():
         field.put(2.25, "mm")
     dialog.show()
     dialog.activateWindow()
+
+    follow(SELECTED, "English")
+    for kind in KINDS:
+        for formula in (None, "1.5 mm + 2.25 mm", "Box.Height / 3"):
+            open_field(doc, kind, formula)
+    open_panel(doc, pad)
 
     for title, setting, language in SETTINGS:
         follow(setting, language)

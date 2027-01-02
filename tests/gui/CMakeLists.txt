@@ -3858,6 +3858,11 @@ fc_add_gui_test(GuiRefreshByWorker_tests_run
                 refresh-by-worker.py
                 --timeout 180)
 
+# A length a worker writes into a label has the program's decimal sign
+# (register 1726)
+fc_add_gui_test(GuiNumbersByWorker_tests_run numbers-by-worker.py
+                --timeout 240)
+
 # What a worker makes of an App::Part has every solid the window's has, a Draft
 # dimension on one or not (register 1286).
 fc_add_gui_test(GuiPartListByWorker_tests_run

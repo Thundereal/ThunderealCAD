@@ -498,7 +498,7 @@ Params = [
        "\n"
        "A drawn ground ignores it -- there the shadow is the ground shaded,\n"
        "and how dark it goes is a matter of the light.",
-       realistic=0.45, title='Shadow transparency', proxy=ParamSpinBox(0.0, 1.0, 0.1)),
+       realistic=0.6, title='Shadow transparency', proxy=ParamSpinBox(0.0, 1.0, 0.1)),
     # The long form, kept here; the documentation shown is the short one below.
     # How much of the shadow receiver plane is drawn beside the shadow
     # itself.
@@ -530,7 +530,7 @@ Params = [
         "Specifies the blur raidus of the shadow edge. Higher number will result in\n"
         "slower rendering speed on scene change. Use a lower 'Precision' value to\n"
         "counter the effect.",
-        realistic=90, title='Smooth border'),
+        realistic=100, title='Smooth border'),
     ParamInt('ShadowSpreadSize',  0,
         "Specifies the spread size for a soft shadow. The resulting spread size is\n"
         "dependent on the model scale",

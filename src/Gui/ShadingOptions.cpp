@@ -55,6 +55,7 @@
 #include "RenderParams.h"
 #include "View3DInventor.h"
 #include "View3DInventorViewer.h"
+#include "Renderer/Environment.h"
 
 using namespace Gui;
 
@@ -103,6 +104,70 @@ QString doc(const char *text)
 const int MatcapZebra = 4;
 const int MatcapDraft = 5;
 const int MatcapCurvature = 6;
+
+/// The name of a room (Render::EnvPreset) for the user
+QString roomTitle(long room)
+{
+    const auto tr = [](const char *text) { return ShadingOptionsWidget::tr(text); };
+    switch (room) {
+    case Render::EnvPhotoStudio:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget", "Photo studio"));
+    case Render::EnvStudio:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget", "Studio"));
+    case Render::EnvLightTent:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget", "Light tent"));
+    case Render::EnvOvercast:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget", "Overcast"));
+    case Render::EnvInterior:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget", "Interior"));
+    case Render::EnvSunset:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget", "Sunset"));
+    case Render::EnvGradient:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget", "Gradient (earlier)"));
+    case Render::EnvOvercastEarlier:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget", "Overcast (earlier)"));
+    case Render::EnvSunsetEarlier:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget", "Sunset (earlier)"));
+    case Render::EnvInteriorEarlier:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget", "Interior (earlier)"));
+    default:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget", "Light tent (earlier)"));
+    }
+}
+
+/// What it is good for
+QString roomToolTip(long room)
+{
+    const auto tr = [](const char *text) { return ShadingOptionsWidget::tr(text); };
+    switch (room) {
+    case Render::EnvPhotoStudio:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget",
+                                    "A bright studio with a white floor. "
+                                    "Good for most parts."));
+    case Render::EnvStudio:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget",
+                                    "A studio with a dark floor. "
+                                    "White and light parts stand out best here."));
+    case Render::EnvLightTent:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget",
+                                    "Soft light from all sides. Shows a shape without glare."));
+    case Render::EnvOvercast:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget",
+                                    "Daylight from a grey sky. Even, and nearly without shadows."));
+    case Render::EnvInterior:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget",
+                                    "A room with daylight from a window. "
+                                    "Shows a part as it is used indoors."));
+    case Render::EnvSunset:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget",
+                                    "A low, warm sun with long shadows. "
+                                    "For a picture with a mood."));
+    default:
+        return tr(QT_TRANSLATE_NOOP("Gui::ShadingOptionsWidget",
+                                    "As earlier versions drew it. "
+                                    "Offered because this view has it."));
+    }
+}
 
 } // namespace
 
@@ -187,44 +252,13 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
     envLabel = new QLabel(tr("Environment:"), this);
     envCombo = new QComboBox(this);
     // The character of each one goes on the entry rather than into the
-    // combo's own tooltip: which preset is the choice actually being
-    // made here, and the names are the one thing that cannot say how
-    // they differ. All six carry the same mean radiance, so none of
-    // this is about brightness -- it is about where the light comes
-    // from and whether anything in it has an edge.
-    auto addEnvPreset = [this](const QString &name, const QString &tip) {
-        envCombo->addItem(name);
-        envCombo->setItemData(envCombo->count() - 1, tip, Qt::ToolTipRole);
-    };
-    addEnvPreset(tr("Studio"),
-                 tr("Four soft boxes on a dark surround. The widest contrast "
-                    "of the six,\nwith rectangular sources a polished surface "
-                    "can reflect as sources --\nwhich is what makes it look "
-                    "polished."));
-    addEnvPreset(tr("Gradient"),
-                 tr("Ground, horizon and sky in one smooth ramp, with no edge "
-                    "anywhere\nand barely one stop from top to bottom. Nothing "
-                    "in it reads as a\nlight, so every roughness reflects the "
-                    "same flat grey. The oldest of\nthe six, kept so an older "
-                    "document can have its look back."));
-    addEnvPreset(tr("Overcast"),
-                 tr("A bright dome weighted to the zenith, so the light "
-                    "arrives from above\nand the band behind the model stays "
-                    "dark enough for a near-white part\nto stand against it."));
-    addEnvPreset(tr("Sunset"),
-                 tr("A low warm sun over a deep sky: the widest span of hue "
-                    "here, warm\ndown one side of a part and cool down the "
-                    "other."));
-    addEnvPreset(tr("Interior"),
-                 tr("One window and a ceiling panel in a room with close "
-                    "walls. The\ncrispest key of the six, and where a view "
-                    "starts."));
-    addEnvPreset(tr("Light tent"),
-                 tr("A box of white panels, bright below as well as above. "
-                    "The only one\nthat lights the wall of a standing "
-                    "cylinder -- that wall reflects the\nhalf of the sphere "
-                    "under the horizon, which is floor, and dark, in\nevery "
-                    "other preset."));
+    // combo's own tooltip: which room is the choice actually being made
+    // here, and the names are the one thing that cannot say what each is
+    // good for. The number of the room is the entry's data.
+    for (long room : RealisticLook::offeredRooms(-1)) {
+        envCombo->addItem(roomTitle(room), int(room));
+        envCombo->setItemData(envCombo->count() - 1, roomToolTip(room), Qt::ToolTipRole);
+    }
     // An image is the same choice as a preset rather than a modifier of
     // one: the renderer takes one INSTEAD of the other
     // (SoFCRendererBridge::translatePBR resolves the image first and
@@ -551,10 +585,13 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
         // still set would go on winning, and the combo would read as a
         // control that does nothing.
         clearEnvImage();
+        const QVariant room = envCombo->itemData(index);
+        if (!room.isValid())
+            return;
         if (auto prop = renderProp<App::PropertyEnumeration>(activeView(),
                                                             "PBREnvPreset"))
-            prop->setValue(long(index));
-        RenderParams::setPBREnvPreset(long(index));
+            prop->setValue(long(room.toInt()));
+        RenderParams::setPBREnvPreset(long(room.toInt()));
         notePreference("PBREnvPreset");
     });
     connect(matcapCombo, qOverload<int>(&QComboBox::currentIndexChanged),
@@ -1170,6 +1207,24 @@ void ShadingOptionsWidget::refresh()
     // bare "Image..." prompt, which is the only place the choice is
     // visible without opening the property editor.
     QString envImage = envImageName();
+    // An earlier room is offered while the view has it
+    auto roomProp = renderProp<App::PropertyEnumeration>(view, "PBREnvPreset");
+    const long room = roomProp ? roomProp->getValue() : RenderParams::getPBREnvPreset();
+    const auto offered = RealisticLook::offeredRooms(room);
+    const int earlier = envCombo->findData(envEarlierRoom);
+    const bool hasEarlier = std::size(offered) > RealisticLook::offeredRooms(-1).size();
+    if (envEarlierRoom >= 0 && earlier >= 0 && (!hasEarlier || envEarlierRoom != int(room))) {
+        envCombo->removeItem(earlier);
+        --envImageIndex;
+        envEarlierRoom = -1;
+    }
+    if (hasEarlier && envEarlierRoom < 0) {
+        envEarlierRoom = int(room);
+        const int at = int(offered.size()) - 1;
+        envCombo->insertItem(at, roomTitle(room), envEarlierRoom);
+        envCombo->setItemData(at, roomToolTip(room), Qt::ToolTipRole);
+        ++envImageIndex;
+    }
     if (envImageIndex >= 0) {
         envCombo->setItemText(envImageIndex, envImage.isEmpty()
                 ? tr("Image...")
@@ -1179,9 +1234,8 @@ void ShadingOptionsWidget::refresh()
     }
     if (!envImage.isEmpty() && envImageIndex >= 0)
         envCombo->setCurrentIndex(envImageIndex);
-    else if (auto prop = renderProp<App::PropertyEnumeration>(view,
-                                                              "PBREnvPreset"))
-        envCombo->setCurrentIndex(int(prop->getValue()));
+    else
+        envCombo->setCurrentIndex(envCombo->findData(int(room)));
     // The fallback is the parameter and not a literal false: this one
     // defaults ON, so a hardcoded false would draw the box unchecked
     // while the renderer went on drawing the environment.

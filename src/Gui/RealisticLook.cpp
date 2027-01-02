@@ -33,6 +33,7 @@
 #endif
 
 #include <App/PropertyContainer.h>
+#include <App/PropertyFile.h>
 #include <App/PropertyGeo.h>
 #include <App/PropertyStandard.h>
 #include <Base/Tools.h>
@@ -40,6 +41,7 @@
 #include "RealisticLook.h"
 #include "RenderParams.h"
 #include "ViewParams.h"
+#include "Renderer/Environment.h"
 
 using namespace Gui;
 
@@ -48,16 +50,86 @@ namespace {
 const char *const ListName = "Render_SetByUser";
 /// In the list: the user asked for the standard look, past the preferences
 const char *const StandardMark = "Standard";
+const char *const RoomName = "Render_PBREnvPreset";
+const char *const PictureName = "Render_PBREnvImage";
 
 int programChanges = 0;
+
+/// What belongs to the room a view stands in: how bright it is, and its lamp
+struct RoomLook
+{
+    double intensity;
+    double backgroundBrightness;
+    double lightIntensity;
+    uint32_t lightColor;
+    Base::Vector3d lightDirection;
+    double shadowTransparency;
+    long shadowBorder;
+};
+
+/// The one the look starts with has its values as the `realistic=` ones of
+/// RenderParams.py and ViewParams.py, the others here. \a room is a
+/// Render::EnvPreset.
+const RoomLook &roomLook(long room)
+{
+    static const Base::Vector3d key(RenderParams::realisticLightDirectionX(),
+                                    RenderParams::realisticLightDirectionY(),
+                                    RenderParams::realisticLightDirectionZ());
+    static const RoomLook first {RenderParams::realisticPBREnvIntensity(),
+                                 RenderParams::realisticPBREnvBackgroundBrightness(),
+                                 RenderParams::realisticLightIntensity(),
+                                 uint32_t(RenderParams::realisticLightColor()),
+                                 key,
+                                 ViewParams::realisticShadowTransparency(),
+                                 ViewParams::realisticShadowSmoothBorder()};
+    static const RoomLook tent {0.77, 1.0, 1.1, 0xffffffff, key, 0.82, 100};
+    // from high up, and nearly no shadow
+    static const RoomLook overcast {0.78, 1.0, 0.9, 0xffffffff,
+                                    Base::Vector3d(-0.1, 0.3, -0.95), 0.75, 100};
+    // through the window
+    static const RoomLook interior {0.57, 1.0, 1.1, 0xf2f7ffff,
+                                    Base::Vector3d(0.2, 0.75, -0.62), 0.5, 100};
+    // from where the sun stands, warm
+    static const RoomLook sunset {0.6, 1.0, 2.0, 0xffd9adff,
+                                  Base::Vector3d(-0.724, -0.338, -0.602), 0.5, 90};
+    // and what an earlier room had, or a picture, with the look
+    static const RoomLook studio {0.6, 2.08, 2.0, 0xffffffff, key, 0.45, 90};
+    if (room == RenderParams::realisticPBREnvPreset())
+        return first;
+    switch (room) {
+    case Render::EnvLightTent:
+        return tent;
+    case Render::EnvOvercast:
+        return overcast;
+    case Render::EnvInterior:
+        return interior;
+    case Render::EnvSunset:
+        return sunset;
+    default:
+        return studio;
+    }
+}
+
+/// The room the view stands in, or -1 with a picture for one
+long roomOf(const App::PropertyContainer *view)
+{
+    auto picture = Base::freecad_dynamic_cast<App::PropertyFile>(
+        view->getPropertyByName(PictureName));
+    if (picture && !picture->isEmpty())
+        return -1;
+    auto room = Base::freecad_dynamic_cast<App::PropertyEnumeration>(
+        view->getPropertyByName(RoomName));
+    return room ? room->getValue() : RenderParams::realisticPBREnvPreset();
+}
 
 /// One setting of the look
 struct Setting
 {
     const char *name;
     /// Write the value of the look, or the preference. One the user has
-    /// changed goes before the look, unless \a standard.
-    std::function<void(App::Property &, bool on, bool standard)> write;
+    /// changed goes before the look, unless \a standard. \a room is the one
+    /// the view stands in.
+    std::function<void(App::Property &, bool on, bool standard, long room)> write;
     /// Whether it holds what the program comes with
     std::function<bool(const App::Property &)> isDefault;
 };
@@ -96,17 +168,17 @@ bool same(const App::Color &a, const App::Color &b)
 
 template<class PropT, class ValueT>
 Setting setting(const char *name, std::function<ValueT()> preference,
-                const ValueT &standard, const ValueT &realistic)
+                const ValueT &standard, std::function<ValueT(long room)> realistic)
 {
     return {name,
-            [=](App::Property &prop, bool on, bool useStandard) {
+            [=](App::Property &prop, bool on, bool useStandard, long room) {
                 auto p = Base::freecad_dynamic_cast<PropT>(&prop);
                 if (!p)
                     return;
                 const ValueT preferred = preference();
                 const bool users = !useStandard
                     && (!same(preferred, standard) || contains(notedPreferences(), name));
-                const ValueT value = on && !users ? realistic : preferred;
+                const ValueT value = on && !users ? realistic(room) : preferred;
                 if (!same(p->getValue(), value))
                     p->setValue(value);
             },
@@ -118,17 +190,26 @@ Setting setting(const char *name, std::function<ValueT()> preference,
 
 #define LOOK_SETTING(_prop, _type, _value, _params, _name) \
     setting<App::_type, _value>(_prop, &_params::get##_name, \
-                                _params::default##_name(), _params::realistic##_name())
+                                _params::default##_name(),                     \
+                                [](long) -> _value { return _params::realistic##_name(); })
+
+/// One that goes with the room
+#define ROOM_SETTING(_prop, _type, _value, _params, _name, _member) \
+    setting<App::_type, _value>(_prop, &_params::get##_name,        \
+                                _params::default##_name(),          \
+                                [](long room) -> _value { return roomLook(room)._member; })
 
 const std::vector<Setting> &settings()
 {
     using Base::Vector3d;
     static const std::vector<Setting> all {
-        LOOK_SETTING("Render_PBREnvPreset", PropertyEnumeration, long, RenderParams, PBREnvPreset),
-        LOOK_SETTING("Render_PBREnvIntensity", PropertyFloat, double, RenderParams, PBREnvIntensity),
+        // first: the others ask for the room
+        LOOK_SETTING(RoomName, PropertyEnumeration, long, RenderParams, PBREnvPreset),
+        ROOM_SETTING("Render_PBREnvIntensity", PropertyFloat, double, RenderParams,
+                     PBREnvIntensity, intensity),
         LOOK_SETTING("Render_PBREnvBackground", PropertyBool, bool, RenderParams, PBREnvBackground),
-        LOOK_SETTING("Render_PBREnvBackgroundBrightness", PropertyFloat, double, RenderParams,
-                     PBREnvBackgroundBrightness),
+        ROOM_SETTING("Render_PBREnvBackgroundBrightness", PropertyFloat, double, RenderParams,
+                     PBREnvBackgroundBrightness, backgroundBrightness),
         LOOK_SETTING("Render_PBREnvBlur", PropertyFloat, double, RenderParams, PBREnvBlur),
         LOOK_SETTING("Render_EdgeLines", PropertyBool, bool, RenderParams, EdgeLines),
         LOOK_SETTING("Render_PlainPartLook", PropertyBool, bool, RenderParams, PlainPartLook),
@@ -138,12 +219,13 @@ const std::vector<Setting> &settings()
         LOOK_SETTING("Render_AOMethod", PropertyEnumeration, long, RenderParams, AOMethod),
         LOOK_SETTING("Render_TemporalAccum", PropertyBool, bool, RenderParams, TemporalAccum),
         LOOK_SETTING("Render_Light", PropertyBool, bool, RenderParams, Light),
-        LOOK_SETTING("Render_LightIntensity", PropertyFloat, double, RenderParams, LightIntensity),
+        ROOM_SETTING("Render_LightIntensity", PropertyFloat, double, RenderParams,
+                     LightIntensity, lightIntensity),
         setting<App::PropertyColor, App::Color>(
             "Render_LightColor",
             []() { return App::Color(uint32_t(RenderParams::getLightColor())); },
             App::Color(uint32_t(RenderParams::defaultLightColor())),
-            App::Color(uint32_t(RenderParams::realisticLightColor()))),
+            [](long room) { return App::Color(roomLook(room).lightColor); }),
         setting<App::PropertyVector, Vector3d>(
             "Render_LightDirection",
             []() {
@@ -154,16 +236,14 @@ const std::vector<Setting> &settings()
             Vector3d(RenderParams::defaultLightDirectionX(),
                      RenderParams::defaultLightDirectionY(),
                      RenderParams::defaultLightDirectionZ()),
-            Vector3d(RenderParams::realisticLightDirectionX(),
-                     RenderParams::realisticLightDirectionY(),
-                     RenderParams::realisticLightDirectionZ())),
+            [](long room) { return roomLook(room).lightDirection; }),
         LOOK_SETTING("RenderShadow_ShowGround", PropertyBool, bool, ViewParams, ShadowShowGround),
         LOOK_SETTING("RenderShadow_GroundTransparency", PropertyFloat, double, ViewParams,
                      ShadowGroundTransparency),
-        LOOK_SETTING("RenderShadow_Transparency", PropertyFloat, double, ViewParams,
-                     ShadowTransparency),
-        LOOK_SETTING("RenderShadow_SmoothBorder", PropertyInteger, long, ViewParams,
-                     ShadowSmoothBorder),
+        ROOM_SETTING("RenderShadow_Transparency", PropertyFloat, double, ViewParams,
+                     ShadowTransparency, shadowTransparency),
+        ROOM_SETTING("RenderShadow_SmoothBorder", PropertyInteger, long, ViewParams,
+                     ShadowSmoothBorder, shadowBorder),
     };
     return all;
 }
@@ -199,7 +279,56 @@ App::PropertyStringList *needUserList(App::PropertyContainer *view, bool everyth
     return list;
 }
 
+/// A view that was realistic in another room than the look gives today, without
+/// anybody having chosen it, stays there: the look has started with another
+/// one before. From then on it counts as chosen.
+void keepRoom(App::PropertyContainer *view, std::vector<std::string> &names)
+{
+    auto prop = Base::freecad_dynamic_cast<App::PropertyEnumeration>(
+        view->getPropertyByName(RoomName));
+    if (!prop || contains(names, RoomName))
+        return;
+    const long preferred = RenderParams::getPBREnvPreset();
+    const bool users = !contains(names, StandardMark)
+        && (preferred != RenderParams::defaultPBREnvPreset()
+            || contains(notedPreferences(), RoomName));
+    if (prop->getValue() != (users ? preferred : RenderParams::realisticPBREnvPreset()))
+        names.emplace_back(RoomName);
+}
+
 }  // namespace
+
+std::vector<long> RealisticLook::offeredRooms(long current)
+{
+    std::vector<long> rooms {Render::EnvPhotoStudio,
+                             Render::EnvStudio,
+                             Render::EnvLightTent,
+                             Render::EnvOvercast,
+                             Render::EnvInterior,
+                             Render::EnvSunset};
+    if (current > Render::EnvStudio && current < Render::EnvPhotoStudio)
+        rooms.push_back(current);
+    return rooms;
+}
+
+const char *const *RealisticLook::roomNames()
+{
+    // by their numbers (Render::EnvPreset)
+    static const char *const names[] = {"Studio",
+                                        "Gradient",
+                                        "Overcast (earlier)",
+                                        "Sunset (earlier)",
+                                        "Interior (earlier)",
+                                        "Light tent (earlier)",
+                                        "Photo studio",
+                                        "Light tent",
+                                        "Overcast",
+                                        "Interior",
+                                        "Sunset",
+                                        nullptr};
+    static_assert(sizeof(names) / sizeof(names[0]) == Render::EnvPresetCount + 1);
+    return names;
+}
 
 RealisticLook::ProgramChange::ProgramChange()
 {
@@ -230,7 +359,7 @@ void RealisticLook::apply(App::PropertyContainer *view, bool on)
     for (const auto &it : settings()) {
         auto prop = view->getPropertyByName(it.name);
         if (prop && !contains(names, it.name))
-            it.write(*prop, on, standard);
+            it.write(*prop, on, standard, roomOf(view));
     }
 }
 
@@ -268,6 +397,15 @@ void RealisticLook::afterSavedView(App::PropertyContainer *view,
             if (contains(users, it.name))
                 names.emplace_back(it.name);
         }
+        // Made in the realistic shading, which nothing but the look says: it
+        // keeps the room it shows
+        const auto lookOnly = [&](const char *name) {
+            auto prop = Base::freecad_dynamic_cast<App::PropertyBool>(
+                view->getPropertyByName(name));
+            return prop && prop->getValue() && contains(carried, name) && !contains(users, name);
+        };
+        if (on && contains(carried, RoomName) && lookOnly("Render_PlainPartLook"))
+            keepRoom(view, names);
         list->setValues(names);
     }
     apply(view, on);
@@ -306,11 +444,13 @@ bool RealisticLook::hasUserValues(const App::PropertyContainer *view)
     return list && list->getSize() > (contains(list->getValues(), StandardMark) ? 1 : 0);
 }
 
-void RealisticLook::onChanged(App::PropertyContainer *view, const App::Property *prop)
+void RealisticLook::onChanged(App::PropertyContainer *view, const App::Property *prop, bool on)
 {
     if (programChanges || !view || !prop || !prop->getName())
         return;
     const char *name = prop->getName();
+    if (on && std::strcmp(name, PictureName) == 0)
+        apply(view, true);
     for (const auto &it : settings()) {
         if (std::string(name) != it.name)
             continue;
@@ -321,6 +461,9 @@ void RealisticLook::onChanged(App::PropertyContainer *view, const App::Property 
             names.emplace_back(name);
             list->setValues(names);
         }
+        // Another room comes with its own lamp
+        if (on && std::strcmp(name, RoomName) == 0)
+            apply(view, true);
         return;
     }
 }
@@ -332,7 +475,7 @@ void RealisticLook::beforeRestore(App::PropertyContainer *view)
     ProgramChange guard;
     for (const auto &it : settings()) {
         if (auto prop = view->getPropertyByName(it.name))
-            it.write(*prop, false, false);
+            it.write(*prop, false, false, 0);
     }
     view->removeDynamicProperty(ListName);
 }
@@ -347,12 +490,16 @@ void RealisticLook::afterRestore(App::PropertyContainer *view, bool on)
         needUserList(view, true);
         return;
     }
+    auto names = list->getValues();
+    keepRoom(view, names);
+    if (names.size() != list->getValues().size())
+        list->setValues(names);
     // What a file does not carry is this computer's: it takes the look here.
     // The rest stays as the file has it.
     for (const auto &it : settings()) {
         auto prop = view->getPropertyByName(it.name);
         if (prop && prop->testStatus(App::Property::PropNoPersist)
             && !contains(list->getValues(), it.name))
-            it.write(*prop, true, contains(list->getValues(), StandardMark));
+            it.write(*prop, true, contains(list->getValues(), StandardMark), roomOf(view));
     }
 }

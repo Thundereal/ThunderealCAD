@@ -183,6 +183,203 @@ void envHorizon(float el, float halfDeg, float amount, float out[3])
         out[i] *= amount;
 }
 
+/// A step from 0 at \a from to 1 at \a to without a corner at either end
+float envStep(float from, float to, float x)
+{
+    const float t = std::clamp((x - from) / (to - from), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+/// Degrees from one azimuth to another the short way round, 0..180
+float envApart(float a, float b)
+{
+    const float d = std::fabs(std::fmod(a - b, 360.0f));
+    return d > 180.0f ? 360.0f - d : d;
+}
+
+/// What stands behind the model is painted: \a level is the sRGB level
+/// (0..255) the eye gets at the room's own \a strength, the intensity
+/// Realistic draws it with. Laid over \a out by \a cover.
+void envPaint(const float (&level)[3], float strength, float cover, float out[3])
+{
+    for (int i = 0; i < 3; ++i)
+        out[i] += (srgbToLinear(level[i] / 255.0f) / strength - out[i]) * cover;
+}
+
+/// Light and dark panels to the sides below the horizon, as the Studio has
+/// them for upright parts to mirror; \a amount 1 would be as strong as there
+float envPanels(float az, float amount)
+{
+    return 1.0f + amount * (1.4f - 1.7f * std::sin(az) + 0.9f * std::cos(2.0f * (az - 2.27f)));
+}
+
+void envScale(float factor, float out[3])
+{
+    for (int i = 0; i < 3; ++i)
+        out[i] *= factor;
+}
+
+void envSet(float r, float g, float b, float out[3])
+{
+    out[0] = r;
+    out[1] = g;
+    out[2] = b;
+}
+
+/// The rooms Realistic offers beside the Studio (1720), as the parts mirror
+/// them. Each integrates to the 0.670 the Studio does. False for another.
+bool envRoomMirrored(int preset, float az, float el, float out[3])
+{
+    const float kDeg = 3.14159265358979323846f / 180.0f;
+    const float a = az / kDeg, e = el / kDeg, t = e / 90.0f;
+    switch (preset) {
+    case EnvPhotoStudio: {
+        // In the manner of a photographer's: a white curved wall runs into a
+        // white floor on one side, the other has dark walls, the ceiling is
+        // dark, and two round lamps and two slanted boxes stand about. Metal
+        // has a light and a dark side in it and small bright lamps.
+        const float off = envApart(a, 97.0f);
+        float k = 0.84f - 0.795f * envStep(58.0f, 78.0f, off);
+        k = std::max(k, 0.34f * (1.0f - envStep(10.0f, 24.0f, envApart(a, -168.0f))));
+        float floor = 0.84f - 0.70f * envStep(50.0f, 110.0f, off);
+        floor += (0.70f - floor) * envStep(28.0f, 78.0f, -e);
+        k += (floor - k) * envStep(14.0f, 26.0f, -e);
+        k += (0.05f - k) * envStep(28.0f, 38.0f, e);
+        envSet(0.975f * k, k, 1.09f * k, out);
+        static const EnvBox lamps[4] = {
+            {-131.0f, 16.0f, 16.0f, 15.0f, 11.4f, 0.12f, {0.94f, 1.00f, 1.06f}},
+            {-54.0f, 18.0f, 9.5f, 9.0f, 36.0f, 0.12f, {0.96f, 0.95f, 1.09f}},
+            {10.0f, 17.0f, 6.0f, 14.0f, 7.6f, 0.12f, {0.96f, 0.98f, 1.06f}},
+            {180.0f, 13.0f, 7.0f, 12.0f, 9.4f, 0.12f, {0.90f, 0.95f, 1.14f}},
+        };
+        envAddBoxes(az, el, lamps, 4, out);
+        envScale(0.72072f, out);
+        return true;
+    }
+    case EnvLightTent: {
+        // White cloth all round, a little lighter and darker by turns or an
+        // upright part would have no sides, and light through the top.
+        const float cloth = 0.696f - 0.304f * std::cos((2.0f * a - 50.0f) * kDeg)
+            + 0.22f * std::cos((a + 110.0f) * kDeg);
+        envSet(0.86f, 0.86f, 0.866f, out);
+        if (e >= 0.0f) {
+            for (int i = 0; i < 3; ++i)
+                out[i] += 0.18f * t;
+            envScale(cloth + (1.0f - cloth) * envStep(0.25f, 0.7f, t), out);
+            const float up = std::sin(el);
+            for (int i = 0; i < 3; ++i)
+                out[i] += 1.5f * up * up * up;
+        }
+        else {
+            envScale(cloth, out);
+        }
+        envScale(0.77922f, out);
+        return true;
+    }
+    case EnvOvercast: {
+        if (e >= 0.0f) {
+            const float k = 0.42f + 2.1f * std::pow(std::sin(el), 1.5f);
+            envSet(k, 1.02f * k, 1.07f * k, out);
+        }
+        else {
+            envSet(0.27f, 0.276f, 0.284f, out);
+            envScale(envPanels(az, 0.45f), out);
+        }
+        envScale(0.76923f, out);
+        return true;
+    }
+    case EnvInterior: {
+        // Two windows across from each other, a lamp and a light ceiling
+        if (e >= 0.0f) {
+            const float ceiling = envStep(40.0f, 55.0f, e);
+            envSet(0.34f + 0.28f * ceiling, 0.305f + 0.25f * ceiling, 0.265f + 0.20f * ceiling, out);
+        }
+        else {
+            envSet(0.215f, 0.185f, 0.16f, out);
+            envScale(envPanels(az, 0.6f), out);
+        }
+        static const EnvBox lights[3] = {
+            {-105.0f, 26.0f, 20.0f, 20.0f, 8.0f, 0.20f, {0.90f, 0.95f, 1.00f}},
+            {62.0f, 22.0f, 12.0f, 18.0f, 4.0f, 0.20f, {0.90f, 0.95f, 1.00f}},
+            {131.0f, 24.0f, 6.0f, 6.0f, 8.0f, 0.90f, {1.00f, 0.82f, 0.58f}},
+        };
+        envAddBoxes(az, el, lights, 3, out);
+        envScale(1.05263f, out);
+        return true;
+    }
+    case EnvSunset: {
+        float toSun = 0.5f * (1.0f + std::cos((a - 25.0f) * kDeg));
+        toSun *= toSun;
+        if (e >= 0.0f) {
+            const float glow = toSun * (1.0f - t) * (1.0f - t);
+            envSet(0.62f - 0.12f * t + 1.00f * glow,
+                   0.56f - 0.02f * t + 0.62f * glow,
+                   0.58f + 0.08f * t + 0.32f * glow, out);
+        }
+        else {
+            envSet(0.27f + 0.70f * toSun,
+                   0.30f + 0.40f * toSun,
+                   0.345f + 0.17f * toSun, out);
+        }
+        static const EnvBox sun =
+            {25.0f, 14.0f, 7.0f, 6.0f, 60.0f, 0.5f, {1.00f, 0.66f, 0.36f}};
+        envAddBoxes(az, el, &sun, 1, out);
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+/// The same rooms as they stand behind the model: even ground and calm walls,
+/// clear of a grey part, and none of the lamps. False for another.
+bool envRoomSeen(int preset, float az, float el, float out[3])
+{
+    const float kDeg = 3.14159265358979323846f / 180.0f;
+    const float a = az / kDeg, e = el / kDeg;
+    envSet(0.0f, 0.0f, 0.0f, out);
+    switch (preset) {
+    case EnvPhotoStudio:
+        envPaint({196, 198, 206}, 1.11f, 1.0f, out);
+        envPaint({209, 211, 219}, 1.11f, envStep(-22.0f, 12.0f, e), out);
+        envPaint({176, 178, 187}, 1.11f, envStep(28.0f, 75.0f, e), out);
+        return true;
+    case EnvLightTent:
+        envPaint({196, 196, 197}, 0.77f, 1.0f, out);
+        envPaint({204, 204, 205}, 0.77f, envStep(-20.0f, 10.0f, e), out);
+        envPaint({222, 222, 223}, 0.77f, envStep(10.0f, 60.0f, e), out);
+        return true;
+    case EnvOvercast:
+        envPaint({146, 148, 150}, 0.78f, 1.0f, out);
+        envPaint({176, 179, 183}, 0.78f, envStep(-14.0f, 4.0f, e), out);
+        envPaint({200, 204, 210}, 0.78f, envStep(4.0f, 45.0f, e), out);
+        return true;
+    case EnvInterior:
+        envPaint({170, 162, 152}, 0.57f, 1.0f, out);
+        envPaint({198, 190, 179}, 0.57f, envStep(-4.0f, 2.0f, e), out);
+        // a cupboard and a picture on the wall, the lamp and the windows
+        envPaint({150, 139, 127}, 0.57f, envBox(az, el, 108.0f, 10.0f, 11.0f, 17.0f, 0.25f), out);
+        envPaint({150, 139, 127}, 0.57f, 0.8f * envBox(az, el, 150.0f, 6.0f, 20.0f, 9.0f, 0.25f), out);
+        envPaint({236, 214, 180}, 0.57f, envBox(az, el, 131.0f, 24.0f, 6.0f, 6.0f, 0.9f), out);
+        envPaint({226, 234, 242}, 0.57f, envBox(az, el, -105.0f, 24.0f, 20.0f, 20.0f, 0.2f), out);
+        envPaint({226, 234, 242}, 0.57f, envBox(az, el, 62.0f, 22.0f, 12.0f, 18.0f, 0.2f), out);
+        envPaint({206, 199, 187}, 0.57f, envStep(42.0f, 52.0f, e), out);
+        return true;
+    case EnvSunset: {
+        const float toSun = 0.5f * (1.0f + std::cos((a - 25.0f) * kDeg));
+        const float sky = envStep(-5.0f, 3.0f, e);
+        envPaint({164, 151, 146}, 0.6f, 1.0f, out);
+        envPaint({178, 156, 160}, 0.6f, sky, out);
+        envPaint({248, 196, 142}, 0.6f, sky * toSun * toSun, out);
+        envPaint({140, 146, 170}, 0.6f, envStep(6.0f, 32.0f, e), out);
+        envPaint({92, 110, 146}, 0.6f, envStep(30.0f, 75.0f, e), out);
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
 } // namespace
 
 /// The preset, and the Studio with the light panels that stand about it and a
@@ -203,6 +400,8 @@ static void procedural(int preset, const float d[3], float out[3], bool mirrored
     float az = std::atan2(d[1], d[0]);
     float t = el / (3.14159265358979323846f * 0.5f);   // -1 nadir .. 1 zenith
 
+    if (mirrored ? envRoomMirrored(preset, az, el, out) : envRoomSeen(preset, az, el, out))
+        return;
     switch (preset) {
     case 1: {   // Gradient -- what this engine had before the others.
         // The ground stays fairly bright: metals reflect the lower
@@ -438,8 +637,9 @@ void envBackdropProcedural(int preset, const float d[3], float out[3])
 
 bool envBackdropDiffers(int preset)
 {
-    // the Studio, and what is drawn as it for a number that names none
-    return preset < 1 || preset > 5;
+    // the Studio, what is drawn as it for a number that names none, and the
+    // rooms made with it in mind
+    return preset < EnvGradient || preset > EnvLightTentEarlier;
 }
 
 void envBackdropRadiance(const PBRConfig &pbr, const float d[3], float out[3], bool managed)

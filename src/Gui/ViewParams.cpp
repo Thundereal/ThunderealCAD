@@ -6174,7 +6174,7 @@ const double & ViewParams::defaultShadowTransparency() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::realisticShadowTransparency() {
-    const static double def = 0.45;
+    const static double def = 0.6;
     return def;
 }
 
@@ -6306,7 +6306,7 @@ const long & ViewParams::defaultShadowSmoothBorder() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::realisticShadowSmoothBorder() {
-    const static long def = 90;
+    const static long def = 100;
     return def;
 }
 

@@ -53,6 +53,10 @@ namespace Gui {
  * shading panel of a realistic view, whatever its value: notePreference()
  * keeps those by name in the hidden preference RealisticSetByUser.
  *
+ * Some of the values go with the room the view stands in: how bright it is, its
+ * lamp and the shadow of that. Choosing another room of a realistic view
+ * brings them, but for those the user has set.
+ *
  * The container is a 3D view or what stands in for one (a served page).
  */
 namespace RealisticLook {
@@ -69,6 +73,13 @@ GuiExport void notePreference(const char *name);
 /// view the whole look
 GuiExport void useStandard(App::PropertyContainer *view);
 
+/// The rooms to offer for Render_PBREnvPreset, by their numbers and in this
+/// order. An earlier one only where it is the \a current one.
+GuiExport std::vector<long> offeredRooms(long current);
+
+/// The names of all rooms by their numbers, with a null at the end
+GuiExport const char *const *roomNames();
+
 /// The name of the property that keeps the names
 GuiExport const char *userListName();
 
@@ -77,7 +88,8 @@ GuiExport const char *userListName();
 GuiExport std::vector<std::string> userValues(const App::PropertyContainer *view);
 
 /// After a saved view wrote the settings it carries into the view: of those,
-/// \a users are the user's now, the others are the view's own matter again
+/// \a users are the user's now, the others are the view's own matter again.
+/// One made in the realistic shading keeps its room.
 GuiExport void afterSavedView(App::PropertyContainer *view,
                               const std::vector<std::string> &carried,
                               const std::vector<std::string> &users, bool on);
@@ -85,8 +97,9 @@ GuiExport void afterSavedView(App::PropertyContainer *view,
 /// Whether any setting of the look is the user's own in this view
 GuiExport bool hasUserValues(const App::PropertyContainer *view);
 
-/// A property of the view changed: note the name if the user did it
-GuiExport void onChanged(App::PropertyContainer *view, const App::Property *prop);
+/// A property of the view changed: note the name if the user did it. \a on
+/// says that the view is realistic: another room brings its lamp then.
+GuiExport void onChanged(App::PropertyContainer *view, const App::Property *prop, bool on);
 
 /// Before a view reads its settings from a file: as if it never had the look
 GuiExport void beforeRestore(App::PropertyContainer *view);

@@ -1789,15 +1789,39 @@ the source changes:
 
 - Default source is a built-in **procedural environment**, computed on
   the CPU and fixed so frames stay deterministic. `Render_PBREnvPreset`
-  picks which one: `Interior` (**default** -- one window and a ceiling
-  panel against a dark surround, the crispest key of the five),
-  `Studio` (four soft boxes on a dark surround), `Gradient` (the Z-up
-  ground/horizon/sky ramp plus three cosine lobes this engine had
-  before the others, kept so an older document can have its look
-  back), `Overcast`, `Sunset`, `Light tent`.
+  picks which one, by the numbers of `Render::EnvPreset`
+  (`Environment.h`).
 
-  `Light tent` is the odd one and exists for a specific failure. Every
-  other preset here is a place with a FLOOR, so its lower hemisphere is
+  **A number never changes its picture**, as files have the number. A
+  room that is drawn anew gets a new one (1720):
+
+  | Number | Room |
+  | --- | --- |
+  | 0 | `Studio`: four soft boxes on a dark surround, light panels to the sides |
+  | 1 | `Gradient`: ground/horizon/sky ramp and three cosine lobes; a view's default outside the realistic look |
+  | 2 - 5 | `Overcast`, `Sunset`, `Interior`, `Light tent`, each `(earlier)` |
+  | 6 | `Photo studio`: white curved wall and floor, dark walls across, lamps; the realistic look starts here |
+  | 7 - 10 | `Light tent`, `Overcast`, `Interior`, `Sunset` of today |
+
+  The lists offer 6, 0, 7, 8, 9, 10 in this order, and 1 - 5 only where
+  a view has it (`RealisticLook::offeredRooms`). A number that names none
+  is drawn as the Studio, so an older page shows a newer room as that.
+
+  From 6 on, as with the Studio, a room is mirrored as one thing and
+  seen behind the model as another (`envBackdropDiffers`): even ground
+  and calm walls clear of a grey part, and none of the lamps. What is
+  seen is written as the sRGB level it has at the room's own intensity
+  and a background brightness of 1.
+
+  In the realistic look a room comes with its own intensity, lamp and
+  shadow: one table in `RealisticLook.cpp` (`roomLook`), the values of
+  the first room being the `realistic=` ones of `RenderParams.py` and
+  `ViewParams.py`. Choosing another room of a realistic view brings them
+  but for those the user has set. A view that was realistic in another
+  room than the look starts with today keeps it (`keepRoom`).
+
+  The earlier `Light tent` is the odd one and exists for a specific
+  failure. Every other earlier preset is a place with a FLOOR, so its lower hemisphere is
   the darkest part of it -- and a standing cylinder's wall reflects
   exactly that half, whatever the camera does, because a wall seen from
   above the equator mirrors below the horizon. The wall of a machined
@@ -1807,8 +1831,9 @@ the source changes:
   invisible, since a groove that tilts its normal only in azimuth needs
   something to swing the reflection ACROSS.
 
-  All five are scaled to integrate to the **same mean radiance** over
-  the sphere (0.565 in luminance, Gradient's). That is load bearing:
+  The earlier ones are scaled to integrate to the **same mean radiance**
+  over the sphere (0.565 in luminance, Gradient's), the Studio as it is
+  mirrored and the ones from 6 on to 0.670. That is load bearing:
   choosing a preset changes contrast and structure and NOT how bright
   the scene comes out, so one exposure suits all of them. The scale
   constants in `envRadianceProcedural` were measured by integrating

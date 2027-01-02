@@ -1721,7 +1721,7 @@ Params = [
     # tier including the browser.
     #
     # What separates them is contrast and structure, not brightness:
-    # all five integrate to the same mean radiance, so the exposure
+    # all integrate to about the same mean radiance, so the exposure
     # that suits one suits the others. That matters because a
     # surround with no bright sources and no edges cannot put a
     # highlight on anything that reads as a light, and a smooth
@@ -1747,14 +1747,21 @@ Params = [
     # the way round; the one to pick when the SIDES of a subject
     # matter, since every other environment here puts a floor under
     # it and a standing wall reflects the floor.
-    ParamInt('PBREnvPreset',  1, realistic=0, title='Environment',
-        proxy=ParamComboBox(items=['Studio', 'Gradient', 'Overcast',
-                                   'Sunset', 'Interior', 'Light tent']),
-        doc="Built-in environment that lights the scene when no environment image\n"
-            "is set: Gradient (the default, the most even), Interior, Studio,\n"
-            "Overcast, Sunset or Light tent. They differ in contrast and structure,\n"
-            "not in brightness, so one exposure suits them all."),
-    ParamFloat('PBREnvIntensity',  1.0, realistic=0.6, title='Environment brightness',
+    #
+    # The numbers are kept by files: a room drawn anew got a new one
+    # (Render::EnvPreset in Renderer/Environment.h), and 2 to 5 are
+    # the earlier ones described above. Realistic starts with Photo
+    # studio; what goes with each room is in RealisticLook.cpp.
+    ParamInt('PBREnvPreset',  1, realistic=6, title='Environment',
+        proxy=ParamComboBox(items=['Studio', 'Gradient', 'Overcast (earlier)',
+                                   'Sunset (earlier)', 'Interior (earlier)',
+                                   'Light tent (earlier)', 'Photo studio',
+                                   'Light tent', 'Overcast', 'Interior',
+                                   'Sunset']),
+        doc="The room a part stands in and mirrors, where no environment image is set. Each "
+            "comes with a lamp and a brightness of its own in the realistic shading. The ones "
+            "marked as earlier are kept for files that have them."),
+    ParamFloat('PBREnvIntensity',  1.0, realistic=1.11, title='Environment brightness',
         doc="Brightness of the image based lighting environment."),
     # The long form, kept here; the documentation shown is the short one below.
     # Image file used as the image based lighting environment,
@@ -1867,7 +1874,7 @@ Params = [
     # A factor on PBREnvIntensity and not a brightness beside it: what a
     # view or a file says of the environment's brightness keeps showing as
     # it did, and who never asks for more has one number, as before.
-    ParamFloat('PBREnvBackgroundBrightness',  1.0, realistic=2.08, title='Background brightness',
+    ParamFloat('PBREnvBackgroundBrightness',  1.0, realistic=1.0, title='Background brightness',
         doc="How bright the environment is drawn as the background, 1 being as bright "
             "as it lights the model. Only the background is affected, so a lamp can "
             "show its shadows in a dim room with a bright background."),
@@ -2012,7 +2019,7 @@ Params = [
             "settings below: the same switch as \"Shadows\" in the shading panel. Shadows, "
             "light shafts and the sun disc need it. A spot light that the document itself "
             "contains is taken instead."),
-    ParamFloat('LightIntensity',  0.8, realistic=2.0, title='Light intensity',
+    ParamFloat('LightIntensity',  0.8, realistic=0.9, title='Light intensity',
         doc="Brightness of the renderer's own scene light."),
     ParamFloat('LightDirectionX',  -1.0, realistic=-0.1162,
         doc = "X component of the direction the render engine's own scene light\n"

@@ -1579,10 +1579,7 @@ public:
     //@{
     /// Accessor for parameter PBREnvPreset
     ///
-    /// Built-in environment that lights the scene when no environment image
-    /// is set: Gradient (the default, the most even), Interior, Studio,
-    /// Overcast, Sunset or Light tent. They differ in contrast and structure,
-    /// not in brightness, so one exposure suits them all.
+    /// The room a part stands in and mirrors, where no environment image is set. Each comes with a lamp and a brightness of its own in the realistic shading. The ones marked as earlier are kept for files that have them.
     static long getPBREnvPreset();
     static const long & defaultPBREnvPreset();
     static void removePBREnvPreset();

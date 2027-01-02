@@ -41,10 +41,30 @@ namespace Render {
 /// its way into the linear shading math.
 RendererExport float srgbToLinear(float c);
 
+/// The built-in environments, by the number files and preferences keep
+/// (PBRConfig::envPreset). A number never changes its picture: a room that is
+/// drawn anew gets a new one, and the earlier is offered only where a view
+/// has it (RealisticLook::offeredRooms()). One that names none is the Studio.
+enum EnvPreset : int {
+    EnvStudio = 0,
+    EnvGradient = 1,
+    EnvOvercastEarlier = 2,
+    EnvSunsetEarlier = 3,
+    EnvInteriorEarlier = 4,
+    EnvLightTentEarlier = 5,
+    EnvPhotoStudio = 6,
+    EnvLightTent = 7,
+    EnvOvercast = 8,
+    EnvInterior = 9,
+    EnvSunset = 10,
+    EnvPresetCount
+};
+
 /// Radiance of the built-in procedural environment \a preset
 /// (PBRConfig::envPreset) in world direction \a d (unit length, +Z up).
-/// Every preset integrates to the same mean radiance, so swapping one
-/// for another changes contrast, never exposure.
+/// The earlier ones all integrate to the same mean radiance, so swapping one
+/// for another changes contrast, never exposure; the Studio, with its panels,
+/// and the ones from EnvPhotoStudio on to a fifth more.
 RendererExport void envRadianceProcedural(int preset, const float d[3], float out[3]);
 
 /// The same environment as it is seen behind the model: what a room has only

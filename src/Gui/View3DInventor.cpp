@@ -1600,7 +1600,7 @@ void View3DInventor::onChanged(const App::Property *prop)
             }
         }
         if (!_restoring)
-            RealisticLook::onChanged(this, prop);
+            RealisticLook::onChanged(this, prop, hasRealisticShading());
         _viewer->onViewPropertyChanged(*prop);
     }
     MDIView::onChanged(prop);

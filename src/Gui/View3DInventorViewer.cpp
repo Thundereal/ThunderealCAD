@@ -6444,14 +6444,11 @@ void Gui::initRenderProperties(App::PropertyContainer *view)
     // An enumeration, like Render_ShininessMapping above: materialized
     // by hand so the names are installed before the value is set.
     if (!view->getPropertyByName("Render_PBREnvPreset")) {
-        static const char* _pbrEnvPresetEnums[] =
-            {"Studio", "Gradient", "Overcast", "Sunset", "Interior",
-             "Light tent", nullptr};
         auto prop = static_cast<App::PropertyEnumeration*>(
                 view->addDynamicProperty("App::PropertyEnumeration",
                                          "Render_PBREnvPreset", "Render",
                                          RenderParams::docPBREnvPreset()));
-        prop->setEnums(_pbrEnvPresetEnums);
+        prop->setEnums(const_cast<const char**>(RealisticLook::roomNames()));
         prop->setValue(long(RenderParams::getPBREnvPreset()));
     }
     _renderParam<App::PropertyFloat>(view, "PBREnvIntensity",

@@ -180,6 +180,8 @@ private:
     /// Index of the combo's trailing "Image..." entry -- the presets are
     /// the enumeration's own values and sit at 0..n-1 before it.
     int envImageIndex = -1;
+    /// The earlier room in envCombo that the view has, or -1
+    int envEarlierRoom = -1;
     QLabel *matcapLabel;
     QComboBox *matcapCombo;
     QLabel *matcapTintLabel;

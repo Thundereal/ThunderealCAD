@@ -210,12 +210,11 @@ protected:
         // Until the source listens, the settings are only being made
         if (!changed)
             return;
-        Gui::RealisticLook::onChanged(this, prop);
         // A page has no shading type, only this switch
-        if (prop == getPropertyByName("Render_PBR")) {
-            Gui::RealisticLook::apply(
-                this, static_cast<const App::PropertyBool *>(prop)->getValue());
-        }
+        auto sw = Base::freecad_dynamic_cast<App::PropertyBool>(getPropertyByName("Render_PBR"));
+        Gui::RealisticLook::onChanged(this, prop, sw && sw->getValue());
+        if (sw && prop == sw)
+            Gui::RealisticLook::apply(this, sw->getValue());
         changed();
     }
 };

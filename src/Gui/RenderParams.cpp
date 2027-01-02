@@ -1895,12 +1895,9 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
         .setItems({{"GL exponent", "", nullptr}, {"Full range", "", nullptr}}, false, true),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PBREnvPreset", "PBREnvPreset", App::ParamInfo::Int, 1)
         .setTitle("Environment")
-        .setDoc("Built-in environment that lights the scene when no environment image\n"
-"is set: Gradient (the default, the most even), Interior, Studio,\n"
-"Overcast, Sunset or Light tent. They differ in contrast and structure,\n"
-"not in brightness, so one exposure suits them all.")
+        .setDoc("The room a part stands in and mirrors, where no environment image is set. Each comes with a lamp and a brightness of its own in the realistic shading. The ones marked as earlier are kept for files that have them.")
         .setProxy("ComboBox")
-        .setItems({{"Studio", "", nullptr}, {"Gradient", "", nullptr}, {"Overcast", "", nullptr}, {"Sunset", "", nullptr}, {"Interior", "", nullptr}, {"Light tent", "", nullptr}}, false, true),
+        .setItems({{"Studio", "", nullptr}, {"Gradient", "", nullptr}, {"Overcast (earlier)", "", nullptr}, {"Sunset (earlier)", "", nullptr}, {"Interior (earlier)", "", nullptr}, {"Light tent (earlier)", "", nullptr}, {"Photo studio", "", nullptr}, {"Light tent", "", nullptr}, {"Overcast", "", nullptr}, {"Interior", "", nullptr}, {"Sunset", "", nullptr}}, false, true),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PBREnvIntensity", "PBREnvIntensity", App::ParamInfo::Float, 1.0)
         .setTitle("Environment brightness")
         .setDoc("Brightness of the image based lighting environment."),
@@ -5412,10 +5409,7 @@ void RenderParams::removeShininessMapping() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docPBREnvPreset() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Built-in environment that lights the scene when no environment image\n"
-"is set: Gradient (the default, the most even), Interior, Studio,\n"
-"Overcast, Sunset or Light tent. They differ in contrast and structure,\n"
-"not in brightness, so one exposure suits them all.");
+"The room a part stands in and mirrors, where no environment image is set. Each comes with a lamp and a brightness of its own in the realistic shading. The ones marked as earlier are kept for files that have them.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5431,7 +5425,7 @@ const long & RenderParams::defaultPBREnvPreset() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const long & RenderParams::realisticPBREnvPreset() {
-    const static long def = 0;
+    const static long def = 6;
     return def;
 }
 
@@ -5465,7 +5459,7 @@ const double & RenderParams::defaultPBREnvIntensity() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const double & RenderParams::realisticPBREnvIntensity() {
-    const static double def = 0.6;
+    const static double def = 1.11;
     return def;
 }
 
@@ -5601,7 +5595,7 @@ const double & RenderParams::defaultPBREnvBackgroundBrightness() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const double & RenderParams::realisticPBREnvBackgroundBrightness() {
-    const static double def = 2.08;
+    const static double def = 1.0;
     return def;
 }
 
@@ -6535,7 +6529,7 @@ const double & RenderParams::defaultLightIntensity() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const double & RenderParams::realisticLightIntensity() {
-    const static double def = 2.0;
+    const static double def = 0.9;
     return def;
 }
 

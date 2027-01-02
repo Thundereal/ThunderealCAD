@@ -63,6 +63,7 @@
 #include <Gui/Placement.h>
 #include <Gui/PropertyGroupName.h>
 #include <Gui/QuantitySpinBox.h>
+#include <Gui/RealisticLook.h>
 #include <Gui/Selection.h>
 #include <Gui/SpinBox.h>
 #include <Gui/VectorListEditor.h>
@@ -3164,6 +3165,20 @@ QWidget* PropertyEnumItem::createEditor(QWidget* parent, const QObject* receiver
 
     if (commonModes.isEmpty())
         return nullptr;
+
+    // The rooms of the realistic shading: in the order of the shading panel,
+    // and an earlier one only where the view has it
+    auto room = Base::freecad_dynamic_cast<App::PropertyEnumeration>(items.front());
+    if (room && room->hasName() && strcmp(room->getName(), "Render_PBREnvPreset") == 0) {
+        QStringList offered;
+        for (long number : RealisticLook::offeredRooms(room->getValue())) {
+            const auto name = QString::fromLatin1(RealisticLook::roomNames()[number]);
+            if (commonModes.contains(name))
+                offered << name;
+        }
+        if (!offered.isEmpty())
+            commonModes = offered;
+    }
 
     int index = -1;
     std::shared_ptr<EnumItems> enumItems;

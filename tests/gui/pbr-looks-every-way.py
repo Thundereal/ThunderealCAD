@@ -13,9 +13,13 @@ Claims, what each object states and what is drawn being the same after each:
   - a document recovered from a crash;
   - copied and pasted, by the clipboard;
   - the change to PBR taken back out of the log, and that taken back;
-  - a part in the Phong model stays in it, and its file says nothing of PBR.
+  - a part in the Phong model stays in it, and its file says nothing of PBR;
+  - a file whose PBR looks are damaged opens with the colours beside them, all
+    else as it was, and a box names the parts where the window opened it, the
+    report view where a script did.
 """
 import os
+import re
 import shutil
 import traceback
 import zipfile
@@ -181,6 +185,55 @@ def xml_of(path):
         return z.read("Document.xml").decode() + z.read("GuiDocument.xml").decode()
 
 
+def damaged(path, want):
+    """Every PBR look of the file is no number any more"""
+    broken = os.path.join(OUT, "damaged.FCStd")
+    with zipfile.ZipFile(path) as a, zipfile.ZipFile(broken, "w", zipfile.ZIP_DEFLATED) as b:
+        for entry in a.infolist():
+            data = a.read(entry.filename)
+            if entry.filename.endswith("ocument.xml"):
+                data = re.sub(rb'(<PBRLooks [^>]*looks=")[^"]*"', rb'\1no number"', data)
+            b.writestr(entry.filename, data)
+    told, heard = [], []
+
+    def hear(_notifier, message, level, *_rest):
+        if str(level) == "Error" and "PBR looks" in message:
+            heard.append(message.strip())
+
+    def read_box():
+        for w in QtWidgets.QApplication.topLevelWidgets():
+            if isinstance(w, QtWidgets.QMessageBox) and w.isVisible():
+                told.append(" ".join([w.text(), w.informativeText(), w.detailedText()]
+                                     + [x.text() for x in w.findChildren(QtWidgets.QLabel)]))
+                w.done(0)
+    timer = QtCore.QTimer()
+    timer.timeout.connect(read_box)
+    timer.start(100)
+    App.Console.AttachObserver(hear)
+    doc = App.openDocument(broken)
+    ready(doc)
+    settle(1000)
+    App.Console.DetachObserver(hear)
+    check("opened by a script: the report view names them, and no box",
+          not told and any(".Cut." in m for m in heard) and any(".Painted." in m for m in heard)
+          and not any(".Plain." in m for m in heard), (told, heard))
+    close(doc)
+    Gui.open(broken)
+    doc = App.ActiveDocument
+    ready(doc)
+    settle(1500)
+    timer.stop()
+    got = content(doc)
+    check("damaged looks: the colours beside them are taken",
+          "PBR" not in str(got) and [d[1] for d in got["Cut"]["drawn"]]
+          == [d[1] for d in want["Cut"]["drawn"]], got)
+    check("and the rest is as it was", all(got[n] == want[n] for n in ("Plain", "Link")), got)
+    check("one box names the parts, and not the others",
+          len(told) == 1 and "Cut" in told[0] and "Painted" in told[0]
+          and "Plain" not in told[0], told)
+    close(doc)
+
+
 def run():
     DOCS.SetInt("TransactionLog", 2)
     doc = make()
@@ -224,6 +277,7 @@ def run():
             check("the file states PBR looks, and none for the box that has none",
                   "<PBRLooks" in xml and "ElementAppearance" in stated
                   and "PBRLooks" not in stated, stated[:400])
+            damaged(path, want)
     for number, path in enumerate(("crash.FCStd", "crash.TStd")):
         doc = reopened(doc, os.path.join(OUT, path))
         doc.UndoMode = 1

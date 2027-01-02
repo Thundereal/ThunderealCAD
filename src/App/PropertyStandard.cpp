@@ -4349,9 +4349,10 @@ void PropertyAppearanceList::applyPendingPBR()
     if (!sound || (stated != 1 && stated != count)) {
         const Property *prop = _holder ? _holder : this;
         if (prop->getContainer() && prop->hasName()) {
-            Document::noteNotRead(*prop->getContainer(), prop->getName(),
-                                  "its PBR looks cannot be read, and the colours beside them "
-                                  "are taken instead", false, false, true);
+            const char why[] = "its PBR looks cannot be read, and the colours beside them "
+                               "are taken instead";
+            Base::Console().Error("%s: %s\n", prop->getFullName().c_str(), why);
+            Document::noteNotRead(*prop->getContainer(), prop->getName(), why, false, false, true);
         }
         return;
     }

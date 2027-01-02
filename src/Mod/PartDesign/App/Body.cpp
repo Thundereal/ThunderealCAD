@@ -304,10 +304,43 @@ Body* Body::findBodyOf(const App::DocumentObject* feature)
 }
 
 
+/// A new last step of its solid is what the solid is seen through: the ones
+/// before it are hidden. One put in before others hides nothing.
+static void seeThroughNewStep(Body *body, App::DocumentObject *obj)
+{
+    auto siblings = body->getSiblings(obj);
+    if (!siblings.empty() && siblings.back() != obj)
+        return;
+    // One made is visible already, and a value set again is no change:
+    // Feature::onChanged() hears nothing, and the features before it in
+    // its solid stayed shown beside it
+    if (obj->Visibility.getValue())
+        obj->Visibility.touch();
+    else
+        obj->Visibility.setValue(true);
+}
+
+/** Whether a feature put in a body was made for it a moment ago
+ *
+ * As a script makes one: body.newObject(), or addObject() of the document and
+ * then of the body. One that came from another body, that was worked out
+ * before, or that a file brings, keeps what it is shown as.
+ */
+static bool isNewStep(const App::DocumentObject *obj)
+{
+    auto feature = freecad_cast<const PartDesign::Feature*>(obj);
+    auto doc = obj->getDocument();
+    return feature && doc && !feature->_Body.getValue() && feature->Shape.getShape().isNull()
+        && !doc->testStatus(App::Document::Restoring)
+        && !doc->testStatus(App::Document::Importing)
+        && !doc->isPerformingTransaction();
+}
+
 std::vector<App::DocumentObject*> Body::addObject(App::DocumentObject *feature)
 {
     if(!isAllowed(feature))
         THROWM(Base::ValueError, "Body: object is not allowed")
+    const bool newStep = isNewStep(feature) && !App::GroupExtension::getGroupOfObject(feature);
 
     //TODO: features should not add all links
 
@@ -328,6 +361,8 @@ std::vector<App::DocumentObject*> Body::addObject(App::DocumentObject *feature)
     //
     insertObject (feature, nullptr, false);
     setTip(feature);
+    if (newStep && feature->Visibility.getValue())
+        seeThroughNewStep(this, feature);
     return {feature};
 }
 
@@ -393,16 +428,7 @@ Body::newObjectAt(const char *type,
         if (i < j)
             setTip(obj);
     }
-    auto siblings = getSiblings(obj);
-    if (siblings.empty() || siblings.back() == obj) {
-        // One made is visible already, and a value set again is no change:
-        // Feature::onChanged() hears nothing, and the features before it in
-        // its solid stayed shown beside it
-        if (obj->Visibility.getValue())
-            obj->Visibility.touch();
-        else
-            obj->Visibility.setValue(true);
-    }
+    seeThroughNewStep(this, obj);
     return obj;
 }
 

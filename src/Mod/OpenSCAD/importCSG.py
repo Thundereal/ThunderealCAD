@@ -512,8 +512,17 @@ def p_resize_action(p):
     p[6][0].recompute()
     if p[6][0].Shape.isNull():
         doc.recompute()
-    p[6][0].Shape.tessellate(0.05)
-    old_bbox = p[6][0].Shape.BoundBox
+    # The shape's size, within 0.01: the box of the facets of a copy. The
+    # plain box of a spline is the box of its poles and reads no mesh, so
+    # tessellating the shape itself first no longer helped: a stretched ball
+    # 10 x 20 x 30 counted as 15 x 34.6 x 30. The optimal box can be short on a
+    # spline face (1709; when that is mended this can ask it and be exact).
+    # And a mesh left on the shape is carried into the
+    # transformation below, which a shape of splines with a mesh did not
+    # survive.
+    old_bbox = FreeCAD.BoundBox()
+    for point in p[6][0].Shape.copy().tessellate(0.01)[0]:
+        old_bbox.add(point)
     old_size = [old_bbox.XLength, old_bbox.YLength, old_bbox.ZLength]
     for r in range(0,3):
         if auto[r] == '1':
@@ -1409,10 +1418,11 @@ def p_projection_action(p) :
     if printverbose: print('Projection')
 
     doc.recompute()
-    p[6][0].Shape.tessellate(0.05) # Ensure the bounding box calculation is not done with the splines, which can give a bad result
+    # The plane only has to cover the shapes, and the plain box does: it is
+    # the box of the poles where there are splines, never smaller than the
+    # shape. (The shapes were tessellated first; a bounding box reads no mesh.)
     bbox = p[6][0].Shape.BoundBox
     for shape in p[6]:
-        shape.Shape.tessellate(0.05)
         bbox.add(shape.Shape.BoundBox)
     plane = doc.addObject("Part::Plane","xy_plane_used_for_projection")
     plane.Length = bbox.XLength

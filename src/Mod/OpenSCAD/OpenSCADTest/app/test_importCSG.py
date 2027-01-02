@@ -477,6 +477,36 @@ resize(newsize = [0,0,10], auto = [0,0,0]) {
             FreeCAD.closeDocument(doc.Name)
             os.chdir(cwd)
 
+    def test_import_resize_of_a_spline_shape(self):
+        """A resize takes the shape's size, not that of its splines' poles"""
+        # A ball stretched (1, 2, 3) is 10 x 20 x 30, and a spline: its plain
+        # box is 15 x 34.6 x 30, so that a resize to 10 x 10 x 10 came out
+        # 6.7 x 5.8 x 10 -- where it came out at all: the shape was
+        # tessellated first, and the transformation of a shape of splines
+        # with a mesh on it took the program down. From a .csg text, which
+        # needs no OpenSCAD installed.
+        filename = os.path.join(self.temp_dir.name, "resize_spline.csg")
+        with open(filename, "w") as f:
+            f.write(
+                "resize(newsize = [10,10,10], auto = [0,0,0]) {\n"
+                "    multmatrix([[1, 0, 0, 0], [0, 2, 0, 0], [0, 0, 3, 0], [0, 0, 0, 1]]) {\n"
+                "        sphere($fn = 96, $fa = 12, $fs = 2, r = 5);\n"
+                "    }\n"
+                "}\n"
+            )
+        doc = importCSG.open(filename)
+        try:
+            shape = doc.ActiveObject.Shape
+            self.assertTrue(shape.isValid())
+            box = FreeCAD.BoundBox()
+            for point in shape.copy().tessellate(0.005)[0]:
+                box.add(point)
+            self.assertAlmostEqual(box.XLength, 10.0, delta=0.05)
+            self.assertAlmostEqual(box.YLength, 10.0, delta=0.05)
+            self.assertAlmostEqual(box.ZLength, 10.0, delta=0.05)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
     def test_import_projection(self):
         base_shape = "linear_extrude(height=5,center=true,twist=90,scale=0.5){square([1,1],center=true);}"
         hole = "cube([0.25,0.25,6],center=true);"

@@ -416,6 +416,82 @@ class TestPathOpenProfile(PathTestBase):
         )
 
 
+class TestPathOpenProfileSplineWalls(PathTestBase):
+    """An open profile along the top edges of a part whose walls are splines.
+
+    The operation finds the top and the bottom of the strip it cuts by the
+    boxes of its faces. The plain box of a spline wall is the box of its
+    poles, as high as the whole wall, and no mesh is read for it: with such a
+    part no face was at the top, and the operation made no path ("shape is
+    not planar")."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("TestPathOpenProfileSplineWalls")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def testStretchedTriangle(self):
+        import math
+        import Path.Base.Language as PathLanguage
+
+        height = 10.0
+        wire = Part.makePolygon(
+            [
+                FreeCAD.Vector(0, 0, 0),
+                FreeCAD.Vector(20, 0, 0),
+                FreeCAD.Vector(10, 30, 0),
+                FreeCAD.Vector(0, 0, 0),
+            ]
+        )
+        # stretched 1.5 along Y by a general transformation: every face is a
+        # spline then, the legs run to (10, 45)
+        stretch = FreeCAD.Matrix()
+        stretch.scale(FreeCAD.Vector(1, 1.5, 1))
+        solid = Part.Face(wire).extrude(FreeCAD.Vector(0, 0, height)).transformGeometry(stretch)
+        self.assertEqual(solid.Faces[0].Surface.TypeId, "Part::GeomBSplineSurface")
+        part = self.doc.addObject("Part::Feature", "Stretched")
+        part.Shape = solid
+        job = PathJob.Create("StretchedJob", [part], None)
+        if FreeCAD.GuiUp:
+            job.ViewObject.Proxy = PathJobGui.ViewProvider(job.ViewObject)
+
+        corner = FreeCAD.Vector(0, 0, height)
+        edges = []
+        for i, edge in enumerate(solid.Edges):
+            points = [v.Point for v in edge.Vertexes]
+            if all(abs(p.z - height) < 1e-3 for p in points) and any(
+                p.distanceToPoint(corner) < 1e-3 for p in points
+            ):
+                edges.append(f"Edge{i+1}")
+        self.assertEqual(len(edges), 2)
+
+        profile = PathProfile.Create("StretchedProfile", parentJob=job)
+        profile.Base = [(part, edges)]
+        profile.Direction = "CCW"
+        profile.Side = "Outside"
+        profile.JoinType = "Round"
+        profile.setExpression("FinalDepth", None)
+        profile.setExpression("StartDepth", None)
+        profile.setExpression("StepDown", None)
+        profile.FinalDepth.Value = 0.0
+        profile.StartDepth.Value = height
+        profile.StepDown.Value = height + 1
+        _addViewProvider(profile)
+        self.doc.recompute()
+
+        lengths = []
+        last = FreeCAD.Vector(0.0, 0.0, 0.0)
+        for cmd in profile.Path.Commands:
+            instr = PathLanguage.Maneuver.InstructionFromCommand(cmd, last)
+            if instr.isMove() and not instr.isRapid() and last.z == instr.positionEnd().z:
+                lengths.append(instr.pathLength())
+            last = instr.positionEnd()
+        self.assertGreater(len(lengths), 2, "the profile made no path")
+        legs = math.hypot(10, 45) + 20
+        self.assertAlmostEqual(lengths[0] + lengths[-1], legs, delta=legs * 0.01)
+
+
 def _addViewProvider(profileOp):
     if FreeCAD.GuiUp:
         PathOpGui = PathProfileGui.PathOpGui

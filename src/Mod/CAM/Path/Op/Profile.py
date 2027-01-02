@@ -781,16 +781,20 @@ class ObjectProfile(PathAreaOp.ObjectOp):
 
         # Cut model(selected edges) from extended edges boundbox
         cutArea = extBndboxEXT.cut(base.Shape)
-        cutArea.tessellate(tolerance)
         self._addDebugObject("CutArea", cutArea)
 
         # Get top and bottom faces of cut area (CA), and combine faces when necessary
+        # By the shapes' own boxes: the plain box of a spline wall is the box
+        # of its poles and reads no mesh, so with a model whose wall is a
+        # spline the cut area seemed to reach as high and as low as the whole
+        # wall, and no face was at its top or at its bottom
         topFc = []
         botFc = []
-        bbZMax = cutArea.BoundBox.ZMax
-        bbZMin = cutArea.BoundBox.ZMin
+        caBB = cutArea.optimalBoundingBox(False, False)
+        bbZMax = caBB.ZMax
+        bbZMin = caBB.ZMin
         for f in range(0, len(cutArea.Faces)):
-            FcBB = cutArea.Faces[f].BoundBox
+            FcBB = cutArea.Faces[f].optimalBoundingBox(False, False)
             if abs(FcBB.ZMax - bbZMax) < tolerance and abs(FcBB.ZMin - bbZMax) < tolerance:
                 topFc.append(f)
             if abs(FcBB.ZMax - bbZMin) < tolerance and abs(FcBB.ZMin - bbZMin) < tolerance:

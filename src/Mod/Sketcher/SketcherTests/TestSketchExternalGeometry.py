@@ -259,6 +259,62 @@ class TestSketchExternalGeometry(unittest.TestCase):
         self.assertLess((geo.StartPoint - points[0]).Length, 1e-7)
         self.assertLess((geo.EndPoint - points[3]).Length, 1e-7)
 
+    def testASplineSeenEdgeOnIsAsLongAsTheSpline(self):
+        # A planar edge seen edge on becomes a line between the ends of its
+        # box. The plain box of a spline is the box of its poles, and the
+        # mesh that was made first to get the curve's own is no longer read by
+        # a bounding box: this spline, from x 0 to 20 with a pole at 25, gave
+        # a line to 23.598842.
+        import Part
+
+        curve = Part.BSplineCurve()
+        curve.buildFromPoles(
+            [
+                Vector(0, 0, 0),
+                Vector(5, 0, 20),
+                Vector(25, 0, 20),
+                Vector(10, 0, -15),
+                Vector(20, 0, 0),
+            ]
+        )
+        spline = self.doc.addObject("Part::Feature", "Spline")
+        spline.Shape = curve.toShape()
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        self.doc.recompute()
+        sketch.addExternal("Spline", "Edge1")
+        self.doc.recompute()
+        geo = sketch.ExternalGeo[-1]
+        self.assertEqual(geo.TypeId, "Part::GeomLineSegment")
+        ends = sorted([geo.StartPoint.x, geo.EndPoint.x])
+        self.assertAlmostEqual(ends[0], 0.0, places=6)
+        self.assertAlmostEqual(ends[1], 20.0, places=6)
+        self.assertAlmostEqual(geo.StartPoint.y, 0.0, places=9)
+        self.assertAlmostEqual(geo.EndPoint.y, 0.0, places=9)
+
+    def testAnArcSeenEdgeOnEndsWhereTheArcEnds(self):
+        # An arc of a circle that reaches none of the circle's quadrants: the
+        # line is as long as the arc, 20 to 70 degrees of a radius of 10, not
+        # as the circle.
+        import math
+        import Part
+
+        circle = Part.Circle(Vector(0, 0, 0), Vector(0, 1, 0), 10)
+        shape = circle.toShape(math.radians(20), math.radians(70))
+        xs = sorted(v.Point.x for v in shape.Vertexes)
+        self.assertAlmostEqual(xs[0], 10 * math.cos(math.radians(70)), places=6)
+        self.assertAlmostEqual(xs[1], 10 * math.cos(math.radians(20)), places=6)
+        arc = self.doc.addObject("Part::Feature", "Arc")
+        arc.Shape = shape
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        self.doc.recompute()
+        sketch.addExternal("Arc", "Edge1")
+        self.doc.recompute()
+        geo = sketch.ExternalGeo[-1]
+        self.assertEqual(geo.TypeId, "Part::GeomLineSegment")
+        ends = sorted([geo.StartPoint.x, geo.EndPoint.x])
+        self.assertAlmostEqual(ends[0], xs[0], places=6)
+        self.assertAlmostEqual(ends[1], xs[1], places=6)
+
     def testACircleSeenEdgeOnRunsTheWayItsLineRan(self):
         # A full circle seen edge on projects to a line that could run either
         # way: the circle has no start of its own. In a sketch from before

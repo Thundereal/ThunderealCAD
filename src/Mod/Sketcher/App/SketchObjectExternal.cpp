@@ -29,16 +29,17 @@
 #include <unordered_map>
 #include <vector>
 
+#include <Bnd_Box.hxx>
 #include <BRep_Tool.hxx>
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Surface.hxx>
 #include <BRepAlgoAPI_Section.hxx>
+#include <BRepBndLib.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepLib.hxx>
 #include <BRepBuilderAPI_MakeVertex.hxx>
-#include <BRepMesh_IncrementalMesh.hxx>
 #include <BRepOffsetAPI_NormalProjection.hxx>
 #include <BRepTools_WireExplorer.hxx>
 #include <ElCLib.hxx>
@@ -1572,17 +1573,20 @@ Part::Geometry* projectEdgeToLine(const TopoDS_Edge &edge,
     // Make a copy to work around OCC circular edge transformation bug
     shape = shape.makECopy();
 
-    // Explicitly make the mesh, or else getBoundBox() will be very loosely
-    // bound.
-    //
-    // Use very small deflection to make more accurate measurement. Could be slow!
-    BRepMesh_IncrementalMesh aMesh(shape.getShape(), 0.005, false, 0.1, true);
-
-    // Obtain the bounding box and move the extreme points back to its original
-    // location
-    auto bbox = shape.getBoundBox();
-    if (!bbox.IsValid())
+    // The box of the curve itself, and move the extreme points back to its
+    // original location. A fine mesh was made here first, since the plain
+    // box of a spline is the box of its poles; but getBoundBox() reads no
+    // mesh (a shown shape's mesh must not decide a recompute), so a spline
+    // seen edge on came out as long as its poles reach: one from x 0 to 20
+    // gave a line to 23.6. The optimal box needs no mesh and is exact where
+    // the mesh was within its deflection.
+    Bnd_Box bounds;
+    BRepBndLib::AddOptimal(shape.getShape(), bounds, false, false);
+    if (bounds.IsVoid())
         return nullptr;
+    bounds.SetGap(0.0);
+    Base::BoundBox3d bbox;
+    bounds.Get(bbox.MinX, bbox.MinY, bbox.MinZ, bbox.MaxX, bbox.MaxY, bbox.MaxZ);
 
     // The line runs along x here, so the box should have no extent in y.
     // Rounding (and the mesh deflection) can give it some; use one y for both

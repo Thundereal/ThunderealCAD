@@ -4230,11 +4230,24 @@ void PropertyAppearanceList::Restore(Base::XMLReader &reader)
     // ⚠️ Asking readElement for the companion BY NAME is not an option: when
     // it is absent, that scan runs straight past the material element that is
     // there, and the property restores as empty.
+    //
+    // An element of a later version is stepped over whole, with what is in it:
+    // its end tag is not the end of the list. Nothing is, before the end of
+    // what the reader stands in -- or, where it stands before the document's
+    // own element, that is gone into.
+    const int outer = reader.level();
     while (true) {
+        const bool inside = outer > 0 && reader.level() > outer;
         if (!reader.readNextElement()) {
+            if (reader.isEndOfElement() && reader.level() >= outer) {
+                continue;
+            }
             // What readElement would have said, and equally non-fatal
             Base::Console().Error("Document XML element '%s' not found\n", xmlName());
             return;
+        }
+        if (inside) {
+            continue;
         }
         if (strcmp(reader.localName(), xmlName()) == 0) {
             break;

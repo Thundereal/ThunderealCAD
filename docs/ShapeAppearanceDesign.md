@@ -1755,7 +1755,8 @@ entry, or one for all. They are an attribute, `looks`, of an element without an
 end tag: a build of ours from before it reads on by `readNextElement()`, takes
 the end tag of an element it does not know for the end of the list, and showed
 the part without any look (tried with a build of 2027-01-01). An element added
-here later has to be of that form too. `PropertyAppearance`, the single material, says its
+here later has to be of that form too, for those builds; this one steps over an
+element it does not know whole, with what is in it (1708). `PropertyAppearance`, the single material, says its
 model in an attribute `pbr`, at every schema.
 
 #### 9.4.2 Forward compatibility, which is the half the policy does not cover

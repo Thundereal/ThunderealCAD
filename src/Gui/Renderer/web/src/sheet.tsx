@@ -123,6 +123,7 @@ export function SheetPanel(props: SheetPanelProps) {
   let headerRef: HTMLDivElement | undefined;
   let inputRef: HTMLInputElement | undefined;
   let barRef: HTMLInputElement | undefined;
+  let gridRef: HTMLDivElement | undefined;
 
   // Address -> cell, so the grid can ask for any coordinate cheaply. Only
   // cells that exist are sent; the rest of the grid is genuinely empty.
@@ -340,8 +341,18 @@ export function SheetPanel(props: SheetPanelProps) {
     }
   };
 
+  /// Esc: what was typed goes, and what was said of it
+  const giveUp = () => {
+    setEditing(null);
+    setPreview(null);
+    setError('');
+    gridRef?.focus();
+  };
+
   const onGridKey = (e: KeyboardEvent) => {
-    if (editing()) return;
+    // A key of a cell's editor comes by here too, after its own handler has
+    // closed the editor: Enter would open it again, on the text from before.
+    if (editing() || e.target !== gridRef) return;
     const d = data();
     if (!d) return;
     const address = selected();
@@ -445,7 +456,7 @@ export function SheetPanel(props: SheetPanelProps) {
             onKeyDown={(e) => {
               if (completion.onKey(e)) return;
               if (e.key === 'Enter') { e.preventDefault(); void commit(); }
-              else if (e.key === 'Escape') { e.preventDefault(); setEditing(null); setPreview(null); }
+              else if (e.key === 'Escape') { e.preventDefault(); giveUp(); }
             }}
           />
           {/* The sandbox's answer, while the formula is still being typed.
@@ -472,7 +483,7 @@ export function SheetPanel(props: SheetPanelProps) {
           <div class="fc-sheet-error">{error()}</div>
         </Show>
 
-        <div class="fc-sheet-grid" tabIndex={0} onKeyDown={onGridKey}>
+        <div class="fc-sheet-grid" ref={gridRef} tabIndex={0} onKeyDown={onGridKey}>
           <table>
             <thead>
               <tr>
@@ -527,8 +538,8 @@ export function SheetPanel(props: SheetPanelProps) {
                                 onBlur={() => void commit()}
                                 onKeyDown={(e) => {
                                   if (completion.onKey(e)) return;
-                                  if (e.key === 'Enter') { e.preventDefault(); void commit(); }
-                                  else if (e.key === 'Escape') { e.preventDefault(); setEditing(null); setPreview(null); }
+                                  if (e.key === 'Enter') { e.preventDefault(); void commit(); gridRef?.focus(); }
+                                  else if (e.key === 'Escape') { e.preventDefault(); giveUp(); }
                                 }}
                               />
                             </Show>

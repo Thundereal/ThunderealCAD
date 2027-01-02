@@ -47,6 +47,13 @@ RendererExport float srgbToLinear(float c);
 /// for another changes contrast, never exposure.
 RendererExport void envRadianceProcedural(int preset, const float d[3], float out[3]);
 
+/// The same environment as it is seen behind the model: what a room has only
+/// for parts to mirror is not in it.
+RendererExport void envBackdropProcedural(int preset, const float d[3], float out[3]);
+
+/// Whether the two differ for \a preset.
+RendererExport bool envBackdropDiffers(int preset);
+
 /// Radiance of a user environment picture (PBRConfig::envImage) in
 /// direction \a d: equirectangular when the picture is 2:1 or wider,
 /// otherwise a GL sphere map facing the front view. An 8-bit picture
@@ -60,6 +67,9 @@ RendererExport void sampleEnvImage(const TextureImage &img,
 /// The environment a PBRConfig describes: the picture where one is
 /// set, else the procedural preset.
 RendererExport void envRadiance(const PBRConfig &pbr, const float d[3], float out[3], bool managed);
+
+/// That environment as it is seen behind the model; of a picture, the picture.
+RendererExport void envBackdropRadiance(const PBRConfig &pbr, const float d[3], float out[3], bool managed);
 
 /// Half-angle, in radians, of the aperture the background is drawn
 /// through for softening  blur (PBRConfig::envBlur, 0..1).

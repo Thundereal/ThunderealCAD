@@ -6,8 +6,9 @@ the label while leaving the edit box unnecessarily long. for example, task pad,
 as one of them did not fit: "Reversed" was "Rev..." with the rest of its row
 empty.
 
-The Pad, the Pocket, the Hole and the Fillet docked, the dock dragged during the
-edit to the panel's least width and to 20, 40 and 60 px above it. Claims at
+The Pad, the Pocket, the Hole and the Fillet, docked in Classic and in an overlay
+in Light and Dark (GT_KIND), the dock or overlay dragged during the edit to the
+panel's least width and to 20, 40 and 60 px above it. Claims at
 each width:
   - the page is no wider than its room, so nothing at its right is cut off: at
     the least width the texts that take nothing one by one were all whole, and
@@ -25,6 +26,7 @@ texts no more than once each; and the dock dragged wider and back, not at all.
 """
 import os
 
+KIND = os.environ.get("GT_KIND", "Classic")  # or Light, or Dark
 _here = os.path.dirname(os.path.abspath(__file__))
 _src = open(os.path.join(_here, "panel-texts-whole-while-room.py"), encoding="utf-8").read()
 # that test's helpers: the features, the texts of a panel, the dock's edge dragged
@@ -106,13 +108,23 @@ def wheel(box, steps):
         settle(0.2)
 
 
+def drag_to(width, past=None):
+    """The panel dragged to a width: by the edge of its dock in Classic, where the
+    mouse may go past the least width, by the overlay's own grip in the looks that
+    keep the panel in an overlay"""
+    if overlaid():
+        drag_overlay(width)
+    else:
+        drag_edge(combo_dock(), (width if past is None else past) - combo_dock().width())
+
+
 def how_often(kind, f):
     show_tasks()
     edit(f)
     check("%s: precondition, the panel says when it measures its texts" % kind, measured)
-    d = combo_dock()
+    d = holder()
     least = task_view().minimumSizeHint().width() + d.width() - task_view().width()
-    drag_edge(d, least - d.width() - 60)
+    drag_to(least, least - 60)
     settle(1)
     box = next((w for w in page().findChildren(QtWidgets.QAbstractSpinBox)
                 if w.isVisible() and w.isEnabled()), None)
@@ -125,8 +137,8 @@ def how_often(kind, f):
         check("%s: precondition, the wheel changes the number" % kind, box.text() != was,
               (was, box.text()))
         times("%s, ten steps of the wheel" % kind, 1)
-    drag_edge(d, 60)
-    drag_edge(d, -60)
+    drag_to(d.width() + 60)
+    drag_to(d.width() - 60)
     times("%s, the dock dragged wider and back" % kind, 0)
     if kind == "Pad":
         wait_for_pick("%s at its least width" % kind)
@@ -137,17 +149,22 @@ def how_often(kind, f):
 def look(kind, f):
     show_tasks()
     edit(f)
-    d = combo_dock()
+    d = holder()
     least = task_view().minimumSizeHint().width() + d.width() - task_view().width()
-    drag_edge(d, least - d.width() - 60)
+    drag_to(least, least - 60)
     settle(1)
+    if overlaid():
+        # its frame counts a few px more than the panel's own least width
+        check("%s: precondition, the overlay goes to the panel's least width" % kind,
+              0 <= d.width() - least <= 6, (d.width(), least))
+        least = d.width()
     before = None
     for more in (0, 20, 40, 60):
         if more:
-            drag_edge(d, least + more - d.width())
+            drag_to(least + more)
             settle(0.8)
         tag = "%s, %d above its least width" % (kind, more)
-        check("%s: precondition, the dock is as wide as it was dragged" % tag,
+        check("%s: precondition, it is as wide as it was dragged" % tag,
               abs(d.width() - least - more) <= 2, (d.width(), least + more))
         items = cut()
         room = task_area().viewport().width()
@@ -176,7 +193,7 @@ def run():
     try:
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
             "AutoSaveTimeout", 0)
-        check("the Classic look is applied", FreeCADGui.applyTheme("Classic"))
+        check("the %s look is applied" % KIND, FreeCADGui.applyTheme(KIND))
         settle(2.5)
         FreeCADGui.activateWorkbench("PartDesignWorkbench")
         settle(2)

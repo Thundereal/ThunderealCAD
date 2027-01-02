@@ -622,9 +622,10 @@ def test_space_toggle():
         events()
         return (body.Visibility, box.Visibility, cyl.Visibility)
 
+    # (the cylinder hid the box as it was made, and goes as the box comes)
     got = space("Box.")
     check("Space on a feature selected in the tree toggles the feature",
-          got == (True, False, True), got)
+          got == (True, True, False), got)
     before = space("Box.")
     got = space("Cyl.Face1")
     # (the body shows one feature at a time: the box goes as the cylinder comes)

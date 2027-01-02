@@ -185,10 +185,14 @@ void envHorizon(float el, float halfDeg, float amount, float out[3])
 
 } // namespace
 
-void envBackdropProcedural(int preset, const float d[3], float out[3])
+/// The preset, and the Studio with the light panels that stand about it only
+/// for the parts to mirror when \a mirrored
+static void procedural(int preset, const float d[3], float out[3], bool mirrored)
 {
     // Every preset below is scaled so the sphere integrates to the same
-    // mean radiance as Gradient, 0.565 in luminance. That is deliberate
+    // mean radiance as Gradient, 0.565 in luminance. (The Studio's panels are
+    // light added to that, 0.670 with them: scaled back, its soft boxes and
+    // with them every highlight would be a fifth darker.) That is deliberate
     // and load bearing: it means choosing a preset changes contrast and
     // structure WITHOUT changing how bright the scene comes out, so the
     // exposure that suited one suits all five. The constants were
@@ -376,6 +380,22 @@ void envBackdropProcedural(int preset, const float d[3], float out[3])
             float g = 1.0f + t;
             out[0] = out[1] = 0.11f + 0.05f * g;
             out[2] = 0.115f + 0.05f * g;
+            // An upright part's sides mirror what stands a little below the
+            // horizon. With one dark grey all round there, metal is that grey
+            // and nothing says it is metal: a photographer puts up panels, a
+            // strong one and a weaker one to the side, and the dark between
+            // them. Unequal, because the two sides of a box seen from a corner
+            // mirror places across from each other: with equal panels both are
+            // as light, and as light as the background is. In the first
+            // isometric view the front has the strong one and the right side
+            // the dark. Behind the model they would be bright patches, and are
+            // not shown.
+            if (mirrored) {
+                const float panels = 2.4f - 1.7f * std::sin(az)
+                    + 0.9f * std::cos(2.0f * (az - 2.27f));
+                for (int i = 0; i < 3; ++i)
+                    out[i] *= panels;
+            }
         }
         envHorizon(el, 1.2f, 0.45f, out);
         static const EnvBox boxes[4] = {
@@ -394,14 +414,20 @@ void envBackdropProcedural(int preset, const float d[3], float out[3])
     }
 }
 
-bool envBackdropDiffers(int)
-{
-    return false;
-}
-
 void envRadianceProcedural(int preset, const float d[3], float out[3])
 {
-    envBackdropProcedural(preset, d, out);
+    procedural(preset, d, out, true);
+}
+
+void envBackdropProcedural(int preset, const float d[3], float out[3])
+{
+    procedural(preset, d, out, false);
+}
+
+bool envBackdropDiffers(int preset)
+{
+    // the Studio, and what is drawn as it for a number that names none
+    return preset < 1 || preset > 5;
 }
 
 void envBackdropRadiance(const PBRConfig &pbr, const float d[3], float out[3], bool managed)

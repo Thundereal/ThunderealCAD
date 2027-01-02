@@ -360,6 +360,38 @@ def run():
         check("5 typed, the focus taken away: Radius is 5 mm, the label closed",
               radius(fillet) == 5.0 and open_box() is None, (radius(fillet), open_box()))
 
+        # The other decimal sign (register 1727): the label stays open and says
+        # what to write, with Enter, Tab and a click elsewhere alike
+        for how in ("Enter", "Tab", "the focus taken away"):
+            viewer_widget().setFocus()
+            pump(5)
+            if open_box() is None:
+                key(Qt.Key_Return)
+            opened = open_box()
+            if not check("%s: a label to type in" % how, opened is not None):
+                break
+            opened.selectAll()
+            QtTest.QTest.keyClicks(opened, "4,5")
+            pump(5)
+            if how == "the focus taken away":
+                viewer_widget().setFocus()
+            else:
+                real_key(opened, Qt.Key_Return if how == "Enter" else Qt.Key_Tab)
+            pump(40)
+            hints = [h.text() for h in mw().findChildren(QtWidgets.QLabel, "FieldHint")
+                     if h.isVisible()]
+            check("4,5 and %s: the label stays open, with the sentence" % how,
+                  open_box() is not None and len(hints) == 1 and "4.5" in hints[0], hints)
+            check("4,5 and %s: Radius stays 5 mm" % how, radius(fillet) == 5.0, radius(fillet))
+            if os.environ.get("GT_PICTURE"):
+                mw().grab().save(os.path.join(OUT, "refused-%s.png" % how.split()[0]))
+            if open_box() is not None:
+                open_box().setFocus()
+                real_key(open_box(), Qt.Key_Escape)
+                pump(20)
+            check("%s, then Escape: closed, Radius 5 mm" % how,
+                  open_box() is None and radius(fillet) == 5.0, (open_box(), radius(fillet)))
+
         # Driven by an expression: shown, not typed
         gdoc.resetEdit()
         pump(40)

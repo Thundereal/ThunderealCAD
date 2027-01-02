@@ -22,6 +22,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+from PySide6.QtTest import QTest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from window_picture import view_point  # noqa: E402
@@ -276,6 +277,20 @@ def run():
         settle()
         check("Std_Undo closes it, nothing bound",
               editor() is None and abs(values(sk)[2] - 38.0) < 1e-6, values(sk))
+
+        # -- the other decimal sign (register 1727) ------------------------
+        open_on(panel, 2)
+        line().selectAll()
+        QTest.keyClicks(line(), "38,5")
+        settle(3)
+        check("38,5 as it is typed: nothing said", result_text() == "", result_text())
+        key(QtCore.Qt.Key_Return)
+        check("Enter: the editor stays, and says to write 38.5",
+              editor() is not None and "38.5" in result_text(), result_text())
+        check("the dimension is 38 mm still", abs(values(sk)[2] - 38.0) < 1e-6, values(sk))
+        type_in("38.0 mm")
+        key(QtCore.Qt.Key_Return)
+        check("mended, Enter closes it", editor() is None)
 
         # -- reference: the key, and typing into one -----------------------
         open_on(panel, 1)

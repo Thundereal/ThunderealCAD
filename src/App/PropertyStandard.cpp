@@ -24,6 +24,7 @@
 #include "PreCompiled.h"
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <cctype>
 #include <cstring>
@@ -4092,14 +4093,19 @@ void savePBRLooks(Base::Writer &writer, const AppearanceList &list)
     str << writer.ind() << "</" << PBRLooksElement << ">\n";
 }
 
-/// From a reader positioned on the element
+/** From a reader positioned on the element
+ *
+ * One that cannot be read costs the PBR looks and nothing else: the list
+ * beside it stands. It answers a look that fits no list, for
+ * applyPendingPBR() to say so once the list is there.
+ */
 std::vector<MaterialAppearance> restorePBRLooks(Base::XMLReader &reader)
 {
-    const unsigned count = reader.getAttributeAsUnsigned("count");
+    const unsigned long count = reader.getAttributeAsUnsigned("count", "0");
+    const bool convert = restoreConverts(reader);
+    std::istringstream s(reader.readCharacters());
     std::vector<MaterialAppearance> values;
-    if (count) {
-        const bool convert = restoreConverts(reader);
-        auto &s = reader.beginCharStream();
+    try {
         Base::readItems(s, values, count, [&s, convert](MaterialAppearance &mat) {
             uint32_t ambient = 0;
             uint32_t diffuse = 0;
@@ -4115,7 +4121,15 @@ std::vector<MaterialAppearance> restorePBRLooks(Base::XMLReader &reader)
                 convertAlpha(mat.specularColor);
             }
         });
-        reader.endCharStream();
+    }
+    catch (const Base::Exception &) {
+        values.clear();
+    }
+    // Something left over is a count that is not the element's own
+    const bool more = !(s >> std::ws).eof();
+    if (values.empty() || more) {
+        values.assign(1, MaterialAppearance());
+        values.front().shininess = std::numeric_limits<float>::quiet_NaN();
     }
     reader.readEndElement(PBRLooksElement);
     return values;
@@ -4323,7 +4337,19 @@ void PropertyAppearanceList::applyPendingPBR()
     const int count = _list.getSize();
     const int stated = static_cast<int>(looks.size());
     // A list that says its model itself has said its looks too
-    if (stated == 0 || count == 0 || _list.rd().pbr || (stated != 1 && stated != count)) {
+    if (stated == 0 || count == 0 || _list.rd().pbr) {
+        return;
+    }
+    const bool sound = std::all_of(looks.begin(), looks.end(), [](const MaterialAppearance &look) {
+        return std::isfinite(look.shininess);
+    });
+    if (!sound || (stated != 1 && stated != count)) {
+        const Property *prop = _holder ? _holder : this;
+        if (prop->getContainer() && prop->hasName()) {
+            Document::noteNotRead(*prop->getContainer(), prop->getName(),
+                                  "its PBR looks cannot be read, and the colours beside them "
+                                  "are taken instead", false, false, true);
+        }
         return;
     }
     std::vector<MaterialAppearance> values;

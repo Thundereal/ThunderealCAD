@@ -2010,6 +2010,41 @@ TEST_F(PropertyAppearanceListTest, archivedPBRLooksWaitForTheirMaterials)
     EXPECT_EQ(back.getFinish(1), knurlFinish());
 }
 
+TEST_F(PropertyAppearanceListTest, pbrLooksThatDoNotFitCostOnlyThemselves)
+{
+    App::PropertyAppearanceList prop;
+    prop.setValues(pbrLooks());
+    const std::string xml = saveToXML(prop, 4);
+    const std::size_t from = xml.find("<PBRLooks");
+    const std::string end = "</PBRLooks>\n";
+    const std::size_t to = xml.find(end);
+    ASSERT_NE(from, std::string::npos);
+    ASSERT_NE(to, std::string::npos);
+    const std::string list = xml.substr(to + end.size());
+    App::PropertyAppearanceList phong;
+    restoreFromXML(phong, list);
+    ASSERT_EQ(phong.getSize(), 2);
+    ASSERT_FALSE(phong.isPBR());
+
+    const std::string one = "0 cc1919ff 0 0.5\n";
+    for (const std::string& damaged : std::vector<std::string> {
+             "<PBRLooks count=\"3\">\n" + one + one + one + end,      // another count
+             "<PBRLooks count=\"2\">\n" + one + end,                  // ends early
+             "<PBRLooks count=\"1\">\n" + one + one + end,            // more than it says
+             "<PBRLooks count=\"2\">\n" + one + "0 zz 0 0.5\n" + end, // no number
+             "<PBRLooks count=\"2\">\n" + one + "0 0 0 nan\n" + end,
+             "<PBRLooks count=\"1\">\n0 0 0 inf\n" + end,
+             "<PBRLooks count=\"4000000000\">\n" + one + end,
+             "<PBRLooks>\n" + end,
+             std::string("<PBRLooks count=\"2\"/>\n"),
+         }) {
+        App::PropertyAppearanceList back;
+        restoreFromXML(back, damaged + list);
+        EXPECT_TRUE(back.isSame(phong)) << damaged;
+        EXPECT_FALSE(back.isPBR()) << damaged;
+    }
+}
+
 TEST_F(PropertyAppearanceListTest, aPhongListWritesNothingMore)
 {
     App::PropertyAppearanceList prop;

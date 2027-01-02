@@ -4497,6 +4497,25 @@ fc_add_gui_test(GuiStateAndMissedSettings_tests_run
 fc_add_gui_test(GuiNumbersFollowTheLanguage_tests_run
                 numbers-follow-the-language.py
                 --timeout 180)
+# What a length field shows, typed again, is the same length, whatever format
+# the numbers follow and the operating system has (register 1726)
+fc_add_gui_test(GuiLengthsReadAsShown_tests_run lengths-read-as-shown.py
+                --timeout 240)
+if(UNIX AND NOT APPLE)
+    # the system's language: the environment's; elsewhere it is the one it is
+    foreach(_lang de_DE fr_FR de_CH sv_SE)
+        fc_add_gui_test(GuiLengthsReadAsShown_${_lang}_tests_run
+                        lengths-read-as-shown.py --timeout 240)
+        set_property(TEST GuiLengthsReadAsShown_${_lang}_tests_run
+                     APPEND PROPERTY ENVIRONMENT "LC_ALL=${_lang}.UTF-8")
+    endforeach()
+    # a system in English with German numbers
+    fc_add_gui_test(GuiLengthsReadAsShown_mixed_tests_run
+                    lengths-read-as-shown.py --timeout 240)
+    set_property(TEST GuiLengthsReadAsShown_mixed_tests_run
+                 APPEND PROPERTY ENVIRONMENT
+                 "LC_ALL=;LANG=en_US.UTF-8;LC_NUMERIC=de_DE.UTF-8")
+endif()
 
 # A view kept in a split view cell goes when what it shows is hidden,
 # deleted or closed with its document: a TechDraw page left its view in the

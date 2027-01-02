@@ -5,7 +5,8 @@
 #
 # Claims: with the numbers set to the selected language, English, German,
 # French and English again each give their sign and the program's language;
-# the same by the language box of the first start's page. With the numbers set to the
+# a field for a length shows it and takes a number typed so; the same by the
+# language box of the first start's page. With the numbers set to the
 # operating system's, the default, a change of the language leaves them alone.
 
 import os
@@ -14,6 +15,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 from PySide6 import QtCore, QtWidgets
+from PySide6.QtTest import QTest
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -42,12 +44,27 @@ def sign():
     return QtCore.QLocale().decimalPoint()
 
 
-def followed(language, expected, how):
-    """After the language was chosen: the program's and the numbers'"""
+def length_field(parent):
+    field = FreeCADGui.UiLoader().createWidget("Gui::QuantitySpinBox", parent)
+    field.setProperty("unit", "mm")
+    return field
+
+
+def followed(field, language, expected, how):
+    """After the language was chosen: the program's, the numbers', the field's"""
     wait(500)  # the numbers follow a moment after the language
     check("%s, %s: the program speaks it" % (how, language),
           FreeCADGui.getLocale() == language, FreeCADGui.getLocale())
     check("%s, %s: its decimal sign" % (how, language), sign() == expected, sign())
+    field.setProperty("rawValue", 2.25)
+    shown = field.property("text") or field.findChild(QtWidgets.QLineEdit).text()
+    check("%s, %s: a length is shown with it" % (how, language),
+          "2%s25" % expected in shown, shown)
+    line = field.findChild(QtWidgets.QLineEdit)
+    line.selectAll()
+    QTest.keyClicks(line, "1%s5" % expected)
+    value = field.property("rawValue")
+    check("%s, %s: a length is typed with it" % (how, language), abs(value - 1.5) < 1e-9, value)
 
 
 def language_box():
@@ -69,6 +86,11 @@ def choose(language):
 
 def run():
     general = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/General")
+    mw = FreeCADGui.getMainWindow()
+    dialog = QtWidgets.QDialog(mw)
+    field = length_field(dialog)
+    QtWidgets.QVBoxLayout(dialog).addWidget(field)
+    dialog.show()
 
     before = sign()
     general.SetString("Language", "German" if before == "." else "English")
@@ -80,7 +102,7 @@ def run():
     wait(500)
     for language, expected in SIGNS:
         general.SetString("Language", language)
-        followed(language, expected, "the preferences")
+        followed(field, language, expected, "the preferences")
 
     FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Start").SetBool(
         "FirstStart2024", True)
@@ -89,7 +111,8 @@ def run():
     if check("the first start's page has the language box", language_box() is not None):
         for language, expected in SIGNS:
             choose(language)
-            followed(language, expected, "the first start's page")
+            followed(field, language, expected, "the first start's page")
+    dialog.close()
 
 
 def main():

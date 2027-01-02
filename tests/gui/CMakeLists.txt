@@ -1210,6 +1210,12 @@ fc_add_gui_test(GuiServeMatcapBrowser_tests_run
                 serve-matcap-browser.py
                 --timeout 600)
 
+# No lamp at the eye in a browser's Realistic, as on the desktop, and one in Classic
+# (register 1729). Needs the same and skips without.
+fc_add_gui_test(GuiServeEyeLampBrowser_tests_run
+                serve-eye-lamp-browser.py
+                --timeout 600)
+
 # One real browser paints another's selection, and stops when it leaves.
 # Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
 fc_add_gui_test(GuiServePeerSelectionBrowser_tests_run

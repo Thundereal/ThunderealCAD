@@ -11,6 +11,8 @@
 // Usage:  node scripts/matcap-drive.js <url> <settle_ms>
 // MATCAP_PHASES and MATCAP_RESULT name files (node buffers stdout to a
 // pipe); MATCAP_SHOTS a directory each counted canvas is written to.
+// MATCAP_SETS, a JSON object of phases, each a list of [property, value],
+// takes the place of the analyses' own (tests/gui/serve-eye-lamp-browser.py).
 const puppeteer = require(process.env.PUPPETEER_PATH || 'puppeteer-core');
 const fs = require('fs');
 const oneScene = require('./browser-capture');
@@ -174,7 +176,7 @@ async function count(page, label) {
       (i) => window.__fcOp(i, {op: 'getProperties', subject: 'view3d'}), nextId());
     // each analysis set the way a viewer's property editor sets it: on
     // the served view, whose next publish carries it to the page
-    const PHASES = {
+    const PHASES = process.env.MATCAP_SETS ? JSON.parse(process.env.MATCAP_SETS) : {
       studio: [['Render_Matcap', true], ['Render_MatcapPreset', 'Studio'],
                ['Render_MatcapTint', 0.0]],
       curvature: [['Render_MatcapPreset', 'Curvature'], ['Render_MatcapCurvature', 'Mean'],

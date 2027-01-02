@@ -807,6 +807,126 @@ class TestHole(unittest.TestCase):
         os.remove(path)
         return doc
 
+    # What a hole is given before its sketch has a shape
+    EARLY = (
+        {"DepthType": "ThroughAll"},
+        {"Depth": 7},
+        {"DepthType": "ThroughAll", "ThreadDepthType": "Dimension"},
+        {"DepthType": "ThroughAll", "ThreadType": "ISOMetricProfile", "ThreadSize": "M4",
+         "Threaded": True, "ModelThread": True, "ThreadDepthType": "Dimension",
+         "ThreadDepth": 5},
+        {"Depth": 7, "ThreadDepthType": "Dimension", "ThreadDepth": 5},
+        {"DepthType": "ThroughAll", "DepthTypeAgain": "Dimension", "Depth": 7},
+        {"DepthType": "ThroughAll", "ThreadDepthType": "Dimension", "ThreadDepth": 40},
+    )
+
+    def _setUpHole(self, values, computed, between=None, profile=None):
+        """A plate 60 thick and a hole with the values, set when nothing of it
+        is computed, its plate only, or all; then recomputed"""
+        if profile is None:
+            profile = [Part.Circle(App.Vector(10, 10, 0), App.Vector(0, 0, 1), 3)]
+        doc = FreeCAD.newDocument("PartDesignTestHoleEarly")
+        body = doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = 20
+        box.Height = 60
+        if computed != "nothing":
+            doc.recompute()
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        for geometry in profile:
+            sketch.addGeometry(geometry, False)
+        if computed == "all":
+            doc.recompute()
+        hole = body.newObject("PartDesign::Hole", "Hole")
+        hole.Profile = sketch
+        hole.Reversed = True  # up, into the plate
+        for name, value in values.items():
+            setattr(hole, name.replace("Again", ""), value)
+        if between:
+            doc = between(doc)
+            hole = doc.getObject("Hole")
+        doc.recompute(None, between is not None)
+        return doc, hole
+
+    def testSetBeforeTheSketchIsComputed(self):
+        """Through all, and any depth, measured the shapes as it was set: with
+        none there yet it raised "Linked shape object is empty", the value
+        taken and what follows it not -- a depth of 7 left the thread's at
+        23.5 (register 1699)."""
+        for values in self.EARLY:
+            doc, hole = self._setUpHole(values, "all")
+            self.assertTrue(hole.isValid(), values)
+            volume = hole.Shape.Volume
+            self.assertLess(volume, 20 * 20 * 60 - 1)
+            threadDepth = hole.ThreadDepth.Value
+            FreeCAD.closeDocument(doc.Name)
+            for computed in ("base", "nothing"):
+                with self.subTest(values=values, computed=computed):
+                    doc, hole = self._setUpHole(values, computed)
+                    try:
+                        self.assertTrue(hole.isValid())
+                        self.assertAlmostEqual(hole.Shape.Volume, volume, 6)
+                        for name, value in values.items():
+                            if name + "Again" in values:
+                                continue
+                            got = getattr(hole, name.replace("Again", ""))
+                            self.assertEqual(getattr(got, "Value", got), value, name)
+                        if "ThreadDepth" in values or hole.DepthType == "Dimension":
+                            self.assertAlmostEqual(hole.ThreadDepth.Value, threadDepth, 9)
+                    finally:
+                        FreeCAD.closeDocument(doc.Name)
+
+    def testSetBeforeTheSketchIsComputedSaved(self):
+        """The same, the file saved and opened before the first recompute"""
+        names = ("DepthType", "Depth", "ThreadDepthType", "ThreadDepth")
+
+        def read(hole):
+            got = [getattr(hole, name) for name in names]
+            return [getattr(v, "Value", v) for v in got]
+
+        def reopened(doc):
+            self.before = read(doc.getObject("Hole"))
+            mine, self.Doc = self.Doc, doc
+            try:
+                again = self._reopened("PartDesignTestHoleEarlySaved")
+            finally:
+                self.Doc = mine
+            FreeCAD.closeDocument(doc.Name)
+            self.assertEqual(read(again.getObject("Hole")), self.before)
+            return again
+
+        for values in self.EARLY:
+            doc, hole = self._setUpHole(values, "all")
+            volume = hole.Shape.Volume
+            FreeCAD.closeDocument(doc.Name)
+            with self.subTest(values=values):
+                doc, hole = self._setUpHole(values, "nothing", reopened)
+                try:
+                    self.assertTrue(hole.isValid())
+                    self.assertAlmostEqual(hole.Shape.Volume, volume, 6)
+                    self.assertEqual(read(hole), self.before)
+                finally:
+                    FreeCAD.closeDocument(doc.Name)
+
+    def testBrokenProfileTellsAtTheRecompute(self):
+        """Nothing is told as the value is set, all of it at the recompute"""
+
+        def told(profile, computed):
+            doc, hole = self._setUpHole({"DepthType": "ThroughAll"}, computed, profile=profile)
+            try:
+                self.assertFalse(hole.isValid())
+                return hole.getStatusString()
+            finally:
+                FreeCAD.closeDocument(doc.Name)
+
+        line = Part.LineSegment(App.Vector(2, 2, 0), App.Vector(9, 9, 0))
+        with self.subTest("an open sketch"):
+            text = told([line], "nothing")
+            self.assertIn("no circle, arc or point", text)
+            self.assertEqual(text, told([line], "all"))
+        with self.subTest("an empty sketch"):
+            self.assertIn("is empty", told([], "nothing"))
+
     def testThreadSizeSurvivesSaveAndRestore(self):
         """A file states its hole's thread size: the size was looked for
         again by diameter as the file was read, so that an M8x1.0 came back

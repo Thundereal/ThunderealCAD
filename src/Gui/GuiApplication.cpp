@@ -144,7 +144,9 @@ ViewProvider *editOfReceiver(QObject *obj)
     if (ViewProvider *vp = Control().editViewProviderOf(obj))
         return vp;
     for (QObject *o = obj; o; o = o->parent()) {
-        if (auto viewer = dynamic_cast<View3DInventorViewer*>(o))
+        // Not dynamic_cast: what has the keyboard inside a page of Qt
+        // WebEngine has no type information, and that crashes on it
+        if (auto viewer = qobject_cast<View3DInventorViewer*>(o))
             return viewer->getEditingViewProvider();
         if (auto view = qobject_cast<MDIView*>(o)) {
             Gui::Document *doc = view->getGuiDocument();

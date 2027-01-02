@@ -401,7 +401,8 @@ bool Translator::eventFilter(QObject *obj, QEvent *ev)
                     return true;
                 }
             }
-            if (dynamic_cast<Gui::TextEdit*>(obj) && key != Qt::Key_Period) {
+            // qobject_cast: obj may be an item of a web page, without type information
+            if (qobject_cast<Gui::TextEdit*>(obj) && key != Qt::Key_Period) {
                 QKeyEvent modifiedKeyEvent(kev->type(), Qt::Key_Period, mod, QChar::fromLatin1('.'), kev->isAutoRepeat(), kev->count());
                 qApp->sendEvent(obj, &modifiedKeyEvent);
                 return true;

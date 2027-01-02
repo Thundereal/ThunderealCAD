@@ -152,7 +152,7 @@ struct MeshData {
     /// Solid-geometry knowledge for section capping (SoFCShapeInfo):
     /// 0 = none, 1 = some face parts belong to solids (solidParts holds
     /// their {start, count} ranges into triangleIndices), 2 = the whole
-    /// triangle set is solid. Filled for clipped triangle materials.
+    /// triangle set is solid. 1 is filled for clipped materials only.
     int hasSolid = 0;
     std::vector<std::pair<int, int>> solidParts;
 

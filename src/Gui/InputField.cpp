@@ -121,8 +121,11 @@ void InputField::bind(const App::ObjectIdentifier &_path)
     if (docObj) {
         std::shared_ptr<const Expression> expr(docObj->getExpression(getPath()).expression);
 
-        if (expr)
+        if (expr) {
+            writingFormula = true;
             readInput(Tools::fromStdString(expr->toString()), false);
+            writingFormula = false;
+        }
     }
 
     // Create document object, to initialize completer
@@ -166,7 +169,10 @@ void InputField::updateText(const Base::Quantity& quant)
         std::shared_ptr<const Expression> e(getPath().getDocumentObject()->getExpression(getPath()).expression);
 
         if (e) {
+            // Read as it is written: no sign of a formula is a thousands sign
+            writingFormula = true;
             setText(Tools::fromStdString(e->toString()));
+            writingFormula = false;
             return;
         }
     }
@@ -176,6 +182,14 @@ void InputField::updateText(const Base::Quantity& quant)
     QString txt = QString::fromStdString(quant.getUserString(dFactor, unitStr));
     actUnitValue = quant.getValue()/dFactor;
     setText(txt);
+}
+
+bool InputField::showsFormula() const
+{
+    if (!isBound())
+        return false;
+    const auto expr = getExpression();
+    return expr && !expr->isDerivedFrom(NumberExpression::getClassTypeId());
 }
 
 void InputField::resizeEvent(QResizeEvent *)
@@ -264,7 +278,7 @@ void InputField::readInput(const QString& text, bool typed)
     Quantity res;
     try {
         QString input = text;
-        if (typed)
+        if (typed || writingFormula)
             fixupSigns(input);
         else
             fixup(input);
@@ -741,8 +755,7 @@ void InputField::changeEvent(QEvent *event)
         // What stands in the field is read in the new format. A formula stays as
         // it is, and a number is written without being taken for typed: that
         // would round the value, and put a number in the place of a formula.
-        if (isBound() && getExpression()
-            && !getExpression()->isDerivedFrom(NumberExpression::getClassTypeId())) {
+        if (showsFormula()) {
             return;
         }
         const QSignalBlocker block(this);
@@ -754,6 +767,11 @@ void InputField::focusOutEvent(QFocusEvent *event)
 {
     if (FieldGuard::isRefused(this)) {
         // it stays as it was typed
+        QLineEdit::focusOutEvent(event);
+        return;
+    }
+    if (showsFormula()) {
+        // the value written here in its place would be the end of it
         QLineEdit::focusOutEvent(event);
         return;
     }

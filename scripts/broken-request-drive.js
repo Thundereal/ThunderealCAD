@@ -9,8 +9,9 @@
 //   twice    every request for parts breaks twice before it is let through
 //   always   none is let through; then they are again, and the page reloads
 //   absent   the server's answer is that it has none of them
-// Per case: the pixels of the boxes, the indicator's text, and how often
-// each part was asked for.
+// Per case: the pixels of the boxes, the indicator's text, how often each part
+// was asked for, and of the first ones asked for again when each ask was and
+// what had come in between (register 1731: one run in five, cause unknown).
 const puppeteer = require(process.env.PUPPETEER_PATH || 'puppeteer-core');
 const fs = require('fs');
 const oneScene = require('./browser-capture');
@@ -78,8 +79,15 @@ async function open(url, mode) {
            '--use-angle=swiftshader', oneScene.windowArg(VIEWPORT)],
   });
   const page = (await browser.pages())[0] || await browser.newPage();
-  const state = {mode: mode, asked: {}, scenes: 0, log: []};
-  page.on('console', m => state.log.push(m.text().slice(0, 200)));
+  const state = {mode: mode, asked: {}, scenes: 0, log: [], trail: [], first: {}, again: []};
+  const start = Date.now();
+  // Everything that happens, in order, with its second
+  const mark = text => state.trail.push(((Date.now() - start) / 1000).toFixed(2) + ' ' + text);
+  page.on('console', m => {
+    state.log.push(m.text().slice(0, 200));
+    if (!/webgl/i.test(m.text()))
+      mark(m.text().slice(0, 120));
+  });
   await oneScene.setViewport(page, VIEWPORT);
   const cdp = await page.target().createCDPSession();
   // The scene messages, pushed on the socket or fetched: after each the viewer
@@ -87,12 +95,16 @@ async function open(url, mode) {
   // then 'FCSD', the lowest byte first
   cdp.on('Network.webSocketFrameReceived', e => {
     if (e.response.opcode === 2 && Buffer.from(e.response.payloadData.slice(0, 16), 'base64')
-          .toString('latin1', 8, 12) === 'DSCF')
+          .toString('latin1', 8, 12) === 'DSCF') {
       ++state.scenes;
+      mark('a scene message');
+    }
   });
   cdp.on('Network.responseReceived', e => {
-    if (e.response.status === 200 && /\/scene\?/.test(e.response.url))
+    if (e.response.status === 200 && /\/scene\?/.test(e.response.url)) {
       ++state.scenes;
+      mark('a scene fetched');
+    }
   });
   await cdp.send('Network.enable');
   cdp.on('Fetch.requestPaused', async e => {
@@ -102,6 +114,15 @@ async function open(url, mode) {
       let most = 0;
       for (const k of keys)
         most = Math.max(most, state.asked[k] = (state.asked[k] || 0) + 1);
+      if (keys.length)
+        mark('asked for ' + keys.length + ' parts');
+      for (const k of keys) {
+        if (state.asked[k] === 1)
+          state.first[k] = state.trail.length - 1;
+        else if (state.again.length < 3)
+          state.again.push({part: k, ask: state.asked[k],
+                            since: state.trail.slice(state.first[k]).slice(-40)});
+      }
       if (keys.length && (state.mode === 'always' || (state.mode === 'twice' && most <= 2)))
         await cdp.send('Fetch.failRequest', {...id, errorReason: 'ConnectionReset'});
       else if (keys.length && state.mode === 'absent')
@@ -138,6 +159,7 @@ async function open(url, mode) {
         now.asks = most(state);
         now.parts = Object.keys(state.asked).length;
         now.scenes = state.scenes;
+        now.again = state.again;
         now.lost = state.log.filter(t => /unavailable/.test(t)).length;
         if (mode === 'always') {
           state.mode = 'whole';

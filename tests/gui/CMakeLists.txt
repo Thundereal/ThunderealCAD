@@ -4562,12 +4562,22 @@ fc_add_gui_test(GuiLengthsReadAsShown_tests_run lengths-read-as-shown.py
                 --timeout 240)
 if(UNIX AND NOT APPLE)
     # the system's language: the environment's; elsewhere it is the one it is
-    foreach(_lang de_DE fr_FR de_CH sv_SE)
-        fc_add_gui_test(GuiLengthsReadAsShown_${_lang}_tests_run
-                        lengths-read-as-shown.py --timeout 240)
-        set_property(TEST GuiLengthsReadAsShown_${_lang}_tests_run
-                     APPEND PROPERTY ENVIRONMENT "LC_ALL=${_lang}.UTF-8")
-    endforeach()
+    fc_add_gui_test(GuiLengthsReadAsShown_de_DE_tests_run
+                    lengths-read-as-shown.py --timeout 240)
+    set_property(TEST GuiLengthsReadAsShown_de_DE_tests_run
+                 APPEND PROPERTY ENVIRONMENT "LC_ALL=de_DE.UTF-8")
+    fc_add_gui_test(GuiLengthsReadAsShown_fr_FR_tests_run
+                    lengths-read-as-shown.py --timeout 240)
+    set_property(TEST GuiLengthsReadAsShown_fr_FR_tests_run
+                 APPEND PROPERTY ENVIRONMENT "LC_ALL=fr_FR.UTF-8")
+    fc_add_gui_test(GuiLengthsReadAsShown_de_CH_tests_run
+                    lengths-read-as-shown.py --timeout 240)
+    set_property(TEST GuiLengthsReadAsShown_de_CH_tests_run
+                 APPEND PROPERTY ENVIRONMENT "LC_ALL=de_CH.UTF-8")
+    fc_add_gui_test(GuiLengthsReadAsShown_sv_SE_tests_run
+                    lengths-read-as-shown.py --timeout 240)
+    set_property(TEST GuiLengthsReadAsShown_sv_SE_tests_run
+                 APPEND PROPERTY ENVIRONMENT "LC_ALL=sv_SE.UTF-8")
     # a system in English with German numbers
     fc_add_gui_test(GuiLengthsReadAsShown_mixed_tests_run
                     lengths-read-as-shown.py --timeout 240)
@@ -5425,12 +5435,14 @@ fc_add_gui_test(GuiPanelTextsWhole_tests_run panel-texts-whole-while-room.py
 # their least width and up to 60 px above it (register 1155)
 fc_add_gui_test(GuiPanelTextsCutOnlyWhereTheyMust_tests_run
                 panel-texts-cut-only-where-they-must.py --timeout 400)
-foreach(kind Light Dark)
-    fc_add_gui_test(GuiPanelTextsCutOnlyWhereTheyMust${kind}_tests_run
-                    panel-texts-cut-only-where-they-must.py --timeout 400)
-    set_property(TEST GuiPanelTextsCutOnlyWhereTheyMust${kind}_tests_run
-                 APPEND PROPERTY ENVIRONMENT "GT_KIND=${kind}")
-endforeach()
+fc_add_gui_test(GuiPanelTextsCutOnlyWhereTheyMustLight_tests_run
+                panel-texts-cut-only-where-they-must.py --timeout 400)
+set_property(TEST GuiPanelTextsCutOnlyWhereTheyMustLight_tests_run
+             APPEND PROPERTY ENVIRONMENT "GT_KIND=Light")
+fc_add_gui_test(GuiPanelTextsCutOnlyWhereTheyMustDark_tests_run
+                panel-texts-cut-only-where-they-must.py --timeout 400)
+set_property(TEST GuiPanelTextsCutOnlyWhereTheyMustDark_tests_run
+             APPEND PROPERTY ENVIRONMENT "GT_KIND=Dark")
 # ... and it comes to rest at each width, its page's height at the scroll bar's
 # edge and its axis button beginning to blink (register 1178)
 fc_add_gui_test(GuiPanelTextsSettle_tests_run panel-texts-settle-at-each-width.py --timeout 480)

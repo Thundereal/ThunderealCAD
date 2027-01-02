@@ -3,9 +3,9 @@
 # "10 mm"; before register 1727 it took "2 in" for 2 mm without a word.
 #
 # The panels of PartDesign, Part, FEM and TechDraw are opened one after the other.
-# Each bound field whose own unit is empty while its property has one is listed, and
-# where it can be typed into, 1 cm or 1 rad typed there is that value in the property's
-# unit. The fields that are bound to nothing and have no unit are listed by name only.
+# No bound field's own unit may be empty while its property has one; one that is found
+# is listed, and typed into: 1 cm or 1 rad is that value in the property's unit. The
+# fields that are bound to nothing and have no unit are listed by name only.
 
 import os
 import traceback
@@ -331,7 +331,8 @@ def run():
             note("FAIL %s | %s" % (where, traceback.format_exc().replace("\n", " / ")))
         FreeCAD.closeDocument(doc.Name)
     note("INFO %d panels, %d such fields, %d bound to nothing" % (opened, found, bare))
-    check("panels were opened, and such fields found", opened > 30 and found > 0, (opened, found))
+    check("the panels were opened", opened > 70, opened)
+    check("no bound field is left without its unit", found == 0, found)
 
 
 def main():

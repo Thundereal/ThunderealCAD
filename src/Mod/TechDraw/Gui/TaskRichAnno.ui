@@ -82,6 +82,9 @@
           <property name="alignment">
            <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
           </property>
+          <property name="unit" stdset="0">
+           <string notr="true">mm</string>
+          </property>
           <property name="minimum">
            <double>-1.000000000000000</double>
           </property>
@@ -185,6 +188,9 @@
           </property>
           <property name="alignment">
            <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+          </property>
+          <property name="unit" stdset="0">
+           <string notr="true">mm</string>
           </property>
           <property name="singleStep">
            <double>0.100000000000000</double>

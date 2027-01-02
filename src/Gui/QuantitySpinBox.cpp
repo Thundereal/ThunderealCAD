@@ -314,6 +314,8 @@ end:
     QString validStr;
     Base::Quantity quantity;
     Base::Quantity cached;
+    /// The value whose text is being put into the field
+    const Base::Quantity* written = nullptr;
     /// What the field had before the typing that goes on
     Base::Quantity before;
     bool typing = false;
@@ -464,7 +466,7 @@ bool QuantitySpinBox::apply(const std::string & propName)
             }
         }
 
-        Gui::Command::doCommand(Gui::Command::Doc, "%s = %f", propName.c_str(), dValue);
+        Gui::Command::doCommand(Gui::Command::Doc, "%s = %s", propName.c_str(), numberText(dValue).c_str());
         return true;
     }
     else
@@ -498,9 +500,18 @@ void QuantitySpinBox::updateText(const Quantity &quant)
         txt = getUserString(q, dFactor, d->unitStr);
     } else
         txt = getUserString(quant, dFactor, d->unitStr);
-    d->unitValue = quant.getValue()/dFactor;
+    // A value written here is no text typed: read back from the digits shown it
+    // would be rounded to them
+    const Base::Quantity given(quant);
+    d->written = &given;
     lineEdit()->setText(txt);
+    d->written = nullptr;
     handlePendingEmit();
+    // the steps go on from what is shown
+    Base::Quantity shown;
+    if (lineEdit()->text() == txt && d->validate(getPath().getOwner(), txt, shown, false)) {
+        d->unitValue = shown.getValue() / dFactor;
+    }
 }
 
 Base::Quantity QuantitySpinBox::value() const
@@ -567,7 +578,13 @@ void QuantitySpinBox::userInput(const QString & text)
 
     QString tmp = text;
     Base::Quantity res;
-    if (d->validate(getPath().getOwner(), tmp, res, typed)) {
+    if (d->written && d->written->getValue() >= d->minimum
+        && d->written->getValue() <= d->maximum) {
+        res = *d->written;
+        d->validStr = tmp;
+        d->validInput = true;
+    }
+    else if (d->validate(getPath().getOwner(), tmp, res, typed)) {
         d->validStr = tmp;
         d->validInput = true;
     }

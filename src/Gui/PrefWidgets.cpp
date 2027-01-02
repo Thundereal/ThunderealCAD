@@ -819,6 +819,8 @@ void PrefDoubleSpinBox::restorePreferences()
 
   double fVal = (double)getWindowParameter()->GetFloat( entryName() , m_Default.toDouble());
   setValue(fVal);
+  stored = fVal;
+  shown = value();
 }
 
 void PrefDoubleSpinBox::savePreferences()
@@ -829,7 +831,10 @@ void PrefDoubleSpinBox::savePreferences()
     return;
   }
 
-  getWindowParameter()->SetFloat( entryName(), value() );
+  // Qt's field rounds to its decimals; not chosen anew, what was stored stays
+  getWindowParameter()->SetFloat( entryName(), value() == shown ? stored : value() );
+  if (value() != shown)
+    stored = shown = value();
 }
 
 // --------------------------------------------------------------------

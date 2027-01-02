@@ -25,6 +25,7 @@
 # include <QMessageBox>
 #endif
 
+#include <Base/StringUtils.h>
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObject.h>
@@ -234,7 +235,8 @@ bool ThicknessWidget::accept()
         if (!d->selection.empty()) {
             Gui::cmdAppObjectArgs(d->thickness, "Faces = %s", d->selection.c_str());
         }
-        Gui::cmdAppObjectArgs(d->thickness, "Value = %f", d->ui.spinOffset->value().getValue());
+        Gui::cmdAppObjectArgs(d->thickness, "Value = %s",
+            Base::StringUtils::formatDouble(d->ui.spinOffset->value().getValue()).c_str());
         Gui::cmdAppObjectArgs(d->thickness, "Mode = %d", d->ui.modeType->currentIndex());
         Gui::cmdAppObjectArgs(d->thickness, "Join = %d", d->ui.joinType->currentIndex());
         Gui::cmdAppObjectArgs(d->thickness, "Intersection = %s",

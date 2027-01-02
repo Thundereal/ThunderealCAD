@@ -326,6 +326,8 @@ protected:
 };
 
 /** The PrefDoubleSpinBox class.
+ * A value stored with more decimals than are shown stays as it is until another
+ * one is chosen.
  * \author Werner Mayer
  */
 class GuiExport PrefDoubleSpinBox : public DoubleSpinBox, public PrefWidget
@@ -350,6 +352,9 @@ protected:
   void savePreferences() override;
   void contextMenuEvent(QContextMenuEvent *event) override;
 
+private:
+  double stored = 0.0;
+  double shown = 0.0;
 };
 
 /**

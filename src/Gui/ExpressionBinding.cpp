@@ -33,6 +33,7 @@
 #include <App/ExpressionParser.h>
 #include <App/ObjectIdentifier.h>
 #include <App/PropertyGeo.h>
+#include <Base/StringUtils.h>
 #include <Base/Tools.h>
 
 #include "BitmapFactory.h"
@@ -210,6 +211,15 @@ std::string ExpressionBinding::getEscapedExpressionString() const
     return Base::Tools::escapeEncodeString(getExpressionString(false));
 }
 
+std::string ExpressionBinding::numberText(double value)
+{
+    std::string text = Base::StringUtils::formatDouble(value);
+    // a whole number stays one with a point, as macros have had it
+    if (text.find_first_not_of("-0123456789") == std::string::npos)
+        text += ".0";
+    return text;
+}
+
 bool ExpressionBinding::assignToProperty(const std::string & propName, double value)
 {
     if (isBound()) {
@@ -228,7 +238,7 @@ bool ExpressionBinding::assignToProperty(const std::string & propName, double va
         }
     }
 
-    Gui::Command::doCommand(Gui::Command::Doc, "%s = %f", propName.c_str(), value);
+    Gui::Command::doCommand(Gui::Command::Doc, "%s = %s", propName.c_str(), numberText(value).c_str());
     return true;
 }
 

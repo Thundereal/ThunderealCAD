@@ -480,7 +480,7 @@ DoubleSpinBox::~DoubleSpinBox() = default;
 bool DoubleSpinBox::apply(const std::string& propName)
 {
     if (!ExpressionBinding::apply(propName)) {
-        Gui::Command::doCommand(Gui::Command::Doc, "%s = %f", propName.c_str(), value());
+        Gui::Command::doCommand(Gui::Command::Doc, "%s = %s", propName.c_str(), numberText(value()).c_str());
         return true;
     }
 

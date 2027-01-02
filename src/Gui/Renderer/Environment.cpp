@@ -185,8 +185,8 @@ void envHorizon(float el, float halfDeg, float amount, float out[3])
 
 } // namespace
 
-/// The preset, and the Studio with the light panels that stand about it only
-/// for the parts to mirror when \a mirrored
+/// The preset, and the Studio with the light panels that stand about it and a
+/// wider key light, only for the parts to mirror, when \a mirrored
 static void procedural(int preset, const float d[3], float out[3], bool mirrored)
 {
     // Every preset below is scaled so the sphere integrates to the same
@@ -398,15 +398,27 @@ static void procedural(int preset, const float d[3], float out[3], bool mirrored
             }
         }
         envHorizon(el, 1.2f, 0.45f, out);
-        static const EnvBox boxes[4] = {
-            // Key, fill, rim, and a wide strip overhead -- the rig a
-            // product photograph is actually lit with.
-            {40.0f, 42.0f, 15.0f, 11.0f, 26.0f, 0.30f, {1.00f, 0.98f, 0.94f}},
+        // Key, fill, rim, and a wide strip overhead -- the rig a
+        // product photograph is actually lit with.
+        static const EnvBox key =
+            {40.0f, 42.0f, 15.0f, 11.0f, 26.0f, 0.30f, {1.00f, 0.98f, 0.94f}};
+        // The same light from farther round, for the parts to mirror: a flat
+        // face of metal that looks into the key is a white sheet, whatever its
+        // own brightness. Two thirds of the light from a box seven times the
+        // size, and the third (0.5983 sin^3, over the sphere) from above.
+        static const EnvBox wideKey =
+            {40.0f, 42.0f, 40.0f, 26.0f, 2.807f, 0.30f, {1.00f, 0.98f, 0.94f}};
+        static const EnvBox boxes[3] = {
             {-68.0f, 12.0f, 13.0f, 15.0f, 7.0f, 0.30f, {0.80f, 0.86f, 1.00f}},
             {150.0f, 28.0f, 8.0f, 7.0f, 15.0f, 0.30f, {1.00f, 0.96f, 0.90f}},
             {0.0f, 78.0f, 30.0f, 9.0f, 5.0f, 0.30f, {0.95f, 0.97f, 1.00f}},
         };
-        envAddBoxes(az, el, boxes, 4, out);
+        envAddBoxes(az, el, mirrored ? &wideKey : &key, 1, out);
+        envAddBoxes(az, el, boxes, 3, out);
+        if (mirrored && z > 0.0f) {
+            for (int i = 0; i < 3; ++i)
+                out[i] += 0.5983f * z * z * z * wideKey.color[i];
+        }
         for (int i = 0; i < 3; ++i)
             out[i] *= 1.06484f;
         return;

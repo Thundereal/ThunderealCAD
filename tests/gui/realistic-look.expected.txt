@@ -3,31 +3,31 @@ assembly | kind of drawing | a graphics card
 assembly | background left | 121 121 123
 assembly | background top | 124 124 126
 assembly | background bottom | 115 115 117
-assembly | plate top | 178 177 176 0.526 0.771
-assembly | plate in the knob's shadow | 157 156 155 0.704 0.560
-assembly | plate front | 137 137 140 0.370 0.713
-assembly | housing top | 59 95 173 0.484 0.351
-assembly | housing front | 40 78 153 0.403 0.526
-assembly | ms a picture, by grab() of the view, median | 12.6
-assembly | ms a picture, by grab() of the view, best | 12.2
+assembly | plate top | 184 183 182 0.526 0.771
+assembly | plate in the knob's shadow | 164 163 161 0.704 0.560
+assembly | plate front | 139 139 142 0.370 0.713
+assembly | housing top | 62 97 175 0.484 0.351
+assembly | housing front | 41 80 156 0.403 0.526
+assembly | ms a picture, by grab() of the view, median | 8.5
+assembly | ms a picture, by grab() of the view, best | 8.0
 white | drawn by | adapter: NVIDIA GeForce RTX 3060, backend: bgfx - Vulkan, device: Vulkan / vendor 0x10de device 0x2503, type: Default
 white | kind of drawing | a graphics card
 white | background left | 121 121 123
 white | background top | 124 124 126
 white | background bottom | 115 115 117
-white | plate top | 255 255 255 0.526 0.771
-white | plate in the knob's shadow | 207 207 207 0.704 0.560
-white | plate front | 238 240 245 0.370 0.713
-white | housing top | 59 95 173 0.484 0.351
-white | housing front | 40 78 153 0.403 0.526
-white | ms a picture, by grab() of the view, median | 8.9
-white | ms a picture, by grab() of the view, best | 8.6
+white | plate top | 242 241 242 0.526 0.771
+white | plate in the knob's shadow | 210 210 210 0.704 0.560
+white | plate front | 230 231 236 0.370 0.713
+white | housing top | 62 97 175 0.484 0.351
+white | housing front | 41 80 156 0.403 0.526
+white | ms a picture, by grab() of the view, median | 11.9
+white | ms a picture, by grab() of the view, best | 10.4
 many | drawn by | adapter: NVIDIA GeForce RTX 3060, backend: bgfx - Vulkan, device: Vulkan / vendor 0x10de device 0x2503, type: Default
 many | kind of drawing | a graphics card
 many | background left | 121 121 123
 many | background top | 124 124 126
 many | background bottom | 115 115 117
-many | tall one, top | 178 177 198 0.642 0.531
-many | tall one, front | 137 137 158 0.629 0.630
-many | ms a picture, by grab() of the view, median | 10.6
-many | ms a picture, by grab() of the view, best | 10.3
+many | tall one, top | 184 183 204 0.642 0.531
+many | tall one, front | 139 139 160 0.629 0.630
+many | ms a picture, by grab() of the view, median | 11.7
+many | ms a picture, by grab() of the view, best | 5.7

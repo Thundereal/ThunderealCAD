@@ -70,7 +70,10 @@ def _sketch(body, x0, y0, length, width, centered):
 
 
 def _refuse(made, doc, before, why):
-    """Take back what was made, the rule too if it is new, and say why"""
+    """Take back what was made, the rule too if it is new, and say why
+
+    before has the objects there were, by name, and whether each was shown.
+    """
     for name in [o.Name for o in doc.Objects if o.Name not in before]:
         obj = doc.getObject(name)
         if obj is None:
@@ -81,6 +84,11 @@ def _refuse(made, doc, before, why):
     for name in reversed([o.Name for o in doc.Objects if o.Name not in before]):
         if doc.getObject(name) is not None:
             doc.removeObject(name)
+    # what the new wall hid
+    for name, shown in before.items():
+        obj = doc.getObject(name)
+        if shown and obj is not None and not obj.Visibility:
+            obj.Visibility = True
     doc.recompute()
     raise ValueError(why)
 
@@ -106,7 +114,7 @@ def makeStarterShape(body, kind, length, width, height, FlangeWidth=5.0, Centere
     if min(length, width, height) <= 0:
         raise ValueError("A starter shape's sizes are above 0")
     doc = body.Document
-    before = {o.Name for o in doc.Objects}
+    before = {o.Name: o.Visibility for o in doc.Objects}
     made = []
 
     x0, y0 = (-length / 2, -width / 2) if Centered else (0.0, 0.0)

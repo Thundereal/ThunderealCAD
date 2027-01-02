@@ -3875,6 +3875,12 @@ fc_add_gui_test(GuiFieldsRefuseTheOtherSign_tests_run
                 fields-refuse-the-other-sign.py
                 --timeout 300)
 
+# The older field leaves a formula as it is, shown, gone through and left, with
+# German numbers too (register 1733)
+fc_add_gui_test(GuiFormulaInAnOlderField_tests_run
+                formula-in-an-older-field.py
+                --timeout 200)
+
 # A length a worker writes into a label has the program's decimal sign
 # (register 1726)
 fc_add_gui_test(GuiNumbersByWorker_tests_run numbers-by-worker.py

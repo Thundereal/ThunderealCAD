@@ -16,7 +16,8 @@ Claims:
   - that is one step: one Undo brings the appearance back; Cancel does too and
     leaves no step;
   - faces with looks of their own keep them, and the dialog says in a line
-    that it shows the first one; with one look it does not;
+    that it shows the first one; with one look it does not. What is changed
+    there is the part's look, so the faces that wear it follow;
   - for a face's look in Element colors the fields go by the view as well, and
     a change there changes the whole part over.
 """
@@ -203,9 +204,11 @@ def run():
     view.Render_PlainPartLook = False
     turn(0.2)
     had = edit(red, shown)
+    # over the full range, as the view reads it (Shininess mapping)
+    shiny = red.ViewObject.ShapeAppearance[0].Shininess
+    drawn = (2 / (128 * shiny / (1 - shiny) + 2)) ** 0.25
     check("where nothing stands in: the part's own shininess as a roughness",
-          near(had["metallic"], 0.0)
-          and near(had["roughness"], red.ViewObject.ShapeAppearance[0].Roughness), had)
+          near(had["metallic"], 0.0) and near(had["roughness"], drawn), (had, drawn))
     view.Render_PlainPartLook = True
     turn(0.2)
     had = edit(stated, shown)
@@ -263,8 +266,11 @@ def run():
     edit(faces, set_roughness)
     all_faces = [look(faces, i) for i in range(6)]
     check("faces with looks: all changed over, each in its colour",
-          all(f[0] and near(f[2], 0.77) for f in all_faces)
+          all(f[0] for f in all_faces)
           and all_faces[2][3] == (0.1, 0.1, 0.9) and all_faces[0][3] == (0.8, 0.8, 0.8), all_faces)
+    check("the roughness on those that wear the part's look, not on the shiny one",
+          all(near(all_faces[i][2], 0.77) for i in (0, 1, 4, 5))
+          and all_faces[3][2] < 0.3, all_faces)
     doc.undo()
     turn(0.2)
     check("one Undo: all as they were", content(faces) == before["Faces"])
@@ -274,7 +280,7 @@ def run():
 
     # a face's look, in Element colors: the red part with one blue face
     blue = [red.ViewObject.ShapeAppearance[0] for _ in range(6)]
-    blue[0].DiffuseColor = (0.1, 0.1, 0.9)
+    blue[2].DiffuseColor = (0.1, 0.1, 0.9)
     red.ViewObject.ShapeAppearance = blue
     turn(0.3)
     doc.clearUndos()
@@ -288,7 +294,7 @@ def run():
     def pick_face():
         rows.clearSelection()
         for i in range(rows.count()):
-            if rows.item(i).text() == "Face1":
+            if rows.item(i).text() == "Face3":
                 rows.item(i).setSelected(True)
         turn(0.2)
     note("INFO rows: %s" % [rows.item(i).text() for i in range(rows.count())])
@@ -301,8 +307,8 @@ def run():
     in_dialog(button.click, set_roughness)
     now = [look(red, i) for i in range(6)]
     check("a change there: the whole part changed over, the roughness on that face alone",
-          all(f[0] for f in now) and near(now[0][2], 0.77) and not near(now[1][2], 0.77), now)
-    check("and the colours kept", now[0][3] == (0.1, 0.1, 0.9) and now[1][3] == (0.8, 0.1, 0.1))
+          all(f[0] for f in now) and near(now[2][2], 0.77) and not near(now[1][2], 0.77), now)
+    check("and the colours kept", now[2][3] == (0.1, 0.1, 0.9) and now[1][3] == (0.8, 0.1, 0.1))
     pick_face()
     Gui.Control.activeDialog() and Gui.ActiveDocument.resetEdit()
     turn(0.5)

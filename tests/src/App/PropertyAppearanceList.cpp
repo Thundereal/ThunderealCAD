@@ -1350,6 +1350,52 @@ TEST_F(PropertyAppearanceListTest, convertPBRKeepsAMetalAMetal)
     EXPECT_FLOAT_EQ(fresh.getMetallic(), 0.0F);
 }
 
+TEST_F(PropertyAppearanceListTest, convertPBRKeepsWhichLookIsTheObjects)
+{
+    // Four of five faces painted: counted, the paint would be the object
+    App::PropertyAppearanceList prop;
+    prop.setSize(5);
+    prop.setDiffuseColor(App::Color(0.5f, 0.5f, 0.5f));
+    for (int i = 1; i < 5; ++i) {
+        prop.setDiffuseColor(i, App::Color(0.8f, 0.1f, 0.1f));
+    }
+    ASSERT_EQ(prop.getOverrides().size(), 4U);
+    const auto painted = prop.getMaterial(3);
+
+    prop.convertPBR(true);
+    EXPECT_EQ(prop.getOverrides(), (std::vector<uint32_t> {1, 2, 3, 4}));
+    EXPECT_EQ(prop.getMaterial(3).diffuseColor, painted.diffuseColor);
+
+    // So a write to the object reaches what is the object's
+    prop.setRoughness(0.77f);
+    prop.setDiffuseRGB(App::Color(0.1f, 0.1f, 0.9f));
+    EXPECT_FLOAT_EQ(prop.getRoughness(0), 0.77f);
+    EXPECT_FLOAT_EQ(prop.getDiffuseColor(0).b, 0.9f);
+    EXPECT_FLOAT_EQ(prop.getDiffuseColor(3).r, 0.8f);
+
+    prop.convertPBR(false);
+    EXPECT_EQ(prop.getOverrides(), (std::vector<uint32_t> {1, 2, 3, 4}));
+    EXPECT_FLOAT_EQ(prop.getDiffuseColor(0).b, 0.9f);
+}
+
+TEST_F(PropertyAppearanceListTest, convertPBRLeavesAFaceAloneThatTheBaseDoesNotSpeakFor)
+{
+    // No face wears the base, and the faces agree where it differs
+    App::PropertyAppearanceList prop;
+    prop.setSize(2);
+    prop.setShininess(0.9f);
+    for (int i = 0; i < 2; ++i) {
+        App::MaterialAppearance mat;
+        mat.shininess = 0.2f;
+        mat.diffuseColor = i ? App::Color(0.8f, 0.1f, 0.1f) : App::Color(0.1f, 0.8f, 0.1f);
+        prop.set1Value(i, mat);
+    }
+    const float was = prop.getRoughness(0);
+    prop.convertPBR(true);
+    EXPECT_FLOAT_EQ(prop.getRoughness(0), was);
+    EXPECT_FLOAT_EQ(prop.getRoughness(1), was);
+}
+
 TEST_F(PropertyAppearanceListTest, rgbWritesLeaveTheAlphasAlone)
 {
     // The dialog's colour edits: the diffuse alpha is the opacity and the

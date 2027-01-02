@@ -78,6 +78,8 @@ protected:
     std::string getExpressionString(bool no_throw=true) const;
     std::string getEscapedExpressionString() const;
     bool setExpressionString(const char *str, bool no_throw=false);
+    /// A number for a command's text, all of it: "%f" keeps six decimals
+    static std::string numberText(double value);
     bool assignToProperty(const std::string & propName, double);
     virtual void setExpression(std::shared_ptr<App::Expression> expr);
 

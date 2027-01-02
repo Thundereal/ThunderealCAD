@@ -26,6 +26,7 @@
 # include <QMessageBox>
 #endif
 
+#include <Base/StringUtils.h>
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObject.h>
@@ -186,7 +187,8 @@ bool OffsetWidget::accept()
 {
     try {
         double offsetValue = d->ui.spinOffset->value().getValue();
-        Gui::cmdAppObjectArgs(d->offset, "Value = %f", offsetValue);
+        Gui::cmdAppObjectArgs(d->offset, "Value = %s",
+                              Base::StringUtils::formatDouble(offsetValue).c_str());
         d->ui.spinOffset->apply();
         Gui::cmdAppObjectArgs(d->offset, "Mode = %d", d->ui.modeType->currentIndex());
         Gui::cmdAppObjectArgs(d->offset, "Join = %d", d->ui.joinType->currentIndex());

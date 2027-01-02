@@ -36,6 +36,7 @@
 # include <Standard_Failure.hxx>
 #endif
 
+#include <Base/StringUtils.h>
 #include <Base/Tools.h>
 #include <App/Application.h>
 #include <App/Document.h>
@@ -1508,7 +1509,8 @@ bool TaskDlgAttacher::accept()
             auto props = pcAttach->getInitedProperties(base);
             Gui::cmdAppObjectArgs(obj, "%s = %s", props.mapReversed->getName(), props.mapReversed->getValue() ? "True" : "False");
             Gui::cmdAppObjectArgs(obj, "%s = %s", props.attachment->getName(), props.attachment->getPyReprString().c_str());
-            Gui::cmdAppObjectArgs(obj, "%s = %f", props.mapPathParameter->getName(), props.mapPathParameter->getValue());
+            Gui::cmdAppObjectArgs(obj, "%s = %s", props.mapPathParameter->getName(),
+                                  Base::StringUtils::formatDouble(props.mapPathParameter->getValue()).c_str());
             Gui::cmdAppObjectArgs(obj, "%s = '%s'", props.mapMode->getName(), AttachEngine::getModeName(eMapMode(props.mapMode->getValue())).c_str());
         };
         if (parameter->isTouched()) {

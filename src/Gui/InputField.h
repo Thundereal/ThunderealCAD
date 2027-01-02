@@ -239,6 +239,8 @@ private:
     std::shared_ptr<App::Expression> beforeExpression;
     bool typing = false;
     bool writingFormula = false;
+    /// The value whose text is being put into the field
+    const Base::Quantity* written = nullptr;
     Base::Unit     actUnit;
     double         actUnitValue;
 

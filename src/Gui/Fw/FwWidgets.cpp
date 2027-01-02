@@ -907,7 +907,8 @@ bool ExpressionBound::apply(const std::string& propName)
                 dValue = Base::toRadians(dValue);
         }
     }
-    Gui::Command::doCommand(Gui::Command::Doc, "%s = %f", propName.c_str(), dValue);
+    Gui::Command::doCommand(Gui::Command::Doc, "%s = %s", propName.c_str(),
+                            numberText(dValue).c_str());
     return true;
 }
 

@@ -135,7 +135,8 @@ void InputField::bind(const App::ObjectIdentifier &_path)
 bool InputField::apply(const std::string &propName)
 {
     if (!ExpressionBinding::apply(propName)) {
-        Gui::Command::doCommand(Gui::Command::Doc,"%s = %f", propName.c_str(), getQuantity().getValue());
+        Gui::Command::doCommand(Gui::Command::Doc, "%s = %s", propName.c_str(),
+                                numberText(getQuantity().getValue()).c_str());
         return true;
     }
     else
@@ -181,7 +182,22 @@ void InputField::updateText(const Base::Quantity& quant)
     std::string unitStr;
     QString txt = QString::fromStdString(quant.getUserString(dFactor, unitStr));
     actUnitValue = quant.getValue()/dFactor;
+    // A value written here is no text typed: read back from the digits shown it
+    // would be rounded to them
+    const Base::Quantity given(quant);
+    written = &given;
     setText(txt);
+    written = nullptr;
+    try {
+        // the steps go on from what is shown
+        QString shown = txt;
+        fixup(shown);
+        const Quantity read = Quantity::parse(shown.toStdString());
+        if (text() == txt && read.getUnit() == given.getUnit())
+            actUnitValue = read.getValue()/dFactor;
+    }
+    catch (const Base::Exception&) {
+    }
 }
 
 bool InputField::showsFormula() const
@@ -284,7 +300,11 @@ void InputField::readInput(const QString& text, bool typed)
             fixup(input);
 
         if (isBound()) {
-            std::shared_ptr<Expression> e(ExpressionParser::parse(getPath().getDocumentObject(), input.toUtf8()));
+            std::shared_ptr<Expression> e;
+            if (written)
+                e = NumberExpression::create(getPath().getDocumentObject(), *written);
+            else
+                e = ExpressionParser::parse(getPath().getDocumentObject(), input.toUtf8());
 
             setExpression(e);
 
@@ -296,8 +316,11 @@ void InputField::readInput(const QString& text, bool typed)
                 res.setUnit(value->getUnit());
             }
         }
-        else
+        else {
             res = Quantity::parse(input.toStdString());
+            if (written)
+                res.setValue(written->getValue());
+        }
     }
     catch(Base::Exception &e){
         QString errorText = QString::fromUtf8(e.what());
@@ -767,6 +790,11 @@ void InputField::focusOutEvent(QFocusEvent *event)
 {
     if (FieldGuard::isRefused(this)) {
         // it stays as it was typed
+        QLineEdit::focusOutEvent(event);
+        return;
+    }
+    if (text() == QString::fromStdString(actQuantity.getUserString())) {
+        // its value is the one the field has, to more digits than are shown
         QLineEdit::focusOutEvent(event);
         return;
     }

@@ -28,6 +28,8 @@
 #include <array>
 #endif
 
+#include <cmath>
+#include <limits>
 #include <unordered_map>
 #include <boost/functional/hash.hpp>
 
@@ -271,7 +273,10 @@ std::string Quantity::getSafeUserString() const
     if (this->myValue != 0) {
         auto feedbackQty = parse(retString);
         auto feedbackVal = feedbackQty.getValue();
-        if (feedbackVal == 0) {
+        // the text goes into a command: where its digits are too few for the
+        // value, the value itself
+        constexpr double rounding = 4 * std::numeric_limits<double>::epsilon();
+        if (std::fabs(feedbackVal - this->myValue) > rounding * std::fabs(this->myValue)) {
             retString = fmt::format("{} {}", this->myValue, this->getUnit().getString());
         }
     }

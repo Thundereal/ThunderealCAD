@@ -264,8 +264,27 @@ void BGFXView::ensureEnvBackground(float blur, bool wait)
     // One thread: a slice a frame, the small one first. That one is made to the
     // end though another blur is asked for meanwhile, or none would be seen
     // while it is being changed. Before the first the surroundings are shown
-    // without a blur (submitEnvBackground()).
+    // without a blur (submitEnvBackground()) -- but where what the parts mirror
+    // is not what is seen behind them (1714), a small cube of that one.
     constexpr double slice = 0.008;
+    if (!wait && !bgfx::isValid(m_envBgTex) && !(m_envImage && m_envImage->hasPixels())
+            && Render::envBackdropDiffers(m_envPreset)) {
+        Render::EnvBackdrop::Cube first;
+        first.resize(32);
+        for (int face = 0; face < 6; ++face) {
+            for (int y = 0; y < first.size; ++y) {
+                for (int x = 0; x < first.size; ++x) {
+                    float d[3];
+                    cubeDir(face, 2.0f * (float(x) + 0.5f) / float(first.size) - 1.0f,
+                            2.0f * (float(y) + 0.5f) / float(first.size) - 1.0f, d);
+                    auto &texel = first.at(face, x, y);
+                    Render::envBackdropProcedural(m_envPreset, d, texel.c);
+                    texel.c[3] = 1.0f;
+                }
+            }
+        }
+        uploadEnvBackground(first);
+    }
     auto &quick = *m_envBackdropQuick;
     if (!wait && quick.asked() != width && (quick.ready() || quick.asked() == 0.0f))
         quick.ask(width);

@@ -111,6 +111,89 @@ class TestMigrateJoints(JointTestBase):
 
     # ------------------------------------------------------------ tests
 
+    def turnedOver(self):
+        """Upstream's Fixed joint, its part turned over as Reverse leaves it
+        there: nothing in the joint says so"""
+        a = self.box("A")
+        b = self.box("B", plc(30, 5, 2, Z, 20))
+        self.ground(a)
+        self.doc.recompute()
+        j = self.pythonJoint(
+            "Fixed", [a, ["Face6", self.topVertex(a)]], [b, ["Face5", "Face5"]]
+        )
+        j.Offset2 = plc(0, 0, 2, Z, 15)
+        self.solve()
+        one, two = self.frames(j)
+        half = App.Placement(App.Vector(), App.Rotation(App.Vector(1, 0, 0), 180))
+        b.Placement = one * half * two.inverse() * b.Placement
+        a.purgeTouched()
+        b.purgeTouched()
+        return a, b
+
+    def testFixedTurnedOverStays(self):
+        a, b = self.turnedOver()
+        poses = self.placements(a, b)
+        self.reopen()
+        self.assertEqual(len(self.joints()), 1)
+        self.assertNotMoved(poses)
+        offset = App.Placement(self.joints()[0].Binding2.Offset)
+        self.solve()
+        self.assertNotMoved(poses)
+        one, two = self.frames(self.joints()[0])
+        self.assertSameFrame(one, two, "the side is in the offset")
+        self.assertFalse(offset.isSame(self.joints()[0].Binding2.Offset, 1e-7))
+
+    def raised(self, force):
+        """The part it stands on grows in the recompute that solves"""
+        self.turnedOver()
+        self.reopen()
+        before = self.doc.B.Placement
+        self.doc.A.Height = self.doc.A.Height.Value + 15
+        self.doc.recompute(None, force)
+        after = self.doc.B.Placement
+        self.assertTrue(after.Rotation.isSame(before.Rotation, 1e-7), (before, after))
+        self.assertAlmostEqual(after.Base.z, before.Base.z + 15, 6)
+
+    def testFixedTurnedOverStaysInARecompute(self):
+        self.raised(False)
+
+    def testFixedTurnedOverStaysInAForcedRecompute(self):
+        self.raised(True)
+
+    def testFixedTurnedOverForcedRecompute(self):
+        a, b = self.turnedOver()
+        poses = self.placements(a, b)
+        self.reopen()
+        self.doc.recompute(None, True)
+        self.assertNotMoved(poses)
+
+    def testFixedTurnedOverUndo(self):
+        a, b = self.turnedOver()
+        poses = self.placements(a, b)
+        self.reopen()
+        self.doc.UndoMode = 1
+        offset = App.Placement(self.joints()[0].Binding2.Offset)
+        self.doc.openTransaction("Solve")
+        self.solve()
+        self.doc.commitTransaction()
+        self.assertEqual(self.doc.UndoCount, 1)
+        self.doc.undo()
+        self.assertTrue(offset.isSame(self.joints()[0].Binding2.Offset, 1e-12))
+        self.assertNotMoved(poses)
+        self.solve()
+        self.assertNotMoved(poses)
+
+    def testFixedOffByMoreIsSolved(self):
+        # Not one with its other side but for half a turn: solved as ever
+        a, b = self.turnedOver()
+        b.Placement.Base = b.Placement.Base + App.Vector(0, 0, 1e-3)
+        b.purgeTouched()
+        self.reopen()
+        self.solve()
+        one, two = self.frames(self.joints()[0])
+        self.assertSameFrame(one, two)
+        self.assertTrue(self.joints()[0].Binding2.Offset.isSame(plc(0, 0, 2, Z, 15), 1e-7))
+
     def testRevoluteWithVertexAndOffset(self):
         a = self.box("A")
         b = self.box("B", plc(30, 5, 2, Z, 20))

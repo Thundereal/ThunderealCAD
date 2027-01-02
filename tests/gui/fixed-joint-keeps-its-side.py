@@ -18,7 +18,10 @@ against the base's, and that its end still lies on the base's:
   - Offset and Rotation entered afterwards act, and the side stays; Reverse ten
     times leaves the joint's offset the very one it was;
   - of a Fixed joint, a base whose face turns by 120 degrees and more takes the pin
-    with it on the side it has.
+    with it on the side it has;
+  - a file of before, its pin reversed and nothing in the joint to say so, is
+    not changed by opening it, and does not turn over in a solve, nor in one
+    after the base's height changed.
 """
 
 import os
@@ -346,12 +349,85 @@ def turns_with_the_face(reversed_):
     s.close()
 
 
+def of_before():
+    """What a file of before holds: the pin turned over by hand, the joint the
+    same as if it had not been"""
+    s = Scene("Before", "Fixed")
+    s.make()
+    ok()
+    was = s.side()
+    pin = s.doc.Pin
+    mid, out, at, axis = s.frames()
+    pin.Placement = FreeCAD.Placement(mid, FreeCAD.Rotation(V(1, 0, 0), 180)
+                                      * pin.Placement.Rotation)
+    pin.purgeTouched()
+    settle(0.2)
+    s.is_on("a file of before is written with the pin turned over", -was)
+    s.again("of-before")
+    s.is_on("a file of before, opened", -was)
+    check("Fixed: opening it changed nothing",
+          not FreeCADGui.getDocument(s.doc.Name).Modified
+          and not [o.Name for o in s.doc.Objects if "Touched" in o.State],
+          [o.Name for o in s.doc.Objects if "Touched" in o.State])
+    s.solve()
+    s.is_on("a file of before, a solve", -was)
+    s.again("of-before-2")
+    s.doc.Base.Height = 25
+    s.doc.recompute()
+    s.is_on("a file of before, the base 15 higher", -was)
+    s.solve()
+    s.is_on("a file of before, and a solve after it", -was)
+    s.again("of-before-3")
+    s.solve()
+    s.is_on("a file of before, saved after that and opened, a solve", -was)
+    s.close()
+
+    # opened and looked at, then an edit undone
+    s.doc = FreeCAD.openDocument(os.path.join(OUT, "of-before.FCStd"))
+    settle(0.5)
+    FreeCADGui.activeDocument().activeView().viewIsometric()
+    FreeCADGui.SendMsgToActiveView("ViewFit")
+    for name in ("Pin", "Base", s.joint.Name):
+        FreeCADGui.Selection.addSelection(s.doc.Name, name)
+        settle(0.3)
+    FreeCADGui.Selection.clearSelection()
+    settle(0.5)
+    check("Fixed: a file of before looked at is not marked changed",
+          not FreeCADGui.getDocument(s.doc.Name).Modified)
+    s.doc.UndoMode = 1
+    s.doc.openTransaction("Base's height")
+    s.doc.Base.Height = 25
+    s.doc.recompute()
+    s.doc.commitTransaction()
+    s.is_on("a file of before, the base 15 higher in one step", -was)
+    check("Fixed: that is one undo step", s.doc.UndoCount == 1, s.doc.UndoNames)
+    s.doc.undo()
+    settle(0.3)
+    s.is_on("a file of before, that undone", -was)
+    s.solve()
+    s.is_on("a file of before, that undone, a solve", -was)
+    s.close()
+
+    # Reverse, before anything was solved
+    s.doc = FreeCAD.openDocument(os.path.join(OUT, "of-before.FCStd"))
+    settle(0.5)
+    s.edit()
+    reverse()
+    s.is_on("a file of before, Reverse turns the pin back", was)
+    s.solve()
+    s.is_on("a file of before, Reverse and a solve", was)
+    ok()
+    s.is_on("a file of before, Reverse and OK", was)
+    s.close()
+
+
 def run():
     FreeCADGui.getMainWindow().showMaximized()
     FreeCADGui.activateWorkbench("AssemblyWorkbench")
     for part in [lambda k=k: as_it_stood(k) for k in KINDS[1:]] + [
             lambda k=k: stays(k) for k in KINDS] + [
-            values, lambda: turns_with_the_face(False), lambda: turns_with_the_face(True)]:
+            values, lambda: turns_with_the_face(False), lambda: turns_with_the_face(True),
+            of_before]:
         try:
             part()
         except Exception:

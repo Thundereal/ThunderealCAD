@@ -35,8 +35,9 @@ namespace Gui {
 GuiExport QString refusedSigns(const QString& text, const QLocale& locale, bool whole = false);
 
 /// A formula as it is stored, as the person reads it: with the decimal sign that is
-/// set, and a semicolon between values where that is the comma (App::FormulaText)
-GuiExport QString shownFormula(const std::string& stored);
+/// set, and a semicolon between values where that is the comma (App::FormulaText).
+/// \a position, a byte of \a stored, becomes the one of the text shown
+GuiExport QString shownFormula(const std::string& stored, std::size_t* position = nullptr);
 
 /** The formula a person typed, without its equals sign, as it is stored.
  * \param refusal a sentence that says what to write instead, where its signs are
@@ -101,6 +102,13 @@ public:
     /// \a text typed into the field as if by hand, and the field left: how a
     /// browser writes one. Whether it took the text.
     static bool type(QWidget* field, const QString& text);
+
+    /// An editor that is none of these fields, a line or a text of several, refuses
+    /// what was typed: red, with \a sentence under it, until its text changes.
+    /// isRefused() and sentence() answer for it as well
+    static void mark(QWidget* editor, const QString& sentence);
+    /// Takes the mark away, as the editor shows something else
+    static void unmark(const QWidget* editor);
 
     bool eventFilter(QObject* obj, QEvent* event) override;
 

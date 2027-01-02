@@ -467,6 +467,9 @@ export interface SheetData {
   cells: SheetCell[];
   colW: Record<string, number>;
   rowH: Record<string, number>;
+  /// The decimal sign a person types and reads here; a host that does not say
+  /// has the point.
+  decimal?: string;
 }
 
 export interface SheetEntry { obj: string; label: string }
@@ -489,6 +492,18 @@ export function sheetSet(
   doc?: string,
 ): Promise<{ version: number }> {
   return sendOp('sheet.set', doc ? { doc, obj, cell, content } : { obj, cell, content });
+}
+
+/// A cell's content as typed, by the number setting of the host, and as it
+/// would be stored, with a point; `refusal` says what to write where it is not
+/// taken. Writes nothing.
+export function sheetRead(
+  obj: string,
+  cell: string,
+  text: string,
+  doc?: string,
+): Promise<{ stored: string; refusal: string }> {
+  return sendOp('sheet.read', doc ? { doc, obj, cell, text } : { obj, cell, text });
 }
 
 /// Completions for a cell's content (docs/Sandbox.md 7.25): the same

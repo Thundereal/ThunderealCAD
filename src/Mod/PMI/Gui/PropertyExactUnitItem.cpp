@@ -30,6 +30,7 @@
 #include <QLocale>
 
 #include <Base/UnitsApi.h>
+#include <Gui/FieldGuard.h>
 
 #include "PropertyExactUnitItem.h"
 
@@ -79,7 +80,7 @@ QVariant exactText(const QVariant& prop, int least, bool expression,
 {
     QString text = exactUserString(prop.value<Base::Quantity>(), least);
     if (expression) {
-        text += QStringLiteral("  ( %1 )").arg(QString::fromStdString(expressionText));
+        text += QStringLiteral("  ( %1 )").arg(Gui::shownFormula(expressionText));
     }
     return {text};
 }

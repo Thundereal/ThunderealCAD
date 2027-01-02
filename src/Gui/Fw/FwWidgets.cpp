@@ -36,6 +36,7 @@
 #include <Base/Tools.h>
 
 #include "Command.h"
+#include "FieldGuard.h"
 #include "Fw/FwWidgets.h"
 
 using namespace Gui::Fw;
@@ -820,7 +821,7 @@ void ExpressionBound::syncExpression()
     if (isBound()) {
         try {
             if (auto expr = getExpression())
-                text = QString::fromStdString(expr->toString());
+                text = Gui::shownFormula(expr->toString());
         }
         catch (const Base::Exception&) {
         }
@@ -867,7 +868,14 @@ bool ExpressionBound::setExpressionText(const QString& text, QString* error)
     try {
         std::shared_ptr<App::Expression> expr;
         if (!text.trimmed().isEmpty()) {
-            expr = App::Expression::parse(obj, text.toStdString());
+            QString refusal;
+            const QString stored = Gui::storedFormula(text, refusal);
+            if (!refusal.isEmpty()) {
+                if (error)
+                    *error = refusal;
+                return false;
+            }
+            expr = App::Expression::parse(obj, stored.toStdString());
             std::string msg = obj->ExpressionEngine.validateExpression(getPath(), expr);
             if (!msg.empty()) {
                 if (error)

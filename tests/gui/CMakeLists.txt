@@ -209,6 +209,9 @@ fc_add_gui_test(GuiServeFieldsTyped_tests_run serve-fields-typed.py
 # a built viewer, PUPPETEER_PATH and CHROME
 fc_add_gui_test(GuiServeFieldsTypedBrowser_tests_run serve-fields-typed-browser.py
                 --timeout 400)
+# And a sheet's cells there, by the number setting (register 1730); skips as that
+fc_add_gui_test(GuiServeSheetTypedBrowser_tests_run serve-sheet-typed-browser.py
+                --timeout 400)
 # And the older panels, Sections, Filling and GeomFillSurface: made from a
 # browser's connection, OK refused without a dialog, Cancel.
 fc_add_gui_test(GuiServeSurfacePanels_tests_run serve-surface-panels.py
@@ -3910,6 +3913,16 @@ fc_add_gui_test(GuiFormulaInAnOlderField_tests_run
 # (register 1730)
 fc_add_gui_test(GuiFormulasByTheNumberSetting_tests_run
                 formulas-by-the-number-setting.py
+                --timeout 200)
+
+# A sheet's cells by the number setting, and what is refused in them (register 1730)
+fc_add_gui_test(GuiSheetsByTheNumberSetting_tests_run
+                sheets-by-the-number-setting.py
+                --timeout 200)
+
+# The same from a browser: a field's formula and a sheet's cells (register 1730)
+fc_add_gui_test(GuiServeFormulasByTheNumberSetting_tests_run
+                serve-formulas-by-the-number-setting.py
                 --timeout 200)
 
 # A field nobody typed in gives back the value it was given, not the digits it

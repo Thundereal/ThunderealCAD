@@ -46,12 +46,14 @@
 #include <Base/Tools.h>
 
 #include <Gui/ExpressionCompleter.h>
+#include <Gui/FieldGuard.h>
 #include <Gui/SceneControl.h>
 #include <Gui/Renderer/SceneServer.h>
 
 #include <Mod/Spreadsheet/App/Cell.h>
 #include <Mod/Spreadsheet/App/Sheet.h>
 
+#include "CellText.h"
 #include "SheetControl.h"
 #include "SheetModel.h"
 
@@ -212,9 +214,9 @@ QJsonObject describeCell(const Feed& feed, CellAddress address)
     // What the desktop shows in the cell, and what an editor opens with.
     c[QLatin1String("t")] =
         feed.model->data(index, Qt::DisplayRole).toString();
-    std::string content;
-    if (cell && cell->getStringContent(content))
-        c[QLatin1String("f")] = QString::fromStdString(content);
+    const QString content = shownContent(feed.sheet, address);
+    if (!content.isEmpty())
+        c[QLatin1String("f")] = content;
 
     const QVariant align = feed.model->data(index, Qt::TextAlignmentRole);
     if (align.isValid()) {
@@ -341,6 +343,7 @@ QJsonObject sheetGet(const QJsonObject& req, const std::string& boundDoc)
     for (const auto& [row, height] : sheet->getRowHeights())
         heights[QString::number(row)] = height;
     reply[QLatin1String("rowH")] = heights;
+    reply[QLatin1String("decimal")] = Gui::shownFormula("0.5").mid(1, 1);
     return reply;
 }
 
@@ -396,7 +399,11 @@ QJsonObject sheetSet(const QJsonObject& req, const std::string& boundDoc)
     const QJsonValue contentValue = req.value(QLatin1String("content"));
     QString content;
     if (contentValue.isString()) {
-        content = contentValue.toString();
+        // typed by a person, by the number setting
+        QString refusal;
+        content = storedContent(sheet, address, contentValue.toString(), refusal);
+        if (!refusal.isEmpty())
+            return Gui::sceneControlError(id, "EditFailed", refusal);
     }
     else if (contentValue.isBool()) {
         content = contentValue.toBool() ? QStringLiteral("1")
@@ -448,6 +455,32 @@ QJsonObject sheetSet(const QJsonObject& req, const std::string& boundDoc)
 
 }  // namespace
 
+/// A cell's content as typed by the number setting, and as it would be stored
+/// (CellText.h). NOT mutating: for the page's own preview, which reads the
+/// stored form.
+QJsonObject sheetRead(const QJsonObject& req, const std::string& boundDoc)
+{
+    QJsonObject error;
+    Sheet* sheet = resolveSheet(req, boundDoc, error);
+    if (!sheet)
+        return error;
+    const QJsonValue id = req.value(QLatin1String("id"));
+    const QString cellName = req.value(QLatin1String("cell")).toString();
+    CellAddress address(cellName.toUtf8().constData());
+    if (!address.isValid())
+        return Gui::sceneControlError(id, "BadRequest",
+                                      QStringLiteral("bad cell address '%1'").arg(cellName));
+    QString refusal;
+    const QString stored = storedContent(
+        sheet, address, req.value(QLatin1String("text")).toString(), refusal);
+    QJsonObject reply;
+    reply[QLatin1String("id")] = id;
+    reply[QLatin1String("ok")] = true;
+    reply[QLatin1String("stored")] = stored;
+    reply[QLatin1String("refusal")] = refusal;
+    return reply;
+}
+
 /// Completion for a cell's content (docs/Sandbox.md 7.25, 7.26): the
 /// same shape as widgets.complete, on a completer built for the request
 /// with the sheet as its owner -- the desktop's SheetTableView does the
@@ -486,6 +519,7 @@ void SpreadsheetGui::installSheetControlOps()
     Gui::registerSceneControlOp(QLatin1String("sheet.list"), false, sheetList);
     Gui::registerSceneControlOp(QLatin1String("sheet.get"), false, sheetGet);
     Gui::registerSceneControlOp(QLatin1String("sheet.set"), true, sheetSet);
+    Gui::registerSceneControlOp(QLatin1String("sheet.read"), false, sheetRead);
     Gui::registerSceneControlOp(QLatin1String("sheet.complete"), false, sheetComplete);
 
     // A feed holds the sheet by raw pointer (and a SheetModel subscribed

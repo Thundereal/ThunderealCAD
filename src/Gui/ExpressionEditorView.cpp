@@ -232,6 +232,8 @@ ExpressionText::inDocumentOrder(const std::vector<App::DocumentObject*>& objs)
     return res;
 }
 
+// As it is stored, with a point whatever decimal sign is set: the text goes from one
+// computer to another, and it holds programs
 std::string ExpressionText::dump(const std::vector<App::DocumentObject*>& objs)
 {
     std::ostringstream ss;

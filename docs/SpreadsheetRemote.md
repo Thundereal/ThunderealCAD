@@ -150,6 +150,12 @@ cannot enumerate candidates (the document world lives on the host and
 churns with every recompute), and a completion query is tiny and
 latency-tolerant behind a typing debounce.
 
+- `sheet.read { doc, obj, cell, text }` -> `{ stored, refusal }`: a
+  content as a person types it, by the host's number setting, and as it
+  would be stored, with a point (register 1730). Writes nothing; the
+  page asks it for its own preview where the decimal sign, `decimal` in
+  the answer of `sheet.get`, is no point. `sheet.set` reads a string the
+  same way, and refuses with the same sentence.
 - `sheet.complete { doc, obj, text, pos }` -> the host runs
   `ExpressionTokenizer::perform`, then enumerates ONE level of the
   same sources the desktop model walks, capped, and answers

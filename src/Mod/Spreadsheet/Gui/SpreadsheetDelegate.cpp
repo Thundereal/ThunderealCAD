@@ -29,6 +29,7 @@
 # include <QPushButton>
 # include <QComboBox>
 # include <QPainter>
+# include <QPointer>
 # include <QCheckBox>
 # include <QHBoxLayout>
 # include <QToolTip>
@@ -39,10 +40,12 @@
 #include "../App/Cell.h"
 #include "SpreadsheetDelegate.h"
 #include "LineEdit.h"
+#include "CellText.h"
 #include <App/DocumentObject.h>
 #include <App/ExpressionParser.h>
 #include <Mod/Spreadsheet/App/Sheet.h>
 #include <Gui/ExpressionCompleter.h>
+#include <Gui/FieldGuard.h>
 #include <Gui/MainWindow.h>
 #include <Gui/MetaTypes.h>
 #include <Gui/QuantitySpinBox.h>
@@ -145,6 +148,7 @@ QWidget* SpreadsheetDelegate::createEditor(QWidget* parent,
     SpreadsheetGui::TextEdit *editor = new SpreadsheetGui::TextEdit(parent);
     lastEditor = editor;
 
+    editor->cell = index;
     editor->setDocumentObject(sheet);
     connect(editor, &SpreadsheetGui::TextEdit::finishedWithKey,
             this, &SpreadsheetDelegate::onEditorFinishedWithKey);
@@ -158,7 +162,7 @@ void SpreadsheetDelegate::commitAndCloseEditor()
     if(editor) {
         if(!updating)
             Q_EMIT commitData(editor);
-        if(editor->objectName().isEmpty())
+        if(editor->objectName().isEmpty() && !Gui::FieldGuard::isRefused(editor))
             Q_EMIT closeEditor(editor);
         return;
     }
@@ -197,7 +201,9 @@ void SpreadsheetDelegate::setEditorData(QWidget *editor,
 
     QVariant data = index.model()->data(index, Qt::EditRole);
     if (auto edit = qobject_cast<TextEdit*>(editor)) {
-        edit->setPlainText(data.toString());
+        edit->setPlainText(edit->cell.isValid()
+                               ? shownContent(sheet, App::CellAddress(index.row(), index.column()))
+                               : data.toString());
         if (lastEditor == edit) {
             lastEditor = nullptr;
             if (edit->blockCount() == 1) {
@@ -318,7 +324,16 @@ void SpreadsheetDelegate::setModelData(QWidget* editor,
 
     auto edit = qobject_cast<TextEdit *>(editor);
     if (edit) {
-        model->setData(index, edit->toPlainText());
+        QString text = edit->toPlainText();
+        if (edit->cell.isValid()) {
+            QString refusal;
+            text = storedContent(sheet, App::CellAddress(index.row(), index.column()), text, refusal);
+            if (!refusal.isEmpty()) {
+                Gui::FieldGuard::mark(edit, refusal);
+                return;
+            }
+        }
+        model->setData(index, text);
         return;
     }
     if (auto colorButton = qobject_cast<Gui::ColorButton*>(editor)) {
@@ -361,7 +376,11 @@ void SpreadsheetDelegate::setModelData(QWidget* editor,
 
 void SpreadsheetDelegate::onEditorFinishedWithKey(int key, Qt::KeyboardModifiers modifiers)
 {
+    QPointer<QWidget> editor(qobject_cast<QWidget*>(sender()));
     commitAndCloseEditor();
+    if (editor && Gui::FieldGuard::isRefused(editor)) {
+        return;
+    }
     Q_EMIT finishedWithKey(key, modifiers);
 }
 

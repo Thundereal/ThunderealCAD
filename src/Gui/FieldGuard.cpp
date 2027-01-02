@@ -52,6 +52,8 @@ QString Gui::refusedSigns(const QString& text, const QLocale& locale, bool whole
         QStringLiteral("(?<![A-Za-z0-9_.,])(?:[0-9][0-9.,]*[.,][0-9.,]*|[.,][0-9][0-9.,]*)"));
     for (auto it = number.globalMatch(text); it.hasNext();) {
         QString typed = it.next().captured();
+        static const QRegularExpression ending(QStringLiteral("(?<=[.,])([0-9]+)[.,]$"));
+        typed.replace(ending, QStringLiteral("\\1"));  // 1.5 of (1.5, 2)
         if (!whole && !typed.contains(other)) {
             continue;
         }
@@ -101,9 +103,9 @@ static char formulaSign()
     return QLocale().decimalPoint() == QLatin1String(",") ? ',' : '.';
 }
 
-QString Gui::shownFormula(const std::string& stored)
+QString Gui::shownFormula(const std::string& stored, std::size_t* position)
 {
-    return QString::fromStdString(App::FormulaText::toShown(stored, formulaSign()));
+    return QString::fromStdString(App::FormulaText::toShown(stored, formulaSign(), position));
 }
 
 QString Gui::storedFormula(const QString& typed, QString& refusal)
@@ -173,6 +175,20 @@ static bool isFormula(const QString& typed)
     return name.match(typed).hasMatch();
 }
 
+/// Whether a text is read once the signs of its numbers are: 2 * (1,5 + 3), not
+/// min(1,5; 2), as no field without a formula of its own takes that
+static bool isReadBesidesSigns(QString typed)
+{
+    static const QRegularExpression number(QStringLiteral("[0-9]*[.,][0-9.,]*"));
+    try {
+        Base::Quantity::parse(typed.replace(number, QStringLiteral("1")).toStdString());
+        return true;
+    }
+    catch (const Base::Exception&) {
+        return false;
+    }
+}
+
 QString Gui::refusedQuantity(const QString& text,
                              const QLocale& locale,
                              const Base::Unit& unit,
@@ -181,9 +197,12 @@ QString Gui::refusedQuantity(const QString& text,
 {
     const QString typed = text.trimmed();
     const QString generic = FieldGuard::tr("This cannot be read. Write a value like %1").arg(example);
-    if (isFormula(typed)) {
-        return bound ? FieldGuard::tr("A formula begins with an equals sign: =%1").arg(typed)
-                     : generic;
+    if (bound && isFormula(typed)) {
+        return FieldGuard::tr("A formula begins with an equals sign: =%1").arg(typed);
+    }
+    // To mend its signs would not help it
+    if (!bound && typed.contains(QLatin1Char('(')) && !isReadBesidesSigns(typed)) {
+        return generic;
     }
     const QString signs = refusedSigns(typed, locale);
     if (!signs.isEmpty()) {
@@ -467,8 +486,7 @@ public:
     FieldMark(QWidget* field, const QString& says)
         : QWidget(field)
         , field(field)
-        , edit(editOf(field))
-        , typed(edit->text())
+        , typed(textOf(field))
         , hint(new QLabel(says, hostOf(field)))
         , button(defaultOf(field->window()))
     {
@@ -585,7 +603,7 @@ public:
 protected:
     void paintEvent(QPaintEvent* /*event*/) override
     {
-        if (edit->text() != typed) {
+        if (textOf(field) != typed) {
             // a value was set, without a word of Qt's boxes
             QMetaObject::invokeMethod(this, [this]() { dismiss(); }, Qt::QueuedConnection);
             return;
@@ -612,7 +630,15 @@ private:
         return host ? host : field;
     }
 
-    QLineEdit* edit;
+    static QString textOf(const QWidget* field)
+    {
+        if (auto text = qobject_cast<const QPlainTextEdit*>(field)) {
+            return text->toPlainText();
+        }
+        auto line = qobject_cast<const QLineEdit*>(field);
+        return line ? line->text() : editOf(field)->text();
+    }
+
     QString typed;
     QString description;
     QPointer<QLabel> hint;
@@ -774,6 +800,26 @@ QString FieldGuard::sentence(const QWidget* field)
     return isRefused(field) ? field->property("refusal").toString() : QString();
 }
 
+void FieldGuard::mark(QWidget* editor, const QString& sentence)
+{
+    if (isRefused(editor)) {
+        return;
+    }
+    auto mark = new FieldMark(editor, sentence);
+    const auto dismiss = [mark]() { mark->dismiss(); };
+    if (auto text = qobject_cast<QPlainTextEdit*>(editor)) {
+        QObject::connect(text, &QPlainTextEdit::textChanged, mark, dismiss);
+    }
+    else if (auto line = qobject_cast<QLineEdit*>(editor)) {
+        QObject::connect(line, &QLineEdit::textChanged, mark, dismiss);
+    }
+}
+
+void FieldGuard::unmark(const QWidget* editor)
+{
+    clear(editor);
+}
+
 bool FieldGuard::isField(const QWidget* widget)
 {
     return widget && fieldOf(const_cast<QWidget*>(widget)) == widget;
@@ -836,7 +882,8 @@ bool FieldGuard::eventFilter(QObject* obj, QEvent* event)
             if (FieldMark::list().isEmpty() || !obj->isWidgetType()) {
                 break;
             }
-            FieldMark* mark = FieldMark::of(fieldOf(obj));
+            QWidget* field = fieldOf(obj);
+            FieldMark* mark = FieldMark::of(field ? field : static_cast<QWidget*>(obj));
             if (mark) {
                 mark->speak();
             }
@@ -923,8 +970,8 @@ bool FieldGuard::eventFilter(QObject* obj, QEvent* event)
                     plain->giveUp();
                 }
             }
-            if (field) {
-                clear(field);
+            if (!FieldMark::list().isEmpty() && obj->isWidgetType()) {
+                clear(field ? field : static_cast<QWidget*>(obj));
             }
             break;
         }

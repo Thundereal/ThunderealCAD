@@ -1120,7 +1120,9 @@ QVariantMap View::readProperties(QWidget* w, const QStringList& keys)
         if (v.userType() == QMetaType::QIcon || v.userType() == QMetaType::QPixmap
             || v.userType() == QMetaType::QFont)
             continue;
-        if (v.userType() == QMetaType::QByteArray)
+        if (key == QLatin1String("expression"))
+            v = shownFormula(v.toString().toStdString());  // as the field's own line shows it
+        else if (v.userType() == QMetaType::QByteArray)
             v = QString::fromUtf8(v.toByteArray());
         else if (mo->property(idx).isEnumType() || mo->property(idx).isFlagType())
             v = v.toInt();

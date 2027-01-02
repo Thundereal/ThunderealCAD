@@ -50,6 +50,7 @@
 #include "BitmapFactory.h"
 #include "ExpressionBinding.h"
 #include "ExpressionCompleter.h"
+#include "FieldGuard.h"
 #include "Fw/FwImage.h"
 #include "Fw/FwQtView.h"
 #include "Fw/FwPanelMirror.h"
@@ -122,8 +123,12 @@ QJsonObject previewExpression(const QJsonValue& id, const App::ObjectIdentifier&
             // keyboard, not for everyone holding a link.
             App::ExpressionFunctionCallDisabler noCalls(true);
             App::ExpressionSecurity::Runtime::Scope scope("session");
+            QString refusal;
+            const QString stored = storedFormula(text, refusal);
+            if (!refusal.isEmpty())
+                THROWM(Base::ValueError, refusal.toStdString());
             std::shared_ptr<App::Expression> expr(
-                App::Expression::parse(obj, text.toUtf8().constData()));
+                App::Expression::parse(obj, stored.toUtf8().constData()));
             if (!expr)
                 THROWM(Base::RuntimeError, "not an expression");
             const std::string invalid = obj->ExpressionEngine.validateExpression(path, expr);
@@ -133,7 +138,7 @@ QJsonObject previewExpression(const QJsonValue& id, const App::ObjectIdentifier&
             if (auto number = dynamic_cast<App::NumberExpression*>(value.get()))
                 result = QString::fromStdString(number->getQuantity().getUserString());
             else if (value)
-                result = QString::fromStdString(value->toString());
+                result = shownFormula(value->toString());
         }
         catch (App::ExpressionFunctionDisabledException&) {
             severity = QStringLiteral("warning");
@@ -776,8 +781,12 @@ void Gui::installSceneWidgetOps()
             if (!text.trimmed().isEmpty()) {
                 // parse() hands back an App::ExpressionPtr, not a raw
                 // pointer; the document wants a shared one.
+                QString refusal;
+                const QString stored = storedFormula(text, refusal);
+                if (!refusal.isEmpty())
+                    THROWM(Base::ValueError, refusal.toStdString());
                 App::ExpressionPtr parsed(
-                    App::Expression::parse(obj, text.toUtf8().constData()));
+                    App::Expression::parse(obj, stored.toUtf8().constData()));
                 if (!parsed)
                     THROWM(Base::RuntimeError, "not an expression");
                 expr = std::move(parsed);

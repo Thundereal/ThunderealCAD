@@ -34,11 +34,13 @@
 #include <Base/UnitsApi.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
+#include <Gui/FieldGuard.h>
 #include <Mod/Spreadsheet/App/Sheet.h>
 #include <Mod/Spreadsheet/App/SheetParams.h>
 #include <Mod/Spreadsheet/App/Cell.h>
 #include <Mod/Spreadsheet/App/Utils.h>
 
+#include "CellText.h"
 #include "SheetModel.h"
 
 
@@ -94,9 +96,10 @@ QString unreadableToolTip(const Cell* cell)
     QString line;
     QString found;
     if (lines.size() >= 3 && lines[lines.size() - 2].trimmed() == "v") {
-        const int column = lines[lines.size() - 2].indexOf('v');
-        const QByteArray& formula = lines.back();
-        line = QString::fromUtf8(formula);
+        std::size_t place = lines[lines.size() - 2].indexOf('v');
+        line = Gui::shownFormula(lines.back().toStdString(), &place);
+        const QByteArray formula = line.toUtf8();
+        const auto column = qsizetype(place);
         mark = QString(QString::fromUtf8(formula.left(column)).size(), QLatin1Char(' '))
             + QLatin1Char('v');
         const QString rest = QString::fromUtf8(formula.mid(column));
@@ -329,9 +332,9 @@ QVariant SheetModel::data(const QModelIndex& index, int role) const
                 return QVariant::fromValue(
                     QString::fromUtf8("#ERR: %1").arg(Tools::fromStdString(cell->getException())));
 #else
-                std::string str;
-                if (cell->getStringContent(str)) {
-                    return QVariant::fromValue(QString::fromUtf8(str.c_str()));
+                const QString str = shownContent(sheet, CellAddress(row, col));
+                if (!str.isEmpty()) {
+                    return QVariant::fromValue(str);
                 }
                 return QVariant::fromValue(QString::fromUtf8("#ERR"));
 #endif
@@ -447,7 +450,7 @@ QVariant SheetModel::data(const QModelIndex& index, int role) const
                             // If it's just a simple value, display the new value, but still
                             // format it as a pending value to indicate to the user that
                             // a recompute is needed
-                            return QVariant(QString::fromUtf8(str.c_str()));
+                            return QVariant(shownContent(sheet, CellAddress(row, col)));
                         }
                     }
                     else {
@@ -571,7 +574,7 @@ QVariant SheetModel::data(const QModelIndex& index, int role) const
                 // A plain number has no unit to convert: a display unit does
                 // not apply to it (register 809).
                 if (!isInteger) {
-                    v = QLocale::system().toString(d, 'f', Base::UnitsApi::getDecimals());
+                    v = QLocale().toString(d, 'f', Base::UnitsApi::getDecimals());
                     // v = QString::number(d);
                 }
                 else {

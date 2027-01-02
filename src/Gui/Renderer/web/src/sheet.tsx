@@ -16,7 +16,8 @@ import { createEffect, createMemo, createSignal, For, onCleanup, Show } from 'so
 import type { Accessor } from 'solid-js';
 
 import {
-  onConnection, onSheetChanged, sheetComplete, sheetGet, sheetList, sheetSet,
+  onConnection, onSheetChanged, sheetComplete, sheetGet, sheetList, sheetRead,
+  sheetSet,
   type SheetCell, type SheetData, type SheetEntry,
 } from './control';
 import { draggable, fitOnScreen, loadPos, posStyle, type Pos } from './panel';
@@ -60,17 +61,18 @@ function unitLabel(signature: number[]): string {
 
 /// Render a wire value the way a cell shows it. Not the host's formatter --
 /// see the preview styling, which says so.
-function formatWire(value: WireValue): string {
+function formatWire(value: WireValue, decimal = '.'): string {
+  const fixed = (v: number) => v.toFixed(2).replace('.', decimal);
   if (value === null || value === undefined) return '';
   if (typeof value === 'number') {
-    return Number.isInteger(value) ? String(value) : value.toFixed(2);
+    return Number.isInteger(value) ? String(value) : fixed(value);
   }
   if (typeof value === 'boolean') return value ? 'true' : 'false';
   if (typeof value === 'string') return value;
   const tagged = value as any;
   if (tagged.t === 'quantity') {
     const unit = unitLabel(tagged.u ?? []);
-    return tagged.v.toFixed(2) + (unit ? ' ' + unit : '');
+    return fixed(tagged.v) + (unit ? ' ' + unit : '');
   }
   return JSON.stringify(value);
 }
@@ -168,12 +170,25 @@ export function SheetPanel(props: SheetPanelProps) {
   /// the host last sent. Pack-first (sec 7.3): every identifier is
   /// pre-resolved here, so the image never reaches back for anything --
   /// which is exactly why it can run in a browser with no bridge.
+  let previewed = 0;
   const previewEdit = (address: string, content: string) => {
+    const turn = ++previewed;
+    const d = data();
+    if (!sandbox() || !d) return;
+    if (!content.startsWith('=')) { setPreview(null); return; }
+    if ((d.decimal ?? '.') === '.') { previewStored(address, content); return; }
+    // The sandbox reads formulas as they are stored; the host knows how the
+    // person writes them.
+    sheetRead(d.obj, address, content, props.doc()).then((read) => {
+      if (turn !== previewed || editing() !== address) return;
+      if (read.refusal) setPreview({ address, text: read.refusal, error: true });
+      else previewStored(address, read.stored);
+    }).catch(() => { if (turn === previewed) setPreview(null); });
+  };
+  const previewStored = (address: string, content: string) => {
     const img = sandbox();
     const d = data();
     if (!img || !d) return;
-    if (!content.startsWith('=')) { setPreview(null); return; }
-
     const bindings: Record<string, WireValue> = {};
     for (const cell of d.cells) {
       if (cell.a !== address && cell.wv !== undefined) bindings[cell.a] = cell.wv;
@@ -181,7 +196,7 @@ export function SheetPanel(props: SheetPanelProps) {
     try {
       const reply = img.evalExpression(content.slice(1), bindings);
       setPreview(reply.ok
-        ? { address, text: formatWire(reply.val), error: false }
+        ? { address, text: formatWire(reply.val, d.decimal), error: false }
         : { address, text: reply.msg.split('\n')[0], error: true });
     } catch {
       setPreview(null);          // a broken image must not break editing
@@ -315,6 +330,13 @@ export function SheetPanel(props: SheetPanelProps) {
       setError(e?.code === 'ViewOnly'
         ? 'the host has disabled editing'
         : (e?.message ?? 'the edit was refused'));
+      // What was typed stays to be mended; Esc gives it up.
+      if (e?.code === 'EditFailed' && !editing()) {
+        setSelected(address);
+        setEditText(text);
+        setEditing(address);
+        queueMicrotask(() => inputRef?.focus());
+      }
     }
   };
 

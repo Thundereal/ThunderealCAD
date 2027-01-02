@@ -58,6 +58,8 @@ SET(SpreadsheetGui_SRCS
     DlgSettings.ui
     DlgSettingsImp.cpp
     DlgSettingsImp.h
+    CellText.h
+    CellText.cpp
     LineEdit.h
     LineEdit.cpp
     ViewProviderSpreadsheet.cpp

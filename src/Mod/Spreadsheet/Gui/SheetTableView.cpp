@@ -46,6 +46,7 @@
 #include <Base/Writer.h>
 #include <Gui/Application.h>
 #include <Gui/CommandT.h>
+#include <Gui/FieldGuard.h>
 #include <Gui/MainWindow.h>
 #include <Gui/OverlayScrollBars.h>
 #include <Gui/Tools.h>
@@ -1531,6 +1532,19 @@ void SheetTableView::mousePressEvent(QMouseEvent* event)
 
 void SheetTableView::closeEditor(QWidget * editor, QAbstractItemDelegate::EndEditHint hint)
 {
+    if (hint != QAbstractItemDelegate::RevertModelCache && Gui::FieldGuard::isRefused(editor)) {
+        // The cell keeps what was typed until it is mended or given up with Esc. Who
+        // turned to another cell is led back, once that is done
+        QPointer<QWidget> held(editor);
+        QTimer::singleShot(0, this, [this, held]() {
+            auto edit = qobject_cast<SpreadsheetGui::TextEdit*>(held);
+            if (edit && hasFocus() && Gui::FieldGuard::isRefused(edit)) {
+                setCurrentIndex(edit->cell);
+                edit->setFocus();
+            }
+        });
+        return;
+    }
     if (qobject_cast<SpreadsheetGui::TextEdit*>(editor)
             || !qobject_cast<QPushButton*>(editor))
     {

@@ -7,14 +7,18 @@
 #   - the dialog opened again, the older field, the property view and the tool tip in
 #     the list of constraints show it by the setting;
 #   - the sign that is not set is refused with what to write, and the dialog's OK is
-#     off; so is a comma behind a number that has one.
+#     off; so is a comma behind a number that has one;
+#   - the editor of a generic pattern and the history of a field do the same; the
+#     history gives the same formula each time it is opened;
+#   - a formula a script set is the same to the byte after OK on what nobody changed;
+#   - a field without a formula names the sign only where the text is read with it.
 
 import os
 import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
@@ -215,13 +219,162 @@ def the_sketch(language, doc):
     wait(200)
 
 
+def the_pattern(language, doc):
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = body.newObject("PartDesign::AdditiveBox", "First")
+    pattern = body.newObject("PartDesign::GenericPattern", "Pattern")
+    pattern.OriginalSubs = [(box, [""])]
+    doc.recompute()
+    FreeCADGui.getDocument(doc.Name).setEdit(pattern)
+    wait(500)
+    edits = [
+        w
+        for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QPlainTextEdit)
+        if w.objectName() == "editExpression" and w.isVisible()
+    ]
+    check("%s, the pattern: its editor is there" % language, len(edits) == 1, len(edits))
+    comma = language == "German"
+    typed = (
+        "list(create(<<matrix>>); create(<<matrix>>; 1; 0; 0; 1,5; 0; 1))"
+        if comma
+        else "list(create(<<matrix>>), create(<<matrix>>, 1, 0, 0, 1.5, 0, 1))"
+    )
+    stored = "list(create(<<matrix>>), create(<<matrix>>, 1, 0, 0, 1.5, 0, 1))"
+    type_formula(edits[0], typed)
+    check("%s, the pattern: stored" % language, formulas(pattern) == [stored], formulas(pattern))
+    FreeCADGui.getDocument(doc.Name).resetEdit()
+    wait(200)
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+    FreeCADGui.getDocument(doc.Name).setEdit(pattern)
+    wait(500)
+    shown = [
+        w.toPlainText()
+        for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QPlainTextEdit)
+        if w.objectName() == "editExpression" and w.isVisible()
+    ]
+    check("%s, the pattern again: shown" % language, shown == [typed], shown)
+    FreeCADGui.getDocument(doc.Name).resetEdit()
+    wait(200)
+
+
+def the_history(language, box):
+    shown = SETTINGS[language][1]
+    window, field, _ = window_with("Gui::PrefQuantitySpinBox", box)
+    field.setProperty("prefEntry", "Length")
+    field.setProperty("prefPath", "Mod/Test/Formulas" + language)
+    box.setExpression("Length", STORED)
+    wait(100)
+
+    def choose(text):
+        """What the menu had, and the entry that reads so pressed"""
+        seen = []
+
+        def press():
+            menu = QtWidgets.QApplication.activePopupWidget()
+            if not menu:
+                return
+            for action in menu.actions():
+                seen.append(action.text())
+            for action in menu.actions():
+                if action.text() == text:
+                    menu.setActiveAction(action)
+                    QTest.keyClick(menu, Qt.Key_Return)
+                    return
+            menu.close()
+
+        QtCore.QTimer.singleShot(300, press)
+        at = field.rect().center()
+        event = QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Mouse, at, field.mapToGlobal(at))
+        QtWidgets.QApplication.sendEvent(field, event)
+        wait(100)
+        return [t for t in seen if t.startswith("=")]
+
+    save = QtCore.QCoreApplication.translate("Gui::PrefQuantitySpinBox", "Save value")
+    choose(save)
+    for turn in ("first", "second"):
+        box.setExpression("Length", None)
+        wait(100)
+        seen = choose("=" + shown)
+        check("%s, the history, the %s time: shown" % (language, turn), seen == ["=" + shown], seen)
+        check(
+            "%s, the history, the %s time: stored" % (language, turn),
+            formulas(box) == [STORED],
+            formulas(box),
+        )
+    window.close()
+
+
+def untouched(language, box):
+    for text in ("min(1.5, 2) * 1 mm", "min(Other.Radius * 1.5, 7 mm)"):
+        box.setExpression("Length", text)
+        box.Document.recompute()
+        before = formulas(box)
+        window, field, _ = window_with("Gui::QuantitySpinBox", box)
+        box.Document.saveAs(os.path.join(OUT, "untouched.FCStd"))  # not marked changed now
+        edit, msg, ok = open_formula(field)
+        QTest.mouseClick(ok, Qt.LeftButton)
+        wait(200)
+        check(
+            "%s, %s by a script, OK without a change: the same to the byte" % (language, text),
+            formulas(box) == before and len(before) == 1,
+            (before, formulas(box)),
+        )
+        note(
+            "INFO %s, the document is marked changed after that: %s"
+            % (language, FreeCADGui.getDocument(box.Document.Name).Modified)
+        )
+        window.close()
+
+
+def without_formula(language, _):
+    """A field bound to nothing takes sums, and a root, but no min(): what it says to
+    write is taken when it is written, and no mended sign is offered where none helps"""
+    comma = language == "German"
+    example = "7,00 mm" if comma else "7.00 mm"
+    for kind in ("Gui::QuantitySpinBox", "Gui::InputField"):
+        dialog = QtWidgets.QDialog(FreeCADGui.getMainWindow())
+        layout = QtWidgets.QVBoxLayout(dialog)
+        field = FreeCADGui.UiLoader().createWidget(kind, dialog)
+        other = QtWidgets.QLineEdit(dialog)
+        layout.addWidget(field)
+        layout.addWidget(other)
+        field.setProperty("unit", "mm")
+        dialog.show()
+        dialog.activateWindow()
+        wait(150)
+        line = field if kind == "Gui::InputField" else field.findChild(QtWidgets.QLineEdit)
+
+        def typed(text):
+            line.setFocus()
+            field.setProperty("rawValue", 7.0)
+            wait(30)
+            line.selectAll()
+            QTest.keyClicks(line, text)
+            QTest.keyClick(line, Qt.Key_Tab)
+            wait(100)
+            return line.property("refusal") or field.property("refusal") or ""
+
+        where = "%s, %s without a formula" % (language, kind[5:])
+        for text in ("min(1.5, 2)", "min(1,5; 2)", "=min(1.5, 2)", "=min(1,5; 2)", "2 * min(1,5; 2)"):
+            says = typed(text)
+            check("%s, %s: a value is asked for" % (where, text), says.endswith(" " + example), says)
+        wrong, right = ("1.5", "1,5") if comma else ("1,5", "1.5")
+        for text, value in (("(%s + 2) * 3", 10.5), ("sqrt(%s)", 1.5**0.5), ("%s * 2", 3.0)):
+            says = typed(text % wrong)
+            check("%s, %s: the sign is named" % (where, text % wrong), says.endswith(": " + right), says)
+            says = typed(text % right)
+            got = field.property("rawValue")
+            check("%s, %s: taken" % (where, text % right), not says and abs(got - value) < 0.01, (says, got))
+        dialog.close()
+
+
 def run():
     general = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/General")
     for language in SETTINGS:
         general.SetString("Language", language)
         general.SetInt("UseLocaleFormatting", 1)
         wait(400)  # the numbers follow a moment later
-        for part in (the_dialog, the_older_field, the_property_view, the_sketch):
+        for part in PARTS:
             doc = FreeCAD.newDocument("Formulas")
             doc.addObject("Part::Cylinder", "Other").Radius = 4.0
             box = doc.addObject("Part::Box", "Box")
@@ -229,7 +382,7 @@ def run():
                 box.setExpression("Length", STORED)
             doc.recompute()
             try:
-                part(language, doc if part is the_sketch else box)
+                part(language, doc if part in (the_sketch, the_pattern) else box)
             except Exception:
                 where = "%s, %s" % (language, part.__name__)
                 note("FAIL %s | %s" % (where, traceback.format_exc().replace("\n", " / ")))
@@ -239,6 +392,18 @@ def run():
             # the next language is told to all there are
             QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
             FreeCAD.closeDocument(doc.Name)
+
+
+PARTS = (
+    the_dialog,
+    the_older_field,
+    the_property_view,
+    the_sketch,
+    the_pattern,
+    the_history,
+    untouched,
+    without_formula,
+)
 
 
 def main():

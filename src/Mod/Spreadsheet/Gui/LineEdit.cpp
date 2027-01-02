@@ -30,6 +30,8 @@
 
 #include <Base/Console.h>
 
+#include <Gui/FieldGuard.h>
+
 #include "LineEdit.h"
 
 
@@ -81,6 +83,11 @@ void TextEdit::finishEditing()
     if (int key = lastKeyPressed) {
         lastKeyPressed = 0;
         Q_EMIT finishedWithKey(key, lastModifiers);
+    }
+    if (hasFocus() && Gui::FieldGuard::isRefused(this)) {
+        // what was typed stays to be mended
+        filtering = true;
+        qApp->installEventFilter(this);
     }
 }
 

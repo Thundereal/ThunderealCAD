@@ -2129,7 +2129,7 @@ QVariant Cell::getDisplayData(bool silent) const {
             q = qvariant_cast<Base::Quantity>(iter.value());
 
         if(displayUnitApplies(q.getUnit())) {
-            QString number = QLocale::system().toString(
+            QString number = QLocale().toString(
                     q.getValue() / displayUnit.scaler,'f',Base::UnitsApi::getDecimals());
             return number + Base::Tools::fromStdString(" " + displayUnit.stringRep);
         }

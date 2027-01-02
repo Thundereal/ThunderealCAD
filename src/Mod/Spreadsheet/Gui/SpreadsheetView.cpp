@@ -43,6 +43,7 @@
 #include <Gui/Command.h>
 #include <Gui/CommandT.h>
 #include <Gui/Document.h>
+#include <Gui/FieldGuard.h>
 #include <Gui/FileDialog.h>
 #include <Gui/MainWindow.h>
 #include <Gui/MDIViewPy.h>
@@ -51,6 +52,7 @@
 #include <Mod/Spreadsheet/App/Sheet.h>
 #include <Mod/Spreadsheet/App/SheetPy.h>
 
+#include "CellText.h"
 #include "LineEdit.h"
 #include "SpreadsheetDelegate.h"
 #include "SpreadsheetView.h"
@@ -124,7 +126,18 @@ SheetView::SheetView(Gui::Document* pcDocument, App::DocumentObject* docObj, QWi
             ui->cells,
             &SheetTableView::finishEditWithMove);
     connect(ui->cellContent, &ExpressionLineEdit::returnPressed, this, [this]() {
-        confirmContentChanged(ui->cellContent->text(), Qt::UserRole);
+        const QModelIndex i = ui->cells->currentIndex();
+        if (!i.isValid()) {
+            return;
+        }
+        QString refusal;
+        const QString text = storedContent(
+            sheet, CellAddress(i.row(), i.column()), ui->cellContent->text(), refusal);
+        if (!refusal.isEmpty()) {
+            FieldGuard::mark(ui->cellContent, refusal);
+            return;
+        }
+        confirmContentChanged(text, Qt::UserRole);
     });
     connect(ui->cellAlias, &ExpressionLineEdit::returnPressed, this, [this]() {
         confirmAliasChanged(ui->cellAlias->text());
@@ -323,11 +336,8 @@ void SheetView::updateContentLine()
     QModelIndex i = ui->cells->currentIndex();
 
     if (i.isValid()) {
-        std::string str;
-        if (const auto* cell = sheet->getCell(CellAddress(i.row(), i.column()))) {
-            (void)cell->getStringContent(str);
-        }
-        ui->cellContent->setText(QString::fromUtf8(str.c_str()));
+        FieldGuard::unmark(ui->cellContent);
+        ui->cellContent->setText(shownContent(sheet, CellAddress(i.row(), i.column())));
         ui->cellContent->setEnabled(true);
 
         // Update completer model; for the time being, we do this by setting the document object of

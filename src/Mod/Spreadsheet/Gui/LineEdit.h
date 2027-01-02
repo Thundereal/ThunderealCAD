@@ -24,6 +24,7 @@
 #define LINEEDIT_H
 
 #include <Gui/ExpressionCompleter.h>
+#include <QPersistentModelIndex>
 #include <QWidget>
 
 
@@ -56,6 +57,9 @@ public:
     void keyPressEvent(QKeyEvent *) override;
     bool eventFilter(QObject *, QEvent *) override;
     void finishEditing();
+
+    /// The cell whose content is typed here; none for a label, whose text it is
+    QPersistentModelIndex cell;
 
 Q_SIGNALS:
     void finishedWithKey(int key, Qt::KeyboardModifiers modifiers);

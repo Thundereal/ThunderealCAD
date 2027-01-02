@@ -75,7 +75,10 @@ def added_while(button, text, own_min):
     the button's least width once its blinking has ended"""
     name = "a label added while it shows '%s': " % text
     button.click()
-    end = time.time() + 3
+    end = time.time() + 4
+    # from the text's beginning: one it shows already may be over at once
+    while button.text() == text and time.time() < end:
+        settle(0.02)
     while button.text() != text and time.time() < end:
         settle(0.02)
     form = button.parentWidget()

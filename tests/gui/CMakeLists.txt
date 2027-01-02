@@ -5061,6 +5061,12 @@ fc_add_gui_test(GuiRealisticLookSettings_tests_run
                 realistic-look-settings.py
                 --timeout 120)
 
+# A saved view has its choices from lists also after the file was opened again,
+# which has their numbers and not the names (1739).
+fc_add_gui_test(GuiSavedViewKeepsItsChoices_tests_run
+                saved-view-keeps-its-choices.py
+                --timeout 120)
+
 # A served page that sets Render_PBR gets the look of the realistic shading, and
 # keeps what it had set (1655).
 fc_add_gui_test(GuiServeRealisticLook_tests_run

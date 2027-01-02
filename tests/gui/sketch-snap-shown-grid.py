@@ -44,7 +44,9 @@ GENERAL = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Sketcher/Gene
 SNAP = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Sketcher/Snap")
 VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 # A wide grid, so that a fifth of its step is some pixels: what a point is moved by
-THRESHOLD = 40
+# The grid counts the screen's pixels, the pointer goes by points: on a screen of 2x
+# the lines stand as many points apart only with twice the pixels.
+THRESHOLD = round(40 * FreeCADGui.getMainWindow().devicePixelRatioF())
 SET = {
     (GENERAL, "Int"): {"GridSizePixelThreshold": THRESHOLD},
     (SNAP, "Bool"): {"Snap": True, "SnapToGrid": True, "SnapToObjects": False},

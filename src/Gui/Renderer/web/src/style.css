@@ -2057,6 +2057,7 @@ select.fc-log-act option { color: #e8e8ea; background: rgb(34, 36, 41); }
 .fc-onview-box.fc-onview-refused { border-color: #ff6b5e; }
 .fc-panel-refusal {
   flex: 1 0 100%;
+  box-sizing: border-box;
   background: #b3261e;
   color: #ffffff;
   border-radius: 3px;

@@ -49,7 +49,9 @@ const puppeteer = require(process.env.PUPPETEER_PATH || 'puppeteer-core');
       const field = document.querySelectorAll(sel)[at];
       if (!field) return null;
       const says = field.closest('.fc-panel-fieldwrap').querySelector('.fc-panel-refusal');
+      const edge = (el) => el.getBoundingClientRect().right;
       return { text: field.value, says: says ? says.textContent : '',
+               over: says ? edge(says) - edge(says.parentElement) : 0,
                red: field.classList.contains('fc-panel-refused') };
     }, FIELDS, place);
   };

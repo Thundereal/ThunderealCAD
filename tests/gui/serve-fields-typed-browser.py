@@ -233,6 +233,8 @@ def verify():
     check("1,5 stays as typed, in red", refused.get("text") == "1,5" and refused.get("red"),
           refused)
     check("the page says what to write", "1.5" in refused.get("says", ""), refused)
+    check("the sentence is no wider than its field's place", refused.get("over", 99) < 0.5,
+          refused.get("over"))
     after = r.get("afterOk") or {}
     check("OK leaves the panel open, the text and the sentence in it",
           r.get("okPressed") and after.get("text") == "1,5" and after.get("says"), after)

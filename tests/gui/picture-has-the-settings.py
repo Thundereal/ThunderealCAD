@@ -11,8 +11,8 @@ compared with the one taken the same way once the view has come to rest. Claims:
 alike, and both differ from the one before the change.
 
 Changes: the environment's intensity; the environment as the background; the shading model
-from Realistic to Classic; the scene light's intensity; the headlight's intensity; the draw
-style; an object's colour; a turn of the camera while the fill light is on, which turns with
+from Realistic to Classic; the scene light's intensity; the edge lines; the look of parts
+without a material; the headlight's intensity; the draw style; an object's colour; a turn of the camera while the fill light is on, which turns with
 it in the scene.
 Ways: saveRenderDump(); saveImage() with each method of the preferences; grab() of the
 viewport and of the window around it.
@@ -132,11 +132,16 @@ def run():
         settle(1.0)
         view.Render_Light = True
         view.Render_PBREnvPreset = 0
+        # Realistic refines a view at rest over some frames: another matter than whether
+        # the setting is in the picture
+        view.Render_TemporalAccum = False
         settle(1.5)
         changes = (
             ("the environment's intensity", setting("Render_PBREnvIntensity"), 0.4, 1.6),
             ("the environment as background", setting("Render_PBREnvBackground"), False, True),
             ("the scene light's intensity", setting("Render_LightIntensity"), 0.3, 2.5),
+            ("the edge lines", setting("Render_EdgeLines"), False, True),
+            ("the look of parts without a material", setting("Render_PlainPartLook"), False, True),
             ("an object's colour", colour, (0.8, 0.1, 0.1), (0.1, 0.8, 0.1)),
             ("the draw style", setting("DrawStyle"), "Shaded", "Wireframe"),
             ("the shading model", shading, "Realistic", "Classic"),

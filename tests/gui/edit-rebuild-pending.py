@@ -1094,8 +1094,11 @@ def run():
             check("a picture saved while pending, its wait run out, shows the old picture"
                   " unwashed", same(new_c, face) and same(old_c, face),
                   "%s and %s, before the edit %s" % (new_c, old_c, face))
+        # 1 s, not 0.5: where the picture's own frame is read back, the window waits for the
+        # card, on an Intel UHD 770 with Direct3D 11 for 0.5 s in one save of three (register
+        # 1690, after the release); a window that stands still for the mesh waits seconds
         check("the window stays responsive while the picture waits",
-              took < 0.5 or longest < 0.5, "took %.3f s, longest beat gap %.3f s"
+              took < 1.0 or longest < 1.0, "took %.3f s, longest beat gap %.3f s"
               % (took, longest))
 
     # a claim that ends without its mesh (the helper killed): the build

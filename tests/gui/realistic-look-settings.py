@@ -6,7 +6,7 @@ instead of requiring several tweaks here and their to get it."
 
 Claims:
   - a view that is never switched has no list of the user's values;
-  - Realistic gives the studio, its light, the lamp and the shadow;
+  - Realistic gives the photo studio, its light, the lamp and the shadow;
   - back in Classic every setting is what it was;
   - a value set by hand before or while Realistic is on stays, both ways, also
     one set by hand to what the program comes with;
@@ -40,10 +40,10 @@ LIST = "Render_SetByUser"
 
 # The values of the look the user chose; a literal here on purpose
 LOOK = {
-    "Render_PBREnvPreset": "Studio",
-    "Render_PBREnvIntensity": 0.6,
+    "Render_PBREnvPreset": "Photo studio",
+    "Render_PBREnvIntensity": 1.11,
     "Render_PBREnvBackground": True,
-    "Render_PBREnvBackgroundBrightness": 2.08,
+    "Render_PBREnvBackgroundBrightness": 1.0,
     "Render_PBREnvBlur": 0.6,
     "Render_EdgeLines": False,
     "Render_PlainPartLook": True,
@@ -52,13 +52,13 @@ LOOK = {
     "Render_AOMethod": "GTAO",
     "Render_TemporalAccum": True,
     "Render_Light": True,
-    "Render_LightIntensity": 2.0,
+    "Render_LightIntensity": 0.9,
     "Render_LightColor": (1.0, 1.0, 1.0),
     "Render_LightDirection": (-0.1162, 0.659, -0.7431),
     "RenderShadow_ShowGround": True,
     "RenderShadow_GroundTransparency": 1.0,
-    "RenderShadow_Transparency": 0.45,
-    "RenderShadow_SmoothBorder": 90,
+    "RenderShadow_Transparency": 0.6,
+    "RenderShadow_SmoothBorder": 100,
 }
 
 

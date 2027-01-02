@@ -168,10 +168,12 @@ def run():
         view.ShadingType = "Realistic"
         has = "Render_PBREnvBackgroundBrightness" in view.PropertiesList
         check("a view has the value", has)
-        # Realistic brings a look of its own, with a dimmer studio
+        # Realistic brings a look of its own, and in it the Studio a dimmer light
+        # with a brighter background; the room comes first, what is set by hand
+        # after it stays
+        view.Render_PBREnvPreset = 0
         check("which goes with the look", has and view.Render_PBREnvBackgroundBrightness > 1.0)
         view.Render_PBREnvBackgroundBrightness = 1.0
-        view.Render_PBREnvPreset = 0
         view.Render_PBREnvBackground = True
         view.Render_PBREnvBlur = 0.6
         view.Render_PBREnvIntensity = 1.25

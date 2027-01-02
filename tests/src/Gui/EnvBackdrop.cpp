@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <vector>
@@ -245,6 +246,8 @@ TEST(EnvBackdrop, isTheSameHoweverItIsMade)
 namespace
 {
 
+/// The Studio and the earlier rooms, which files have by their numbers: none of
+/// them may change
 constexpr int Presets = 6;
 
 /// Directions all round, evenly enough
@@ -445,5 +448,99 @@ TEST(EnvRooms, areAsBrightAsEachOther)
         });
         EXPECT_NEAR(seen / count, 0.565, 0.01) << preset;
         EXPECT_NEAR(mirrored / count, preset == 0 ? 0.670 : 0.565, 0.01) << preset;
+    }
+}
+
+// The rooms Realistic offers beside the Studio (1720). By their numbers here,
+// as a file has them.
+namespace
+{
+
+constexpr int PhotoStudio = 6, LightTent = 7, Overcast = 8, Interior = 9, Sunset = 10;
+
+float encoded(float c)
+{
+    return c <= 0.0031308F ? 12.92F * c : 1.055F * std::pow(c, 1.0F / 2.4F) - 0.055F;
+}
+
+/// The sRGB level a place of the room has behind the model, as the look draws
+/// it: at the room's own intensity
+std::array<int, 3> levelSeen(int preset, float strength, float azimuth, float elevation)
+{
+    float out[3];
+    Render::envBackdropProcedural(preset, towards(azimuth, elevation).at, out);
+    std::array<int, 3> level {};
+    for (int c = 0; c < 3; ++c) {
+        level[c] = static_cast<int>(std::lround(255.0F * encoded(out[c] * strength)));
+    }
+    return level;
+}
+
+}  // namespace
+
+TEST(EnvRooms, theNewOnesAreAsBrightAsTheStudio)
+{
+    for (int preset = PhotoStudio; preset <= Sunset; ++preset) {
+        double mirrored = 0.0;
+        int count = 0;
+        allRound([&](const float d[3]) {
+            float out[3];
+            Render::envRadianceProcedural(preset, d, out);
+            mirrored += luminance(out);
+            ++count;
+        });
+        EXPECT_NEAR(mirrored / count, 0.670, 0.01) << preset;
+        EXPECT_TRUE(Render::envBackdropDiffers(preset)) << preset;
+    }
+}
+
+// The ground is one light grey whichever way the camera looks down on it
+TEST(EnvRooms, thePhotoStudioHasLightGroundAllRound)
+{
+    const std::array<int, 3> ground {196, 198, 206};
+    for (float azimuth = 0.0F; azimuth < 360.0F; azimuth += 15.0F) {
+        for (float elevation : {-85.0F, -60.0F, -35.0F, -25.0F}) {
+            EXPECT_EQ(levelSeen(PhotoStudio, 1.11F, azimuth, elevation), ground)
+                << azimuth << ", " << elevation;
+        }
+    }
+}
+
+// The ground straight below, as on the sheet the user chose from
+TEST(EnvRooms, theNewOnesHaveTheGroundOfTheSheet)
+{
+    EXPECT_EQ(levelSeen(LightTent, 0.77F, 0.0F, -60.0F), (std::array<int, 3> {196, 196, 197}));
+    EXPECT_EQ(levelSeen(Overcast, 0.78F, 0.0F, -60.0F), (std::array<int, 3> {146, 148, 150}));
+    EXPECT_EQ(levelSeen(Interior, 0.57F, 0.0F, -60.0F), (std::array<int, 3> {170, 162, 152}));
+    EXPECT_EQ(levelSeen(Sunset, 0.6F, 0.0F, -60.0F), (std::array<int, 3> {164, 151, 146}));
+}
+
+// Metal needs a light and a dark side to be told from grey paint
+TEST(EnvRooms, thePhotoStudioHasALightAndADarkSide)
+{
+    const auto at = [](float azimuth, float elevation) {
+        float out[3];
+        Render::envRadianceProcedural(PhotoStudio, towards(azimuth, elevation).at, out);
+        return luminance(out);
+    };
+    EXPECT_GT(at(97.0F, 0.0F), 10.0F * at(-95.0F, 0.0F)) << "white wall and dark wall";
+    EXPECT_GT(at(97.0F, 0.0F), 10.0F * at(97.0F, 60.0F)) << "the ceiling is dark";
+    EXPECT_GT(at(-54.0F, 18.0F), 20.0F * at(97.0F, 0.0F)) << "a lamp";
+}
+
+// A page of another version than the program may meet a number it does not know
+TEST(EnvRooms, aNumberThatNamesNoneIsTheStudio)
+{
+    for (int preset : {-1, Sunset + 1, 1000}) {
+        allRound([&](const float d[3]) {
+            float out[3], studio[3];
+            Render::envRadianceProcedural(preset, d, out);
+            Render::envRadianceProcedural(0, d, studio);
+            EXPECT_TRUE(same(out, studio)) << preset;
+            Render::envBackdropProcedural(preset, d, out);
+            Render::envBackdropProcedural(0, d, studio);
+            EXPECT_TRUE(same(out, studio)) << preset;
+        });
+        EXPECT_TRUE(Render::envBackdropDiffers(preset)) << preset;
     }
 }

@@ -175,6 +175,8 @@ def many(doc):
 
 def style(view):
     view.ShadingType = "Realistic"
+    # the room the numbers are of; the look has started with another since 1720
+    view.Render_PBREnvPreset = 0
     turn(0.3)
     if LOOK != "by-hand":
         return

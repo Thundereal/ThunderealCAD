@@ -145,6 +145,8 @@ def run():
         check("Realistic has it", abs(getattr(view, KNEE, 0) - 0.7) < 1e-6)
         hidden = KNEE in view.PropertiesList and "Hidden" in view.getEditorMode(KNEE)
         check("and does not show it in the property editor", hidden)
+        # the room with the strongest light where a part mirrors it
+        view.Render_PBREnvPreset = "Studio"
         view.Render_TemporalAccum = False
 
         def soft(value):

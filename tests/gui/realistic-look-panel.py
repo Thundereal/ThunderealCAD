@@ -150,7 +150,7 @@ def run():
     turn(0.3)
     got = same(menu, view)
     check("the button brings the look back", not view.Render_EdgeLines and view.Render_AO
-          and view.Render_PlainPartLook and abs(view.Render_PBREnvIntensity - 0.6) < 1e-6,
+          and view.Render_PlainPartLook and abs(view.Render_PBREnvIntensity - 1.11) < 1e-6,
           (got, view.Render_PBREnvIntensity))
     check("and the panel shows it", agree(got), got)
     check("the preferences are as they were", settings() == before)

@@ -5061,6 +5061,12 @@ fc_add_gui_test(GuiRealisticLookSettings_tests_run
                 realistic-look-settings.py
                 --timeout 120)
 
+# Each room of the realistic shading brings its own lamp, an earlier one is
+# offered only where a view has it, and a file stays in its room (1720).
+fc_add_gui_test(GuiRealisticRooms_tests_run
+                realistic-rooms.py
+                --timeout 120)
+
 # A saved view has its choices from lists also after the file was opened again,
 # which has their numbers and not the names (1739).
 fc_add_gui_test(GuiSavedViewKeepsItsChoices_tests_run

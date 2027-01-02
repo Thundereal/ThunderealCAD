@@ -161,8 +161,12 @@ def run():
         realistic(view)
         view.Render_PBREnvBackground = True
         view.Render_PBREnvBlur = 0.6
-        for index, name in enumerate(("Studio", "Gradient", "Overcast", "Sunset", "Interior")):
+        rooms = {0: "Studio", 1: "Gradient", 2: "Overcast", 3: "Sunset", 4: "Interior"}
+        rooms.update({6: "Photo studio", 7: "new Light tent", 8: "new Overcast"})
+        for index, name in rooms.items():
             view.Render_PBREnvPreset = index
+            view.Render_PBREnvBackgroundBrightness = 1.0
+            view.Render_PBREnvIntensity = 1.0
             lines = rows(picture(view, name))
             stripe = widest_stripe(lines)
             check("%s: no stripe of one level" % name, stripe <= 12, "%d rows" % stripe)
@@ -173,6 +177,8 @@ def run():
             check("%s: the change is smooth" % name, bend <= 0.45, (round(bend, 2), round(step, 2)))
 
         view.Render_PBREnvPreset = 0
+        view.Render_PBREnvBackgroundBrightness = 1.0
+        view.Render_PBREnvIntensity = 1.0
         before = cam.orientation.getValue().getValue()
         box = doc.getObject("Box").ViewObject
         box.Visibility = False

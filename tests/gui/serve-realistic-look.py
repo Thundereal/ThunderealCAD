@@ -27,11 +27,11 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 
 LOOK = {
-    "Render_PBREnvIntensity": 0.6,
-    "Render_PBREnvBackgroundBrightness": 2.08,
+    "Render_PBREnvIntensity": 1.11,
+    "Render_PBREnvBackgroundBrightness": 1.0,
     "Render_PBREnvBlur": 0.6,
     "Render_Light": True,
-    "Render_LightIntensity": 2.0,
+    "Render_LightIntensity": 0.9,
     "Render_AO": True,
     "Render_TemporalAccum": True,
     "Render_EdgeLines": False,

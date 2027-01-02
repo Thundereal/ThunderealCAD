@@ -130,6 +130,7 @@ def plate():
     view.viewIsometric()
     first = view.getCameraOrientation()
     view.ShadingType = "Realistic"
+    view.Render_PBREnvPreset = "Studio"
     view.Render_TemporalAccum = False
     turn(1.5)
     sides = {
@@ -179,6 +180,7 @@ def run():
     view.ShowNaviCube = False
     view.setAnimationEnabled(False)
     view.ShadingType = "Realistic"
+    view.Render_PBREnvPreset = "Studio"
     view.Render_Light = False
     # a picture of one frame does
     view.Render_TemporalAccum = False

@@ -67,6 +67,18 @@ target_include_directories(GraphvizProgram_tests_run PRIVATE
 target_link_libraries(GraphvizProgram_tests_run gtest_main ${QtCore_LIBRARIES})
 add_test(NAME GraphvizProgram_tests_run COMMAND GraphvizProgram_tests_run)
 
+# Where the shader compiler is that a shader given as source is compiled with
+# (register 1664): the one installed with the program before the build tree's.
+# Header only over QtCore: links neither the renderer nor Gui, needs no display.
+add_executable(ShaderCompiler_tests_run
+               ${CMAKE_CURRENT_SOURCE_DIR}/ShaderCompiler.cpp)
+target_include_directories(ShaderCompiler_tests_run PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_BINARY_DIR}/src)
+target_link_libraries(ShaderCompiler_tests_run gtest_main ${QtCore_LIBRARIES})
+add_test(NAME ShaderCompiler_tests_run COMMAND ShaderCompiler_tests_run)
+
 # Where a notice goes with the main window over a screen's edge or across two
 # screens (register 1313). Header only over QtCore: links neither Gui nor App,
 # needs no display.

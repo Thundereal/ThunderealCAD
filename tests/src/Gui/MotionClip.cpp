@@ -276,6 +276,97 @@ TEST(MotionClipBaker, aMaterialChangedOutsideTheLooksIsARebuild)
     EXPECT_FALSE(bare.finish(3, 0.0, 1.0).exact);
 }
 
+TEST(MotionClipBaker, aPlainPartThatChangesKindRidesItsTrack)
+{
+    // Which look stands for a part without one goes by its colour, and a
+    // colour that changes can take it from one kind to the other and back:
+    // blue to yellow is grey half way, a part that fades is plain no more
+    auto a = mesh(11), b = mesh(12);
+    const struct {
+        const char* what;
+        uint32_t diffuse[3];
+        uint8_t kind[3];
+    } cases[] = {
+        {"blue over grey to yellow",
+         {0x0000FFFF, 0x808080FF, 0xFFFF00FF},
+         {Material::PlainColored, Material::PlainGrey, Material::PlainColored}},
+        {"grey to white, where white is no grey",
+         {0xCCCCCCFF, 0xEBEBEBFF, 0xFFFFFFFF},
+         {Material::PlainGrey, Material::PlainGrey, Material::PlainColored}},
+        {"opaque to faded",
+         {0xCCCCCCFF, 0xCCCCCC80, 0xCCCCCC33},
+         {Material::PlainGrey, Material::NotPlain, Material::NotPlain}},
+    };
+    for (const auto& c : cases) {
+        SCOPED_TRACE(c.what);
+        MotionClipBaker baker;
+        for (int i = 0; i < 3; ++i) {
+            DrawCallList now = feed(i, 3, a, b);
+            now[0].material.diffuse = c.diffuse[i];
+            now[0].material.plainpart = c.kind[i];
+            now[0].material.transparent = (c.diffuse[i] & 0xFFU) != 0xFFU;
+            baker.frame(now);
+        }
+        MotionClip clip = baker.finish(1, 0.0, 1.0);
+        EXPECT_TRUE(clip.exact);
+        EXPECT_TRUE(clip.seqKeys.empty());
+        EXPECT_EQ(clip.lookTracks.size(), 1U);
+        if (clip.lookTracks.size() != 1U) {
+            continue;
+        }
+        // Whatever the publish held, a frame is drawn as the kind it was
+        for (int i = 0; i < 3; ++i) {
+            std::vector<MotionLook> at;
+            clip.looksAt(0, double(i), at);
+            ASSERT_EQ(at.size(), 1U);
+            for (uint8_t held : {Material::NotPlain, Material::PlainGrey, Material::PlainColored}) {
+                Material m;
+                m.plainpart = held;
+                at[0].applyTo(m);
+                EXPECT_EQ(m.plainpart, c.kind[i]) << "frame " << i;
+                EXPECT_EQ(m.diffuse, c.diffuse[i]) << "frame " << i;
+            }
+        }
+    }
+}
+
+TEST(MotionClip, thePlainKindIsTheNearerFramesAndTheColoursGoOnMixing)
+{
+    Material grey, coloured;
+    grey.diffuse = 0x808080FF;
+    grey.plainpart = Material::PlainGrey;
+    coloured.diffuse = 0xC0C040FF;
+    coloured.plainpart = Material::PlainColored;
+    const MotionLook a = MotionLook::of(grey), b = MotionLook::of(coloured);
+    for (double u : {0.25, 0.75}) {
+        Material m;
+        MotionLook::mix(a, b, u).applyTo(m);
+        EXPECT_EQ(m.diffuse, u < 0.5 ? 0x909070FFU : 0xB0B050FFU);
+        EXPECT_EQ(m.plainpart, u < 0.5 ? Material::PlainGrey : Material::PlainColored);
+    }
+}
+
+TEST(MotionClip, aLookThatSaysNothingOfThePlainKindLeavesIt)
+{
+    // A clip of a program that did not send it: the bits are 0, and the
+    // draw keeps what the publish says
+    MotionLook old;
+    old.bits = 2U | (uint32_t(Material::DrawLines) << 8);
+    old.diffuse = 0x11223344;
+    for (uint8_t held : {Material::NotPlain, Material::PlainGrey, Material::PlainColored}) {
+        Material m;
+        m.plainpart = held;
+        old.applyTo(m);
+        EXPECT_EQ(m.plainpart, held);
+        EXPECT_EQ(m.diffuse, 0x11223344U);
+        EXPECT_TRUE(m.ontop);
+        // And a viewer that does not know them reads the rest where it was
+        const MotionLook now = MotionLook::of(m);
+        EXPECT_EQ((now.bits >> 8) & 0xFFU, uint32_t(Material::DrawLines));
+        EXPECT_EQ(now.bits & 2U, 2U);
+    }
+}
+
 TEST(MotionClipBaker, theSameGeometryUnderANewCacheIdIsNoRebuild)
 {
     // A colour changed builds the caches again: new ids, the same arrays

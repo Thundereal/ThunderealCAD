@@ -522,6 +522,22 @@ def run():
         Gui.runCommand("Std_AnimationStop")
         pump(0.5)
 
+        # --- a colour that passes from a grey to one that is none: the part
+        # has no material, and what stands for one goes by its colour
+        for t, c in ((0.0, (0.8, 0.8, 0.8)), (1.0, (1.0, 1.0, 1.0)), (2.0, (1.0, 1.0, 0.0))):
+            anim.addKey("Paint.ViewObject.ShapeColor", t, c)
+        pump(0.3)
+        t9 = clock()
+        Gui.runCommand("Std_AnimationPlay")
+        pump(1.5)
+        clip5 = client.last("clip", t9)
+        check("a part turning from grey over white to yellow rides a track with its looks",
+              clip5 is not None and len(clip5["lookTracks"]) == 1
+              and len(clip5["seqKeys"]) == 1,
+              clip5 and (clip5["lookTracks"], clip5["seqKeys"]))
+        Gui.runCommand("Std_AnimationStop")
+        pump(0.5)
+
         # --- a transparency that changes: a record a frame, not a blob
         anim.addKey("Paint.ViewObject.Transparency", 0.0, 0)
         anim.addKey("Paint.ViewObject.Transparency", 2.0, 80)

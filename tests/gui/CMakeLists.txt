@@ -1193,6 +1193,11 @@ fc_add_gui_test(GuiAboutSaysTheKernel_tests_run about-says-the-kernel.py
 fc_add_gui_test(GuiServeUndoBrowser_tests_run serve-undo-browser.py
                 --timeout 600)
 
+# The host's half of a served Animation, by a synthetic client: the clip, its
+# tracks, looks and sequences, and the clock.
+fc_add_gui_test(GuiServeAnimation_tests_run serve-animation.py
+                --timeout 600)
+
 # A browser plays a served document's Animation by itself.
 # Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
 fc_add_gui_test(GuiServeAnimationBrowser_tests_run

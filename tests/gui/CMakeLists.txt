@@ -4065,6 +4065,14 @@ fc_add_gui_test(GuiStillViewIsRefined_copies_tests_run
                 still-view-is-refined.py --timeout 240)
 set_property(TEST GuiStillViewIsRefined_copies_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
+# A picture taken in the line after a render setting changed has the change, by each way to
+# take one (register 1678).
+fc_add_gui_test(GuiPictureHasTheSettings_tests_run
+                picture-has-the-settings.py --timeout 300)
+fc_add_gui_test(GuiPictureHasTheSettings_copies_tests_run
+                picture-has-the-settings.py --timeout 300)
+set_property(TEST GuiPictureHasTheSettings_copies_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
 # A view closed by an event handled while something waits for its picture: the wait ends in
 # an error that says so, with a render backend and without (register 1640).
 fc_add_gui_test(GuiViewClosedWhileWaited_tests_run

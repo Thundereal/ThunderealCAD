@@ -49,6 +49,13 @@ def turn(seconds):
         time.sleep(0.01)
 
 
+def move(widget, point):
+    """The pointer moved by an event to the window: QTest's move of a widget sets the system's
+    pointer instead, which does nothing on a desktop that is not shown"""
+    window = widget.window()
+    QTest.mouseMove(window.windowHandle(), window.mapFromGlobal(widget.mapToGlobal(point)))
+
+
 def count(view, name):
     """How many pixels are red, green, blue, and yellow, by their hue"""
     turn(1.0)
@@ -116,7 +123,7 @@ def run():
     ratio = widget.devicePixelRatioF()
     point = QtCore.QPoint(round(x / ratio), round(widget.height() - 1 - y / ratio))
     for step in (20, 10, 4, 0):
-        QTest.mouseMove(widget, point + QtCore.QPoint(-step, 0))
+        move(widget, point + QtCore.QPoint(-step, 0))
         turn(0.3)
     pre = Gui.Selection.getPreselection()
     names = list(pre.SubElementNames) if pre else []
@@ -125,7 +132,7 @@ def run():
     check("and it is lit", lit["yellow"] > 100, lit)
     QTest.mouseClick(widget, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, point)
     turn(0.5)
-    QTest.mouseMove(widget, QtCore.QPoint(5, 5))
+    move(widget, QtCore.QPoint(widget.width() // 2, 60))  # nothing there, no button either
     turn(0.5)
     got = [(s.ObjectName, list(s.SubElementNames)) for s in Gui.Selection.getSelectionEx()]
     check("a click selects it", got == [(box.Name, names[:1])], got)

@@ -3869,6 +3869,12 @@ fc_add_gui_test(GuiRefreshByWorker_tests_run
                 refresh-by-worker.py
                 --timeout 180)
 
+# A field refuses the decimal sign that is not the one set, and what it cannot
+# read, on Enter and on leaving, with a sentence under it (register 1727)
+fc_add_gui_test(GuiFieldsRefuseTheOtherSign_tests_run
+                fields-refuse-the-other-sign.py
+                --timeout 300)
+
 # A length a worker writes into a label has the program's decimal sign
 # (register 1726)
 fc_add_gui_test(GuiNumbersByWorker_tests_run numbers-by-worker.py

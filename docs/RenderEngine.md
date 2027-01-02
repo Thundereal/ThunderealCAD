@@ -380,6 +380,18 @@ Two things about it are deliberate:
   0.18 to 0.26 px rms from a line (a perfect staircase gives 0.29) and
   strays 0.01 to 0.04 now, with the same darkening across it.
 
+**A face turned away stays behind the face that hides it (1722).** With no
+back-face culling the underside of a standing cylinder is drawn too, and only
+the depth keeps it out of sight. The slope half of the polygon offset pushed
+the wall, edge-on at the silhouette, by the most there is and the underside by
+next to nothing, so one or two pixels of the underside came out as a crescent
+at the foot; seen with edge lines off, which cover it otherwise. A closed
+solid's face that is turned away now goes back by the ceiling whatever its
+tilt. Not so in an open shell, a sheet, a part cut by a plane or seen through:
+there the face turned away may be the one in sight, and the ceiling is several
+thousandths of the whole depth of the view -- in a long assembly a neighbour
+behind it would show through. Row: `tests/gui/hidden-face-stays-hidden.py`.
+
 **Cavity shading: a hidden face on a silhouette edge.** Beside an edge
 where one surface only ends in front of another -- no crease -- the pass
 now and then darkened a tick of up to four pixels. Fixed at its source, the
@@ -2134,7 +2146,7 @@ absorbs changes):**
 | `u_matEmissive` | vec4 | emissive rgb add |
 | `u_matSpecular` | vec4 | specular rgb, `.w` shininess (Coin 0..1) |
 | `u_params` | vec4 | `.x` per-vertex color, `.y` lighting on, `.z` two-sided, `.w` constant NDC depth bias — glPolygonOffset's `units * r` term |
-| `u_polyOffset` | vec4 | `.x` glPolygonOffset's `factor` (0 = no slope term), `.y` ceiling on the depth gradient the slope term tracks (NDC depth per NDC screen unit) |
+| `u_polyOffset` | vec4 | `.x` glPolygonOffset's `factor` (0 = no slope term), `.y` ceiling on the depth gradient the slope term tracks (NDC depth per NDC screen unit), `.z` 1 for a closed solid that is whole and opaque: its faces turned away from the eye go back by that ceiling (`BGFXView::hidesItsBack`, 1722) |
 | `u_pbrParams` | vec4 | `.x` PBR branch (2 = with metallic-roughness map), `.y` metallic, `.z` roughness, `.w` environment intensity |
 | `u_envSH[9]` | vec4 | irradiance SH of the environment (Ramamoorthi form, world space) |
 | `u_lightDir` | vec4 | scene light direction, view space; `.w > 0.5` = shadowed scene light active (else headlight) |

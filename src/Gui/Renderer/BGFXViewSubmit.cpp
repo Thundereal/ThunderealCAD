@@ -868,7 +868,7 @@ bool BGFXView::submitInstanced(const Render::DrawCall &draw, const float *data,
     bgfx::setUniform(u_matSpecular, specular);
     bgfx::setUniform(u_params, params);
     setAmbientUniform(mat);
-    setPolygonOffsetUniform(&mat, draw.objectKey);
+    setPolygonOffsetUniform(&mat, draw.objectKey, hidesItsBack(draw));
     float instParams[4] = {mat.pervertexcolor ? 1.0f : 0.0f,
                            0.0f, 0.0f, 0.0f};
     bgfx::setUniform(u_instParams, instParams);
@@ -1512,7 +1512,7 @@ void BGFXView::submit(const Render::DrawCall &input, const float *viewMatrix,
     bgfx::setUniform(u_matSpecular, specular);
     bgfx::setUniform(u_params, params);
     setAmbientUniform(mat);
-    setPolygonOffsetUniform(&mat, draw.objectKey);
+    setPolygonOffsetUniform(&mat, draw.objectKey, hidesItsBack(draw));
 
     // PBR branch of the mesh programs: every one of them carries the
     // environment sampler (the branch is uniform-selected), so bind

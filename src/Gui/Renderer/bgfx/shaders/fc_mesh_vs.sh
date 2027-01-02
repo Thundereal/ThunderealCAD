@@ -21,6 +21,11 @@
  *              behind it. Bounding the gradient rather than the
  *              resulting depth keeps the term scaling with the
  *              projection the way GL's own does.
+ * u_polyOffset.z : 1 where the draw is a closed solid, whole and opaque: a
+ *              face of it that is turned away from the viewer is hidden by
+ *              another one, and goes back by the most there is. Where the
+ *              two meet at a silhouette the hiding face stands edge-on and
+ *              the hidden one need not: it would come out in front.
  *
  * INSTANCED variant (vs_fc_mesh_inst / vs_fc_mesh_tex_inst): the model
  * transform comes from the per-instance data instead of the predefined
@@ -76,6 +81,9 @@ float fcPolygonOffsetSlope(vec3 vpos, vec3 vnormal)
 	vec4 pc = mul(plane, u_invProj);
 	vec2 grad = min(abs(pc.xy) / max(abs(pc.z), 1.0e-9),
 	                vec2_splat(u_polyOffset.y));
+	// pc.z > 0: the plane faces away from the viewer
+	if (u_polyOffset.z > 0.5 && pc.z > 0.0)
+		grad = vec2_splat(u_polyOffset.y);
 	vec2 perPixel = grad * 2.0 / max(u_viewRect.zw, vec2(1.0, 1.0));
 	return u_polyOffset.x * max(perPixel.x, perPixel.y);
 }

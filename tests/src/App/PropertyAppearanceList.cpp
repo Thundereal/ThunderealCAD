@@ -1925,6 +1925,121 @@ TEST_F(PropertyAppearanceListTest, anArchivedFinishWaitsForItsMaterials)
     EXPECT_EQ(restored.getFinish(0).pattern, App::SurfaceFinish::None);
 }
 
+/// Steel and a red plastic, as PBR
+std::vector<App::MaterialAppearance> pbrLooks()
+{
+    std::vector<App::MaterialAppearance> values(2);
+    for (auto& value : values) {
+        value.pbr = true;
+    }
+    values[0].diffuseColor = packed(0x919296ff);
+    values[0].specularColor = packed(0x000000f5);  // the alpha is the metallic
+    values[0].shininess = 0.77F;                   // and this the roughness
+    values[1].diffuseColor = packed(0xcc1919ff);
+    values[1].specularColor = packed(0x00000000);
+    values[1].shininess = 0.15F;
+    return values;
+}
+
+void expectPBRLooks(const App::PropertyAppearanceList& prop, int copies = 1)
+{
+    const std::vector<App::MaterialAppearance> values = pbrLooks();
+    ASSERT_TRUE(prop.isPBR());
+    for (int i = 0; i < prop.getSize(); ++i) {
+        const App::MaterialAppearance& value = values[static_cast<std::size_t>(i / copies)];
+        EXPECT_EQ(prop.getDiffuseColor(i).getPackedValue(), value.diffuseColor.getPackedValue());
+        EXPECT_EQ(prop.getSpecularColor(i).getPackedValue(), value.specularColor.getPackedValue());
+        EXPECT_FLOAT_EQ(prop.getShininess(i), value.shininess);
+    }
+}
+
+TEST_F(PropertyAppearanceListTest, pbrLooksSurviveAFileBelowSchemaFive)
+{
+    // The material element there is read the Phong way, and a steel taken
+    // back from that reading is a light grey
+    App::PropertyAppearanceList prop;
+    prop.setValues(pbrLooks());
+    for (int schema : {4, 5}) {
+        App::PropertyAppearanceList back;
+        restoreFromXML(back, saveToXML(prop, schema));
+        ASSERT_EQ(back.getSize(), 2) << schema;
+        expectPBRLooks(back);
+    }
+    // One look on every face is stated once
+    App::PropertyAppearanceList one;
+    one.setValues(std::vector<App::MaterialAppearance>(4, pbrLooks()[0]));
+    const std::string xml = saveToXML(one, 4);
+    EXPECT_NE(xml.find("<PBRLooks count=\"1\""), std::string::npos) << xml;
+    App::PropertyAppearanceList back;
+    restoreFromXML(back, xml);
+    ASSERT_EQ(back.getSize(), 4);
+    expectPBRLooks(back, 4);
+}
+
+TEST_F(PropertyAppearanceListTest, archivedPBRLooksWaitForTheirMaterials)
+{
+    std::vector<App::MaterialAppearance> values = pbrLooks();
+    values[1].finish = knurlFinish();
+    App::PropertyAppearanceList prop;
+    prop.setValues(values);
+
+    Base::StringWriter element;
+    element.setSchemaVersion(4);
+    element.setPreferBinary(true);
+    element.setForceXML(0);
+    // Few entries go inline; the element of a list in the archive is this one
+    prop.Save(element);
+    std::string xml = element.getString();
+    const std::size_t at = xml.find("<MaterialList");
+    ASSERT_NE(at, std::string::npos);
+    xml = xml.substr(0, at) + "<MaterialList file=\"m.bin\"/>\n";
+
+    Base::StringWriter file;
+    file.setSchemaVersion(4);
+    file.setPreferBinary(true);
+    file.setForceXML(0);
+    prop.SaveDocFile(file);
+
+    App::PropertyAppearanceList back;
+    restoreFromXML(back, xml);
+    std::istringstream stream(file.getString());
+    Base::Reader reader(stream, "m.bin");
+    back.RestoreDocFile(reader);
+    ASSERT_EQ(back.getSize(), 2);
+    expectPBRLooks(back);
+    EXPECT_EQ(back.getFinish(1), knurlFinish());
+}
+
+TEST_F(PropertyAppearanceListTest, aPhongListWritesNothingMore)
+{
+    App::PropertyAppearanceList prop;
+    prop.setSize(3);
+    prop.setDiffuseColor(packed(0x804020ff));
+    EXPECT_EQ(saveToXML(prop, 4).find("PBR"), std::string::npos);
+    // and a list read over a PBR one is Phong again
+    App::PropertyAppearanceList back;
+    back.setValues(pbrLooks());
+    restoreFromXML(back, saveToXML(prop, 4));
+    EXPECT_FALSE(back.isPBR());
+}
+
+TEST_F(PropertyAppearanceListTest, aPlainMaterialPropertySaysItsModel)
+{
+    App::PropertyAppearance prop;
+    prop.setValue(pbrLooks()[0]);
+    Base::StringWriter writer;
+    writer.setForceXML(1);
+    prop.Save(writer);
+    App::PropertyAppearance back;
+    std::string doc =
+        R"(<?xml version="1.0" encoding="UTF-8"?><document>)" + writer.getString() + "</document>";
+    std::istringstream stream(doc);
+    Base::XMLReader reader("material.xml", stream);
+    back.Restore(reader);
+    EXPECT_TRUE(back.getValue().pbr);
+    EXPECT_FLOAT_EQ(back.getValue().shininess, 0.77F);
+}
+
 TEST_F(PropertyAppearanceListTest, internalPropertyTypesCannotBeAddedByAUser)
 {
     // A type that only works as one container's member is marked by a leading

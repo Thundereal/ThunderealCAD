@@ -18,7 +18,8 @@ Claims:
   - faces with looks of their own keep them, and the dialog says so in a line;
     with one look it does not. What it shows and changes is the part's look,
     so the faces that wear it follow, whichever face comes first;
-  - a face given Steel, and held by its name, stays a metal;
+  - a face given Steel, and held by its name, stays a metal, in a file too, and
+    links to the part, one of them in an assembly, keep the colours they have;
   - for a face's look in Element colors the fields go by the view as well, and
     a change there changes the whole part over.
 """
@@ -394,9 +395,77 @@ def run():
     turn(0.3)
 
 
+def stated(holder):
+    """What an object states of its elements, by their names"""
+    return sorted((name, m.PBR, tuple(round(c, 3) for c in m.DiffuseColor),
+                   round(m.Shininess, 3), m.SpecularColor)
+                  for name, m in holder.ElementAppearance.items())
+
+
+def run_held_elsewhere():
+    """Links with colours of their own to the part, one of them in an assembly; and a file"""
+    doc = App.newDocument("Held")
+    doc.UndoMode = 1
+    block, tool = box(doc, "Block", 0, (0.8, 0.8, 0.8)), box(doc, "Tool", 5)
+    cut = doc.addObject("Part::Cut", "Cut")
+    cut.Base, cut.Tool = block, tool
+    doc.recompute()
+    metal = App.Material()
+    metal.set("Steel")
+    cut.ViewObject.ShapeColor = (0.8, 0.8, 0.8)
+    cut.ViewObject.setElementAppearances({"Face": copies(block, 1)[0], "Face2": metal})
+    link = doc.addObject("App::Link", "Link")
+    link.LinkedObject = cut
+    link.Placement.Base = App.Vector(0, 20, 0)
+    link.ViewObject.setElementColors({"Face1": (0.1, 0.1, 0.9, 1.0)})
+    assembly = doc.addObject("Assembly::AssemblyObject", "Assembly")
+    inner = assembly.newObject("App::Link", "Inner")
+    inner.LinkedObject = cut
+    inner.Placement.Base = App.Vector(0, 40, 0)
+    inner.ViewObject.setElementColors({"Face3": (0.9, 0.5, 0.1, 1.0)})
+    doc.recompute()
+    view = Gui.ActiveDocument.ActiveView
+    view.ShadingType = "Realistic"
+    view.viewIsometric()
+    view.fitAll()
+    turn(0.5)
+    doc.clearUndos()
+    its, content_before = stated(cut), content(cut)
+    others = (stated(link), stated(inner))
+    check("the links state a face each", all(len(o) == 1 for o in others), others)
+    edit(cut, set_roughness)
+    now = [look(cut, i) for i in range(len(cut.Shape.Faces))]
+    check("the part: Steel stays a metal", now[1][1] > 0.9 and near(now[0][2], 0.77), now)
+    check("what the links state is what it was", (stated(link), stated(inner)) == others,
+          (stated(link), stated(inner)))
+    doc.undo()
+    turn(0.2)
+    check("one Undo: what the part states, by name and for itself",
+          stated(cut) == its and content(cut) == content_before, (stated(cut), its))
+    check("and it was one step", doc.UndoCount == 0, doc.UndoNames)
+    doc.redo()
+    turn(0.2)
+    path = os.path.join(OUT, "held.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    turn(0.3)
+    doc = App.openDocument(path)
+    while Gui.isBuildingVisuals():
+        turn(0.05)
+    turn(0.3)
+    cut = doc.Cut
+    check("saved and opened: the same looks",
+          [look(cut, i) for i in range(len(cut.Shape.Faces))] == now,
+          [look(cut, i) for i in range(len(cut.Shape.Faces))])
+    check("and the links'", (stated(doc.Link), stated(doc.Inner)) == others)
+    App.closeDocument(doc.Name)
+    turn(0.3)
+
+
 def go():
     try:
         run()
+        run_held_elsewhere()
     except Exception:
         note("FAIL the script ended in an error | " + traceback.format_exc())
     note("DONE")

@@ -21,6 +21,7 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+# include <algorithm>
 #endif
 
 #include "ParamHandler.h"
@@ -50,9 +51,16 @@ void ParamHandlers::addHandler(const ParamKey &key, const std::shared_ptr<ParamH
                     // a theme's stylesheet reads.
                     it = handlers.find(ParamKey(Param, ""));
                 }
-                if (it != handlers.end() && it->second->onChange(&it->first)) {
-                    pendings.insert(it->second);
-                    timer.start(100);
+                if (it == handlers.end()) {
+                    return;
+                }
+                // a copy: a handler may add one
+                const auto called = it->second;
+                for (const auto &handler : called) {
+                    if (handler->onChange(&it->first)) {
+                        pendings.insert(handler);
+                        timer.start(100);
+                    }
                 }
             });
 
@@ -64,5 +72,8 @@ void ParamHandlers::addHandler(const ParamKey &key, const std::shared_ptr<ParamH
             pendings.clear();
         });
     }
-    handlers[key] = handler;
+    auto &ofKey = handlers[key];
+    if (std::find(ofKey.begin(), ofKey.end(), handler) == ofKey.end()) {
+        ofKey.push_back(handler);
+    }
 }

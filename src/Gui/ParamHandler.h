@@ -24,6 +24,8 @@
 
 #include <map>
 #include <memory>
+#include <set>
+#include <vector>
 #include <fastsignals/signal.h>
 #include <QTimer>
 
@@ -112,7 +114,8 @@ private:
 // Helper class to manage handlers of a list of parameters.
 //
 // The handlers are stored in a map from ParamKey to shared pointer to a
-// ParamHandler. The same handler can be registered with multiple keys. When
+// ParamHandler. The same handler can be registered with multiple keys, and a
+// key can have several handlers, called in the order they were added. When
 // the registered parameter key is changed, the manager will call the
 // registered handler function ParamHandler::onChange(). If it returns True,
 // then the handler will be appended to a queue to be invoked later by a timer
@@ -220,7 +223,7 @@ public:
     }
 
 protected:
-    std::map<ParamKey, std::shared_ptr<ParamHandler>> handlers;
+    std::map<ParamKey, std::vector<std::shared_ptr<ParamHandler>>> handlers;
     std::set<std::shared_ptr<ParamHandler>> pendings;
     fastsignals::scoped_connection conn;
     QTimer timer;

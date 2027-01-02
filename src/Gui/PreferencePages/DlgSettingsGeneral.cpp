@@ -508,8 +508,9 @@ void DlgSettingsGeneral::attachObserver()
     handlers.addDelayedHandler("BaseApp/Preferences/View", "ToolTipIconSize", applyToolTipIconSize);
 
     auto hGeneral = App::GetApplication().GetUserParameter().GetGroup("BaseApp/Preferences/General");
-    handlers.addDelayedHandler(hGeneral, {"Language", "UseLocaleFormatting"}, applyNumberLocale);
+    // the language at once, the numbers that may follow it after that
     handlers.addHandler(hGeneral, "Language", applyLanguage);
+    handlers.addDelayedHandler(hGeneral, {"Language", "UseLocaleFormatting"}, applyNumberLocale);
     // by the key's own name: under "SubstituteDecimal", which no key is
     // called, this never ran and the setting took a restart
     handlers.addHandler(hGeneral, "SubstituteDecimalSeparator", applyDecimalPointConversion);

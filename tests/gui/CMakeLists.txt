@@ -201,6 +201,14 @@ fc_add_gui_test(GuiSurfaceExtendEdgesTrimmed_tests_run surface-extend-edges-trim
 # panel mirrored and cancelled.
 fc_add_gui_test(GuiServeSurfaceTrim_tests_run serve-surface-trim.py
                 --timeout 180)
+# A number typed into a panel in a browser is read by the program's own field
+# (register 1736)
+fc_add_gui_test(GuiServeFieldsTyped_tests_run serve-fields-typed.py
+                --timeout 240)
+# The same in a page of Chrome: what the field says is shown there; skips without
+# a built viewer, PUPPETEER_PATH and CHROME
+fc_add_gui_test(GuiServeFieldsTypedBrowser_tests_run serve-fields-typed-browser.py
+                --timeout 400)
 # And the older panels, Sections, Filling and GeomFillSurface: made from a
 # browser's connection, OK refused without a dialog, Cancel.
 fc_add_gui_test(GuiServeSurfacePanels_tests_run serve-surface-panels.py

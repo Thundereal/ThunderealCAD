@@ -113,6 +113,7 @@ class Client(threading.Thread):
         self.accepted_command = None
         self.opened = None
         self.after_digit = None
+        self.refused_value = self.typed_on = None
         self.before_digit = None
         self.focus_moved = None
         self.stale_focus = None
@@ -180,6 +181,28 @@ class Client(threading.Thread):
         ws.drain(0.5)
         self.after_digit = params_of(ws.next_push("onview", 3.0, since=mark))
 
+        # 7,5 and Enter where the point is the decimal sign: the box does not
+        # take it, and the client is told why (register 1736)
+        def key(code, text=0):
+            for kind in (wsclient.KEY_DOWN, wsclient.KEY_UP):
+                ws.send(2, wsclient.input_frame(kind, VW // 2, VH // 2, code=code,
+                                                delta=text, time_ms=1200))
+            ws.drain(0.3)
+
+        def stated_last(mark):
+            stated = [p for p in ws.pushes[mark:] if b'"cmd":"onview"' in p]
+            return params_of(stated[-1]) if stated else None
+
+        mark = len(ws.pushes)
+        for c in (ord(","), ord("5"), 0xff0d):
+            key(c, c if c < 128 else 0)
+        ws.drain(0.5)
+        self.refused_value = stated_last(mark)
+        mark = len(ws.pushes)
+        key(0xff08)
+        ws.drain(0.5)
+        self.typed_on = stated_last(mark)
+
         # The one thing about the boxes a client decides, and it still
         # goes through the server so the tool's own focus tracking stays
         # the authority.
@@ -222,6 +245,9 @@ def build():
         FreeCAD.ParamGet(
             "User parameter:BaseApp/Preferences/Mod/Sketcher/Tools").SetInt(
                 "OnViewParameterVisibility", 2)
+        general = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/General")
+        general.SetString("Language", "English")
+        general.SetInt("UseLocaleFormatting", 1)
         doc = FreeCAD.newDocument(DOC, hidden=True)
         state["doc"] = doc
         sketch = doc.addObject("Sketcher::SketchObject", OBJ)
@@ -312,6 +338,17 @@ def verify():
                       if p.get("i") != held[0]
                       and text_of(after, p.get("i")) != text_of(before, p.get("i"))]
             check("and into no other", not others, others)
+            check("in the place of the number that stood there",
+                  text_of(after, held[0]).startswith("7"), after)
+
+        held = [p for p in client.refused_value or [] if p.get("focus")]
+        check("7,5 and Enter: the box keeps it and the client is told why",
+              len(held) == 1 and held[0]["text"].startswith("7,5")
+              and "7.5" in held[0].get("result", "") and held[0].get("level") == 3,
+              client.refused_value)
+        held = [p for p in client.typed_on or [] if p.get("focus")]
+        check("typed on, nothing is said any more",
+              len(held) == 1 and held[0].get("result") == "", client.typed_on)
 
         moved = client.focus_moved or {}
         check("a client may move the keys between boxes",

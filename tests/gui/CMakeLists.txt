@@ -4493,6 +4493,10 @@ fc_add_gui_test(GuiSheetViewOnRequest_tests_run
 fc_add_gui_test(GuiStateAndMissedSettings_tests_run
                 state-and-missed-settings.py
                 --timeout 180)
+# The numbers set to follow the language do as another is chosen (register 1724)
+fc_add_gui_test(GuiNumbersFollowTheLanguage_tests_run
+                numbers-follow-the-language.py
+                --timeout 180)
 
 # A view kept in a split view cell goes when what it shows is hidden,
 # deleted or closed with its document: a TechDraw page left its view in the

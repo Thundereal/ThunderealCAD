@@ -1746,6 +1746,14 @@ The rules that make it safe:
   and `ViewProviderLink`, hidden in the editor like `ShapeMaterial`, since
   one datum must not be two rows.
 
+**The PBR looks go the same way (2027-01-02).** A list in PBR mode is written
+below schema 5 in its Phong derivation, which has no way back: a steel of
+metallic 0.96 came back as a light grey of 0.53, and in the Phong model. The
+element `PBRLooks`, ahead of the material one, states ambient, base colour,
+specular with the metallic in its alpha, and roughness -- one record per
+entry, or one for all. `PropertyAppearance`, the single material, says its
+model in an attribute `pbr`, at every schema.
+
 #### 9.4.2 Forward compatibility, which is the half the policy does not cover
 
 ⭐ **Item 3 above is about the past; this is about the future, and it has

@@ -3047,6 +3047,10 @@ void PropertyAppearance::Save (Base::Writer &writer) const
             << "\" finishAngle=\"" << _cMat.finish.angle
             << '"';
     }
+    // Which model the numbers above are read in
+    if (_cMat.pbr) {
+        writer.Stream() << " pbr=\"1\"";
+    }
     writer.Stream() << "/>\n";
 }
 
@@ -3063,6 +3067,7 @@ void PropertyAppearance::Restore(Base::XMLReader &reader)
     _cMat.emissiveColor.setPackedValue(reader.getAttributeAsUnsigned("emissiveColor"));
     _cMat.shininess = (float)reader.getAttributeAsFloat("shininess");
     _cMat.transparency = (float)reader.getAttributeAsFloat("transparency");
+    _cMat.pbr = reader.getAttributeAsInteger("pbr", "0") != 0;
     _cMat.finish.pattern =
         (uint8_t)reader.getAttributeAsUnsigned("finish", "0");
     _cMat.finish.pitch = (float)reader.getAttributeAsFloat("finishPitch", "0");
@@ -4046,6 +4051,78 @@ void PropertyAppearanceList::restoreStream(Base::InputStream &str, unsigned uCt)
     _list.restoreValues(parseMaterialStream(str, uCt), false);
 }
 
+namespace {
+
+const char PBRLooksElement[] = "PBRLooks";
+
+/** The looks of a PBR list, beside the Phong reading the material element states
+ *
+ * Below schema 5 an entry is colours and a shininess read the Phong way, and
+ * taking those back for PBR ones is no way back: a steel of metallic 0.96
+ * returns as a light grey of 0.53. So what the list really holds goes out
+ * ahead of it, as the finish does and for the same reason
+ * (docs/ShapeAppearanceDesign.md 9.4.1): other readers walk past it.
+ */
+void savePBRLooks(Base::Writer &writer, const AppearanceList &list)
+{
+    const int size = list.getSize();
+    auto same = [](const MaterialAppearance &a, const MaterialAppearance &b) {
+        return a.ambientColor == b.ambientColor && a.diffuseColor == b.diffuseColor
+            && a.specularColor == b.specularColor && a.shininess == b.shininess;
+    };
+    bool uniform = size > 0;
+    const MaterialAppearance first = size > 0 ? list.getMaterial(0) : MaterialAppearance();
+    for (int i = 1; uniform && i < size; ++i) {
+        uniform = same(list.getMaterial(i), first);
+    }
+    const int count = uniform ? 1 : size;
+    const bool convert = saveConverts();
+    auto &str = writer.Stream();
+    str << writer.ind() << '<' << PBRLooksElement << " count=\"" << count << "\">\n";
+    // max_digits10, so a value read back is the float that was written
+    const auto precision = str.precision(9);
+    for (int i = 0; i < count; ++i) {
+        const MaterialAppearance mat = list.getMaterial(i);
+        str << std::hex << packedForSave(mat.ambientColor, convert)
+            << ' ' << packedForSave(mat.diffuseColor, convert)
+            << ' ' << packedForSave(mat.specularColor, convert)
+            << std::dec << ' ' << mat.shininess << '\n';
+    }
+    str.precision(precision);
+    str << writer.ind() << "</" << PBRLooksElement << ">\n";
+}
+
+/// From a reader positioned on the element
+std::vector<MaterialAppearance> restorePBRLooks(Base::XMLReader &reader)
+{
+    const unsigned count = reader.getAttributeAsUnsigned("count");
+    std::vector<MaterialAppearance> values;
+    if (count) {
+        const bool convert = restoreConverts(reader);
+        auto &s = reader.beginCharStream();
+        Base::readItems(s, values, count, [&s, convert](MaterialAppearance &mat) {
+            uint32_t ambient = 0;
+            uint32_t diffuse = 0;
+            uint32_t specular = 0;
+            s >> std::hex >> ambient >> diffuse >> specular >> std::dec;
+            Base::readNumber(s, mat.shininess);
+            mat.ambientColor.setPackedValue(ambient);
+            mat.diffuseColor.setPackedValue(diffuse);
+            mat.specularColor.setPackedValue(specular);
+            if (convert) {
+                convertAlpha(mat.ambientColor);
+                convertAlpha(mat.diffuseColor);
+                convertAlpha(mat.specularColor);
+            }
+        });
+        reader.endCharStream();
+    }
+    reader.readEndElement(PBRLooksElement);
+    return values;
+}
+
+} // namespace
+
 /** The element, and whether it promises a second pass
  *
  * Upstream reads a material list only out of its own archive entry, and
@@ -4100,6 +4177,9 @@ void PropertyAppearanceList::Save(Base::Writer &writer) const
         carrier.setValue(palette, index);
         carrier.Save(writer);
     }
+    if (writer.getSchemaVersion() < 5 && _list.rd().pbr && getSize()) {
+        savePBRLooks(writer, _list);
+    }
     if (writer.getSchemaVersion() < 5 && hasTextureOrCard() && !writer.isForceXML()
             && canSaveStream(writer)) {
         writer.Stream() << writer.ind() << '<' << xmlName() << " file=\""
@@ -4123,6 +4203,7 @@ void PropertyAppearanceList::Save(Base::Writer &writer) const
 
 void PropertyAppearanceList::Restore(Base::XMLReader &reader)
 {
+    _pendingPBR.clear();
     _pendingFinish.clear();
     _pendingTexturePalette.clear();
     _pendingTextureIndex.clear();
@@ -4151,6 +4232,9 @@ void PropertyAppearanceList::Restore(Base::XMLReader &reader)
             carrier.RestoreHere(reader);
             carrier.takeValues(_pendingTexturePalette, _pendingTextureIndex);
         }
+        if (strcmp(reader.localName(), PBRLooksElement) == 0) {
+            _pendingPBR = restorePBRLooks(reader);
+        }
     }
     _wasRestored = true;
     // Remembered for RestoreDocFile, which is called later and separately
@@ -4178,6 +4262,7 @@ void PropertyAppearanceList::Restore(Base::XMLReader &reader)
         if (getSize())
             setSize(0);
     }
+    applyPendingPBR();
     applyPendingFinish();
     applyPendingTexture();
 }
@@ -4229,6 +4314,32 @@ void PropertyAppearanceList::installBase(const MaterialAppearance &base, int8_t 
     d.baseDerived = true;
     d.normalized = false;
     _list.normalize();
+}
+
+void PropertyAppearanceList::applyPendingPBR()
+{
+    std::vector<MaterialAppearance> looks;
+    looks.swap(_pendingPBR);
+    const int count = _list.getSize();
+    const int stated = static_cast<int>(looks.size());
+    // A list that says its model itself has said its looks too
+    if (stated == 0 || count == 0 || _list.rd().pbr || (stated != 1 && stated != count)) {
+        return;
+    }
+    std::vector<MaterialAppearance> values;
+    values.reserve(static_cast<std::size_t>(count));
+    for (int i = 0; i < count; ++i) {
+        const MaterialAppearance &look = looks[stated == 1 ? 0 : static_cast<std::size_t>(i)];
+        MaterialAppearance mat = _list.getMaterial(i);
+        mat.pbr = true;
+        mat.ambientColor = look.ambientColor;
+        mat.diffuseColor = look.diffuseColor;
+        mat.specularColor = look.specularColor;
+        mat.shininess = look.shininess;
+        mat.transparency = look.diffuseColor.transparency();
+        values.push_back(std::move(mat));
+    }
+    setValues(values);
 }
 
 void PropertyAppearanceList::applyPendingFinish()
@@ -4292,6 +4403,7 @@ void PropertyAppearanceList::SaveDocFile(Base::Writer &writer) const
 
 void PropertyAppearanceList::docFileNotThere(const Base::LostDocFile &file)
 {
+    _pendingPBR.clear();
     _pendingFinish.clear();
     _pendingTexturePalette.clear();
     _pendingTextureIndex.clear();
@@ -4329,6 +4441,7 @@ void PropertyAppearanceList::RestoreDocFile(Base::Reader &reader)
     }
     // Now that the materials are in: the finish read from the companion
     // element back in Restore, which restoreValues above has just cleared
+    applyPendingPBR();
     applyPendingFinish();
     applyPendingTexture();
 }

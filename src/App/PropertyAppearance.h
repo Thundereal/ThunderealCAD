@@ -761,6 +761,9 @@ private:
     /// The same for the texture pair, which lands as a palette and an index
     /// rather than as one record per entry
     void applyPendingTexture();
+    /// The same for the PBR looks, and ahead of both: a list of a mode takes
+    /// its materials whole
+    void applyPendingPBR();
     /// Land the base and the override list a schema 5 file states, with the
     /// checks the storage's invariants turn into a file format
     void installBase(const MaterialAppearance &base, int8_t type);
@@ -812,6 +815,8 @@ private:
     std::vector<SurfaceTexture> _pendingTexturePalette;
     std::vector<uint16_t> _pendingTextureIndex;
     //@}
+    /// The looks of a PBR list as they are: one for every entry, or one for all
+    std::vector<MaterialAppearance> _pendingPBR;
     /// The manager holding queued requests for this property, so a death
     /// mid-restore withdraws them rather than leaving it queued for content
     /// it will never take

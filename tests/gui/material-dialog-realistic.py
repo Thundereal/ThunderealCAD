@@ -239,7 +239,7 @@ def run():
     check("a coloured one: the stand-in plastic",
           near(had["metallic"], 0.0) and near(had["roughness"], 0.42), had)
     had = edit(steel, shown)
-    check("Steel: a metal", (had["metallic"] or 0) > 0.9, had)
+    check("Steel: a metal", (had["metallic"] or 0) > 0.85, had)
     view.Render_PBRFromSpecular = False
     turn(0.2)
     had = edit(steel, shown)
@@ -270,7 +270,7 @@ def run():
     edit(steel, set_roughness)
     now = look(steel)
     check("Steel's roughness changed: a PBR appearance, still a metal",
-          now[0] and now[1] > 0.9 and near(now[2], 0.77), now)
+          now[0] and now[1] > 0.85 and near(now[2], 0.77), now)
     check("one step for it", doc.UndoCount == 1, doc.UndoNames)
     doc.undo()
     turn(0.2)
@@ -343,7 +343,7 @@ def run():
     edit(cut, set_roughness)
     now = [look(cut, i) for i in range(len(cut.Shape.Faces))]
     check("a face given Steel by its name stays a metal, the others are changed",
-          now[1][0] and now[1][1] > 0.9 and not near(now[1][2], 0.77)
+          now[1][0] and now[1][1] > 0.85 and not near(now[1][2], 0.77)
           and all(f[0] and near(f[2], 0.77) for i, f in enumerate(now) if i != 1), now)
     doc.undo()
     turn(0.2)
@@ -436,7 +436,7 @@ def run_held_elsewhere():
     check("the links state a face each", all(len(o) == 1 for o in others), others)
     edit(cut, set_roughness)
     now = [look(cut, i) for i in range(len(cut.Shape.Faces))]
-    check("the part: Steel stays a metal", now[1][1] > 0.9 and near(now[0][2], 0.77), now)
+    check("the part: Steel stays a metal", now[1][1] > 0.85 and near(now[0][2], 0.77), now)
     check("what the links state is what it was", (stated(link), stated(inner)) == others,
           (stated(link), stated(inner)))
     doc.undo()

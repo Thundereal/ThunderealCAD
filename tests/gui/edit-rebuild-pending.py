@@ -66,6 +66,8 @@ What is asserted:
     it names a face of Plate, and the still-selected Plate shows its
     selection;
   - Box and Mid never washed and never went pending (no claim made for them);
+    the setting stands just over what Mid's mesh is expected to take, and with
+    it just under that, the same edit does go pending;
   - an undo of the edit while pending gives the old picture back at once:
     nothing pending, nothing washed;
   - a second edit during the pending supersedes the first;
@@ -127,6 +129,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PATH = os.path.join(OUT, "pending.FCStd")
 VIEW = "a shape a view shows"
 PREMESH = "a shape pre-meshed at an open"
+RENDER = "User parameter:BaseApp/Preferences/View/Render"
 HOLES = int(os.environ.get("GT_HOLES", "3000"))
 MID_HOLES = int(os.environ.get("GT_MID_HOLES", "120"))
 SMALL_HOLES = 30
@@ -261,6 +264,52 @@ def edit(obj, shape, watch=1.5, stop=None):
         time.sleep(0.005)
     after = calls()
     return longest, {k: after.get(k, 0) - before.get(k, 0) for k in set(after) | set(before)}
+
+
+class MeshRate:
+    """What the program has learned a face takes to mesh, in ms, between two
+    bounds. It is asked for by no script, but the rule is known
+    (ViewProviderExt.cpp, noteMeshRate): of each mesh made in place for a
+    view three tenths, of what it knew seven, held between 0.02 and 5; and
+    meshServiceInfo() counts the time of the meshes. So whatever it knew
+    before, some edits in place bring the two bounds together."""
+
+    LEAST, MOST = 0.02, 5.0
+
+    def __init__(self):
+        self.low, self.high = self.LEAST, self.MOST
+
+    def edit(self, obj, shape):
+        """Give the object a shape, the mesh made in the assignment; False if
+        it was not."""
+        faces = len(shape.Faces)
+        # a level's copy of the last shape may be meshing still, on a thread of its own:
+        # a call is counted as it begins and its time as it ends
+        def ended(info):
+            return info["Here"] + info["Worker"]
+
+        end = clock() + 5.0
+        while clock() < end:
+            before = Part.meshServiceInfo()
+            if sum(before["Calls"].values()) <= ended(before):
+                break
+            pump(0.02)
+        before = Part.meshServiceInfo()
+        obj.Shape = shape
+        after = Part.meshServiceInfo()
+
+        if after["Calls"].get(VIEW, 0) - before["Calls"].get(VIEW, 0) != 1:
+            return False
+        ms = 1000.0 / faces * sum(after[k] - before[k] for k in ("Seconds", "HereSeconds"))
+        # with the time of another mesh in it, it is an upper bound only
+        alone = ended(after) - ended(before) == 1
+        for name, rate in (("low", ms if alone else self.LEAST), ("high", ms)):
+            rate = 0.7 * getattr(self, name) + 0.3 * rate
+            setattr(self, name, min(max(rate, self.LEAST), self.MOST))
+        return True
+
+    def expected(self, faces):
+        return self.low * faces, self.high * faces
 
 
 def edit_timed(obj, shape, widgets, watch=FRAME_WATCH):
@@ -571,16 +620,56 @@ def run():
     check("the plate is drawn red before the edits", red0 and red0[0] > red0[1] + 60,
           "reddest %s, mean %s" % (red0, c0))
 
-    # the baseline and the two that must look as today
+    # the baseline and the two that must look as today. What Mid's mesh is expected to
+    # take is the program's own figure, learned from the meshes before it: 120 holes were
+    # just under the setting's 100 ms on one computer, and over them beside a build. So
+    # the setting is put by the figure, just over it and just under it
+    render = FreeCAD.ParamGet(RENDER)
+    render.SetInt("PendingRebuildClaimMs", 100000)
+    rate = MeshRate()
+    in_place = 0
+    for _ in range(16):
+        in_place += rate.edit(mid, Part.read(brep("mid.brep")))
+        pump(0.1)
+    check("below the setting every edit of Mid is meshed in place", in_place == 16,
+          "%d of 16" % in_place)
+    faces = len(mid_shape.Faces)
+    low, high = rate.expected(faces)
+    over = int(high * 1.1) + 2
+    render.SetInt("PendingRebuildClaimMs", over)
     mid_gap, mid_calls = edit(mid, mid_shape)
     box_gap, box_calls = edit(box, box_shape)
     note("INFO Mid's edit: gap %.3f s, calls %s; Box's: gap %.3f s, calls %s"
          % (mid_gap, mid_calls, box_gap, box_calls))
     check("Mid's edit (just under the claim threshold) meshed in place, as today",
-          mid_calls.get(VIEW, 0) >= 1 and mid_calls.get(PREMESH, 0) == 0, mid_calls)
+          mid_calls.get(VIEW, 0) >= 1 and mid_calls.get(PREMESH, 0) == 0,
+          "%d faces expected to take %.0f to %.0f ms, the setting %d; %s"
+          % (faces, low, high, over, mid_calls))
     check("Box's edit meshed in place, as today",
           box_calls.get(PREMESH, 0) == 0, box_calls)
     check("neither went pending", not pending(mid.ViewObject) and not pending(box.ViewObject))
+
+    # and the same edit just over the threshold is handed over. The last one in place has
+    # moved the figure, not followed: after eight more it is 2 % of it
+    render.SetInt("PendingRebuildClaimMs", 100000)
+    for _ in range(8):
+        rate.edit(mid, Part.read(brep("mid.brep")))
+        pump(0.1)
+    low, high = rate.expected(faces)
+    under = max(1, int(low * 0.9) - 2)
+    render.SetInt("PendingRebuildClaimMs", under)
+    before = calls()
+    t_mid = clock()
+    mid.Shape = Part.read(brep("mid.brep"))
+    went = pending(mid.ViewObject)
+    land(mid, t_mid)
+    after = calls()
+    check("Mid's edit just over the claim threshold goes pending, meshed by the workers",
+          went and after.get(PREMESH, 0) > before.get(PREMESH, 0)
+          and after.get(VIEW, 0) == before.get(VIEW, 0),
+          "%d faces expected to take %.0f to %.0f ms, the setting %d; pending %s, before %s, "
+          "after %s" % (faces, low, high, under, went, before, after))
+    render.RemInt("PendingRebuildClaimMs")
 
     # a second view of the document, tiled beside the first
     area = FreeCADGui.getMainWindow().findChild(QtWidgets.QMdiArea)

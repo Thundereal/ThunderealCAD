@@ -1079,7 +1079,8 @@ TEST_F(PropertyAppearanceListTest, pbrRoundTripsTheFieldEncodings)
 TEST_F(PropertyAppearanceListTest, anOldSchemaSaveWritesThePhongDerivation)
 {
     // The compatible encodings cannot state the mode, so they state the
-    // Phong look the values most nearly mean
+    // Phong look the values most nearly mean: what a program reads that does
+    // not know the element beside them
     App::PropertyAppearanceList prop;
     prop.setSize(2);
     prop.setPBR(true);
@@ -1093,7 +1094,9 @@ TEST_F(PropertyAppearanceListTest, anOldSchemaSaveWritesThePhongDerivation)
             restoreDocFile(restored, saveDocFile(prop, 4));
         }
         else {
-            restoreFromXML(restored, saveToXML(prop, 4));
+            std::string xml = saveToXML(prop, 4);
+            xml.erase(0, xml.find("<MaterialList"));
+            restoreFromXML(restored, xml);
         }
         ASSERT_FALSE(restored.isPBR());
         // the metal: its colour lands in the specular; the diffuse stays

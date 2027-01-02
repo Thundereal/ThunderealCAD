@@ -397,8 +397,9 @@ def run():
 
 def stated(holder):
     """What an object states of its elements, by their names"""
-    return sorted((name, m.PBR, tuple(round(c, 3) for c in m.DiffuseColor),
-                   round(m.Shininess, 3), m.SpecularColor)
+    # colours as a file keeps them, a byte a component
+    return sorted((name, m.PBR, tuple(round(c * 255) for c in m.DiffuseColor),
+                   round(m.Shininess, 3), tuple(round(c * 255) for c in m.SpecularColor))
                   for name, m in holder.ElementAppearance.items())
 
 
@@ -417,12 +418,12 @@ def run_held_elsewhere():
     link = doc.addObject("App::Link", "Link")
     link.LinkedObject = cut
     link.Placement.Base = App.Vector(0, 20, 0)
-    link.ViewObject.setElementColors({"Face1": (0.1, 0.1, 0.9, 1.0)})
+    link.ViewObject.setElementColors({"Face1": (0.2, 0.2, 0.8, 1.0)})
     assembly = doc.addObject("Assembly::AssemblyObject", "Assembly")
     inner = assembly.newObject("App::Link", "Inner")
     inner.LinkedObject = cut
     inner.Placement.Base = App.Vector(0, 40, 0)
-    inner.ViewObject.setElementColors({"Face3": (0.9, 0.5, 0.1, 1.0)})
+    inner.ViewObject.setElementColors({"Face3": (0.8, 0.4, 0.2, 1.0)})
     doc.recompute()
     view = Gui.ActiveDocument.ActiveView
     view.ShadingType = "Realistic"

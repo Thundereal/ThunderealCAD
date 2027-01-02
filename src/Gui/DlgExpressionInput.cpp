@@ -48,6 +48,7 @@
 #include "ui_DlgExpressionInput.h"
 
 #include "ExprParams.h"
+#include "FieldGuard.h"
 #include "MainWindow.h"
 #include "ReportViewParams.h"
 #include "Tools.h"
@@ -87,7 +88,7 @@ DlgExpressionInput::DlgExpressionInput(const App::ObjectIdentifier & _path,
     setMouseTracking(true);
 
     if (expression) {
-        ui->expression->setPlainText(Base::Tools::fromStdString(expression->toString()));
+        ui->expression->setPlainText(Gui::shownFormula(expression->toString()));
     }
     else {
         QVariant text = parent->property("text");
@@ -288,9 +289,17 @@ ExpressionCheck Gui::Dialog::checkExpression(const App::ObjectIdentifier& path,
     ExpressionCheck check;
     if (text.trimmed().isEmpty())
         return check;
+    const QString stored = Gui::storedFormula(text, check.message);
+    if (!check.message.isEmpty()) {
+        if (completing)
+            check.message.clear();
+        else
+            check.level = ExpressionCheck::Error;
+        return check;
+    }
     try {
         std::shared_ptr<Expression> expr(
-                Expression::parse(path.getDocumentObject(), text.toUtf8().constData()));
+                Expression::parse(path.getDocumentObject(), stored.toUtf8().constData()));
 
         if (expr) {
             std::string error = path.getDocumentObject()->ExpressionEngine.validateExpression(path, expr);
@@ -332,7 +341,7 @@ ExpressionCheck Gui::Dialog::checkExpression(const App::ObjectIdentifier& path,
                 check.message = msg;
             }
             else
-                check.message = QString::fromUtf8(result->toString().c_str());
+                check.message = Gui::shownFormula(result->toString());
         }
     }
     catch (App::ExpressionFunctionDisabledException &) {

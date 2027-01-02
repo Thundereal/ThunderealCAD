@@ -65,6 +65,7 @@
 #include <Gui/Application.h>
 #include <Gui/Document.h>
 #include <Gui/BitmapFactory.h>
+#include <Gui/FieldGuard.h>
 #include <Gui/WaitCursor.h>
 #include <Base/Console.h>
 #include <Base/ExceptionSafeCall.h>
@@ -1728,7 +1729,7 @@ void TaskFilletParameters::setSegment(QTreeWidgetItem *item, double param, doubl
     auto setupItem = [&](const char *key, int index, const Base::Quantity &q, bool noText) {
         if (auto expr = pcFillet->getExpression(App::ObjectIdentifier(path)
                     << App::ObjectIdentifier::SimpleComponent(key)).expression) {
-            item->setData(index, Qt::ToolTipRole, QString::fromUtf8(expr->toString().c_str()));
+            item->setData(index, Qt::ToolTipRole, Gui::shownFormula(expr->toString()));
             item->setData(index, Qt::ForegroundRole, linkColor);
         }
         else {
@@ -2031,7 +2032,7 @@ void TaskFilletParameters::refreshCorner(QTreeWidgetItem *item, const CornerEdge
         child->setText(SetbackColumn, text);
         auto expr = pcFillet->getExpression(getCornerPath(child)).expression;
         if (expr) {
-            child->setData(SetbackColumn, Qt::ToolTipRole, QString::fromUtf8(expr->toString().c_str()));
+            child->setData(SetbackColumn, Qt::ToolTipRole, Gui::shownFormula(expr->toString()));
             child->setData(SetbackColumn, Qt::ForegroundRole, linkColor);
         }
         else {

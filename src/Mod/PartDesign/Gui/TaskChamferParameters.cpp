@@ -54,6 +54,7 @@
 #include <Gui/Application.h>
 #include <Gui/Document.h>
 #include <Gui/BitmapFactory.h>
+#include <Gui/FieldGuard.h>
 #include <Gui/OnViewValue.h>
 #include <Gui/QuantitySpinBox.h>
 #include <Gui/Selection.h>
@@ -1451,7 +1452,7 @@ void TaskChamferParameters::setItem(QTreeWidgetItem *item, const Part::TopoShape
     auto setupItem = [&](const char *key, int index, const Base::Quantity &q, bool noText) {
         if (auto expr = pcChamfer->getExpression(App::ObjectIdentifier(path)
                     << App::ObjectIdentifier::SimpleComponent(key)).expression) {
-            item->setData(index, Qt::ToolTipRole, QString::fromUtf8(expr->toString().c_str()));
+            item->setData(index, Qt::ToolTipRole, Gui::shownFormula(expr->toString()));
             item->setData(index, Qt::ForegroundRole, linkColor);
         }
         else {

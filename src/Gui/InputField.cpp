@@ -131,7 +131,7 @@ void InputField::bind(const App::ObjectIdentifier &_path)
 
         if (expr) {
             writingFormula = true;
-            readInput(Tools::fromStdString(expr->toString()), false);
+            readInput(shownFormula(expr->toString()), false);
             writingFormula = false;
         }
     }
@@ -180,7 +180,7 @@ void InputField::updateText(const Base::Quantity& quant)
         if (e) {
             // Read as it is written: no sign of a formula is a thousands sign
             writingFormula = true;
-            setText(Tools::fromStdString(e->toString()));
+            setText(shownFormula(e->toString()));
             writingFormula = false;
             return;
         }
@@ -332,8 +332,15 @@ void InputField::readInput(const QString& text, bool typed)
             if (written)
                 e = NumberExpression::create(getPath().getDocumentObject(), *written);
             else {
+                QString formula = input;
+                if (typed || writingFormula) {
+                    QString says;
+                    formula = storedFormula(input, says);
+                    if (!says.isEmpty())
+                        THROWM(Base::ValueError, says.toStdString())
+                }
                 try {
-                    e = ExpressionParser::parse(getPath().getDocumentObject(), input.toUtf8());
+                    e = ExpressionParser::parse(getPath().getDocumentObject(), formula.toUtf8());
                 }
                 catch (const Base::Exception&) {
                     // "in" is a word of the formulas, so 2 in is read as a number
@@ -427,9 +434,13 @@ QString InputField::refusalOf(const QString& text) const
         if (!isBound())
             return refusedQuantity(input, locale(), own, false, example);
         // no number, so a formula, which this field takes without an equals sign
+        QString says;
+        const QString stored = storedFormula(input, says);
+        if (!says.isEmpty())
+            return says;
         try {
             std::shared_ptr<Expression> formula(
-                ExpressionParser::parse(getPath().getDocumentObject(), input.toUtf8()));
+                ExpressionParser::parse(getPath().getDocumentObject(), stored.toUtf8()));
             if (formula)
                 return {};
         }

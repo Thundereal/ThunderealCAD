@@ -230,7 +230,7 @@ void DatumValueEditor::edit(const Target& next)
 
     parser->setUnit(target.unit);
     if (!target.expression.isEmpty()) {
-        startText = QStringLiteral("=") + target.expression;
+        startText = QStringLiteral("=") + shownFormula(target.expression.toStdString());
     }
     else if (!target.text.isEmpty()) {
         startText = target.text;

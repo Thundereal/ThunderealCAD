@@ -40,6 +40,7 @@
 #endif
 
 #include "PropertyItem.h"
+#include "FieldGuard.h"
 #include "PropertyView.h"
 
 #include <App/Document.h>
@@ -1163,7 +1164,7 @@ QVariant PropertyIntegerItem::toString(const QVariant& v) const
     QString string(PropertyItem::toString(v).toString());
 
     if (hasExpression())
-        string += QStringLiteral("  ( %1 )").arg(QString::fromStdString(getExpressionString()));
+        string += QStringLiteral("  ( %1 )").arg(Gui::shownFormula(getExpressionString()));
 
     return {string};
 }
@@ -1248,7 +1249,7 @@ QVariant PropertyIntegerConstraintItem::toString(const QVariant& v) const
     QString string(PropertyItem::toString(v).toString());
 
     if (hasExpression())
-        string += QStringLiteral("  ( %1 )").arg(QString::fromStdString(getExpressionString()));
+        string += QStringLiteral("  ( %1 )").arg(Gui::shownFormula(getExpressionString()));
 
     return {string};
 }
@@ -1269,7 +1270,7 @@ QVariant PropertyFloatItem::toString(const QVariant& prop) const
     QString data = QLocale().toString(value, 'f', decimals());
 
     if (hasExpression())
-        data += QStringLiteral("  ( %1 )").arg(QString::fromStdString(getExpressionString()));
+        data += QStringLiteral("  ( %1 )").arg(Gui::shownFormula(getExpressionString()));
 
     return {data};
 }
@@ -1342,7 +1343,7 @@ QVariant PropertyUnitItem::toString(const QVariant& prop) const
     unit.setFormat(format);
     QString string = QString::fromStdString(unit.getUserString());
     if (hasExpression())
-        string += QStringLiteral("  ( %1 )").arg(QString::fromStdString(getExpressionString()));
+        string += QStringLiteral("  ( %1 )").arg(Gui::shownFormula(getExpressionString()));
 
     return {string};
 }
@@ -1663,7 +1664,7 @@ QVariant PropertyVectorItem::toString(const QVariant& prop) const
              loc.toString(value.y, 'f', 2),
              loc.toString(value.z, 'f', 2));
     if (hasExpression())
-        data += QStringLiteral("  ( %1 )").arg(QString::fromStdString(getExpressionString()));
+        data += QStringLiteral("  ( %1 )").arg(Gui::shownFormula(getExpressionString()));
     return {data};
 }
 
@@ -1879,7 +1880,7 @@ QVariant PropertyVectorListItem::toString(const QVariant& prop) const
     }
 
     if (hasExpression())
-        data += QStringLiteral("  ( %1 )").arg(QString::fromStdString(getExpressionString()));
+        data += QStringLiteral("  ( %1 )").arg(Gui::shownFormula(getExpressionString()));
     return {data};
 }
 
@@ -1961,7 +1962,7 @@ QVariant PropertyVectorDistanceItem::toString(const QVariant& prop) const
            QString::fromStdString(Base::Quantity(value.y, Base::Unit::Length).getUserString()) + QStringLiteral("  ") +
            QString::fromStdString(Base::Quantity(value.z, Base::Unit::Length).getUserString()) + QStringLiteral("]");
     if (hasExpression())
-        data += QStringLiteral("  ( %1 )").arg(QString::fromStdString(getExpressionString()));
+        data += QStringLiteral("  ( %1 )").arg(Gui::shownFormula(getExpressionString()));
     return {data};
 }
 

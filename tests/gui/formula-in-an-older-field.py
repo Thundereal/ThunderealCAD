@@ -1,6 +1,7 @@
 # A formula shown in the older field (Gui::InputField) is read as it is written
-# (register 1733). It is shown with points, and with German numbers the field took
-# those for thousands signs: "1.5 mm + 2 mm" became "15 mm + 2 mm" by being shown.
+# (register 1733). With German numbers the field took points for thousands signs:
+# "1.5 mm + 2 mm" became "15 mm + 2 mm" by being shown. It shows and takes the sign
+# that is set, and the formula is stored with points (register 1730).
 #
 # Claims, with English and with German numbers:
 #   - a formula stays as it is when the field is bound, shown, gone through with
@@ -40,6 +41,7 @@ def formula(obj):
 
 
 def one(language, doc, text, value, typed):
+    shown = text.replace(".5", ",5") if language == "German" else text
     box = doc.addObject("Part::Box", "Box")
     if not typed:
         box.setExpression("Length", text)
@@ -58,13 +60,13 @@ def one(language, doc, text, value, typed):
     field.setFocus()
     if typed:
         field.selectAll()
-        QTest.keyClicks(field, text)
+        QTest.keyClicks(field, shown)
     wait(20)
     check("%s: the formula" % where, formula(box) == text, formula(box))
     other.setFocus()
     wait(20)
     check("%s: the formula, the field left" % where, formula(box) == text, formula(box))
-    check("%s: the field shows it" % where, field.text() == text, field.text())
+    check("%s: the field shows it" % where, field.text() == shown, field.text())
     doc.recompute()
     check("%s: the value" % where, abs(box.Length.Value - value) < 1e-9, box.Length.Value)
     dialog.close()

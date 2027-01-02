@@ -40,6 +40,7 @@
 #include <Gui/WaitCursor.h>
 #include <Gui/Selection.h>
 #include <Gui/Command.h>
+#include <Gui/FieldGuard.h>
 
 #include <Mod/PartDesign/App/FeatureGenericPattern.h>
 
@@ -118,7 +119,7 @@ void TaskGenericPatternParameters::updateUI()
         ui->editExpression->setPlainText(QString());
     }
     else {
-        ui->editExpression->setPlainText(QString::fromUtf8(info.expression->toString().c_str()));
+        ui->editExpression->setPlainText(Gui::shownFormula(info.expression->toString()));
         this->expr = info.expression->copy();
     }
 }
@@ -138,7 +139,14 @@ void TaskGenericPatternParameters::onChangedExpression() {
     }
 
     try {
-        expr = App::Expression::parse(obj, ui->editExpression->toPlainText().toUtf8().constData());
+        QString says;
+        const QString stored = Gui::storedFormula(ui->editExpression->toPlainText(), says);
+        if (!says.isEmpty()) {
+            ui->labelExpressionMessage->setText(
+                QStringLiteral("<font color='red'>%1</font>").arg(says.toHtmlEscaped()));
+            return;
+        }
+        expr = App::Expression::parse(obj, stored.toUtf8().constData());
         ui->labelExpressionMessage->setText(QString());
         App::ObjectIdentifier path(obj->MatrixList);
         obj->setExpression(path, expr);

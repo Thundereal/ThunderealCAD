@@ -48,6 +48,7 @@
 #include <Gui/BitmapFactory.h>
 #include <Gui/CommandT.h>
 #include <Gui/Document.h>
+#include <Gui/FieldGuard.h>
 #include <Gui/MainWindow.h>
 #include <Gui/Notifications.h>
 #include <Gui/Selection.h>
@@ -439,7 +440,7 @@ public:
             App::PropertyExpressionEngine::ExpressionInfo expr_info = sketch->getExpression(path);
 
             if (expr_info.expression)
-                return Base::Tools::fromStdString(expr_info.expression->toString());
+                return Gui::shownFormula(expr_info.expression->toString());
             else
                 return QVariant();
         }

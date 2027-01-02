@@ -34,6 +34,16 @@ namespace Gui {
  */
 GuiExport QString refusedSigns(const QString& text, const QLocale& locale, bool whole = false);
 
+/// A formula as it is stored, as the person reads it: with the decimal sign that is
+/// set, and a semicolon between values where that is the comma (App::FormulaText)
+GuiExport QString shownFormula(const std::string& stored);
+
+/** The formula a person typed, without its equals sign, as it is stored.
+ * \param refusal a sentence that says what to write instead, where its signs are
+ *        not taken; empty where they are
+ */
+GuiExport QString storedFormula(const QString& typed, QString& refusal);
+
 /// A number as a step of the arrow keys or the wheel writes it: with the decimals
 /// set, more where the step is finer, and no thousands sign
 GuiExport QString steppedNumber(double value, int decimals, const QLocale& locale);

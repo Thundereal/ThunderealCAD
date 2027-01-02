@@ -1372,7 +1372,7 @@ QString OnViewValueSet::labelText(int index) const
         if (auto obj = path.getDocumentObject()) {
             auto info = obj->getExpression(path);
             if (info.expression) {
-                text += QStringLiteral(" = ") + QString::fromStdString(info.expression->toString());
+                text += QStringLiteral(" = ") + shownFormula(info.expression->toString());
             }
         }
     }

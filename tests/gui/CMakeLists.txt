@@ -3906,6 +3906,12 @@ fc_add_gui_test(GuiFormulaInAnOlderField_tests_run
                 formula-in-an-older-field.py
                 --timeout 200)
 
+# A formula is typed and shown by the number setting, and stored with points
+# (register 1730)
+fc_add_gui_test(GuiFormulasByTheNumberSetting_tests_run
+                formulas-by-the-number-setting.py
+                --timeout 200)
+
 # A field nobody typed in gives back the value it was given, not the digits it
 # shows (register 1732)
 fc_add_gui_test(GuiFieldsGiveBackTheirValue_tests_run

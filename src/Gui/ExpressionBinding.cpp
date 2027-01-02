@@ -39,6 +39,7 @@
 #include "BitmapFactory.h"
 #include "Command.h"
 #include "ExpressionBinding.h"
+#include "FieldGuard.h"
 #include "QuantitySpinBox_p.h"
 
 
@@ -112,7 +113,7 @@ void Gui::ExpressionBinding::setExpression(std::shared_ptr<Expression> expr)
                     txt.resize(1024);
                     txt += "\n\n...";
                 }
-                label->setToolTip(Base::Tools::fromStdString(txt));
+                label->setToolTip(shownFormula(txt));
             } else 
                 label->setToolTip(QString());
             label->setState(expr ? ExpressionLabel::Bound : ExpressionLabel::Binding);
@@ -138,7 +139,7 @@ void ExpressionBinding::bind(const App::ObjectIdentifier &_path)
         if (label) {
             auto expr = getExpression();
             if (expr)
-                iconLabel->setToolTip(Base::Tools::fromStdString(expr->toString()));
+                iconLabel->setToolTip(shownFormula(expr->toString()));
             else 
                 iconLabel->setToolTip(QString());
             label->setState(expr ? ExpressionLabel::Bound : ExpressionLabel::Binding);

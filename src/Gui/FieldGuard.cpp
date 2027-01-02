@@ -34,6 +34,8 @@
 #include <Base/Exception.h>
 #include <Base/Quantity.h>
 
+#include <App/FormulaText.h>
+
 #include "FieldGuard.h"
 #include "InputField.h"
 #include "QuantitySpinBox.h"
@@ -91,6 +93,42 @@ QString Gui::refusedSigns(const QString& text, const QLocale& locale, bool whole
             .arg(meant);
     }
     return {};
+}
+
+/// The decimal sign of formulas; a language with a third one has the point
+static char formulaSign()
+{
+    return QLocale().decimalPoint() == QLatin1String(",") ? ',' : '.';
+}
+
+QString Gui::shownFormula(const std::string& stored)
+{
+    return QString::fromStdString(App::FormulaText::toShown(stored, formulaSign()));
+}
+
+QString Gui::storedFormula(const QString& typed, QString& refusal)
+{
+    const std::string text = typed.toStdString();
+    const auto formula = App::FormulaText::fromTyped(text, formulaSign());
+    const QString example = QString::fromStdString(formula.example);
+    refusal.clear();
+    switch (formula.refusal) {
+        case App::FormulaText::None:
+            break;
+        case App::FormulaText::Separator:
+            refusal = FieldGuard::tr("Put a semicolon between values: %1").arg(example);
+            break;
+        case App::FormulaText::Sign:
+            // the words of a number typed alone
+            refusal = refusedSigns(QString::fromStdString(text.substr(formula.at)), QLocale());
+            if (refusal.isEmpty()) {
+                refusal = (formulaSign() == '.'
+                               ? FieldGuard::tr("Use a point for decimals: %1")
+                               : FieldGuard::tr("Use a comma for decimals: %1")).arg(example);
+            }
+            break;
+    }
+    return QString::fromStdString(formula.stored);
 }
 
 QString Gui::steppedNumber(double value, int decimals, const QLocale& locale)

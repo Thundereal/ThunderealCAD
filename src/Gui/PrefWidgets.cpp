@@ -53,6 +53,7 @@
 #include <cfloat>
 
 #include "PrefWidgets.h"
+#include "FieldGuard.h"
 #include "GeneralParams.h"
 #include "FileDialog.h"
 #include "MainWindow.h"
@@ -1583,7 +1584,10 @@ void PrefQuantitySpinBox::contextMenuEvent(QContextMenuEvent *event)
     menu->setToolTipsVisible(true);
 #endif
 
-    for (const auto & it : history) {
+    for (const auto & stored : history) {
+        const QString it = stored.startsWith(QLatin1Char('='))
+            ? QLatin1Char('=') + shownFormula(stored.mid(1).toStdString())
+            : stored;
         QAction *action;
         if (it.size() > 50) {
             action = menu->addAction(QStringLiteral("%1...%2").arg(it.left(22), it.right(22)));
@@ -1595,7 +1599,7 @@ void PrefQuantitySpinBox::contextMenuEvent(QContextMenuEvent *event)
         } else
             action = menu->addAction(it);
         actions.push_back(action);
-        values.push_back(it);
+        values.push_back(stored);
     }
 
     // add the save value portion of the menu

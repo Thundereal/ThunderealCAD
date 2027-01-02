@@ -6676,8 +6676,14 @@ public:
     /// Bind u_polyOffset for one draw: the slope factor and its
     /// ceiling. Call at every site submitting a vs_fc_mesh program;
     /// pass null (or a non-triangle material) to disable the term.
+    /// \a closed: the draw's faces that are turned away from the eye are
+    /// hidden by others of it (hidesItsBack()), and go back by the most.
     void setPolygonOffsetUniform(const Render::Material *mat,
-                                 uint64_t objectKey = 0);
+                                 uint64_t objectKey = 0,
+                                 bool closed = false);
+    /// Whether a face of this draw that is turned away from the eye can only
+    /// be one that others of it hide: a closed solid, whole and not see-through.
+    bool hidesItsBack(const Render::DrawCall &draw) const;
     /// Set u_ambient for a draw: the ambient term Coin would give it,
     /// which is the material's own ambient colour times the
     /// traversal's global ambient. Falls back to the legacy flat floor

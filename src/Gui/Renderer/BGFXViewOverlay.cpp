@@ -120,8 +120,22 @@ float BGFXView::polygonOffsetMaxBias(const Render::Material &mat,
         * kPolyOffsetMaxSlope * px;
 }
 
+bool BGFXView::hidesItsBack(const Render::DrawCall &draw) const
+{
+    // Not of an open shell or a sheet, whose face turned away may be the one
+    // in sight, nor of a part cut open or seen through. Of a solid that is
+    // wound the other way round nothing is said: its normals point inwards.
+    const Render::Material &mat = draw.material;
+    return mat.type == Render::Material::Triangle
+        && mat.solidshape
+        && mat.ccw
+        && !clipActiveFor(mat)
+        && !mat.transparent
+        && !(mat.pervertexcolor && draw.mesh && draw.mesh->hasTransparency);
+}
+
 void BGFXView::setPolygonOffsetUniform(const Render::Material *mat,
-                                       uint64_t objectKey)
+                                       uint64_t objectKey, bool closed)
 {
     // Bound at every site that submits a program built on vs_fc_mesh:
     // a bgfx uniform keeps its last value across draws, so a site that
@@ -130,6 +144,7 @@ void BGFXView::setPolygonOffsetUniform(const Render::Material *mat,
     if (mat && mat->polygonoffset
             && mat->type == Render::Material::Triangle)
         po[0] = polygonOffsetFactor(*mat, decorReachFor(objectKey));
+    po[2] = closed ? 1.0f : 0.0f;
     bgfx::setUniform(u_polyOffset, po);
 }
 

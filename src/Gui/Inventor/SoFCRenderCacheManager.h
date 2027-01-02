@@ -160,6 +160,9 @@ public:
   /// sensor feeds it at once -- so whoever is about to have it draw calls this
   /// first: the picture was without the highlight otherwise (register 1253).
   void relight();
+  /// Hand the view's render settings to the backend ahead of its frame
+  /// (SoFCRenderer::pushViewConfigs, register 1678)
+  void pushViewConfigs();
 
   /// One element set of a setHighlights() call: the elements \a detail
   /// names, of the shape node its context names, in \a color. Or, with

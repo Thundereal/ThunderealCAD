@@ -2656,7 +2656,8 @@ loadParamImage(const std::string &path, bool keepGray)
 }
 
 Render::LightConfig
-RendererBridge::translateLightConfig(SoState * state, App::PropertyContainer * view)
+RendererBridge::translateLightConfig(SoState * state, App::PropertyContainer * view,
+                                     bool * ofstate)
 {
     // The Shadow draw style's light lives above the render-cache
     // traversal root, so it is resolved from the state's accumulated
@@ -2711,6 +2712,8 @@ RendererBridge::translateLightConfig(SoState * state, App::PropertyContainer * v
         res.valid = true;
         break;
     }
+    if (ofstate)
+        *ofstate = res.valid;
     // No qualifying light in the traversal -- which is every draw style
     // except Shadow, the only one that puts an SoShadowDirectionalLight
     // or SoSpotLight in the graph. The renderer can supply its own from

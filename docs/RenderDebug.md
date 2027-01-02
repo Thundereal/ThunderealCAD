@@ -662,6 +662,15 @@ view.saveRenderDump(path,
   is recorded and its draw stands in for good without asking again, and
   each follow-up publish captures at least one more deferred shape. The
   case that made this necessary is section 5.2a.
+- **A picture has what the script changed in the line before.** The
+  backend draws before Coin's traversal, which feeds it, so a frame was of
+  the settings before (register 1678). The ones read from the view's
+  properties and the preferences go ahead of the frame now
+  (`SoFCRenderer::pushViewConfigs`, called by `renderScene`); a changed
+  scene and the viewer's own lights hold the dump for the frame that has
+  them, as above; and a `grab()` of the view paints again, twice at most,
+  while the backend has something new to draw (`paintPicture`).
+  `tests/gui/picture-has-the-settings.py`.
 - **The same verdict is a signal in its own right.** `Renderer::
   frameComplete()` is the last frame's verdict; `renderedFrames()` and
   `completeFrames()` count frames since the backend came up, so a

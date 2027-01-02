@@ -48,6 +48,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <unordered_map>
+#include <utility>
 
 #include <Inventor/actions/SoGLRenderAction.h>
 #include <Inventor/elements/SoTextureEnabledElement.h>
@@ -442,6 +443,10 @@ public:
 
   SoFCDisplayModeElement::HiddenLineConfig hiddenLineConfig;
   bool showHiddenLine = false;
+  /// The scene light of the last traversal was a light node's, not the view's
+  bool lightofstate = false;
+  /// pushViewConfigs() ran ahead of the frame this traversal belongs to
+  bool viewconfigspushed = false;
 
   HatchTexture *hatchtexture = nullptr;
 
@@ -2942,6 +2947,33 @@ SoFCRenderer::pushExternalConfigs(SoState * state, bool viewport)
   if (PRIVATE(this)->external && !PRIVATE(this)->overlaymode) {
     PRIVATE(this)->external->setHiddenLineConfig(
         RendererBridge::translateHiddenLineConfig(state));
+    PRIVATE(this)->external->setUserShaderConfig(PRIVATE(this)->mergedshaders);
+    PRIVATE(this)->external->setLightConfig(
+        RendererBridge::translateLightConfig(state,
+                                             PRIVATE(this)->externalview,
+                                             &PRIVATE(this)->lightofstate));
+    PRIVATE(this)->external->setViewLightConfig(
+        RendererBridge::translateViewLightConfig(state, viewport));
+    // Left out if they went ahead of this frame; never by a publisher
+    const bool ahead = std::exchange(PRIVATE(this)->viewconfigspushed, false);
+    if (!ahead || !viewport) {
+      pushViewConfigs();
+      PRIVATE(this)->viewconfigspushed = false;
+    }
+  }
+}
+
+void
+SoFCRenderer::pushViewConfigs()
+{
+  if (PRIVATE(this)->external && !PRIVATE(this)->overlaymode) {
+    PRIVATE(this)->viewconfigspushed = true;
+    // The view's own scene light, where no light node of the scene stood in
+    // for it in the last traversal
+    if (!PRIVATE(this)->lightofstate)
+      PRIVATE(this)->external->setLightConfig(
+          RendererBridge::translateLightConfig(nullptr,
+                                               PRIVATE(this)->externalview));
     PRIVATE(this)->external->setSectionConfig(
         RendererBridge::translateSectionConfig(PRIVATE(this)->externalview));
     PRIVATE(this)->external->setAOConfig(
@@ -2955,18 +2987,12 @@ SoFCRenderer::pushExternalConfigs(SoState * state, bool viewport)
     PRIVATE(this)->external->setOcclusionCullConfig(
         RendererBridge::translateOcclusionCullConfig(
             PRIVATE(this)->externalview));
-    PRIVATE(this)->external->setUserShaderConfig(PRIVATE(this)->mergedshaders);
     PRIVATE(this)->external->setPBRConfig(
         RendererBridge::translatePBRConfig(PRIVATE(this)->externalview));
     PRIVATE(this)->external->setOutputConfig(
         RendererBridge::translateOutputConfig(PRIVATE(this)->externalview));
     PRIVATE(this)->external->setBumpConfig(
         RendererBridge::translateBumpConfig(PRIVATE(this)->externalview));
-    PRIVATE(this)->external->setLightConfig(
-        RendererBridge::translateLightConfig(state,
-                                             PRIVATE(this)->externalview));
-    PRIVATE(this)->external->setViewLightConfig(
-        RendererBridge::translateViewLightConfig(state, viewport));
     PRIVATE(this)->external->setVolumetricConfig(
         RendererBridge::translateVolumetricConfig(PRIVATE(this)->externalview));
     PRIVATE(this)->external->setWaterConfig(

@@ -122,6 +122,14 @@ public:
   /// (see RendererBridge::translateViewLightConfig).
   void pushExternalConfigs(SoState * state, bool viewport);
 
+  /// Push those of them that are read from the view's properties and the
+  /// preferences alone, which a host does just ahead of the backend's
+  /// frame: render() comes after it, and the frame -- the picture a script
+  /// takes in the line after it set one (register 1678) -- was of the
+  /// settings before. The pushExternalConfigs() that follows leaves them
+  /// out, once.
+  void pushViewConfigs();
+
   void setScene(const Gui::CoinPtr<SoFCRenderCache> & cache);
 
   /// The scene cache last given to setScene(); null before the first

@@ -1174,6 +1174,12 @@ SoFCRenderCacheManager::setViewObject(App::PropertyContainer *view)
 }
 
 void
+SoFCRenderCacheManager::pushViewConfigs()
+{
+  PRIVATE(this)->renderer->pushViewConfigs();
+}
+
+void
 SoFCRenderCacheManager::refreshExternalFeed()
 {
   PRIVATE(this)->renderer->refreshExternalFeed();

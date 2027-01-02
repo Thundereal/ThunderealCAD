@@ -187,9 +187,11 @@ GuiExport Render::BumpConfig translateBumpConfig(App::PropertyContainer * view);
 /// an ordinary light, and translateViewLightConfig below is what carries
 /// it. The ground receiver settings honor the view's Shadow_* dynamic
 /// properties (the Shadow draw style creates them) with ViewParams
-/// fallback.
+/// fallback. \a ofstate is told whether a light node of the traversal is
+/// the one; else it is the view's own (Render_Light), or none.
 GuiExport Render::LightConfig translateLightConfig(SoState * state,
-                                                   App::PropertyContainer * view);
+                                                   App::PropertyContainer * view,
+                                                   bool * ofstate = nullptr);
 
 /// Resolve the ordinary lights of the traversal -- the viewer's
 /// headlight and backlight, and any SoDirectionalLight / SoPointLight a

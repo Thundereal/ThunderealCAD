@@ -694,6 +694,19 @@ struct View3DInventorViewer::Private
     // animation's paints, each with a changed scene, had used the bound up
     // before a picture was asked for, and it was of the scene before.
     int staleSceneHolds = 0;
+    // The viewer's own lights as the last traversal fed them to the backend:
+    // they stand beside the scene root, whose node id says nothing of them
+    // (register 1678). The rotation that turns the fill light with the camera
+    // counts only while that light is on: the frame turns the other two by its
+    // own camera, and an export that moves the camera would be held a paint
+    // for every picture.
+    std::array<SbUniqueId, 5> lightsFed {};
+    std::array<SbUniqueId, 5> lightIds() const
+    {
+        return {owner->getHeadlight()->getNodeId(), owner->getBacklight()->getNodeId(),
+                owner->fillLight->getNodeId(), owner->environment->getNodeId(),
+                owner->fillLight->on.getValue() ? owner->lightRotation->getNodeId() : 0};
+    }
 
     // Overlay captures (raw-GL overlay Coin-ification): mirror the
     // foreground superimposition and the corner axis cross to the
@@ -5612,6 +5625,13 @@ void View3DInventorViewer::paintPicture(const std::function<void()>& paint)
     }
     const ReadbackFramePacer::ShownWait shownWait(_pimpl->framePacer);
     paint();
+    // The traversal after the backend's frame may have fed it a change -- of
+    // an object, a light -- that is not in this frame yet: the picture is the
+    // one that has it (register 1678). What changes with every frame, the
+    // frame counter, is not waited for.
+    for (int i = 0; i < 2 && renderType == Native && _pimpl->renderer
+            && _pimpl->renderer->needsRedraw(); ++i)
+        paint();
 }
 
 void View3DInventorViewer::actualRedraw()
@@ -8478,7 +8498,8 @@ void View3DInventorViewer::renderScene()
         if (selectionRoot) {
             if (auto manager = selectionRoot->getRenderManager()) {
                 bool holdStale = false;
-                if (manager->getSceneNodeId() == selectionRoot->getNodeId())
+                if (manager->getSceneNodeId() == selectionRoot->getNodeId()
+                        && _pimpl->lightsFed == _pimpl->lightIds())
                     _pimpl->staleSceneHolds = 0;
                 else if (_pimpl->staleSceneHolds < 3) {
                     ++_pimpl->staleSceneHolds;
@@ -8488,6 +8509,9 @@ void View3DInventorViewer::renderScene()
                     _pimpl->renderer->holdFrameDump();
                 // What is lit is in this picture too, where it changed
                 manager->relight();
+                // And the view's settings, which the traversal below would
+                // hand over for the next frame only (register 1678)
+                manager->pushViewConfigs();
             }
         }
         // render() publishes on the way past when something is listening
@@ -8703,6 +8727,7 @@ void View3DInventorViewer::renderScene()
     // The scene feed to the external renderer happens during the Coin
     // traversal above; if new data arrived there, render one more frame so
     // the backend output (drawn before the traversal) catches up.
+    _pimpl->lightsFed = _pimpl->lightIds();
     if (_pimpl->renderer && _pimpl->renderer->needsRedraw())
         this->getSoRenderManager()->scheduleRedraw();
 

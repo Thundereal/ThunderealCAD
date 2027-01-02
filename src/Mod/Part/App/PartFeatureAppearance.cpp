@@ -62,6 +62,7 @@
 #include <Base/Tools.h>
 #include <Mod/Material/App/MaterialManager.h>
 
+#include "ElementShading.h"
 #include "PartFeature.h"
 #include "TopoShape.h"
 
@@ -980,6 +981,40 @@ App::AppearanceList numberedToWrite(const App::PropertyElementAppearance &store,
 
 }  // namespace
 
+void Part::setFacesPBR(Store &store, bool pbr)
+{
+    Store::Edit edit(store);
+    if (store.hasBase(Store::Face) && store.getBaseList(Store::Face).isPBR() != pbr) {
+        App::AppearanceList own = store.getBaseList(Store::Face);
+        own.convertPBR(pbr);
+        store.setBaseList(Store::Face, own);
+    }
+    App::AppearanceList numbered = store.getNumbered(Store::Face);
+    if (numbered.getSize() > 0 && numbered.isPBR() != pbr) {
+        numbered.convertPBR(pbr);
+        store.setNumbered(Store::Face, numbered);
+    }
+    const App::AppearanceList named = store.getNamedLooks();
+    const int count = store.getNamedCount();
+    if (count == 0 || named.getSize() != count || named.isPBR() == pbr) {
+        return;
+    }
+    App::AppearanceList faces = named;
+    faces.convertPBR(pbr);
+    App::AppearanceList looks;
+    looks.setPBR(pbr);
+    looks.setSize(count);
+    std::vector<uint16_t> own;
+    own.reserve(static_cast<std::size_t>(count));
+    for (int i = 0; i < count; ++i) {
+        const bool face = store.getNamedKind(i) == Store::Face;
+        looks.set1Value(i, face ? faces.getMaterial(i) : named.getMaterial(i));
+        own.push_back(store.getNamedOwn(i));
+    }
+    looks.setFollowMaterial(false);
+    store.setNamed(std::vector<std::string>(store.getSubValues()), looks, std::move(own));
+}
+
 void Feature::writeFaces(const App::AppearanceList &before, const App::AppearanceList &after)
 {
     if (_mirroringLooks) {
@@ -997,21 +1032,9 @@ void Feature::writeFaces(const App::AppearanceList &before, const App::Appearanc
     // one by it. What is drawn of the rest is made again.
     bool toObject = false;
     if (after.isPBR() != before.isPBR()) {
-        // The shading model is a list's and no look's: a look given to a
-        // list is read in the model that list is in. So the lists kept for
-        // the faces go to the model first -- or the object stays in the one
-        // it had, whatever is written to it next.
-        if (store.hasBase(Store::Face)
-            && store.getBaseList(Store::Face).isPBR() != after.isPBR()) {
-            App::AppearanceList own = store.getBaseList(Store::Face);
-            own.convertPBR(after.isPBR());
-            store.setBaseList(Store::Face, own);
-        }
-        App::AppearanceList numbered = store.getNumbered(Store::Face);
-        if (numbered.getSize() > 0 && numbered.isPBR() != after.isPBR()) {
-            numbered.convertPBR(after.isPBR());
-            store.setNumbered(Store::Face, numbered);
-        }
+        // Or the object stays in the model it had, whatever is written to
+        // it next
+        setFacesPBR(store, after.isPBR());
     }
     if (hasBase) {
         const bool moved =

@@ -209,6 +209,7 @@ SET(Features_SRCS
     PartFeature.cpp
     PartFeature.h
     PartFeatureAppearance.cpp
+    ElementShading.h
     PartFeatureReference.cpp
     PartFeatureReference.h
     Part2DObject.cpp

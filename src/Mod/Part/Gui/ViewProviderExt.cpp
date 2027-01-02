@@ -168,6 +168,7 @@
 #include <Gui/Renderer/Renderer.h>
 #include <Gui/Renderer/MeshSimplify.h>
 #include <Gui/Renderer/MeshSource.h>
+#include <Mod/Part/App/ElementShading.h>
 #include <Mod/Part/App/MeshService.h>
 #include <Mod/Part/App/ShapeDiff.h>
 #include <Mod/Part/App/Tools.h>
@@ -4034,6 +4035,10 @@ void ViewProviderPartExt::setElementAppearances(
     using Store = App::PropertyElementAppearance;
     Store &store = feat->ElementAppearance;
     Store::Edit edit(store);
+    // The object's look says which shading model the object is in
+    const auto own = info.find("Face");
+    if(own != info.end())
+        Part::setFacesPBR(store, own->second.pbr);
     for(auto &v : info) {
         if(v.first == "Face")
             store.setBase(Store::Face, v.second);

@@ -1862,7 +1862,8 @@ QGridLayout *Monitor::addCheckBox(Gui::ViewProviderDocumentObject *vp, QWidget *
     if (vp) {
         checkbox = hookPropertyBool(vp->getObject(), "Refine", widget, "Refine shape");
         if (checkbox) {
-            grid->addWidget(checkbox, 1, 0);
+            // the whole row: in the first column only it is cut beside empty room
+            grid->addWidget(checkbox, 1, 0, 1, 2);
         }
     }
 

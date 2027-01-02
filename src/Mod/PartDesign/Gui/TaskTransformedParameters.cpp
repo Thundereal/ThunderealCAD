@@ -429,7 +429,7 @@ void TaskTransformedParameters::setupBaseUI() {
     grid->addWidget(checkBoxSubTransform, 2, 1);
     grid->addWidget(checkBoxParallel, 3, 0);
     grid->addWidget(checkBoxOffsetBaseFeature, 3, 1);
-    grid->addWidget(checkBoxHideBase, 4, 0);
+    grid->addWidget(checkBoxHideBase, 4, 0, 1, 2);
 
     splitter = new QSplitter(Qt::Vertical, this);
     splitter->addWidget(labelMessage);

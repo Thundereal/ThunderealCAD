@@ -18,6 +18,7 @@ Claims:
   - faces with looks of their own keep them, and the dialog says so in a line;
     with one look it does not. What it shows and changes is the part's look,
     so the faces that wear it follow, whichever face comes first;
+  - a face given Steel, and held by its name, stays a metal;
   - for a face's look in Element colors the fields go by the view as well, and
     a change there changes the whole part over.
 """
@@ -146,6 +147,18 @@ def drawn_roughness(shiny):
     return (2 / (128 * shiny / (1 - shiny) + 2)) ** 0.25
 
 
+def copies(part, count=6):
+    """A list to change and assign: an entry read from the appearance writes back to it"""
+    made = []
+    for _ in range(count):
+        m, its = App.Material(), part.ViewObject.ShapeAppearance[0]
+        for name in ("AmbientColor", "DiffuseColor", "SpecularColor", "EmissiveColor",
+                     "Shininess", "Transparency"):
+            setattr(m, name, getattr(its, name))
+        made.append(m)
+    return made
+
+
 def box(doc, name, x, color=None, material=None):
     part = doc.addObject("Part::Box", name)
     part.Placement.Base = App.Vector(x, 0, 0)
@@ -171,18 +184,29 @@ def run():
         stated.ViewObject.addProperty("App::PropertyFloat", name, "Render")
         setattr(stated.ViewObject, name, value)
     faces = box(doc, "Faces", 80, (0.8, 0.8, 0.8))
-    looks = [faces.ViewObject.ShapeAppearance[0] for _ in range(6)]
+    looks = copies(faces)
     looks[2].DiffuseColor = (0.1, 0.1, 0.9)
     looks[3].Shininess = 0.9
     faces.ViewObject.ShapeAppearance = looks
     # the first face painted: what it wears is not the part's look
     first = box(doc, "First", 100, (0.8, 0.8, 0.8))
-    plain = first.ViewObject.ShapeAppearance[0]
-    looks = [first.ViewObject.ShapeAppearance[0] for _ in range(6)]
+    plain = first.ViewObject.ShapeAppearance[0].Shininess
+    looks = copies(first)
     looks[0].DiffuseColor = (0.1, 0.6, 0.1)
     looks[0].Shininess = 0.9
     first.ViewObject.ShapeAppearance = looks
-    parts = (grey, red, steel, stated, faces, first)
+    # a face with a name, given Steel in Element colors: held by the name
+    block, tool = box(doc, "Block", 120), box(doc, "Tool", 125)
+    cut = doc.addObject("Part::Cut", "Cut")
+    cut.Base, cut.Tool = block, tool
+    doc.recompute()
+    metal = App.Material()
+    metal.set("Steel")
+    cut.ViewObject.ShapeColor = (0.8, 0.8, 0.8)
+    cut.ViewObject.setElementAppearances({"Face": copies(red, 1)[0], "Face2": metal})
+    check("a face held by its name", tuple(cut.ElementAppearance.Names) == ("Face2",),
+          cut.ElementAppearance.Names)
+    parts = (grey, red, steel, stated, faces, first, cut)
     view.viewIsometric()
     view.fitAll()
     turn(0.5)
@@ -199,7 +223,7 @@ def run():
           had["line"] == "Some faces have looks of their own and keep them.", had)
     had = edit(first, shown)
     check("Classic, the first face painted: the part's look, and the line",
-          near(had["shininess"], plain.Shininess) and had["color"] == (204, 204, 204)
+          near(had["shininess"], plain) and had["color"] == (204, 204, 204)
           and had["line"] != "", had)
 
     view.ShadingType = "Realistic"
@@ -236,7 +260,7 @@ def run():
     check("faces with looks: the line here too", had["line"] != "" and had["model"] == 1, had)
     had = edit(first, shown)
     check("the first face painted: the part's look as it is drawn, and the line",
-          had["model"] == 1 and near(had["roughness"], drawn_roughness(plain.Shininess))
+          had["model"] == 1 and near(had["roughness"], drawn_roughness(plain))
           and had["color"] == (204, 204, 204) and had["line"] != "", had)
     check("looked at and closed: every appearance as before",
           all(content(p) == before[p.Name] for p in parts))
@@ -315,12 +339,21 @@ def run():
     turn(0.2)
     check("one Undo: the painted face and the rest as they were",
           content(first) == before["First"])
+    edit(cut, set_roughness)
+    now = [look(cut, i) for i in range(len(cut.Shape.Faces))]
+    check("a face given Steel by its name stays a metal, the others are changed",
+          now[1][0] and now[1][1] > 0.9 and not near(now[1][2], 0.77)
+          and all(f[0] and near(f[2], 0.77) for i, f in enumerate(now) if i != 1), now)
+    doc.undo()
+    turn(0.2)
+    check("one Undo: that one too", content(cut) == before["Cut"])
+    doc.clearUndos()
     Gui.Control.closeDialog()
     turn(0.3)
     doc.clearUndos()
 
     # a face's look, in Element colors: the red part with one blue face
-    blue = [red.ViewObject.ShapeAppearance[0] for _ in range(6)]
+    blue = copies(red)
     blue[2].DiffuseColor = (0.1, 0.1, 0.9)
     red.ViewObject.ShapeAppearance = blue
     turn(0.3)

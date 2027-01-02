@@ -170,3 +170,15 @@ TEST(UnitsSchemaFormatTest, writes_digits_and_a_minus_that_are_read)
     EXPECT_EQ(writtenWith({"sv", ",", " "}, -3.5, plain), "-3,50");
     EXPECT_EQ(writtenWith({"no such language", ",", "."}, -3.5, plain), "-3,50");
 }
+
+// What another process is told, to write as this one does
+TEST(UnitsSchemaFormatTest, says_the_signs_told)
+{
+    EXPECT_FALSE(Base::toldNumberSigns());
+    Base::setNumberSigns({"de", ",", "."});
+    const auto told = Base::toldNumberSigns();
+    Base::resetNumberSigns();
+    ASSERT_TRUE(told);
+    EXPECT_EQ(told->language + told->decimal + told->group, "de,.");
+    EXPECT_FALSE(Base::toldNumberSigns());
+}

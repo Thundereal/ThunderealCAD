@@ -635,9 +635,15 @@ void InputField::changeEvent(QEvent *event)
 {
     QLineEdit::changeEvent(event);
     if (event->type() == QEvent::LocaleChange && !text().isEmpty()) {
-        // what stands in the field is read in the new format
-        const Base::Quantity shown = actQuantity;
-        setText(QString::fromStdString(shown.getUserString()));
+        // What stands in the field is read in the new format. A formula stays as
+        // it is, and a number is written without being taken for typed: that
+        // would round the value, and put a number in the place of a formula.
+        if (isBound() && getExpression()
+            && !getExpression()->isDerivedFrom(NumberExpression::getClassTypeId())) {
+            return;
+        }
+        const QSignalBlocker block(this);
+        setText(QString::fromStdString(actQuantity.getUserString()));
     }
 }
 

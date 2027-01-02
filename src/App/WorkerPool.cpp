@@ -102,6 +102,7 @@
 #include <Base/FileInfo.h>
 #include <Base/Stream.h>
 #include <Base/Interpreter.h>
+#include <Base/NumberSigns.h>
 #include <Base/Parameter.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 #include <Base/Sequencer.h>
@@ -4166,6 +4167,13 @@ void WorkerPool::Private::sendJob(Proc& proc, JobId id)
     if (told) {
         header["security"] = security;
     }
+    // The signs lengths are written with here, which follow the program's
+    // setting: a label it makes says 2,25 mm where this process would
+    if (const auto signs = Base::toldNumberSigns()) {
+        header["numbers"] = {{"language", signs->language},
+                             {"decimal", signs->decimal},
+                             {"group", signs->group}};
+    }
     // One too big to go fails here, its worker not told it and kept for
     // the next: sent, it would have ended the worker, and the job gone to
     // another to end that too, a death over nothing it did (sec 80)
@@ -6195,6 +6203,12 @@ int WorkerPool::serve()
         }
         if (type != "job") {
             continue;
+        }
+        if (auto numbers = header.find("numbers");
+            numbers != header.end() && numbers->is_object()) {
+            Base::setNumberSigns({numbers->value("language", std::string()),
+                                  numbers->value("decimal", std::string(".")),
+                                  numbers->value("group", std::string())});
         }
         std::string refused;
         try {

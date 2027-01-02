@@ -980,9 +980,15 @@ bool QuantitySpinBox::event(QEvent * event)
     const bool done = QAbstractSpinBox::event(event);
     Q_D(QuantitySpinBox);
     if (event->type() == QEvent::LocaleChange && d->locale != locale()) {
-        // what stands in the field is written and read in the new format
+        // What stands in the field is written and read in the new format. The
+        // text alone: read back as typing it would round the value to the
+        // digits shown, and tell everybody of a change nobody made.
         d->locale = locale();
+        handlePendingEmit();
+        const QSignalBlocker blockBox(this);
+        const QSignalBlocker blockEdit(lineEdit());
         updateText(d->quantity);
+        d->validStr = lineEdit()->text();
     }
     return done;
 }

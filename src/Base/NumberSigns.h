@@ -9,6 +9,7 @@
 #ifndef BASE_NUMBERSIGNS_H
 #define BASE_NUMBERSIGNS_H
 
+#include <optional>
 #include <string>
 
 #include <FCGlobal.h>
@@ -34,6 +35,9 @@ struct NumberSigns
 /// The signs written from now on. Without a call they are those of the
 /// operating system's language. Any thread.
 BaseExport void setNumberSigns(const NumberSigns& signs);
+/// What was told, nothing where nothing was. For a process that has to write
+/// as this one does.
+BaseExport std::optional<NumberSigns> toldNumberSigns();
 /// Back to those of the operating system's language
 BaseExport void resetNumberSigns();
 

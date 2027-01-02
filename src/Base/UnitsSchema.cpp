@@ -53,6 +53,7 @@ namespace
 /// The numbers' language and signs, worked out once
 struct NumberStyle
 {
+    Base::NumberSigns signs;
     icu::Locale locale;
     icu::DecimalFormatSymbols symbols;
 };
@@ -217,9 +218,15 @@ void Base::setNumberSigns(const NumberSigns& signs)
     symbols.setSymbol(Symbols::kGroupingSeparatorSymbol, icu::UnicodeString::fromUTF8(signs.group));
     symbols.setSymbol(Symbols::kMinusSignSymbol, icu::UnicodeString(u'-'));
 
-    std::shared_ptr<const NumberStyle> style(new NumberStyle {locale, symbols});
+    std::shared_ptr<const NumberStyle> style(new NumberStyle {signs, locale, symbols});
     std::lock_guard<std::mutex> guard(toldStyleMutex);
     toldStyle = style;
+}
+
+std::optional<Base::NumberSigns> Base::toldNumberSigns()
+{
+    const auto told = getToldStyle();
+    return told ? std::optional<Base::NumberSigns>(told->signs) : std::nullopt;
 }
 
 void Base::resetNumberSigns()

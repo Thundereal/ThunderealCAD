@@ -23,6 +23,7 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+# include <algorithm>
 # include <BRepGProp.hxx>
 # include <GProp_GProps.hxx>
 # include <Precision.hxx>
@@ -69,16 +70,28 @@ void MultiTransform::positionBySupport()
 void MultiTransform::onChanged(const App::Property *prop)
 {
     if (prop == &Transformations) {
-        for (auto obj : Transformations.getValues()) {
-            if (auto child = Base::freecad_dynamic_cast<PartDesign::Feature>(obj)) {
-                // A pattern made before this and taken in as a step was this
-                // one's base; it is no solid feature any more, so its own
-                // base is (else the MultiTransform builds on its own step)
-                if (BaseFeature.getValue() == child && !isRestoring()
-                        && getDocument() && !getDocument()->isPerformingTransaction())
-                    BaseFeature.setValue(child->BaseFeature.getValue());
-                child->BaseFeature.setValue(nullptr);
+        const auto steps = Transformations.getValues();
+        const bool edited = !isRestoring() && getDocument()
+                            && !getDocument()->isPerformingTransaction();
+        if (edited) {
+            // A pattern made before this and taken in as a step was this
+            // one's base; it is no solid feature any more, so its own base
+            // is (else the MultiTransform builds on its own step). Steps
+            // made one after the other are each other's base: the first
+            // that is no step counts.
+            auto base = BaseFeature.getValue();
+            for (std::size_t i = 0; i < steps.size(); ++i) {
+                if (std::find(steps.begin(), steps.end(), base) == steps.end())
+                    break;
+                auto step = freecad_cast<PartDesign::Feature*>(base);
+                base = step ? step->BaseFeature.getValue() : nullptr;
             }
+            if (base != BaseFeature.getValue())
+                BaseFeature.setValue(base);
+        }
+        for (auto obj : steps) {
+            if (auto child = freecad_cast<PartDesign::Feature*>(obj))
+                child->BaseFeature.setValue(nullptr);
         }
     }
     return Transformed::onChanged(prop);

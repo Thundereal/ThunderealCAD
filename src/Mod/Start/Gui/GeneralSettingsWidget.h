@@ -32,6 +32,8 @@ class QComboBox;
 namespace StartGui
 {
 
+class MouseStyleWidget;
+
 class GeneralSettingsWidget: public QWidget
 {
     Q_OBJECT
@@ -45,6 +47,7 @@ private:
 
     void setupUi();
     void createHorizontalUi();
+    void showMouseStyle();
 
     QString createLabelText(const QString& translatedText) const;
     QComboBox* createLanguageComboBox();
@@ -64,6 +67,7 @@ private:
     QComboBox* _languageComboBox;
     QComboBox* _unitSystemComboBox;
     QComboBox* _navigationStyleComboBox;
+    MouseStyleWidget* _mouseStyleWidget;
 };
 
 }  // namespace StartGui

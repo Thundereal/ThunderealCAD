@@ -62,6 +62,8 @@ SET(StartGui_SRCS
         GeneralSettingsWidget.h
         Manipulator.cpp
         Manipulator.h
+        MouseStyleWidget.cpp
+        MouseStyleWidget.h
         PreCompiled.cpp
         PreCompiled.h
         StartView.cpp

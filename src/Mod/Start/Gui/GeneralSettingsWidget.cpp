@@ -36,6 +36,7 @@
 #endif
 
 #include "GeneralSettingsWidget.h"
+#include "MouseStyleWidget.h"
 #include <App/Application.h>
 #include <App/UnitsParams.h>
 #include <Base/Parameter.h>
@@ -53,6 +54,7 @@ GeneralSettingsWidget::GeneralSettingsWidget(QWidget* parent)
     , _languageComboBox {nullptr}
     , _unitSystemComboBox {nullptr}
     , _navigationStyleComboBox {nullptr}
+    , _mouseStyleWidget {nullptr}
 {
     setObjectName(QLatin1String("GeneralSettingsWidget"));
     setupUi();
@@ -68,6 +70,7 @@ void GeneralSettingsWidget::setupUi()
     _languageLabel = new QLabel;
     _navigationStyleLabel = new QLabel;
     _unitSystemLabel = new QLabel;
+    _mouseStyleWidget = new MouseStyleWidget;
     createLanguageComboBox();
     createUnitSystemComboBox();
     createNavigationStyleComboBox();
@@ -77,7 +80,10 @@ void GeneralSettingsWidget::setupUi()
 
 void GeneralSettingsWidget::createHorizontalUi()
 {
-    auto mainLayout = new QHBoxLayout(this);
+    auto outerLayout = new QVBoxLayout(this);
+    auto mainLayout = new QHBoxLayout;
+    outerLayout->addLayout(mainLayout);
+    outerLayout->addWidget(_mouseStyleWidget);
     const int extraSpace {36};
     mainLayout->addWidget(_languageLabel);
     mainLayout->addWidget(_languageComboBox);
@@ -197,6 +203,13 @@ void GeneralSettingsWidget::onNavigationStyleChanged(int index)
     ParameterGrp::handle hGrp =
         App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/View");
     hGrp->SetASCII("NavigationStyle", navStyleName.constData());
+    showMouseStyle();
+}
+
+void GeneralSettingsWidget::showMouseStyle()
+{
+    const QByteArray style = _navigationStyleComboBox->currentData().toByteArray();
+    _mouseStyleWidget->setStyle(Base::Type::fromName(style.constData()));
 }
 
 bool GeneralSettingsWidget::eventFilter(QObject* object, QEvent* event)
@@ -236,4 +249,5 @@ void GeneralSettingsWidget::retranslateUi()
             _navigationStyleComboBox->setCurrentIndex(_navigationStyleComboBox->count() - 1);
         }
     }
+    showMouseStyle();
 }

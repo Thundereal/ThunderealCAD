@@ -9,6 +9,8 @@ Claims:
   - the bottom of standing cylinders, painted red, shows from no side, without
     edge lines and with them, in Realistic and in Classic; also of cylinders
     that are drawn together because they are alike;
+  - the same of mirrored ones, by Part Mirroring and by a link with a negative
+    scale, in both projections;
   - a single face turned the other way round, close in front of another one in a
     scene of great depth, still hides it: only closed parts are treated so;
   - a box cut open shows its far wall from inside, not the block behind that.
@@ -141,6 +143,46 @@ def feet():
     check("from below it shows", seen["red"] > 5000, seen)
 
 
+def under_is_red(shape):
+    return [(1.0, 0.0, 0.0) if f.CenterOfMass.z < 1 else (0.0, 0.0, 1.0) for f in shape.Faces]
+
+
+def mirrored():
+    doc, view = new_view("Mirrored")
+    rod = thing(doc, "Rod", Part.makeCylinder(9, 20), (0.0, 0.0, 1.0))
+    rod.ViewObject.DiffuseColor = under_is_red(rod.Shape)
+    other = doc.addObject("Part::Mirroring", "Mirror")
+    other.Source = rod
+    other.Base = V(15, 0, 0)
+    other.Normal = V(1, 0, 0)
+    doc.recompute()
+    rod.ViewObject.show()
+    other.ViewObject.DiffuseColor = under_is_red(other.Shape)
+    for scale, place in ((V(-1, 1, 1), V(0, -35, 0)), (V(1, -1, 1), V(30, -35, 0))):
+        link = doc.addObject("App::Link", "Linked")
+        link.LinkedObject = rod
+        link.ScaleVector = scale
+        link.Placement.Base = place
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    view.ShadingType = "Classic"
+    quiet(view)
+    view.Render_EdgeLines = False
+    for kind in ("Orthographic", "Perspective"):
+        view.setCameraType(kind)
+        view.viewIsometric()
+        first = view.getCameraOrientation()
+        for angle in (0, 200):
+            view.setCameraOrientation(App.Rotation(V(0, 0, 1), angle).multiply(first))
+            view.fitAll()
+            seen = count(view, "mirrored-%s-%d" % (kind, angle))
+            check(
+                "%s, turned %d: nor one of a mirrored part" % (kind, angle),
+                seen["red"] == 0 and seen["blue"] > 40000,
+                seen,
+            )
+
+
 def turned_round():
     doc, view = new_view("TurnedRound")
     thing(doc, "Behind", Part.makeBox(40, 40, 5, V(0, 0, -5)), (1.0, 0.0, 0.0))
@@ -208,6 +250,7 @@ def cut_open():
 def run():
     try:
         feet()
+        mirrored()
         turned_round()
         cut_open()
     except Exception:

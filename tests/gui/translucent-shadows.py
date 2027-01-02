@@ -89,6 +89,18 @@ def box(doc, name, size, at, color, transparency=0):
     return obj
 
 
+def realistic(view):
+    """Realistic with the settings the view had: it comes with a look of its
+    own, whose soft shadows run into one another here"""
+    names = [n for n in view.PropertiesList if n.startswith(("Render_", "RenderShadow_"))]
+    names = [n for n in names if n not in ("Render_PBR", "Render_Matcap", "Render_SetByUser")]
+    had = {n: getattr(view, n) for n in names}
+    view.ShadingType = "Realistic"
+    for name, value in had.items():
+        if getattr(view, name) != value:
+            setattr(view, name, value)
+
+
 def bulb():
     """The same casters under a bulb above them, the scene light off."""
     doc = FreeCAD.newDocument("BulbShadows")
@@ -113,6 +125,7 @@ def bulb():
         setattr(vo, name, value)
     settle(1.0)
     view = FreeCADGui.ActiveDocument.ActiveView
+    realistic(view)
     view.setCameraType("Orthographic")
     view.viewTop()
     # bulb shadows run with the scene light's: it points up, lighting and
@@ -175,7 +188,6 @@ def run():
         # macOS gives bgfx's OpenGL a 2.1 context, below the 3.1 its shaders
         # need (the mini, 2026-11-30): there the backend is Metal, the default
         render.SetString("Type", "bgfx - Metal" if sys.platform == "darwin" else "bgfx - OpenGL")
-        render.SetBool("PBR", True)
         doc = FreeCAD.newDocument("TranslucentShadows")
         floor = box(doc, "Floor", (400, 160, 4), (-100, -80, -4), (0.9, 0.9, 0.9))
         block = box(doc, "Block", (40, 40, 6), (-80, -20, HIGH), (0.6, 0.6, 0.6))
@@ -201,6 +213,7 @@ def run():
         cut.ViewObject.RootNode.insertChild(plane, 0)
         settle(1.0)
         view = FreeCADGui.ActiveDocument.ActiveView
+        realistic(view)
         view.setCameraType("Orthographic")
         view.viewTop()
         view.Render_Light = True

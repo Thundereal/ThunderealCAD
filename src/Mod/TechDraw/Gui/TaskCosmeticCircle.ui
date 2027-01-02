@@ -114,7 +114,7 @@
         <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
        </property>
        <property name="unit" stdset="0">
-        <string notr="true"/>
+        <string notr="true">mm</string>
        </property>
       </widget>
      </item>
@@ -137,7 +137,7 @@
         <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
        </property>
        <property name="unit" stdset="0">
-        <string notr="true"/>
+        <string notr="true">mm</string>
        </property>
       </widget>
      </item>
@@ -160,7 +160,7 @@
         <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
        </property>
        <property name="unit" stdset="0">
-        <string notr="true"/>
+        <string notr="true">mm</string>
        </property>
       </widget>
      </item>
@@ -187,7 +187,7 @@
         <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
        </property>
        <property name="unit" stdset="0">
-        <string notr="true"/>
+        <string notr="true">mm</string>
        </property>
        <property name="value">
         <double>10.000000000000000</double>
@@ -220,7 +220,7 @@
         <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
        </property>
        <property name="unit" stdset="0">
-        <string notr="true"/>
+        <string notr="true">deg</string>
        </property>
       </widget>
      </item>
@@ -246,7 +246,7 @@
         <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
        </property>
        <property name="unit" stdset="0">
-        <string notr="true"/>
+        <string notr="true">deg</string>
        </property>
       </widget>
      </item>

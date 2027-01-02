@@ -3880,6 +3880,11 @@ fc_add_gui_test(GuiFieldsRefuseTheOtherSign_tests_run
 fc_add_gui_test(GuiBoundFieldsTakeThePropertyUnit_tests_run
                 bound-fields-take-the-property-unit.py
                 --timeout 300)
+# ... and those bound to none have one of their own: TechDraw's line, circle, centre
+# line, hatch and text panels, a simulation's times (register 1743)
+fc_add_gui_test(GuiUnboundFieldsHaveTheirUnit_tests_run
+                unbound-fields-have-their-unit.py
+                --timeout 300)
 
 # The older field leaves a formula as it is, shown, gone through and left, with
 # German numbers too (register 1733)

@@ -98,7 +98,7 @@
         </size>
        </property>
        <property name="unit" stdset="0">
-        <string notr="true"/>
+        <string notr="true">mm</string>
        </property>
       </widget>
      </item>
@@ -118,7 +118,7 @@
         </size>
        </property>
        <property name="unit" stdset="0">
-        <string notr="true"/>
+        <string notr="true">mm</string>
        </property>
       </widget>
      </item>
@@ -138,7 +138,7 @@
         </size>
        </property>
        <property name="unit" stdset="0">
-        <string notr="true"/>
+        <string notr="true">mm</string>
        </property>
       </widget>
      </item>
@@ -189,7 +189,7 @@
         </size>
        </property>
        <property name="unit" stdset="0">
-        <string notr="true"/>
+        <string notr="true">mm</string>
        </property>
       </widget>
      </item>
@@ -209,7 +209,7 @@
         </size>
        </property>
        <property name="unit" stdset="0">
-        <string notr="true"/>
+        <string notr="true">mm</string>
        </property>
       </widget>
      </item>
@@ -229,7 +229,7 @@
         </size>
        </property>
        <property name="unit" stdset="0">
-        <string notr="true"/>
+        <string notr="true">mm</string>
        </property>
       </widget>
      </item>

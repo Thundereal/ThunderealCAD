@@ -2105,6 +2105,64 @@ TEST_F(PropertyAppearanceListTest, pbrLooksThatDoNotFitCostOnlyThemselves)
     }
 }
 
+TEST_F(PropertyAppearanceListTest, anElementOfALaterVersionIsSteppedOver)
+{
+    // With an end tag, with text, with a list of its own in it: whatever it is,
+    // the list behind it is this property's, and what follows is left alone.
+    // Against the same list with nothing in front: schema 4 rounds the looks
+    App::PropertyAppearanceList prop;
+    prop.setValues(pbrLooks());
+    prop.setFinish(1, knurlFinish());
+    for (int schema : {4, 5}) {
+        const std::string list = saveToXML(prop, schema);
+        const std::string other = saveToXML(App::PropertyAppearanceList(), schema);
+        App::PropertyAppearanceList alone;
+        restoreFromXML(alone, list);
+        ASSERT_EQ(alone.getSize(), prop.getSize());
+        ASSERT_TRUE(alone.isPBR());
+        for (const std::string& later : std::vector<std::string> {
+                 "<Later a=\"1\"/>\n",
+                 "<Later></Later>\n",
+                 "<Later>1 2 3</Later>\n",
+                 "<Later>\n<Deep><Deeper/>x</Deep>\n</Later>\n",
+                 "<Later>\n" + other + "</Later>\n<Later>4</Later>\n",
+                 "<Later>\n" + list + "<Later>5</Later>\n</Later>\n",
+             }) {
+            const std::string doc = R"(<?xml version="1.0" encoding="UTF-8"?><Properties>)"
+                "<Property>" + later + list + later + "</Property>"
+                "<Property><Next value=\"7\"/></Property></Properties>";
+            std::istringstream stream(doc);
+            Base::XMLReader reader("material.xml", stream);
+            reader.readElement("Properties");
+            reader.readElement("Property");
+            App::PropertyAppearanceList back;
+            back.Restore(reader);
+            EXPECT_TRUE(back.isSame(alone)) << schema << later;
+            reader.readEndElement("Property");
+            reader.readElement("Property");
+            reader.readElement("Next");
+            EXPECT_EQ(reader.getAttributeAsInteger("value"), 7) << schema << later;
+        }
+    }
+}
+
+TEST_F(PropertyAppearanceListTest, aPropertyWithoutItsListEndsThere)
+{
+    App::PropertyAppearanceList next;
+    next.setSize(3);
+    const std::string doc = R"(<?xml version="1.0" encoding="UTF-8"?><Properties>)"
+        "<Property><Later>1</Later></Property>"
+        "<Property>" + saveToXML(next, 4) + "</Property></Properties>";
+    std::istringstream stream(doc);
+    Base::XMLReader reader("material.xml", stream);
+    reader.readElement("Properties");
+    reader.readElement("Property");
+    App::PropertyAppearanceList back;
+    back.Restore(reader);
+    // not the next property's
+    EXPECT_EQ(back.getSize(), 0);
+}
+
 TEST_F(PropertyAppearanceListTest, aPhongListWritesNothingMore)
 {
     App::PropertyAppearanceList prop;

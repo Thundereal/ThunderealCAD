@@ -19,6 +19,8 @@
 #*                                                                         *
 #***************************************************************************
 
+import os
+import tempfile
 import unittest
 
 import FreeCAD
@@ -141,6 +143,45 @@ class TestMultiTransform(unittest.TestCase):
         multi = body.newObject("PartDesign::MultiTransform", "Multi")
         multi.Transformations = steps
         self.assertEqual(self.shown(body), ["Multi"])
+
+    def testUndoOfTakingInAfterAReopen(self):
+        """What is shown is the same as in the session that made the file"""
+        body, hole = self.block()
+        multi = body.newObject("PartDesign::MultiTransform", "Multi")
+        multi.Originals = [hole]
+        self.steps(body)
+        self.Doc.recompute()
+        with tempfile.TemporaryDirectory() as folder:
+            for end in (".FCStd", ".TStd"):
+                with self.subTest(end=end):
+                    path = os.path.join(folder, "multi" + end)
+                    self.Doc.saveCopy(path)
+                    doc = App.openDocument(path)
+                    try:
+                        doc.UndoMode = 1
+                        body, multi = doc.Body, doc.Multi
+                        self.assertEqual(self.shown(body), ["AlongY"])
+                        doc.openTransaction("Take in")
+                        multi.Transformations = [doc.AlongX, doc.AlongY]
+                        doc.recompute()
+                        doc.commitTransaction()
+                        self.assertTrue(multi.isValid(), multi.State)
+                        for _ in range(2):
+                            self.assertEqual(self.shown(body), ["Multi"])
+                            doc.undo()
+                            self.assertEqual(self.shown(body), ["AlongY"])
+                            self.assertEqual(doc.AlongY.BaseFeature, doc.AlongX)
+                            self.assertEqual(doc.AlongX.BaseFeature, multi)
+                            doc.redo()
+                            self.assertEqual(multi.BaseFeature, doc.Hole)
+                        # and with its steps in the file
+                        doc.save()
+                        App.closeDocument(doc.Name)
+                        doc = App.openDocument(path)
+                        self.assertEqual(self.shown(doc.Body), ["Multi"])
+                        self.assertEqual(doc.Multi.BaseFeature, doc.Hole)
+                    finally:
+                        App.closeDocument(doc.Name)
 
     def testStepsDoNotShowWhatIsHiddenOnPurpose(self):
         body, hole = self.block()

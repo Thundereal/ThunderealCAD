@@ -171,6 +171,22 @@ class TestSheetMetalStarter(unittest.TestCase):
             [],
         )
 
+    def testRefusedLeavesTheViewAsItWas(self):
+        """1698: the wall it began with had hidden what the body was seen through"""
+        under = self.Body.newObject("PartDesign::AdditiveBox", "Under")
+        block = self.Body.newObject("PartDesign::AdditiveBox", "Block")
+        self.Doc.recompute()
+        names = [o.Name for o in self.Doc.Objects]
+        # a base wall on a block: its legs have no edge to stand on
+        with self.assertRaises(ValueError):
+            PartDesign.makeStarterShape(self.Body, "L", L, W, H)
+        self.assertEqual([o.Name for o in self.Doc.Objects], names)
+        self.assertEqual([under.Visibility, block.Visibility], [False, True])
+        block.Visibility = False
+        with self.assertRaises(ValueError):
+            PartDesign.makeStarterShape(self.Body, "L", L, W, 1.5)
+        self.assertEqual([under.Visibility, block.Visibility], [False, False])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -12,7 +12,7 @@ sketch, with solid bodies or without. A Body with two solids, a pad each. Checke
     MultiTransform stays what the solid is seen through, after OK too, and Undo and
     Cancel bring the pad back (1698);
   - Cancel in the panels of commands that make their feature as a script does
-    (body.newObject()), Thicken and the sheet metal Starter Shape: the same.
+    (body.newObject()), Thicken, the sheet metal Starter Shape and Base Wall: the same.
 
   scripts/gui-test.sh tests/gui/pd-new-feature-hides-the-one-before.py /tmp/pd-hides
 """
@@ -137,10 +137,22 @@ def by_new_object(doc, body, one, two):
               and not [o for o in body.Group if o.isDerivedFrom("PartDesign::Transformed")],
               (two.Visibility, one.Visibility, [o.Name for o in body.Group]))
 
+    # a wall starts from an open profile
+    line = body.newObject("Sketcher::SketchObject", "Line")
+    line.addGeometry(Part.LineSegment(V(60, 15), V(60, 40)))
+    line.Placement.Base = V(0, 0, 10)
+    doc.recompute()
     for command, sub in (("PartDesign_Thicken", "Two.Face6"),
-                         ("PartDesign_SheetMetalStarter", "Two.")):
+                         ("PartDesign_SheetMetalStarter", "Two."),
+                         ("PartDesign_SheetMetalBaseWall", "Line.")):
         names = [o.Name for o in body.Group]
         start(command, doc, sub)
+        made = [o.Name for o in body.Group][len(names):]
+        # a Starter Shape is refused on a body that has a solid: nothing made
+        refused = command == "PartDesign_SheetMetalStarter"
+        check(command + (": refused, the pad is seen" if refused else
+                         ": made, and seen in place of the pad"),
+              bool(made) != refused and two.Visibility == refused, (made, two.Visibility))
         if check(command + ": in its panel", Gui.Control.activeDialog()):
             press(Box.Cancel)
         check(command + ": Cancel brings the pad back",

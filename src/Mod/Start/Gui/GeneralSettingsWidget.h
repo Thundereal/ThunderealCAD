@@ -28,6 +28,7 @@
 
 class QLabel;
 class QComboBox;
+class QLayout;
 
 namespace StartGui
 {
@@ -42,11 +43,24 @@ public:
 
     bool eventFilter(QObject* object, QEvent* event) override;
 
+    /// The three boxes beside each other, where there is room
+    QSize sizeHint() const override;
+    /// No narrower than the widest of them, or the drawings below
+    QSize minimumSizeHint() const override;
+
+protected:
+    bool event(QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+
 private:
     void retranslateUi();
 
     void setupUi();
-    void createHorizontalUi();
+    /// The three boxes beside each other, or under each other where that is too wide
+    void arrange();
+    void setBeside(bool beside);
+    /// How wide they are so, with the page's margins
+    int widthOf(bool beside) const;
     void showMouseStyle();
 
     QString createLabelText(const QString& translatedText) const;
@@ -58,7 +72,8 @@ private:
     void onUnitSystemChanged(int index);
     void onNavigationStyleChanged(int index);
 
-    Qt::Orientation _orientation;
+    QLayout* _boxLayout {nullptr};
+    bool _beside {true};
 
     // Non-owning pointers to things that need to be re-translated when the language changes
     QLabel* _languageLabel;

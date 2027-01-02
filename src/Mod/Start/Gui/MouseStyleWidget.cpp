@@ -43,6 +43,7 @@
 #include <Gui/ThemeParams.h>
 
 #include "MouseStyleWidget.h"
+#include "WrappedLabel.h"
 
 using namespace StartGui;
 
@@ -444,24 +445,47 @@ void MouseStyleWidget::changeEvent(QEvent* event)
     }
 }
 
+int MouseStyleWidget::columnWidth() const
+{
+    int width = 0;
+    for (const auto& column : _columns) {
+        width = std::max({width,
+                          column.title->minimumSizeHint().width(),
+                          column.drawing->minimumSizeHint().width(),
+                          column.text->minimumSizeHint().width()});
+    }
+    return width;
+}
+
+QSize MouseStyleWidget::minimumSizeHint() const
+{
+    const QMargins margins = layout()->contentsMargins();
+    return {columnWidth() + margins.left() + margins.right() + 2 * frameWidth(),
+            QFrame::minimumSizeHint().height()};
+}
+
 // A scroll area asks for the least size and not for the height at a width, which would cut
 // a sentence that wraps: the height it takes is made its least one.
 void MouseStyleWidget::fitText()
 {
     const QMargins margins = layout()->contentsMargins();
-    const int width = (contentsRect().width() - margins.left() - margins.right()
-                       - 2 * layout()->spacing())
-        / int(_columns.size());
-    if (width <= 0) {
+    const int room = contentsRect().width() - margins.left() - margins.right();
+    if (room <= 0) {
         return;
     }
+    const int third = (room - 2 * layout()->spacing()) / int(_columns.size());
+    const bool beside = third >= columnWidth();
+    const auto direction = beside ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom;
+    auto row = static_cast<QBoxLayout*>(layout());
+    if (row->direction() != direction) {
+        row->setDirection(direction);
+    }
+    const int width = beside ? third : room;
     int height = 0;
     for (const auto& column : _columns) {
-        height = std::max(height, column.text->heightForWidth(width));
+        height = std::max(height, WrappedLabel::heightAt(column.text, width));
     }
     for (const auto& column : _columns) {
-        if (column.text->minimumHeight() != height) {
-            column.text->setMinimumHeight(height);
-        }
+        column.text->setMinimumHeight(height);
     }
 }

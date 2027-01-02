@@ -29,12 +29,14 @@
 #include <QWidget>
 #include <vector>
 
-class QBoxLayout;
+class QLayout;
 class QLabel;
 class QToolButton;
 
 namespace StartGui
 {
+
+class WrappedLabel;
 
 /// A widget to allow selection of the UI theme (color scheme).
 class ThemeSelectorWidget: public QWidget
@@ -44,7 +46,15 @@ public:
     explicit ThemeSelectorWidget(QWidget* parent = nullptr);
     bool eventFilter(QObject* object, QEvent* event) override;
 
+    /// All themes beside each other, where there is room
+    QSize sizeHint() const override;
+    /// No narrower than one of them
+    QSize minimumSizeHint() const override;
+
 protected:
+    bool event(QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+
     /** Apply a theme.
      * \param packName the preference pack to apply, empty for Match Desktop,
      *                 which resolves to whichever pack matches the desktop.
@@ -54,7 +64,12 @@ protected:
 private:
     void retranslateUi();
     void setupUi();
-    void setupButtons(QBoxLayout* layout);
+    void setupButtons();
+    /// The themes in as few rows of as equal a length as there is room for
+    void arrange();
+    void setColumns(int columns);
+    /// How wide so many themes beside each other are, with the page's margins
+    int widthOf(int columns) const;
     void onLinkActivated(const QString& link);
 
     /// One button, and the theme pack it applies. An empty name is Match Desktop.
@@ -71,8 +86,10 @@ private:
     static QString displayName(const QString& packName);
 
     QLabel* _titleLabel;
-    QLabel* _descriptionLabel;
+    WrappedLabel* _descriptionLabel;
     std::vector<ThemeButton> _buttons;
+    QLayout* _buttonLayout {nullptr};
+    int _columns {0};
 };
 
 }  // namespace StartGui

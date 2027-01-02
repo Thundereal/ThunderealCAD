@@ -49,12 +49,17 @@ public:
     void setStyle(Base::Type navigationStyle);
     void retranslateUi();
 
+    /// No narrower than one of the three, which go under each other then
+    QSize minimumSizeHint() const override;
+
 protected:
     void resizeEvent(QResizeEvent* event) override;
     void changeEvent(QEvent* event) override;
 
 private:
     void fitText();
+    /// How wide one of the three is, no word broken
+    int columnWidth() const;
 
     struct Column
     {

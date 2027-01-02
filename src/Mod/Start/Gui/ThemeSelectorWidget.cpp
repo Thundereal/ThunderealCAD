@@ -25,6 +25,8 @@
 #ifndef _PreComp_
 #include <set>
 #include <QGuiApplication>
+#include <QApplication>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
@@ -34,6 +36,7 @@
 #endif
 
 #include "ThemeSelectorWidget.h"
+#include "WrappedLabel.h"
 #include <App/Application.h>
 #include <Base/Parameter.h>
 #include <Gui/Application.h>
@@ -157,12 +160,8 @@ QIcon ThemeSelectorWidget::iconForTheme(const QString& packName)
     return drawSwatch(size, themeIsDark(packName));
 }
 
-void ThemeSelectorWidget::setupButtons(QBoxLayout* layout)
+void ThemeSelectorWidget::setupButtons()
 {
-    if (!layout) {
-        return;
-    }
-
     // Everything the installation declares as a theme is offered, so a theme
     // from the Addon Manager is on this page the same way the shipped ones are.
     std::set<QString> installed;
@@ -215,7 +214,7 @@ void ThemeSelectorWidget::setupButtons(QBoxLayout* layout)
     }();
 
     for (const auto& packName : packNames) {
-        auto button = new QToolButton();
+        auto button = new QToolButton(this);
         button->setCheckable(true);
         button->setAutoExclusive(true);
         button->setToolButtonStyle(Qt::ToolButtonStyle::ToolButtonTextUnderIcon);
@@ -229,21 +228,95 @@ void ThemeSelectorWidget::setupButtons(QBoxLayout* layout)
         connect(button, &QToolButton::clicked, this, [this, packName] {
             themeChanged(packName);
         });
-        layout->addWidget(button);
         _buttons.push_back({packName, button});
     }
+}
+
+int ThemeSelectorWidget::widthOf(int columns) const
+{
+    int widest = 0;
+    int all = 0;
+    for (const auto& entry : _buttons) {
+        const int width = entry.button->sizeHint().width();
+        widest = std::max(widest, width);
+        all += width;
+    }
+    const QMargins margins = layout()->contentsMargins();
+    return (columns == int(_buttons.size()) ? all : columns * widest)
+        + (columns - 1) * std::max(0, layout()->spacing()) + margins.left() + margins.right();
+}
+
+QSize ThemeSelectorWidget::sizeHint() const
+{
+    const QSize hint = QWidget::sizeHint();
+    return {std::max(hint.width(), widthOf(int(_buttons.size()))), hint.height()};
+}
+
+QSize ThemeSelectorWidget::minimumSizeHint() const
+{
+    return {std::max(widthOf(1), _descriptionLabel->minimumSizeHint().width()),
+            QWidget::minimumSizeHint().height()};
+}
+
+void ThemeSelectorWidget::arrange()
+{
+    const int count = int(_buttons.size());
+    int columns = count;
+    for (int rows = 2; columns > 1 && widthOf(columns) > width(); ++rows) {
+        columns = (count + rows - 1) / rows;
+    }
+    setColumns(columns);
+}
+
+void ThemeSelectorWidget::setColumns(int columns)
+{
+    if (columns == _columns) {
+        return;
+    }
+    _columns = columns;
+    delete _buttonLayout;
+    auto* outerLayout = static_cast<QVBoxLayout*>(layout());
+    const int place = outerLayout->indexOf(_titleLabel) + 1;
+    if (columns == int(_buttons.size())) {
+        auto* row = new QHBoxLayout;
+        for (const auto& entry : _buttons) {
+            row->addWidget(entry.button);
+        }
+        outerLayout->insertLayout(place, row);
+        _buttonLayout = row;
+        return;
+    }
+    auto* grid = new QGridLayout;
+    for (int i = 0; i < int(_buttons.size()); ++i) {
+        grid->addWidget(_buttons[i].button, i / columns, i % columns, Qt::AlignHCenter);
+    }
+    outerLayout->insertLayout(place, grid);
+    _buttonLayout = grid;
+}
+
+bool ThemeSelectorWidget::event(QEvent* event)
+{
+    if (event->type() == QEvent::LayoutRequest) {
+        arrange();  // a look or a language has buttons of another size
+    }
+    return QWidget::event(event);
+}
+
+void ThemeSelectorWidget::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    arrange();
 }
 
 void ThemeSelectorWidget::setupUi()
 {
     auto* outerLayout = new QVBoxLayout(this);
-    auto* buttonLayout = new QHBoxLayout;
     _titleLabel = new QLabel;
-    _descriptionLabel = new QLabel;
+    _descriptionLabel = new WrappedLabel;
     outerLayout->addWidget(_titleLabel);
-    outerLayout->addLayout(buttonLayout);
     outerLayout->addWidget(_descriptionLabel);
-    setupButtons(buttonLayout);
+    setupButtons();
+    setColumns(int(_buttons.size()));
     retranslateUi();
     connect(_descriptionLabel, &QLabel::linkActivated, this, &ThemeSelectorWidget::onLinkActivated);
 }
@@ -312,13 +385,17 @@ bool ThemeSelectorWidget::eventFilter(QObject* object, QEvent* event)
     if (object == this && event->type() == QEvent::LanguageChange) {
         this->retranslateUi();
     }
+    else if (object == qApp && event->type() == QEvent::ApplicationPaletteChange) {
+        // once the new colors are everywhere: the link takes its own from them
+        QMetaObject::invokeMethod(this, [this]() { retranslateUi(); }, Qt::QueuedConnection);
+    }
     return QWidget::eventFilter(object, event);
 }
 
 void ThemeSelectorWidget::retranslateUi()
 {
     _titleLabel->setText(QLatin1String("<h2>") + tr("Theme") + QLatin1String("</h2>"));
-    _descriptionLabel->setText(tr("Looking for more themes? You can obtain them using "
+    _descriptionLabel->setWrappedText(tr("Looking for more themes? You can obtain them using "
                                   "<a href=\"freecad:Std_AddonMgr\">Addon Manager</a>."));
 
     for (const auto& entry : _buttons) {

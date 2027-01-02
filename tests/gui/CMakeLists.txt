@@ -6146,6 +6146,9 @@ fc_add_gui_test(GuiStartPageShowsTStdThumbnails_tests_run start-page-shows-tstd-
 # style, and a 3D view in that style does it
 fc_add_gui_test(GuiStartPageMouseStyles_tests_run start-page-mouse-styles.py
                 --timeout 300)
+# and the page fits a window of 640 pixels, its link can be read in each theme
+fc_add_gui_test(GuiStartPageFits_tests_run start-page-fits.py
+                --timeout 300)
 
 # register 1749: the language changed with windows of each kind open
 fc_add_gui_test(GuiLanguageChangeWithASheetOpen_tests_run

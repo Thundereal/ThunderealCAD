@@ -28,6 +28,7 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QGridLayout>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLayout>
 #include <QToolButton>
@@ -45,6 +46,11 @@
 #include <Gui/NavigationStyle.h>
 
 using namespace StartGui;
+
+namespace
+{
+constexpr int extraSpace {36};  // between one box and the next one's name
+}
 
 GeneralSettingsWidget::GeneralSettingsWidget(QWidget* parent)
     : QWidget(parent)
@@ -66,6 +72,7 @@ void GeneralSettingsWidget::setupUi()
     if (layout()) {
         qDeleteAll(findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly));
         delete layout();
+        _boxLayout = nullptr;
     }
     _languageLabel = new QLabel;
     _navigationStyleLabel = new QLabel;
@@ -74,17 +81,92 @@ void GeneralSettingsWidget::setupUi()
     createLanguageComboBox();
     createUnitSystemComboBox();
     createNavigationStyleComboBox();
-    createHorizontalUi();
+    auto outerLayout = new QVBoxLayout(this);
+    outerLayout->addWidget(_mouseStyleWidget);
+    setBeside(true);
     retranslateUi();
 }
 
-void GeneralSettingsWidget::createHorizontalUi()
+int GeneralSettingsWidget::widthOf(bool beside) const
 {
-    auto outerLayout = new QVBoxLayout(this);
+    const int spacing = std::max(0, layout()->spacing());
+    int row = 0;
+    int widest = 0;
+    for (const auto& [label, box] : {std::pair<QWidget*, QWidget*>(_languageLabel, _languageComboBox),
+                                     std::pair<QWidget*, QWidget*>(_unitSystemLabel, _unitSystemComboBox),
+                                     std::pair<QWidget*, QWidget*>(_navigationStyleLabel,
+                                                                   _navigationStyleComboBox)}) {
+        row += label->minimumSizeHint().width() + box->minimumSizeHint().width() + 2 * spacing;
+        widest = std::max(widest, box->minimumSizeHint().width());
+    }
+    const int labels = std::max({_languageLabel->minimumSizeHint().width(),
+                                 _unitSystemLabel->minimumSizeHint().width(),
+                                 _navigationStyleLabel->minimumSizeHint().width()});
+    const QMargins margins = layout()->contentsMargins();
+    return margins.left() + margins.right()
+        + (beside ? row - spacing + 2 * extraSpace : labels + spacing + widest);
+}
+
+QSize GeneralSettingsWidget::sizeHint() const
+{
+    const QSize hint = QWidget::sizeHint();
+    return {std::max(hint.width(), widthOf(true)), hint.height()};
+}
+
+QSize GeneralSettingsWidget::minimumSizeHint() const
+{
+    const QMargins margins = layout()->contentsMargins();
+    return {std::max(widthOf(false),
+                     _mouseStyleWidget->minimumSizeHint().width() + margins.left()
+                         + margins.right()),
+            QWidget::minimumSizeHint().height()};
+}
+
+void GeneralSettingsWidget::arrange()
+{
+    if (_boxLayout && _mouseStyleWidget) {
+        setBeside(widthOf(true) <= width());
+    }
+}
+
+bool GeneralSettingsWidget::event(QEvent* event)
+{
+    if (event->type() == QEvent::LayoutRequest) {
+        arrange();  // a look or a language has boxes of another size
+    }
+    return QWidget::event(event);
+}
+
+void GeneralSettingsWidget::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    arrange();
+}
+
+void GeneralSettingsWidget::setBeside(bool beside)
+{
+    if (_boxLayout && beside == _beside) {
+        return;
+    }
+    _beside = beside;
+    delete _boxLayout;
+    auto outerLayout = static_cast<QVBoxLayout*>(layout());
+    if (!beside) {
+        // the style above the band that shows it
+        auto grid = new QGridLayout;
+        grid->addWidget(_languageLabel, 0, 0);
+        grid->addWidget(_languageComboBox, 0, 1);
+        grid->addWidget(_unitSystemLabel, 1, 0);
+        grid->addWidget(_unitSystemComboBox, 1, 1);
+        grid->addWidget(_navigationStyleLabel, 2, 0);
+        grid->addWidget(_navigationStyleComboBox, 2, 1);
+        outerLayout->insertLayout(0, grid);
+        _boxLayout = grid;
+        return;
+    }
     auto mainLayout = new QHBoxLayout;
-    outerLayout->addLayout(mainLayout);
-    outerLayout->addWidget(_mouseStyleWidget);
-    const int extraSpace {36};
+    outerLayout->insertLayout(0, mainLayout);
+    _boxLayout = mainLayout;
     mainLayout->addWidget(_languageLabel);
     mainLayout->addWidget(_languageComboBox);
     mainLayout->addSpacing(extraSpace);

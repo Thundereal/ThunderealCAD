@@ -34,6 +34,7 @@ namespace StartGui
 {
 
 class ThemeSelectorWidget;
+class WrappedLabel;
 class GeneralSettingsWidget;
 
 class FirstStartWidget: public QGroupBox
@@ -52,7 +53,7 @@ private:
     GeneralSettingsWidget* _generalSettingsWidget;
 
     QLabel* _welcomeLabel;
-    QLabel* _descriptionLabel;
+    WrappedLabel* _descriptionLabel;
     QPushButton* _doneButton;
 };
 

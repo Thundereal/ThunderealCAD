@@ -56,6 +56,9 @@ def settle(seconds=0.8):
 
 def picture(view, name):
     settle()
+    # the blurred room behind the model comes quick first, and exact after it: on
+    # a busy computer not within that time
+    view.waitFrameComplete()
     img = widget_image(view.graphicsView().viewport())
     img.save(os.path.join(OUT, name + ".png"))
     return img

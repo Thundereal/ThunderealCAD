@@ -215,8 +215,8 @@ def damaged(path, want):
     settle(1000)
     App.Console.DetachObserver(hear)
     check("opened by a script: the report view names them, and no box",
-          not told and any(".Cut." in m for m in heard) and any(".Painted." in m for m in heard)
-          and not any(".Plain." in m for m in heard), (told, heard))
+          not told and any("#Cut." in m for m in heard) and any("#Painted." in m for m in heard)
+          and not any("#Plain." in m for m in heard), (told, heard))
     close(doc)
     Gui.open(broken)
     doc = App.ActiveDocument

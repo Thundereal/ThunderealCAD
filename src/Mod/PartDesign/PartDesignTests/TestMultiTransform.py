@@ -65,6 +65,43 @@ class TestMultiTransform(unittest.TestCase):
         self.Doc.recompute()
         self.assertAlmostEqual(self.MultiTransform.Shape.Volume, 20000)
 
+    def block(self):
+        """A block with a hole in its corner; the body and the hole"""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        block = body.newObject("PartDesign::AdditiveBox", "Block")
+        block.Length, block.Width, block.Height = 40, 40, 10
+        hole = body.newObject("PartDesign::SubtractiveBox", "Hole")
+        hole.Length, hole.Width, hole.Height = 2, 2, 10
+        hole.Placement.Base = App.Vector(4, 4, 0)
+        self.Doc.recompute()
+        return body, hole
+
+    def steps(self, body):
+        """Two patterns made one after the other, as features of the body"""
+        origin = {o.Role: o for o in body.Origin.OriginFeatures}
+        first = body.newObject("PartDesign::LinearPattern", "AlongX")
+        first.Direction = (origin["X_Axis"], [""])
+        second = body.newObject("PartDesign::LinearPattern", "AlongY")
+        second.Direction = (origin["Y_Axis"], [""])
+        for step in (first, second):
+            step.Length, step.Occurrences = 20, 2
+        return [first, second]
+
+    def testStepsMadeBeforeItAreNotItsBase(self):
+        for order in (1, -1):
+            with self.subTest(order=order):
+                body, hole = self.block()
+                steps = self.steps(body)
+                multi = body.newObject("PartDesign::MultiTransform", "Multi")
+                multi.Originals = [hole]
+                self.assertEqual(multi.BaseFeature, steps[1])
+                multi.Transformations = steps[::order]
+                self.assertEqual(multi.BaseFeature, hole)
+                self.assertEqual([s.BaseFeature for s in steps], [None, None])
+                self.Doc.recompute()
+                self.assertTrue(multi.isValid(), multi.State)
+                self.assertAlmostEqual(multi.Shape.Volume, 16000 - 4 * 40)
+
     def tearDown(self):
         #closing doc
         FreeCAD.closeDocument("PartDesignTestMultiTransform")

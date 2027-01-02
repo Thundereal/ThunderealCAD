@@ -25,10 +25,10 @@ import { Portal } from 'solid-js/web';
 
 import { onConnection } from '../control.ts';
 import { PanelClient } from './client.ts';
-import { ExpressionDialog, Field } from './field.tsx';
+import { ExpressionDialog, Field, isNumberField } from './field.tsx';
 import { planLayout } from './layout.ts';
 import type { LayoutPlan, PlannedItem } from './layout.ts';
-import { iconKind, localeTag, mouseArgs, parseLocaleNumber, pictureAt, wheelArgs }
+import { iconKind, localeTag, mouseArgs, pictureAt, wheelArgs }
   from './images.ts';
 import { CHECK_OFF, CHECK_ON, CHOOSER_DIRECTORY, ITEM_ENABLED, acceptFromFilter,
          cssColor, dialogClickOp, dialogRejectOp, fileSelectedOp, isDarkColor,
@@ -74,33 +74,6 @@ function qtText(raw: string): string {
 /// escape cannot eat the character after it.
 function qtLabel(raw: string): string {
   return raw.replace(/&(.)/g, '$1');
-}
-
-/// The bag key a class really declares for its number, which is not one key
-/// for all of them: a quantity field is a line edit underneath and carries
-/// `rawValue` beside its `text` (8.4's typing case writes exactly that),
-/// while a plain spin box declares `value` and no `text` at all
-/// (`Fw::QSpinBox`, `Fw::QDoubleSpinBox`). Writing `rawValue` to one of
-/// those sets a property it does not have, which the host accepts and the
-/// desktop ignores -- W1 wrote one key for both and only the quantity
-/// fields the corpus happens to be full of ever moved.
-const RAW_VALUE = new Set(['QuantitySpinBoxModel', 'InputFieldModel']);
-const PLAIN_VALUE = new Set(['QSpinBoxModel', 'QDoubleSpinBoxModel', 'DoubleSpinBoxModel']);
-
-/// What a field writes back. Anything unparseable goes back as text, so a
-/// half-typed expression is not silently turned into 0.
-function valueWrite(model: WidgetModel, raw: string,
-                    locale: string | null): Record<string, unknown> {
-  const key = RAW_VALUE.has(model.model) ? 'rawValue'
-    : PLAIN_VALUE.has(model.model) ? 'value' : '';
-  if (key !== '' && raw.trim() !== '') {
-    // Read back the way it is shown (W3): where the host's locale groups
-    // with a point and decimates with a comma, a plain `Number()` of what
-    // the field displays is NaN.
-    const value = parseLocaleNumber(raw, locale);
-    if (Number.isFinite(value)) return { [key]: value };
-  }
-  return { text: raw };
 }
 
 export function TaskPanelCard(props: {
@@ -340,6 +313,17 @@ export function TaskPanelCard(props: {
     void client?.write(id, values).catch(() => {});
   };
 
+  /// What was typed into a field. The TEXT goes up, and for a number the
+  /// host types it into its own field: that one alone knows its unit, its
+  /// decimal sign and what a formula gives, and says why it takes a text or
+  /// not (`refusal`, which the field here shows). Reading the number on this
+  /// side made 2 mm of "2 in" and 15 of "1,5".
+  const typed = (w: WidgetModel, raw: string) => {
+    if (!isNumberField(w.model)) return write(w.id, { text: raw });
+    if (props.viewOnly()) return;
+    void client?.custom(w.id, { event: 'typed', args: [raw] }).catch(() => {});
+  };
+
   /// The host's locale, as the web spells it -- null for `C`, which means
   /// unformatted rather than English (W3). It arrives in the subscribe
   /// reply, so it is read through the version signal like any other state.
@@ -555,7 +539,7 @@ export function TaskPanelCard(props: {
         return (
           <Field w={w} title={title()} rev={version} disabled={disabled}
                  viewOnly={props.viewOnly} client={() => client} locale={locale()}
-                 onValue={(raw: string) => write(w.id, valueWrite(w, raw, locale()))}
+                 onValue={(raw: string) => typed(w, raw)}
                  onExpression={(id: string, binding: string, expression: string) =>
                    setExpr({ id, binding, expression })} />
         );

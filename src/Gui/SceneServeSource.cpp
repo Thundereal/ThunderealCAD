@@ -1059,13 +1059,13 @@ public:
             json += param.set ? ",\"set\":true" : ",\"set\":false";
             json += ",\"kind\":";
             jsonQuoted(json, param.kind);
+            json += ",\"result\":";
+            jsonQuoted(json, param.result);
+            json += ",\"level\":" + std::to_string(param.resultLevel);
             if (std::string(param.kind) == "datum") {
                 json += ",\"field\":";
                 jsonQuoted(json, param.field);
                 json += param.expression ? ",\"expr\":true" : ",\"expr\":false";
-                json += ",\"result\":";
-                jsonQuoted(json, param.result);
-                json += ",\"level\":" + std::to_string(param.resultLevel);
                 json += ",\"driving\":" + std::to_string(param.driving);
                 json += ",\"measure\":" + std::to_string(param.measure);
                 json += ",\"measureName\":";

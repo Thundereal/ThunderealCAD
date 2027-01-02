@@ -58,7 +58,8 @@ export interface OnViewParam {
   field?: 'value' | 'name';
   /// The line holds an expression: its text starts with '='
   expr?: boolean;
-  /// The line under it: what the expression gives, or why nothing
+  /// The line under it: what the expression gives, or why nothing. Of a
+  /// tool's parameter, why its box does not take the text in it.
   result?: string;
   /// 0 plain, 1 a value, 2 a warning, 3 an error
   level?: number;
@@ -244,11 +245,12 @@ function OnViewBox(props: {
     if (!sent && down) console.warn('fcviewer-ui: key not forwarded', e.key);
   };
 
-  return (
+  return (<>
     <input
       ref={setEl}
       class="fc-onview-box"
-      classList={{ 'fc-onview-set': props.param().set }}
+      classList={{ 'fc-onview-set': props.param().set,
+                   'fc-onview-refused': !!props.param().result }}
       type="text"
       inputmode="decimal"
       autocomplete="off"
@@ -272,7 +274,14 @@ function OnViewBox(props: {
         sendOp('onViewFocus', { index: props.param().i }).catch(() => {});
       }}
     />
-  );
+    <Show when={props.param().result}>
+      <div class="fc-onview-refusal" role="alert"
+           style={{ left: `${props.place()?.x ?? 0}px`,
+                    top: `${(props.place()?.y ?? 0) + (el()?.offsetHeight ?? 24) + 2}px` }}>
+        {props.param().result}
+      </div>
+    </Show>
+  </>);
 }
 
 // ---- a value's editor ------------------------------------------------------

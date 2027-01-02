@@ -82,6 +82,7 @@
 #include "Application.h"
 #include "BitmapFactory.h"
 #include "Command.h"
+#include "FieldGuard.h"
 #include "FileDialog.h"
 #include "Fw/FwImage.h"
 #include "Fw/FwQtView.h"
@@ -1689,7 +1690,15 @@ void View::onRequest(const QString& name, const QVariantList& args)
     QWidget* w = _widget.data();
     if (!w)
         return;
-    if (name == QLatin1String("setFocus")) {
+    if (name == QLatin1String("typed")) {
+        // The field's answer, not the sender's own write: it goes to her as well
+        Fw::Store::OriginScope scope(0);
+        QPointer<QWidget> alive(w);
+        FieldGuard::type(w, args.value(0).toString());
+        if (alive)
+            send(QVariantMap {{QStringLiteral("refusal"), FieldGuard::sentence(w)}});
+    }
+    else if (name == QLatin1String("setFocus")) {
         w->setFocus();
     }
     else if (name == QLatin1String("eventDone")) {

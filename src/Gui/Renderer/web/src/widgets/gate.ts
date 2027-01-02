@@ -44,7 +44,7 @@ import { filterSet, inputModeFor, setFromGuest, splice, stillApplies, triggerFor
   from './complete.ts';
 import type { CompletionSet } from './complete.ts';
 import { IconCache, dataUrl, formatNumber, iconKey, iconKind, imageKey, localeTag,
-         mouseArgs, parseLocaleNumber, pictureAt, qtButton, qtModifiers,
+         mouseArgs, pictureAt, qtButton, qtModifiers,
          wheelArgs } from './images.ts';
 
 interface Fixture {
@@ -612,21 +612,10 @@ function checkImages(): void {
 
   check(t, 'no locale formats plainly', formatNumber(10, 2, null) === '10.00',
         formatNumber(10, 2, null));
-  check(t, 'a locale groups and decimates its own way',
-        formatNumber(1234.567, 2, 'de-DE') === '1.234,57',
+  // No thousands sign: the field the text goes back into has none
+  check(t, 'a locale has its own decimal sign, and no thousands sign',
+        formatNumber(1234.567, 2, 'de-DE') === '1234,57',
         formatNumber(1234.567, 2, 'de-DE'));
-
-  // The round trip is the point: what the field SHOWS has to parse back,
-  // or a write sends the host a text where it wanted a number.
-  for (const locale of [null, 'en-US', 'de-DE']) {
-    const shown = formatNumber(1234.5, 2, locale);
-    check(t, `what ${locale ?? 'C'} shows parses back`,
-          Math.abs(parseLocaleNumber(shown, locale) - 1234.5) < 1e-9,
-          `${shown} -> ${parseLocaleNumber(shown, locale)}`);
-  }
-  check(t, 'a suffix does not stop it parsing',
-        parseLocaleNumber('10.00 mm', null) === 10, String(parseLocaleNumber('10.00 mm', null)));
-  check(t, 'an empty field is not a zero', Number.isNaN(parseLocaleNumber('', null)));
 
   // Qt's buttons are bit values and the DOM's are an index; the modifiers
   // are Qt's own bits. Both are replayed into a real widget, so a wrong

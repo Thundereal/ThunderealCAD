@@ -338,6 +338,8 @@ QAbstractSpinBox::QAbstractSpinBox(Widget* parent)
     declare(QStringLiteral("prefix"), QString());
     declare(QStringLiteral("suffix"), QString());
     declare(QStringLiteral("readOnly"), false);
+    // why the field does not take the text typed (Gui::FieldGuard), told by it
+    declare(QStringLiteral("refusal"), QString());
 }
 
 void QAbstractSpinBox::dispatchEvent(const QString& name, const QVariantList&)
@@ -708,6 +710,7 @@ InputField::InputField(Widget* parent)
     declare(QStringLiteral("historySize"), 5);
     declare(QStringLiteral("format"), QStringLiteral("g"));
     declare(QStringLiteral("quantityString"), QString());
+    declare(QStringLiteral("refusal"), QString());
 }
 
 QString InputField::formatValue(double value) const

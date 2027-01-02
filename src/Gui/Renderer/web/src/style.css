@@ -2051,6 +2051,27 @@ select.fc-log-act option { color: #e8e8ea; background: rgb(34, 36, 41); }
 }
 
 .fc-panel-field:disabled { opacity: 0.5; }
+/* A text its field does not take, and why: the desktop's two colours
+   (FieldGuard.cpp) */
+.fc-panel-field.fc-panel-refused,
+.fc-onview-box.fc-onview-refused { border-color: #ff6b5e; }
+.fc-panel-refusal {
+  flex: 1 0 100%;
+  background: #b3261e;
+  color: #ffffff;
+  border-radius: 3px;
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.fc-onview-refusal {
+  position: absolute;
+  background: #b3261e;
+  color: #ffffff;
+  border-radius: 3px;
+  font-size: 12px;
+  padding: 3px 6px;
+  white-space: nowrap;
+}
 .fc-panel-slider { flex: 1 1 auto; min-width: 80px; }
 .fc-panel-slider:disabled { opacity: 0.5; }
 
@@ -2083,6 +2104,7 @@ select.fc-log-act option { color: #e8e8ea; background: rgb(34, 36, 41); }
 .fc-panel-fieldwrap {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   flex: 1;

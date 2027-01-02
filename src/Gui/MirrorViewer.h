@@ -230,6 +230,7 @@ public:
     void addOnViewParameter(OnViewEntry* entry) override;
     void removeOnViewParameter(OnViewEntry* entry) override;
     void onViewParameterFocused(OnViewEntry* entry) override;
+    bool isOnViewParameterFocused(const OnViewEntry* entry) const override;
     void onViewParametersChanged() override;
     bool sendKeyEvent(QKeyEvent* event) override;
     //@}

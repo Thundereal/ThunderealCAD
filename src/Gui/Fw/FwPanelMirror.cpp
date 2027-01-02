@@ -56,6 +56,7 @@
 #include <Base/Parameter.h>
 
 #include "Control.h"
+#include "FieldGuard.h"
 #include <Gui/MiscParams.h>
 #include "Fw/FwImage.h"
 #include "Fw/FwPanelMirror.h"
@@ -785,6 +786,7 @@ bool PanelMirror::eventFilter(QObject* watched, QEvent* event)
         case QEvent::WindowTitleChange:
         case QEvent::ReadOnlyChange:
         case QEvent::PaletteChange:
+        case QEvent::DynamicPropertyChange:  // a field's refusal (FieldGuard)
             markDirty(w);
             break;
         case QEvent::ChildAdded:
@@ -1414,6 +1416,10 @@ QVariantMap PanelMirror::read(QWidget* real, Widget* model) const
     if (real->font().italic())
         font.insert(QStringLiteral("italic"), true);
     v.insert(QStringLiteral("font"), font);
+    if (FieldGuard::isField(real)) {
+        // why it does not take the text in it, for the page to say
+        v.insert(QStringLiteral("refusal"), FieldGuard::sentence(real));
+    }
     if (auto combo = qobject_cast<::QComboBox*>(real)) {
         QStringList items;
         for (int i = 0; i < combo->count(); ++i)
@@ -1619,7 +1625,10 @@ void PanelMirror::onModelRequest(QWidget* real, Widget* model, const QString& na
         onDialogRequest(real, name, args);
         return;
     }
-    if (name == QLatin1String("mouse") || name == QLatin1String("wheel")) {
+    if (name == QLatin1String("typed")) {
+        markDirty(real);  // typed by the bound view (FwQtView), once
+    }
+    else if (name == QLatin1String("mouse") || name == QLatin1String("wheel")) {
         replayMouse(real, name, args);
     }
     else if (name == QLatin1String("click")) {

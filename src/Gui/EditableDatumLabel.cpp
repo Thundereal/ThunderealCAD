@@ -389,7 +389,11 @@ bool EditableDatumLabel::hasValidInput() const
 
 bool EditableDatumLabel::refusesInput()
 {
-    return spinBox && FieldGuard::refuses(spinBox);
+    if (!spinBox || !FieldGuard::refuses(spinBox)) {
+        return false;
+    }
+    notifyChanged();  // a browser says why, too
+    return true;
 }
 
 bool EditableDatumLabel::isBoxAt(const QPoint& globalPos) const
@@ -405,12 +409,18 @@ void EditableDatumLabel::setSpinboxValue(double val, const Base::Unit& unit)
         return;
     }
 
+    // A browser's box has the keys without Qt's focus: its number, selected as
+    // it got them, stays so, or the first digit goes behind the old ones
+    int start = 0;
+    int length = 0;
+    spinBox->getSelection(start, length);
+
     QSignalBlocker block(spinBox);
     spinBox->setValue(Base::Quantity(val, unit));
     value = val;
     positionSpinbox();
 
-    if (spinBox->hasFocus()) {
+    if (spinBox->hasFocus() || (start == 0 && length > 0)) {
         spinBox->selectNumber();
     }
     notifyChanged();
@@ -425,10 +435,14 @@ void EditableDatumLabel::setFocusToSpinbox()
     // Told to the view either way. Where the box is shown Qt's own focus is
     // the answer and this is ignored; where it is not, Qt would never focus
     // an unshown widget and the view keeps the record instead.
+    const bool hasKeys =
+        spinBox->hasFocus() || (viewer && viewer->isOnViewParameterFocused(this));
     if (viewer) {
         viewer->onViewParameterFocused(this);
     }
-    if (!spinBox->hasFocus()) {
+    // Once, as it gets the keys: selected again after a digit, the next one
+    // would take that digit's place
+    if (!hasKeys) {
         spinBox->setFocus();
         spinBox->selectNumber();
     }
@@ -989,6 +1003,8 @@ void EditableDatumLabel::describe(State& state) const
     getSelection(state.selStart, state.selLength);
     state.set = isSet;
     state.pointSize = getFontPointSize();
+    state.result = FieldGuard::sentence(spinBox).toStdString();
+    state.resultLevel = state.result.empty() ? 0 : 3;
 }
 
 void EditableDatumLabel::takeKeys()

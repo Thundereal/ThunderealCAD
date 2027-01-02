@@ -1068,6 +1068,11 @@ void MirrorViewer::onViewParameterFocused(OnViewEntry* entry)
     pimpl->focusedParam = entry;
 }
 
+bool MirrorViewer::isOnViewParameterFocused(const OnViewEntry* entry) const
+{
+    return pimpl->focusedParam == entry;
+}
+
 void MirrorViewer::onViewParametersChanged()
 {
     if (pimpl->onViewParamsChanged) {

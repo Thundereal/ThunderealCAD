@@ -82,6 +82,15 @@ public:
     static bool refuses(QWidget* field);
     /// Whether the field shows that it refuses its text
     static bool isRefused(const QWidget* field);
+    /// What it says then, empty else. The field has it as the property
+    /// "refusal" as well, whose change is told as any dynamic property's.
+    static QString sentence(const QWidget* field);
+
+    /// Whether \a widget is one of the fields watched
+    static bool isField(const QWidget* widget);
+    /// \a text typed into the field as if by hand, and the field left: how a
+    /// browser writes one. Whether it took the text.
+    static bool type(QWidget* field, const QString& text);
 
     bool eventFilter(QObject* obj, QEvent* event) override;
 

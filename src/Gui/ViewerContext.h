@@ -947,6 +947,11 @@ public:
      */
     virtual void onViewParameterFocused(OnViewEntry*)
     {}
+    /// Whether the view keeps that record, and for this box
+    virtual bool isOnViewParameterFocused(const OnViewEntry*) const
+    {
+        return false;
+    }
     /** Something about that set changed: a value, the focus, a position.
      *
      * Deliberately one undifferentiated notice rather than a signal per

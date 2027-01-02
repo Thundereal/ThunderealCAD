@@ -446,6 +446,7 @@ public:
         description = field->accessibleDescription();
         field->setAccessibleDescription(says);
         list().append(this);
+        field->setProperty("refusal", says);
         place();
         show();
         raise();
@@ -465,6 +466,7 @@ public:
     void dismiss()
     {
         list().removeAll(this);
+        field->setProperty("refusal", QVariant());
         if (hint && field->accessibleDescription() == hint->text()) {
             field->setAccessibleDescription(description);
         }
@@ -729,6 +731,41 @@ bool FieldGuard::isRefused(const QWidget* field)
     return FieldMark::of(field) != nullptr;
 }
 
+QString FieldGuard::sentence(const QWidget* field)
+{
+    return isRefused(field) ? field->property("refusal").toString() : QString();
+}
+
+bool FieldGuard::isField(const QWidget* widget)
+{
+    return widget && fieldOf(const_cast<QWidget*>(widget)) == widget;
+}
+
+bool FieldGuard::type(QWidget* field, const QString& text)
+{
+    QLineEdit* edit = isField(field) ? editOf(field) : nullptr;
+    if (!edit || edit->isReadOnly() || !field->isEnabled()) {
+        return false;
+    }
+    watch(field);
+    QPointer<QWidget> alive(field);
+    edit->selectAll();
+    edit->insert(text);
+    if (!alive || refuse(field)) {
+        return false;
+    }
+    if (auto box = qobject_cast<QAbstractSpinBox*>(field)) {
+        box->interpretText();
+        if (alive) {
+            Q_EMIT box->editingFinished();
+        }
+    }
+    else {
+        Q_EMIT edit->editingFinished();
+    }
+    return true;
+}
+
 bool FieldGuard::holds(QWidget* scope)
 {
     if (!scope) {
@@ -740,7 +777,8 @@ bool FieldGuard::holds(QWidget* scope)
         refuse(typing);
     }
     for (FieldMark* mark : FieldMark::list()) {
-        if (scope->isAncestorOf(mark->field) && mark->field->isVisible()) {
+        // not isVisible(): a browser's panel is on no screen here
+        if (scope->isAncestorOf(mark->field) && mark->field->isVisibleTo(scope)) {
             mark->field->setFocus(Qt::OtherFocusReason);
             mark->place();
             return true;

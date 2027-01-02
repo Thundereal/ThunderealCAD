@@ -142,42 +142,14 @@ export function formatNumber(value: number, decimals: number, locale: string | n
     return new Intl.NumberFormat(locale, {
       minimumFractionDigits: places,
       maximumFractionDigits: places,
+      // as Qt's own field shows it, and reads it back
+      useGrouping: false,
     }).format(value);
   }
   catch {
     // an unknown tag is not worth failing a panel over
     return value.toFixed(places);
   }
-}
-
-/// A number the user typed, read back in the host's locale.
-///
-/// The display side formats with the host's separators, so the write side
-/// has to undo them: a host whose locale groups with a point and decimates
-/// with a comma shows 1.234,57, and `Number()` of that is NaN -- which
-/// would send the host a text where it wanted a number. The separators are
-/// taken from the locale itself rather than guessed, whitespace goes
-/// (several locales group with a non-breaking space), and a trailing unit
-/// or suffix is ignored so "10.00 mm" reads as 10.
-export function parseLocaleNumber(text: string, locale: string | null): number {
-  const raw = text.replace(/\s/g, '');
-  if (raw === '') return NaN;
-  let decimal = '.';
-  let group = ',';
-  if (locale !== null) {
-    try {
-      for (const part of new Intl.NumberFormat(locale).formatToParts(12345.6)) {
-        if (part.type === 'decimal') decimal = part.value;
-        else if (part.type === 'group') group = part.value;
-      }
-    }
-    catch {
-      // an unknown tag: the defaults are right often enough
-    }
-  }
-  const normal = raw.split(group).join('').split(decimal).join('.');
-  const found = /-?\d*\.?\d+(?:[eE][-+]?\d+)?/.exec(normal);
-  return found ? Number(found[0]) : NaN;
 }
 
 // ---- The pointer, replayed --------------------------------------------------

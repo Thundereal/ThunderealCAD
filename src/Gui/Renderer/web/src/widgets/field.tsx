@@ -35,6 +35,8 @@ const NUMERIC = new Set([
   'QDoubleSpinBoxModel', 'DoubleSpinBoxModel',
 ]);
 
+export const isNumberField = (model: string): boolean => NUMERIC.has(model);
+
 export function Field(props: {
   w: WidgetModel;
   title: string | undefined;
@@ -81,6 +83,8 @@ export function Field(props: {
     const decimals = typeof w.state.decimals === 'number' ? w.state.decimals : 2;
     return formatNumber(value, decimals, props.locale) + get('suffix');
   };
+  /// Why the host's field does not take the text in it, empty when it does
+  const refusal = () => get('refusal');
   const bound = () => get('binding') !== '';
   const hasExpression = () => get('expression') !== '';
 
@@ -88,6 +92,8 @@ export function Field(props: {
     <div class="fc-panel-fieldwrap">
       <input
         class="fc-panel-field"
+        classList={{ 'fc-panel-refused': refusal() !== '' }}
+        aria-invalid={refusal() !== ''}
         title={props.title}
         disabled={props.disabled()}
         value={shown()}
@@ -109,6 +115,9 @@ export function Field(props: {
         >
           fx
         </button>
+      </Show>
+      <Show when={refusal()}>
+        <div class="fc-panel-refusal" role="alert">{refusal()}</div>
       </Show>
     </div>
   );

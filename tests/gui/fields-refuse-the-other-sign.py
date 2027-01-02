@@ -323,6 +323,73 @@ def plain_buttons():
     wizard.close()
 
 
+def other_buttons():
+    """Of a dialog's plain buttons only its default one holds, not the one that
+    became it by taking the keyboard"""
+    for name, holds in (("OK", True), ("Browse", False), ("Abbrechen", False)):
+        for how in ("the mouse", "Space"):
+            dialog = QtWidgets.QDialog(FreeCADGui.getMainWindow())
+            layout = QtWidgets.QVBoxLayout(dialog)
+            field = Field(LENGTH, dialog)
+            layout.addWidget(field.field)
+            buttons = {}
+            pressed = []
+            for text in ("OK", "Browse", "Abbrechen"):
+                buttons[text] = QtWidgets.QPushButton(text, dialog)
+                buttons[text].clicked.connect(lambda on=False, text=text: pressed.append(text))
+                layout.addWidget(buttons[text])
+            buttons["OK"].setDefault(True)
+            dialog.show()
+            dialog.activateWindow()
+            wait(100)
+            field.put(OLD)
+            field.type("1,5")
+            if how == "the mouse":
+                QTest.mouseClick(buttons[name], Qt.LeftButton)
+            else:
+                buttons[name].setFocus(Qt.TabFocusReason)
+                QTest.keyClick(buttons[name], Qt.Key_Space)
+            wait(50)
+            check("a red field, %s by %s: %s" % (name, how, "held" if holds else "works"),
+                  pressed == ([] if holds else [name]), pressed)
+            dialog.close()
+
+
+def without_a_unit():
+    """The length of a pad's panel has no unit of its own, and takes the property's"""
+    import Part
+
+    doc = FreeCAD.newDocument("Unit")
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    corners = [FreeCAD.Vector(*c, 0) for c in ((0, 0), (9, 0), (9, 9), (0, 9))]
+    for i in range(4):
+        sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]))
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile = sketch
+    pad.Length = 7
+    doc.recompute()
+    FreeCADGui.ActiveDocument.setEdit("Pad")
+    wait(500)
+    window = FreeCADGui.getMainWindow()
+    field = window.findChild(QtWidgets.QAbstractSpinBox, "lengthEdit")
+    line = field.findChild(QtWidgets.QLineEdit)
+    for text, value in (("10 mm", 10), ("2 in", 50.8), ("1/2 in", 12.7), ("10 mm + 5 mm", 15),
+                        ("1 cm", 10), ("12", 12), ("3 kg", None), ("30 deg", None)):
+        before = pad.Length.Value
+        line.setFocus()
+        line.selectAll()
+        QTest.keyClicks(line, text)
+        QTest.keyClick(line, Qt.Key_Tab)
+        wait(150)
+        expected = before if value is None else value
+        check("a pad's length, %s: %s" % (text, "refused" if value is None else value),
+              abs(pad.Length.Value - expected) < 1e-9 and bool(hints(window)) == (value is None),
+              (pad.Length.Value, line.text(), [h.text() for h in hints(window)]))
+    FreeCADGui.ActiveDocument.resetEdit()
+    FreeCAD.closeDocument(doc.Name)
+
+
 def panel_button(which):
     for box in FreeCADGui.getMainWindow().findChildren(QtWidgets.QDialogButtonBox):
         button = box.button(which)
@@ -470,6 +537,8 @@ def run():
         a_dialog(kind, ",")
     one_sentence_at_a_time()
     plain_buttons()
+    other_buttons()
+    without_a_unit()
     property_view()
     scripts()
 

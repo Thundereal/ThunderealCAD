@@ -3875,6 +3875,12 @@ fc_add_gui_test(GuiFieldsRefuseTheOtherSign_tests_run
                 fields-refuse-the-other-sign.py
                 --timeout 300)
 
+# A field without a unit of its own takes the unit of the property it is bound to:
+# the panels are opened and each such field typed into (register 1743)
+fc_add_gui_test(GuiBoundFieldsTakeThePropertyUnit_tests_run
+                bound-fields-take-the-property-unit.py
+                --timeout 300)
+
 # The older field leaves a formula as it is, shown, gone through and left, with
 # German numbers too (register 1733)
 fc_add_gui_test(GuiFormulaInAnOlderField_tests_run

@@ -2181,6 +2181,10 @@ public:
     static void registerLib(RendererLib *);
     static void setResourcePath(const std::string &path);
     static const std::string &resourcePath();
+    /// The application's home folder, whose bin holds the programs
+    /// installed with it (the shader compiler, ShaderCompiler.h).
+    static void setHomePath(const std::string &path);
+    static const std::string &homePath();
 
     /// Highest number of view ids the backend should hand out, or 0 for
     /// the backend's own maximum.

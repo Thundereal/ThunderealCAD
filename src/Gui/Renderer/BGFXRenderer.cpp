@@ -25,6 +25,7 @@
 #include "MaterialXSupport.h"
 #include "Vg2D.h"
 #ifndef FC_RENDERER_STANDALONE
+#include "ShaderCompiler.h"
 #include <Base/ChildProcess.h>
 #endif
 
@@ -2545,22 +2546,21 @@ BGFXRendererLibP::ensureUserShaderBin(const std::string &source,
     if (userShaderInflight.count(hashKey))
         return 1;
 
-    std::string shaderc;
-    if (const char *env = std::getenv("FC_BGFX_SHADERC"))
-        shaderc = env;
 #ifdef FC_BGFX_SHADERC_PATH
-    if (shaderc.empty())
-        shaderc = FC_BGFX_SHADERC_PATH;
+    const QString builtIn = QString::fromUtf8(FC_BGFX_SHADERC_PATH);
+#else
+    const QString builtIn;
 #endif
+    const Render::ShaderCompiler shaderc = Render::findShaderCompiler(
+        qEnvironmentVariable("FC_BGFX_SHADERC"),
+        QString::fromStdString(Render::RendererFactory::homePath()),
+        QCoreApplication::applicationDirPath(), builtIn);
     std::string err;
     if (!QFile::exists(QString::fromStdString(srcDir + "/varying.def.sc")))
         err = "user shaders: shader include tree not found at " + srcDir
             + " (rebuild Renderer_assets)";
-    else if (shaderc.empty()
-             || !QFile::exists(QString::fromStdString(shaderc)))
-        err = "user shaders: shaderc not found ("
-            + (shaderc.empty() ? std::string("set FC_BGFX_SHADERC")
-                               : shaderc) + ")";
+    else if (shaderc.program.isEmpty())
+        err = "user shaders: " + shaderc.error.toStdString();
 
     QString srcPath =
         cacheDir + QLatin1Char('/') + hash + QStringLiteral(".sc");
@@ -2600,7 +2600,7 @@ BGFXRendererLibP::ensureUserShaderBin(const std::string &source,
         QStringLiteral("--varyingdef"),
         QString::fromUtf8((srcDir + "/varying.def.sc").c_str()),
     };
-    QString cmd = QString::fromUtf8(shaderc.c_str());
+    QString cmd = shaderc.program;
     QString bin = binPath;
     QString tmp = tmpPath;
     auto self = this;

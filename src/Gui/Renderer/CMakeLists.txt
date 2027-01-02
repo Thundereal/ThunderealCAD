@@ -84,7 +84,8 @@ if(BUILD_BGFX)
         Vg2D.cpp
     )
     list(APPEND Renderer_HPP_SRCS AdapterName.h BGFXRenderer.h BGFXRendererP.h
-                                  AutoZoomScale.h ClipConvention.h GLErrorName.h GridLevels.h RenderLog.h Vg2D.h)
+                                  AutoZoomScale.h ClipConvention.h GLErrorName.h GridLevels.h RenderLog.h
+                                  ShaderCompiler.h Vg2D.h)
     # Private: nothing outside this library calls bgfx, and example-common
     # carries bgfx's own entry point, which asks any executable that links
     # it for a _main_ it does not have.

@@ -3755,6 +3755,7 @@ void postAppSetup()
     QCoreApplication::addLibraryPath(plugin);
 
     Render::RendererFactory::setResourcePath(App::Application::getResourceDir() + "Renderer");
+    Render::RendererFactory::setHomePath(App::Application::getHomePath());
 
     // setup the search paths for Qt style sheets
     QStringList qssPaths;

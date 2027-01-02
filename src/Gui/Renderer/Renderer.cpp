@@ -432,6 +432,18 @@ const std::string &RendererFactory::resourcePath()
     return _ResourcePath;
 }
 
+static std::string _HomePath;
+
+void RendererFactory::setHomePath(const std::string &path)
+{
+    _HomePath = path;
+}
+
+const std::string &RendererFactory::homePath()
+{
+    return _HomePath;
+}
+
 static int _MaxViewIds = 0;
 
 void RendererFactory::setMaxViewIds(int count)

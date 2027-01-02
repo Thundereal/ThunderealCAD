@@ -102,6 +102,68 @@ class TestMultiTransform(unittest.TestCase):
                 self.assertTrue(multi.isValid(), multi.State)
                 self.assertAlmostEqual(multi.Shape.Volume, 16000 - 4 * 40)
 
+    def shown(self, body):
+        """The features shown that are no step of a MultiTransform"""
+        inner = [s for o in body.Group for s in getattr(o, "Transformations", [])]
+        return [o.Name.rstrip("0123456789") for o in body.Group
+                if o.Visibility and o.isDerivedFrom("PartDesign::Feature") and o not in inner]
+
+    def testASolidIsShownWhenWhatItWasSeenThroughIsAStep(self):
+        """1698: a new feature hides the one before it, and a step shows nothing"""
+        self.Doc.UndoMode = 1
+        # the MultiTransform first, its steps taken in at once or one by one
+        for at_once in (True, False):
+            with self.subTest(at_once=at_once):
+                body, hole = self.block()
+                multi = body.newObject("PartDesign::MultiTransform", "Multi")
+                multi.Originals = [hole]
+                self.assertEqual(self.shown(body), ["Multi"])
+                if at_once:
+                    steps = self.steps(body)
+                    self.assertEqual(self.shown(body), ["AlongY"])
+                    self.Doc.openTransaction("Take in")
+                    multi.Transformations = steps
+                    self.Doc.commitTransaction()
+                    self.assertEqual(self.shown(body), ["Multi"])
+                    self.Doc.undo()
+                    self.assertEqual(self.shown(body), ["AlongY"])
+                    self.Doc.redo()
+                else:
+                    for kind in ("PartDesign::Mirrored", "PartDesign::Scaled"):
+                        step = body.newObject(kind, "Step")
+                        self.assertEqual(self.shown(body), ["Step"])
+                        multi.Transformations = multi.Transformations + [step]
+                        self.assertEqual(self.shown(body), ["Multi"])
+                self.assertEqual(self.shown(body), ["Multi"])
+        # the steps first
+        body, hole = self.block()
+        steps = self.steps(body)
+        multi = body.newObject("PartDesign::MultiTransform", "Multi")
+        multi.Transformations = steps
+        self.assertEqual(self.shown(body), ["Multi"])
+
+    def testStepsDoNotShowWhatIsHiddenOnPurpose(self):
+        body, hole = self.block()
+        multi = body.newObject("PartDesign::MultiTransform", "Multi")
+        multi.Originals = [hole]
+        steps = self.steps(body)
+        multi.Transformations = steps
+        # a feature after it is what the solid is seen through
+        after = body.newObject("PartDesign::AdditiveBox", "After")
+        self.Doc.recompute()
+        self.assertEqual(self.shown(body), ["After"])
+        multi.Transformations = steps[::-1]
+        self.assertEqual(self.shown(body), ["After"])
+        after.Visibility = False
+        multi.Transformations = steps
+        self.assertEqual(self.shown(body), [])
+        # a step made after that one: the last feature is shown again, not this
+        after.Visibility = True
+        step = body.newObject("PartDesign::Mirrored", "Step")
+        self.assertEqual(self.shown(body), ["Step"])
+        multi.Transformations = steps + [step]
+        self.assertEqual(self.shown(body), ["After"])
+
     def tearDown(self):
         #closing doc
         FreeCAD.closeDocument("PartDesignTestMultiTransform")

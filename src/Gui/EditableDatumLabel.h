@@ -90,6 +90,9 @@ public:
     double getValue() const;
     /// Whether the text in the open box is a value: what was typed may be none
     bool hasValidInput() const;
+    /// Whether the open box holds a typed text it does not read; it then says so,
+    /// and has the value it had before
+    bool refusesInput();
     /// Whether the open box is at a point of the screen. The box lets the
     /// pointer through to the view (startEdit()), so nobody else can say.
     bool isBoxAt(const QPoint& globalPos) const;

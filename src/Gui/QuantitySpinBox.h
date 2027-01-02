@@ -156,6 +156,18 @@ public:
 
     void ignoreSizeHint(bool enable=true);
 
+    /** @name A text the user typed and the field does not read (FieldGuard) */
+    //@{
+    /// What to write instead, empty for a text that is read
+    QString refusal() const;
+    /// The value it had before the typing, the text left as it is
+    void takeBack();
+    /// The value it had before the typing, and its text
+    void giveUp();
+    /// The text was read: the next typing starts from its value
+    void taken();
+    //@}
+
 public Q_SLOTS:
     /// Sets the field with a quantity
     void setValue(const Base::Quantity& val);

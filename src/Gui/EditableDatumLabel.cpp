@@ -52,6 +52,7 @@
 
 #include <Base/Console.h>
 #include "EditableDatumLabel.h"
+#include "FieldGuard.h"
 
 
 
@@ -386,6 +387,11 @@ bool EditableDatumLabel::hasValidInput() const
     return spinBox && spinBox->hasValidInput();
 }
 
+bool EditableDatumLabel::refusesInput()
+{
+    return spinBox && FieldGuard::refuses(spinBox);
+}
+
 bool EditableDatumLabel::isBoxAt(const QPoint& globalPos) const
 {
     return spinBox && spinBox->isVisible()
@@ -599,6 +605,12 @@ bool EditableDatumLabel::syncValueFromSpinBox(bool emitParameterUnset)
 
 void EditableDatumLabel::handleSpinBoxValueChanged()
 {
+    if (spinBox && !spinBox->hasValidInput() && !spinBox->text().trimmed().isEmpty()) {
+        // not emptied: a text it refuses, and the value from before it is back
+        value = spinBox->rawValue();
+        Q_EMIT valueChanged(value);
+        return;
+    }
     if (syncValueFromSpinBox()) {
         Q_EMIT valueChanged(value);
     }
@@ -625,6 +637,9 @@ bool EditableDatumLabel::eventFilter(QObject* watched, QEvent* event)
             || keyEvent->key() == Qt::Key_Tab) {
 
             if (qobject_cast<QAbstractSpinBox*>(watched)) {
+                if (refusesInput()) {
+                    return true;
+                }
                 // Tab with nothing typed just moves on; it does not commit a
                 // value the user never entered.
                 if (keyEvent->key() == Qt::Key_Tab && !this->isSet) {

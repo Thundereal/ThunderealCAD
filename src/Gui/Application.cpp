@@ -138,6 +138,7 @@
 #include "LibraryPathsGui.h"
 #include "EditorView.h"
 #include "ExpressionBindingPy.h"
+#include "FieldGuard.h"
 #include "FileDialog.h"
 #include "FileDialogPy.h"
 #include "GuiApplication.h"
@@ -3911,6 +3912,7 @@ void postMainWindowSetup(MainWindow &mw)
         WheelEventFilter* filter = new WheelEventFilter(qApp);
         qApp->installEventFilter(filter);
     }
+    FieldGuard::install();
     
     // For values different to 1 and 2 use the OS locale settings
     auto localeFormat = GeneralParams::getUseLocaleFormatting();

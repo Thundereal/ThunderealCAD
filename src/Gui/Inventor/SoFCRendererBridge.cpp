@@ -1518,12 +1518,14 @@ RendererBridge::translate(const SoFCRenderCache::VertexCacheMap & vcachemap,
                 }
             }
 
-            // Section-cap solids, filled on demand for clipped whole
-            // triangle draws: which triangle ranges the stencil cap pass
-            // marks (GL: renderSolids from _renderSection).
+            // Section-cap solids, of whole triangle draws: that it is all
+            // solid is always said, and for clipped ones which triangle
+            // ranges the stencil cap pass marks (GL: renderSolids from
+            // _renderSection).
             if (rmat.type == Render::Material::Triangle
-                    && rmat.numclipplanes > 0 && ventry.partidx < 0
-                    && mesh->hasSolid == 0) {
+                    && ventry.partidx < 0 && mesh->hasSolid == 0
+                    && (rmat.numclipplanes > 0
+                        || ventry.cache->hasSolid() == 2)) {
                 mesh->hasSolid = ventry.cache->hasSolid();
                 if (mesh->hasSolid == 1 && mesh->solidParts.empty()) {
                     int numparts = ventry.cache->getNumSolidParts();

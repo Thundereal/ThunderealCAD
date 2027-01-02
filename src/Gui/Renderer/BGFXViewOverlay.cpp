@@ -120,15 +120,33 @@ float BGFXView::polygonOffsetMaxBias(const Render::Material &mat,
         * kPolyOffsetMaxSlope * px;
 }
 
+/// Whether the draw's transform turns a right hand into a left one
+static bool isMirrored(const Render::DrawCall &draw)
+{
+    if (draw.identity)
+        return false;
+    const float *m = draw.model;
+    return m[0] * (m[5] * m[10] - m[6] * m[9])
+         - m[4] * (m[1] * m[10] - m[2] * m[9])
+         + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0.0f;
+}
+
 bool BGFXView::hidesItsBack(const Render::DrawCall &draw) const
 {
     // Not of an open shell or a sheet, whose face turned away may be the one
     // in sight, nor of a part cut open or seen through. Of a solid that is
-    // wound the other way round nothing is said: its normals point inwards.
+    // wound the other way round nothing is said: its normals may point
+    // inwards. Not so where a mirroring transform is why it is (a link with a
+    // negative scale): the normals are mirrored with it and point outwards.
+    // Such a link says "shape unknown" over the part's own "solid", too; the
+    // mesh still knows (2: nothing in it but solids).
     const Render::Material &mat = draw.material;
+    const bool mirrored = !mat.ccw && isMirrored(draw);
+    const bool solid = mat.solidshape
+        || (mirrored && draw.mesh && draw.mesh->hasSolid == 2);
     return mat.type == Render::Material::Triangle
-        && mat.solidshape
-        && mat.ccw
+        && solid
+        && (mat.ccw || mirrored)
         && !clipActiveFor(mat)
         && !mat.transparent
         && !(mat.pervertexcolor && draw.mesh && draw.mesh->hasTransparency);

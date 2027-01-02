@@ -67,6 +67,12 @@ protected:
     void onChanged(const App::Property *) override;
 
 private:
+    /** The solid was seen through a feature that is a step of this one now
+      *
+      * A step shows nothing of its own, so the solid's last feature is shown.
+      */
+    void showSolidAgain();
+
     /// Per instance of the last getTransformations(): left out by a sub-feature
     std::vector<bool> generatedSuppression;
 };

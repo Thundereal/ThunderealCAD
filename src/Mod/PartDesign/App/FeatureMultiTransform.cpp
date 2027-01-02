@@ -31,6 +31,7 @@
 
 #include <App/Document.h>
 
+#include "Body.h"
 #include "FeatureMultiTransform.h"
 #include "FeatureAddSub.h"
 #include "FeatureScaled.h"
@@ -89,12 +90,33 @@ void MultiTransform::onChanged(const App::Property *prop)
             if (base != BaseFeature.getValue())
                 BaseFeature.setValue(base);
         }
+        bool wasSeen = false;
         for (auto obj : steps) {
-            if (auto child = freecad_cast<PartDesign::Feature*>(obj))
+            if (auto child = freecad_cast<PartDesign::Feature*>(obj)) {
+                // one with a base was a feature of the solid until now
+                if (child->BaseFeature.getValue() && child->Visibility.getValue())
+                    wasSeen = true;
                 child->BaseFeature.setValue(nullptr);
+            }
         }
+        if (edited && wasSeen)
+            showSolidAgain();
     }
     return Transformed::onChanged(prop);
+}
+
+void MultiTransform::showSolidAgain()
+{
+    auto body = Body::findBodyOf(this);
+    if (!body)
+        return;
+    const auto features = body->getSiblings(this);
+    for (auto feature : features) {
+        if (feature->Visibility.getValue())
+            return;
+    }
+    if (!features.empty())
+        features.back()->Visibility.setValue(true);
 }
 
 short MultiTransform::mustExecute() const

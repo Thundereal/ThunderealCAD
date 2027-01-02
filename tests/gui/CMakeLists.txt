@@ -5025,6 +5025,12 @@ fc_add_gui_test(GuiMaterialDialogRealistic_tests_run
                 material-dialog-realistic.py
                 --timeout 180)
 
+# A PBR look comes back from a file of each format, a crash, the clipboard and
+# the log (1665).
+fc_add_gui_test(GuiPBRLooksEveryWay_tests_run
+                pbr-looks-every-way.py
+                --timeout 180)
+
 # A part without a material is drawn with a look that stands for one, and
 # nothing of it is written to the part (1655).
 fc_add_gui_test(GuiPlainPartLook_tests_run

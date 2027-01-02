@@ -1817,7 +1817,10 @@ bool BGFXRenderer::Private::render(const QColor &col,
                 }
                 n += slots;
             }
-        } else {
+        } else if (!sceneLitOnly) {
+            // Nor is this one, which stands for the viewer's own: a view
+            // served to a browser sends no lights, and drew Realistic with a
+            // lamp at the eye that the desktop leaves out.
             view->viewLightView[0][0] = 0.0f;
             view->viewLightView[0][1] = 0.0f;
             view->viewLightView[0][2] = -1.0f;

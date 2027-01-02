@@ -1319,9 +1319,9 @@ TEST_F(PropertyAppearanceListTest, convertPBRKeepsAMetalAMetal)
     // A Realistic view draws these as metal, out of their specular color, so
     // the conversion has to state one (1665)
     struct { App::MaterialAppearance::MaterialType type; float metallic; float red; } const metals[] = {
-        {App::MaterialAppearance::STEEL, 0.955F, 0.57F},
+        {App::MaterialAppearance::STEEL, 0.900F, 0.81F},
         {App::MaterialAppearance::GOLD, 1.0F, 1.0F},
-        {App::MaterialAppearance::CHROME, 0.953F, 0.56F},
+        {App::MaterialAppearance::CHROME, 0.896F, 0.80F},
     };
     for (const auto& it : metals) {
         App::PropertyAppearanceList prop;
@@ -1347,10 +1347,63 @@ TEST_F(PropertyAppearanceListTest, convertPBRKeepsAMetalAMetal)
     EXPECT_FLOAT_EQ(mixed.getMetallic(1), 0.0F);
     EXPECT_EQ(mixed.getDiffuseColor(1).getPackedValue(), plastic.diffuseColor.getPackedValue());
 
-    // A material being written down is not read: its default is Steel's
+    // A material being written down is not read: its default is a metal's
     App::MaterialAppearance fresh;
     fresh.setPBR(true);
     EXPECT_FLOAT_EQ(fresh.getMetallic(), 0.0F);
+}
+
+TEST_F(PropertyAppearanceListTest, aMetalByNameIsItsMaterialCard)
+{
+    // App.Material("Steel") of a script and the card of that name are one
+    // look: the measured reflectance, encoded (1714)
+    struct { const char* name; float ambient[3], diffuse[3], specular[3]; float shininess; } const cards[] = {
+        {"Brass", {0.3336F, 0.3090F, 0.2274F}, {0.5143F, 0.4783F, 0.3586F}, {0.9593F, 0.8952F, 0.6822F}, 0.75F},
+        {"Bronze", {0.3336F, 0.2934F, 0.2348F}, {0.5143F, 0.4553F, 0.3695F}, {0.9593F, 0.8543F, 0.7014F}, 0.45F},
+        {"Copper", {0.3415F, 0.2802F, 0.2572F}, {0.5258F, 0.4360F, 0.4023F}, {0.9800F, 0.8198F, 0.7599F}, 0.85F},
+        {"Gold", {0.3492F, 0.3067F, 0.2016F}, {0.5371F, 0.4749F, 0.3209F}, {1.0000F, 0.8891F, 0.6147F}, 0.9F},
+        {"Pewter", {0.3127F, 0.3112F, 0.3085F}, {0.4837F, 0.4815F, 0.4775F}, {0.9048F, 0.9008F, 0.8937F}, 0.3F},
+        {"Silver", {0.3444F, 0.3424F, 0.3345F}, {0.5301F, 0.5271F, 0.5156F}, {0.9876F, 0.9822F, 0.9617F}, 0.95F},
+        {"Steel", {0.2629F, 0.2636F, 0.2667F}, {0.4107F, 0.4117F, 0.4162F}, {0.7748F, 0.7766F, 0.7846F}, 0.6F},
+        {"Chrome", {0.2601F, 0.2615F, 0.2610F}, {0.4065F, 0.4086F, 0.4079F}, {0.7674F, 0.7711F, 0.7699F}, 1.0F},
+        {"Aluminium", {0.3341F, 0.3357F, 0.3361F}, {0.5151F, 0.5174F, 0.5179F}, {0.9607F, 0.9649F, 0.9658F}, 0.55F},
+    };
+    const auto color = [](const float (&c)[3]) { return App::Color(c[0], c[1], c[2]); };
+    for (const auto& card : cards) {
+        const App::MaterialAppearance mat(card.name);
+        EXPECT_EQ(mat.ambientColor, color(card.ambient)) << card.name;
+        EXPECT_EQ(mat.diffuseColor, color(card.diffuse)) << card.name;
+        EXPECT_EQ(mat.specularColor, color(card.specular)) << card.name;
+        EXPECT_FLOAT_EQ(mat.shininess, card.shininess) << card.name;
+        EXPECT_FLOAT_EQ(mat.transparency, 0.0F) << card.name;
+    }
+}
+
+TEST_F(PropertyAppearanceListTest, aMaterialNobodyNamedKeepsItsNumbers)
+{
+    // Every new property and every field a file leaves out starts from these,
+    // so they are not to move when a named preset does (1714)
+    const App::MaterialAppearance fresh;
+    EXPECT_EQ(fresh.getType(), App::MaterialAppearance::USER_DEFINED);
+    EXPECT_FALSE(fresh.pbr);
+    EXPECT_EQ(fresh.ambientColor, App::Color(0.0562F, 0.0565F, 0.0578F));
+    EXPECT_EQ(fresh.diffuseColor, App::Color(0.1405F, 0.1412F, 0.1445F));
+    EXPECT_EQ(fresh.specularColor, App::Color(0.5620F, 0.5650F, 0.5780F));
+    EXPECT_EQ(fresh.emissiveColor, App::Color(0.0F, 0.0F, 0.0F));
+    EXPECT_FLOAT_EQ(fresh.shininess, 0.6F);
+    EXPECT_FLOAT_EQ(fresh.transparency, 0.0F);
+
+    // ... and a list of one entry nobody touched is written as it was
+    App::PropertyAppearanceList prop;
+    prop.setSize(1);
+    EXPECT_EQ(saveToXML(prop, 4),
+              "<MaterialList count=\"1\" >\n"
+              "e0e0f00 24242500 8f909300 0 0.6000000238418579 0\n"
+              "</MaterialList>\n");
+    // Nothing is stated here, so what it is read back as is what stands above
+    EXPECT_EQ(saveToXML(prop, 5),
+              "<MaterialList count=\"1\"  follow=\"1\" fields=\"1\">\n"
+              "</MaterialList>\n");
 }
 
 TEST_F(PropertyAppearanceListTest, convertPBRKeepsWhichLookIsTheObjects)
@@ -1358,7 +1411,7 @@ TEST_F(PropertyAppearanceListTest, convertPBRKeepsWhichLookIsTheObjects)
     // Four of five faces painted: counted, the paint would be the object
     App::PropertyAppearanceList prop;
     prop.setSize(5);
-    // No metal: the default look is Steel's, whose colour a conversion moves
+    // No metal: the default look is a metal's, whose colour a conversion moves
     prop.setSpecularColor(App::Color(0.0f, 0.0f, 0.0f));
     prop.setDiffuseColor(App::Color(0.5f, 0.5f, 0.5f));
     for (int i = 1; i < 5; ++i) {

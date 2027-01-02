@@ -119,7 +119,7 @@ ViewProviderGeometryObject::ViewProviderGeometryObject()
     // The appearance is the one storage now, so it starts out agreeing with
     // ShapeColor and Transparency instead of carrying DEFAULT's colour until
     // the first change syncs them. The default material itself stays this
-    // fork's (STEEL under USER_DEFINED), not upstream's.
+    // fork's (MaterialAppearance's constructor), not upstream's.
     App::MaterialAppearance mat(App::MaterialAppearance::DEFAULT);
     mat.diffuseColor.set(r, g, b);
     mat.transparency = Base::fromPercent(initialTransparency);

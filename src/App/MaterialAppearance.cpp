@@ -182,7 +182,14 @@ MaterialAppearance::MaterialAppearance()
   : shininess{0.2000f}
   , transparency{}
 {
-    setType(STEEL);
+    // What a material has that nobody gave one: numbers of its own, written
+    // out, so that they stay when a named preset is mended. New properties and
+    // what a file leaves out come from here.
+    ambientColor .set(0.0562f,0.0565f,0.0578f);
+    diffuseColor .set(0.1405f,0.1412f,0.1445f);
+    specularColor.set(0.5620f,0.5650f,0.5780f);
+    emissiveColor.set(0.0000f,0.0000f,0.0000f);
+    shininess = 0.6000f;
     setType(USER_DEFINED);
 }
 
@@ -304,44 +311,46 @@ void MaterialAppearance::setType(const MaterialType MatType)
         finish = SurfaceFinish();
         texture = SurfaceTexture();
     }
+    // The metals are their material cards' numbers (Mod/Material, Appearance):
+    // the measured reflectance, encoded like every other color here.
     switch (MatType)
     {
     case BRASS:
-        ambientColor .set(0.0910f,0.0778f,0.0423f);
-        diffuseColor .set(0.2275f,0.1945f,0.1057f);
-        specularColor.set(0.9100f,0.7780f,0.4230f);
+        ambientColor .set(0.3336f,0.3090f,0.2274f);
+        diffuseColor .set(0.5143f,0.4783f,0.3586f);
+        specularColor.set(0.9593f,0.8952f,0.6822f);
         emissiveColor.set(0.0000f,0.0000f,0.0000f);
         shininess    = 0.7500f;
         transparency = 0.0000f;
         break;
     case BRONZE:
-        ambientColor .set(0.0910f,0.0700f,0.0450f);
-        diffuseColor .set(0.2275f,0.1750f,0.1125f);
-        specularColor.set(0.9100f,0.7000f,0.4500f);
+        ambientColor .set(0.3336f,0.2934f,0.2348f);
+        diffuseColor .set(0.5143f,0.4553f,0.3695f);
+        specularColor.set(0.9593f,0.8543f,0.7014f);
         emissiveColor.set(0.0000f,0.0000f,0.0000f);
         shininess    = 0.4500f;
         transparency = 0.0000f;
         break;
     case COPPER:
-        ambientColor .set(0.0955f,0.0638f,0.0538f);
-        diffuseColor .set(0.2387f,0.1595f,0.1345f);
-        specularColor.set(0.9550f,0.6380f,0.5380f);
+        ambientColor .set(0.3415f,0.2802f,0.2572f);
+        diffuseColor .set(0.5258f,0.4360f,0.4023f);
+        specularColor.set(0.9800f,0.8198f,0.7599f);
         emissiveColor.set(0.0000f,0.0000f,0.0000f);
         shininess    = 0.8500f;
         transparency = 0.0000f;
         break;
     case GOLD:
-        ambientColor .set(0.1000f,0.0766f,0.0336f);
-        diffuseColor .set(0.2500f,0.1915f,0.0840f);
-        specularColor.set(1.0000f,0.7660f,0.3360f);
+        ambientColor .set(0.3492f,0.3067f,0.2016f);
+        diffuseColor .set(0.5371f,0.4749f,0.3209f);
+        specularColor.set(1.0000f,0.8891f,0.6147f);
         emissiveColor.set(0.0000f,0.0000f,0.0000f);
         shininess    = 0.9000f;
         transparency = 0.0000f;
         break;
     case PEWTER:
-        ambientColor .set(0.0797f,0.0789f,0.0775f);
-        diffuseColor .set(0.1993f,0.1973f,0.1938f);
-        specularColor.set(0.7970f,0.7890f,0.7750f);
+        ambientColor .set(0.3127f,0.3112f,0.3085f);
+        diffuseColor .set(0.4837f,0.4815f,0.4775f);
+        specularColor.set(0.9048f,0.9008f,0.8937f);
         emissiveColor.set(0.0000f,0.0000f,0.0000f);
         shininess    = 0.3000f;
         transparency = 0.0000f;
@@ -363,17 +372,17 @@ void MaterialAppearance::setType(const MaterialType MatType)
         transparency = 0.0000f;
         break;
     case SILVER:
-        ambientColor .set(0.0972f,0.0960f,0.0915f);
-        diffuseColor .set(0.2430f,0.2400f,0.2288f);
-        specularColor.set(0.9720f,0.9600f,0.9150f);
+        ambientColor .set(0.3444f,0.3424f,0.3345f);
+        diffuseColor .set(0.5301f,0.5271f,0.5156f);
+        specularColor.set(0.9876f,0.9822f,0.9617f);
         emissiveColor.set(0.0000f,0.0000f,0.0000f);
         shininess    = 0.9500f;
         transparency = 0.0000f;
         break;
     case STEEL:
-        ambientColor .set(0.0562f,0.0565f,0.0578f);
-        diffuseColor .set(0.1405f,0.1412f,0.1445f);
-        specularColor.set(0.5620f,0.5650f,0.5780f);
+        ambientColor .set(0.2629f,0.2636f,0.2667f);
+        diffuseColor .set(0.4107f,0.4117f,0.4162f);
+        specularColor.set(0.7748f,0.7766f,0.7846f);
         emissiveColor.set(0.0000f,0.0000f,0.0000f);
         shininess    = 0.6000f;
         transparency = 0.0000f;
@@ -419,17 +428,17 @@ void MaterialAppearance::setType(const MaterialType MatType)
         transparency = 0.0000f;
         break;
     case CHROME:
-        ambientColor .set(0.0550f,0.0556f,0.0554f);
-        diffuseColor .set(0.1375f,0.1390f,0.1385f);
-        specularColor.set(0.5500f,0.5560f,0.5540f);
+        ambientColor .set(0.2601f,0.2615f,0.2610f);
+        diffuseColor .set(0.4065f,0.4086f,0.4079f);
+        specularColor.set(0.7674f,0.7711f,0.7699f);
         emissiveColor.set(0.0000f,0.0000f,0.0000f);
         shininess    = 1.0000f;
         transparency = 0.0000f;
         break;
     case ALUMINIUM:
-        ambientColor .set(0.0913f,0.0922f,0.0924f);
-        diffuseColor .set(0.2283f,0.2305f,0.2310f);
-        specularColor.set(0.9130f,0.9220f,0.9240f);
+        ambientColor .set(0.3341f,0.3357f,0.3361f);
+        diffuseColor .set(0.5151f,0.5174f,0.5179f);
+        specularColor.set(0.9607f,0.9649f,0.9658f);
         emissiveColor.set(0.0000f,0.0000f,0.0000f);
         shininess    = 0.5500f;
         transparency = 0.0000f;

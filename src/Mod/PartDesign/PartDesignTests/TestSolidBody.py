@@ -451,6 +451,86 @@ class TestSolidBody(unittest.TestCase):
         self.Doc.undo()
         self.assertTrue(d.Visibility)
 
+    def visible(self, body=None):
+        """What is shown of a body's features, by name"""
+        return names(o for o in (body or self.Body).Group
+                     if o.Visibility and o.isDerivedFrom("PartDesign::Feature"))
+
+    def testAScriptsNewFeatureHidesTheOneBeforeIt(self):
+        """1698: a file made by a script opened with all steps of a body shown"""
+        doc, other = self.Doc, self.Doc.addObject("PartDesign::Body", "Other")
+        doc.UndoMode = 1
+        ways = {
+            "command": lambda body, kind, name: body.newObjectAt(kind, name),
+            "script": lambda body, kind, name: body.newObject(kind, name),
+            "added": lambda body, kind, name: body.addObject(doc.addObject(kind, name))[0],
+        }
+        seen = {}
+        for way, make in ways.items():
+            body = doc.addObject("PartDesign::Body", "By" + way)
+            steps = seen[way] = []
+            for i, kind in enumerate(("PartDesign::AdditiveBox", "PartDesign::AdditiveBox",
+                                      "PartDesign::Plane", "PartDesign::Fillet")):
+                doc.openTransaction("Step")
+                feat = make(body, kind, "%s%d" % (way, i))
+                doc.commitTransaction()
+                steps.append([n[len(way):] for n in self.visible(body)])
+                # the fillet has no edges and fails: seen the same either way
+                doc.recompute()
+                steps.append([n[len(way):] for n in self.visible(body)])
+            self.assertFalse(feat.isValid())
+            doc.undo()
+            steps.append([n[len(way):] for n in self.visible(body)])
+        self.assertEqual(seen["command"][:4], [["0"], ["0"], ["1"], ["1"]])
+        self.assertEqual(seen["script"], seen["command"])
+        self.assertEqual(seen["added"], seen["command"])
+        self.assertEqual(seen["command"][-1], ["1"])
+        self.assertEqual(self.visible(other), [])
+
+    def testAScriptsSolidsAreSeenThroughTheirLastStepEach(self):
+        a = self.Body.newObject("PartDesign::AdditiveBox", "A")
+        b = self.Body.newObject("PartDesign::AdditiveBox", "B")
+        c = self.Body.newObject("PartDesign::AdditiveBox", "C")
+        c.NewSolid = True
+        self.Doc.recompute()
+        d = self.Body.newObject("PartDesign::AdditiveBox", "D")
+        self.Doc.recompute()
+        self.assertEqual(self.visible(), ["B", "D"])
+        # the script has the last word
+        a.Visibility = True
+        self.Doc.recompute()
+        self.assertEqual(self.visible(), ["A", "D"])
+        path = self.tempFile("script.FCStd")
+        self.Doc.saveAs(path)
+        App.closeDocument(self.Doc.Name)
+        doc = App.openDocument(path)
+        self.assertEqual(self.visible(doc.getObject("Body")), ["A", "D"])
+
+    def testAFeatureThatWasThereKeepsWhatItIsShownAs(self):
+        """Moved from another body, or copied: no new step"""
+        a = self.Body.newObject("PartDesign::AdditiveBox", "A")
+        self.Doc.recompute()
+        other = self.Doc.addObject("PartDesign::Body", "Other")
+        b = other.newObject("PartDesign::AdditiveBox", "B")
+        self.Doc.recompute()
+        b.Visibility = False
+        self.Body.addObject(b)
+        self.Doc.recompute()
+        self.assertEqual(self.visible(), ["A"])
+        c = other.newObject("PartDesign::AdditiveBox", "C")
+        self.Doc.recompute()
+        self.Body.addObject(c)
+        self.assertTrue(a.Visibility and c.Visibility)
+
+    def testACopiedBodyIsSeenAsItsOriginal(self):
+        for name in ("A", "B"):
+            self.Body.newObject("PartDesign::AdditiveBox", name)
+        self.Doc.recompute()
+        self.Body.Group[0].Visibility = True
+        self.assertEqual(self.visible(), ["A"])
+        copy = self.Doc.copyObject(self.Body, True)
+        self.assertEqual([o.Visibility for o in copy.Group], [True, False])
+
     def testNewSolidShowsTheSolidBeforeItAgain(self):
         """A feature is made as the next one of the solid before it, which is
         hidden for it, and starts a solid of its own only then"""

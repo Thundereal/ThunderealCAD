@@ -8642,6 +8642,12 @@ fc_add_gui_test(GuiPdNewFeaturesCancelled_tests_run pd-new-features-cancelled.py
 fc_add_gui_test(GuiPdNewFeatureHidesTheOneBefore_tests_run
                 pd-new-feature-hides-the-one-before.py --timeout 120)
 
+# A body a macro or the console program made is seen through its last step,
+# and not through all of them, one in the other (1698).
+fc_add_gui_test(GuiScriptMadeBodyShowsItsLastStep_tests_run
+                script-made-body-shows-its-last-step.py
+                --timeout 150)
+
 # The range of a property (a path's Start Index, a FEM filter's clip value) dies
 # with its object, and the undo's copy of the property outlives that (register
 # 1172). Freed memory is written over, for a read of it to be seen on Linux too

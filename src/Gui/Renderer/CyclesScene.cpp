@@ -332,8 +332,11 @@ std::vector<float> buildCapTriangles(const MeshData &mesh,
 /// Layout follows the kernel's direction_to_equirectangular: column u
 /// = 0.5 - atan2(y, x) / 2pi, row v = 1 - acos(z) / pi, row 0 at the
 /// nadir.
+///
+/// With \a backdrop it is the one seen behind the model, which a preset may
+/// have apart from the one that lights it.
 std::vector<float> bakeEnvironment(const PBRConfig &pbr, bool managed,
-                                   int width, int height)
+                                   int width, int height, bool backdrop = false)
 {
     std::vector<float> rgba(size_t(width) * size_t(height) * 4);
     for (int y = 0; y < height; ++y) {
@@ -347,7 +350,10 @@ std::vector<float> bakeEnvironment(const PBRConfig &pbr, bool managed,
             const float d[3] = {st * std::cos(phi), st * std::sin(phi), ct};
             float *px = rgba.data() + (size_t(y) * width + x) * 4;
             px[0] = px[1] = px[2] = 0.0f;
-            envRadiance(pbr, d, px, managed);
+            if (backdrop)
+                envBackdropRadiance(pbr, d, px, managed);
+            else
+                envRadiance(pbr, d, px, managed);
             px[3] = 1.0f;
         }
     }
@@ -1257,17 +1263,21 @@ bool SceneTranslator::translateWorld(const PBRConfig &pbr, const OutputConfig &o
     // see-through pass-through shows the soft backdrop too. Same there.
     //
     // The background's own brightness goes the same way and into the same
-    // picture, sharp or soft: it is what the camera sees and no light.
+    // picture, sharp or soft: it is what the camera sees and no light. And
+    // so does a backdrop that the preset has apart from what it lights with.
     const int blurWidth = envBlurWidth(pbr.envBlur, width);
     const float backdrop = std::max(pbr.envBackgroundBrightness, 0.0f);
+    const bool apart = !(pbr.envImage && pbr.envImage->hasPixels())
+        && envBackdropDiffers(pbr.envPreset);
     ccl::ShaderOutput *envColor = nullptr;
-    if (blurWidth > 0 || backdrop != 1.0f) {
+    if (blurWidth > 0 || backdrop != 1.0f || apart) {
         const int backWidth = blurWidth > 0 ? blurWidth : width;
         const int backHeight = blurWidth > 0 ? std::max(blurWidth / 2, 1) : height;
-        std::vector<float> back = blurWidth > 0
-            ? blurEquirect(pixels, width, height, envBlurAngle(pbr.envBlur),
-                           backWidth, backHeight)
-            : pixels;
+        std::vector<float> back = apart
+            ? bakeEnvironment(pbr, managed, width, height, true) : pixels;
+        if (blurWidth > 0)
+            back = blurEquirect(back, width, height, envBlurAngle(pbr.envBlur),
+                                backWidth, backHeight);
         for (size_t i = 0; i < back.size(); ++i) {
             if (i % 4 != 3)
                 back[i] *= backdrop;

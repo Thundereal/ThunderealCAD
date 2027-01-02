@@ -185,7 +185,7 @@ void envHorizon(float el, float halfDeg, float amount, float out[3])
 
 } // namespace
 
-void envRadianceProcedural(int preset, const float d[3], float out[3])
+void envBackdropProcedural(int preset, const float d[3], float out[3])
 {
     // Every preset below is scaled so the sphere integrates to the same
     // mean radiance as Gradient, 0.565 in luminance. That is deliberate
@@ -392,6 +392,24 @@ void envRadianceProcedural(int preset, const float d[3], float out[3])
         return;
     }
     }
+}
+
+bool envBackdropDiffers(int)
+{
+    return false;
+}
+
+void envRadianceProcedural(int preset, const float d[3], float out[3])
+{
+    envBackdropProcedural(preset, d, out);
+}
+
+void envBackdropRadiance(const PBRConfig &pbr, const float d[3], float out[3], bool managed)
+{
+    if (pbr.envImage && pbr.envImage->hasPixels())
+        sampleEnvImage(*pbr.envImage, d, out, managed);
+    else
+        envBackdropProcedural(pbr.envPreset, d, out);
 }
 
 void envRadiance(const PBRConfig &pbr, const float d[3], float out[3], bool managed)

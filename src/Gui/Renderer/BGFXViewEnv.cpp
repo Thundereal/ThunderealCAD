@@ -245,7 +245,7 @@ void BGFXView::ensureEnvBackground(float blur, bool wait)
             if (image)
                 Render::sampleEnvImage(*image, d, out, managed);
             else
-                Render::envRadianceProcedural(preset, d, out);
+                Render::envBackdropProcedural(preset, d, out);
         };
         m_envBackdrop = std::make_unique<Render::EnvBackdrop>(radiance);
         m_envBackdropQuick =

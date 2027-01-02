@@ -281,6 +281,26 @@ void InputField::newInput(const QString & text)
     readInput(text, isModified());
 }
 
+/// A number with its unit, or a sum of such, as QuantitySpinBox reads one that is
+/// bound to nothing: it names no object, so none is needed
+static Quantity readNumber(const QString& input)
+{
+    try {
+        return Quantity::parse(input.toStdString());
+    }
+    catch (const Base::Exception&) {
+        ExpressionPtr sum;
+        try {
+            sum = ExpressionParser::parse(nullptr, input.toUtf8().constData());
+        }
+        catch (const Base::Exception&) {
+        }
+        if (!sum || !isSimpleExpression(sum.get()))
+            throw;
+        return anyToQuantity(sum->getValueAsAny());
+    }
+}
+
 void InputField::readInput(const QString& text, bool typed)
 {
     if (typed && !typing) {
@@ -340,7 +360,7 @@ void InputField::readInput(const QString& text, bool typed)
             }
         }
         else {
-            res = Quantity::parse(input.toStdString());
+            res = readNumber(input);
             if (written)
                 res.setValue(written->getValue());
         }
@@ -401,7 +421,7 @@ QString InputField::refusalOf(const QString& text) const
         return {};
     Quantity read;
     try {
-        read = Quantity::parse(input.toStdString());
+        read = isBound() ? Quantity::parse(input.toStdString()) : readNumber(input);
     }
     catch (const Base::Exception&) {
         if (!isBound())

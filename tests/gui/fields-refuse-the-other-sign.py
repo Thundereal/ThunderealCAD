@@ -390,6 +390,36 @@ def without_a_unit():
     FreeCAD.closeDocument(doc.Name)
 
 
+def older_reads_a_sum():
+    """The older field bound to nothing: a sum was cut to its first number, then refused"""
+    dialog = QtWidgets.QDialog(FreeCADGui.getMainWindow())
+    field = FreeCADGui.UiLoader().createWidget("Gui::InputField", dialog)
+    field.setProperty("unit", "mm")
+    other = QtWidgets.QLineEdit(dialog)
+    rows = QtWidgets.QVBoxLayout(dialog)
+    rows.addWidget(field)
+    rows.addWidget(other)
+    dialog.show()
+    dialog.activateWindow()
+    wait(300)
+    for text, value in (("10 mm + 5 mm", 15), ("1 in - 5.4 mm", 20), ("2 * 3 mm", 6), ("1 + 2", 3),
+                        ("7", 7), ("10 mm + 5 kg", None), ("10 mm +", None), ("Pad.Length", None)):
+        before = field.property("quantity").Value
+        field.setFocus()
+        field.selectAll()
+        QTest.keyClicks(field, text)
+        other.setFocus()
+        wait(150)
+        now = field.property("quantity").Value
+        check("the older field bound to nothing, %s: %s" % (
+              text, "refused" if value is None else value),
+              abs(now - (before if value is None else value)) < 1e-9
+              and bool(hints(dialog)) == (value is None),
+              (now, field.text(), [h.text() for h in hints(dialog)]))
+    dialog.close()
+    dialog.deleteLater()
+
+
 def panel_button(which):
     for box in FreeCADGui.getMainWindow().findChildren(QtWidgets.QDialogButtonBox):
         button = box.button(which)
@@ -539,6 +569,7 @@ def run():
     plain_buttons()
     other_buttons()
     without_a_unit()
+    older_reads_a_sum()
     property_view()
     scripts()
 

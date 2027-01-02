@@ -6130,6 +6130,11 @@ fc_add_gui_test(GuiPictureNamesNoFolder_tests_run picture-names-no-folder.py
 fc_add_gui_test(GuiStartPageShowsTStdThumbnails_tests_run start-page-shows-tstd-thumbnails.py
                 --timeout 240)
 
+# register 1693: the welcome page shows what the mouse does in each navigation
+# style, and a 3D view in that style does it
+fc_add_gui_test(GuiStartPageMouseStyles_tests_run start-page-mouse-styles.py
+                --timeout 300)
+
 # register 473: a BIM reference to a document this build wrote, .TStd and
 # .FCStd alike, shows its parts and colours, read through FreeCAD's own loader
 fc_add_gui_test(GuiBimReferenceReadsOwnFiles_tests_run bim-reference-reads-own-files.py

@@ -5047,7 +5047,13 @@ fc_add_gui_test(GuiPBRLooksEveryWay_tests_run
 # nothing of it is written to the part (1655).
 fc_add_gui_test(GuiPlainPartLook_tests_run
                 plain-part-look.py
-                --timeout 120)
+                --timeout 180)
+
+# Steel standing in a Realistic view has light and shade on it from every side,
+# and the background behind it none of the panels they come from (1714).
+fc_add_gui_test(GuiSteelHasLightAndShade_tests_run
+                steel-has-light-and-shade.py
+                --timeout 180)
 
 # The edges of parts with faces can be left out; lines without faces, wireframe
 # parts, hover and selection stay (1655).

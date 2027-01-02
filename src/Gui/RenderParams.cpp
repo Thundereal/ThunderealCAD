@@ -1868,7 +1868,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
         .setDoc("The settings that were changed in the shading panel of a realistic view. New realistic views take them from the preferences."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PlainPartLook", "PlainPartLook", App::ParamInfo::Bool, false)
         .setTitle("Look for parts without a material")
-        .setDoc("Draw parts that have neither a material nor an appearance of their own as if they had one: grey parts as aluminium, colored parts as satin plastic. The part itself is not changed. Takes effect with physically based shading."),
+        .setDoc("Draw parts that have neither a material nor an appearance of their own as if they had one: grey parts as aluminium, colored, white and black parts as satin plastic. The part itself is not changed. Takes effect with physically based shading."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PBRFromSpecular", "PBRFromSpecular", App::ParamInfo::Bool, true)
         .setTitle("Specular to metallic")
         .setDoc("Read the specular colour of a classic appearance as metalness when\n"
@@ -5272,7 +5272,7 @@ void RenderParams::removeRealisticSetByUser() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docPlainPartLook() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Draw parts that have neither a material nor an appearance of their own as if they had one: grey parts as aluminium, colored parts as satin plastic. The part itself is not changed. Takes effect with physically based shading.");
+"Draw parts that have neither a material nor an appearance of their own as if they had one: grey parts as aluminium, colored, white and black parts as satin plastic. The part itself is not changed. Takes effect with physically based shading.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

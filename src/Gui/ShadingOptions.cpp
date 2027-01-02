@@ -473,7 +473,7 @@ ShadingOptionsWidget::ShadingOptionsWidget(QWidget *parent)
 
     // What a part without a material is drawn as is the program's guess and
     // not the user's word, so it is said here, by the switch for it.
-    plainPartCheck = new QCheckBox(tr("Grey parts as aluminium, colored as plastic"), this);
+    plainPartCheck = new QCheckBox(tr("Grey parts as aluminium, others as plastic"), this);
     plainPartCheck->setObjectName(QStringLiteral("plainPartLook"));
     plainPartCheck->setToolTip(doc(RenderParams::docPlainPartLook()));
     layout->addWidget(plainPartCheck, 13, 0, 1, 2);

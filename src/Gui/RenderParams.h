@@ -1521,7 +1521,7 @@ public:
     //@{
     /// Accessor for parameter PlainPartLook
     ///
-    /// Draw parts that have neither a material nor an appearance of their own as if they had one: grey parts as aluminium, colored parts as satin plastic. The part itself is not changed. Takes effect with physically based shading.
+    /// Draw parts that have neither a material nor an appearance of their own as if they had one: grey parts as aluminium, colored, white and black parts as satin plastic. The part itself is not changed. Takes effect with physically based shading.
     static bool getPlainPartLook();
     static const bool & defaultPlainPartLook();
     static void removePlainPartLook();

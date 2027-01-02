@@ -387,7 +387,9 @@ inline bool jsonBytes(const char *json, const char *name, std::vector<uint8_t> &
 /// the rest of a draw's material stays as the publish has it.
 struct MotionLook {
     /// transparent 1, ontop 2, lighting 4, twoside 8, pervertexcolor 16,
-    /// perfacematerial 32, depthtest 64, depthwrite 128; drawstyle << 8
+    /// perfacematerial 32, depthtest 64, depthwrite 128; drawstyle << 8;
+    /// plainpart + 1 << 16, where 0 says nothing of it (a clip of a program
+    /// that did not send it) and leaves the publish's
     uint32_t bits = 0;
     uint32_t diffuse = 0;
     uint32_t emissive = 0;
@@ -399,13 +401,17 @@ struct MotionLook {
     float linewidth = 0.0f;
     float pointsize = 0.0f;
 
+    static constexpr uint32_t PlainShift = 16;
+    static constexpr uint32_t PlainMask = 0xffU << PlainShift;
+
     static MotionLook of(const Material &m)
     {
         MotionLook l;
         l.bits = (m.transparent ? 1U : 0U) | (m.ontop ? 2U : 0U) | (m.lighting ? 4U : 0U)
             | (m.twoside ? 8U : 0U) | (m.pervertexcolor ? 16U : 0U)
             | (m.perfacematerial ? 32U : 0U) | (m.depthtest ? 64U : 0U)
-            | (m.depthwrite ? 128U : 0U) | (uint32_t(m.drawstyle) << 8);
+            | (m.depthwrite ? 128U : 0U) | (uint32_t(m.drawstyle) << 8)
+            | ((uint32_t(m.plainpart) + 1U) << PlainShift);
         l.diffuse = m.diffuse;
         l.emissive = m.emissive;
         l.specular = m.specular;
@@ -429,6 +435,8 @@ struct MotionLook {
         m.depthtest = (bits & 64U) != 0;
         m.depthwrite = (bits & 128U) != 0;
         m.drawstyle = uint8_t((bits >> 8) & 0xffU);
+        if (const uint32_t plain = (bits & PlainMask) >> PlainShift)
+            m.plainpart = uint8_t(plain - 1U);
         m.diffuse = diffuse;
         m.emissive = emissive;
         m.specular = specular;
@@ -452,9 +460,11 @@ struct MotionLook {
     /// Between \a a and \a b, \a u of the way: the colours channel by
     /// channel, the widths and shininess linearly. Where the flags or
     /// patterns differ there is no between, and the nearer one is taken.
+    /// Which look stands for a part without one goes by its colour: that is
+    /// the nearer one's too, and the colours are mixed all the same.
     static MotionLook mix(const MotionLook &a, const MotionLook &b, double u)
     {
-        if (a.bits != b.bits || a.linepattern != b.linepattern)
+        if (((a.bits ^ b.bits) & ~PlainMask) != 0 || a.linepattern != b.linepattern)
             return u < 0.5 ? a : b;
         auto rgba = [u](uint32_t x, uint32_t y) {
             uint32_t out = 0;
@@ -468,6 +478,7 @@ struct MotionLook {
             return float(x + (y - x) * u);
         };
         MotionLook l = a;
+        l.bits = u < 0.5 ? a.bits : b.bits;
         l.diffuse = rgba(a.diffuse, b.diffuse);
         l.emissive = rgba(a.emissive, b.emissive);
         l.specular = rgba(a.specular, b.specular);
@@ -1346,7 +1357,7 @@ private:
         s.type = draw.material.type;
         s.look = MotionLook::of(draw.material);
         Material rest = draw.material;
-        MotionLook().applyTo(rest);
+        MotionLook::of(Material()).applyTo(rest);
         s.rest = materialIdentity(rest);
         return s;
     }

@@ -329,6 +329,11 @@ private:
      */
     double throughAllLength(const TopoShape& base, const TopoShape& profileshape,
                             const gp_Dir& holeDirection) const;
+    /** getThroughAllLength(), or none while the profile or the base has no
+     * shape to measure: a hole set up before its sketch is computed. What is
+     * wrong with either, if anything, the recompute tells
+     */
+    std::optional<double> measuredThroughAllLength() const;
     TopoShape findHoles(std::vector<TopoShape> &holes, const TopoShape& profileshape, const TopoDS_Shape& protohole) const;
 
     // helpers for nlohmann json

@@ -892,6 +892,16 @@ double Hole::startOffset(const TopoShape& profileshape, const gp_Dir& holeDirect
     return 0.0;
 }
 
+std::optional<double> Hole::measuredThroughAllLength() const
+{
+    auto profile = Profile.getValue();
+    if (!profile || Part::Feature::getTopoShape(profile).isNull()
+        || getBaseShape(/*silent*/ true).isNull()) {
+        return std::nullopt;
+    }
+    return getThroughAllLength();
+}
+
 double Hole::throughAllLength(const TopoShape& base, const TopoShape& profileshape,
                               const gp_Dir& holeDirection) const
 {
@@ -1326,13 +1336,15 @@ void Hole::updateThreadDepthParam()
         }
     }
     else if (HoleDepth == "ThroughAll") {
+        const auto through = measuredThroughAllLength();
         if (ThreadMethod != "Dimension") {
-            ThreadDepth.setValue(getThroughAllLength());
+            if (through)
+                ThreadDepth.setValue(*through);
         }
         else {
             // the thread cannot be longer than the hole depth
-            if (ThreadDepth.getValue() > getThroughAllLength())
-                ThreadDepth.setValue(getThroughAllLength());
+            if (through && ThreadDepth.getValue() > *through)
+                ThreadDepth.setValue(*through);
             else
                 ThreadDepth.setValue(ThreadDepth.getValue());
         }
@@ -1968,7 +1980,8 @@ void Hole::onChanged(const App::Property* prop)
                 // if through all, set the depth accordingly; the thread depth
                 // follows in updateThreadDepthParam() unless its own type
                 // keeps a dimension
-                Depth.setValue(getThroughAllLength());
+                if (const auto through = measuredThroughAllLength())
+                    Depth.setValue(*through);
             }
             updateThreadDepthParam();
         }
@@ -1976,8 +1989,9 @@ void Hole::onChanged(const App::Property* prop)
     else if (prop == &Depth) {
         if (!isRestoring()) {
             // the depth cannot be greater than the through-all length
-            if (Depth.getValue() > getThroughAllLength())
-                Depth.setValue(getThroughAllLength());
+            const auto through = measuredThroughAllLength();
+            if (through && Depth.getValue() > *through)
+                Depth.setValue(*through);
         }
 
         if (std::string(ThreadDepthType.getValueAsString()) != "Dimension")
@@ -1993,9 +2007,14 @@ void Hole::onChanged(const App::Property* prop)
             && std::string(ThreadDepthType.getValueAsString()) != "Dimension");
     }
     else if (prop == &ThreadDepth) {
-        // the thread depth cannot be greater than the hole depth
-        if (ThreadDepth.getValue() > Depth.getValue())
-            ThreadDepth.setValue(Depth.getValue());
+        // the thread depth cannot be greater than the hole depth, which
+        // through all is what the shapes give and not the Depth shown: that
+        // one is from before they were computed, or changed
+        std::optional<double> depth = Depth.getValue();
+        if (std::string(DepthType.getValueAsString()) == "ThroughAll")
+            depth = isRestoring() ? std::nullopt : measuredThroughAllLength();
+        if (depth && ThreadDepth.getValue() > *depth)
+            ThreadDepth.setValue(*depth);
     }
     else if (prop == &UseCustomThreadClearance) {
         updateDiameterParam();

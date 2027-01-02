@@ -12,7 +12,9 @@ Claims, with the whole look off but for this switch:
     colours, or transparent stays as it was;
   - the appearance of no part has changed;
   - with an edge of it pointed at or selected the part keeps that look;
-  - the path tracer changes the same parts, and no others.
+  - the path tracer changes the same parts, and no others;
+  - white and black parts are plastic too, from 235 up and from 35 down, and
+    the greys between them aluminium, the color of a new part among them (1714).
 """
 
 import os
@@ -63,7 +65,19 @@ NAMES = (
 )
 
 
-def picture(view, name):
+ENDS = {
+    "White": (255, 255, 255),
+    "NearlyWhite": (235, 240, 235),
+    "LightGrey": (234, 234, 234),
+    "NewPart": None,
+    "DarkGrey": (36, 36, 36),
+    "NearlyBlack": (35, 30, 35),
+    "Black": (0, 0, 0),
+}
+PLASTIC = ("White", "NearlyWhite", "NearlyBlack", "Black")
+
+
+def picture(view, name, names=NAMES):
     """The colours over the width of every part
 
     The parts are cylinders: a flat face shows one spot of the studio only,
@@ -75,7 +89,7 @@ def picture(view, name):
     widget = view.graphicsView().viewport()
     scale = img.width() / (widget.width() * widget.devicePixelRatioF())
     seen = {}
-    for i, part in enumerate(NAMES):
+    for i, part in enumerate(names):
         strip = []
         for step in range(-4, 5):
             x, y = view.getPointOnScreen(App.Vector(14 * i + 5 + step, 0, 5))
@@ -142,6 +156,51 @@ def cycles(view):
     check("Cycles: no other does", max(by[n] for n in NAMES[2:]) <= 1, by)
 
 
+def studio(doc):
+    """Nothing but the light of the studio, so that parts far apart are lit alike"""
+    view = Gui.getDocument(doc.Name).ActiveView
+    view.ShowNaviCube = False
+    view.viewFront()
+    view.fitAll()
+    view.ShadingType = "Realistic"
+    view.Render_AO = False
+    view.Render_Light = False
+    view.Render_TemporalAccum = False
+    view.Render_PlainPartLook = False
+    return view
+
+
+def ends():
+    """Where white and black begin"""
+    doc = App.newDocument("Ends")
+    for i, (name, level) in enumerate(ENDS.items()):
+        obj = doc.addObject("Part::Feature", name)
+        obj.Shape = Part.makeCylinder(5, 10, App.Vector(14 * i + 5, 0, 0))
+        obj.ViewObject.DisplayMode = "Shaded"
+        if level:
+            obj.ViewObject.ShapeColor = tuple(v / 255.0 for v in level)
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    view = studio(doc)
+    new = [round(v * 255) for v in doc.NewPart.ViewObject.ShapeColor[:3]]
+    note("INFO a new part is %s" % new)
+    view.Render_PlainPartLook = True
+    on = picture(view, "ends-on", ENDS)
+    view.Render_PlainPartLook = False
+    for i, kind in enumerate(("plastic", "aluminium")):
+        for name in ENDS:
+            if i == 0:
+                by_hand(doc.getObject(name), 0.0, 0.42)
+            else:
+                doc.getObject(name).ViewObject.Render_Metallic = 0.7
+                doc.getObject(name).ViewObject.Render_Roughness = 0.38
+        hand = picture(view, "ends-" + kind, ENDS)
+        for name in ENDS:
+            by, wanted = far(on[name], hand[name]), (name in PLASTIC) == (kind == "plastic")
+            check("%s is %s%s" % (name, "" if wanted else "not ", kind),
+                  by == 0 if wanted else by >= 3, by)
+
+
 def run():
     doc = App.newDocument("Plain")
     for i, name in enumerate(NAMES):
@@ -161,16 +220,7 @@ def run():
     doc.Clear.ViewObject.Transparency = 40
     Gui.Selection.clearSelection()
 
-    view = Gui.getDocument(doc.Name).ActiveView
-    view.ShowNaviCube = False
-    view.viewFront()
-    view.fitAll()
-    view.ShadingType = "Realistic"
-    # Nothing but the light of the studio, so that parts far apart are lit alike
-    view.Render_AO = False
-    view.Render_Light = False
-    view.Render_TemporalAccum = False
-    view.Render_PlainPartLook = False
+    view = studio(doc)
     was = looks(doc)
     off = picture(view, "off")
     view.Render_PlainPartLook = True
@@ -207,6 +257,7 @@ def run():
 def main():
     try:
         run()
+        ends()
     except Exception:
         note("FAIL exception\n" + traceback.format_exc())
     for name in list(App.listDocuments()):

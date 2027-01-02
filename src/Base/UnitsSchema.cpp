@@ -28,6 +28,7 @@
 #include <iomanip>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <string>
 
@@ -37,6 +38,7 @@
 #include <unicode/numfmt.h>
 #include <unicode/unistr.h>
 
+#include "NumberSigns.h"
 #include "UnitsSchema.h"
 #include "UnitsSchemasData.h"
 #include "UnitsSchemasSpecs.h"
@@ -48,6 +50,24 @@ using Base::UnitsSchemaSpec;
 
 namespace
 {
+/// The numbers' language and signs, worked out once
+struct NumberStyle
+{
+    icu::Locale locale;
+    icu::DecimalFormatSymbols symbols;
+};
+
+/// What setNumberSigns() was told, null before. The window's thread puts it
+/// while others write lengths.
+std::shared_ptr<const NumberStyle> toldStyle;
+std::mutex toldStyleMutex;
+
+std::shared_ptr<const NumberStyle> getToldStyle()
+{
+    std::lock_guard<std::mutex> guard(toldStyleMutex);
+    return toldStyle;
+}
+
 std::string toUtf8(const icu::UnicodeString& s)
 {
     std::string out;
@@ -65,14 +85,8 @@ bool useQtLikeGeneralScientific(const double value, const int precision)
     return exponent < -4 || exponent >= precision;
 }
 
-std::string localizeDecimalSeparator(std::string value, const icu::Locale& locale)
+std::string localizeDecimalSeparator(std::string value, const icu::DecimalFormatSymbols& symbols)
 {
-    UErrorCode status = U_ZERO_ERROR;
-    icu::DecimalFormatSymbols symbols(locale, status);
-    if (!U_SUCCESS(status)) {
-        return value;
-    }
-
     const std::string decimal = toUtf8(
         symbols.getSymbol(icu::DecimalFormatSymbols::kDecimalSeparatorSymbol)
     );
@@ -92,18 +106,19 @@ std::string localizeDecimalSeparator(std::string value, const icu::Locale& local
 std::string formatDefaultScientificLikeQt(
     const double value,
     const Base::QuantityFormat& format,
-    const icu::Locale& locale
+    const icu::DecimalFormatSymbols* symbols
 )
 {
     std::ostringstream out;
     out << std::setprecision(std::max(1, format.getPrecision())) << value;
-    return localizeDecimalSeparator(out.str(), locale);
+    return symbols ? localizeDecimalSeparator(out.str(), *symbols) : out.str();
 }
 
 std::string formatNumberIcu(const double value, const Base::QuantityFormat& format)
 {
     UErrorCode status = U_ZERO_ERROR;
-    icu::Locale locale = icu::Locale::getDefault();
+    const auto told = getToldStyle();
+    const icu::Locale locale = told ? told->locale : icu::Locale::getDefault();
 
     std::unique_ptr<icu::NumberFormat> nf(icu::NumberFormat::createInstance(locale, status));
     if (!U_SUCCESS(status) || !nf) {
@@ -122,6 +137,12 @@ std::string formatNumberIcu(const double value, const Base::QuantityFormat& form
         }
         out << std::setprecision(format.getPrecision()) << value;
         return out.str();
+    }
+
+    if (told) {
+        if (auto* df = dynamic_cast<icu::DecimalFormat*>(nf.get())) {
+            df->setDecimalFormatSymbols(told->symbols);
+        }
     }
 
     if (format.option & Base::QuantityFormat::OmitGroupSeparator) {
@@ -144,7 +165,12 @@ std::string formatNumberIcu(const double value, const Base::QuantityFormat& form
             [[fallthrough]];
         case Base::QuantityFormat::Default:
             if (useQtLikeGeneralScientific(value, precision)) {
-                return formatDefaultScientificLikeQt(value, format, locale);
+                const auto* df = dynamic_cast<icu::DecimalFormat*>(nf.get());
+                return formatDefaultScientificLikeQt(
+                    value,
+                    format,
+                    df ? df->getDecimalFormatSymbols() : nullptr
+                );
             }
             if (auto* df = dynamic_cast<icu::DecimalFormat*>(nf.get()); precision > 0 && df) {
                 df->setSignificantDigitsUsed(true);
@@ -168,6 +194,39 @@ std::string formatNumberIcu(const double value, const Base::QuantityFormat& form
 UnitsSchema::UnitsSchema(UnitsSchemaSpec spec)
     : spec {std::move(spec)}
 {}
+
+void Base::setNumberSigns(const NumberSigns& signs)
+{
+    UErrorCode status = U_ZERO_ERROR;
+    icu::Locale locale = icu::Locale::forLanguageTag(signs.language, status);
+    if (!U_SUCCESS(status) || locale.isBogus()) {
+        locale = icu::Locale::getRoot();
+    }
+    // the digits 0 to 9 in every language: no others are read
+    status = U_ZERO_ERROR;
+    locale.setKeywordValue("numbers", "latn", status);
+
+    status = U_ZERO_ERROR;
+    icu::DecimalFormatSymbols symbols(locale, status);
+    if (!U_SUCCESS(status)) {
+        resetNumberSigns();
+        return;
+    }
+    using Symbols = icu::DecimalFormatSymbols;
+    symbols.setSymbol(Symbols::kDecimalSeparatorSymbol, icu::UnicodeString::fromUTF8(signs.decimal));
+    symbols.setSymbol(Symbols::kGroupingSeparatorSymbol, icu::UnicodeString::fromUTF8(signs.group));
+    symbols.setSymbol(Symbols::kMinusSignSymbol, icu::UnicodeString(u'-'));
+
+    std::shared_ptr<const NumberStyle> style(new NumberStyle {locale, symbols});
+    std::lock_guard<std::mutex> guard(toldStyleMutex);
+    toldStyle = style;
+}
+
+void Base::resetNumberSigns()
+{
+    std::lock_guard<std::mutex> guard(toldStyleMutex);
+    toldStyle.reset();
+}
 
 std::string UnitsSchema::translate(const Quantity& quant) const
 {  // to satisfy GCC

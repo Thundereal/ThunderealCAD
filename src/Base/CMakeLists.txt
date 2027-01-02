@@ -193,6 +193,7 @@ SET(FreeCADBase_UNITAPI_SRCS
     UnitsApi.cpp
     UnitsApiPy.cpp
     UnitsApi.h
+    NumberSigns.h
     UnitsSchema.h
     UnitsSchemas.h
     UnitsSchemasData.h

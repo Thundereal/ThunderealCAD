@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <Base/NumberSigns.h>
 #include <Base/Quantity.h>
 #include <Base/UnitsSchema.h>
 
@@ -113,4 +114,59 @@ TEST(UnitsSchemaFormatTest, omit_group_separator_option_removes_grouping)
 
     EXPECT_NE(withGrouping.find(','), std::string::npos);
     EXPECT_EQ(noGrouping.find(','), std::string::npos);
+}
+
+namespace
+{
+std::string writtenWith(const Base::NumberSigns& signs, const double value, const int option)
+{
+    Base::setNumberSigns(signs);
+    Base::QuantityFormat fmt(Base::QuantityFormat::Fixed, 2);
+    fmt.option = static_cast<Base::QuantityFormat::NumberOption>(option);
+    std::string written = translateValue(value, fmt);
+    Base::resetNumberSigns();
+    return written;
+}
+}  // namespace
+
+// The signs the program reads numbers with, not the operating system's (1726)
+TEST(UnitsSchemaFormatTest, writes_with_the_signs_told)
+{
+    ScopedIcuLocale system("en_US");
+    const int grouped = Base::QuantityFormat::None;
+    const int plain = Base::QuantityFormat::OmitGroupSeparator;
+
+    EXPECT_EQ(writtenWith({"de", ",", "."}, 1234.5, plain), "1234,50");
+    EXPECT_EQ(writtenWith({"de", ",", "."}, 1234.5, grouped), "1.234,50");
+    EXPECT_EQ(writtenWith({"de-CH", ".", "\xe2\x80\x99"}, 1234.5, grouped), "1\xe2\x80\x99" "234.50");
+    EXPECT_EQ(writtenWith({"en-US", ".", ","}, 1234.5, grouped), "1,234.50");
+    // the sign changed in the system's region settings
+    EXPECT_EQ(writtenWith({"de", ".", ","}, 1234.5, plain), "1234.50");
+    // again the system's own once nothing is told
+    Base::QuantityFormat fmt(Base::QuantityFormat::Fixed, 2);
+    fmt.option = Base::QuantityFormat::OmitGroupSeparator;
+    EXPECT_EQ(translateValue(1234.5, fmt), "1234.50");
+}
+
+TEST(UnitsSchemaFormatTest, tiny_and_huge_numbers_have_the_sign_told)
+{
+    ScopedIcuLocale system("en_US");
+    Base::setNumberSigns({"de", ",", "."});
+    const Base::QuantityFormat fmt(Base::QuantityFormat::Default, 3);
+    const std::string tiny = translateValue(0.00000125, fmt);
+    Base::resetNumberSigns();
+
+    EXPECT_EQ(tiny, "1,25e-06");
+}
+
+// What no reader takes is not written: other digits than 0 to 9, another minus
+TEST(UnitsSchemaFormatTest, writes_digits_and_a_minus_that_are_read)
+{
+    ScopedIcuLocale system("en_US");
+    const int plain = Base::QuantityFormat::OmitGroupSeparator;
+
+    EXPECT_EQ(writtenWith({"ar-EG", ".", ","}, -3.5, plain), "-3.50");
+    EXPECT_EQ(writtenWith({"fa", ".", ","}, -3.5, plain), "-3.50");
+    EXPECT_EQ(writtenWith({"sv", ",", " "}, -3.5, plain), "-3,50");
+    EXPECT_EQ(writtenWith({"no such language", ",", "."}, -3.5, plain), "-3,50");
 }

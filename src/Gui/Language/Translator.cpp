@@ -36,6 +36,7 @@
 
 #include <App/Application.h>
 #include <App/BrandText.h>
+#include <Base/NumberSigns.h>
 #include <Gui/TextEdit.h>
 #include "Translator.h"
 #include <Gui/GeneralParams.h>
@@ -226,6 +227,28 @@ void Translator::destruct ()
     _pcSingleton=nullptr;
 }
 
+namespace
+{
+
+/// Base writes lengths without Qt and has to write the signs the fields read:
+/// those of QLocale(), a sign changed in the system's region settings among them.
+void tellNumberSigns()
+{
+    const QLocale locale;
+    Base::NumberSigns signs;
+    signs.language = locale.language() == QLocale::C ? "en-US-u-va-posix"
+                                                     : locale.bcp47Name().toStdString();
+    signs.decimal = QString(locale.decimalPoint()).toStdString();
+    // a number is read with a point or a comma and with no other decimal sign
+    if (signs.decimal != "," && signs.decimal != ".") {
+        signs.decimal = ".";
+    }
+    signs.group = QString(locale.groupSeparator()).toStdString();
+    Base::setNumberSigns(signs);
+}
+
+} // namespace
+
 Translator::Translator()
 {
     qApp->installEventFilter(this);
@@ -299,6 +322,8 @@ Translator::Translator()
     }
 
     enableDecimalPointConversion(GeneralParams::getSubstituteDecimalSeparator());
+
+    tellNumberSigns();
 }
 
 Translator::~Translator()
@@ -453,6 +478,7 @@ void Translator::setLocale(const std::string& language) const
             loc  = QLocale(QString::fromStdString(bcp47));
     }
     QLocale::setDefault(loc);
+    tellNumberSigns();
     updateLocaleChange();
 
 #ifdef FC_DEBUG

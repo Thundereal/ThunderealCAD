@@ -977,7 +977,14 @@ bool QuantitySpinBox::event(QEvent * event)
     }
 #endif
 
-    return QAbstractSpinBox::event(event);
+    const bool done = QAbstractSpinBox::event(event);
+    Q_D(QuantitySpinBox);
+    if (event->type() == QEvent::LocaleChange && d->locale != locale()) {
+        // what stands in the field is written and read in the new format
+        d->locale = locale();
+        updateText(d->quantity);
+    }
+    return done;
 }
 
 void QuantitySpinBox::focusInEvent(QFocusEvent * event)

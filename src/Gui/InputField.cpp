@@ -631,6 +631,16 @@ void InputField::focusInEvent(QFocusEvent *event)
     QLineEdit::focusInEvent(event);
 }
 
+void InputField::changeEvent(QEvent *event)
+{
+    QLineEdit::changeEvent(event);
+    if (event->type() == QEvent::LocaleChange && !text().isEmpty()) {
+        // what stands in the field is read in the new format
+        const Base::Quantity shown = actQuantity;
+        setText(QString::fromStdString(shown.getUserString()));
+    }
+}
+
 void InputField::focusOutEvent(QFocusEvent *event)
 {
     try {

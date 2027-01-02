@@ -253,6 +253,11 @@ public:
                 }
             }
 
+            if (ok && unit.isEmpty() && !boundUnit.isEmpty() && res.getUnit() == boundUnit) {
+                // a field without a unit of its own shows the property's plain number
+                res.setUnit(Base::Unit());
+            }
+
             if (!ok) {
                 // input may not be finished
                 state = QValidator::Intermediate;
@@ -316,6 +321,8 @@ end:
     Base::Quantity cached;
     /// The value whose text is being put into the field
     const Base::Quantity* written = nullptr;
+    /// The unit of the property the field is bound to
+    Base::Unit boundUnit;
     /// What the field had before the typing that goes on
     Base::Quantity before;
     bool typing = false;
@@ -358,7 +365,15 @@ void QuantitySpinBox::ignoreSizeHint(bool enable)
 
 void QuantitySpinBox::bind(const App::ObjectIdentifier &_path)
 {
+    Q_D(QuantitySpinBox);
     ExpressionBinding::bind(_path);
+    d->boundUnit = Base::Unit();
+    try {
+        d->boundUnit = App::anyToQuantity(getPath().getValue()).getUnit();
+    }
+    catch (const Base::Exception&) {
+        // no number, so it has no unit
+    }
 }
 
 QString QuantitySpinBox::boundToName() const
@@ -616,13 +631,15 @@ QString QuantitySpinBox::refusal() const
     any.locale = d->locale;
     any.unit = d->unit;
     any.unitStr = d->unitStr;
+    any.boundUnit = d->boundUnit;
     if (any.validate(getPath().getOwner(), text, read, true)) {
         Base::Quantity limit(d->quantity);
         const bool above = read.getValue() > d->maximum;
         limit.setValue(above ? d->maximum : d->minimum);
         return (above ? tr("At most %1 here") : tr("At least %1 here")).arg(getUserString(limit));
     }
-    return refusedQuantity(text, d->locale, d->unit, isBound(), getUserString(d->before));
+    return refusedQuantity(text, d->locale, d->unit.isEmpty() ? d->boundUnit : d->unit, isBound(),
+                           getUserString(d->before));
 }
 
 void QuantitySpinBox::takeBack()

@@ -111,6 +111,14 @@ void InputField::bind(const App::ObjectIdentifier &_path)
 {
     ExpressionBinding::bind(_path);
 
+    boundUnit = Unit();
+    try {
+        boundUnit = anyToQuantity(getPath().getValue()).getUnit();
+    }
+    catch (const Base::Exception&) {
+        // no number, so it has no unit
+    }
+
     auto * prop = freecad_dynamic_cast<PropertyQuantity>(getPath().getProperty());
 
     if (prop)
@@ -303,8 +311,23 @@ void InputField::readInput(const QString& text, bool typed)
             std::shared_ptr<Expression> e;
             if (written)
                 e = NumberExpression::create(getPath().getDocumentObject(), *written);
-            else
-                e = ExpressionParser::parse(getPath().getDocumentObject(), input.toUtf8());
+            else {
+                try {
+                    e = ExpressionParser::parse(getPath().getDocumentObject(), input.toUtf8());
+                }
+                catch (const Base::Exception&) {
+                    // "in" is a word of the formulas, so 2 in is read as a number
+                    Quantity number;
+                    try {
+                        number = Quantity::parse(input.toStdString());
+                    }
+                    catch (const Base::Exception&) {
+                    }
+                    if (number.getUnit().isEmpty())
+                        throw;
+                    e = NumberExpression::create(getPath().getDocumentObject(), number);
+                }
+            }
 
             setExpression(e);
 
@@ -373,6 +396,7 @@ QString InputField::refusalOf(const QString& text) const
     QString input = text;
     fixupSigns(input);
     const QString example = QString::fromStdString(before.getUserString());
+    const Unit own = actUnit.isEmpty() ? boundUnit : actUnit;
     if (input.trimmed().isEmpty())
         return {};
     Quantity read;
@@ -381,7 +405,7 @@ QString InputField::refusalOf(const QString& text) const
     }
     catch (const Base::Exception&) {
         if (!isBound())
-            return refusedQuantity(input, locale(), actUnit, false, example);
+            return refusedQuantity(input, locale(), own, false, example);
         // no number, so a formula, which this field takes without an equals sign
         try {
             std::shared_ptr<Expression> formula(
@@ -391,15 +415,15 @@ QString InputField::refusalOf(const QString& text) const
         }
         catch (const Base::Exception&) {
         }
-        return refusedQuantity(input, locale(), actUnit, false, example);
+        return refusedQuantity(input, locale(), own, false, example);
     }
     const QString signs = refusedSigns(input, locale());
     if (!signs.isEmpty())
         return signs;
     if (read.getUnit().isEmpty())
-        read.setUnit(actUnit);
-    if (!actUnit.isEmpty() && read.getUnit() != actUnit)
-        return refusedQuantity(input, locale(), actUnit, false, example);
+        read.setUnit(own);
+    if ((!own.isEmpty() || isBound()) && read.getUnit() != own)
+        return refusedQuantity(input, locale(), own, false, example);
     if (read.getValue() > Maximum || read.getValue() < Minimum) {
         const bool above = read.getValue() > Maximum;
         Quantity limit(before);

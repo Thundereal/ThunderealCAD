@@ -242,6 +242,8 @@ private:
     /// The value whose text is being put into the field
     const Base::Quantity* written = nullptr;
     Base::Unit     actUnit;
+    /// The unit of the property the field is bound to
+    Base::Unit     boundUnit;
     double         actUnitValue;
 
     double Maximum;

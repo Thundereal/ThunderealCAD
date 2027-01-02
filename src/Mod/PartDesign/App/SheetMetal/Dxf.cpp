@@ -38,10 +38,10 @@
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Vertex.hxx>
 #include <TopoDS_Wire.hxx>
-#include <gp_Circ.hxx>
 
 #include <Base/Exception.h>
 
+#include "Curve.h"
 #include "Dxf.h"
 
 namespace PartDesign::SheetMetal
@@ -86,47 +86,43 @@ struct Writer
 
     void edge(const char* layer, const TopoDS_Edge& e)
     {
-        BRepAdaptor_Curve c(e);
-        const double f = c.FirstParameter(), l = c.LastParameter();
-        if (c.GetType() == GeomAbs_Line) {
-            line(layer, c.Value(f), c.Value(l));
-            return;
-        }
-        if (c.GetType() == GeomAbs_Circle) {
-            const gp_Circ circ = c.Circle();
-            const gp_Pnt center = circ.Location();
-            pair(0, std::abs(l - f - 2 * std::numbers::pi) < 1e-9 ? "CIRCLE" : "ARC");
-            pair(8, layer);
-            point(10, center);
-            pair(40, circ.Radius());
-            if (std::abs(l - f - 2 * std::numbers::pi) < 1e-9) {
-                return;
+        const FlatCurve c = flatCurve(e);
+        switch (c.kind) {
+            case FlatCurve::Kind::Line:
+                line(layer, c.points[0], c.points[1]);
+                break;
+            case FlatCurve::Kind::Circle:
+            case FlatCurve::Kind::Arc: {
+                const bool whole = c.kind == FlatCurve::Kind::Circle;
+                pair(0, whole ? "CIRCLE" : "ARC");
+                pair(8, layer);
+                point(10, c.center);
+                pair(40, c.radius);
+                if (!whole) {
+                    // counterclockwise about +Z from the one end to the other
+                    auto angle = [&](const gp_Pnt& p) {
+                        return std::atan2(p.Y() - c.center.Y(), p.X() - c.center.X()) * 180
+                            / std::numbers::pi;
+                    };
+                    pair(50, angle(c.points[0]));
+                    pair(51, angle(c.points[1]));
+                }
+                break;
             }
-            // counterclockwise about +Z from the one end to the other
-            auto angle = [&](const gp_Pnt& p) {
-                return std::atan2(p.Y() - center.Y(), p.X() - center.X()) * 180 / std::numbers::pi;
-            };
-            double a0 = angle(c.Value(f)), a1 = angle(c.Value(l));
-            if (circ.Axis().Direction().Z() < 0) {
-                std::swap(a0, a1);
-            }
-            pair(50, a0);
-            pair(51, a1);
-            return;
+            case FlatCurve::Kind::Polyline:
+                pair(0, "POLYLINE");
+                pair(8, layer);
+                pair(66, std::string("1"));
+                point(10, gp_Pnt());
+                for (const gp_Pnt& p : c.points) {
+                    pair(0, "VERTEX");
+                    pair(8, layer);
+                    point(10, p);
+                }
+                pair(0, "SEQEND");
+                pair(8, layer);
+                break;
         }
-        // any other curve as a polyline
-        pair(0, "POLYLINE");
-        pair(8, layer);
-        pair(66, std::string("1"));
-        point(10, gp_Pnt());
-        constexpr int n = 64;
-        for (int i = 0; i <= n; ++i) {
-            pair(0, "VERTEX");
-            pair(8, layer);
-            point(10, c.Value(f + (l - f) * i / n));
-        }
-        pair(0, "SEQEND");
-        pair(8, layer);
     }
 };
 

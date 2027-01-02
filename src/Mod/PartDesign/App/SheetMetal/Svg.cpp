@@ -24,9 +24,7 @@
 
 #include "PreCompiled.h"
 
-#include <cmath>
 #include <iomanip>
-#include <numbers>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -42,8 +40,8 @@
 #include <TopoDS.hxx>
 #include <TopoDS_Vertex.hxx>
 #include <TopoDS_Wire.hxx>
-#include <gp_Circ.hxx>
 
+#include "Curve.h"
 #include "Svg.h"
 
 namespace PartDesign::SheetMetal
@@ -83,39 +81,33 @@ void line(std::ostream& out, const gp_Pnt& a, const gp_Pnt& b)
 
 void edge(std::ostream& out, const TopoDS_Edge& e)
 {
-    BRepAdaptor_Curve c(e);
-    const double f = c.FirstParameter(), l = c.LastParameter();
-    if (c.GetType() == GeomAbs_Line) {
-        line(out, c.Value(f), c.Value(l));
-        return;
-    }
-    if (c.GetType() == GeomAbs_Circle) {
-        const gp_Circ circ = c.Circle();
-        const gp_Pnt center = circ.Location();
-        if (std::abs(l - f - 2 * std::numbers::pi) < 1e-9) {
-            out << "    <circle cx=\"" << num(center.X()) << "\" cy=\"" << num(-center.Y())
-                << "\" r=\"" << num(circ.Radius()) << "\"/>\n";
-            return;
+    const FlatCurve c = flatCurve(e);
+    switch (c.kind) {
+        case FlatCurve::Kind::Line:
+            line(out, c.points[0], c.points[1]);
+            break;
+        case FlatCurve::Kind::Circle:
+            out << "    <circle cx=\"" << num(c.center.X()) << "\" cy=\"" << num(-c.center.Y())
+                << "\" r=\"" << num(c.radius) << "\"/>\n";
+            break;
+        case FlatCurve::Kind::Arc:
+            // counterclockwise about +Z from start to end; with Y turned to
+            // run down, that is a negative angle in SVG's own frame: sweep 0
+            out << "    <path d=\"M " << xy(c.points[0]) << " A " << num(c.radius) << ' '
+                << num(c.radius) << " 0 " << (c.large ? 1 : 0) << " 0 " << xy(c.points[1])
+                << "\"/>\n";
+            break;
+        case FlatCurve::Kind::Polyline: {
+            out << "    <polyline points=\"";
+            const char* between = "";
+            for (const gp_Pnt& p : c.points) {
+                out << between << num(p.X()) << ',' << num(-p.Y());
+                between = " ";
+            }
+            out << "\"/>\n";
+            break;
         }
-        // counterclockwise about +Z from start to end; with Y turned to run
-        // down, that is a negative angle in SVG's own frame: sweep 0
-        gp_Pnt start = c.Value(f), end = c.Value(l);
-        if (circ.Axis().Direction().Z() < 0) {
-            std::swap(start, end);
-        }
-        const bool large = l - f > std::numbers::pi;
-        out << "    <path d=\"M " << xy(start) << " A " << num(circ.Radius()) << ' '
-            << num(circ.Radius()) << " 0 " << (large ? 1 : 0) << " 0 " << xy(end) << "\"/>\n";
-        return;
     }
-    // any other curve as a polyline
-    constexpr int n = 64;
-    out << "    <polyline points=\"";
-    for (int i = 0; i <= n; ++i) {
-        const gp_Pnt p = c.Value(f + (l - f) * i / n);
-        out << (i ? " " : "") << num(p.X()) << ',' << num(-p.Y());
-    }
-    out << "\"/>\n";
 }
 
 }  // namespace

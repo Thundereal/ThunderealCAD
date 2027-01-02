@@ -38,8 +38,8 @@ namespace PartDesign::SheetMetal
  * BEND_DOWN, LABELS, and with tangents BEND_TANGENT; GRAIN where the flat
  * has its grain arrow. A layer with nothing on it is left out. The drawing
  * is as large as the flat, in mm, looking down on it (Y up). Lines, circles
- * and arcs as they are, any other curve as a polyline. Throws
- * Base::ValueError for a flat with no face on XY.
+ * and arcs, and what lies on one, as they are, any other curve as a
+ * polyline (Curve.h). Throws Base::ValueError for a flat with no face on XY.
  */
 PartDesignExport void writeSVG(std::ostream& out, const FlatResult& flat, bool tangents = false);
 

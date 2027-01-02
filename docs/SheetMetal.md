@@ -908,6 +908,16 @@ and not frozen.
     rendering showed a slot's half circles bulging into it: turning Y to run down turns SVG's
     sweep too). Qt's own SVG renderer drops text of a small user-unit size at some scales, so a
     label can be missing in a Qt view of the file; Chrome and Inkscape draw it.
+  - What the two files have for an edge (2027-01-02, register 1696) is `flatCurve()`'s answer
+    (`SheetMetal/Curve.h`). The corner relief is drawn in the flat, folded and laid flat again, and
+    is a spline in the flat shape: exact arcs for the round one, straight lines for the square one.
+    The files had each in 65 points, 1170 round a tray's four corners. Now a curve that lies on a
+    line, an arc or a circle within 1e-5 mm is written as that, and any other (a miter with no
+    relief) as a polyline that leaves it by 0.01 mm at most, where it had 64 pieces whatever its
+    length. The ends are the edge's, so the outline stays closed. Tested by
+    `TestSheetMetalFlatExport`, which walks the outline of both files. The flat shape itself keeps
+    its splines, and so do a drawing of it and the picks on it: to give it the arcs, in
+    `flatten()`'s `edge()`, is for later.
 - M2's hem, `PartDesign::SheetMetalHem` (5.1, ruled 2026-11-02), with `TestSheetMetalHem`
   (16), its command, icon and panel. As built:
   - On edges where a wall's skin meets its end, as the flange's (the edge read by

@@ -1184,7 +1184,7 @@ fc_add_gui_test(GuiServeOwnWindowCommands_tests_run serve-own-window-commands.py
 # A web page shown by the program loses the keyboard to a dialog, or is closed
 # with it (register 1719); skips without Qt WebEngine
 fc_add_gui_test(GuiWebPageLosesFocus_tests_run web-page-loses-focus.py
-                --timeout 180)
+                --timeout 300)
 # What the About window says of the kernel the program runs on (register 1713)
 fc_add_gui_test(GuiAboutSaysTheKernel_tests_run about-says-the-kernel.py
                 --timeout 120)

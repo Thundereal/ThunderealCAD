@@ -46,11 +46,18 @@ def until(what, ms=15000):
     return False
 
 
+class NoPage(Exception):
+    """There is no page to ask; the text says why"""
+
+
 def ask(page, text):
+    """The page's answer. One that gives none in 5 s is given up, not asked again: a
+    page without its process would take the whole time of the run"""
     got = []
     page.runJavaScript(text, 0, got.append)
-    until(lambda: got)
-    return got[0] if got else None
+    if not until(lambda: got, 5000):
+        raise NoPage("no answer from the page in 5 s")
+    return got[0]
 
 
 def web_view(parent, where):
@@ -60,19 +67,27 @@ def web_view(parent, where):
         view.setWindowFlag(Qt.Window, True)
         view.resize(600, 400)
     loaded = []
+    ended = []
     view.loadFinished.connect(loaded.append)
+    view.renderProcessTerminated.connect(lambda status, code: ended.append((status.name, code)))
     view.setHtml("<title>plain</title><input id='field' autofocus>")
     if where == "a tab":
         FreeCADGui.getMainWindow().findChild(QtWidgets.QMdiArea).addSubWindow(view).showMaximized()
     else:
         view.show()
-    until(lambda: loaded)
+    until(lambda: loaded or ended)
+    if not loaded or not loaded[0]:
+        # -1073741515 is Windows' 0xC0000135: a library of that process is not found
+        raise NoPage("not loaded; its process: %s" % (ended or "no word of it"))
     return view
 
 
 def give_keyboard(view):
     """The page has it: its own word for that, and the field's"""
     view.window().activateWindow()
+    # a click, as a person gives it: with the focus set alone a page in a tab of the main
+    # window said on Windows that it had none
+    QTest.mouseClick(view.focusProxy() or view, Qt.LeftButton, pos=QtCore.QPoint(300, 200))
     (view.focusProxy() or view).setFocus()
     ask(view.page(), "document.getElementById('field').focus()")
     return until(lambda: ask(view.page(), "document.hasFocus() && "
@@ -163,6 +178,8 @@ def run():
 def main():
     try:
         run()
+    except NoPage as e:
+        note("FAIL the page is there | %s" % e)
     except Exception:
         note("FAIL exception | " + traceback.format_exc().replace("\n", " / "))
     note("DONE")

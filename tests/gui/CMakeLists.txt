@@ -6147,6 +6147,10 @@ fc_add_gui_test(GuiStartPageShowsTStdThumbnails_tests_run start-page-shows-tstd-
 fc_add_gui_test(GuiStartPageMouseStyles_tests_run start-page-mouse-styles.py
                 --timeout 300)
 
+# register 1749: the language changed with windows of each kind open
+fc_add_gui_test(GuiLanguageChangeWithASheetOpen_tests_run
+                language-change-with-a-sheet-open.py --timeout 180)
+
 # register 473: a BIM reference to a document this build wrote, .TStd and
 # .FCStd alike, shows its parts and colours, read through FreeCAD's own loader
 fc_add_gui_test(GuiBimReferenceReadsOwnFiles_tests_run bim-reference-reads-own-files.py

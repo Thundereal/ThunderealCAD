@@ -396,8 +396,11 @@ bool Translator::eventFilter(QObject *obj, QEvent *ev)
         // trouble for us on syncrhonization.
         QEvent e(QEvent::LanguageChange);
         std::vector<ComboBoxGuard> guards;
-        for (auto w : qApp->topLevelWidgets()) {
-            if (!(w->windowType() == Qt::Desktop)) {
+        // One may take others with it as it is told: a sheet makes its menu anew
+        const QWidgetList all = qApp->topLevelWidgets();
+        const QList<QPointer<QWidget>> windows(all.begin(), all.end());
+        for (const auto& w : windows) {
+            if (w && !(w->windowType() == Qt::Desktop)) {
                 for (auto combo : w->findChildren<QComboBox*>())
                     guards.emplace_back(combo);
                 qApp->sendEvent(w, &e);
@@ -488,8 +491,12 @@ void Translator::setLocale(const std::string& language) const
 
 void Translator::updateLocaleChange() const
 {
-    for (auto &topLevelWidget : qApp->topLevelWidgets()) {
-        topLevelWidget->setLocale(QLocale());
+    const QWidgetList all = qApp->topLevelWidgets();
+    const QList<QPointer<QWidget>> windows(all.begin(), all.end());
+    for (const auto& topLevelWidget : windows) {
+        if (topLevelWidget) {
+            topLevelWidget->setLocale(QLocale());
+        }
     }
 }
 

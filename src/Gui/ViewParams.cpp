@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 #ifndef _PreComp_
 # include <QApplication>
+# include <QPointer>
 # include <QStatusBar>
 # include <QToolBar>
 # include <QMenuBar>
@@ -11069,8 +11070,13 @@ void ViewParams::onDefaultFontSizeChanged() {
         font.setPointSize(fontSize);
         QApplication::setFont(font);
         QEvent e(QEvent::ApplicationFontChange);
-        for (auto w : QApplication::allWidgets())
-            QApplication::sendEvent(w, &e);
+        // One may take others with it as it is told
+        const QWidgetList all = QApplication::allWidgets();
+        const QList<QPointer<QWidget>> widgets(all.begin(), all.end());
+        for (const auto& w : widgets) {
+            if (w)
+                QApplication::sendEvent(w, &e);
+        }
     }
 
     if (TreeParams::getFontSize() <= 0)

@@ -5051,6 +5051,12 @@ fc_add_gui_test(GuiSteelHasLightAndShade_tests_run
                 steel-has-light-and-shade.py
                 --timeout 180)
 
+# A face turned away from the eye does not show past the face that hides it, and
+# sheets and parts that are cut open stay as they were (1722).
+fc_add_gui_test(GuiHiddenFaceStaysHidden_tests_run
+                hidden-face-stays-hidden.py
+                --timeout 150)
+
 # The edges of parts with faces can be left out; lines without faces, wireframe
 # parts, hover and selection stay (1655).
 fc_add_gui_test(GuiEdgeLinesOff_tests_run

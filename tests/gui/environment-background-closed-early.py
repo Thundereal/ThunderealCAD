@@ -103,8 +103,11 @@ def run():
         other = sum(abs(a - b) > 20 for a, b in zip(off, on)) / len(on)
         lamp = sum(a > 250 for a in on) / len(on)
         check("the background is there", other > 0.5, "%.2f of it other than without" % other)
+        # Without a cube of its own the background is what the parts mirror, and
+        # there the lamp is wider (1721)
+        most = 0.97 if os.environ.get("FC_BGFX_NO_ENV_BACKDROP") else 0.5
         check("the lamp is in it, and no more than its own part of it is white",
-              0.1 < lamp < 0.5, "%.2f" % lamp)
+              0.1 < lamp < most, "%.2f" % lamp)
         turn(1.0)
         paints = Paints(kept.graphicsView().viewport())
         turn(1.5)

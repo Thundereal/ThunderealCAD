@@ -1355,6 +1355,8 @@ TEST_F(PropertyAppearanceListTest, convertPBRKeepsWhichLookIsTheObjects)
     // Four of five faces painted: counted, the paint would be the object
     App::PropertyAppearanceList prop;
     prop.setSize(5);
+    // No metal: the default look is Steel's, whose colour a conversion moves
+    prop.setSpecularColor(App::Color(0.0f, 0.0f, 0.0f));
     prop.setDiffuseColor(App::Color(0.5f, 0.5f, 0.5f));
     for (int i = 1; i < 5; ++i) {
         prop.setDiffuseColor(i, App::Color(0.8f, 0.1f, 0.1f));

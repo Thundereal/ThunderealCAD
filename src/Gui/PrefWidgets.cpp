@@ -1621,9 +1621,8 @@ void PrefQuantitySpinBox::contextMenuEvent(QContextMenuEvent *event)
             handle->Clear();
     }
     else {
-        int i=0;
-        for (const auto &it : actions) {
-            if (it == userAction) {
+        for (std::size_t i = 0; i < actions.size(); ++i) {
+            if (actions[i] == userAction) {
                 if (values[i].startsWith(QLatin1Char('='))) {
                     QString msg;
                     try {
@@ -1663,7 +1662,7 @@ void PrefQuantitySpinBox::pushToHistory()
     if (hasExpression(false))
         val = QStringLiteral("=%1").arg(QString::fromUtf8(getExpressionString().c_str()));
     else
-        val = this->text();
+        val = storedValue(this->text());
 
     if (val.isEmpty())
         return;
@@ -1710,8 +1709,10 @@ QStringList PrefQuantitySpinBox::getHistory() const
             QByteArray hist = prefix + "Hist";
             hist.append(QByteArray::number(i));
             tmp = handle->GetASCII(hist);
-            if (!tmp.empty())
-                res.push_back(QString::fromUtf8(tmp.c_str()));
+            if (!tmp.empty()) {
+                const QString stored = QString::fromUtf8(tmp.c_str());
+                res.push_back(stored.startsWith(QLatin1Char('=')) ? stored : shownValue(stored));
+            }
             else
                 break; // end of history reached
         }

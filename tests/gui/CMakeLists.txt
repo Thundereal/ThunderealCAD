@@ -3925,6 +3925,11 @@ fc_add_gui_test(GuiServeFormulasByTheNumberSetting_tests_run
                 serve-formulas-by-the-number-setting.py
                 --timeout 200)
 
+# ... and a value a field's menu keeps is the same one in another language
+fc_add_gui_test(GuiSavedValuesInAnotherLanguage_tests_run
+                saved-values-in-another-language.py
+                --timeout 200)
+
 # A field nobody typed in gives back the value it was given, not the digits it
 # shows (register 1732)
 fc_add_gui_test(GuiFieldsGiveBackTheirValue_tests_run

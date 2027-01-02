@@ -45,6 +45,14 @@ GuiExport QString shownFormula(const std::string& stored, std::size_t* position 
  */
 GuiExport QString storedFormula(const QString& typed, QString& refusal);
 
+/// A value's text as a field's history keeps it, 15.25 mm: with a point in each
+/// language, as it is read in another one than it was written in
+GuiExport QString storedValue(const QString& shown);
+
+/// The same as the person reads it, with the decimal sign that is set. One kept with
+/// the sign of its language, as they were before, is taken by that
+GuiExport QString shownValue(const QString& stored);
+
 /// A number as a step of the arrow keys or the wheel writes it: with the decimals
 /// set, more where the step is finer, and no thousands sign
 GuiExport QString steppedNumber(double value, int decimals, const QLocale& locale);

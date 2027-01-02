@@ -515,7 +515,7 @@ void InputField::pushToHistory(const QString &valueq)
         if( it == val)
             return;
 
-    std::string value(val.toUtf8());
+    std::string value(storedValue(val).toUtf8());
     if(_handle.isValid()){
         char hist1[21];
         char hist0[21];
@@ -541,7 +541,7 @@ std::vector<QString> InputField::getHistory()
             snprintf(hist,20,"Hist%i",i);
             tmp = _handle->GetASCII(hist,"");
             if( !tmp.empty())
-                res.push_back(QString::fromUtf8(tmp.c_str()));
+                res.push_back(shownValue(QString::fromUtf8(tmp.c_str())));
             else
                 break; // end of history reached
         }
@@ -560,9 +560,9 @@ void InputField::pushToSavedValues(const QString &valueq)
 {
     std::string value;
     if(valueq.isEmpty())
-        value = this->text().toUtf8().constData();
+        value = storedValue(this->text()).toUtf8().constData();
     else
-        value = valueq.toUtf8().constData();
+        value = storedValue(valueq).toUtf8().constData();
 
     if(_handle.isValid()){
         char hist1[21];
@@ -589,7 +589,7 @@ std::vector<QString> InputField::getSavedValues()
             snprintf(hist,20,"Save%i",i);
             tmp = _handle->GetASCII(hist,"");
             if( !tmp.empty())
-                res.push_back(QString::fromUtf8(tmp.c_str()));
+                res.push_back(shownValue(QString::fromUtf8(tmp.c_str())));
             else
                 break; // end of history reached
         }

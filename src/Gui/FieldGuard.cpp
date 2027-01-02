@@ -133,6 +133,38 @@ QString Gui::storedFormula(const QString& typed, QString& refusal)
     return QString::fromStdString(formula.stored);
 }
 
+/// Each number of a value's text with \a sign for its decimals, and no thousands sign.
+/// The last sign in it is the decimal one, unless it comes more than once
+static QString withDecimalSign(const QString& text, QChar sign)
+{
+    static const QRegularExpression number(QStringLiteral("[0-9]*[.,][0-9.,]*"));
+    QString res;
+    qsizetype from = 0;
+    for (auto it = number.globalMatch(text); it.hasNext();) {
+        const auto match = it.next();
+        QString digits = match.captured();
+        const qsizetype last = std::max(digits.lastIndexOf(QLatin1Char('.')),
+                                        digits.lastIndexOf(QLatin1Char(',')));
+        const QString decimals =
+            digits.count(digits[last]) == 1 ? sign + digits.mid(last + 1) : digits.mid(last + 1);
+        digits.truncate(last);
+        digits.remove(QLatin1Char('.')).remove(QLatin1Char(','));
+        res += text.mid(from, match.capturedStart() - from) + digits + decimals;
+        from = match.capturedEnd();
+    }
+    return res + text.mid(from);
+}
+
+QString Gui::storedValue(const QString& shown)
+{
+    return withDecimalSign(shown, QLatin1Char('.'));
+}
+
+QString Gui::shownValue(const QString& stored)
+{
+    return withDecimalSign(stored, QLatin1Char(formulaSign()));
+}
+
 QString Gui::steppedNumber(double value, int decimals, const QLocale& locale)
 {
     QLocale plain(locale);

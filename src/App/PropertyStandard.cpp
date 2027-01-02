@@ -4063,6 +4063,10 @@ const char PBRLooksElement[] = "PBRLooks";
  * returns as a light grey of 0.53. So what the list really holds goes out
  * ahead of it, as the finish does and for the same reason
  * (docs/ShapeAppearanceDesign.md 9.4.1): other readers walk past it.
+ *
+ * All of it in attributes: our builds from before it look for the material
+ * element by readNextElement(), which takes the end tag of an element they do
+ * not know for the end of the list, and the part came up with no look at all.
  */
 void savePBRLooks(Base::Writer &writer, const AppearanceList &list)
 {
@@ -4079,18 +4083,18 @@ void savePBRLooks(Base::Writer &writer, const AppearanceList &list)
     const int count = uniform ? 1 : size;
     const bool convert = saveConverts();
     auto &str = writer.Stream();
-    str << writer.ind() << '<' << PBRLooksElement << " count=\"" << count << "\">\n";
+    str << writer.ind() << '<' << PBRLooksElement << " count=\"" << count << "\" looks=\"";
     // max_digits10, so a value read back is the float that was written
     const auto precision = str.precision(9);
     for (int i = 0; i < count; ++i) {
         const MaterialAppearance mat = list.getMaterial(i);
-        str << std::hex << packedForSave(mat.ambientColor, convert)
+        str << (i ? " " : "") << std::hex << packedForSave(mat.ambientColor, convert)
             << ' ' << packedForSave(mat.diffuseColor, convert)
             << ' ' << packedForSave(mat.specularColor, convert)
-            << std::dec << ' ' << mat.shininess << '\n';
+            << std::dec << ' ' << mat.shininess;
     }
     str.precision(precision);
-    str << writer.ind() << "</" << PBRLooksElement << ">\n";
+    str << "\"/>\n";
 }
 
 /** From a reader positioned on the element
@@ -4103,7 +4107,7 @@ std::vector<MaterialAppearance> restorePBRLooks(Base::XMLReader &reader)
 {
     const unsigned long count = reader.getAttributeAsUnsigned("count", "0");
     const bool convert = restoreConverts(reader);
-    std::istringstream s(reader.readCharacters());
+    std::istringstream s(reader.getAttribute("looks", ""));
     std::vector<MaterialAppearance> values;
     try {
         Base::readItems(s, values, count, [&s, convert](MaterialAppearance &mat) {
@@ -4131,7 +4135,6 @@ std::vector<MaterialAppearance> restorePBRLooks(Base::XMLReader &reader)
         values.assign(1, MaterialAppearance());
         values.front().shininess = std::numeric_limits<float>::quiet_NaN();
     }
-    reader.readEndElement(PBRLooksElement);
     return values;
 }
 

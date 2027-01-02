@@ -1751,7 +1751,11 @@ below schema 5 in its Phong derivation, which has no way back: a steel of
 metallic 0.96 came back as a light grey of 0.53, and in the Phong model. The
 element `PBRLooks`, ahead of the material one, states ambient, base colour,
 specular with the metallic in its alpha, and roughness -- one record per
-entry, or one for all. `PropertyAppearance`, the single material, says its
+entry, or one for all. They are an attribute, `looks`, of an element without an
+end tag: a build of ours from before it reads on by `readNextElement()`, takes
+the end tag of an element it does not know for the end of the list, and showed
+the part without any look (tried with a build of 2027-01-01). An element added
+here later has to be of that form too. `PropertyAppearance`, the single material, says its
 model in an attribute `pbr`, at every schema.
 
 #### 9.4.2 Forward compatibility, which is the half the policy does not cover

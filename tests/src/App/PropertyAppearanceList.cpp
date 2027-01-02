@@ -1973,6 +1973,9 @@ TEST_F(PropertyAppearanceListTest, pbrLooksSurviveAFileBelowSchemaFive)
     one.setValues(std::vector<App::MaterialAppearance>(4, pbrLooks()[0]));
     const std::string xml = saveToXML(one, 4);
     EXPECT_NE(xml.find("<PBRLooks count=\"1\""), std::string::npos) << xml;
+    // and in an element without an end tag: a build that does not know it
+    // takes that for the end of the list
+    EXPECT_EQ(xml.find("</PBRLooks"), std::string::npos) << xml;
     App::PropertyAppearanceList back;
     restoreFromXML(back, xml);
     ASSERT_EQ(back.getSize(), 4);
@@ -2019,8 +2022,8 @@ TEST_F(PropertyAppearanceListTest, pbrLooksThatDoNotFitCostOnlyThemselves)
     prop.setValues(pbrLooks());
     const std::string xml = saveToXML(prop, 4);
     const std::size_t from = xml.find("<PBRLooks");
-    const std::string end = "</PBRLooks>\n";
-    const std::size_t to = xml.find(end);
+    const std::string end = "\"/>\n";
+    const std::size_t to = xml.find(end, from);
     ASSERT_NE(from, std::string::npos);
     ASSERT_NE(to, std::string::npos);
     const std::string list = xml.substr(to + end.size());
@@ -2029,17 +2032,18 @@ TEST_F(PropertyAppearanceListTest, pbrLooksThatDoNotFitCostOnlyThemselves)
     ASSERT_EQ(phong.getSize(), 2);
     ASSERT_FALSE(phong.isPBR());
 
-    const std::string one = "0 cc1919ff 0 0.5\n";
+    const std::string one = "0 cc1919ff 0 0.5 ";
+    const std::string head = "<PBRLooks count=\"";
     for (const std::string& damaged : std::vector<std::string> {
-             "<PBRLooks count=\"3\">\n" + one + one + one + end,      // another count
-             "<PBRLooks count=\"2\">\n" + one + end,                  // ends early
-             "<PBRLooks count=\"1\">\n" + one + one + end,            // more than it says
-             "<PBRLooks count=\"2\">\n" + one + "0 zz 0 0.5\n" + end, // no number
-             "<PBRLooks count=\"2\">\n" + one + "0 0 0 nan\n" + end,
-             "<PBRLooks count=\"1\">\n0 0 0 inf\n" + end,
-             "<PBRLooks count=\"4000000000\">\n" + one + end,
-             "<PBRLooks>\n" + end,
-             std::string("<PBRLooks count=\"2\"/>\n"),
+             head + "3\" looks=\"" + one + one + one + end,       // another count
+             head + "2\" looks=\"" + one + end,                   // ends early
+             head + "1\" looks=\"" + one + one + end,             // more than it says
+             head + "2\" looks=\"" + one + "0 zz 0 0.5" + end,    // no number
+             head + "2\" looks=\"" + one + "0 0 0 nan" + end,
+             head + "1\" looks=\"0 0 0 inf" + end,
+             head + "4000000000\" looks=\"" + one + end,
+             head + "2" + end,
+             std::string("<PBRLooks/>\n"),
          }) {
         App::PropertyAppearanceList back;
         restoreFromXML(back, damaged + list);

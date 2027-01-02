@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <vector>
 
 #include "Gui/Renderer/Environment.h"
 
@@ -235,4 +237,189 @@ TEST(EnvBackdrop, isTheSameHoweverItIsMade)
     EXPECT_TRUE(same(whole.cube(), blurred(halted, sigma)));
     blurred(halted, EnvBackdrop::width(0.6F));
     EXPECT_TRUE(same(whole.cube(), blurred(halted, sigma)));
+}
+
+// The rooms themselves: what the parts mirror and are lit by, and what is seen
+// behind them.
+
+namespace
+{
+
+constexpr int Presets = 6;
+
+/// Directions all round, evenly enough
+template<typename Func>
+void allRound(Func&& func)
+{
+    constexpr int count = 20000;
+    for (int i = 0; i < count; ++i) {
+        const float z = 1.0F - 2.0F * (float(i) + 0.5F) / float(count);
+        const float r = std::sqrt(1.0F - z * z), turn = 2.39996323F * float(i);
+        const float d[3] = {r * std::cos(turn), r * std::sin(turn), z};
+        func(d);
+    }
+}
+
+Direction towards(float azimuth, float elevation)
+{
+    const float a = azimuth * Pi / 180.0F, e = elevation * Pi / 180.0F;
+    return {{std::cos(e) * std::cos(a), std::cos(e) * std::sin(a), std::sin(e)}};
+}
+
+bool same(const float a[3], const float b[3])
+{
+    return a[0] == b[0] && a[1] == b[1] && a[2] == b[2];
+}
+
+float luminance(const float c[3])
+{
+    return 0.2126F * c[0] + 0.7152F * c[1] + 0.0722F * c[2];
+}
+
+// As they were before the Studio had its panels (1714), in six directions:
+// azimuth and elevation in degrees
+const float places[6][2] = {
+    {40.0F, 42.0F}, {200.0F, 35.0F}, {10.0F, 8.0F}, {310.0F, -25.0F}, {130.0F, -60.0F}, {75.0F, 0.5F}};
+const float rooms[Presets][6][3] = {
+    {{27.88035F, 27.33444F, 26.25043F},
+      {0.1887133F, 0.196108F, 0.2182922F},
+      {0.1663517F, 0.1721491F, 0.1895415F},
+      {0.155585F, 0.155585F, 0.1609091F},
+      {0.1348797F, 0.1348797F, 0.1402039F},
+      {0.07206304F, 0.07447224F, 0.08169984F}},
+    {{0.573274F, 0.6241933F, 0.7096781F},
+      {1.158991F, 1.246551F, 1.406523F},
+      {0.5059589F, 0.5346118F, 0.5844566F},
+      {0.3524864F, 0.3559855F, 0.3759854F},
+      {0.3104093F, 0.3111032F, 0.3311032F},
+      {0.94137F, 0.9719527F, 1.036554F}},
+    {{1.172675F, 1.207856F, 1.289943F},
+      {0.9280497F, 0.9558912F, 1.020855F},
+      {0.3472161F, 0.3576325F, 0.3819377F},
+      {0.1886565F, 0.1886565F, 0.1929749F},
+      {0.150489F, 0.150489F, 0.1548074F},
+      {0.1384447F, 0.1425981F, 0.1522892F}},
+    {{0.7018251F, 0.4270052F, 0.4196176F},
+      {0.7880141F, 0.4666522F, 0.41617F},
+      {2.782675F, 1.533796F, 0.8682932F},
+      {0.2548734F, 0.1846908F, 0.1686843F},
+      {0.1773032F, 0.1329774F, 0.1255898F},
+      {1.212803F, 0.6620551F, 0.3991784F}},
+    {{0.1435412F, 0.1357765F, 0.124864F},
+      {0.1624931F, 0.1538025F, 0.1414741F},
+      {0.1601053F, 0.1519614F, 0.1399188F},
+      {0.07939535F, 0.07082624F, 0.0591093F},
+      {0.06715377F, 0.05980883F, 0.04931605F},
+      {0.07575724F, 0.07196517F, 0.06628232F}},
+    {{0.8258173F, 0.8304476F, 0.839708F},
+      {0.5070046F, 0.5097976F, 0.5153837F},
+      {0.1482474F, 0.150502F, 0.155011F},
+      {0.3950704F, 0.3950704F, 0.4007776F},
+      {0.3728754F, 0.3728754F, 0.3785827F},
+      {0.4878535F, 0.495708F, 0.511417F}},
+};
+
+}  // namespace
+
+TEST(EnvRooms, behindTheModelTheyAreWhatTheyWere)
+{
+    for (int preset = 0; preset < Presets; ++preset) {
+        for (int i = 0; i < 6; ++i) {
+            const Direction d = towards(places[i][0], places[i][1]);
+            float out[3];
+            Render::envBackdropProcedural(preset, d.at, out);
+            for (int c = 0; c < 3; ++c) {
+                const float was = rooms[preset][i][c];
+                EXPECT_NEAR(out[c], was, 2e-4F * was) << preset << ", place " << i;
+            }
+        }
+    }
+}
+
+TEST(EnvRooms, onlyTheStudioIsMirroredAsAnotherThanIsSeen)
+{
+    for (int preset = 0; preset < Presets; ++preset) {
+        int apart = 0;
+        allRound([&](const float d[3]) {
+            float mirrored[3], seen[3];
+            Render::envRadianceProcedural(preset, d, mirrored);
+            Render::envBackdropProcedural(preset, d, seen);
+            apart += same(mirrored, seen) ? 0 : 1;
+            // overhead the two are one room, its lights too
+            if (d[2] > 0.0F) {
+                EXPECT_TRUE(same(mirrored, seen)) << preset;
+            }
+        });
+        EXPECT_EQ(apart > 0, preset == 0) << preset;
+        EXPECT_EQ(Render::envBackdropDiffers(preset), preset == 0) << preset;
+    }
+}
+
+// A picture is mirrored as it is seen, whatever preset stands beside it.
+TEST(EnvRooms, aPictureIsOneRoom)
+{
+    auto image = std::make_shared<Render::TextureImage>();
+    image->width = 16;
+    image->height = 8;
+    image->numComponents = 3;
+    std::vector<uint8_t> pixels;
+    for (int i = 0; i < 16 * 8 * 3; ++i) {
+        pixels.push_back(static_cast<uint8_t>(i * 37 % 251));
+    }
+    image->pixels = pixels;
+    Render::PBRConfig config;
+    config.envImage = image;
+    for (int preset = 0; preset < Presets; ++preset) {
+        config.envPreset = preset;
+        allRound([&](const float d[3]) {
+            float mirrored[3], seen[3], picture[3];
+            Render::envRadiance(config, d, mirrored, true);
+            Render::envBackdropRadiance(config, d, seen, true);
+            Render::sampleEnvImage(*image, d, picture, true);
+            EXPECT_TRUE(same(mirrored, picture) && same(seen, picture));
+        });
+    }
+}
+
+// An upright part's sides mirror what stands a little below the horizon. With
+// one grey there, steel is a flat dark grey; a studio has light panels about.
+TEST(EnvRooms, theStudioHasLightAndShadeToTheSides)
+{
+    for (float elevation : {-10.0F, -25.0F, -45.0F}) {
+        // how much lighter than behind the model
+        const auto lighter = [elevation](float azimuth) {
+            float out[3], seen[3];
+            const Direction d = towards(azimuth, elevation);
+            Render::envRadianceProcedural(0, d.at, out);
+            Render::envBackdropProcedural(0, d.at, seen);
+            return luminance(out) / luminance(seen);
+        };
+        EXPECT_GT(lighter(300.0F), 4.0F) << "the strong panel, at " << elevation;
+        EXPECT_LT(lighter(55.0F), 0.5F) << "the dark, at " << elevation;
+        EXPECT_NEAR(lighter(165.0F), 2.25F, 0.2F) << "the weak panel, at " << elevation;
+        // The two sides of a box seen from a corner mirror places across from
+        // each other: light and dark there, or both look like the background.
+        EXPECT_GT(lighter(225.0F), 4.0F * lighter(45.0F)) << elevation;
+        EXPECT_GT(lighter(315.0F), 2.0F * lighter(135.0F)) << elevation;
+    }
+}
+
+// Choosing another room changes the contrast and not the exposure. The
+// Studio's panels are light added to it, a fifth.
+TEST(EnvRooms, areAsBrightAsEachOther)
+{
+    for (int preset = 0; preset < Presets; ++preset) {
+        double mirrored = 0.0, seen = 0.0;
+        int count = 0;
+        allRound([&](const float d[3]) {
+            float out[3];
+            Render::envRadianceProcedural(preset, d, out);
+            mirrored += luminance(out);
+            Render::envBackdropProcedural(preset, d, out);
+            seen += luminance(out);
+            ++count;
+        });
+        EXPECT_NEAR(seen / count, 0.565, 0.01) << preset;
+        EXPECT_NEAR(mirrored / count, preset == 0 ? 0.670 : 0.565, 0.01) << preset;
+    }
 }

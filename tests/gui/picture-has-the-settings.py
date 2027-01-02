@@ -12,8 +12,10 @@ alike, and both differ from the one before the change.
 
 Changes: the environment's intensity; the environment as the background; the shading model
 from Realistic to Classic; the scene light's intensity; the edge lines; the look of parts
-without a material; the headlight's intensity; the draw style; an object's colour; a turn of the camera while the fill light is on, which turns with
-it in the scene.
+without a material; the headlight's intensity; the draw style; an object's colour; a
+painted ground that comes with its reflection, whole and not cut off at the depth of the
+model alone (register 1723); a turn of the camera while the fill light is on, which turns
+with it in the scene.
 Ways: saveRenderDump(); saveImage() with each method of the preferences; grab() of the
 viewport and of the window around it.
 """
@@ -144,13 +146,23 @@ def run():
             ("the look of parts without a material", setting("Render_PlainPartLook"), False, True),
             ("an object's colour", colour, (0.8, 0.1, 0.1), (0.1, 0.8, 0.1)),
             ("the draw style", setting("DrawStyle"), "Shaded", "Wireframe"),
+            ("a painted ground", setting("Render_GroundReflection"), False, True),
             ("the shading model", shading, "Realistic", "Classic"),
             # the shading model stays Classic: the headlight lights that one
             ("the headlight's intensity", headlight, 100, 20),
             ("the fill light's turn with the camera", turn, False, True),
         )
+        clear = view.RenderShadow_GroundTransparency
         for what, change, old, new in changes:
+            if what == "a painted ground":
+                # no light: the ground is there for the reflection alone
+                view.DrawStyle = "Shaded"
+                view.Render_Light = False
+                view.RenderShadow_ShowGround = True
+                view.RenderShadow_GroundTransparency = 0.0
             if what == "the shading model":
+                view.Render_Light = True
+                view.RenderShadow_GroundTransparency = clear
                 view.DrawStyle = "Shaded"
             if what == "the fill light's turn with the camera":
                 headlight(5)

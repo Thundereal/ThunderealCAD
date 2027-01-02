@@ -88,7 +88,8 @@ def setup():
     doc = App.newDocument("Soft")
     parts = {
         "grey": (Part.makeBox(60, 40, 10), (0.8, 0.8, 0.8)),
-        "steel": (Part.makeBox(60, 40, 10, V(0, 50, 0)), (0.8, 0.8, 0.8)),
+        # its color comes with its material: one set by hand would stay
+        "steel": (Part.makeBox(60, 40, 10, V(0, 50, 0)), None),
         "white": (Part.makeBox(60, 40, 10, V(0, 100, 0)), (1.0, 1.0, 1.0)),
         "alike1": (Part.makeBox(15, 15, 10), (1.0, 1.0, 1.0)),
         "alike2": (Part.makeBox(15, 15, 10), (1.0, 1.0, 1.0)),
@@ -99,7 +100,8 @@ def setup():
     for name, (shape, color) in parts.items():
         obj = doc.addObject("Part::Feature", name)
         obj.Shape = shape
-        obj.ViewObject.ShapeColor = color
+        if color:
+            obj.ViewObject.ShapeColor = color
         objects[name] = obj
     doc.recompute()
     objects["steel"].ShapeMaterial = Materials.MaterialManager().getMaterial(STEEL)
@@ -156,6 +158,7 @@ def run():
                 "turned %d: grey, steel and white are three" % angle,
                 max(seen["grey"]) < 245
                 and max(seen["steel"]) < 245
+                and seen["steel"] != seen["grey"]
                 and level["white"] > max(max(seen["grey"]), max(seen["steel"]))
                 and level["white"] > 235,
                 seen,

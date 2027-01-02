@@ -227,4 +227,20 @@ TEST_F(Quantity, TestSafeUserString)
 
     EXPECT_EQ(result, "1 mm");
 }
+
+// The text for a command has the value, also where its digits show less of it
+// (register 1732)
+TEST_F(Quantity, TestSafeUserStringHasTheWholeValue)
+{
+    Base::UnitsApi::setSchema(Base::UnitSystem::SI1);
+    for (double value : {1.2345678, 1234.5678, 0.1, -25.4 / 3}) {
+        for (const Base::Unit& unit : {Base::Unit::Length, Base::Unit::Force, Base::Unit::Angle}) {
+            const std::string text = Base::Quantity(value, unit).getSafeUserString();
+            const Base::Quantity back = Base::Quantity::parse(text);
+            EXPECT_NEAR(back.getValue(), value, 1e-14 * std::fabs(value)) << text;
+            EXPECT_EQ(back.getUnit(), unit) << text;
+        }
+    }
+    EXPECT_EQ(Base::Quantity(12.5, Base::Unit::Length).getSafeUserString(), "12.50 mm");
+}
 // NOLINTEND

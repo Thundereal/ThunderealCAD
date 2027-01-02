@@ -1472,8 +1472,15 @@ void SketchObject::restoreFinished()
         // this may happen when saving a sketch directly in edit mode
         // but never performed a recompute before
         if (Shape.getValue().IsNull() && hasConflicts() == 0) {
-            if (this->solve(true) == SketchSolveStatus::Success)
-                Shape.setValue(solvedSketch.toShape());
+            if (this->solve(true) == SketchSolveStatus::Success) {
+                // The solver knows nothing of where the sketch is, and the
+                // Placement follows the shape that is set: the shape is given
+                // the place first, as a shape read from the file has it
+                Part::TopoShape shape = solvedSketch.toShape();
+                if (!shape.isNull())
+                    shape.locate(getLocation());
+                Shape.setValue(shape);
+            }
         }
 
         // Sanity check on constraints with expression. It is added because the

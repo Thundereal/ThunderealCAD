@@ -123,6 +123,7 @@ set(Part_tests
     parttests/Offset2DTest.py
     parttests/dome_fillet_r3.brep
     parttests/FilletFixLevelTest.py
+    parttests/KernelReportTest.py
     parttests/ShapeCacheUnlistedTest.py
     parttests/LinkInItselfTest.py
     parttests/issue631_arm.brep

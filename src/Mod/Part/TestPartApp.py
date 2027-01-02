@@ -70,6 +70,7 @@ from parttests.OffsetFacesTest import OffsetFacesTest
 from parttests.OffsetFixLevelTest import OffsetFixLevelTest
 from parttests.Offset2DTest import Offset2DTogetherTest, Offset2DCurvesTest, Offset2DRuleTest
 from parttests.FilletFixLevelTest import FilletFixLevelTest
+from parttests.KernelReportTest import KernelReportTest
 from parttests.ShapeCacheUnlistedTest import ShapeCacheUnlistedTest
 from parttests.LinkInItselfTest import LinkInItselfTest
 from parttests.MeshServiceTest import MeshServiceTest

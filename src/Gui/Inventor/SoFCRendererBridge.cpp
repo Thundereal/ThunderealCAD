@@ -890,7 +890,9 @@ useHighlightPass(const CoinMaterial & m, int selId, bool highlight)
 }
 
 /// Whether these are the colors a new part starts with, all but the diffuse
-/// one, and then whether that is a grey. Packed as the scene graph has them.
+/// one, and then whether that is a grey. White and black are none: in metal the
+/// one is a light grey and the other nearly nothing. They begin well beyond the
+/// 204 a new part has in every theme. Packed as the scene graph has them.
 Render::Material::PlainPart
 plainColors(uint32_t diffuse, uint32_t specular, uint32_t ambient, uint32_t emissive,
             float shininess)
@@ -913,8 +915,9 @@ plainColors(uint32_t diffuse, uint32_t specular, uint32_t ambient, uint32_t emis
         return Kind::NotPlain;
     const int r = (diffuse >> 24) & 0xff, g = (diffuse >> 16) & 0xff,
               b = (diffuse >> 8) & 0xff;
-    const int chroma = std::max({r, g, b}) - std::min({r, g, b});
-    return chroma <= 30 ? Kind::PlainGrey : Kind::PlainColored;
+    const int most = std::max({r, g, b}), least = std::min({r, g, b});
+    const bool grey = most - least <= 30 && least < 235 && most > 35;
+    return grey ? Kind::PlainGrey : Kind::PlainColored;
 }
 
 /// What a part nobody has given a look is drawn as where the view asks for it

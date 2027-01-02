@@ -361,7 +361,7 @@ struct Material {
     enum PlainPart : uint8_t {
         NotPlain = 0,
         PlainGrey = 1,     ///< as aluminium
-        PlainColored = 2,  ///< as satin plastic
+        PlainColored = 2,  ///< as satin plastic, white and black too
     };
     uint8_t plainpart = NotPlain;
 

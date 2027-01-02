@@ -760,11 +760,105 @@ bool AssemblyObject::getChildDefaultExport(App::DocumentObject* obj, int reason)
     return isComponentObject(obj);
 }
 
+void AssemblyObject::noteTurnedFixedJoints()
+{
+    turnedFixedJoints.clear();
+    connKeepTurned.disconnect();
+
+    for (auto* obj : getJoints()) {
+        auto* joint = freecad_cast<Joint*>(obj);
+        if (!joint || joint->getContainer() != this || getJointType(joint) != JointType::Fixed
+            || joint->getMultiplier()) {
+            continue;
+        }
+        // By the frames kept with the joint, no shape resolved, where it is up
+        // to date: one just converted from upstream's is not
+        auto frameOf = [joint](int side) -> std::optional<Base::Placement> {
+            App::DocumentObject* component = nullptr;
+            Base::Placement placement;
+            Base::Placement local;
+            if (joint->getStoredSide(side, component, placement, local)) {
+                return placement * local;
+            }
+            const auto now = joint->getSide(side);
+            return now.isValid() ? std::optional(now.frame) : std::nullopt;
+        };
+        const auto first = frameOf(1);
+        const auto second = frameOf(2);
+        if (!first || !second) {
+            continue;
+        }
+        const Base::Placement between = first->inverse() * *second;
+        if (between.getPosition().Length() > 1e-5) {
+            continue;
+        }
+        double x, y, z, w;
+        between.getRotation().getValue(x, y, z, w);
+        // Within 1e-5 of half a turn about X or Y, either of which turns Z
+        const double least = 1.0 - 1.25e-11;
+        Base::Rotation turn;
+        if (std::abs(x) >= least) {
+            turn.setValue(1.0, 0.0, 0.0, 0.0);
+        }
+        else if (std::abs(y) >= least) {
+            turn.setValue(0.0, 1.0, 0.0, 0.0);
+        }
+        else {
+            continue;
+        }
+        turnedFixedJoints.push_back(
+            {joint->getID(), joint->getBinding(2)->Offset.getValue(), turn}
+        );
+    }
+
+    if (!turnedFixedJoints.empty()) {
+        // Before the recompute: it may be a worker's, which reads the
+        // document as it is then
+        connKeepTurned = getDocument()->signalBeforeRecompute.connect(
+            [this](const App::Document&) { keepTurnedFixedJoints(); }
+        );
+    }
+}
+
+void AssemblyObject::keepTurnedFixedJoints()
+{
+    App::Document* doc = getDocument();
+    if (turnedFixedJoints.empty() || !doc || doc->isPerformingTransaction() || isFrozen()) {
+        return;
+    }
+    for (const auto& noted : turnedFixedJoints) {
+        auto* joint = freecad_cast<Joint*>(doc->getObjectByID(noted.joint));
+        if (!joint || getJointType(joint) != JointType::Fixed || !joint->getBinding(1)) {
+            continue;
+        }
+        auto* link = joint->getBinding(2);
+        if (!link || link->Offset.getValue() != noted.offset) {
+            continue;  // written already, or changed by the user
+        }
+        const Base::Rotation between =
+            joint->getFrame(1).getRotation().inverse() * joint->getFrame(2).getRotation();
+        if (between.multVec(Base::Vector3d(0, 0, 1)).z >= 0) {
+            continue;  // turned back since
+        }
+        link->Offset.setValue(
+            Base::Placement(noted.offset.getPosition(), noted.offset.getRotation() * noted.turn)
+        );
+        if (!doc->testStatus(App::Document::Recomputing)) {
+            link->recomputeFeature();
+            joint->recomputeFeature();
+        }
+    }
+}
+
 int AssemblyObject::solve(bool enableRedo)
 {
     if (isFrozen()) {
         // Nothing moves in a frozen assembly
         return 0;
+    }
+    if (!getDocument()->testStatus(App::Document::Recomputing)) {
+        // (A recompute has had it done before its first object)
+        keepTurnedFixedJoints();
     }
     // updateSolveStatus() solves on demand; suppress that while a solve is running.
     Base::StateLocker lock(solveInProgress);
@@ -2152,6 +2246,7 @@ void AssemblyObject::applyDragMasses()
 
 void AssemblyObject::prepareMbdForIslandDrag(std::vector<App::DocumentObject*> dragParts)
 {
+    keepTurnedFixedJoints();
     ensureIdentityPlacements();
     syncGroundedJoints();
 

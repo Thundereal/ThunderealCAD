@@ -379,6 +379,13 @@ public:
 
     // This makes sure that LinkGroups or sub-assemblies have identity placements.
     void ensureIdentityPlacements();
+    /** Not upstream: the Fixed joints whose part stands turned over as the
+     * document was opened, its two frames one but for half a turn that turns
+     * the axis over. Upstream leaves the part there; a solve here puts it
+     * where the frames are one (Solver/RigidGroups.cpp). Noted in memory, the
+     * document not changed: keepTurnedFixedJoints() writes it.
+     */
+    void noteTurnedFixedJoints();
     // Make sure grounded joints reflect Placement read-only states
     void syncGroundedJoints();
 
@@ -732,6 +739,20 @@ private:
     bool buildAside(App::DocumentObject* sim, Baseline& out);
     // The archived studies' models, as the document stands
     void captureBaselines();
+    // A Fixed joint that stood turned over as the document was opened: the
+    // second side's offset then, and the half turn between the frames
+    struct TurnedFixedJoint
+    {
+        long joint;
+        Base::Placement offset;
+        Base::Rotation turn;
+    };
+    std::vector<TurnedFixedJoint> turnedFixedJoints;
+    fastsignals::scoped_connection connKeepTurned;
+    // The half turn goes into the offset of those that still stand so, before
+    // the solve or the recompute that would turn their part. Kept noted: an
+    // undo of that has them as they were
+    void keepTurnedFixedJoints();
     // The frames kept going: the study they were of keeps its stale flag and
     // its baseline only with an archive to go back to
     void dropFrames();

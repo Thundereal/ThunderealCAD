@@ -94,6 +94,10 @@ PyMOD_INIT_FUNC(AssemblyApp)
             catch (const Base::Exception& e) {
                 e.ReportException();
             }
+            // With upstream's joints converted, which keeps their frames
+            for (auto* assembly : doc->getObjectsOfType<Assembly::AssemblyObject>()) {
+                assembly->noteTurnedFixedJoints();
+            }
         }
     });
 

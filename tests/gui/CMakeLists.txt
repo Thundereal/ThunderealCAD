@@ -3784,6 +3784,12 @@ fc_add_gui_test(GuiDraftBSplineReopen_tests_run draft-bspline-reopen.py
 fc_add_gui_test(GuiDraftOffsetPointer_tests_run draft-offset-pointer.py
                 --timeout 180)
 
+# Draft's Snapper took the objects it remembers by name from the active
+# document and in their own group's coordinates: in a part that is moved, or
+# for an object of another file, the point was somewhere else (1746).
+fc_add_gui_test(GuiSnapPlacesInAssembly_tests_run snap-places-in-assembly.py
+                --timeout 240)
+
 # A line drawn with Draft is one undo step, and one that was cancelled is
 # none (770): the commands' preview object was a step of its own, which stood
 # under the line's and ended what could be redone.

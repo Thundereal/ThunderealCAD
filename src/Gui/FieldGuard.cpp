@@ -432,6 +432,7 @@ public:
         , edit(editOf(field))
         , typed(edit->text())
         , hint(new QLabel(says, hostOf(field)))
+        , button(defaultOf(field->window()))
     {
         setAttribute(Qt::WA_TransparentForMouseEvents);
         setFocusPolicy(Qt::NoFocus);
@@ -575,6 +576,24 @@ private:
     QString typed;
     QString description;
     QPointer<QLabel> hint;
+
+public:
+    /// The button that was its dialog's default as the field refused. One that
+    /// takes the keyboard, by a click too, becomes the default (QPushButton).
+    const QPointer<QPushButton> button;
+
+private:
+    static QPushButton* defaultOf(const QWidget* window)
+    {
+        if (qobject_cast<const QDialog*>(window)) {
+            for (QPushButton* push : window->findChildren<QPushButton*>()) {
+                if (push->isDefault() && push->window() == window) {
+                    return push;
+                }
+            }
+        }
+        return nullptr;
+    }
 };
 
 /// Nothing is said any more
@@ -631,6 +650,17 @@ bool refuse(QWidget* field)
     return true;
 }
 
+/// Whether the button is its dialog's default, or was as a field there refused
+bool isDefault(const QPushButton* push)
+{
+    for (const FieldMark* mark : FieldMark::list()) {
+        if (mark->field->window() == push->window()) {
+            return mark->button == push;
+        }
+    }
+    return push->isDefault();
+}
+
 /// Whether the button takes what the fields of its dialog hold
 bool isKeeping(const QAbstractButton* button)
 {
@@ -652,7 +682,7 @@ bool isKeeping(const QAbstractButton* button)
         auto push = qobject_cast<const QPushButton*>(button);
         static const QRegularExpression leaves(QStringLiteral("cancel|close|reject|abort|discard"),
                                                QRegularExpression::CaseInsensitiveOption);
-        return push && push->isDefault() && qobject_cast<const QDialog*>(window)
+        return push && isDefault(push) && qobject_cast<const QDialog*>(window)
             && !leaves.match(push->objectName()).hasMatch()
             && !leaves.match(push->text()).hasMatch()
             && push->text() != QCoreApplication::translate("QPlatformTheme", "Cancel")

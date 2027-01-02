@@ -250,6 +250,39 @@ def both_kinds():
     FreeCAD.closeDocument(doc.Name)
 
 
+def pad_and_pocket_show_it():
+    """The lengths and offsets of their panel, with the unit of the unit system"""
+    names = ("startOffsetEdit", "lengthEdit", "offsetEdit", "lengthEdit2", "offsetEdit2")
+    props = ("StartOffset", "Length", "Offset", "Length2", "Offset2")
+    units = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Units")
+    old = units.GetInt("UserSchema", 0)
+    for schema in (0, 3):  # mm and decimal inches
+        # a new document takes it from here
+        units.SetInt("UserSchema", schema)
+        FreeCAD.Units.setSchema(schema)
+        doc = FreeCAD.newDocument("Shown")
+        body = doc.addObject("PartDesign::Body", "Body")
+        for kind in ("Pad", "Pocket"):
+            feature = body.newObject("PartDesign::" + kind, kind)
+            feature.Profile = square(body, "Of" + kind, 0, 30 if kind == "Pad" else 9)
+            for i, prop in enumerate(props):
+                setattr(feature, prop, (1 + i) * 25.4)
+            doc.recompute()
+            FreeCADGui.ActiveDocument.setEdit(kind)
+            wait(300)
+            for name, prop in zip(names, props):
+                field = FreeCADGui.getMainWindow().findChild(QtWidgets.QAbstractSpinBox, name)
+                text = field.findChild(QtWidgets.QLineEdit).text()
+                expected = getattr(feature, prop).UserString
+                check("%s, %s: the unit is shown, unit system %d" % (kind, prop, schema),
+                      text == expected and not expected[-1].isdigit(), (text, expected))
+            FreeCADGui.ActiveDocument.resetEdit()
+            QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        FreeCAD.closeDocument(doc.Name)
+    units.SetInt("UserSchema", old)
+    FreeCAD.Units.setSchema(old)
+
+
 def no_questions():
     """A message box would hold the run: its text is told, and it is closed"""
     box = QtWidgets.QApplication.activeModalWidget()
@@ -267,6 +300,7 @@ def run():
     general.SetInt("UseLocaleFormatting", 1)
     wait(300)
     both_kinds()
+    pad_and_pocket_show_it()
     opened = found = bare = 0
     for scene in (partdesign, part, fem, techdraw):
         doc = FreeCAD.newDocument(scene.__name__)

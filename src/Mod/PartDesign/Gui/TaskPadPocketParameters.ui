@@ -64,6 +64,9 @@ extrusion from it, or at a reference face, plane or sketch plus the offset</stri
        <property name="keyboardTracking" stdset="0">
         <bool>false</bool>
        </property>
+       <property name="unit" stdset="0">
+        <string notr="true">mm</string>
+       </property>
       </widget>
      </item>
      <item row="3" column="0">
@@ -127,6 +130,9 @@ or symmetrically to both</string>
        <property name="keyboardTracking" stdset="0">
         <bool>false</bool>
        </property>
+       <property name="unit" stdset="0">
+        <string notr="true">mm</string>
+       </property>
        <property name="minimum" stdset="0">
         <double>0.000000000000000</double>
        </property>
@@ -146,6 +152,9 @@ or symmetrically to both</string>
        </property>
        <property name="keyboardTracking" stdset="0">
         <bool>false</bool>
+       </property>
+       <property name="unit" stdset="0">
+        <string notr="true">mm</string>
        </property>
       </widget>
      </item>
@@ -192,6 +201,9 @@ or symmetrically to both</string>
           <property name="keyboardTracking" stdset="0">
            <bool>false</bool>
           </property>
+          <property name="unit" stdset="0">
+           <string notr="true">mm</string>
+          </property>
          </widget>
         </item>
         <item row="3" column="0">
@@ -205,6 +217,9 @@ or symmetrically to both</string>
          <widget class="Gui::PrefQuantitySpinBox" name="offsetEdit2" native="true">
           <property name="keyboardTracking" stdset="0">
            <bool>false</bool>
+          </property>
+          <property name="unit" stdset="0">
+           <string notr="true">mm</string>
           </property>
          </widget>
         </item>

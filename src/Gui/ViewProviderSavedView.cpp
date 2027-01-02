@@ -28,11 +28,17 @@
 # include <QMenu>
 #endif
 
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
 #include <boost/algorithm/string/predicate.hpp>
 #include <App/SavedView.h>
 #include <App/Document.h>
 #include <App/AutoTransaction.h>
 #include <App/GroupExtension.h>
+#include <Base/Console.h>
 #include "View3DInventor.h"
 #include "View3DInventorViewer.h"
 #include "Inventor/SoFCRenderCacheManager.h"
@@ -606,6 +612,82 @@ PyObject *ViewProviderSavedView::getPyObject() {
     return pyViewObject;
 }
 
+/// The names a render setting offers to choose from, by the name of the setting
+static const std::map<std::string, std::vector<const char*>> &renderChoices()
+{
+    static const auto choices = [] {
+        // An enumeration keeps pointers to its names where it counts them as
+        // the program's own, and only those are not written to the file
+        static std::set<std::string> kept;
+        std::map<std::string, std::vector<const char*>> res;
+        App::PropertyContainer settings;
+        initRenderProperties(&settings);
+        std::vector<App::Property*> props;
+        settings.getPropertyList(props);
+        for (auto prop : props) {
+            auto choice = Base::freecad_dynamic_cast<App::PropertyEnumeration>(prop);
+            if (!choice || !choice->hasEnums() || choice->getEnum().isCustom())
+                continue;
+            auto &names = res[choice->getName()];
+            for (const auto &name : choice->getEnumVector())
+                names.push_back(kept.insert(name).first->c_str());
+            names.push_back(nullptr);
+        }
+        return res;
+    }();
+    return choices;
+}
+
+/// What the user calls a setting with a choice, for a message
+static QString choiceTitle(const std::string &name)
+{
+    static const std::map<std::string, const char*> titles {
+        {"Render_PBREnvPreset", QT_TRANSLATE_NOOP("Gui::SavedView", "room")},
+        {"Render_AOMethod", QT_TRANSLATE_NOOP("Gui::SavedView", "kind of ambient occlusion")},
+        {"Render_MatcapPreset", QT_TRANSLATE_NOOP("Gui::SavedView", "matcap")},
+        {"Render_MatcapCurvature", QT_TRANSLATE_NOOP("Gui::SavedView", "curvature display")},
+        {"Render_OutputTransform", QT_TRANSLATE_NOOP("Gui::SavedView", "output transform")},
+        {"Render_ShininessMapping", QT_TRANSLATE_NOOP("Gui::SavedView", "use of shininess")},
+        {"Render_WaterRippleType", QT_TRANSLATE_NOOP("Gui::SavedView", "kind of water ripples")},
+    };
+    auto it = titles.find(name);
+    return it == titles.end() ? QString::fromStdString(name)
+                              : QCoreApplication::translate("Gui::SavedView", it->second);
+}
+
+/// A file has the number of a choice and not the names, and without them the
+/// choice is none: a view would take that over, and the next save write it.
+static void nameRenderChoices(App::SavedView *obj)
+{
+    App::Enumeration none;
+    none.setValue(-1L);
+    QStringList lost;
+    for (const auto &name : obj->getDynamicPropertyNames()) {
+        if (!isViewRenderProperty(name.c_str()))
+            continue;
+        auto prop = Base::freecad_dynamic_cast<App::PropertyEnumeration>(
+            obj->getPropertyByName(name.c_str()));
+        if (!prop || prop->hasEnums())
+            continue;
+        auto it = renderChoices().find(name);
+        // Saved without a number, from when the names were not given back:
+        // nothing is known of it, and the view keeps what it has
+        if (prop->getEnum() == none) {
+            obj->removeDynamicProperty(name.c_str());
+            lost << choiceTitle(name);
+        }
+        else if (it != renderChoices().end())
+            prop->setEnums(const_cast<const char**>(it->second.data()));
+    }
+    if (!lost.isEmpty()) {
+        const QString text = QCoreApplication::translate(
+            "Gui::SavedView", "Saved view '%1' does not say which %2; the view keeps its own.");
+        Base::Console().Warning("%s\n",
+                                text.arg(QString::fromUtf8(obj->Label.getValue()),
+                                         lost.join(QStringLiteral(", "))).toUtf8().constData());
+    }
+}
+
 void ViewProviderSavedView::finishRestoring()
 {
     if (auto obj = Base::freecad_dynamic_cast<App::SavedView>(getObject())) {
@@ -619,6 +701,7 @@ void ViewProviderSavedView::finishRestoring()
         // applied: the index outlives the entry
         // (docs/CoinRetirement.md 4d/4e).
         Gui::migrateShadowProperties(obj);
+        nameRenderChoices(obj);
     }
     inherited::finishRestoring();
 }

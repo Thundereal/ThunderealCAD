@@ -7,7 +7,12 @@ sketch, with solid bodies or without. A Body with two solids, a pad each. Checke
   - a pocket made by its command on the second solid: that solid's pad is hidden,
     in the panel and after OK, and the first solid is seen as before;
   - Undo of it brings the pad back;
-  - Cancel in its panel does too, and leaves no undo step.
+  - Cancel in its panel does too, and leaves no undo step;
+  - a MultiTransform's panel open, two transformations added in it: the
+    MultiTransform stays what the solid is seen through, after OK too, and Undo and
+    Cancel bring the pad back (1698);
+  - Cancel in the panels of commands that make their feature as a script does
+    (body.newObject()), Thicken and the sheet metal Starter Shape: the same.
 
   scripts/gui-test.sh tests/gui/pd-new-feature-hides-the-one-before.py /tmp/pd-hides
 """
@@ -83,6 +88,66 @@ def pocket(doc, sketch):
     return made[0] if made else None
 
 
+def transformations(words):
+    """Choose those entries of the list's menu in the MultiTransform's panel"""
+    for lst in Gui.getMainWindow().findChildren(QtWidgets.QListWidget):
+        if lst.objectName() != "listTransformFeatures" or not lst.isVisible():
+            continue
+        acts = {a.text(): a for a in lst.actions()}
+        for word in words:
+            QtCore.QTimer.singleShot(0, acts[word].trigger)
+            settle(0.8)
+        return True
+    return False
+
+
+def start(command, doc, sub):
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Body", sub)
+    QtCore.QTimer.singleShot(0, lambda: Gui.runCommand(command, 0))
+    settle(1.5)
+
+
+def by_new_object(doc, body, one, two):
+    """Panels that make features by body.newObject()"""
+    for end in (Box.Ok, Box.Cancel):
+        tag = "MultiTransform, %s: " % ("OK" if end == Box.Ok else "Cancel")
+        doc.clearUndos()
+        start("PartDesign_MultiTransform", doc, "Two.")
+        multi = [o for o in body.Group if o.isDerivedFrom("PartDesign::MultiTransform")]
+        if not check(tag + "in its panel", len(multi) == 1 and Gui.Control.activeDialog(), multi):
+            return
+        multi = multi[0]
+        added = transformations(["Add mirrored transformation", "Add linear pattern"])
+        check(tag + "two transformations are added", added and len(multi.Transformations) == 2,
+              (added, [o.Name for o in multi.Transformations]))
+        check(tag + "the solid is seen through it, and not through the pad",
+              multi.Visibility and not two.Visibility and one.Visibility,
+              (multi.Visibility, two.Visibility, one.Visibility))
+        press(end)
+        if end == Box.Ok:
+            check(tag + "so it is afterwards",
+                  multi.Visibility and not two.Visibility and one.Visibility,
+                  (multi.Visibility, two.Visibility, one.Visibility))
+            for _ in range(doc.UndoCount):
+                doc.undo()
+            settle(0.3)
+        check(tag + "taken back, the pad is seen again",
+              two.Visibility and one.Visibility and not Gui.Control.activeDialog()
+              and not [o for o in body.Group if o.isDerivedFrom("PartDesign::Transformed")],
+              (two.Visibility, one.Visibility, [o.Name for o in body.Group]))
+
+    for command, sub in (("PartDesign_Thicken", "Two.Face6"),
+                         ("PartDesign_SheetMetalStarter", "Two.")):
+        names = [o.Name for o in body.Group]
+        start(command, doc, sub)
+        if check(command + ": in its panel", Gui.Control.activeDialog()):
+            press(Box.Cancel)
+        check(command + ": Cancel brings the pad back",
+              two.Visibility and one.Visibility and [o.Name for o in body.Group] == names,
+              (two.Visibility, one.Visibility, [o.Name for o in body.Group]))
+
+
 def run():
     try:
         doc = App.newDocument("PdHides")
@@ -127,6 +192,8 @@ def run():
         check("Cancel brings the pad back, and leaves no step",
               two.Visibility and doc.getObject("Pocket") is None and doc.UndoCount == 0,
               (two.Visibility, doc.UndoCount, doc.UndoNames))
+
+        by_new_object(doc, body, one, two)
     except Exception:
         note("FAIL exception | " + traceback.format_exc())
     finally:

@@ -18,6 +18,7 @@ set(Sketcher_TestScripts
     SketcherTests/TestSketcherSolver.py
     SketcherTests/TestSolverDiagnosisCarried.py
     SketcherTests/TestSketchExpression.py
+    SketcherTests/TestSketchSavedUncomputed.py
     SketcherTests/TestSketchValidateCoincidents.py
     SketcherTests/TestSketchCarbonCopyReverseMapping.py
     SketcherTests/TestSketchCarbonCopyReverseMapping.FCStd

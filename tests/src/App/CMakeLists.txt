@@ -26,6 +26,7 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/ExpressionSecurity.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/ExpressionSecurityRuntime.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/FileElsewhere.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/FormulaText.cpp
             ${ExpressionImageHost_TEST_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/LibraryPaths.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/LinkWays.cpp
@@ -51,6 +52,10 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/XLinkOwnerClosed.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/XLinkSnapshot.cpp
 )
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/FormulaText.cpp
+    TARGET_DIRECTORY Tests_run
+    PROPERTIES COMPILE_DEFINITIONS
+    "FC_TEST_FORMULAS=\"${CMAKE_CURRENT_SOURCE_DIR}/FormulaTexts.txt\"")
 # Its calls go to real helpers, which the console program runs
 set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ServiceWorkers.cpp
     TARGET_DIRECTORY Tests_run

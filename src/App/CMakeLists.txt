@@ -701,6 +701,7 @@ SET(Document_CPP_SRCS
     ExpressionSecurityPy.cpp
     ExpressionSecurityRuntime.cpp
     ExpressionTokenizer.cpp
+    FormulaText.cpp
     ${ExpressionImageHost_SRC}
     FeaturePython.cpp
     FeaturePythonHook.cpp
@@ -812,6 +813,7 @@ SET(Document_HPP_SRCS
     ExpressionSecurityRuntime.h
     ExpressionParser.h
     ExpressionTokenizer.h
+    FormulaText.h
     ExpressionVisitors.h
     FeatureCustom.h
     FeaturePython.h

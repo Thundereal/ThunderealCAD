@@ -61,6 +61,7 @@
 
 #include <Base/Console.h>
 #include <Gui/EscapeEndsEditNotice.h>
+#include <Gui/FieldGuard.h>
 #include <Gui/WidgetBlinker.h>
 #include "TaskView.h"
 #include "TaskDialog.h"
@@ -2207,6 +2208,11 @@ void TaskView::accept(TaskDialog *dlg)
     if (!dlg || !infoOf(dlg)) { // Protect against segfaults due to out-of-order deletions
         Base::Console().Warning("ActiveDialog was null in call to TaskView::accept()\n");
         return;
+    }
+    for (QWidget* content : dlg->getDialogContent()) {
+        // a field with a text it does not read is to be mended first
+        if (FieldGuard::holds(content))
+            return;
     }
 
     // Make sure that if 'accept' calls 'closeDialog' the deletion is postponed until

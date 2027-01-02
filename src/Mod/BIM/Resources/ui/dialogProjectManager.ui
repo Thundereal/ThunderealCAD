@@ -710,6 +710,9 @@
      </item>
      <item>
       <widget class="QPushButton" name="buttonOK">
+       <property name="keepsFields" stdset="0">
+        <bool>true</bool>
+       </property>
        <property name="toolTip">
         <string>Accept the values of this form</string>
        </property>

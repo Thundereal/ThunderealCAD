@@ -170,6 +170,20 @@ public:
     bool apply(const std::string &propName) override;
     bool apply() override;
 
+    /** @name A text the user typed and the field does not read (FieldGuard) */
+    //@{
+    /// What to write instead, empty for a text that is read
+    QString refusal() const;
+    /// The value it had before the typing, the text left as it is
+    void takeBack();
+    /// The value it had before the typing, and its text
+    void giveUp();
+    /// The text was read: the next typing starts from its value
+    void taken();
+    /// The signs of a number as the parser has them, the thousands signs left
+    void fixupSigns(QString& input) const;
+    //@}
+
 Q_SIGNALS:
     /** gets emitted if the user has entered a VALID input
      *  Valid means the user inputted string obeys all restrictions
@@ -206,6 +220,8 @@ protected:
 private:
     QPixmap getValidationIcon(const char* name, const QSize& size) const;
     void updateText(const Base::Quantity&);
+    void readInput(const QString& text, bool typed);
+    QString refusalOf(const QString& text) const;
 
 private:
     QByteArray m_sPrefGrp;
@@ -216,6 +232,10 @@ private:
     std::string sGroupString;
 
     Base::Quantity actQuantity;
+    /// What the field had before the typing that goes on
+    Base::Quantity before;
+    std::shared_ptr<App::Expression> beforeExpression;
+    bool typing = false;
     Base::Unit     actUnit;
     double         actUnitValue;
 

@@ -39,6 +39,7 @@
 #include <Base/Tools.h>
 
 #include "InputField.h"
+#include "FieldGuard.h"
 #include "GeneralParams.h"
 #include "BitmapFactory.h"
 #include "Command.h"
@@ -121,7 +122,7 @@ void InputField::bind(const App::ObjectIdentifier &_path)
         std::shared_ptr<const Expression> expr(docObj->getExpression(getPath()).expression);
 
         if (expr)
-            newInput(Tools::fromStdString(expr->toString()));
+            readInput(Tools::fromStdString(expr->toString()), false);
     }
 
     // Create document object, to initialize completer
@@ -239,10 +240,34 @@ void InputField::contextMenuEvent(QContextMenuEvent *event)
 
 void InputField::newInput(const QString & text)
 {
+    readInput(text, isModified());
+}
+
+void InputField::readInput(const QString& text, bool typed)
+{
+    if (typed && !typing) {
+        before = actQuantity;
+        beforeExpression = isBound() ? getExpression() : nullptr;
+    }
+    typing = typed;
+    if (typed) {
+        const QString says = refusalOf(text);
+        if (!says.isEmpty()) {
+            QPixmap pixmap = getValidationIcon(":/icons/button_invalid.svg", QSize(sizeHint().height(),sizeHint().height()));
+            iconLabel->setPixmap(pixmap);
+            validInput = false;
+            Q_EMIT parseError(says);
+            return;
+        }
+    }
+
     Quantity res;
     try {
         QString input = text;
-        fixup(input);
+        if (typed)
+            fixupSigns(input);
+        else
+            fixup(input);
 
         if (isBound()) {
             std::shared_ptr<Expression> e(ExpressionParser::parse(getPath().getDocumentObject(), input.toUtf8()));
@@ -304,6 +329,84 @@ void InputField::newInput(const QString & text)
     // signaling
     Q_EMIT valueChanged(res);
     Q_EMIT valueChanged(res.getValue());
+}
+
+QString InputField::refusalOf(const QString& text) const
+{
+    QString input = text;
+    fixupSigns(input);
+    const QString example = QString::fromStdString(before.getUserString());
+    if (input.trimmed().isEmpty())
+        return {};
+    Quantity read;
+    try {
+        read = Quantity::parse(input.toStdString());
+    }
+    catch (const Base::Exception&) {
+        if (!isBound())
+            return refusedQuantity(input, locale(), actUnit, false, example);
+        // no number, so a formula, which this field takes without an equals sign
+        try {
+            std::shared_ptr<Expression> formula(
+                ExpressionParser::parse(getPath().getDocumentObject(), input.toUtf8()));
+            if (formula)
+                return {};
+        }
+        catch (const Base::Exception&) {
+        }
+        return refusedQuantity(input, locale(), actUnit, false, example);
+    }
+    const QString signs = refusedSigns(input, locale());
+    if (!signs.isEmpty())
+        return signs;
+    if (read.getUnit().isEmpty())
+        read.setUnit(actUnit);
+    if (!actUnit.isEmpty() && read.getUnit() != actUnit)
+        return refusedQuantity(input, locale(), actUnit, false, example);
+    if (read.getValue() > Maximum || read.getValue() < Minimum) {
+        const bool above = read.getValue() > Maximum;
+        Quantity limit(before);
+        limit.setValue(above ? Maximum : Minimum);
+        return (above ? tr("At most %1 here") : tr("At least %1 here"))
+            .arg(QString::fromStdString(limit.getUserString()));
+    }
+    return {};
+}
+
+QString InputField::refusal() const
+{
+    return refusalOf(text());
+}
+
+void InputField::takeBack()
+{
+    if (!typing)
+        return;
+    typing = false;
+    const bool changed = actQuantity.getValue() != before.getValue();
+    actQuantity = before;
+    if (isBound() && getExpression() != beforeExpression)
+        setExpression(beforeExpression);
+    double factor;
+    std::string unitStr;
+    actQuantity.getUserString(factor, unitStr);
+    actUnitValue = actQuantity.getValue() / factor;
+    if (changed) {
+        Q_EMIT valueChanged(actQuantity);
+        Q_EMIT valueChanged(actQuantity.getValue());
+    }
+}
+
+void InputField::giveUp()
+{
+    takeBack();
+    const QSignalBlocker block(this);
+    updateText(actQuantity);
+}
+
+void InputField::taken()
+{
+    typing = false;
 }
 
 void InputField::pushToHistory(const QString &valueq)
@@ -649,6 +752,11 @@ void InputField::changeEvent(QEvent *event)
 
 void InputField::focusOutEvent(QFocusEvent *event)
 {
+    if (FieldGuard::isRefused(this)) {
+        // it stays as it was typed
+        QLineEdit::focusOutEvent(event);
+        return;
+    }
     try {
         if (Quantity::parse(this->text().toStdString()).getUnit().isEmpty()) {
             // if user didn't enter a unit, we virtually compensate
@@ -682,7 +790,8 @@ void InputField::keyPressEvent(QKeyEvent *event)
             double dFactor;
             std::string unitStr;
             actQuantity.getUserString(dFactor, unitStr);
-            this->setText(QString::fromUtf8("%L1 %2").arg(val).arg(QString::fromStdString(unitStr)));
+            this->setText(steppedNumber(val, getPrecision(), locale(),
+                                        QString::fromStdString(unitStr)));
             event->accept();
         }
         break;
@@ -694,7 +803,8 @@ void InputField::keyPressEvent(QKeyEvent *event)
             double dFactor;
             std::string unitStr;
             actQuantity.getUserString(dFactor, unitStr);
-            this->setText(QString::fromUtf8("%L1 %2").arg(val).arg(QString::fromStdString(unitStr)));
+            this->setText(steppedNumber(val, getPrecision(), locale(),
+                                        QString::fromStdString(unitStr)));
             event->accept();
         }
         break;
@@ -726,7 +836,7 @@ void InputField::wheelEvent (QWheelEvent * event)
     std::string unitStr;
     actQuantity.getUserString(dFactor, unitStr);
 
-    this->setText(QString::fromUtf8("%L1 %2").arg(val).arg(QString::fromStdString(unitStr)));
+    this->setText(steppedNumber(val, getPrecision(), locale(), QString::fromStdString(unitStr)));
     selectNumber();
     event->accept();
 }
@@ -734,7 +844,11 @@ void InputField::wheelEvent (QWheelEvent * event)
 void InputField::fixup(QString& input) const
 {
     input.remove(locale().groupSeparator());
+    fixupSigns(input);
+}
 
+void InputField::fixupSigns(QString& input) const
+{
     QString asciiMinus(QStringLiteral("-"));
     QString localeMinus(locale().negativeSign());
     if (localeMinus != asciiMinus) {
@@ -762,8 +876,10 @@ QValidator::State InputField::validate(QString& input, int& pos) const
         res.getUserString(factor, unitStr);
         double value = res.getValue()/factor;
         // disallow to enter numbers out of range
-        if (value > this->Maximum || value < this->Minimum)
-            return QValidator::Invalid;
+        if (value > this->Maximum || value < this->Minimum) {
+            // typed, a key gone would leave another number: told on Enter
+            return isModified() ? QValidator::Intermediate : QValidator::Invalid;
+        }
     }
     catch(Base::Exception&) {
         // Actually invalid input but the newInput slot gives
@@ -784,7 +900,8 @@ InputValidator::~InputValidator() = default;
 
 void InputValidator::fixup(QString& input) const
 {
-    dptr->fixup(input);
+    // what is typed has no thousands sign to take out
+    dptr->isModified() ? dptr->fixupSigns(input) : dptr->fixup(input);
 }
 
 QValidator::State InputValidator::validate(QString& input, int& pos) const

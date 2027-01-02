@@ -224,6 +224,8 @@ private:
      * accepts everything). False when the text is no value of that unit.
      */
     bool parseValue(const QString& text, Base::Quantity& value) const;
+    /// What to write instead of a typed number with the other decimal sign
+    QString refusedTyped(const QString& text) const;
 
     void lineEdited();
     void checkText();

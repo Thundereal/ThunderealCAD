@@ -41,6 +41,7 @@
 #include "QuantitySpinBox.h"
 #include "QuantitySpinBox_p.h"
 #include "DlgExpressionInput.h"
+#include "FieldGuard.h"
 #include "propertyeditor/PropertyItem.h"
 #include "BitmapFactory.h"
 #include "Tools.h"
@@ -95,7 +96,8 @@ public:
         return text;
     }
 
-    bool validate(App::DocumentObject *owner, QString& input, Base::Quantity& result) const
+    /// \a typed by a person: the signs are those set, and no others are read
+    bool validate(App::DocumentObject *owner, QString& input, Base::Quantity& result, bool typed) const
     {
         // Do not accept empty strings because the parser will consider
         // " unit" as "1 unit" which is not the desired behaviour (see #0004104)
@@ -106,7 +108,7 @@ public:
         QString tmp = input;
         int pos = 0;
         QValidator::State state;
-        Base::Quantity res = validateAndInterpret(owner, tmp, pos, state);
+        Base::Quantity res = validateAndInterpret(owner, tmp, pos, state, typed);
         res.setFormat(quantity.getFormat());
         if (state == QValidator::Acceptable) {
             success = true;
@@ -117,7 +119,7 @@ public:
             tmp = tmp.trimmed();
             tmp += QLatin1Char(' ');
             tmp += unitStr;
-            Base::Quantity res2 = validateAndInterpret(owner, tmp, pos, state);
+            Base::Quantity res2 = validateAndInterpret(owner, tmp, pos, state, typed);
             res2.setFormat(quantity.getFormat());
             if (state == QValidator::Acceptable) {
                 success = true;
@@ -128,7 +130,8 @@ public:
 
         return success;
     }
-    Base::Quantity validateAndInterpret(App::DocumentObject *owner, QString& input, int& pos, QValidator::State& state) const
+    Base::Quantity validateAndInterpret(App::DocumentObject *owner, QString& input, int& pos,
+                                        QValidator::State& state, bool typed = false) const
     {
         Base::Quantity res;
         const double max = this->maximum;
@@ -184,6 +187,11 @@ public:
         default: break;
         }
 
+        if (typed && !refusedSigns(copy, locale).isEmpty()) {
+            state = QValidator::Invalid;
+            goto end;
+        }
+
         {
             if (copy.at(0) == locale.groupSeparator()) {
                 state = QValidator::Invalid;
@@ -216,7 +224,9 @@ public:
                 copy.replace(locale.positiveSign(), QStringLiteral("+"));
 
             QString copy2 = copy;
-            copy2.remove(locale.groupSeparator());
+            if (!typed) {
+                copy2.remove(locale.groupSeparator());
+            }
 
             try {
                 res = Base::Quantity::parse(copy2.toStdString());
@@ -304,6 +314,9 @@ end:
     QString validStr;
     Base::Quantity quantity;
     Base::Quantity cached;
+    /// What the field had before the typing that goes on
+    Base::Quantity before;
+    bool typing = false;
     Base::Unit unit;
     double unitValue;
     QString unitStr;
@@ -546,9 +559,15 @@ void QuantitySpinBox::userInput(const QString & text)
 
     d->pendingEmit = true;
 
+    const bool typed = lineEdit()->isModified();
+    if (typed && !d->typing) {
+        d->before = d->quantity;
+    }
+    d->typing = typed;
+
     QString tmp = text;
     Base::Quantity res;
-    if (d->validate(getPath().getOwner(), tmp, res)) {
+    if (d->validate(getPath().getOwner(), tmp, res, typed)) {
         d->validStr = tmp;
         d->validInput = true;
     }
@@ -564,6 +583,58 @@ void QuantitySpinBox::userInput(const QString & text)
     else {
         d->cached = res;
     }
+}
+
+QString QuantitySpinBox::refusal() const
+{
+    Q_D(const QuantitySpinBox);
+    QString text = lineEdit()->text();
+    Base::Quantity read;
+    // an empty field gets its value back, as ever
+    if (text.trimmed().isEmpty() || d->validate(getPath().getOwner(), text, read, true)) {
+        return {};
+    }
+    // in range or not: said only where the text is read but for that
+    QuantitySpinBoxPrivate any;
+    any.locale = d->locale;
+    any.unit = d->unit;
+    any.unitStr = d->unitStr;
+    if (any.validate(getPath().getOwner(), text, read, true)) {
+        Base::Quantity limit(d->quantity);
+        const bool above = read.getValue() > d->maximum;
+        limit.setValue(above ? d->maximum : d->minimum);
+        return (above ? tr("At most %1 here") : tr("At least %1 here")).arg(getUserString(limit));
+    }
+    return refusedQuantity(text, d->locale, d->unit, isBound(), getUserString(d->before));
+}
+
+void QuantitySpinBox::takeBack()
+{
+    Q_D(QuantitySpinBox);
+    if (!d->typing) {
+        return;
+    }
+    d->typing = false;
+    d->cached = d->before;
+    d->pendingEmit = d->quantity.getValue() != d->before.getValue();
+    d->validStr = getUserString(d->before);
+    handlePendingEmit();
+}
+
+void QuantitySpinBox::giveUp()
+{
+    Q_D(QuantitySpinBox);
+    takeBack();
+    const QSignalBlocker blockBox(this);
+    const QSignalBlocker blockEdit(lineEdit());
+    updateText(d->quantity);
+    d->validStr = lineEdit()->text();
+}
+
+void QuantitySpinBox::taken()
+{
+    Q_D(QuantitySpinBox);
+    d->typing = false;
 }
 
 Dialog::DlgExpressionInput *QuantitySpinBox::openFormulaDialog()
@@ -766,8 +837,10 @@ QString QuantitySpinBox::getUserString(const Base::Quantity& val, double& factor
     if (!d->userUnitStr.isEmpty()) {
         factor = d->userScale;
         unitString = d->userUnitStr;
+        QLocale plain(locale());
+        plain.setNumberOptions(plain.numberOptions() | QLocale::OmitGroupSeparator);
         text = QStringLiteral("%1 %2").arg(
-                locale().toString(val.getValue() / factor, 'f', decimals()), unitString);
+                plain.toString(val.getValue() / factor, 'f', decimals()), unitString);
     }
     else if (d->scheme) {
         std::string unitStr;
@@ -841,7 +914,7 @@ void QuantitySpinBox::stepBy(int steps)
     else if (val < d->minimum)
         val = d->minimum;
 
-    lineEdit()->setText(QString::fromUtf8("%L1 %2").arg(val).arg(d->unitStr));
+    lineEdit()->setText(steppedNumber(val, decimals(), locale(), d->unitStr));
     updateFromCache(true);
     update();
     selectNumber();
@@ -1021,7 +1094,7 @@ void QuantitySpinBox::focusOutEvent(QFocusEvent * event)
     int pos = 0;
     QString text = lineEdit()->text();
     QValidator::State state;
-    d->validateAndInterpret(getPath().getOwner(), text, pos, state);
+    d->validateAndInterpret(getPath().getOwner(), text, pos, state, lineEdit()->isModified());
     if (state != QValidator::Acceptable) {
         lineEdit()->setText(d->validStr);
     }

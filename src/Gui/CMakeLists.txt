@@ -1395,6 +1395,7 @@ SET(Widget_CPP_SRCS
     NotificationBox.cpp
     NotificationArea.cpp
     PrefWidgets.cpp
+    FieldGuard.cpp
     InputField.cpp
     ProgressBar.cpp
     ProgressDialog.cpp
@@ -1430,6 +1431,7 @@ SET(Widget_HPP_SRCS
     NotificationPlace.h
     NotificationArea.h
     PrefWidgets.h
+    FieldGuard.h
     InputField.h
     ProgressBar.h
     ProgressDialog.h

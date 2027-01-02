@@ -60,6 +60,7 @@
 #include "Control.h"
 #include "Document.h"
 #include "EditableDatumLabel.h"
+#include "FieldGuard.h"
 #include "MiscParams.h"
 #include "OverlayManager.h"
 #include "OverlayWidgets.h"
@@ -1937,6 +1938,10 @@ bool OnViewValueSet::takeLabelKey(QKeyEvent* event)
         // Committed, closed, and on to the next value (10:13)
         const bool back = key == Qt::Key_Backtab || (event->modifiers() & Qt::ShiftModifier);
         taken(key);
+        auto& label = entries[typing]->label;
+        if (label && label->refusesInput()) {
+            return true;
+        }
         writeTyped();
         endTyping(true);
         moveActive(back);

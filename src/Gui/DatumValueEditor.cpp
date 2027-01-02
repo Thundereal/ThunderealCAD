@@ -46,6 +46,7 @@
 #include "DlgExpressionInput.h"
 #include "ExprParams.h"
 #include "ExpressionCompleter.h"
+#include "FieldGuard.h"
 #include "QuantitySpinBox.h"
 #include "SoDatumLabel.h"
 #include "ViewerContext.h"
@@ -361,9 +362,10 @@ bool DatumValueEditor::read(Entry& entry, QString* why) const
         entry.expression = check.expression;
         return true;
     }
-    if (text.isEmpty() || !parseValue(text, entry.value)) {
+    const QString signs = refusedTyped(text);
+    if (!signs.isEmpty() || text.isEmpty() || !parseValue(text, entry.value)) {
         if (why) {
-            *why = tr("Not a value");
+            *why = signs.isEmpty() ? tr("Not a value") : signs;
         }
         return false;
     }
@@ -382,6 +384,11 @@ void DatumValueEditor::setText(const QString& text)
         line->setText(text);
         line->setCursorPosition(int(text.size()));
     }
+}
+
+QString DatumValueEditor::refusedTyped(const QString& text) const
+{
+    return line->isModified() ? refusedSigns(text, QLocale()) : QString();
 }
 
 bool DatumValueEditor::parseValue(const QString& text, Base::Quantity& value) const
@@ -482,10 +489,14 @@ void DatumValueEditor::checkText()
     else if (!text.isEmpty()) {
         Base::Quantity value;
         QString says;
-        if (!parseValue(text, value)) {
+        const bool refused = !refusedTyped(text).isEmpty();
+        if (refused || !parseValue(text, value)) {
             if (textReader && textReader(text, says)) {
                 message = says;
                 level = 1;
+            }
+            else if (refused) {
+                // told on Enter: 1, may be on its way to what is right
             }
             else {
                 message = tr("Not a value");

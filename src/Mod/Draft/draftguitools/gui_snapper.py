@@ -95,8 +95,12 @@ class Snapper:
     def __init__(self):
         self.activeview = None
         self.toolbar = None
+        # the objects the pointer was over, each as (document, top object, path
+        # to the object below it): the same object may be shown in two places
         self.lastObj = []
         self.lastObjSubelements = []
+        # from the group the object under the pointer is in to the scene
+        self.place = App.Matrix()
         self.radius = 0
         self.constraintAxis = None
         self.basepoint = None
@@ -373,7 +377,7 @@ class Snapper:
             subname = self.snapInfo["SubName"]
             obj = parent.getSubObject(subname, retType=1)
         else:
-            obj = App.ActiveDocument.getObject(self.snapInfo["Object"])
+            obj = App.getDocument(self.snapInfo["Document"]).getObject(self.snapInfo["Object"])
             parent = obj
             subname = self.snapInfo["Component"]
 
@@ -387,6 +391,8 @@ class Snapper:
             return None
 
         snaps = []
+        path = Part.splitSubname(subname)[0]
+        self.place = self._get_place(parent, path, obj)
         point = App.Vector(self.snapInfo["x"], self.snapInfo["y"], self.snapInfo["z"])
         comp = self.snapInfo["Component"]
         shape = Part.getShape(parent, subname, needSubElement=True, noElementMap=True)
@@ -400,7 +406,8 @@ class Snapper:
 
             elif utils.get_type(obj) == "BuildingPart" and self.isEnabled("Center"):
                 # snap to the base placement of empty BuildingParts
-                snaps.append([obj.Placement.Base, "center", self.toWP(obj.Placement.Base)])
+                base = self.place.multVec(obj.Placement.Base)
+                snaps.append([base, "center", self.toWP(base)])
 
             if (not self.maxEdges) or (len(shape.Edges) <= self.maxEdges):
                 if "Edge" in comp:
@@ -447,7 +454,7 @@ class Snapper:
             snaps.extend(self.snapToDim(obj))
 
         elif utils.get_type(obj) == "Axis":
-            for edge in obj.Shape.Edges:
+            for edge in self._placed(obj.Shape).Edges:
                 snaps.extend(self.snapToEndpoints(edge))
                 snaps.extend(self.snapToIntersection(edge))
 
@@ -463,19 +470,21 @@ class Snapper:
         ):
             # snap to the center of WPProxies or to the base
             # placement of no empty BuildingParts
-            snaps.append([obj.Placement.Base, "center", self.toWP(obj.Placement.Base)])
+            base = self.place.multVec(obj.Placement.Base)
+            snaps.append([base, "center", self.toWP(base)])
 
         elif utils.get_type(obj) == "SectionPlane":
             # snap to corners of section planes
-            snaps.extend(self.snapToEndpoints(obj.Shape))
+            snaps.extend(self.snapToEndpoints(self._placed(obj.Shape)))
 
         # updating last objects list
         # objects must be added even if no snap has been found for the object
         # otherwise Intersection snap (for example) will not work
-        if obj.Name in self.lastObj:
-            self.lastObjSubelements.pop(self.lastObj.index(obj.Name))
-            self.lastObj.remove(obj.Name)
-        self.lastObj.append(obj.Name)
+        key = (parent.Document.Name, parent.Name, path)
+        if key in self.lastObj:
+            self.lastObjSubelements.pop(self.lastObj.index(key))
+            self.lastObj.remove(key)
+        self.lastObj.append(key)
         self.lastObjSubelements.append(subname.split(".")[-1])
         if len(self.lastObj) > 8:
             self.lastObj = self.lastObj[-8:]
@@ -540,6 +549,44 @@ class Snapper:
         self.spoint = fp
         return self.spoint
 
+    def _get_place(self, parent, path, obj):
+        """Return the matrix from the coordinates ``obj`` has its placement in to the scene.
+
+        ``path`` leads from the top object ``parent`` to ``obj``.
+        """
+        place = parent.getSubObject(path, retType=4) if path else None
+        if place is None:
+            return App.Matrix()
+        if hasattr(obj, "Placement"):
+            place = place * obj.Placement.inverse().toMatrix()
+        return place
+
+    def _placed(self, shape, place=None):
+        """Return a shape, of the object under the pointer or by ``place``, where it is shown."""
+        place = self.place if place is None else place
+        if place.isUnity():
+            return shape
+        return shape.transformed(place, checkScale=True)
+
+    def _get_last_object(self, key):
+        """Return an object the pointer was over and its shape where it is shown.
+
+        ``key`` is an entry of ``lastObj``. None, None if the object is gone.
+        """
+        doc_name, name, path = key
+        try:
+            parent = App.getDocument(doc_name).getObject(name)
+        except NameError:
+            return None, None  # the document is closed
+        obj = parent.getSubObject(path, retType=1) if parent and path else parent
+        if not obj:
+            return None, None
+        shape = Part.getShape(parent, path, noElementMap=True)
+        if shape.isNull() and hasattr(obj, "Shape"):
+            # an axis
+            shape = self._placed(obj.Shape, self._get_place(parent, path, obj))
+        return obj, shape
+
     def toWP(self, point):
         """Project the given point on the working plane, if needed."""
         if self.isEnabled("WorkingPlane"):
@@ -568,8 +615,9 @@ class Snapper:
             and hasattr(obj.ViewObject.Proxy, "p2")
             and hasattr(obj.ViewObject.Proxy, "p3")
         ):
-            snaps.append([obj.ViewObject.Proxy.p2, "endpoint", self.toWP(obj.ViewObject.Proxy.p2)])
-            snaps.append([obj.ViewObject.Proxy.p3, "endpoint", self.toWP(obj.ViewObject.Proxy.p3)])
+            for point in (obj.ViewObject.Proxy.p2, obj.ViewObject.Proxy.p3):
+                point = self.place.multVec(point)
+                snaps.append([point, "endpoint", self.toWP(point)])
         return snaps
 
     def snapToExtensions(self, point, last, constrain, eline):
@@ -621,17 +669,18 @@ class Snapper:
 
         for o in self.lastObj:
             if self.isEnabled("Extension") or self.isEnabled("Parallel"):
-                ob = App.ActiveDocument.getObject(o)
+                ob, shape = self._get_last_object(o)
                 if not ob:
                     continue
                 if not ob.isDerivedFrom("Part::Feature"):
                     continue
-                edges = ob.Shape.Edges
+                edges = shape.Edges
                 if utils.get_type(ob) == "Wall":
+                    place = self._get_place(App.getDocument(o[0]).getObject(o[1]), o[2], ob)
                     for so in [ob] + ob.Additions:
                         if utils.get_type(so) == "Wall":
                             if so.Base:
-                                edges.extend(so.Base.Shape.Edges)
+                                edges.extend(self._placed(so.Base.Shape, place).Edges)
                                 edges.reverse()
                 if (not self.maxEdges) or (len(edges) <= self.maxEdges):
                     for e in edges:
@@ -791,7 +840,8 @@ class Snapper:
                 if pts and hasattr(pts[0], "Vector"):
                     snaps = []
                     for pt in pts:
-                        snaps.append([pt.Vector, "endpoint", self.toWP(pt.Vector)])
+                        pt = self.place.multVec(pt.Vector)
+                        snaps.append([pt, "endpoint", self.toWP(pt)])
                     return snaps
         return []
 
@@ -1060,12 +1110,12 @@ class Snapper:
         snaps = []
         if self.isEnabled("Intersection"):
             # get the stored objects to calculate intersections
-            for obj_name, sub_name in zip(self.lastObj, self.lastObjSubelements):
-                obj = App.ActiveDocument.getObject(obj_name)
+            for key, sub_name in zip(self.lastObj, self.lastObjSubelements):
+                obj, obj_shape = self._get_last_object(key)
                 if obj and (obj.isDerivedFrom("Part::Feature") or utils.get_type(obj) == "Axis"):
                     # obj sub is face, shape is edge:
                     if "Face" in sub_name and shape.ShapeType == "Edge":
-                        face = obj.Shape.Faces[int(sub_name[4:]) - 1]
+                        face = obj_shape.Faces[int(sub_name[4:]) - 1]
                         try:
                             pts = geo_intersections.findIntersection(face, shape)
                             for pt in pts:
@@ -1076,7 +1126,7 @@ class Snapper:
                         pass
                     # obj sub is edge, shape is face:
                     elif shape.ShapeType == "Face":
-                        edge = obj.Shape.Edges[int(sub_name[4:]) - 1]
+                        edge = obj_shape.Edges[int(sub_name[4:]) - 1]
                         try:
                             pts = geo_intersections.findIntersection(edge, shape)
                             for pt in pts:
@@ -1086,8 +1136,8 @@ class Snapper:
                     elif shape.ShapeType != "Edge":
                         pass
                     # obj sub is edge, shape is edge:
-                    elif (not self.maxEdges) or (len(obj.Shape.Edges) <= self.maxEdges):
-                        for edge in obj.Shape.Edges:
+                    elif (not self.maxEdges) or (len(obj_shape.Edges) <= self.maxEdges):
+                        for edge in obj_shape.Edges:
                             try:
                                 if (
                                     self.isEnabled("WorkingPlane")
@@ -1118,8 +1168,8 @@ class Snapper:
         """Return a list of polygon center snap locations."""
         snaps = []
         if self.isEnabled("Center"):
-            c = obj.Placement.Base
-            for edge in obj.Shape.Edges:
+            c = self.place.multVec(obj.Placement.Base)
+            for edge in self._placed(obj.Shape).Edges:
                 p1 = edge.Vertexes[0].Point
                 p2 = edge.Vertexes[-1].Point
                 v1 = p1.add((p2 - p1).scale(0.25, 0.25, 0.25))
@@ -1137,20 +1187,20 @@ class Snapper:
                 # special snapping for wall: snap to its base shape if it is linear
                 if obj.Base:
                     if not obj.Base.Shape.Solids:
-                        for v in obj.Base.Shape.Vertexes:
+                        for v in self._placed(obj.Base.Shape).Vertexes:
                             snaps.append([v.Point, "special", self.toWP(v.Point)])
 
             elif utils.get_type(obj) == "Structure":
                 # special snapping for struct: only to its base point
                 if obj.Base:
                     if not obj.Base.Shape.Solids:
-                        for v in obj.Base.Shape.Vertexes:
+                        for v in self._placed(obj.Base.Shape).Vertexes:
                             snaps.append([v.Point, "special", self.toWP(v.Point)])
                 else:
-                    b = obj.Placement.Base
+                    b = self.place.multVec(obj.Placement.Base)
                     snaps.append([b, "special", self.toWP(b)])
                 if obj.ViewObject.ShowNodes:
-                    for edge in obj.Proxy.getNodeEdges(obj):
+                    for edge in map(self._placed, obj.Proxy.getNodeEdges(obj)):
                         snaps.extend(self.snapToEndpoints(edge))
                         snaps.extend(self.snapToMidpoint(edge))
                         snaps.extend(self.snapToPerpendicular(edge, lastpoint))
@@ -1159,7 +1209,7 @@ class Snapper:
 
             elif hasattr(obj, "SnapPoints"):
                 for p in obj.SnapPoints:
-                    p2 = obj.Placement.multVec(p)
+                    p2 = self.place.multVec(obj.Placement.multVec(p))
                     snaps.append([p2, "special", p2])
 
         return snaps
@@ -1561,7 +1611,8 @@ class Snapper:
                 if len(inspect.getfullargspec(callback).args) > 1:
                     obj = None
                     if self.snapInfo and ("Object" in self.snapInfo) and self.snapInfo["Object"]:
-                        obj = App.ActiveDocument.getObject(self.snapInfo["Object"])
+                        doc = App.getDocument(self.snapInfo["Document"])
+                        obj = doc.getObject(self.snapInfo["Object"])
                     callback(self.pt, obj)
                 else:
                     callback(self.pt)

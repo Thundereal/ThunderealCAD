@@ -5051,6 +5051,12 @@ fc_add_gui_test(GuiSteelHasLightAndShade_tests_run
                 steel-has-light-and-shade.py
                 --timeout 180)
 
+# Grey, steel and white stay apart in Realistic where they mirror a lamp, and
+# nothing outside the look is changed by it (1721).
+fc_add_gui_test(GuiRealisticSoftHighlights_tests_run
+                realistic-soft-highlights.py
+                --timeout 150)
+
 # A face turned away from the eye does not show past the face that hides it, and
 # sheets and parts that are cut open stay as they were (1722).
 fc_add_gui_test(GuiHiddenFaceStaysHidden_tests_run

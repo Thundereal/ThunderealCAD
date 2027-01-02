@@ -47,6 +47,7 @@ LOOK = {
     "Render_PBREnvBlur": 0.6,
     "Render_EdgeLines": False,
     "Render_PlainPartLook": True,
+    "Render_PBRHighlightKnee": 0.7,
     "Render_AO": True,
     "Render_AOMethod": "GTAO",
     "Render_TemporalAccum": True,

@@ -427,6 +427,9 @@ const uint32_t kMagic = 0x46435344;  // 'FCSD'
 //     (Material::plainpart) with the switch that gives it a look
 //     (PBRConfig::plainPartLook): none and off in an older one. The
 //     material chunk carries the first, so kChunkVersion moves with it.
+//     And the display style an object has of itself (DrawCall::ownStyle),
+//     by which a viewer knows the edges that edgeLines leaves out; in an
+//     older one it is unknown, and they stay.
 const uint32_t kVersion = 96;
 
 /// Layout revision of the out-of-band chunks (mesh, material, shader,
@@ -498,14 +501,17 @@ const uint32_t kVersion = 96;
 /// 27: a material chunk's autozoom entries carry their share of the view
 ///     (v93). The bytes moved.
 /// 28: a material chunk carries a grid's spec (v94) after pick. Appended.
+/// 29: a material chunk carries whether the part is plain, and a group's
+///     draws the display style of their object (v96). The bytes moved.
 const uint32_t kChunkVersion = 29;
 
 /// The chunk version a snapshot of file version \a version carries. The
 /// ones just before this build's still read (registers 470, 474): a v91
-/// snapshot's chunks are version 25, a v92's 26 and a v93's 27, and the
-/// only bytes v92 to v94 moved -- an autozoom entry's screen anchor and
-/// share of the view, a grid's spec -- are read by the file version, so
-/// nothing of them is misread.
+/// snapshot's chunks are version 25, a v92's 26, a v93's 27, a v94's and a
+/// v95's 28, and the only bytes v92 to v96 moved -- an autozoom entry's
+/// screen anchor and share of the view, a grid's spec, whether a part is
+/// plain and a draw's own style -- are read by the file version, so nothing
+/// of them is misread.
 /// Older than that is refused, as it always was.
 uint32_t chunkVersionOf(uint32_t version)
 {
@@ -515,6 +521,8 @@ uint32_t chunkVersionOf(uint32_t version)
         return 26u;
     if (version == 93)
         return 27u;
+    if (version == 94 || version == 95)
+        return 28u;
     return kChunkVersion;
 }
 
@@ -2429,6 +2437,8 @@ void writeDraw(Writer &w, const DrawCall &d, const DrawRefWriter &refs)
     if (!d.identity)
         w.floats(d.model, 16);
     w.u64(d.objectKey);
+    if (writeVersion() >= 96)
+        w.u8(d.ownStyle);
     w.b(d.wholeObject);
     w.i32(d.partIndex);
     w.i32(d.indexStart);
@@ -2460,6 +2470,8 @@ void readDraw(Reader &r, DrawCall &d, const DrawRefReader &refs,
         d.identity = r.b();
     }
     d.objectKey = r.u64();
+    if (version >= 96)
+        d.ownStyle = r.u8();
     d.wholeObject = r.b();
     d.partIndex = r.i32();
     d.indexStart = r.i32();
@@ -5201,5 +5213,6 @@ uint64_t Render::materialIdentity(const Material &m)
 void Render::setSnapshotWriteVersionForTest(uint32_t version)
 {
     s_writeVersion = (version == 91 || version == 92 || version == 93
-                      || version == 94 || version == kVersion) ? version : 0;
+                      || version == 94 || version == 95
+                      || version == kVersion) ? version : 0;
 }

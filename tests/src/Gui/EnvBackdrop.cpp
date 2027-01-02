@@ -345,10 +345,6 @@ TEST(EnvRooms, onlyTheStudioIsMirroredAsAnotherThanIsSeen)
             Render::envRadianceProcedural(preset, d, mirrored);
             Render::envBackdropProcedural(preset, d, seen);
             apart += same(mirrored, seen) ? 0 : 1;
-            // overhead the two are one room, its lights too
-            if (d[2] > 0.0F) {
-                EXPECT_TRUE(same(mirrored, seen)) << preset;
-            }
         });
         EXPECT_EQ(apart > 0, preset == 0) << preset;
         EXPECT_EQ(Render::envBackdropDiffers(preset), preset == 0) << preset;
@@ -402,6 +398,34 @@ TEST(EnvRooms, theStudioHasLightAndShadeToTheSides)
         EXPECT_GT(lighter(225.0F), 4.0F * lighter(45.0F)) << elevation;
         EXPECT_GT(lighter(315.0F), 2.0F * lighter(135.0F)) << elevation;
     }
+}
+
+// A flat face of metal that mirrors the key light is a white sheet. Mirrored,
+// the light is wider and weaker, and as much in all (1721).
+TEST(EnvRooms, theStudioMirrorsAWiderKeyLight)
+{
+    const auto at = [](bool mirrored, float azimuth, float elevation) {
+        float out[3];
+        const Direction d = towards(azimuth, elevation);
+        (mirrored ? Render::envRadianceProcedural : Render::envBackdropProcedural)(0, d.at, out);
+        return luminance(out);
+    };
+    EXPECT_GT(at(false, 40.0F, 42.0F), 20.0F) << "as it is seen";
+    EXPECT_LT(at(true, 40.0F, 42.0F), 4.0F) << "as it is mirrored";
+    EXPECT_GT(at(true, 15.0F, 42.0F), 5.0F * at(false, 15.0F, 42.0F)) << "wider to the side";
+    EXPECT_GT(at(true, 40.0F, 60.0F), 4.0F * at(false, 40.0F, 60.0F)) << "and upwards";
+    double mirrored = 0.0, seen = 0.0;
+    allRound([&](const float d[3]) {
+        float out[3];
+        if (d[2] <= 0.0F) {
+            return;
+        }
+        Render::envRadianceProcedural(0, d, out);
+        mirrored += luminance(out);
+        Render::envBackdropProcedural(0, d, out);
+        seen += luminance(out);
+    });
+    EXPECT_NEAR(mirrored / seen, 1.0, 0.01) << "as much light from above in all";
 }
 
 // Choosing another room changes the contrast and not the exposure. The

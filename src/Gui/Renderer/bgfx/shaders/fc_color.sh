@@ -34,6 +34,9 @@
 // x != 0 -> authored colours are sRGB-encoded and must be decoded.
 // Zero is the unmanaged pipeline every frame before this was drawn with,
 // and what OutputConfig::None keeps.
+//
+// y = the room left above the brightness from which lit surfaces are softened
+// (1 - PBRConfig::highlightKnee); zero softens nothing. See fcSoftenHighlights.
 uniform vec4 u_colorSpace;
 
 /// sRGB -> linear (IEC 61966-2-1), the inverse of fcEncodeSRGB
@@ -64,6 +67,21 @@ vec3 fcEncodeSRGB(vec3 c)
 	vec3 lo = c * 12.92;
 	vec3 hi = 1.055 * pow(c, vec3_splat(1.0 / 2.4)) - 0.055;
 	return mix(hi, lo, step(c, vec3_splat(0.0031308)));
+}
+
+/// Lit colour that nears white, held back (1721). A display ends at 1, and light
+/// does not: what is brighter is cut off there, and a white part, a grey one and
+/// steel are one white sheet where they mirror a lamp, without edges between
+/// them. From the knee on brightness rises ever less and never reaches 1. By the
+/// brightest channel and for all three alike, so that the hue stays.
+vec3 fcSoftenHighlights(vec3 c)
+{
+	float room = u_colorSpace.y;
+	float most = max(c.r, max(c.g, c.b));
+	float over = most - (1.0 - room);
+	if (room <= 0.0 || over <= 0.0)
+		return c;
+	return c * ((1.0 - room + room * over / (over + room)) / most);
 }
 
 /// One authored colour, decoded if the pipeline is colour managed.

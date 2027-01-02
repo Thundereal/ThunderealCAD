@@ -1533,6 +1533,20 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter PBRHighlightKnee
+    ///
+    /// The brightness from which lit surfaces are softened towards white, from 0 to 1, so that light parts stay apart where they mirror a lamp. 1 softens nothing. Takes effect with physically based shading.
+    static double getPBRHighlightKnee();
+    static const double & defaultPBRHighlightKnee();
+    static void removePBRHighlightKnee();
+    static void setPBRHighlightKnee(const double &v);
+    static const char *docPBRHighlightKnee();
+    /// Its value in the standard look of the Realistic shading type
+    static const double & realisticPBRHighlightKnee();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter PBRFromSpecular
     ///
     /// Read the specular colour of a classic appearance as metalness when

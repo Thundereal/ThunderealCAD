@@ -290,4 +290,5 @@ def finish():
     QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
 
 
-QtCore.QTimer.singleShot(1500, build)
+if __name__ != "serve_matcap_browser":  # loaded by another row for its parts
+    QtCore.QTimer.singleShot(1500, build)

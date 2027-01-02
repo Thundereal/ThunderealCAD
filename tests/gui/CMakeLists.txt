@@ -1181,6 +1181,10 @@ fc_add_gui_test(GuiServePanelTwoUsersBrowser_tests_run serve-panel-two-users-bro
 # refused to a browser, whichever way it asks (register 926)
 fc_add_gui_test(GuiServeOwnWindowCommands_tests_run serve-own-window-commands.py
                 --timeout 300)
+# A web page shown by the program loses the keyboard to a dialog, or is closed
+# with it (register 1719); skips without Qt WebEngine
+fc_add_gui_test(GuiWebPageLosesFocus_tests_run web-page-loses-focus.py
+                --timeout 180)
 # The browser half: the undo list's page (web/src/undolist.tsx); skips
 # without a built viewer, PUPPETEER_PATH and CHROME
 fc_add_gui_test(GuiServeUndoBrowser_tests_run serve-undo-browser.py

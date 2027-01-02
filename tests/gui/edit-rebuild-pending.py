@@ -859,14 +859,20 @@ def run():
               and ticks_by[0].timerType() == QtCore.Qt.TimerType.CoarseTimer,
               [t.timerType() for t in ticks_by])
 
-    armed("idle while pending")
-    if need(plate, "idle while pending", t_edit):
+    # A redraw loop shows in some 40 turns. The plate may land before them, so
+    # they are gathered over as many fresh copies of its shape as it takes.
+    longest, watched, turns, paints, builds, seen = 0.0, 0.0, 0, 0, 0, 0
+    for _ in range(6):
+        armed("idle while pending")
+        if not need(plate, "idle while pending", t_edit):
+            break
         painted = PaintCount()
         widgets = [x for x in (gl_widget(v) for v in views) if x is not None]
+        seen = len(widgets)
         for x in widgets:
             x.installEventFilter(painted)
         builds0 = FreeCADGui.visualBuildStats()["count"]
-        longest, watched, paints = 0.0, 0.0, 0
+        here, counted = 0.0, 0
         entered = []  # when each visual build was
         begun = last = clock()
         while clock() < begun + 1.0:
@@ -875,32 +881,35 @@ def run():
             if not pending(plate.ViewObject):
                 # landed, and that turn was the landing's; so is the one build
                 # it is filled by, on the pool for 0.05 to 0.15 s before it
-                if entered and entered[-1] > watched - 0.3:
+                if entered and entered[-1] > here - 0.3:
                     entered.pop()
                 break
             longest = max(longest, now - last)
-            watched = now - begun
-            entered += [watched] * (FreeCADGui.visualBuildStats()["count"] - builds0
-                                    - len(entered))
-            paints = painted.n
+            here = now - begun
+            turns += 1
+            entered += [here] * (FreeCADGui.visualBuildStats()["count"] - builds0
+                                 - len(entered))
+            counted = painted.n
             last = now
             time.sleep(0.005)
-        builds = len(entered)
         for x in widgets:
             x.removeEventFilter(painted)
-        if watched < 0.2:  # some 40 turns, in which a redraw loop shows
-            note("FAIL setup: idle while pending -- the plate landed %.3f s into it" % watched)
-        else:
-            note("INFO idle for %.2f s while pending: %d visual builds entered, %d paints over %d"
-                 " views, longest turn %.3f s (Box's in-place edit %.3f s)"
-                 % (watched, builds, paints, len(widgets), longest, box_gap))
-            check("idle while pending: no visual build is entered", builds == 0,
-                  "%d builds" % builds)
-            check("idle while pending: nothing is painted", paints == 0 and widgets,
-                  "%d paints, %d views watched" % (paints, len(widgets)))
-            check("idle while pending: no turn longer than Box's in-place edit",
-                  longest <= max(0.05, box_gap), "longest %.3f s, Box's %.3f s"
-                  % (longest, box_gap))
+        watched += here
+        builds += len(entered)
+        paints += counted
+        if turns >= 40:
+            break
+    if turns < 40:
+        note("FAIL setup: idle while pending -- %d turns only, in %.3f s" % (turns, watched))
+    else:
+        note("INFO idle for %.2f s while pending, %d turns: %d visual builds entered, %d paints"
+             " over %d views, longest turn %.3f s (Box's in-place edit %.3f s)"
+             % (watched, turns, builds, paints, seen, longest, box_gap))
+        check("idle while pending: no visual build is entered", builds == 0, "%d builds" % builds)
+        check("idle while pending: nothing is painted", paints == 0 and seen > 0,
+              "%d paints, %d views watched" % (paints, seen))
+        check("idle while pending: no turn longer than Box's in-place edit",
+              longest <= max(0.05, box_gap), "longest %.3f s, Box's %.3f s" % (longest, box_gap))
 
     # unpickable while pending: each row is asserted only with the plate
     # pending at its probe and still pending after it

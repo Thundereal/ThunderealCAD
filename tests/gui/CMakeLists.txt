@@ -6653,6 +6653,11 @@ fc_add_gui_test(GuiAssemblyPartsPicked_tests_run assembly-parts-picked.py
 fc_add_gui_test(GuiJointPanelClicksPassSymbols_tests_run joint-panel-clicks-pass-symbols.py
                 --timeout 240)
 
+# Reverse in a joint's panel: the part stays on that side through solves,
+# edits, undo and the file opened again -- a Fixed joint's too (register 1694)
+fc_add_gui_test(GuiFixedJointKeepsItsSide_tests_run fixed-joint-keeps-its-side.py
+                --timeout 600)
+
 # What is selected stays the only thing on top, drawn and picked, when the
 # children of its container change (register 1047). Freed memory is
 # overwritten for the run (glibc's MALLOC_PERTURB_): a node read after it was

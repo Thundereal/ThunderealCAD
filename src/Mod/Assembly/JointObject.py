@@ -200,6 +200,15 @@ def setJointOffset(joint, i, plc):
         link.Offset = plc
 
 
+def turnOffsetOver(joint):
+    """Not upstream: half a turn about X in the second side's offset, which
+    turns its frame over. By the exact quaternion: two of them are no turn at
+    all, to the last bit, and the offset's yaw and place are as before"""
+    offset = jointOffset(joint, 2)
+    half = App.Rotation(1.0, 0.0, 0.0, 0.0)
+    setJointOffset(joint, 2, App.Placement(offset.Base, offset.Rotation.multiply(half)))
+
+
 def recomputeSides(joint):
     """Recompute a C++ joint and what makes its sides, its elements and element
     links: not the components, which the task may be setting up"""
@@ -1205,7 +1214,15 @@ class Joint:
         return plc * jointOffset(joint, index + 1)
 
     def flipOnePart(self, joint):
-        self.matchJCS(joint, False, True)
+        if not self.matchJCS(joint, False, True) or joint.JointType != "Fixed":
+            return
+        # Not upstream: a solve puts the part of a Fixed joint where the two
+        # frames are one, whichever way it stands (Solver/RigidGroups.cpp):
+        # the side is in the joint's offset (register 1694). The other types
+        # keep the side the part stands on
+        if not self.areJcsSameDir(joint):
+            turnOffsetOver(joint)
+        self.updateJCSPlacements(joint)
 
     def preSolve(self, joint, savePlc=True):
         # The goal of this is to put the part in the correct position to avoid wrong placement by the solve.

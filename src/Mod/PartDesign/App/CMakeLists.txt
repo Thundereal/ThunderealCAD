@@ -161,6 +161,8 @@ SET(SheetMetal_SRCS
     SheetMetal/BendAllowance.h
     SheetMetal/Fold.cpp
     SheetMetal/Fold.h
+    SheetMetal/Curve.cpp
+    SheetMetal/Curve.h
     SheetMetal/Dxf.cpp
     SheetMetal/Dxf.h
     SheetMetal/Flat.cpp

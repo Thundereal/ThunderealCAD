@@ -174,6 +174,11 @@ def run():
         first = picture(view, "painted-first")
         drawn = apart(none, first)
         check("A painted ground comes with the reflection", drawn[0] > DRAWN, drawn)
+        # not cut off at the depth the model alone has, until something else
+        # makes the view draw again
+        view.redraw()
+        whole = apart(first, picture(view, "painted-again"))
+        check("and it is whole at once", whole[0] <= STILL, whole)
         view.Render_LightColor = (1.0, 0.0, 0.0)
         view.Render_LightDirection = App.Vector(1, 0, -0.1)
         view.Render_Light = True

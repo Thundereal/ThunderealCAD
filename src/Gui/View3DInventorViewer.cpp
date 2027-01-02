@@ -8431,6 +8431,14 @@ void View3DInventorViewer::renderScene()
 
     bool externalRendered = false;
     SoCamera* cam = getSoRenderManager()->getCamera();
+    // The view's settings, which the traversal below would hand over to the
+    // backend for the next frame only (register 1678). Before the planes are
+    // fitted: a ground that one of them brings is the backend's, and has to be
+    // within them in this frame, as no other may follow.
+    if (!_pimpl->canvasResidue && cam && _pimpl->renderer && selectionRoot) {
+        if (auto manager = selectionRoot->getRenderManager())
+            manager->pushViewConfigs();
+    }
     // Once, for everything that draws or picks this frame. A canvas cell
     // was fitted by the canvas before its backend pass, with this camera.
     if (!_pimpl->canvasResidue)
@@ -8509,9 +8517,6 @@ void View3DInventorViewer::renderScene()
                     _pimpl->renderer->holdFrameDump();
                 // What is lit is in this picture too, where it changed
                 manager->relight();
-                // And the view's settings, which the traversal below would
-                // hand over for the next frame only (register 1678)
-                manager->pushViewConfigs();
             }
         }
         // render() publishes on the way past when something is listening

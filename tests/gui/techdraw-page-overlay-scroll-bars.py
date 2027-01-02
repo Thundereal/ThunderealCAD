@@ -23,6 +23,10 @@ A page in its view, zoomed in so that it is larger than the view, with the
     corners:
     "cells drag handle takes priority" (the user, 2026-10-26).
 
+The bars stay while the pointer is near one. Where a test runs on the user's own
+desktop (macOS) that is the user's pointer: it is read, never moved, and where it
+lies there the two claims that they go are skipped, with that reason.
+
 Runs offscreen as well.
 """
 import glob
@@ -32,7 +36,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 try:
     from PySide6 import QtTest
@@ -46,6 +50,7 @@ GENERAL = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Gene
 VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 OPEN_VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/OpenView")
 ZONE = 14
+NEAR = 30  # points from a bar: the pointer there keeps them (OverlayScrollBars.cpp)
 
 state = {"done": False}
 
@@ -85,6 +90,27 @@ def overlay_bars(gv):
         if b.objectName() in ("OverlayScrollBarH", "OverlayScrollBarV"):
             found[b.objectName()] = b
     return found.get("OverlayScrollBarH"), found.get("OverlayScrollBarV")
+
+
+def rest(gv, seconds):
+    """settle(), and whether the pointer was near an overlaid bar meanwhile"""
+    near = False
+    end = time.time() + seconds
+    while time.time() < end:
+        settle(0.02)
+        at = gv.mapFromGlobal(QtGui.QCursor.pos())
+        near = near or any(
+            b.geometry().adjusted(-NEAR, -NEAR, NEAR, NEAR).contains(at)
+            for b in overlay_bars(gv) if b is not None and not b.geometry().isEmpty())
+    return near
+
+
+def check_gone(name, bars, near):
+    shown = tuple(b.isVisible() for b in bars)
+    if near and any(shown):
+        note("SKIP %s | the pointer lies near them, which keeps them: %s" % (name, shown))
+    else:
+        check(name, not any(shown), shown)
 
 
 def cell_of(widget):
@@ -147,7 +173,7 @@ def run():
         note("INFO overlay panels hidden for the run: %s" % state["sides"])
         gv.resetTransform()
         gv.scale(2.0, 2.0)
-        settle(2.5)
+        near = rest(gv, 2.5)
         hsb = gv.horizontalScrollBar()
         note("INFO horizontal range %d..%d, value %d" % (hsb.minimum(), hsb.maximum(), hsb.value()))
         check("zoomed in, the page is larger than the view", hsb.maximum() > hsb.minimum())
@@ -156,8 +182,7 @@ def run():
         if not check("the overlaid bars are there, the 221 key true notwithstanding",
                      oh is not None and ov is not None):
             return
-        check("at rest they are hidden", not oh.isVisible() and not ov.isVisible(),
-              (oh.isVisible(), ov.isVisible()))
+        check_gone("at rest they are hidden", (oh, ov), near)
 
         before = hsb.value()
         pan_right(gv)
@@ -190,9 +215,8 @@ def run():
         settle(0.1)
         check("moving the overlaid bar pans the page", hsb.value() == target, (target, hsb.value()))
 
-        settle(2.5)
-        check("a while after, they have faded out", not oh.isVisible() and not ov.isVisible(),
-              (oh.isVisible(), ov.isVisible()))
+        near = rest(gv, 2.5)
+        check_gone("a while after, they have faded out", (oh, ov), near)
 
         GENERAL.SetBool("HidePageScrollBars", True)
         settle(0.5)

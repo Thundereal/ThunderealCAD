@@ -1700,27 +1700,42 @@ void AppearanceList::setPBR(bool enable)
     wd().base.pbr = enable;
 }
 
-void AppearanceList::convertPBR(bool enable)
+void AppearanceList::convertPBR(
+        bool enable, const std::function<MaterialAppearance(const MaterialAppearance &)> &convert)
 {
-    if (wd().pbr == enable)
+    if (rd().pbr == enable)
         return;
+    auto converted = [&](MaterialAppearance mat) {
+        // Tagged with the mode it is in, so the conversion is the value's own
+        if (convert)
+            return convert(mat);
+        if (enable)
+            return MaterialAppearance::phongToPbrAsDrawn(mat);
+        mat.setPBR(false);
+        return mat;
+    };
+    // Which look is the object's, and which faces have their own, is not for
+    // the conversion to lose: a later write to the object goes by it
+    ensureBase();
+    ensureNormalized();
+    const MaterialAppearance base = converted(getBase());
     // Convert while the old mode still governs the readings, then flip.
     // Per entry, so per-face variation converts entry by entry; normalize
     // collapses whatever stays uniform afterwards.
     std::vector<MaterialAppearance> values;
     values.reserve(wd().count);
-    for (int i = 0; i < wd().count; ++i) {
-        // Tagged with the mode they are in, so the conversion is the
-        // value's own; setValues below then reads the new mode off them
-        MaterialAppearance mat = getMaterial(i);
-        if (enable)
-            mat = MaterialAppearance::phongToPbrAsDrawn(mat);
-        else
-            mat.setPBR(false);
-        values.push_back(mat);
-    }
+    for (int i = 0; i < wd().count; ++i)
+        values.push_back(converted(getMaterial(i)));
     setPBR(enable);
     setValues(std::move(values));
+    if (rd().count) {
+        MaterialAppearance stored = inMode(base);
+        stored.diffuseColor = storedDiffuse(stored);
+        stored.finish = storedFinish(stored.finish);
+        stored.texture = storedTexture(stored.texture);
+        rebase(stored);
+        nd().baseDerived = true;
+    }
 }
 
 float AppearanceList::getMetallic(int idx) const

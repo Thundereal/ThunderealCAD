@@ -3444,6 +3444,12 @@ void PropertyAppearanceList::convertPBR(bool enable)
     change([&] { _list.convertPBR(enable); });
 }
 
+void PropertyAppearanceList::convertPBR(
+        bool enable, const std::function<MaterialAppearance(const MaterialAppearance &)> &convert)
+{
+    change([&] { _list.convertPBR(enable, convert); });
+}
+
 void PropertyAppearanceList::setMetallicValues(const std::vector<float> &values)
 {
     change([&] { _list.setMetallicValues(values); });

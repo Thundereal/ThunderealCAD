@@ -643,6 +643,9 @@ public:
      * when the mode already matches.
      */
     void convertPBR(bool enable);
+    /// The same with what an entry becomes stated by the caller
+    void convertPBR(bool enable,
+                    const std::function<MaterialAppearance(const MaterialAppearance &)> &convert);
     /// The metallic factor: the specular alpha. An unset field reads as 0
     /// (dielectric) -- see specularDefault(). In Phong mode always 0.
     float getMetallic(int idx) const;

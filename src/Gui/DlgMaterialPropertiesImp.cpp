@@ -31,7 +31,7 @@
 #include "Document.h"
 #include "Inventor/SoFCRendererBridge.h"
 #include "View3DInventor.h"
-#include "ViewProviderDocumentObject.h"
+#include "ViewProviderGeometryObject.h"
 
 
 using namespace Gui::Dialog;
@@ -136,14 +136,11 @@ void DlgMaterialPropertiesImp::updateModeView(bool pbr)
 
 namespace
 {
+// Asked of the list: two materials are equal by their card alone, whatever
+// colors they have
 bool hasOneLook(const App::PropertyAppearanceList& list)
 {
-    const int count = list.getSize();
-    for (int i = 1; i < count; ++i) {
-        if (list.getMaterial(i) != list.getMaterial(0))
-            return false;
-    }
-    return true;
+    return !list.hasOverrides();
 }
 }  // namespace
 
@@ -199,16 +196,23 @@ void DlgMaterialPropertiesImp::beforeEdit()
         loose->setValue(*looseDrawn);
         looseDrawn.reset();
     }
-    if (!drawnIn)
-        return;
     for (auto vp : Objects) {
         auto* list = listProperty(vp);
-        if (!list || list->isPBR())
+        if (!list)
             continue;
-        std::vector<App::MaterialAppearance> values;
-        for (int i = 0, count = list->getSize(); i < count; ++i)
-            values.push_back(shownEntry(vp, *list, i));
-        list->setValues(std::move(values));
+        // What is edited is the object's look, so the list has to know which
+        // one that is. One a script has assigned does not yet.
+        auto* geometry = Base::freecad_dynamic_cast<ViewProviderGeometryObject>(vp);
+        if (geometry && list == &geometry->ShapeAppearance)
+            geometry->deriveAppearanceBase();
+        else
+            list->deriveBase();
+        if (!drawnIn || list->isPBR())
+            continue;
+        const bool wholePart = hasOneLook(*list);
+        list->convertPBR(true, [&](const App::MaterialAppearance& mat) {
+            return drawnWith(mat, wholePart, vp, drawnIn);
+        });
     }
 }
 

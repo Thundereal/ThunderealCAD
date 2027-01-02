@@ -23,6 +23,7 @@
 #ifndef APP_MATERIALLIST_H
 #define APP_MATERIALLIST_H
 
+#include <functional>
 #include <map>
 #include <string>
 #include <tuple>
@@ -488,8 +489,14 @@ public:
     bool isPBR() const;
     /// Change what the fields MEAN, converting nothing
     void setPBR(bool enable);
-    /// Change the mode and convert every entry, so the list looks the same
-    void convertPBR(bool enable);
+    /** Change the mode and convert every entry, so the list looks the same
+     *
+     * The base stays the base, and the overriding faces stay the ones that
+     * override it. \a convert states what an entry becomes, where the caller
+     * knows better than the plain conversion does.
+     */
+    void convertPBR(bool enable,
+                    const std::function<MaterialAppearance(const MaterialAppearance &)> &convert = {});
     float getMetallic(int idx) const;
     float getRoughness(int idx) const;
     void setMetallicValues(const std::vector<float> &values);

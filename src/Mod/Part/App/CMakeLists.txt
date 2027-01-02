@@ -579,6 +579,7 @@ SET(Part_SRCS
     ClosedFaces.h
     OCCTFork.cpp
     OCCTFork.h
+    OCCTForkNames.h
     PreCompiled.cpp
     PreCompiled.h
     ProgressIndicator.cpp

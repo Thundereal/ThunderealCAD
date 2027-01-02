@@ -408,7 +408,7 @@ PartExport int initOCCTExtension()
     if (extVersion == 0) {
         extVersion = -1;
         setFuncShowTopoShape =
-            (FuncSetFuncShowTopoShape)lookUpTKBRep("SetFuncShowTopoShape");
+            (FuncSetFuncShowTopoShape)lookUpOCCT(OCCTFunction::SetFuncShowTopoShape);
         if (setFuncShowTopoShape) {
             extVersion = setFuncShowTopoShape(showTopoShape);
         }
@@ -892,6 +892,14 @@ public:
             "(\"TKFillet\", \"TKBRep\", ...): the realthunder OCCT fork's extensions are\n"
             "C functions of its toolkits, which upstream's do not have. FreeCAD finds\n"
             "them the same way. TKBRep's SetFuncShowTopoShape marks the fork itself.\n"
+        );
+        add_varargs_method("kernelReport", &Module::kernelReport,
+            "kernelReport(more=()) -> dict\n"
+            "The geometry kernel loaded at run time: its `version`, the version the\n"
+            "program was `built` with, how many of the OCCT fork's `functions` the\n"
+            "program asks for, the names `missing` of them, and all that as one line\n"
+            "of `text`, as the log and the About window give it.\n"
+            "more: (toolkit, name) of further functions to ask for.\n"
         );
         add_varargs_method("checkGeometry", &Module::checkGeometry,
             "checkGeometry(shape, options=None) -> list of (parent, type, index, source, status)\n"
@@ -3391,7 +3399,33 @@ private:
         const char *name;
         if (!PyArg_ParseTuple(args.ptr(), "ss", &toolkit, &name))
             throw Py::Exception();
-        return Py::Boolean(lookUpOCCT(toolkit, name) != nullptr);
+        return Py::Boolean(findInOCCT(toolkit, name) != nullptr);
+    }
+
+    Py::Object kernelReport(const Py::Tuple& args)
+    {
+        PyObject *pyMore = nullptr;
+        if (!PyArg_ParseTuple(args.ptr(), "|O", &pyMore))
+            throw Py::Exception();
+        std::vector<std::pair<std::string, std::string>> more;
+        if (pyMore) {
+            for (const auto &item : Py::Sequence(pyMore)) {
+                Py::Sequence entry(item);
+                more.emplace_back(Py::String(entry[0]).as_std_string("utf-8"),
+                                  Py::String(entry[1]).as_std_string("utf-8"));
+            }
+        }
+        const OCCTReport report = occtReport(more);
+        Py::List missing;
+        for (const auto &name : report.missing)
+            missing.append(Py::String(name));
+        Py::Dict dict;
+        dict.setItem("version", Py::String(report.version));
+        dict.setItem("built", Py::String(report.built));
+        dict.setItem("functions", Py::Long(report.functions));
+        dict.setItem("missing", missing);
+        dict.setItem("text", Py::String(report.text()));
+        return dict;
     }
 
     Py::Object showShapeOCCT(const Py::Tuple& args)

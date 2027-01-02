@@ -20,7 +20,7 @@
 // it has none on yet holds that pcurve as a cache; its own pcurve is not one.
 TEST(OcctCacheQuery, aFrozenEdgeTakesAPCurveAsACache)
 {
-    if (!Part::lookUpTKBRep("BRep_Builder_IsCache")) {
+    if (!Part::lookUpOCCT(Part::OCCTFunction::BRep_Builder_IsCache)) {
         GTEST_SKIP() << "no BRep_Builder_IsCache: not the OCCT fork, or one from before it";
     }
     TopoDS_Edge edge = BRepBuilderAPI_MakeEdge(gp_Pnt(0, 0, 0), gp_Pnt(1, 0, 0));

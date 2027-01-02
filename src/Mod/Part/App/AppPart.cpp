@@ -299,6 +299,11 @@ PyMOD_INIT_FUNC(Part)
 
     Py::Object module(partModule);
     module.setAttr("OCC_VERSION", Py::String(OCC_VERSION_STRING_EXT));
+    // The kernel that runs, which need not be the one built with: for the log,
+    // and for the About window's text (Gui does not link this module)
+    const std::string kernel = Part::occtReport().text();
+    App::Application::Config()["OCC_LOADED"] = kernel;
+    Base::Console().Log("Kernel: %s\n", kernel.c_str());
 
     // C++ exceptions
     new Base::ExceptionProducer<Part::NullShapeException>;

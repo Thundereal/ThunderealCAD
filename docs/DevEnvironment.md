@@ -107,7 +107,10 @@ b. **A fork-only OCCT function is reached through an `extern "C"` shim and a
    `src/Mod/Part/App/OCCTFork.h` / `OCCTFork.cpp` (`lookUpOCCT`, through
    `dlsym` or `GetProcAddress`; Python sees it as `Part.hasOCCTFunction`), each
    behind a typed wrapper that says what it does without the fork.
-   `src/Mod/Import/App/ReaderStep.cpp` is a user of it.
+   `src/Mod/Import/App/ReaderStep.cpp` is a user of it. Their names are one
+   list, `OCCTForkNames.h`, and a name that is not in it cannot be looked up;
+   the log and the About window's text say which kernel is loaded and which of
+   them it lacks (`Part.kernelReport()`).
 c. **An exported fork function keeps its signature**: a new parameter is a new
    overload beside the old one.
 d. **Only PMI's STEP exchange may be fork-only.** It is a library of its own,

@@ -108,7 +108,7 @@ Handle(BRep_PointRepresentation) pointOn(const TopoDS_Vertex& vertex, const Hand
 /// fork's headers' and nothing refuses, locks or caches by it. The fork is
 /// found as FreeCAD finds it, by a C function of its TKBRep.
 #define SKIP_WITHOUT_OCCT_IMMUTABLE()                                                              \
-    if (!Part::lookUpTKBRep("TopoDS_LockedShape_Raised")) {                                        \
+    if (!Part::lookUpOCCT(Part::OCCTFunction::TopoDS_LockedShape_Raised)) {                        \
         GTEST_SKIP() << "no TopoDS_LockedShape_Raised: not the OCCT fork, or one from before it";  \
     }
 

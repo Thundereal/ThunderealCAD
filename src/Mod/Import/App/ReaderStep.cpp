@@ -84,17 +84,20 @@ struct ForkReader
 
     ForkReader()
     {
-        auto find = [](const char* name) {
-            return Part::lookUpOCCT("TKDESTEP", name);
-        };
+        using Part::lookUpOCCT;
+        using Part::OCCTFunction;
         transferRootRange =
-            reinterpret_cast<TransferRootRange>(find("STEPCAFControl_Reader_TransferRootRange"));
+            reinterpret_cast<TransferRootRange>(
+                lookUpOCCT(OCCTFunction::STEPCAFControl_Reader_TransferRootRange));
         rootAssemblyTree =
-            reinterpret_cast<RootAssemblyTree>(find("STEPCAFControl_Reader_RootAssemblyTree"));
+            reinterpret_cast<RootAssemblyTree>(
+                lookUpOCCT(OCCTFunction::STEPCAFControl_Reader_RootAssemblyTree));
         componentShape =
-            reinterpret_cast<ComponentShape>(find("STEPCAFControl_Reader_ComponentShape"));
+            reinterpret_cast<ComponentShape>(
+                lookUpOCCT(OCCTFunction::STEPCAFControl_Reader_ComponentShape));
         transferComponents =
-            reinterpret_cast<TransferComponents>(find("STEPCAFControl_Reader_TransferComponents"));
+            reinterpret_cast<TransferComponents>(
+                lookUpOCCT(OCCTFunction::STEPCAFControl_Reader_TransferComponents));
     }
 
     bool found() const

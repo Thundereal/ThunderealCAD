@@ -37,7 +37,8 @@ protected:
 
 TEST_F(ReaderStepStreamTest, twoRootsArriveInTwoBatches)
 {
-    if (!Part::lookUpOCCT("TKDESTEP", "STEPCAFControl_Reader_TransferRootRange")) {
+    if (!Part::lookUpOCCT(
+            Part::OCCTFunction::STEPCAFControl_Reader_TransferRootRange)) {
         GTEST_SKIP() << "no STEPCAFControl_Reader_TransferRootRange: not the OCCT fork";
     }
     const std::string name = Base::FileInfo::getTempFileName("fc_step_stream") + ".step";

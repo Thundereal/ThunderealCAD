@@ -6111,7 +6111,7 @@ void setFilletCorners(BRepFilletAPI_MakeFillet &mkFillet,
 {
     if (corners.empty())
         return;
-    if (!lookUpTKFillet("BRepFilletAPI_SetSetback"))
+    if (!lookUpOCCT(OCCTFunction::BRepFilletAPI_SetSetback))
         FC_THROWM(Base::CADKernelError, "fillet corner setback needs the OCCT fork");
 
     for (const auto &corner : corners) {
@@ -6165,7 +6165,7 @@ void setFilletCorners(BRepFilletAPI_MakeFillet &mkFillet,
             FC_WARN("fillet corner Vertex" << vindex << ": not set back, face depths skipped");
             continue;
         }
-        if (!lookUpTKFillet("BRepFilletAPI_SetFaceDepth"))
+        if (!lookUpOCCT(OCCTFunction::BRepFilletAPI_SetFaceDepth))
             FC_THROWM(Base::CADKernelError, "fillet corner face depth needs a newer OCCT fork");
         for (const auto &v : corner.faces) {
             const auto &shapeFace = v.first;

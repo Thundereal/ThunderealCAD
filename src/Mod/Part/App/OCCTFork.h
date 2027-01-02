@@ -36,11 +36,17 @@
  * Part.hasOCCTFunction(toolkit, name).
  */
 
+#include <string>
+#include <utility>
+#include <vector>
+
 #include <NCollection_Sequence.hxx>
 #include <TopoDS_Shape.hxx>
 #include <TopoDS_TShape.hxx>
 
 #include <Mod/Part/PartGlobal.h>
+
+#include "OCCTForkNames.h"
 
 class Standard_Transient;
 class Standard_GUID;
@@ -57,15 +63,31 @@ class TopoDS_Face;
 
 namespace Part {
 
-/// A function of one of the OCCT fork's toolkits ("TKBRep", "TKFillet",
-/// "TKDESTEP", ...) by name, looked up at run time among the libraries
-/// loaded, then in the toolkit's library by its file name; null where the
-/// libraries are upstream's, or a fork's from before the function.
-PartExport void *lookUpOCCT(const char *toolkit, const char *name);
-/// A function of the OCCT fork's TKFillet by name, null without it
-PartExport void *lookUpTKFillet(const char *name);
-/// A function of the OCCT fork's TKBRep by name, null without it
-PartExport void *lookUpTKBRep(const char *name);
+/// A function of the OCCT fork's (OCCTForkNames.h has them all), looked up
+/// at run time among the libraries loaded, then in its toolkit's library by
+/// the file name; null where the libraries are upstream's, or a fork's from
+/// before the function.
+PartExport void *lookUpOCCT(OCCTFunction function);
+/// The same look-up for any name in any toolkit, for a question from outside
+/// (Part.hasOCCTFunction). The program's own go through the list.
+PartExport void *findInOCCT(const char *toolkit, const char *name);
+
+/// The kernel the program runs on, which need not be the one it was built
+/// with: what the library loaded says of itself, and which of the fork's
+/// functions it has.
+struct PartExport OCCTReport
+{
+    std::string version; ///< of the library loaded
+    std::string built;   ///< of the headers the program was built with
+    int functions = 0;   ///< how many were asked for
+    std::vector<std::string> missing;
+    /// All of it in one line, for the log and the About window
+    std::string text() const;
+};
+
+/// \a more: toolkit and name of functions to ask for besides the list's
+PartExport OCCTReport occtReport(
+    const std::vector<std::pair<std::string, std::string>> &more = {});
 
 /// The fork's extension version (SetFuncShowTopoShape, which also installs
 /// FreeCAD's hook for the fork's intermediate shapes), -1 without the fork.

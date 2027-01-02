@@ -54,6 +54,7 @@
 #include <App/Application.h>
 #include <App/Metadata.h>
 #include <Base/Console.h>
+#include <Base/Interpreter.h>
 #include <CXX/WrapPython.h>
 
 #include <boost/filesystem.hpp>
@@ -976,6 +977,17 @@ void AboutDialog::copyToClipboard()
 #endif
         << '\n';
 #endif
+    // The kernel loaded, which Part asks and need not be the one built with
+    try {
+        Base::Interpreter().loadModule("Part");
+    }
+    catch (const Base::Exception& e) {
+        e.ReportException();
+    }
+    it = config.find("OCC_LOADED");
+    if (it != config.end()) {
+        str << "Kernel loaded: " << QString::fromUtf8(it->second.c_str()) << '\n';
+    }
     QLocale loc;
     str << "Locale: " << loc.languageToString(loc.language()) << "/"
         << loc.countryToString(loc.country())

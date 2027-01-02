@@ -32,6 +32,8 @@
 # include <BRepFilletAPI_MakeFillet.hxx>
 # include <BRepTools_ShapeSet.hxx>
 # include <GeomTools_Curve2dSet.hxx>
+# include <Standard_Version.hxx>
+# include <Standard_VersionInfo.hxx>
 # include <TopoDS_Edge.hxx>
 # include <TopoDS_Face.hxx>
 # include <TopoDS_Vertex.hxx>
@@ -40,13 +42,13 @@
 #include "OCCTFork.h"
 
 // The lookups: every function here is `static const auto func = (Type)
-// lookUp...("Name")`, found once per process, and says what it does when
+// lookUpOCCT(OCCTFunction::Name)`, found once per process, and says what it does when
 // func is null -- the OCCT libraries are upstream's, or a fork's from before
 // the function. See the header for why nothing is called by its C++ name.
 
 namespace Part {
 
-void *lookUpOCCT(const char *toolkit, const char *name)
+void *findInOCCT(const char *toolkit, const char *name)
 {
 #ifdef FC_OS_WIN32
     // GetModuleHandleA/LoadLibraryA, not the unsuffixed macros: the build
@@ -77,14 +79,60 @@ void *lookUpOCCT(const char *toolkit, const char *name)
 #endif
 }
 
-void *lookUpTKFillet(const char *name)
+namespace
 {
-    return lookUpOCCT("TKFillet", name);
+
+struct ForkFunction
+{
+    const char *toolkit;
+    const char *name;
+};
+
+const ForkFunction forkFunctions[] = {
+#define PART_OCCT_FORK_ENTRY(_toolkit, _name) {#_toolkit, #_name},
+    PART_OCCT_FORK_FUNCTIONS(PART_OCCT_FORK_ENTRY)
+#undef PART_OCCT_FORK_ENTRY
+};
+
+} // anonymous namespace
+
+void *lookUpOCCT(OCCTFunction function)
+{
+    const ForkFunction &entry = forkFunctions[static_cast<int>(function)];
+    return findInOCCT(entry.toolkit, entry.name);
 }
 
-void *lookUpTKBRep(const char *name)
+OCCTReport occtReport(const std::vector<std::pair<std::string, std::string>> &more)
 {
-    return lookUpOCCT("TKBRep", name);
+    OCCTReport report;
+    report.version = OCCT_Version_String_Extended();
+    report.built = OCC_VERSION_STRING_EXT;
+    auto ask = [&report](const char *toolkit, const char *name) {
+        ++report.functions;
+        if (!findInOCCT(toolkit, name))
+            report.missing.emplace_back(name);
+    };
+    for (const ForkFunction &entry : forkFunctions)
+        ask(entry.toolkit, entry.name);
+    for (const auto &entry : more)
+        ask(entry.first.c_str(), entry.second.c_str());
+    return report;
+}
+
+std::string OCCTReport::text() const
+{
+    std::string line = "OCC " + version;
+    if (version != built)
+        line += " (built with " + built + ")";
+    if (missing.empty())
+        return line + ", all " + std::to_string(functions) + " functions of our own found";
+    if (static_cast<int>(missing.size()) == functions) // another kernel than the fork
+        return line + ", none of the " + std::to_string(functions) + " functions of our own found";
+    line += ", " + std::to_string(missing.size()) + " of " + std::to_string(functions)
+        + " functions of our own missing: ";
+    for (std::size_t i = 0; i < missing.size(); ++i)
+        line += (i ? ", " : "") + missing[i];
+    return line;
 }
 
 // --- TKBRep, TKGeomBase ---------------------------------------------------
@@ -97,8 +145,7 @@ typedef void (*FuncSetCurve2dSetMerging)(GeomTools_Curve2dSet &, bool);
 /// to set.
 bool setOCCTCurve2dSetMerging(GeomTools_Curve2dSet &set, bool merging)
 {
-    static const auto func = (FuncSetCurve2dSetMerging)lookUpOCCT(
-        "TKGeomBase", "GeomTools_Curve2dSet_SetMerging");
+    static const auto func = (FuncSetCurve2dSetMerging)lookUpOCCT(OCCTFunction::GeomTools_Curve2dSet_SetMerging);
     if (!func)
         return false;
     func(set, merging);
@@ -112,8 +159,7 @@ typedef void (*FuncSetOmitPCurvesOnPlane)(BinTools_ShapeSet &, bool);
 /// without the fork's function: upstream's set writes them all.
 bool setOCCTOmitPCurvesOnPlane(BinTools_ShapeSet &set, bool omit)
 {
-    static const auto func = (FuncSetOmitPCurvesOnPlane)lookUpTKBRep(
-        "BinTools_ShapeSet_SetOmitPCurvesOnPlane");
+    static const auto func = (FuncSetOmitPCurvesOnPlane)lookUpOCCT(OCCTFunction::BinTools_ShapeSet_SetOmitPCurvesOnPlane);
     if (!func)
         return false;
     func(set, omit);
@@ -129,7 +175,7 @@ typedef bool (*FuncIsCacheRepresentation)(const Standard_Transient *);
 /// OCCT freezes nothing and has no caches.
 bool isOCCTCacheRepresentation(const Standard_Transient *rep)
 {
-    static const auto func = (FuncIsCacheRepresentation)lookUpTKBRep("BRep_Builder_IsCache");
+    static const auto func = (FuncIsCacheRepresentation)lookUpOCCT(OCCTFunction::BRep_Builder_IsCache);
     return func && rep && func(rep);
 }
 
@@ -141,7 +187,7 @@ typedef void (*FuncSetStableBytes)(BinTools_ShapeSet &, bool);
 /// upstream's set has no such option.
 bool setOCCTStableBytes(BinTools_ShapeSet &set, bool stable)
 {
-    static const auto func = (FuncSetStableBytes)lookUpTKBRep("BinTools_ShapeSet_SetStableBytes");
+    static const auto func = (FuncSetStableBytes)lookUpOCCT(OCCTFunction::BinTools_ShapeSet_SetStableBytes);
     if (!func)
         return false;
     func(set, stable);
@@ -156,7 +202,7 @@ typedef void (*FuncAddOwnSurfaces)(BRepTools_ShapeSet &, const TopoDS_Shape &);
 /// upstream's set writes every representation and has nothing to name.
 bool addOCCTOwnSurfaces(BRepTools_ShapeSet &set, const TopoDS_Shape &shape)
 {
-    static const auto func = (FuncAddOwnSurfaces)lookUpTKBRep("BRepTools_ShapeSet_AddOwnSurfaces");
+    static const auto func = (FuncAddOwnSurfaces)lookUpOCCT(OCCTFunction::BRepTools_ShapeSet_AddOwnSurfaces);
     if (!func)
         return false;
     func(set, shape);
@@ -172,7 +218,7 @@ typedef void (*FuncThawedFrom)(const TopoDS_TShape *, Handle(TopoDS_TShape) &);
 /// nothing.
 Handle(TopoDS_TShape) thawedFromOCCT(const TopoDS_TShape *copy)
 {
-    static const auto func = (FuncThawedFrom)lookUpTKBRep("TopoDS_TShape_ThawedFrom");
+    static const auto func = (FuncThawedFrom)lookUpOCCT(OCCTFunction::TopoDS_TShape_ThawedFrom);
     Handle(TopoDS_TShape) original;
     if (func && copy)
         func(copy, original);
@@ -187,7 +233,7 @@ typedef unsigned int (*FuncRaisedLockedShapes)();
 /// exception counts nothing, and nothing there is frozen to be refused.
 unsigned int raisedOCCTLockedShapes()
 {
-    static const auto func = (FuncRaisedLockedShapes)lookUpTKBRep("TopoDS_LockedShape_Raised");
+    static const auto func = (FuncRaisedLockedShapes)lookUpOCCT(OCCTFunction::TopoDS_LockedShape_Raised);
     return func ? func() : 0;
 }
 
@@ -202,7 +248,7 @@ typedef void (*FuncReleaseRepresentationLock)(void *);
 void *acquireOCCTRepresentationLock(const TopoDS_TShape *tshape)
 {
     static const auto func =
-        (FuncAcquireRepresentationLock)lookUpTKBRep("BRep_RepresentationLock_Acquire");
+        (FuncAcquireRepresentationLock)lookUpOCCT(OCCTFunction::BRep_RepresentationLock_Acquire);
     return func && tshape ? func(tshape) : nullptr;
 }
 
@@ -211,7 +257,7 @@ void *acquireOCCTRepresentationLock(const TopoDS_TShape *tshape)
 void releaseOCCTRepresentationLock(void *lock)
 {
     static const auto func =
-        (FuncReleaseRepresentationLock)lookUpTKBRep("BRep_RepresentationLock_Release");
+        (FuncReleaseRepresentationLock)lookUpOCCT(OCCTFunction::BRep_RepresentationLock_Release);
     if (func && lock)
         func(lock);
 }
@@ -228,7 +274,7 @@ typedef double (*FuncSetFilletSetting)(double);
 bool setOCCTPlateG0FallbackRatio(double ratio)
 {
     static const auto func =
-        (FuncSetFilletSetting)lookUpTKFillet("ChFi3d_SetPlateG0FallbackRatio");
+        (FuncSetFilletSetting)lookUpOCCT(OCCTFunction::ChFi3d_SetPlateG0FallbackRatio);
     if (!func)
         return false;
     // 0 or less turns the fallback off: every tangent plate is kept (the
@@ -244,7 +290,7 @@ bool setOCCTPlateG0FallbackRatio(double ratio)
 bool setOCCTCornerSetbackFallback(double multiple)
 {
     static const auto func =
-        (FuncSetFilletSetting)lookUpTKFillet("ChFi3d_SetCornerSetbackFallback");
+        (FuncSetFilletSetting)lookUpOCCT(OCCTFunction::ChFi3d_SetCornerSetbackFallback);
     if (!func)
         return false;
     func(multiple > 0.0 ? multiple : 0.0);
@@ -261,7 +307,7 @@ typedef int (*FuncSetFlatEndAtVertex)(int);
 /// nothing is set. Part::FilletFlatEnd holds it for a scope.
 int setOCCTFlatEndAtVertex(int flat)
 {
-    static const auto func = (FuncSetFlatEndAtVertex)lookUpTKFillet("ChFi3d_SetFlatEndAtVertex");
+    static const auto func = (FuncSetFlatEndAtVertex)lookUpOCCT(OCCTFunction::ChFi3d_SetFlatEndAtVertex);
     return func ? func(flat) : -1;
 }
 
@@ -280,7 +326,7 @@ bool setOCCTFilletSetback(BRepFilletAPI_MakeFillet &mkFillet,
                           const TopoDS_Edge *edge,
                           double setback)
 {
-    static const auto func = (FuncSetFilletSetback)lookUpTKFillet("BRepFilletAPI_SetSetback");
+    static const auto func = (FuncSetFilletSetback)lookUpOCCT(OCCTFunction::BRepFilletAPI_SetSetback);
     if (!func)
         return false;
     func(mkFillet, vertex, edge, setback);
@@ -300,7 +346,7 @@ bool setOCCTFilletFaceDepth(BRepFilletAPI_MakeFillet &mkFillet,
                             const TopoDS_Face &face,
                             double depth)
 {
-    static const auto func = (FuncSetFilletFaceDepth)lookUpTKFillet("BRepFilletAPI_SetFaceDepth");
+    static const auto func = (FuncSetFilletFaceDepth)lookUpOCCT(OCCTFunction::BRepFilletAPI_SetFaceDepth);
     if (!func)
         return false;
     func(mkFillet, vertex, face, depth);
@@ -315,7 +361,7 @@ typedef int (*FuncSetFilletFixLevel)(int);
 /// was set before; -1 without the fork's function, where nothing is set.
 int setOCCTFilletFixLevel(int level)
 {
-    static const auto func = (FuncSetFilletFixLevel)lookUpTKFillet("ChFi3d_SetFixLevel");
+    static const auto func = (FuncSetFilletFixLevel)lookUpOCCT(OCCTFunction::ChFi3d_SetFixLevel);
     return func ? func(level) : -1;
 }
 
@@ -330,7 +376,7 @@ typedef int (*FuncSetOffsetFixLevel)(int);
 int setOCCTOffsetFixLevel(int level)
 {
     static const auto func =
-        (FuncSetOffsetFixLevel)lookUpOCCT("TKOffset", "BRepOffset_SetFixLevel");
+        (FuncSetOffsetFixLevel)lookUpOCCT(OCCTFunction::BRepOffset_SetFixLevel);
     return func ? func(level) : -1;
 }
 
@@ -340,7 +386,7 @@ typedef int (*FuncPMIVersion)();
 
 int occtPMIVersion()
 {
-    static const auto func = (FuncPMIVersion)lookUpOCCT("TKXCAF", "XCAFDoc_DimTolTool_PMI");
+    static const auto func = (FuncPMIVersion)lookUpOCCT(OCCTFunction::XCAFDoc_DimTolTool_PMI);
     return func ? func() : 0;
 }
 
@@ -348,8 +394,7 @@ typedef void (*FuncSetGDTPresentationColor)(STEPCAFControl_Writer &, const Quant
 
 bool setOCCTGDTPresentationColor(STEPCAFControl_Writer &writer, const Quantity_Color &color)
 {
-    static const auto func = (FuncSetGDTPresentationColor)lookUpOCCT(
-        "TKDESTEP", "STEPCAFControl_Writer_SetGDTPresentationColor");
+    static const auto func = (FuncSetGDTPresentationColor)lookUpOCCT(OCCTFunction::STEPCAFControl_Writer_SetGDTPresentationColor);
     if (!func)
         return false;
     func(writer, color);
@@ -360,19 +405,19 @@ typedef const Standard_GUID &(*FuncGUID)();
 
 const Standard_GUID *occtCitedDocumentsGUID()
 {
-    static const auto func = (FuncGUID)lookUpOCCT("TKXCAF", "XCAFDoc_CitedDocumentsGUID");
+    static const auto func = (FuncGUID)lookUpOCCT(OCCTFunction::XCAFDoc_CitedDocumentsGUID);
     return func ? &func() : nullptr;
 }
 
 const Standard_GUID *occtAttributeMeasuresGUID()
 {
-    static const auto func = (FuncGUID)lookUpOCCT("TKXCAF", "XCAFDoc_AttributeMeasuresGUID");
+    static const auto func = (FuncGUID)lookUpOCCT(OCCTFunction::XCAFDoc_AttributeMeasuresGUID);
     return func ? &func() : nullptr;
 }
 
 const Standard_GUID *occtValidationItemsGUID()
 {
-    static const auto func = (FuncGUID)lookUpOCCT("TKXCAF", "XCAFDoc_ValidationItemsGUID");
+    static const auto func = (FuncGUID)lookUpOCCT(OCCTFunction::XCAFDoc_ValidationItemsGUID);
     return func ? &func() : nullptr;
 }
 

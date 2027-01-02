@@ -22,7 +22,7 @@ typedef void (*FuncAddItemLayer)(const TDF_Label&, const XCAFDoc_LayerTool::Item
 bool addOCCTItemLayer(const TDF_Label& item, const XCAFDoc_LayerTool::ItemLayer& layer)
 {
     static const auto func =
-        (FuncAddItemLayer)Part::lookUpOCCT("TKXCAF", "XCAFDoc_LayerTool_AddItemLayer");
+        (FuncAddItemLayer)Part::lookUpOCCT(Part::OCCTFunction::XCAFDoc_LayerTool_AddItemLayer);
     if (!func) {
         return false;
     }
@@ -37,7 +37,7 @@ bool getOCCTItemLayers(const TDF_Label& item,
                        NCollection_Sequence<XCAFDoc_LayerTool::ItemLayer>& layers)
 {
     static const auto func =
-        (FuncGetItemLayers)Part::lookUpOCCT("TKXCAF", "XCAFDoc_LayerTool_GetItemLayers");
+        (FuncGetItemLayers)Part::lookUpOCCT(Part::OCCTFunction::XCAFDoc_LayerTool_GetItemLayers);
     layers.Clear();
     return func && func(item, layers);
 }

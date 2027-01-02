@@ -54,7 +54,7 @@ FilletFlatEnd::~FilletFlatEnd()
 
 bool FilletFlatEnd::isAvailable()
 {
-    return lookUpTKFillet("ChFi3d_SetFlatEndAtVertex") != nullptr;
+    return lookUpOCCT(OCCTFunction::ChFi3d_SetFlatEndAtVertex) != nullptr;
 }
 
 PROPERTY_SOURCE(Part::Fillet, Part::FilletBase)
